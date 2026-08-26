@@ -1,0 +1,565 @@
+"""The barrier over PyFiji's own call graph, held to the three things it claims (#193).
+
+`tools/port_barrier.py` answers *"has PyFiji built this ij1 method **and everything it needs**"*.
+[#193](https://github.com/aseeber/PyFiji/issues/193) exists because
+[#166](https://github.com/aseeber/PyFiji/issues/166)'s `sealed` reading asked the weaker question —
+`claim_audit.transcribes`, which answers for one `def` — and so sealed on `FileSaver.saveAsTiff`,
+whose Python side still refuses one call down.
+
+THREE TIERS, AND THE THIRD IS THE ONE THE TICKET TURNS ON
+=========================================================
+1. **The graph resolves what it says it resolves**, planted per rule: a `self.method`, a call
+   through an imported module, an inherited method, a name the package never defines (an external
+   leaf), a name it defines many times (the widening), and a `getattr` (the counted third answer).
+   Each fired on a planted package, so a rule that stopped working could not pass by being
+   subsumed by another.
+2. **The refusal predicate is wider than its owner's and agrees with it where they overlap.**
+   `claim_audit.refusing_functions` is the owner of what a refusal looks like; this tool needs a
+   refusal *inside a branch* too, and the restatement is held to the original module by module.
+3. **The third answer is counted rather than silent.** A dispatch the walk cannot follow must not
+   read as a barrier — that is the same defect #193 fixed one level up, and a tool that fixed it
+   for ij1 while committing it for Python would have learned nothing.
+"""
+from __future__ import annotations
+
+import contextlib
+import io
+import pathlib
+import sys
+import textwrap
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import claim_audit as ca                                             # noqa: E402
+import port_barrier as pb                                            # noqa: E402
+
+
+def _plant(tmp_path: pathlib.Path, **modules: str) -> pb.Graph:
+    """A package of planted modules, as `name="source"`, and a `Graph` over it."""
+    root = tmp_path / "pyfiji"
+    root.mkdir(parents=True, exist_ok=True)
+    for name, body in modules.items():
+        (root / f"{name}.py").write_text(textwrap.dedent(body), encoding="utf-8")
+    return pb.Graph(root)
+
+
+def _verdict(graph: pb.Graph, module: str, qualname: str) -> str:
+    return graph.verdict((f"{module}.py", qualname))
+
+
+def _tags(found: list[str]) -> set[str]:
+    return {line.split(":", 1)[0] for line in found}
+
+
+# ------------------------------------------------- 1. the graph resolves what it says it resolves
+
+def test_a_refusal_behind_a_self_call_denies_the_barrier(tmp_path):
+    """The shape of the whole ticket, planted: `save_as_tiff` -> `get_path` -> refuse.
+
+    `save_as_tiff` is a real transcription. `get_path` is a `def` that is an address. So the
+    method is built and the boundary behind it is not closed, which is the case the old boundary
+    called sealed.
+    """
+    g = _plant(tmp_path, file_saver='''
+        class FileSaver:
+            def save_as_tiff(self, path=None):
+                if path is None:
+                    path = self.get_path("TIFF")
+                return self.encode(path)
+
+            def get_path(self, kind):
+                raise NotTranscribed("needs ij.io.SaveDialog")
+
+            def encode(self, path):
+                return True
+    ''')
+    assert _verdict(g, "file_saver", "FileSaver.save_as_tiff") == "refuses"
+    assert _verdict(g, "file_saver", "FileSaver.encode") == "built"
+
+
+def test_a_refusal_on_a_branch_is_a_refusal_which_is_where_the_owner_stops(tmp_path):
+    """The predicate this tool needs and `refusing_functions` does not have.
+
+    `_refuse_fft` is a real transcription of a real ij1 branch that raises for one input. Its
+    whole body is not a refusal, so the owner's predicate does not see it — and a walk that
+    could not see it would seal on the method that calls it.
+    """
+    g = _plant(tmp_path, subject='''
+        class Subject:
+            def run(self):
+                self.maybe(1)
+
+            def maybe(self, n):
+                if n > 0:
+                    raise NotTranscribed("needs ij.process.FHT")
+                return n
+    ''')
+    assert not g.funcs[("subject.py", "Subject.maybe")].whole_body
+    assert g.funcs[("subject.py", "Subject.maybe")].refuses
+    assert _verdict(g, "subject", "Subject.run") == "refuses"
+
+
+def test_a_call_through_an_imported_module_is_followed(tmp_path):
+    """Cross-module, which is the direction `macro_fork.arg_reach` cannot go one tool over."""
+    g = _plant(
+        tmp_path,
+        caller='''
+            from pyfiji import helper
+
+            class Caller:
+                def run(self):
+                    return helper.assist()
+        ''',
+        helper='''
+            def assist():
+                raise NotTranscribed("needs a modal message box")
+        ''')
+    assert _verdict(g, "caller", "Caller.run") == "refuses"
+
+
+def test_an_inherited_method_is_found_on_the_base_class(tmp_path):
+    """`self.method` where the class does not declare it and a base in the module does.
+
+    The same completion `mechanism_reach`'s `ENTRY_FALLBACK` exists for, on the Python side: eight
+    `ij.plugin.frame.*` classes do their whole job in an inherited entry, and missing an edge
+    *source* narrows, which is the direction that hides a gate.
+    """
+    g = _plant(tmp_path, subject='''
+        class Base:
+            def shared(self):
+                raise NotTranscribed("needs a non-image top-level window")
+
+        class Child(Base):
+            def run(self):
+                return self.shared()
+    ''')
+    assert _verdict(g, "subject", "Child.run") == "refuses"
+
+
+def test_a_name_the_package_never_defines_is_an_external_leaf_and_not_a_dispatch(tmp_path):
+    """`.append`, `.astype`, `.setFont` — stdlib, numpy and Qt cannot raise a refusal.
+
+    This is the larger of the two rules that finish an unresolvable receiver, and getting it wrong
+    in the safe direction would still be wrong: every method in the package would read
+    `unresolved` and the barrier would never grant, which is a constant dressed as an answer.
+    """
+    g = _plant(tmp_path, subject='''
+        class Subject:
+            def run(self):
+                out = []
+                out.append(self.value.astype("uint8"))
+                return "-".join(out)
+    ''')
+    assert _verdict(g, "subject", "Subject.run") == "built"
+
+
+def test_a_name_the_package_does_define_resolves_to_every_definition_of_it(tmp_path):
+    """The widening, asserted in the direction that matters: it can deny, never grant.
+
+    `thing.finish()` has an unknowable receiver. Two classes declare `finish` and one of them
+    refuses, so the barrier is denied — deliberately, because admitting it would seal a boundary
+    that may not be closed. `--strict` prices the same call as `unresolved` instead, and either
+    way it is not a barrier.
+    """
+    source = '''
+        class Alpha:
+            def run(self, thing):
+                return thing.finish()
+
+        class Clean:
+            def finish(self):
+                return True
+
+        class Dirty:
+            def finish(self):
+                raise NotTranscribed("needs ij.macro.Interpreter")
+    '''
+    assert _verdict(_plant(tmp_path, subject=source), "subject", "Alpha.run") == "refuses"
+    strict = pb.Graph(tmp_path / "pyfiji", strict=True)
+    assert _verdict(strict, "subject", "Alpha.run") == "unresolved"
+
+
+def test_a_dynamic_dispatch_is_the_counted_third_answer_and_never_a_barrier(tmp_path):
+    """`getattr(obj, name)()` and `TABLE[key]()` — the two shapes the real tree holds.
+
+    The whole reason this tool has three answers. A dispatch the walk cannot follow is not a
+    barrier and is not a refusal either, and folding it into the first is precisely the defect
+    #193 fixed in `mechanism_reach`: a filter in the walk becoming a silence in the output.
+    """
+    g = _plant(tmp_path, writer='''
+        RAYS = {}
+
+        class Writer:
+            def by_getattr(self, method):
+                return getattr(self.saver, method)()
+
+            def by_table(self, key):
+                return RAYS[key]()
+    ''')
+    assert _verdict(g, "writer", "Writer.by_getattr") == "unresolved"
+    assert _verdict(g, "writer", "Writer.by_table") == "unresolved"
+
+
+def test_a_refusal_beats_an_unfollowable_dispatch_because_it_is_the_definite_answer(tmp_path):
+    """Both behind one method. `refuses` says the port is incomplete; `unresolved` says only that
+    this walk cannot tell, so the first is the one worth reporting."""
+    g = _plant(tmp_path, subject='''
+        class Subject:
+            def run(self, name):
+                getattr(self.thing, name)()
+                return self.refuse()
+
+            def refuse(self):
+                raise NotTranscribed("needs a displayed ResultsTable")
+    ''')
+    assert _verdict(g, "subject", "Subject.run") == "refuses"
+
+
+def test_the_walk_reports_every_refusal_behind_a_method_and_not_just_the_first(tmp_path):
+    """Two refusals at the same depth, which is `file_saver.save_as_tiff`'s real shape.
+
+    It reaches FHT and `SaveDialog` one call down apiece. A walk that returned whichever the call
+    order put first would name one and read as though it were the only one — #150's *"a class
+    over-counts the arm"* one level up.
+    """
+    g = _plant(tmp_path, subject='''
+        class Subject:
+            def run(self):
+                self.first()
+                self.second()
+
+            def first(self):
+                raise NotTranscribed("needs ij.io.SaveDialog")
+
+            def second(self):
+                raise NotTranscribed("needs ij.process.FHT")
+    ''')
+    verdict, refusals = g.walk(("subject.py", "Subject.run"))
+    assert verdict == "refuses"
+    assert {q for _m, q in refusals} == {"Subject.first", "Subject.second"}
+
+
+# ------------------------------------- 2. the refusal predicate, held to its owner and to itself
+
+def test_the_whole_body_predicate_agrees_with_claim_audit_module_by_module():
+    """A proxy is worth keeping only while something checks it.
+
+    This tool restates `claim_audit.refusing_functions`' predicate because it needs the answer per
+    qualname and that function answers per module in bare names. A restatement nothing compares is
+    a second source of truth, which is the drift `join_keys` says the same thing about for its copy
+    of `STRUCTURAL`.
+    """
+    g = pb.graph()
+    for module in sorted({fn.module for fn in g.funcs.values()}):
+        mine = {fn.qualname.rpartition(".")[2] for fn in g.funcs.values()
+                if fn.module == module and fn.whole_body}
+        assert mine <= ca.refusing_functions(module), module
+
+
+def test_the_refusal_predicate_is_strictly_wider_than_its_owners():
+    """And it has to be, or it would seal on `file_saver.save_as_tiff` like the old boundary did.
+
+    An inequality rather than a count, so the port landing a module moves it without a re-pin.
+    """
+    g = pb.graph()
+    refusing = [f for f in g.funcs.values() if f.refuses]
+    on_a_branch = [f for f in refusing if not f.whole_body]
+    assert on_a_branch, "no refusal sits on a branch, so this tool's own predicate is unnecessary"
+    assert len(on_a_branch) < len(refusing), "every refusal is on a branch, which would mean the " \
+                                            "whole-body shape has gone from the tree"
+
+
+def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusal_reason():
+    """`FileSaver.saveAsTiff` must be `refuses` — not `unresolved`, which would be right by luck.
+
+    A `unresolved` here would deny the barrier and keep the `Tiff...` witness, so
+    `mechanism_reach` would go green while the reason had gone. The verdict is asserted, and so is
+    the mechanism the refusal behind it names.
+    """
+    cls, method, want = pb.WITNESS
+    assert pb.barrier(cls, method) == want
+    assert "ij.io.SaveDialog" in pb.mechanisms_behind(cls, method)
+
+
+# ---------------------------------------------- 3. the third answer, counted rather than silent
+
+def test_every_transcribed_method_gets_one_of_the_four_verdicts():
+    assert {v for _c, _m, v in pb.transcribed_methods()} <= set(pb.VERDICTS)
+
+
+def test_the_unresolved_bucket_is_not_empty_on_the_real_tree():
+    """An empty third answer means the walk stopped counting, which is the failure to avoid.
+
+    The real tree has dynamic dispatch in it — `writer.py` picks a `FileSaver` method by name.
+    If this bucket ever empties, either that is gone or the walk has stopped seeing it, and the
+    second is indistinguishable from a silent barrier without this assertion.
+    """
+    verdicts = [v for _c, _m, v in pb.transcribed_methods()]
+    assert "unresolved" in verdicts
+    assert "built" in verdicts, "nothing is a barrier at all, so the reading has no content"
+
+
+def test_the_census_partitions_every_call_and_names_no_bucket_it_did_not_declare():
+    tally = pb.census()
+    assert set(tally) <= set(pb.BUCKETS)
+    assert sum(tally.values()) > 0
+
+
+def test_strict_moves_the_widening_into_the_third_answer_and_nowhere_else():
+    """`--strict` prices the name fallback: the same calls, refused rather than resolved.
+
+    The four structural buckets and the external leaf must not move — if they did, `--strict`
+    would be a different walk rather than the same walk with one rule withheld, and the difference
+    between the two runs would not be the price of that rule.
+    """
+    loose, strict = pb.census(), pb.Graph(strict=True)
+    tight = {}
+    for fn in strict.funcs.values():
+        for bucket, payload in fn.calls:
+            landed = strict.resolve(bucket, payload)[0]
+            tight[landed] = tight.get(landed, 0) + 1
+    for bucket in pb.BUCKETS[:5]:
+        assert loose.get(bucket, 0) == tight.get(bucket, 0), bucket
+    assert loose.get("by-name", 0) == tight.get("unresolved", 0)
+    assert "by-name" not in tight
+
+
+# ---------------------------------------------------------------- the check, clause by clause
+
+def test_check_is_green_and_says_what_it_will_not_assert():
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        code = pb.check()
+    text = out.getvalue()
+    assert code == 0, text
+    assert "NOT checked, and not checkable here: whether reaching a mechanism stops a row" in text
+
+
+def test_the_witness_clause_fires_alone_when_the_barrier_stops_being_denied(monkeypatch):
+    monkeypatch.setattr(pb, "WITNESS", ("FileSaver", "saveAsTiff", "built"))
+    found = pb.findings()
+    assert _tags(found) == {"witness"}, found
+
+
+def test_the_population_clauses_fire_alone_and_each_names_its_own_pin(monkeypatch):
+    for pin, tag in (("MODULES", "modules"), ("REFUSING_DEFS", "refusing"),
+                     ("WHOLE_BODY_REFUSALS", "wholebody-count")):
+        monkeypatch.setattr(pb, pin, getattr(pb, pin) + 1)
+        found = pb.findings()
+        assert _tags(found) == {tag}, (pin, found)
+        monkeypatch.undo()
+
+
+def test_the_real_tree_keeps_every_qt_signal_out_of_the_transcription_layer():
+    """The docstring's claim, as an assertion rather than a sentence.
+
+    A `.connect` under `ij1/` would put a dispatch this walk cannot follow directly behind a
+    boundary `mechanism_reach` may seal on, and the `unresolved` bucket would grow for a reason
+    nothing in that tool could name.
+    """
+    assert pb.qt_signals_in_transcription(pb.graph()) == []
+
+
+def test_the_signals_clause_can_be_fired_by_a_signal_in_the_transcription_layer(tmp_path):
+    """And the derivation fires when one is planted, which the real tree cannot show.
+
+    A clause nothing can fire is a guaranteed mutation survivor: there is no observation for a
+    deletion to change. So the planted case is what makes the green above mean anything.
+    """
+    g = _plant(tmp_path, window='''
+        class Window:
+            def wire(self):
+                self.button.clicked.connect(self.on_click)
+
+            def on_click(self):
+                return True
+    ''')
+    assert pb.qt_signals_in_transcription(g, layer="window") == ["window.py"]
+    assert pb.qt_signals_in_transcription(g, layer="ij1/") == []
+
+
+# --------------------------------------- every clause, fired: the seven that were survivors
+#
+# `check_clauses --tool port_barrier` scored 11 clauses, 4 firing and **7 guaranteed mutation
+# survivors** on the first run — each fires only on a tree this package does not have. A planted
+# `Graph` is such a tree, which is why `findings` takes one. The pins are aligned to the plant in
+# `_only`, so the clause under test is the only one that *can* fire.
+
+
+def _nested(tmp_path: pathlib.Path, **modules: str) -> pb.Graph:
+    """Like `_plant`, but the key's `__` becomes a directory: `ij1__window` -> `ij1/window.py`."""
+    root = tmp_path / "pyfiji"
+    for name, body in modules.items():
+        path = root / (name.replace("__", "/") + ".py")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(textwrap.dedent(body), encoding="utf-8")
+    return pb.Graph(root)
+
+
+def _only(monkeypatch, g: pb.Graph, *, owner: bool = True) -> None:
+    """Silence every clause a *planted* graph would trip anyway, so one clause is left to test.
+
+    The population pins and the witness are about `src/pyfiji` and a plant is not it, so all four
+    would fire on any plant and drown the clause under test. `owner=False` leaves the whole-body
+    comparison live for the one test that is about it — a plant is outside `src/pyfiji`, so
+    `claim_audit.refusing_functions` credits it nothing and every name disagrees.
+    """
+    refusing = [f for f in g.funcs.values() if f.refuses]
+    monkeypatch.setattr(pb, "MODULES", len(g.modules))
+    monkeypatch.setattr(pb, "REFUSING_DEFS", len(refusing))
+    monkeypatch.setattr(pb, "WHOLE_BODY_REFUSALS", len([f for f in refusing if f.whole_body]))
+    monkeypatch.setattr(pb, "WITNESS", ("Nothing", "atAll", "absent"))
+    monkeypatch.setattr(pb, "_classes", lambda: {"Nothing": "nothing.py"})
+    if owner:
+        whole: dict[str, set[str]] = {}
+        for fn in g.funcs.values():
+            if fn.whole_body:
+                whole.setdefault(fn.module, set()).add(fn.qualname.rpartition(".")[2])
+        monkeypatch.setattr(ca, "refusing_functions",
+                            lambda module: frozenset(whole.get(module, ())))
+
+
+def _clean(**extra):
+    """A plant that trips none of the remaining clauses on its own.
+
+    One whole-body refusal *and* one on a branch, so `wider:` stays quiet; a `getattr`, so a
+    verdict list derived from it holds an `unresolved` and `counted:` stays quiet too.
+    """
+    return dict(subject='''
+        class Subject:
+            def refuse(self):
+                raise NotTranscribed("needs ij.io.SaveDialog")
+
+            def maybe(self, n):
+                if n > 0:
+                    raise NotTranscribed("needs ij.process.FHT")
+                return n
+
+            def dispatch(self, name):
+                return getattr(self.thing, name)()
+    ''', **extra)
+
+
+#: A verdict list that trips neither `vocabulary:` nor `counted:`, for the tests about the others.
+QUIET = [("FileSaver", "saveAsTiff", "refuses"), ("Subject", "dispatch", "unresolved")]
+
+
+def test_the_whole_body_clause_fires_when_this_tools_predicate_outruns_its_owner(tmp_path,
+                                                                                monkeypatch):
+    """The proxy held to its owner. A planted module is not under `src/pyfiji`, so
+    `claim_audit.refusing_functions` credits it nothing and every disagreement is this tool's."""
+    g = _plant(tmp_path, **_clean())
+    _only(monkeypatch, g, owner=False)
+    found = pb.findings(g, found=QUIET)
+    assert _tags(found) == {"whole-body"}, found
+    assert "refuse" in found[0]
+
+
+def test_the_wider_clause_fires_when_no_refusal_sits_on_a_branch_any_more(tmp_path, monkeypatch):
+    """If every refusal is whole-body, this tool's wider predicate has no reason to exist.
+
+    That would be a real finding rather than a tidy-up: the whole argument for the wider read is
+    `file_saver.save_as_tiff`, a transcription that refuses on a branch.
+    """
+    g = _plant(tmp_path, subject='''
+        class Subject:
+            def refuse(self):
+                raise NotTranscribed("needs ij.io.SaveDialog")
+    ''')
+    _only(monkeypatch, g)
+    found = pb.findings(g, found=QUIET)
+    assert _tags(found) == {"wider"}, found
+
+
+def test_the_signals_clause_fires_on_a_qt_signal_inside_the_transcription_layer(tmp_path,
+                                                                               monkeypatch):
+    g = _nested(tmp_path, **_clean(ij1__window='''
+        class Window:
+            def wire(self):
+                self.button.clicked.connect(self.on_click)
+
+            def on_click(self):
+                return True
+    '''))
+    _only(monkeypatch, g)
+    found = pb.findings(g, found=QUIET)
+    assert _tags(found) == {"signals"}, found
+    assert "ij1/window.py" in found[0]
+
+
+def test_the_vocabulary_clause_fires_on_a_verdict_outside_the_four(tmp_path, monkeypatch):
+    g = _plant(tmp_path, **_clean())
+    _only(monkeypatch, g)
+    found = pb.findings(g, found=QUIET + [("FileSaver", "saveAsTiff", "probably")])
+    assert _tags(found) == {"vocabulary"}, found
+    assert "probably" in found[0]
+
+
+def test_the_counted_clause_fires_when_the_third_answer_empties(tmp_path, monkeypatch):
+    """An empty `unresolved` bucket is either a change in the port or a walk that stopped
+    counting, and the second is the silent-barrier defect #193 was written to fix."""
+    g = _plant(tmp_path, **_clean())
+    _only(monkeypatch, g)
+    found = pb.findings(g, found=[("FileSaver", "saveAsTiff", "built")])
+    assert _tags(found) == {"counted"}, found
+
+
+def test_the_witness_clause_fires_when_the_class_leaves_the_transcription_index(monkeypatch):
+    """`FileSaver` uncredited means the row map #140 leads with has no barrier to be denied."""
+    monkeypatch.setattr(pb, "_classes", dict)
+    found = [line for line in pb.findings() if line.startswith("witness:")]
+    assert found
+    assert "no longer credits" in found[0]
+
+
+# ------------------------------------------- gaps the mutation pass found, closed by these three
+#
+# #193's pass ran 27 single-edit mutants and five survived. Two were equivalent (identical verdict
+# distribution on the real tree, and the reason is recorded in `port_barrier.py` beside each).
+# These three are the ones that were detectable and asserted nowhere -- each mutant MOVED the real
+# tree's verdicts and no test or clause saw it, which is exactly #157's finding: the proxy scores
+# `check()` clauses and a derivation defect is invisible to it.
+
+
+def test_a_bare_call_to_a_function_imported_from_another_module_is_followed(tmp_path):
+    """`from pyfiji.helper import assist` then `assist()` -- the `name:imported` bucket.
+
+    Distinct from `test_a_call_through_an_imported_module_is_followed`, which covers
+    `helper.assist()` and lands in `attr:imported`. Turning this bucket into an external leaf moved
+    three methods' verdicts on the real tree and every test still passed.
+    """
+    g = _plant(
+        tmp_path,
+        caller='''
+            from pyfiji.helper import assist
+
+            class Caller:
+                def run(self):
+                    return assist()
+        ''',
+        helper='''
+            def assist():
+                raise NotTranscribed("needs ij.io.SaveDialog")
+        ''')
+    assert _verdict(g, "caller", "Caller.run") == "refuses"
+
+
+def test_a_constructor_call_is_followed_into_dunder_init(tmp_path):
+    """`Refuser()` is a call to `Refuser.__init__`, and a `ij.plugin.frame.*` does its whole job
+    there.
+
+    `mechanism_reach` makes `<init>` a real node for the same reason on the ij1 side -- a
+    constructor that is a sink loses every edge out of it. Disabling `_class_init` moved four
+    methods from `refuses` to `unresolved` and nothing noticed.
+    """
+    g = _plant(tmp_path, subject='''
+        class Maker:
+            def build(self):
+                return Refuser().go()
+
+        class Refuser:
+            def __init__(self):
+                raise NotTranscribed("needs a non-image top-level window")
+    ''')
+    assert _verdict(g, "subject", "Maker.build") == "refuses"

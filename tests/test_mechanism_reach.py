@@ -271,24 +271,53 @@ public class Subject implements PlugIn {
     assert planted.witness("ij.plugin.Subject", "elsewhere", "ij.io.SaveDialog") is None
 
 
-def test_a_transcribed_hop_seals_the_walk_and_that_is_the_reading_that_is_wrong(tmp_path,
-                                                                               monkeypatch):
-    """`sealed` stops at PyFiji's boundary, and the boundary is not always sealed.
-
-    Planted rather than measured against the port, because the real answer moves every time a
-    module lands. The finding is the *shape*: a transcribed hop that still needs the mechanism
-    one call further down deletes a real witness.
-    """
-    planted = _planted(tmp_path, """package ij.plugin;
+_SEALING_SUBJECT = """package ij.plugin;
 import ij.io.*;
 public class Subject implements PlugIn {
 \tpublic void run(String arg) { saveIt(); }
 \tvoid saveIt() { new SaveDialog("Save as"); }
 }
-""")
+"""
+
+
+def test_a_barrier_hop_seals_the_walk(tmp_path, monkeypatch):
+    """`sealed` stops where PyFiji has built the method *and everything it needs*.
+
+    Planted rather than measured against the port, because the real answer moves every time a
+    module lands. The finding is the *shape*: a hop behind which nothing refuses cannot gate a
+    row, so the witness through it is not a candidate.
+    """
+    planted = _planted(tmp_path, _SEALING_SUBJECT)
     assert planted.witness("ij.plugin.Subject", "", "ij.io.SaveDialog") is not None
-    monkeypatch.setattr(mr, "_TRANSCRIBED", {("ij.plugin.Subject", "saveIt"): True})
+    monkeypatch.setattr(mr, "_BARRIER", {("ij.plugin.Subject", "saveIt"): True})
     assert planted.witness("ij.plugin.Subject", "", "ij.io.SaveDialog", sealed=True) is None
+
+
+def test_a_transcribed_hop_that_still_refuses_does_not_seal(tmp_path, monkeypatch):
+    """#193, as a planted specimen: the two boundaries disagree, and only one is a boundary.
+
+    This is the defect the ticket was written for, reproduced on a two-class tree. `saveIt` is
+    *transcribed* — `claim_audit.transcribes` would say yes — and PyFiji's own version of it still
+    needs `SaveDialog` one call down, so it is **not** a barrier. Sealing at `transcribed` deletes
+    the witness; sealing at `barrier` keeps it.
+
+    Both boundaries are planted in the same test on purpose. Asserting only the new one would pass
+    against a walk that had stopped sealing at all, which is the failure mode a fix to a
+    too-eager filter invites.
+    """
+    planted = _planted(tmp_path, _SEALING_SUBJECT)
+    hop = ("ij.plugin.Subject", "saveIt")
+    monkeypatch.setattr(mr, "_TRANSCRIBED", {hop: True})
+    monkeypatch.setattr(mr, "_BARRIER", {hop: False})
+
+    kept = planted.witness("ij.plugin.Subject", "", "ij.io.SaveDialog", sealed=True)
+    lost = planted.witness("ij.plugin.Subject", "", "ij.io.SaveDialog", sealed=True,
+                           boundary=mr.transcribed)
+    assert kept is not None, "a transcribed hop that still refuses must not seal the walk"
+    assert lost is None, "the boundary #193 replaced must still seal there, or this is no longer " \
+                         "a comparison"
+    assert mr._spell(kept) == mr._spell(
+        planted.witness("ij.plugin.Subject", "", "ij.io.SaveDialog"))
 
 
 # ----------------------------------------------------------------------- 3. the two ground truths
@@ -340,3 +369,183 @@ def test_an_unknown_label_is_a_named_miss_and_not_an_empty_answer(tree):
     text = mr.report_witness(tree, "Tiff")
     assert "no row labelled" in text
     assert "Tiff..." in text
+
+
+# ------------------------------------------------------- 4. #193's boundary, clause by clause
+#
+# `findings` is the seam so that these can assert WHICH clause fired -- #193 split it out of
+# `check` for exactly this. Each test plants a fault only one clause catches, which is
+# `docs/agents/testing-instruments.md`'s rule and the whole of #156's and #157's finding: a test
+# that asserts a non-zero exit reports success at catching a mutant that tripped some other
+# clause. The tree is passed in so the module-scoped fixture is reused; building one per test
+# would be a quarter-minute apiece.
+
+
+#: The three tags #193 added. `findings` returns #166's twenty-eight clauses too, and most of
+#: those open with prose rather than a tag — #214's ticket, not this one's — so isolation is
+#: claimed over the tagged three and asserted as such.
+TAGS_193 = ("sealed-keeps", "second-reading", "discrimination")
+
+
+def _tags(found):
+    """Which of #193's three clauses fired.
+
+    Restricted to those three on purpose. A fault planted at the boundary *also* changes the
+    `sealed` column, so the calibration stops reproducing and #166's digest clause fires beside
+    it — correctly, and unavoidably: the two are the same fact seen from two places. Asserting an
+    empty complement would be asserting that a boundary can move without moving the reading.
+    """
+    return {line.split(":", 1)[0] for line in found if line.split(":", 1)[0] in TAGS_193}
+
+
+def _untagged_is_only_the_calibration(found):
+    """Everything outside #193's three, which for a boundary fault is the re-derivation clause."""
+    return [line for line in found if line.split(":", 1)[0] not in TAGS_193]
+
+
+def test_every_clause_is_green_on_the_real_tree(tree):
+    """The baseline, first, because a red baseline makes every planted fault look caught."""
+    found, rederived = mr.findings(tree)
+    assert found == []
+    assert rederived
+
+
+def test_the_sealed_keeps_clause_fires_alone_when_its_row_leaves_the_reference(tree,
+                                                                              monkeypatch):
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("No Such Row", "ij.io.SaveDialog"))
+    found = mr.findings(tree)[0]
+    assert _tags(found) == {"sealed-keeps"}, found
+    assert "no longer holds" in found[0]
+
+
+def _seal_the_witness_away(monkeypatch):
+    """Make `FileSaver.saveAsTiff` a barrier again — the exact defect #193 was written for.
+
+    Planted at the boundary rather than by disabling the walk, so the fault is the ticket's own:
+    `claim_audit.transcribes` says that method is built and `port_barrier` says a refusal still
+    sits behind it.
+    """
+    real = mr.barrier
+    hop = ("ij.io.FileSaver", "saveAsTiff")
+    monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
+
+
+def test_the_sealed_keeps_clause_fires_alone_when_the_witness_is_sealed_away(tree, monkeypatch):
+    """`sealed-keeps` on its own, with the second reading's input emptied so nothing else can fire.
+
+    Emptying `live_refusals` isolates the clause without weakening it — the walk and the pin are
+    untouched. The un-isolated case is the test below, and it is the more interesting one.
+    """
+    _seal_the_witness_away(monkeypatch)
+    monkeypatch.setattr(cs, "live_refusals", dict)
+    found = mr.findings(tree)[0]
+    assert _tags(found) == {"sealed-keeps"}, found
+    assert any("gone back to losing" in line for line in found), found
+    assert _untagged_is_only_the_calibration(found) == [
+        "re-deriving the calibration does not reproduce the committed asset"], found
+
+
+def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
+    """The two readings agree, and that they *both* fire is the argument for keeping both.
+
+    `sealed-keeps` is a pin on one named row. `second-reading` derives the same complaint from
+    `executer.MECHANISM_GAPS` — PyFiji's own hand-written ruling about what `Tiff...` waits on —
+    and shares no input with the pin but the port's tree. So one fault tripping both is not
+    redundancy: it is the second reading reproducing a named pin it was never told about, which is
+    what it would have to do to be trusted on the sixteen rows that have no pin.
+    """
+    _seal_the_witness_away(monkeypatch)
+    found = mr.findings(tree)[0]
+    assert _tags(found) == {"sealed-keeps", "second-reading"}, found
+    assert any("Tiff... -> ij.io.SaveDialog" in line for line in found), found
+
+
+def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree, monkeypatch):
+    """PyFiji says a row waits on a mechanism; the walk says it cannot reach it. A contradiction.
+
+    The planted row is *found* rather than named, so this survives the port landing a module: any
+    row the `sealed` walk rules out for `ij.io.SaveDialog` will do, and there are dozens.
+    """
+    ruled_out = next(r["label"] for r in mr.rows()
+                     if r["klass"] in tree.paths
+                     and tree.witness(r["klass"], r["arg"], "ij.io.SaveDialog",
+                                      sealed=True) is None)
+    monkeypatch.setattr(cs, "live_refusals", lambda: {ruled_out: "needs ij.io.SaveDialog"})
+    found = mr.findings(tree)[0]
+    assert _tags(found) == {"second-reading"}, found
+    assert ruled_out in found[0]
+
+
+def test_the_second_reading_clause_also_catches_a_refusal_naming_no_known_mechanism(tree,
+                                                                                   monkeypatch):
+    """A refusal outside `MECHANISM_NAMES` is invisible to this reading, so it is counted.
+
+    The other half of the clause, and it is #148's `SUBS` rule one tool over: a mechanism nobody
+    declares would drop out of the comparison silently, and the row would still refuse.
+    """
+    monkeypatch.setattr(cs, "live_refusals", lambda: {"Tiff...": "needs a thing nobody declares"})
+    found = mr.findings(tree)[0]
+    assert _tags(found) == {"second-reading"}, found
+    assert "does not declare" in found[0]
+
+
+def test_the_discrimination_clause_fires_alone_when_the_boundary_stops_flattening(tree,
+                                                                                 monkeypatch):
+    """#193's result, as a ratchet: a correct boundary *flattens* this reading.
+
+    Planted by making the old boundary equal the new one, so the two spreads match and the
+    inequality fails. That is the shape of a future change that sharpened `sealed` again — and
+    sharpening is evidence about the walk, not about ij1.
+    """
+    monkeypatch.setattr(mr, "transcribed", mr.barrier)
+    found = mr.findings(tree)[0]
+    assert _tags(found) == {"discrimination"}, found
+    assert "flatten" in found[0]
+
+
+def test_the_sealed_keeps_clause_fires_when_the_row_reaches_the_mechanism_on_no_arm(tree,
+                                                                                   monkeypatch):
+    """The other reason the pin's witness could vanish, and it is not the boundary's doing.
+
+    `Text File... ` reaches `ij.io.SaveDialog` on no arm at all, sealed or not. Distinguishing
+    that from a boundary that over-seals is the whole reason the clause has two branches: one says
+    *read the boundary*, the other says *read the walk*, and a single message would send the next
+    session to the wrong one.
+    """
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Text File... ", "ij.io.SaveDialog"))
+    found = mr.findings(tree)[0]
+    assert _tags(found) == {"sealed-keeps"}, found
+    assert any("even unsealed" in line for line in found), found
+
+
+def test_the_sealed_keeps_clause_fires_when_the_boundary_reroutes_the_citation(tree, monkeypatch):
+    """A witness that survives by a different route is not the same claim.
+
+    Sealing `FileSaver.getPath` — the hop #150 cited by hand — leaves `Tiff...` still reaching
+    `ij.io.SaveDialog`, but eleven hops away through `PluginInstaller`. A pin that only asked
+    *"is there a path"* would call that a pass, and the citation map #140 leads with would have
+    quietly become a different sentence.
+    """
+    real = mr.barrier
+    hop = ("ij.io.FileSaver", "getPath")
+    monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
+    found = mr.findings(tree)[0]
+    assert _tags(found) == {"sealed-keeps"}, found
+    assert any("is not the same claim" in line for line in found), found
+
+
+def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
+    """#193's delta report, asserted rather than merely printed.
+
+    Nothing read `delta` at all, so a mutant that passed the *new* boundary as both of its arms
+    survived the whole pass: the report would have said the boundary changed nothing and #157's
+    criterion would have been met by a table of zeroes. Two halves, and the second is a property
+    of the derivation rather than an observation: `barrier` is a strict subset of `transcribed`, so
+    a row cannot stop reaching a mechanism it reached before.
+    """
+    moved = mr.delta(tree, mr.rows())
+    assert len(moved) == len(mr.SITES)
+    assert all(row["gained"] for row in moved), \
+        "no mechanism gained a row, so the two boundaries are the same walk"
+    assert all(row["lost"] == [] for row in moved), \
+        "a row stopped reaching a mechanism, which a strict subset of the old boundary cannot do"
