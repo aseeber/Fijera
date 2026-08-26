@@ -1,6 +1,6 @@
 """Which of this repo's joins key on a column that is actually a key (#192).
 
-A tool here builds a lookup out of a committed table 89 times, and the shape is nearly always
+A tool here builds a lookup out of a committed table 90 times, and the shape is nearly always
 the same: `{r["label"]: r for r in <table>}`. A duplicate key in that shape does not raise and does
 not warn -- **the dict keeps whichever row loaded last** and the join quietly answers with another
 row's cells. [#165](https://github.com/aseeber/PyFiji/issues/165) found one:
@@ -14,7 +14,7 @@ WHAT THE POPULATION IS, AND IT IS FOUR TIMES THE TICKET'S FIGURE
 ---------------------------------------------------------------
 #192 called the population *"23 sites of the shape `{r["<column>"]: ... for r in <table>}` across
 15 tools"*, greppable and bounded. Derived by walking the AST instead of grepping the text, the
-same shape is **89 sites in 29 files**, and they collapse to **65 groups** once sites that differ
+same shape is **90 sites in 30 files**, and they collapse to **66 groups** once sites that differ
 only by line are joined -- a group being one `(tool, function, key columns, iterable, row filter)`.
 The four-fold difference is what a one-line grep cannot see: a comprehension whose `{` and whose
 `for` are on different lines, and the `for row in rows: d[row["x"]] = row` spelling of the same
@@ -252,17 +252,22 @@ NOT_A_KEY = (
 # numbers; `accumulators` is the shape that is not the hazard. A count that MOVES is the finding
 # in either direction -- a join that disappeared was either fixed or renamed, and the second one
 # takes its resolution with it.
+#
+# 89 -> 90 with [#220](https://github.com/aseeber/PyFiji/issues/220), and this one moves every
+# figure rather than only `sites`: `cause_bounds.report` keys on `cause` over a table no other
+# join reads, so it is a new group, in a new file, resolving to a new asset.
 POPULATION = {
-    "sites": 89,
-    "groups": 65,
-    "files": 29,
+    "sites": 90,
+    "groups": 66,
+    "files": 30,
     "accumulators": 5,
-    "measured": 60,
-    "tables": 61,
+    "measured": 61,
+    "tables": 62,
     "colliding": 1,
 }
 
 KEYED = (
+    Keyed('cause_bounds', 'report', ('cause',), 'rows', '', 'asset:cause-bounds.tsv'),
     Keyed('cell_reproducibility', 'read', ('label',), "csv.DictReader(handle, delimiter='\\t')",
           '', 'asset:command-effects.a.tsv'),
     Keyed('check_sweep', 'findings', ('tool',), 'rows', '', 'run',
