@@ -7,7 +7,7 @@ holds, because each of them is a place a green run could be lying:
 THE POPULATION IS DERIVED, SO THE TESTS ASSERT THE DERIVATION AND NOT THE COUNT
 ==============================================================================
 The ticket costed the population as *"23 sites across 15 tools"*, greppable. Walked as an AST it is
-**90 sites in 29 files**, 65 groups, because a grep cannot see a comprehension whose `{` and whose
+**91 sites in 30 files**, 66 groups, because a grep cannot see a comprehension whose `{` and whose
 `for` are on different lines nor the `for r in T: d[r["k"]] = r` spelling. So the tests plant each
 shape and each near-shape in source text -- `test_the_shapes_are_read_and_the_counter_is_not` is
 where the exclusion lives -- rather than trusting a number this file would then have to retype.
@@ -195,20 +195,27 @@ def test_the_filter_is_part_of_the_sites_identity():
 
 
 def test_the_population_is_four_times_the_tickets_figure():
-    """#192 said 23 sites across 15 tools. Derived, it is 90 across 29, in 65 groups.
+    """#192 said 23 sites across 15 tools. Derived, it is 91 across 30, in 66 groups.
 
-    88/28/64 when #192 resolved, 89/29/65 since
-    [#196](https://github.com/aseeber/PyFiji/issues/196) added `tools/check_sweep.py`, and
-    90/29/65 since [#223](https://github.com/aseeber/PyFiji/issues/223) added a second
-    `{label: row}` over `command-effects.tsv` inside `static_writers.findings` -- the same table
-    on the same key as the site already declared, which is why `groups` did not move. Moved
-    rather than loosened: the pin firing on a *new* join is what the ratchet is, and #192's own
-    resolution says a count that moves is the finding in either direction.
+    88/28/64 when #192 resolved, and 89/29/65 once
+    [#196](https://github.com/aseeber/PyFiji/issues/196) added `tools/check_sweep.py`, whose
+    `findings` keys its rows by tool. **Then two tickets added a join between one reading of the
+    pin and the next**, and the figures here are the merge of both rather than either:
+
+      * [#223](https://github.com/aseeber/PyFiji/issues/223) a second `{label: row}` over
+        `command-effects.tsv` inside `static_writers.findings` -- the same table on the same key
+        as a site already declared, which is why `groups` did not move for it;
+      * [#220](https://github.com/aseeber/PyFiji/issues/220) `cause_bounds.report` keying on
+        `cause` over a table no other join reads, which moved all three.
+
+    Each branch read 90 and **neither was the merged figure**, which is the sharpest instance of
+    this pin's own lesson: a count that moves is the finding, and two counts that moved from the
+    same base do not add up by inspection. Moved rather than loosened.
     """
     found = jk.sites()
-    assert len(found) == 90
-    assert len({s.tool for s in found}) == 29
-    assert len(jk.groups(found)) == 65
+    assert len(found) == 91
+    assert len({s.tool for s in found}) == 30
+    assert len(jk.groups(found)) == 66
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -367,17 +374,24 @@ def _site(tool="planted", func="f", cols=("label",), source="rows", where=""):
 
 
 def test_the_population_pin_fires_in_both_directions(monkeypatch):
-    """Both directions, spelled relative to the live figure rather than as two literals.
+    """Both offsets computed from the DERIVATION rather than typed, and rather than from the pin.
 
-    The two literals were 88 and 90, one either side of the pin -- and when #223 moved the pin
-    to 90, the second half silently stopped testing anything: it set the pin to the true value
-    and asserted a finding that could not fire. A test that passes for the wrong reason is worse
-    than one that fails, so the offsets are computed.
+    Typed, this test set the pin to two literals, 88 and 90, one either side. The day the live
+    count reached one of them, half of it was setting the pin to the TRUE value and asserting a
+    finding that cannot fire -- a test passing for the wrong reason, which is worse than one that
+    fails. **#223 and #220 each hit that independently and each fixed it**, which is the evidence
+    it was a real defect rather than a judgement call; this is the merge of the two fixes.
+
+    The offsets come off `len(jk.sites())` and not off `jk.POPULATION["sites"]`. Reading the pin
+    would make this test *"the pin plus or minus one differs from the pin"*, which holds even when
+    the pin itself disagrees with the derivation -- the one state the clause exists to catch.
+    Reading the derivation makes it *"a pin that disagrees with the count fires"*, which is the
+    clause.
     """
-    live = jk.POPULATION["sites"]
-    for delta in (-1, +1):
-        monkeypatch.setitem(jk.POPULATION, "sites", live + delta)
-        assert tags() == {"population"}, delta
+    live = len(jk.sites())
+    for planted in (live - 1, live + 1):
+        monkeypatch.setitem(jk.POPULATION, "sites", planted)
+        assert tags() == {"population"}, planted
 
 
 def test_an_unresolved_join_fires_its_own_clause(derived_pins):
@@ -475,7 +489,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "90 sites in 29 file(s), 65 groups" in out
+    assert "91 sites in 30 file(s), 66 groups" in out
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present

@@ -49,9 +49,22 @@ closed rather than the ruling right.
 
 WHAT IT CANNOT SEE
 ------------------
-A row that is irreproducible **rarely**. Two runs bound the population from below and nothing bounds
-it from above; a row whose cell moves one run in ten reads as stable here. So a row absent from this
-census is *not* certified stable -- it is merely not caught yet.
+A row that is irreproducible **rarely**. Two runs bound the population from below; a row whose cell
+moves one run in ten reads as stable here. So a row absent from this census is *not* certified
+stable -- it is merely not caught yet.
+
+**SOMETHING BOUNDS IT FROM ABOVE NOW, AND THIS PARAGRAPH SAID NOTHING DID UNTIL
+[#220](https://github.com/aseeber/PyFiji/issues/220).** `tools/cause_bounds.py` derives each of the
+eight `CLASSES` a candidate population -- from a committed table or from the pinned tree -- and a
+predicate narrowing it to the rows that can actually reach the cause. Read the ceiling off that
+tool, and read two things beside it. **The ceiling is far below what the absence of one suggested**:
+three of the eight predicates keep exactly the rows this census already caught and nothing more,
+and the whole in-scope answer to *what two runs missed* is four rows. And **two of the four were
+already measured**, in two different places: `docs/wayfinder/unreset-channel.tsv` has held
+`Neuron (5 channels)` since #178, in half **b**, which is where a census comparing two runs of
+specimen *a* cannot look; and `Select Next Lane` is this reference's own second `TIMED OUT` row.
+So the floor and the ceiling are closer than either sentence implied, and the gap between them was
+never mostly unknown rows; it was one unmade join.
 
 **AND A CELL THAT IS WRONG THE SAME WAY EVERY RUN.** This census holds the design fixed and varies
 only the run, so a contamination that is *stable* is invisible to it by construction. #189
@@ -246,7 +259,8 @@ def report(census: list) -> str:
         out.append(f"  named here and absent from the reference: {unknown}")
         out.append("")
     out.append("a row absent from this census is not certified stable: two runs bound the")
-    out.append("population from below and nothing bounds it from above.")
+    out.append("population from below, and `tools/cause_bounds.py` bounds it from above -- per")
+    out.append("cause, from the tables that already exist. Neither is a certificate.")
     return "\n".join(out)
 
 
