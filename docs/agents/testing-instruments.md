@@ -2,11 +2,70 @@
 
 `docs/agents/measuring.md` is about measuring Fiji. This file is about the other direction: an
 instrument in `tools/` that publishes a committed asset and gates it with `--check` is itself code
-nobody measured, and **51 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th and [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, and it was stale every time before the ticket that added it noticed. Two things live here — the standing
+nobody measured, and **52 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st and [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, and it was stale every time before the ticket that added it noticed — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
+instruments over that population and they ask different questions**, which is the split worth
+knowing before reaching for either:
+
+| | asks | costs |
+| --- | --- | --- |
+| `tools/check_sweep.py --check` | does every `--check` **run**, and is each one what its tool declared? | ~2 min |
+| `tools/check_clauses.py --check` | can this repo's tests tell each `check()` clause from being **deleted**? | ~6 min |
+
+A tool can be green in the second and never have been run at all, which is
+[#168](https://github.com/aseeber/PyFiji/issues/168) — a `--check` red for three weeks that
+nothing enumerated. It can be green in the first and check nothing, which is
+[#156](https://github.com/aseeber/PyFiji/issues/156)'s eleven deletable clauses. Neither
+subsumes the other and both are cheap next to the thing they replace.
+
+Two more things live here — the standing
 instrument that checks one specific property, and the rules a mutation pass has to obey, which had
 been re-derived by hand twenty-six times before anybody wrote them down.
 
-Decided by [#180](https://github.com/aseeber/PyFiji/issues/180).
+Decided by [#180](https://github.com/aseeber/PyFiji/issues/180) and
+[#196](https://github.com/aseeber/PyFiji/issues/196).
+
+## The population, and what a tool that cannot answer declares
+
+`tools/check_sweep.py` derives the population from the tree — every `tools/*.py` whose source
+contains the literal `"--check"` — and **runs each one**. A tool joins the sweep by existing,
+so #168's failure cannot recur by omission.
+
+Almost every tool answers a bare `--check` green. The ones that cannot declare it **beside
+themselves**, in one module-level string from a closed vocabulary:
+
+```python
+#: `tools/check_sweep.py` reads this (#196).
+BARE_CHECK = "needs: --ijpath <install>"
+```
+
+| kind | claims | the sweep expects |
+| --- | --- | --- |
+| `needs: <what to pass>` | a bare `--check` has nothing to compare against | a non-zero exit with no traceback |
+| `reading: <why>` | a non-zero exit here is a reading, not a gate | red |
+| `slow: <cost and why>` | green, and expensive enough to be opt-in | not run without `--slow`, and said so |
+
+**Disagreement is a finding in both directions.** A tool that declared `needs:` and then answered
+green has a stale declaration; a tool that declares nothing and is red is #168 arriving on its
+first sweep. A traceback is nobody's declaration and fires its own clause whatever the tool said.
+`fiji_locks.declared_but_not_needed()` is the shape; what is different is that the declaration
+sits with the tool rather than in a list inside the sweeper, which is what
+[#161](https://github.com/aseeber/PyFiji/issues/161) found excluding the two files it was written
+to describe.
+
+**Do not exclude the Fiji-side instruments from a check sweep.** #196 was raised saying a sweep
+should skip them by asking `fiji_locks.py --census`. The lock is a property of a **file** and
+`--check` is an **arm**: seven lock-holding `tools/*.py` take `--check`, five are an offline
+comparison against a committed table, one refuses for an install, and one is red. And
+`tests/test_launch_provenance.py` already drives `launch_forms --check` as a subprocess, so the
+exclusion skips an instrument the suite is running. `fiji_locks` is still the right question for
+scheduling a **launch**.
+
+**A `--check` driven with its derivation stubbed is not a green `--check`**, and it is a fourth
+shape beside the failure mode below. `tests/test_menu_geometry.py` asserts
+`menutree.main(["--check"]) == 0` with `report_check`, `tree_for`, `predict` and `pyfiji_popups`
+all monkeypatched — correct for what it tests, and its docstring says so. The real command
+exits 1 ([#229](https://github.com/aseeber/PyFiji/issues/229)), and nothing saw that for as long
+as that test was the only thing invoking it.
 
 ## The failure mode, and it is not weak tests
 
@@ -132,4 +191,8 @@ not there. A `git clone` carries this file; it carries none of them.
   derives the population from the AST, so a new join fails the ratchet until somebody says which
   table it keys over. [#192](https://github.com/aseeber/PyFiji/issues/192) found 88 of them where
   the ticket had costed 23, and two keying on a column that is not a key.
-- Either way: `python tools/check_clauses.py --check` before the commit.
+- Adding a tool, or changing what a `--check` needs to run? `python tools/check_sweep.py --check`,
+  and if your tool cannot answer a bare one, `BARE_CHECK` beside it saying which of the three
+  kinds it is. An undeclared refusal and a crash are the same exit code to a sweep.
+- Either way: `python tools/check_clauses.py --check` and `python tools/check_sweep.py --check`
+  before the commit.

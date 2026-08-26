@@ -26,10 +26,11 @@ public static boolean showMessageWithCancel(String title, String msg) {
 > over is a *window*, which every dialog row shares, and one `java.awt.Canvas`.**
 
 `docs/wayfinder/message-box.tsv` is the measurement, taken off ij1 1.54p under `jjs` with
-no Fiji launch and no window shown (`tools/message_box_reference.js`). Six rows, one arm —
-the macro arm, which is the arm every reference in this repo is taken on and the arm
+no Fiji launch and no window shown (`tools/message_box_reference.js`). **Eleven rows**, one
+arm — the macro arm, which is the arm every reference in this repo is taken on and the arm
 PyFiji's own dialog walks. `tests/test_plugin_filter_runner.py` holds PyFiji against every
-one of them.
+one of them. Six rows here are #167's; the last five are
+[#194](https://github.com/aseeber/PyFiji/issues/194)'s and are §8.
 
 ## 2. Three things the ticket had wrong, and the third is the answer
 
@@ -88,6 +89,10 @@ because the component is missing whether or not a toolkit is installed.
 Twelve of ij1's twenty-one `showMessageWithCancel` sites pass a single-line message and
 nine pass a multi-line one. Under macro options all twenty-one work.
 
+**Three of those twenty-one are sites PyFiji has, and all three are multi-line **—** which
+[#194](https://github.com/aseeber/PyFiji/issues/194) measured after this paragraph and §5
+below sent it looking for a difference that is not there. See §8.
+
 ## 5. What this is worth to the queue, measured
 
 `tools/command_survey.py --pane mechanism` ranks the mechanism queue, and *"a modal message
@@ -106,10 +111,11 @@ site** — `ij.plugin.Hotkeys` 7, `ij.plugin.Options` 7, `ij.plugin.StackEditor`
 unchanged. What changed is that reaching it is no longer a reason to refuse.
 
 Two rows are the immediate consequence and neither is touched here, on #163's grounds:
-`z_projector`'s inverting-LUT branch (`ZProjector.java:150-153`, single-line message) and
-`lut_applier`'s `applyRGBStack` (`LutApplier.java:112`, three lines) both raise
-`NotTranscribed` naming this call. They are
-[their own ticket](https://github.com/aseeber/PyFiji/issues/194).
+`z_projector`'s inverting-LUT branch (`ZProjector.java:150-153`) and `lut_applier`'s
+`applyRGBStack` (`LutApplier.java:112`) both raise `NotTranscribed` naming this call. They
+are [their own ticket](https://github.com/aseeber/PyFiji/issues/194), **and both are paid**
+— see §8, which also corrects this sentence: it called `ZProjector.lutMessage` a
+*single-line message*, and it is three lines. The ticket was sized on that difference.
 
 ## 6. And a third caller of `reset_binary_threshold`
 
@@ -129,9 +135,69 @@ checkbox on it.
 python -m pytest tests/test_plugin_filter_runner.py
 ```
 
-Six measured rows, all of them PyFiji's answers too, plus five tests that go where the
+Eleven measured rows, all of them PyFiji's answers too, plus the tests that go where the
 reference cannot: the windowed arm's two named absences, `:880`'s `!wasCanceled` against a
 dialog that *was* cancelled, the off-by-one asserted by **label**, and the row's outcome on
-both sides of `:171`'s condition. No Fiji launch, and `isShowing` is `0` before and after —
+both sides of `:171`'s condition. #194 added three more — both arms of `ZProjector.run2`'s
+answer (`tests/test_zproject.py`), both arms of `applyRGBStack`'s
+(`tests/test_thresholder.py`), and the retirement ratchet in §8. No Fiji launch, and `isShowing` is `0` before and after —
 which is the control worth having, because `Window.getWindows()` goes from 0 to 1 and means
 nothing: a `GenericDialog` is a `Dialog` whether anybody shows it or not.
+
+## 8. #194: both rows paid, and the difference the ticket was sized on is not there
+
+> **`ZProjector.run2` and `LutApplier.applyRGBStack` call `IJ.show_message_with_cancel` for
+> real. What each still owes on the windowed arm is `ij.gui.MultiLineLabel`, refused in
+> `GenericDialog.layout` — and it is the same debt at all three sites, including the one
+> #167 already paid.**
+
+§4 and §5 above both call `ZProjector.lutMessage` single-line, and
+[#194](https://github.com/aseeber/PyFiji/issues/194) inherited the reading and made it the
+ticket's shape: *"one row is complete in both arms and one is not"*. It has **two newlines**
+(`ZProjector.java:33-36`) and reaches `MultiLineLabel` exactly as the other two do. So there
+is no per-row difference to record anywhere, and the two rows this ticket paid owe precisely
+what the row #167 paid owes.
+
+The correction is measured rather than re-read, which is the point of the five new rows:
+
+| what | how |
+| --- | --- |
+| the message | `ZProjector.lutMessage` is `public static final`, so ij1 hands over the real string; `LutApplier:112-115` composes its own and the reference composes it the same way |
+| the component | `gd.addMessage(msg)` then `gd.getMessage().getClass().getName()` — `addMessage` picks off `text.indexOf('\n')>=0` alone (`GenericDialog.java:792-796`) and `getMessage()` (`:1651`) hands the choice back |
+
+`ij.gui.MultiLineLabel` in the `answer` column of a `message label` row **is** a refusal
+PyFiji still owes; `java.awt.Label` would have meant the site was finished in both arms.
+All three read `ij.gui.MultiLineLabel`. Measuring the component rather than counting
+newlines is what makes the row a claim about ij1's behaviour instead of about a string, and
+it costs no window: this is still §7's `jjs` run with `isShowing 0 -> 0` throughout.
+
+### Same table, not a second one
+
+The two call sites went into `message-box.tsv` rather than into a new file. The schema
+(`case / arm / answer / note`) took them unchanged, the arm is the same `macro`, and the
+hard part of this harness — the `Run$_167` thread-name gate that makes `Macro.getOptions()`
+non-null at all — would have had to be duplicated for two rows measuring the same call.
+
+### The mechanism queue does not split, and §5's caution stands anyway
+
+§5 asks whether *"a modal message box"* should split, since it names two classes and only
+one is a mechanism. It should not, and the reason is arithmetic: the queue is a queue of
+**rows**, `MECHANISM_GAPS` holds one row under that name (`SimpleCommands`' `IJ.showMessage`
+— `ij.gui.MessageDialog`, genuinely absent), and neither row #194 paid was ever in it.
+Both were refusals on an *arm* of a row that already runs, which `applyRGBStack`'s own
+docstring said was the honest way to count them. Renaming a one-row queue would also break
+`tools/mechanism_reach.py`'s two-way check between `SITES` and `MECHANISM_NAMES`, and
+`QUESTION_SITES` there is fixed history: it is the site set #150 read by hand, and the
+calibration compares against it.
+
+What replaces the split is that the name can no longer be read as one class from inside the
+code: `IJ.show_message_with_cancel`'s docstring separates the two, and **no live refusal in
+the tree names `showMessageWithCancel` any more** — which is checkable, and is checked.
+
+### What is left
+
+`LutApplier.apply`'s COLOR_RGB arm still refuses, one statement later than it did:
+`:52-53`'s `((ColorProcessor)ip).caSnapshot(false)` and `ContrastAdjuster.update()` run
+after either branch and are genuinely absent. So `apply_rgb_stack` is a complete method
+its caller cannot reach — #147's rule that a built arm and a working row are two
+deliverables, showing up as a live example.

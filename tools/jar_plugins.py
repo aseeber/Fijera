@@ -36,6 +36,12 @@ import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "src"))
 
+#: `tools/check_sweep.py` reads this (#196). `--check` compares the committed listing
+#: against a real `plugins/`, so without `--ijpath` there is nothing on the other side
+#: and `ap.error` refuses. See `install_drift.BARE_CHECK` for why the exit code alone
+#: is not the statement.
+BARE_CHECK = "needs: --ijpath <install>"
+
 HEADER = "kind\tjar\tarm\tmenu\tlabel\tclass\n"
 
 #: What the team's install yields, so a reader meets the numbers before the 400 rows.

@@ -5,3 +5,8 @@ showDialog above light	macro	415	flags were 415; thresholdWarningShown=true useM
 flag cleared, previewing false	macro	true	the :179 veto needs a Cancel and a macro cannot give one; thresholdWarningShown=true
 flag set, previewing false	macro	true	no box is built at all; same answer as the row above, which is the point
 showDialog above only	macro	415	thresholdWarningShown=false useMinThreshold=true; the branch never ran
+Find Maxima message label	macro	ij.gui.MultiLineLabel	MaximumFinder.java:174-177, and the control: #167 paid this one; 2 newlines over 3 lines, and addMessage:793 asks indexOf only -- one would do
+ZProjection message label	macro	ij.gui.MultiLineLabel	ZProjector.java:151, off the public static final at :33-36; 2 newlines over 3 lines, and addMessage:793 asks indexOf only -- one would do
+ZProjection box	macro	true	ZProjector.java:151, off the public static final at :33-36; Window.getWindows 7 -> 8, isShowing 0 -> 0
+Update Entire Stack? message label	macro	ij.gui.MultiLineLabel	LutApplier.java:112-115, composed here as ij1 composes it; 3 newlines over 4 lines, and addMessage:793 asks indexOf only -- one would do
+Update Entire Stack? box	macro	true	LutApplier.java:112-115, composed here as ij1 composes it; Window.getWindows 9 -> 10, isShowing 0 -> 0

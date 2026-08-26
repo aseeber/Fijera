@@ -9,6 +9,14 @@
 // `tests/test_plugin_filter_runner.py` reads that file back. Findings in
 // `docs/wayfinder/the-message-box.md`.
 //
+// [#194] added the last five rows, and they are the other two call sites PyFiji has plus
+// the question that decides what each owes on the arm this file cannot drive. The whole of
+// that question is `addMessage`'s `text.indexOf('\n')>=0` (`GenericDialog.java:792-796`),
+// and `getMessage()` (`:1651`) hands back the `theLabel` it chose -- so **which component a
+// message builds is measurable with no window at all**, and this file asks rather than
+// reading the string. It is asked because reading it is what went wrong: #167's own findings
+// doc and #194's body both call `ZProjector.lutMessage` single-line, and it is three.
+//
 // NO FIJI LAUNCH, AND NO WINDOW -- `oval_mask_reference.js`'s technique, with a gate
 // =================================================================================
 // `docs/agents/measuring.md`'s third technique: the bundled JRE's `jjs` with
@@ -171,6 +179,58 @@ function body() {
         third === 4096 ? 'DONE' : String(third),
         'thresholdWarningShown=' + field(second, 'thresholdWarningShown')
         + ' useMinThreshold=' + stat('useMinThreshold') + '; the branch never ran');
+
+    // 7-11. [#194]'s two call sites, and the control they are compared against.
+    //
+    // `lutMessage` is `public static final` (`ZProjector.java:33-36`), so ij1 hands over the
+    // real string; `LutApplier:112-115` composes its own at the call site, so that one is
+    // built here the way ij1 builds it, `n` and all. The `n` is 17 because it only has to be
+    // a number the message can carry -- no stack is projected here.
+    //
+    // **The label rows are the finding.** A message with a newline anywhere in it builds an
+    // `ij.gui.MultiLineLabel` rather than a `java.awt.Label` (`:792-796`), and that Canvas is
+    // the one component PyFiji's `GenericDialog` has not got. So `ij.gui.MultiLineLabel` in
+    // the `answer` column is a *refusal PyFiji still owes on the windowed arm*, and
+    // `java.awt.Label` would have meant the row was finished in both. All three read the
+    // same, which is what says the two rows #194 paid are not different from each other and
+    // not different from the row #167 already paid.
+    var ZProjector = Java.type('ij.plugin.ZProjector');
+    var rgbQuestion = 'Apply brightness and contrast settings\n'
+        + 'to all ' + 17 + ' slices in the stack?\n \n'
+        + 'NOTE: There is no Undo for this operation.';
+
+    var sites = [
+        ['Find Maxima', '"Above Lower Threshold" option cannot be used\n'
+            + 'when finding minima (image with light background\n'
+            + 'or image with dark background and inverting LUT).',
+         'MaximumFinder.java:174-177, and the control: #167 paid this one'],
+        ['ZProjection', ZProjector.lutMessage,
+         'ZProjector.java:151, off the public static final at :33-36'],
+        ['Update Entire Stack?', rgbQuestion,
+         'LutApplier.java:112-115, composed here as ij1 composes it']
+    ];
+
+    for (var s = 0; s < sites.length; s++) {
+        var title = sites[s][0], msg = sites[s][1], cite = sites[s][2];
+        var newlines = msg.split('\n').length - 1;
+
+        // The component, off ij1's own choice rather than off the string.
+        var probe = new GenericDialog(title);
+        probe.addMessage(msg);
+        var label = probe.getMessage().getClass().getName();
+        probe.dispose();
+        row(title + ' message label', label,
+            cite + '; ' + newlines + ' newlines over ' + (newlines + 1) + ' lines, and '
+            + 'addMessage:793 asks indexOf only -- one would do');
+
+        // And the answer, per site, so no reader has to generalise `box under macro`.
+        if (title !== 'Find Maxima') {
+            var was = windows(), wasShown = showing();
+            row(title + ' box', String(IJ.showMessageWithCancel(title, msg)),
+                cite + '; Window.getWindows ' + was + ' -> ' + windows()
+                + ', isShowing ' + wasShown + ' -> ' + showing());
+        }
+    }
 }
 
 var thread = new Thread(function () {

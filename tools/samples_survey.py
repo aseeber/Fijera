@@ -396,9 +396,37 @@ COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 #: nothing else in the tree can re-derive without a Fiji launch, which is the same purchase the
 #: 960 KB below makes and for the same reason.
 #:
+#: **RE-MEASURED at 23_581_428 by [#224](https://github.com/aseeber/PyFiji/issues/224)**, and
+#: the attribution the band asks for. The figure was last set at `8f41adc`, whose tree was
+#: 22_305_731; twenty-one commits later the staged index is 23_581_428, so **+1_275_697
+#: (+5.7%)**. Per commit, largest first — `git ls-tree -r -l <rev>` summed:
+#:
+#:   +176_158  this     #224, the calibrated arm: reference, survey, command module, 2 tests
+#:   +174_605  5ba0a65  the fifth door
+#:    +94_572  55b44fa  the row was the wrong unit
+#:    +90_421  022363f  the write and the read in different JVMs
+#:    +89_500  cd43d12  the dismisser that stopped at row 340
+#:    +89_230  65fb23c  the key that was a key in one file
+#:    +86_530  1f0055b  the population of one
+#:    +71_307  7fb534a  the clipboard witness with no reader
+#:   +403_374  the remaining thirteen commits, none over 70 KB
+#:
+#: **The shape has changed since #175 and that is the finding.** That re-measurement found
+#: four of its top five were one thing — a wayfinder ticket answering an `instrument gap` by
+#: building a census, and three consecutive ones were over half the growth. This band has no
+#: such concentration: the largest is 14% of the total, the top eight are 68%, and they are
+#: eight *different* kinds of ticket. So the growth is no longer structural in #175's sense
+#: and the question it raised — whether a census's four tables are the right committed form —
+#: is not the question this one raises. What these commits share is narrower and harder to
+#: argue with: each commits a **purpose-built reference** that nothing in the tree can
+#: re-derive without a Fiji launch or a `jjs` run against the pinned jar, plus the instrument
+#: that produced it. #224's 176 KB is 29 KB of measured table and the rest instrument, reader
+#: and tests, which is the ratio the band should expect to keep seeing while the map's
+#: remaining rows are built.
+#:
 #: What is NOT in this figure: `hel1.tif` and `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` are untracked on
 #: purpose and always have been.
-TRACKED_BYTES = 22_303_758
+TRACKED_BYTES = 23_581_428
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

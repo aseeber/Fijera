@@ -57,6 +57,7 @@ import command_survey as cs                                        # noqa: E402
 from pyfiji.ij1 import (auto_thresholder, executer, image_processor, image_stack,   # noqa: E402
                         lut, lut_applier, macro, prefs, plugin_filter,
                         plugin_filter_runner, stack_processor, thresholder, undo)
+from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY8, GRAY16, NO_THRESHOLD,   # noqa: E402
                                    ImagePlus)
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
@@ -606,8 +607,6 @@ def test_lut_applier_refuses_the_seventy_lines_no_reference_row_reaches(tmp_path
     imp.luts[0].min, imp.luts[0].max = 10.0, 200.0        # past the display-range gate
     with pytest.raises(NotTranscribed, match=r"apply's table \(:55-102\)"):
         lut_applier.LutApplier().apply(imp, imp.processor())
-    with pytest.raises(NotTranscribed, match="applyRGBStack"):
-        lut_applier.LutApplier().apply_rgb_stack(imp)
     # The RGB arm, which needs an RGB image to reach at all.
     rgb = ImagePlus("rgb", np.zeros((4, 4), np.uint32), image_type=COLOR_RGB)
     rgb.luts[0].min, rgb.luts[0].max = 10.0, 200.0
@@ -615,6 +614,114 @@ def test_lut_applier_refuses_the_seventy_lines_no_reference_row_reaches(tmp_path
         lut_applier.LutApplier().apply(rgb, rgb.processor())
     for method in ("applyRGBStack", "resetContrastAdjuster"):
         assert f"{method}(" in LUT_APPLIER_JAVA
+    # `applyRGBStack` is named by the refusal as **built**, not as owed: #194. The arm
+    # `:43-54` still refuses is the two statements that run after either branch.
+    with pytest.raises(NotTranscribed) as raised:
+        lut_applier.LutApplier().apply(rgb, rgb.processor())
+    assert "`apply_rgb_stack` and is built" in str(raised.value)
+    assert "caSnapshot" in str(raised.value), "which is what it does still wait on"
+
+
+def _rgb_stack():
+    """A three-slice RGB stack whose slices **disagree**, current slice 2.
+
+    They disagree on purpose: `applyRGBStack:120` skips the current slice, and a loop that
+    did not would be indistinguishable on a stack of identical planes.
+    """
+    volume = np.zeros((3, 2, 2), np.uint32)
+    for z in range(3):
+        volume[z] = 0xFF000000 | (0x101010 * (z + 1))
+    imp = ImagePlus("rgb3", volume, image_type=COLOR_RGB)
+    imp.set_slice(2)
+    return imp
+
+
+def _slices(imp):
+    """Every plane, by flat index, leaving the current slice where it was found."""
+    keep = imp.current_slice
+    try:
+        return [(imp.set_slice(i), imp.plane().copy())[1]
+                for i in range(1, imp.stack_size() + 1)]
+    finally:
+        imp.set_slice(keep)
+
+
+def test_apply_rgb_stack_asks_once_and_then_moves_every_slice_but_the_current():
+    """`applyRGBStack`, `:109-128` — built by
+    [#194](https://github.com/aseeber/PyFiji/issues/194), and **the loop is the assertion**.
+
+    It refused before that ticket, for *"the modal message-box host"* — and there was no
+    such host to wait for: `IJ.showMessageWithCancel` is four lines over a `GenericDialog`
+    ([#167](https://github.com/aseeber/PyFiji/issues/167)) and the per-slice half is
+    `color_processor.set_min_and_max`, which this repo already had.
+
+    Three properties, and each needs a different part of the loop to be right:
+
+    * `i!=current` (`:120`) — the slice the user is on keeps its pixels, because ij1's
+      caller has already applied the range to it.
+    * the range lands on the **front plane only** each pass, which is
+      `color_processor.set_min_and_max`'s #91 rule and the whole reason `setSlice` (`:121`)
+      is inside the loop rather than before it.
+    * `imp.setSlice(current)` (`:127`) puts the image back where it was found.
+
+    The progress fractions are `(double)i/n` (`:124`) and the current slice is skipped, so
+    the list witnesses the loop's *shape* and not only its length.
+    """
+    imp = _rgb_stack()
+    before = _slices(imp)
+
+    applier = lut_applier.LutApplier()
+    applier.min, applier.max = 10, 200
+
+    asked = []
+    real = IJ.show_message_with_cancel
+    IJ.show_message_with_cancel = lambda title, message: (
+        asked.append((title, message)) or True)
+    IJ.progress.clear()
+    try:
+        applier.apply_rgb_stack(imp)
+    finally:
+        IJ.show_message_with_cancel = real
+
+    # `:112-115` — asked once, with ij1's own title and ij1's own message, `n` and all.
+    assert asked == [("Update Entire Stack?",
+                      lut_applier.RGB_STACK_QUESTION.format(n=3))]
+    assert applier.canceled is False, "`:116` is the other arm"
+
+    after = _slices(imp)
+    assert np.array_equal(after[1], before[1]), (
+        "slice 2 is `current`, and `:120` skips it")
+    for z in (0, 2):
+        assert not np.array_equal(after[z], before[z]), f"slice {z + 1} moved"
+    assert imp.current_slice == 2, "`:127` puts it back"
+    # `(double)i/n` for i in 1, 3 — two passes, not three, and no `+1`.
+    assert IJ.progress == [1 / 3, 3 / 3]
+
+
+def test_apply_rgb_stack_cancelled_writes_the_field_and_touches_no_slice():
+    """`:116-117` — the arm that makes `canceled` (`:15`) something other than dead state.
+
+    Its own case because the field has **no reader** in the class: ij1 leaves it for a caller
+    that does not exist, so `:116` is only visible in the field itself, and the only evidence
+    `:117` returned is that no slice moved and the progress bar was never told anything.
+    """
+    imp = _rgb_stack()
+    before = _slices(imp)
+
+    applier = lut_applier.LutApplier()
+    applier.min, applier.max = 10, 200
+    real = IJ.show_message_with_cancel
+    IJ.show_message_with_cancel = lambda title, message: False
+    IJ.progress.clear()
+    try:
+        applier.apply_rgb_stack(imp)
+    finally:
+        IJ.show_message_with_cancel = real
+
+    assert applier.canceled is True, "`:116`"
+    assert IJ.progress == [], "`:117` returns before the loop"
+    for z, plane in enumerate(_slices(imp)):
+        assert np.array_equal(plane, before[z]), f"slice {z + 1} untouched"
 
 
 def test_the_display_range_gate_is_click_only_and_refuses(tmp_path):

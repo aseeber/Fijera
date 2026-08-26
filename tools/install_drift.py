@@ -83,6 +83,12 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "src"))
 sys.path.insert(0, HERE)
 
+#: `tools/check_sweep.py` reads this (#196). The comparison is against an install and
+#: there is no default one, so a bare `--check` has nothing to compare and argparse
+#: refuses before this file runs. **Declared rather than left to the exit code**: an
+#: argparse 2 and a crash are the same number, and a sweep cannot tell them apart.
+BARE_CHECK = "needs: --ijpath <install>"
+
 INVENTORY = os.path.join(ROOT, "docs", "wayfinder", "command-inventory.tsv")
 LUTS = os.path.join(ROOT, "docs", "wayfinder", "luts-listing.tsv")
 

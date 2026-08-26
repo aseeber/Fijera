@@ -1335,6 +1335,58 @@ CALIBRATE_CONVERSIONS = Key(
          "shortcut: it is these two specifically.",
 )
 
+WEIGHTED_COLOR = Key(
+    "prefs.options bit WEIGHTED", False,
+    load="Prefs.java:562",
+    save="Prefs.java:607",
+    timing=CLASS_LOAD,
+    note="Bit 1<<8, Prefs.java:44 — and **the only one of the four settings "
+         "`Edit ▸ Options ▸ Conversions...` writes that persists at all**, which is "
+         "why it is here as a loaded key while DO_SCALING and "
+         "CALIBRATE_CONVERSIONS carry a `load` of None.\n"
+         "\n"
+         "**The field is a shadow and the weights are the value.** `Prefs.java:562-564` "
+         "reads the bit and then calls `ColorProcessor.setWeightingFactors(0.299, 0.587, "
+         "0.114)` if it is set; `Options.java:188` writes the bit and `:192-195` sets the "
+         "same three factors, or restores thirds. Nothing reads `Prefs.weightedColor` to "
+         "decide an arithmetic — `ColorProcessor`'s statics are what every RGB conversion "
+         "reads — so the bit is a persisted *record* of a state held elsewhere. Its two "
+         "other readers agree: `JavaProperties.java:103` prints it, and "
+         "`Functions.java:2961-2963` **recomputes** it from the live factors after a macro "
+         "has changed them rather than trusting it.\n"
+         "\n"
+         "That is why `color_processor.weighting_factors()` is the store and this is not "
+         "a second one — the split DO_SCALING's note argues against. The team's file has "
+         "the bit clear.",
+)
+
+FULL_RANGE_16BIT_INVERSIONS = Key(
+    "prefs.fullRange16bitInversions", False,
+    note="Declared at Prefs.java:195 and **never loaded and never saved** — no bit "
+         "constant, no key, and nothing commented out either. That is "
+         "OPEN_GRAYSCALE_JPEGS_AS_RGB's shape and not CALIBRATE_CONVERSIONS's, and the "
+         "difference is the whole reason both notes spell it out: a commented-out pair "
+         "is a preference somebody switched off, and no pair at all is a field that was "
+         "never one. Grepped: six appearances in 1.54p — the declaration, two writers "
+         "(`Options.java:189`'s *Full range 16-bit inversions* checkbox and "
+         "`Functions.java:4792`'s `setOption` macro function), one reader, and the "
+         "checkbox's own default at `Options.java:181` plus the comment above the "
+         "reader.\n"
+         "\n"
+         "**The one reader is `ShortProcessor.java:583`, inside `invert()`**: with the "
+         "field set a 16-bit inversion is taken about the full 0..65535, and clear it is "
+         "taken about the image's own range. So this setting reaches pixels — through a "
+         "method PyFiji has not transcribed. `short_processor.py` has no `invert`, and "
+         "`Edit ▸ Invert` is not built. The key exists so that "
+         "`Edit ▸ Options ▸ Conversions...` writes what ij1 writes; the arithmetic it "
+         "selects is refused **by name** at the site that would read it, which is "
+         "`options.NOT_TRANSCRIBED['full']`.\n"
+         "\n"
+         "So a fresh Fiji cannot have this true — like OPEN_GRAYSCALE_JPEGS_AS_RGB, "
+         "`False` here is a property of the application rather than a reading of one "
+         "JVM, and the only ways to see the other branch are the dialog and a macro.",
+)
+
 AUTO_CONTRAST = Key(
     "prefs.autocontrast", False,
     note="Declared at Prefs.java:154 and never loaded or saved at all — no bit "
@@ -1518,7 +1570,8 @@ PRECISION = Key(
 REGISTRY: tuple[Key, ...] = (
     ROICOLOR, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
     USE_INVERTING_LUT,
-    DO_SCALING, CALIBRATE_CONVERSIONS, AUTO_CONTRAST,
+    DO_SCALING, CALIBRATE_CONVERSIONS, WEIGHTED_COLOR,
+    FULL_RANGE_16BIT_INVERSIONS, AUTO_CONTRAST,
     OPEN_GRAYSCALE_JPEGS_AS_RGB, DEFAULT_16BIT_RANGE, DIR_IMAGE,
     NEW_TYPE, NEW_FILL, NEW_WIDTH, NEW_HEIGHT, NEW_SLICES,
     PRECISION,

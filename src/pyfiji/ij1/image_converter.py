@@ -51,7 +51,10 @@ fixture is a stack (#28). Corrected there, measured here.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import prefs
+import numpy as np
+
+from pyfiji.ij1 import calibration, prefs
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import GRAY8, GRAY16, GRAY32, COLOR_256, COLOR_RGB
 from pyfiji.ij1.lut import grayscale, inverting
 # The general refusal, raised by four of the branches below. It lived *here* until
@@ -96,6 +99,302 @@ def set_do_scaling(value: bool) -> None:
     prefs.set(prefs.DO_SCALING, bool(value))
 
 
+def straight_line_through(min2: float, max2: float, max_range: int) -> tuple[float, float]:
+    """`CurveFitter(x, y).doFit(STRAIGHT_LINE, false)` for the two points
+    `(0, min2)` and `(max_range, max2)` — ImageConverter.java:105-113 — **as a closed
+    form, because that is what it was measured to be.**
+
+    `convertAndCalibrate` fits a straight line through exactly two points. A two-point
+    least-squares straight line is the line through them, so the parameters ought to be
+    `(min2, (max2 - min2) / max_range)` — but *ought to* is the reading, and ij1's
+    `CurveFitter` is a simplex minimiser with a linear-regression fast path, so whether it
+    lands on the closed form **bit for bit** is a measurement and not an argument.
+
+    It does, on all 18 cases of `docs/wayfinder/calibrate-reference.tsv`'s `fit` group:
+    both parameters recorded as `Double.doubleToRawLongBits`, beside the closed form
+    computed in the same JVM, and every row answers `closed-form`. The cases cover the
+    degenerate line (`min2 == max2`, where the slope is zero and the intercept is the
+    value), a negative interval, a signed 16-bit span, and both values of `max_range`.
+
+    **So PyFiji does not owe a `CurveFitter`**, and that is the whole of why this method
+    is transcribed rather than refused. `curve_fitter.py` has `f()` — evaluating a fitted
+    function — and no `do_fit`; adding one for this caller would have been a mechanism
+    ticket (ADR 0014 counts those separately) and it is not needed.
+
+    A `max_range` of zero is not reachable from either caller — `:104` is a two-way choice
+    between 255 and 65535 — so no guard is transcribed for it.
+    """
+    return float(min2), (float(max2) - float(min2)) / max_range
+
+
+def convert_and_calibrate(imp, type_name: str) -> None:
+    """ImageConverter.convertAndCalibrate, ImageConverter.java:79-120.
+
+    **Reachable, and the shortfall that used to stand here was the second half of a
+    corrected claim.** `Prefs.calibrateConversions` cannot be true at *startup* — its load
+    and its save are both commented out — and it is assigned inside a session by
+    `Options.java:187`. #189 corrected the comment; this ticket built the row that does the
+    assigning, so the branch is reachable in PyFiji too and the refusal had to go.
+
+    WHAT SEPARATES THIS FROM `convertToGray8`'s OTHER ARM
+    ====================================================
+    One thing, and it moves pixels: `:86` calls `resetMinAndMax()` **before** converting,
+    so the scale factor is over the image's own data range and not over the display range.
+    `docs/wayfinder/calibrate-reference.tsv`'s `b16r` is the specimen that says so — its
+    display range is 500..3000 and its pixels run 1000..65535, and the two arms return
+    different digests off the same input. About half the specimens there return the *same
+    pixels* on both arms and still differ, because of the second thing:
+
+    **it always installs a calibration**, `STRAIGHT_LINE` with the fitted pair and the unit
+    `"8-bit converted"` (`:114`). A pixel digest alone cannot see that, which is why the
+    reference carries `calfunc`, `calunit` and `calibrated` as columns of their own.
+
+    The display range afterwards is the *old* range put back through the *new* calibration
+    (`:115-116`), so it comes out in calibrated units — and then the `ByteProcessor` it now
+    lands on quantises it, `-1.9756721159060973..7.902688463624389` becoming `-2..8`. The
+    reference records both: the unrounded pair in the `dbg` group's Log line, which is the
+    only place `:117` makes it visible, and the stored pair in `range`.
+
+    THE STACK ARM IS REACHABLE, AND NOT FROM HERE
+    =============================================
+    `convertToGray8` returns to `StackConverter` at `:25-28`, before the flag is ever read,
+    so `:90`'s `stackSize>1` cannot be true on the path that leaves this module. It is
+    reachable all the same: **`StackConverter.convertToGray8` carries its own copy of the
+    same branch** (`StackConverter.java:45-50`) and calls straight back here. The reference
+    measured that before the source was read — `st16`'s two rows differ — which is this
+    map's own rule about reading working exactly as advertised.
+
+    `:92`'s `new StackStatistics(imp)` is **not** a transcription PyFiji owes, and that is
+    also measured rather than assumed. `StackStatistics` reports *calibrated* values, so on
+    a calibrated specimen it answers something that is not a pixel — but `:91` disables the
+    density calibration one line before it is constructed, and after that its `min`/`max`
+    are the stack's raw extremes on every specimen (`stats` group's `disabled` door). So the
+    arm is `planes.min()` and `planes.max()`, and both doors are in the table because a
+    reference with only the disabled one would have been right for the wrong reason.
+
+    **A selection is the other precondition, and it is a refusal** — `StackStatistics`
+    restricts its histogram to the ROI and a whole-plane scan does not. See
+    `_stack_extremes`.
+
+    WHAT IS REFUSED, AND EACH BY NAME
+    =================================
+    Three arms, and none of them is *this* method falling short:
+
+    * **`"16-bit"`** — the other caller's argument (`:72`, `convertToGray16`), which needs
+      `ip.convertToShort(true)`. `convertToGray16` is not built.
+    * **32-bit input** — `ip.convertToByte(true)` on a `FloatProcessor` is
+      `TypeConverter.convertFloatToByte`, which `convert_to_gray8` already refuses by the
+      same name one branch above.
+    * **A calibrated 16-bit image**, which `:32-33` sends through `convertToGray32` first
+      and therefore arrives here as 32-bit. The refusal is the one above; the reference's
+      `s16` and `cal16` rows are what it covers.
+    """
+    from pyfiji.ij1.image_plus import java_round
+
+    set_do_scaling(True)                                          # :80
+    cal = imp.calibration                                         # :81
+    stack_size = imp.stack_size()                                 # :83
+    # :84-85 — read **before** the reset, and they are the range the *display* is showing.
+    lo, hi = imp.display_range()
+    imp.reset_min_and_max()                                       # :86
+    min2, max2 = imp.display_range()                              # :87-88
+    eight_bit = type_name == "8-bit"                              # :89
+    if not eight_bit:
+        # `:101` — the arm `convertToGray16` reaches. Refused by the method it needs
+        # rather than by this one, so the sentence names something a ticket can build.
+        raise NotTranscribed(
+            "TypeConverter.convertByteToShort/convertFloatToShort "
+            "(TypeConverter.java:159, :168) — ImageConverter.java:101's "
+            "ip.convertToShort(true), and ImageConverter.convertToGray16 is not built, "
+            f"which is the only caller that passes {type_name!r}")
+
+    if stack_size > 1:                                            # :90
+        cal.disable_density_calibration()                         # :91
+        if imp.image_type != GRAY16:
+            raise NotTranscribed(
+                "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "
+                "ImageConverter.convertStack (:137) on a 32-bit stack")
+        # :92-94 — `StackStatistics` after the line above is the raw extremes; see the
+        # docstring's `stats` paragraph for the measurement that says so. Walked plane by
+        # plane rather than through `ArrayPlanes.array`, because `PlaneSource` is the
+        # contract and a `FilePlanes` stack has no single array to take a `min()` of.
+        min2, max2 = _stack_extremes(imp)
+        _convert_stack(imp, min2, max2)                           # :95
+    else:                                                         # :96
+        # :97-102 — `ip.convertToByte(true)`, and the `true` is not `getDoScaling()`:
+        # this arm scales unconditionally.
+        #
+        # **Substituting `get_do_scaling()` for the literal is an equivalent mutant**, and
+        # recorded rather than killed because the equivalence *is* the transcribed fact:
+        # `:80` set the static true as this method's first statement and nothing between
+        # can move it, which is precisely why ij1 puts that line where it does. A test
+        # separating the two would have to reach in and change the static mid-method, i.e.
+        # test a state the method cannot be in.
+        #
+        # **Which method `convertToByte` is depends on the processor**, so the refusal has
+        # to as well. A single `!= GRAY16` guard named `convertFloatToByte` for every type
+        # it turned away, including an 8-bit image, where the method ij1 reaches is the
+        # identity and there is nothing to build. `dbg/a8` is the row that said so.
+        if imp.image_type == GRAY16:
+            # **No rounding here and there is one in `_convert_stack`**, which looks like an
+            # inconsistency and is the difference between the two arms in ij1: `convertStack`
+            # goes through `ip1.setMinAndMax(min, max)` (`:135`), whose `ShortProcessor`
+            # override rounds, and this arm never calls it at all — `convertToByte` reads the
+            # processor's own min and max, which `resetMinAndMax` has just set from the
+            # pixels. A `java_round` here transcribes nothing. It made no difference to any
+            # measurable cell either, because both arms' bounds are integral on every
+            # reachable input; a mutation pass found it that way and it came out rather than
+            # being kept as harmless.
+            out = convert_short_to_byte(imp.plane(), min2, max2, True)
+            imp.set_processor(None, out, GRAY8)
+            _reset_byte_range(imp)
+        elif imp.image_type == GRAY8:
+            # `TypeConverter.convertToByte` returns the `ByteProcessor` it was handed
+            # (`TypeConverter.java:35-36`, the `case BYTE: return ip;` arm of `:33-46`),
+            # so `:102`'s `setProcessor` installs the same
+            # pixels back and the whole of this arm's effect is the postlude below.
+            # Unreachable from `convertToGray8`, whose guard at `:30` excludes GRAY8 —
+            # and `convertAndCalibrate` is `public static`, so ADR 0020's hosted code can
+            # call it directly and the reference has both doors.
+            pass
+        else:
+            raise NotTranscribed(
+                "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "
+                "ImageConverter.convertAndCalibrate (:99) reaches it for a 32-bit image, "
+                "and for a calibrated 16-bit one through :32-33's convertToGray32"
+                if imp.image_type == GRAY32 else
+                "TypeConverter.convertRGBToByte's calibrated caller "
+                "(ImageConverter.java:99) — convertAndCalibrate on a colour processor, "
+                "which no menu row reaches because :30 admits only GRAY16 and GRAY32")
+
+    max_range = 255 if eight_bit else 65535                       # :104
+    parameters = straight_line_through(min2, max2, max_range)     # :105-113
+    # :114 — and `cal` is the **live** calibration object, mutated after the processor was
+    # replaced. `set_processor`/`set_stack` do not install a copy over it, so the write
+    # lands; `imp.calibration` is read back rather than `cal` wherever that matters.
+    cal.set_function(calibration.STRAIGHT_LINE, parameters, type_name + " converted")
+    lo = cal.get_raw_value(lo)                                    # :115
+    hi = cal.get_raw_value(hi)                                    # :116
+    # :117 — `if (IJ.debugMode) IJ.log(...)`. PyFiji has no `IJ.debugMode`, so the line is
+    # a no-op here rather than a shortfall: nothing can set the flag, and the pair it
+    # would print is the pair `:118` stores unrounded. The reference's `dbg` group is
+    # where that pair is recorded, because it is invisible after the quantisation below.
+    imp.set_display_range(lo, hi)                                 # :118
+    imp.repaint_window()                                          # :119
+
+
+def _stack_extremes(imp) -> tuple[float, float]:
+    """`new StackStatistics(imp).min/max` for an **uncalibrated** stack,
+    ImageConverter.java:92-94.
+
+    Not a transcription of `StackStatistics` and not a stand-in for one: it is the answer
+    that class gives in this one context, measured. `docs/wayfinder/calibrate-reference.tsv`'s
+    `stats` group asks the question twice per specimen — once as built and once after
+    `disableDensityCalibration()`, which is what `:91` has just done — and the second door
+    answers the raw extremes on all eight. Called anywhere else, `StackStatistics` answers
+    calibrated values and this function would be wrong, which is why it is private and its
+    one caller is the line below `:91`.
+
+    **The guard is what makes `:91` load-bearing here, and it is there because a mutation
+    pass said it was not.** Deleting `cal.disable_density_calibration()` from the caller
+    survived every test: a raw numpy scan does not care whether a calibration is installed,
+    where `StackStatistics` does, so PyFiji agreed with ij1 for a reason PyFiji did not
+    have. That is an equivalent mutant *today* and a live defect the day this function is
+    replaced by a real `StackStatistics` — so rather than record it as equivalent, the
+    precondition the docstring already claimed is asserted.
+
+    **AND IT RESTRICTS TO THE SELECTION, WHICH IS THE SECOND PRECONDITION AND A REFUSAL.**
+    `StackStatistics.sum16BitHistograms` (`StackStatistics.java:255-263`) reads
+    `imp.getRoi()` and sets it on each slice before taking the histogram, so `min2`/`max2`
+    come from *inside* the selection. A whole-plane scan is simply wrong there — measured,
+    not argued: `docs/wayfinder/calibrate-reference.tsv`'s `roi` and `noroi` groups drive
+    the same specimen with and without a 2x1 rectangle, and on `stroi16` the pixels, the
+    display range and **both calibration coefficients** all move.
+
+    **No menu row can reach it, and the reason is one line in a third class**:
+    `Converter.convert` deletes the ROI at `Converter.java:50` before converting and puts
+    it back at `:141-142`. So the population of this refusal is the `public static` door
+    alone, which ADR 0020's hosted code can take. It refuses rather than guessing, because
+    the alternative is a silently wrong scale factor on an arm nothing else watches — and
+    the first `roi` specimen this reference had could not tell the two apart, which is how
+    close this came to being recorded as *"the ROI does not matter"*.
+    """
+    if imp.calibration.calibrated():
+        raise AssertionError(
+            "_stack_extremes stands in for StackStatistics, which reports CALIBRATED "
+            "values; ImageConverter.java:91 disables the density calibration one line "
+            "before :92 constructs it, and this image still has one")
+    if imp.roi is not None:
+        raise NotTranscribed(
+            "StackStatistics with a selection (StackStatistics.java:255-263) — "
+            "ImageConverter.java:92 takes its scaling range from inside the ROI, and "
+            "PyFiji scans whole planes. Unreachable from a menu row, because "
+            "Converter.java:50 deletes the selection before converting")
+    nT, nZ, nC, _, _ = imp.planes.shape
+    lo = hi = None
+    for t in range(nT):
+        for z in range(nZ):
+            for c in range(nC):
+                px = imp.planes.plane(t, z, c)
+                p_lo, p_hi = float(px.min()), float(px.max())
+                lo = p_lo if lo is None or p_lo < lo else lo
+                hi = p_hi if hi is None or p_hi > hi else hi
+    return lo, hi
+
+
+def _convert_stack(imp, min2: float, max2: float) -> None:
+    """ImageConverter.convertStack, ImageConverter.java:122-150 — the 8-bit arm.
+
+    ij1 walks the stack destructively — `:134`'s `getProcessor(1)` and `:140`'s
+    `deleteSlice(1)` into a second
+    stack — which reverses nothing and is transcribed as a straight iteration, the same
+    reading `stack_converter.convert_to_gray8` takes of its own loop.
+
+    **The range is set on each slice and therefore rounded on each slice** (`:135`):
+    `ip1.setMinAndMax(min, max)` goes through `ShortProcessor.setMinAndMax`'s
+    `(int)Math.round(...)` before `convertToByte` reads it back, where
+    `convert_short_to_byte` itself truncates (`int(dmin)`, matching `(int)ip.getMin()`).
+    Round-then-truncate and truncate differ for any fractional bound.
+
+    **Equivalent mutant, recorded rather than killed**: replacing `java_round` with `int`
+    here survives the suite, because `_stack_extremes` returns a uint16 array's own extremes
+    and those are integral on every input that reaches this function. The step is kept
+    because it is a line ij1 executes and the equivalence is a property of the *specimens*,
+    not of the method — a `StackStatistics` transcription that ever returned a fractional
+    bound would make the two differ, which is the direction this file is heading in.
+
+    `:149`'s `ImageConverter.record()` is the Recorder, which PyFiji does not have; it is
+    the same absence `converter.py` records for the rest of the class.
+    """
+    from pyfiji.ij1.image_plus import ArrayPlanes, java_round
+
+    lo, hi = java_round(min2), java_round(max2)
+    nT, nZ, nC, h, w = imp.planes.shape
+    # :129-130 — `inc = nSlices/20; if (inc<1) inc = 1;`, integer division, so a stack
+    # reports progress about twenty times however long it is.
+    n_slices = imp.stack_size()
+    inc = max(n_slices // 20, 1)
+    out = np.empty((nT, nZ, nC, h, w), dtype=np.uint8)
+    i = 0
+    for t in range(nT):
+        for z in range(nZ):
+            for c in range(nC):
+                i += 1
+                out[t, z, c] = convert_short_to_byte(
+                    imp.planes.plane(t, z, c), lo, hi, True)
+                if i % inc == 0:
+                    IJ.show_progress(i / n_slices)                # :143
+                    # :144 — "Converting to 16-bits", **on the 8-bit arm too**. The string
+                    # is wrong in ij1 and it is user-visible, so it is reproduced.
+                    IJ.show_status(f"Converting to 16-bits: {i}/{n_slices}")
+    # **`:147` then `:148`, and the order is ij1's rather than the obvious one**: the
+    # progress bar is driven to full *before* the converted stack is installed, not after.
+    # Writing these the other way round is the natural thing to do and a caller watching
+    # `show_progress` would then see the bar finish one step late on every stack.
+    IJ.show_progress(1.0)                                         # :147
+    imp.set_stack(None, ArrayPlanes(out), GRAY8)                  # :148
+
+
 class ImageConverter:
     """ImageConverter, ImageConverter.java:11-21."""
 
@@ -120,26 +419,44 @@ class ImageConverter:
                 # session: `Options.java:187` assigns it from the *Calibrate* box in
                 # `Edit ▸ Options ▸ Conversions…` and `:190-191` reads it back. So
                 # the branch is reachable in ij1 and this comment used to say it was
-                # dead — #189's finding, one field over from `doScaling`'s. It is
-                # unreachable in PyFiji only because `Conversions...` is not built,
-                # which makes this a shortfall rather than dead code. The guard is
-                # transcribed so the shape of the method survives.
-                raise NotTranscribed(
-                    "ImageConverter.convertAndCalibrate (:34) — reachable in 1.54p "
-                    "only after Edit > Options > Conversions sets Calibrate, which "
-                    "PyFiji has not built")
-            if self.type == GRAY32:
-                raise NotTranscribed(
-                    "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "
-                    "32-bit to 8-bit is not milestone 1's conversion")
-            lo, hi = imp.display_range()
-            out = convert_short_to_byte(imp.plane(), lo, hi, get_do_scaling())
-            # :36 — `imp.setProcessor(null, ip.convertToByte(doScaling))`. The
-            # explicit GRAY8 is the one thing that cannot be transcribed: ij1
-            # derives the type from the processor's Java class, and a `uint8`
-            # array is ambiguous between GRAY8 and COLOR_256.
-            imp.set_processor(None, out, GRAY8)
-            _reset_byte_range(imp)
+                # dead — #189's finding, one field over from `doScaling`'s.
+                #
+                # **It is reachable in PyFiji now too**, because #224 built that row:
+                # `options.Options.conversions` is the assignment, and the shortfall
+                # that used to stand here is discharged. What is still refused is
+                # narrower and it is refused inside `convert_and_calibrate`, by the
+                # method each arm needs.
+                if self.type == GRAY16 and imp.calibration.calibrated():
+                    # :32-33 — a *calibrated* 16-bit image is converted to 32-bit
+                    # first, so `convertAndCalibrate` receives a FloatProcessor and
+                    # the refusal it raises is `convertFloatToByte`'s. The detour
+                    # itself is built, which is why it runs before the refusal
+                    # rather than being folded into it: a reader of the traceback
+                    # sees the conversion that happened and the one that did not.
+                    self.convert_to_gray32()
+                convert_and_calibrate(imp, "8-bit")               # :34
+            else:
+                # **`:36-37`, and it is ij1's `else` rather than a fall-through.** This
+                # used to be straight-line code beneath the branch above, which was
+                # harmless only while that branch could not return: it raised on every
+                # path. Now that it converts, the two arms have to be exclusive or a
+                # calibrated conversion would be immediately overwritten by an
+                # uncalibrated one — the same pixels ij1 does *not* produce.
+                if self.type == GRAY32:
+                    raise NotTranscribed(
+                        "TypeConverter.convertFloatToByte (TypeConverter.java:76) — "
+                        "32-bit to 8-bit is not milestone 1's conversion")
+                lo, hi = imp.display_range()
+                out = convert_short_to_byte(imp.plane(), lo, hi, get_do_scaling())
+                # :36 — `imp.setProcessor(null, ip.convertToByte(doScaling))`. The
+                # explicit GRAY8 is the one thing that cannot be transcribed: ij1
+                # derives the type from the processor's Java class, and a `uint8`
+                # array is ambiguous between GRAY8 and COLOR_256.
+                imp.set_processor(None, out, GRAY8)
+                _reset_byte_range(imp)
+            # :38 — `record()`, the Recorder, which PyFiji does not have. Both arms
+            # reach it and neither returns, so `:50-54`'s `useInvertingLut` postlude
+            # runs for the calibrated conversion exactly as it does for the plain one.
         elif self.type == COLOR_RGB:
             # :40-41 — `imp.setProcessor(null, ip.convertToByte(doScaling))`, straight
             # through `TypeConverter.convertRGBToByte`'s weighted loop. **This arm is
