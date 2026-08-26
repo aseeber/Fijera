@@ -58,7 +58,7 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 #: The figures the resolution comment and ADR 0014's addendum quote. Spelled here as well as in
 #: `PINS`, because a ratchet the suite cannot see is a ratchet the suite does not hold.
 CAUSES = 8
-IN_SCOPE_MISSED = 3
+IN_SCOPE_MISSED = 4
 LOOSE_WRITERS = 18
 TIGHT_WRITERS = 3
 
@@ -121,11 +121,16 @@ def test_the_bounds_are_green_and_cover_every_cause(rows, bounds):
     assert len(rows) == CAUSES
 
 
-def test_what_two_runs_missed_is_three_rows_and_they_are_named(rows):
+def test_what_two_runs_missed_is_four_rows_and_they_are_named(rows):
     """The ticket's third acceptance criterion, by value. A count alone would pass with the
-    wrong three rows in it, and two of these three are the whole argument for option 1."""
+    wrong rows in it, and two of the four are the whole argument for option 1.
+
+    `Capture Image` is here because the first version of this module DROPPED it, on a reading
+    of `ScreenGrabber.captureImage()` that the pinned tree refutes. Named by value so the
+    correction cannot be undone by a count that still adds up.
+    """
     assert cb.missed_rows(rows, in_scope=True) == [
-        "Neuron (5 channels)", "Select Next Lane", "Stack to Images"]
+        "Capture Image", "Neuron (5 channels)", "Select Next Lane", "Stack to Images"]
     assert len(cb.missed_rows(rows, in_scope=True)) == IN_SCOPE_MISSED
 
 
@@ -150,6 +155,27 @@ def test_the_desktop_population_is_not_the_door(rows):
     assert not (caught & door), "the caught rows are not among the rows #220 pointed at"
     assert int(by_cause(rows)["the desktop"]["candidates"]) == 3
     assert len(door) == 24
+
+
+@needs_tree
+def test_every_screengrabber_arm_reaches_a_robot_and_none_is_dropped(rows):
+    """The blocker this module shipped with, held by value.
+
+    `captureImage()` spans ScreenGrabber.java:57-87 and constructs a Robot at :78 -- the first
+    version read to :60, saw `IJ.getImage()`, and dropped the `image` arm. Two `new Robot()`
+    sites, one per method, both reachable, so the predicate drops nothing. Asserting the SITE
+    lines rather than the class list is the point: `robot_classes()` was right and the per-arm
+    split under it was wrong, and no count of classes could tell.
+    """
+    assert cb.robot_sites() == [48, 78]
+    assert len(cb.robot_sites()) == cb.SCREEN_ROBOT_SITES
+    src = (cb.TREE / "ij/plugin/ScreenGrabber.java").read_text(encoding="utf-8")
+    body = src.splitlines()[56:87]          # captureImage(), 1-based :57-:87
+    assert any("new Robot()" in l for l in body)
+    assert any("createScreenCapture" in l for l in body)
+    row = by_cause(rows)["the desktop"]
+    assert row["keeps"] == "3" and row["drops"] == "0"
+    assert row["missed_labels"] == "Capture Image"
 
 
 def test_the_clipboard_population_is_every_row_the_harness_probes(rows):
@@ -195,10 +221,18 @@ def test_the_reaches_column_is_refused_by_its_own_control():
     for label in NETWORK_MEASURED:
         assert network[label]["reaches"] == "no"
         assert label in cr.CENSUS
-    # and it is right for the three classes whose door is at depth zero
-    for row in network.values():
-        if row["klass"] in cb.NETWORK_DEPTH_ZERO and row["reaches"] == "yes":
-            assert row["excluded"] == "yes" or row["label"] in cb.bound_network().kept
+    # and it is right for the three classes whose door is at depth zero. Asserted by VALUE,
+    # not by a loop: the loop this replaced could not fail -- only `Update ImageJ...` is
+    # `reaches=yes` among those classes and it is `excluded=yes`, so the `or` short-circuited
+    # true on the one row it ever saw, and the branch behind it was an unrecorded equivalent
+    # mutant. Review finding, #220.
+    depth_zero_reaching = sorted(r["label"] for r in network.values()
+                                 if r["klass"] in cb.NETWORK_DEPTH_ZERO
+                                 and r["reaches"] == "yes")
+    assert depth_zero_reaching == ["Update ImageJ..."]
+    assert network["Update ImageJ..."]["excluded"] == "yes"
+    # excluded rows never ran, so they have no cell and the predicate must not keep them
+    assert "Update ImageJ..." not in cb.bound_network().kept
 
 
 def test_the_loose_writer_predicate_is_computed_rather_than_dismissed(rows):
@@ -349,6 +383,41 @@ def test_robot_fires_when_the_tree_stops_holding_exactly_one_capture_class(monke
     monkeypatch.setattr(cb, "robot_classes",
                         lambda: ["ij/plugin/ScreenGrabber.java", "ij/plugin/Invented.java"])
     assert tags() == {"robot"}
+
+
+@needs_tree
+def test_sites_fires_when_the_per_arm_grain_moves(monkeypatch, asset_follows):
+    """The clause that exists because a count of CLASSES passed while the split under it was
+    wrong. `robot` and `sites` are two grains of one reading and both are needed."""
+    monkeypatch.setattr(cb, "SCREEN_ROBOT_SITES", 1)
+    assert tags() == {"sites"}
+
+
+@needs_tree
+def test_random_fires_when_the_trees_unseeded_draw_files_move(monkeypatch, asset_follows):
+    """`RANDOM_ARMS` is authored -- no query tells a reachable `new Random()` from an
+    unreachable one -- but the file set it was read out of is a grep, and this holds it."""
+    monkeypatch.setattr(cb, "RANDOM_FILES", cb.RANDOM_FILES[:-1])
+    assert tags() == {"random"}
+
+
+@needs_tree
+def test_scan_fires_when_a_mechanism_grep_stops_returning_its_own_file(monkeypatch,
+                                                                      asset_follows):
+    """Two of the three mechanism scans had no caller at all until this was reviewed, so
+    "each grepped tree-wide" described how they were found and nothing the module ran."""
+    monkeypatch.setitem(cb.MECHANISM_SCANS, "an append behind an unchecked delete",
+                        (lambda: ["ij/plugin/Nowhere.java"], "ij/plugin/FITS_Writer.java"))
+    assert tags() == {"scan"}
+
+
+@needs_tree
+def test_all_three_mechanism_scans_run_and_each_returns_its_own_file():
+    """The claim the `scan` clause makes good on, asserted by value."""
+    for name, (scan, expect) in cb.MECHANISM_SCANS.items():
+        hits = scan()
+        assert expect in hits, (name, hits)
+    assert len(cb.MECHANISM_SCANS) == 3
 
 
 @needs_tree

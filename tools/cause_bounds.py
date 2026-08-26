@@ -23,14 +23,15 @@ is why the ceiling is one and two orders of magnitude below what the ticket fear
 
 | cause | #220's table | what that table measures | derived here |
 | --- | --- | --- | --- |
-| `the desktop` | `outside-the-jvm.tsv`, `door=desktop`, 24 rows | `java.awt.Desktop.open` -- *starting a file browser* | three rows, from the tree |
+| `the desktop` | `outside-the-jvm.tsv`, `door=desktop`, 24 rows | `java.awt.Desktop.open` -- *starting a file browser* | the `ScreenGrabber` rows, from the tree |
 | `a channel outside the JVM` | `outside-the-jvm.tsv`, `door=clipboard`, 7 rows | which rows can *write* the clipboard | every snapshotting row; the witness is on all of them |
 
 `the desktop` in `cell_reproducibility.CLASSES` is *"the row digests whatever was on the screen"* --
 `java.awt.Robot.createScreenCapture`, one class in the whole of `ij/`. Neither of the two rows the
 census caught under that cause (`Capture Screen`, `Capture Delayed...`, both
-`ij.plugin.ScreenGrabber`) appears anywhere in the 24. The population is not 24 narrowing to 2; it
-is 3 narrowing to 2, and the third arm is refused by reading four lines.
+`ij.plugin.ScreenGrabber`) appears anywhere in the 24. The population is that class's three rows,
+and the predicate keeps all three -- **which this module got wrong first and the tree refused**;
+`SCREEN_CLASS` carries the correction and it is the reason `Capture Image` is a missed row.
 
 `a channel outside the JVM` is the mirror image. The seven `door=clipboard` rows are the rows that
 can *reach* the clipboard; the rows *at risk* from it are every row the harness probes -- `sysclip`
@@ -62,15 +63,22 @@ list, and `check()` asserts the two rows it must not cover are the two the censu
 caught row is in its cause's candidate *population*; `keeps` asks whether the *predicate* keeps it.
 A mutant that made `bound_network`'s cache arm match nothing dropped `Cache Sample Images ` from
 the answer and left the population untouched, so the first clause could not see it -- and the
-strongest sentence in this file, that four predicates return exactly the rows the census caught,
-was the thing nothing checked. That is #157's finding restated: the proxy scores `check()` and a
-defect in a *derivation* is a different animal.
+strongest sentence in this file, that a predicate returns exactly the rows the census caught, was
+the thing nothing checked. That is #157's finding restated: the proxy scores `check()` and a defect
+in a *derivation* is a different animal.
+
+**And neither clause catches the case that actually shipped.** `keeps` scores a predicate against
+rows the census already caught, so a predicate that wrongly drops a row the census *never* caught
+is invisible to it -- which is exactly how `Capture Image` was lost. What caught that was a reading
+of the pinned tree by somebody who had not written the reading, and the `sites` clause is the part
+of it a machine can keep: `robot_classes()` counted CLASSES and passed while the per-arm split
+under it was wrong.
 
 THE ANSWER, AND FOUR CAUSES COME BACK EMPTY
 ===========================================
-Read the figures off the report and `PINS`; what follows is what each derivation *is*. Four of the
-eight predicates keep exactly the rows the census already caught and nothing else, and the whole
-in-scope answer to *what two runs missed* is **three rows**.
+Read the figures off the report and `PINS`; what follows is what each derivation *is*. Three of
+the eight predicates keep exactly the rows the census already caught and nothing else, and the
+whole in-scope answer to *what two runs missed* is **four rows**.
 
   * **`the network`.** `Opener.openURL` calls `openCachedImage` **before** it opens a URL
     (`Opener.java:442-447, :526-535`), and `docs/wayfinder/samples-cache.tsv` is the committed
@@ -80,7 +88,9 @@ in-scope answer to *what two runs missed* is **three rows**.
     `PluginInstaller.download` with no cache check at all, and `URL...`, whose dialog default is
     `clown.gif` -- and the cache holds `clown.jpg`. Those are the two the census caught. Nothing
     missed.
-  * **`the desktop`.** One class in `ij/`, two of its three arms. Nothing missed.
+  * **`the desktop`.** One class in `ij/` and every one of its three arms, because both of its
+    `new Robot()` sites are reachable. `Capture Image` is missed -- it grabs the screen rectangle
+    its own window occupies, which is this cause verbatim.
   * **`unseeded pseudo-randomness`.** `ip.noise()` and one field initialiser, per arm. Nothing
     missed, and `NewImage`'s fourth path is refused by a measurement rather than by a reading.
   * **`a file this row wrote`.** Three mechanisms, three rows -- and this is the one to distrust;
@@ -108,8 +118,11 @@ less than one that survived it**, and this one returns exactly its three trainin
 
 Two things keep it from being circular, and neither makes it strong:
 
-  * each of the three mechanisms was grepped **tree-wide**, not row-wise, and each returns a small
-    complete set of sites in `ij/`. The set is a **superset**, and the spare is measured rather
+  * each of the three mechanisms is grepped **tree-wide**, not row-wise, and each returns a small
+    complete set of sites in `ij/`. All three scans are in `MECHANISM_SCANS` and the `scan` clause
+    runs each -- two of them had no caller at all until this was reviewed, so *"grepped tree-wide"*
+    described how the mechanisms were found and not anything the module did. The set is a
+    **superset**, and the spare is measured rather
     than argued: `ZipEntry` without `setTime` hits `RoiManager.java:976,980` as well as
     `FileSaver.java:323`, `ij.plugin.frame.RoiManager` **does** back a reference row
     (`Analyze > Tools > ROI Manager...`), and that row wrote **zero bytes** in `write-census.tsv`
@@ -152,24 +165,32 @@ WHAT THE MUTATION PASS FOUND, BECAUSE THE PROXY CANNOT SEE A DERIVATION
 =======================================================================
 `check_clauses` scores `check()` and is blind to a defect in the thing that produces the cells --
 #157 measured that at 14 of 14 on clauses and **0 of 5** everywhere else. So this module's
-derivation got a hand pass, 18 single-edit mutants, `build/mutate220.py`.
+derivation got a hand pass, `build/mutate220.py`.
 
-The first run killed 11 and left five, and **two of the five were a real gap that no count-shaped
-test could have shown**: breaking either exceptional `URLOpener` arm still produced the right
-answer, because `basename("cache")` and `basename("")` are not filenames either, so each row fell
-through to the membership test and came out kept for the wrong reason. `NOT_A_SAMPLE_NAME` is the
-fix -- one definition the derivation branches on and the `cached` clause asserts -- and the four
-mutants aimed at it all die.
+The first run planted 16 and killed 11, and **two of the five survivors were a real gap that no
+count-shaped test could have shown**: breaking either exceptional `URLOpener` arm still produced
+the right answer, because `basename("cache")` and `basename("")` are not filenames either, so each
+row fell through to the membership test and came out kept for the wrong reason.
+`NOT_A_SAMPLE_NAME` is the fix -- one definition the derivation branches on and the `cached` clause
+asserts. The two were then re-targeted at it as four, so the harness now plants 18 and kills 15.
+Read the tally off the harness rather than from this paragraph.
 
 Two clauses came out of the same pass. `keeps` is the important one: `control` asks whether a
 caught row is in its cause's candidate *population*, and nothing asked whether the *predicate*
 keeps it, which is the claim this whole file rests on. It fired the moment it existed, on this
 module's own first channel predicate -- see `CHANNEL_IN_WINDOW`.
 
-The three survivors are **equivalent by measurement** and each is recorded at its line rather
-than pretended killed: the cache snapshot (all three are byte-identical), `flatten`
-(`ScreenGrabber` has the arm and this reference has no row at it), and `loose_writers`' `and`
-(all 18 move `files` in both halves).
+The survivors are **equivalent by measurement** and each is recorded at its line rather than
+pretended killed: the cache snapshot (all three are byte-identical) and `loose_writers`' `and`
+(all 18 move `files` in both halves). A third, `flatten`, went with the constant it targeted when
+the desktop reading was corrected.
+
+**And the pass has a ceiling of its own that is worth stating, because this module hit it.** One
+of the original desktop mutants planted `kept = [r["label"] for r in rows]` -- the CORRECT
+derivation -- and the harness scored it KILLED. A mutation pass measures whether the tests can tell
+the code from a change to it; it cannot tell you the code was wrong to begin with. Only a reading
+of the pinned tree by somebody who had not written the reading found that, which is why
+`docs/agents/testing-instruments.md` calls mutation a practice rather than a gate.
 
 WHAT THIS DOES NOT DO
 =====================
@@ -239,16 +260,23 @@ NOT_A_SAMPLE_NAME: dict[str, str | None] = {
 NETWORK_DEPTH_ZERO = ("ij.plugin.LutLoader", "ij.plugin.PluginInstaller",
                       "ij.plugin.ImageJ_Updater")
 
-#: The one class in `ij/` that reaches a screen capture, and the arms of it that do. `run` sends
-#: `image` and `flatten` to `captureImage()`, which reads `IJ.getImage()` and never constructs a
-#: `Robot` (`ScreenGrabber.java:15-23, :43-53, :56-60`). Derived from the tree by `robot_classes()`
-#: and pinned here, because the whole population of this cause is three rows.
+#: The one class in `ij/` that reaches a screen capture, and **every arm of it does**.
+#:
+#: THIS SAID THE OPPOSITE AND THE PINNED TREE REFUTED IT, which is worth keeping rather than
+#: quietly correcting. The first version of this module dropped `Capture Image` on the reading
+#: that `run` sends `image`/`flatten` to `captureImage()`, *"which reads `IJ.getImage()` and never
+#: constructs a `Robot`"*. `captureImage()` spans `ScreenGrabber.java:57-87` and does
+#: `Robot robot = new Robot()` at `:78` and `createScreenCapture(r)` at `:79`, over the rectangle
+#: the active image window's canvas occupies (`:67-72`). The cited `:56-60` is the javadoc, the
+#: signature, `IJ.getImage()` and the null check -- it stops eighteen lines short of the Robot,
+#: and the reading generalised from where it stopped.
+#:
+#: The class has exactly two `new Robot()` sites, `:48` in `captureScreen()` and `:78` in
+#: `captureImage()`, and the three arms reach one or the other: `` and `delay` the first, `image`
+#: the second. So there is no non-capturing arm, `SCREEN_ROBOT_SITES` is derived from the tree
+#: rather than read off it, and the `robot` clause asserts the count.
 SCREEN_CLASS = "ij.plugin.ScreenGrabber"
-#: EQUIVALENT MUTANT (#220's pass): dropping `flatten` here changes no answer, because no row of
-#: this reference carries that arg -- the three `ScreenGrabber` rows are ``, `delay` and `image`.
-#: It is kept because it is what `ScreenGrabber.java:16` says, and a list that matched the menu
-#: instead of the source would be a reading of today's menu.
-SCREEN_NOT_CAPTURING = ("image", "flatten")
+SCREEN_ROBOT_SITES = 2
 
 #: Three mechanisms by which a written file's bytes or name move with no pixel changing, each one
 #: greppable in the pinned tree and each stated with the site that decides it. Keyed by the
@@ -287,6 +315,22 @@ RANDOM_ARMS: dict[str, tuple[str, ...]] = {
 #: rather than by reading the dialog's default: a noise fill cannot give two independently launched
 #: JVMs the same pixel digest, and these rows do.
 NEW_IMAGE_ROWS = ("Image...", "Hyperstack...")
+
+#: The files of the pinned tree that hold or call an unseeded draw, which is what `RANDOM_ARMS`'
+#: `source` line claims to be derived from. Held against the tree by the `random` clause rather
+#: than left as prose: the arms are authored -- no query tells a reachable `new Random()` from an
+#: unreachable one -- but the FILE SET they were read out of is a grep, and a file appearing or
+#: leaving is a finding either way. `Benchmark` is deliberately absent: it seeds 12345 and is
+#: `sampled_cells`' standing counter-example.
+RANDOM_FILES = (
+    "ij/gui/NewImage.java",              # FILL_NOISE, refused by measurement -- NEW_IMAGE_ROWS
+    "ij/gui/PointRoi.java",              # a counter index past the ten named colours
+    "ij/macro/Functions.java",           # the macro `random()` function
+    "ij/plugin/filter/SaltAndPepper.java",
+    "ij/process/ByteProcessor.java",     # `noise()`, which Filters reaches
+    "ij/process/FloatProcessor.java",
+    "ij/process/ShortProcessor.java",
+)
 
 #: `unreset-channel.tsv`'s own column for *the move happened inside THIS row's measured window*,
 #: which is what puts the channel's state into the row's fingerprint. A move between rows -- the
@@ -338,11 +382,11 @@ ORDER = ("the network", "the desktop", "unseeded pseudo-randomness", "a file thi
 PINS = {
     "causes": 8,
     "candidates": 592,
-    "keeps": 44,
+    "keeps": 45,
     "caught": 18,
-    "missed": 25,
-    "rows_missed": 24,
-    "rows_missed_in_scope": 3,
+    "missed": 26,
+    "rows_missed": 25,
+    "rows_missed_in_scope": 4,
     "loose_writers": 18,
 }
 
@@ -399,20 +443,48 @@ def robot_classes() -> list[str]:
     return grep_tree(r"createScreenCapture|java\.awt\.Robot")
 
 
+def robot_sites() -> list[int]:
+    """The 1-based lines of `ScreenGrabber`'s `new Robot()` calls.
+
+    A count of CLASSES was not enough and the first version of this module proved it: the class
+    list was right, the per-arm split under it was wrong, and the `robot` clause could not see the
+    difference. This is the finer grain -- two sites, one per method, and the desktop predicate's
+    *"there is no non-capturing arm"* is true because both of them are reachable.
+    """
+    path = TREE / "ij" / "plugin" / "ScreenGrabber.java"
+    if not path.exists():
+        return []
+    return [n for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+            if "new Robot()" in line]
+
+
 def zip_entry_sites() -> list[str]:
     """Files putting a `ZipEntry` on a stream with no `setTime` beside it. A SUPERSET on purpose:
-    it holds `RoiManager.java`, which no reference row reaches, and that spare is the evidence the
-    scan was not narrowed until only the answer was left."""
+    it holds `RoiManager.java`, which backs a reference row that wrote nothing, and that spare is
+    the evidence the scan was not narrowed until only the answer was left."""
     return [p for p in grep_tree(r"new ZipEntry\(")
             if "setTime" not in (TREE / p).read_text(encoding="utf-8", errors="replace")]
 
 
 def rename_sites() -> list[str]:
+    """Files that write through a temp name and rename it back -- the `Jpeg...` mechanism."""
     return grep_tree(r'\+= "\.temp"|renameTo')
 
 
 def append_sites() -> list[str]:
+    """Files that reopen a path in APPEND mode -- the `FITS...` mechanism."""
     return grep_tree(r"new File(?:Writer|OutputStream)\([^)]*,\s*true\)")
+
+
+#: The three writer mechanisms and the scan that finds each, so that *"each grepped tree-wide"* is
+#: a thing this module RUNS rather than a thing its header says it once did. The second and third
+#: had no caller until #220's review found the claim unbacked; the `scan` clause now asserts each
+#: returns the file the mechanism was read out of, and nothing narrower.
+MECHANISM_SCANS = {
+    "a clock in the bytes": (zip_entry_sites, "ij/io/FileSaver.java"),
+    "a name the snapshot can catch mid-rename": (rename_sites, "ij/plugin/JpegWriter.java"),
+    "an append behind an unchecked delete": (append_sites, "ij/plugin/FITS_Writer.java"),
+}
 
 
 # ---------------------------------------------------------------- the eight derivations
@@ -505,17 +577,21 @@ def uncached_sample_arms() -> list[str]:
 
 
 def bound_desktop() -> Bound:
-    """The `ScreenGrabber` rows, from the tree -- and #220's 24 measure a different door entirely."""
+    """The `ScreenGrabber` rows -- and the predicate drops none of them, which was found the hard
+    way. #220's 24 measure a different door entirely; see `SCREEN_CLASS`."""
     rows = [r for r in sc.half_a().values() if r["klass"] == SCREEN_CLASS]
-    kept = [r["label"] for r in rows if r["arg"] not in SCREEN_NOT_CAPTURING]
+    kept = [r["label"] for r in rows]
     return Bound(
         "the desktop",
         "the pinned tree: the classes reaching java.awt.Robot.createScreenCapture",
-        "the arm reaches `captureScreen()`. `image` and `flatten` go to `captureImage()`, which "
-        "reads `IJ.getImage()` and constructs no Robot (ScreenGrabber.java:15-23, :56-60)",
+        "the arm reaches one of the class's two `new Robot()` sites -- `captureScreen()` at "
+        "ScreenGrabber.java:48 for `` and `delay`, `captureImage()` at :78 for `image`. There is "
+        "no non-capturing arm, and the predicate drops nothing",
         [r["label"] for r in rows], kept,
         "#220 costed this at 24 rows off `outside-the-jvm.tsv` door=desktop, which is "
-        "`java.awt.Desktop.open` -- starting a file browser. Neither caught row is among them")
+        "`java.awt.Desktop.open` -- starting a file browser. Neither caught row is among them. "
+        "`Capture Image` is missed: it grabs the screen rectangle its own window occupies, which "
+        "is this cause verbatim, and two runs did not catch it")
 
 
 def bound_random() -> Bound:
@@ -615,7 +691,17 @@ def bound_race() -> Bound:
 
 
 def bound_forever() -> Bound:
-    """The reference's own `TIMED OUT` rows, and the predicate is the outcome."""
+    """The reference's own `TIMED OUT` rows, and the predicate is the outcome.
+
+    RUN ONE'S timeouts are deliberately not candidates, and the reason is the census's own classing
+    rather than an oversight. `sampled_cells.run_one_outcome` inverts the digest and recovers four
+    more rows that read `TIMED OUT` on the first run -- `Cache Sample Images ` and the three
+    `GelAnalyzer` rows -- and every one of the four is classed somewhere else: the first timed out
+    on connect timeouts (`the network`) and the three on a modal nothing answered
+    (`a modal the dismisser may not see`). A row that times out because something outside it did
+    not answer is not a row that does not terminate, so folding them in here would size this cause
+    the way #220 sized `the desktop`.
+    """
     rows = [label for label, row in sc.joined_rows().items() if row["outcome"] == "TIMED OUT"]
     return Bound(
         "the row does not terminate",
@@ -642,7 +728,13 @@ def bound_channel() -> Bound:
         "between two rows",
         snapshotting, kept,
         "both missed rows are in half **b**, which the census cannot see: it compares two runs of "
-        "specimen a. They needed no third sweep and no new predicate, only this join")
+        "specimen a. They needed no third sweep and no new predicate, only this join. AND THIS "
+        "PREDICATE IS AN OBSERVATION RATHER THAN A PROPERTY, which makes it the weakest ceiling "
+        "here after the writers': `in_changed` says the channel moved in these four launches, not "
+        "that this row can move it, so its drops are a floor one level up. A property would be "
+        "*which rows can reach a clipboard write* -- `outside_jvm`'s seven -- and that is refuted "
+        "by the two rows kept here whose class holds no clipboard door at all. The cause resists "
+        "a property because the writer is outside the JVM")
 
 
 def opens_a_modal(klass: str) -> bool:
@@ -947,6 +1039,23 @@ def findings(rows: list[dict[str, str]] | None = None,
         if robots != ["ij/plugin/ScreenGrabber.java"]:
             out.append(f"robot: the pinned tree's screen-capture classes are {robots} and the "
                        f"desktop cause is sized on there being exactly one")
+        # A count of CLASSES passed while the per-arm reading under it was wrong, which is how
+        # `Capture Image` was dropped. This is the finer grain the class count could not see.
+        if len(robot_sites()) != SCREEN_ROBOT_SITES:
+            out.append(f"sites: ScreenGrabber has {len(robot_sites())} `new Robot()` sites at "
+                       f"{robot_sites()} and the desktop predicate rests on there being "
+                       f"{SCREEN_ROBOT_SITES}, one per method, both reachable -- which is why it "
+                       f"drops no arm")
+        drawn = grep_tree(r"new Random\(\)|Math\.random\(\)")
+        if sorted(drawn) != sorted(RANDOM_FILES):
+            out.append(f"random: the pinned tree's unseeded-draw files are {sorted(drawn)} and "
+                       f"`RANDOM_FILES` -- which is what the randomness cause's `source` line "
+                       f"says its population was read out of -- holds {sorted(RANDOM_FILES)}")
+        for name, (scan, expect) in MECHANISM_SCANS.items():
+            hits = scan()
+            if expect not in hits:
+                out.append(f"scan: the tree-wide scan for {name!r} no longer returns {expect}, "
+                           f"which is the file the mechanism was read out of. It returns {hits}.")
         spare = [r for r in write_census.census()
                  if r["klass"] == "ij.plugin.frame.RoiManager" and int(r["events"]) == 0]
         if "ij/plugin/frame/RoiManager.java" not in zip_entry_sites() or not spare:
