@@ -51,8 +51,9 @@ Neither reading is wrong. `outside_jvm` greps five named APIs **inside the row's
 `URLOpener`'s network exit is one call out, in `ij.io.Opener.openURL` -- its `why` column says so in
 as many words (*"a door this scan sees only at depth one"*). So the column is sound about the door
 it names and is not this ticket's predicate, and a bound that scores both measured rows as
-unreachable is not a bound. #223 refused a bound for the same reason on a different table one week
-earlier; that this recurs on an unrelated census is the general shape rather than one tool's slip,
+unreachable is not a bound. #223 refused a bound for the same reason on a different table, filed
+the same day and landed hours earlier; that this recurs on an unrelated census is the general shape
+rather than one tool's slip,
 and it is `CONTEXT.md`'s hundred-and-forty-eighth caution -- **a bound made of derived parts looks
 derived**, so score it against the answers you already have before writing anything else.
 `reaches` **is** taken here for the three classes whose door is at depth zero -- `LutLoader`,

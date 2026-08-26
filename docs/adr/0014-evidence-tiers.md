@@ -1555,8 +1555,8 @@ once.
 both rows the census measured under that cause read `reaches=no`. Neither reading is wrong:
 `outside_jvm` greps five named APIs *inside the row's own class*, and `URLOpener`'s network exit
 is one call out, in `ij.io.Opener.openURL`. So the column is sound about the door it names and is
-not that question's predicate. This is #223's finding one week on, on an unrelated census and an
-unrelated table, which makes it the general shape rather than one tool's slip: **before shipping
+not that question's predicate. This is #223's finding on an unrelated census and an unrelated
+table, hours later the same day, which makes it the general shape rather than one tool's slip: **before shipping
 a bound, run it against the answers you already have.** Both tickets found theirs that way, and
 in both the bound would have looked derived and been false.
 
