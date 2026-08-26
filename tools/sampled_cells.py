@@ -148,8 +148,8 @@ per-cause screen this paragraph says a per-term one cannot be: eight candidate p
 derived from a committed table or from the pinned tree, each narrowed by a predicate over the
 **arm**. `loose_screen()`'s refusal is why that is the only shape that could have worked.
 
-Two of its findings reach this file rather than only that one. **The ceiling is low**: four of the
-eight predicates keep exactly the rows the census caught and nothing more, so most of the 18 are
+Two of its findings reach this file rather than only that one. **The ceiling is low**: three of
+the eight predicates keep exactly the rows the census caught and nothing more, so most of the 18 are
 not a sample of a larger population -- they are close to the population. And the discharge
 vocabulary was **not** extended to cover the rows the predicates keep and two runs missed. #220
 weighed that and refused it: a discharge says *what to assert instead*, every one of the five is

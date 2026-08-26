@@ -622,9 +622,9 @@ saying in the same breath.
 **And something bounds it from above now, which this paragraph said nothing did.**
 [#220](https://github.com/aseeber/PyFiji/issues/220) built the ceiling: eight per-cause
 candidate populations, each derived from a committed table or from the pinned tree, each
-narrowed by a predicate over the arm. `tools/cause_bounds.py`. Four of the eight keep exactly
+narrowed by a predicate over the arm. `tools/cause_bounds.py`. Three of the eight keep exactly
 the rows this census caught and nothing more, and the whole in-scope answer to *what two runs
-missed* is three rows -- two of which were already sitting measured, in
+missed* is four rows -- two of which were already sitting measured, in
 `docs/wayfinder/unreset-channel.tsv` and in this reference's own `TIMED OUT` column. So the
 floor and the ceiling are close, and what stood between them was a join rather than a sweep.
 

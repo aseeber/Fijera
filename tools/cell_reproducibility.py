@@ -58,12 +58,13 @@ stable -- it is merely not caught yet.
 eight `CLASSES` a candidate population -- from a committed table or from the pinned tree -- and a
 predicate narrowing it to the rows that can actually reach the cause. Read the ceiling off that
 tool, and read two things beside it. **The ceiling is far below what the absence of one suggested**:
-four of the eight predicates keep exactly the rows this census already caught and nothing more, and
-the whole in-scope answer to *what two runs missed* is three rows. And **two of those three were
-already measured** -- `docs/wayfinder/unreset-channel.tsv` has held them since #178, in half **b**,
-which is where a census comparing two runs of specimen *a* cannot look. So the floor and the
-ceiling are closer than either sentence implied, and the gap between them was never mostly unknown
-rows; it was one unmade join.
+three of the eight predicates keep exactly the rows this census already caught and nothing more,
+and the whole in-scope answer to *what two runs missed* is four rows. And **two of the four were
+already measured**, in two different places: `docs/wayfinder/unreset-channel.tsv` has held
+`Neuron (5 channels)` since #178, in half **b**, which is where a census comparing two runs of
+specimen *a* cannot look; and `Select Next Lane` is this reference's own second `TIMED OUT` row.
+So the floor and the ceiling are closer than either sentence implied, and the gap between them was
+never mostly unknown rows; it was one unmade join.
 
 **AND A CELL THAT IS WRONG THE SAME WAY EVERY RUN.** This census holds the design fixed and varies
 only the run, so a contamination that is *stable* is invisible to it by construction. #189
