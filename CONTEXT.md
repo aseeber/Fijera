@@ -5117,3 +5117,35 @@ ticket's premise died on the first of them.
 So: **before a ticket's scope turns on a distinction, ask which committed cell holds it.** If
 none does, that is the first thing the ticket measures, not a thing it assumes.
 `docs/wayfinder/the-message-box.md` §8.
+
+**One hundred and forty-eighth: a bound is not derived until it has been scored against the
+answers you already have, and both times somebody skipped that step the bound returned zero
+for every one of them.**
+[#223](https://github.com/aseeber/PyFiji/issues/223) and
+[#220](https://github.com/aseeber/PyFiji/issues/220), one week apart, on two unrelated censuses
+and two unrelated tables. #223's ticket proposed bounding a static write's reach by asking which
+later rows' classes **name** the field; run against the two writes that had actually been
+measured, it scored both unreachable, because a `private static` read through a getter is named
+by no file. #220's ticket pointed at `outside-the-jvm.tsv`'s `reaches` column as the screen for
+`the network`; run against the two rows the reproducibility census had measured under that
+cause, it scored both `no`, because that column greps its five doors **inside the row's own
+class** and `URLOpener`'s exit is one call out.
+
+Neither column is wrong. Both are sound answers to the question they were built for, and in both
+cases the ticket reached for one because it was committed, derived and near the subject. That is
+the whole hazard: **a bound made of derived parts looks derived**, and a reader has no way to
+tell it apart from one that works. Shipping either would have traded an honest *unmeasured* for
+a derived-looking claim that is false, which is strictly worse than the gap it closed.
+
+The control is free and it is already on disk: a census exists precisely because somebody
+measured some of the population. **Score the candidate bound against those rows before writing
+anything else.** A bound that returns them is worth its prose; a bound that misses them is
+a finding about the bound, and reporting *that* is what both tickets ended up delivering instead.
+`tools/static_writers.py`'s `named_by`, `tools/cause_bounds.py`'s `depth` clause and its
+`--loose` arm, which prints every predicate this repo has refused and the count that refused it.
+
+**What makes this its own caution rather than the hundred-and-first again** is direction. The
+hundred-and-first is about a *number in prose* being unfalsifiable and says make it the output of
+something. This one is about a number that already **is** the output of something and is still
+wrong, because the something answers a neighbouring question. Deriving it is what makes it
+dangerous rather than what makes it safe.
