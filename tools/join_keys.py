@@ -1,6 +1,6 @@
 """Which of this repo's joins key on a column that is actually a key (#192).
 
-A tool here builds a lookup out of a committed table 89 times, and the shape is nearly always
+A tool here builds a lookup out of a committed table 90 times, and the shape is nearly always
 the same: `{r["label"]: r for r in <table>}`. A duplicate key in that shape does not raise and does
 not warn -- **the dict keeps whichever row loaded last** and the join quietly answers with another
 row's cells. [#165](https://github.com/aseeber/PyFiji/issues/165) found one:
@@ -14,7 +14,7 @@ WHAT THE POPULATION IS, AND IT IS FOUR TIMES THE TICKET'S FIGURE
 ---------------------------------------------------------------
 #192 called the population *"23 sites of the shape `{r["<column>"]: ... for r in <table>}` across
 15 tools"*, greppable and bounded. Derived by walking the AST instead of grepping the text, the
-same shape is **89 sites in 29 files**, and they collapse to **65 groups** once sites that differ
+same shape is **90 sites in 29 files**, and they collapse to **65 groups** once sites that differ
 only by line are joined -- a group being one `(tool, function, key columns, iterable, row filter)`.
 The four-fold difference is what a one-line grep cannot see: a comprehension whose `{` and whose
 `for` are on different lines, and the `for row in rows: d[row["x"]] = row` spelling of the same
@@ -253,7 +253,10 @@ NOT_A_KEY = (
 # in either direction -- a join that disappeared was either fixed or renamed, and the second one
 # takes its resolution with it.
 POPULATION = {
-    "sites": 89,
+    # 89 -> 90 with [#223](https://github.com/aseeber/PyFiji/issues/223): a second
+    # `{label: row} over command-effects.tsv` inside `static_writers.findings`, which joins the
+    # same table on the same key as the site already declared below -- so `groups` does not move.
+    "sites": 90,
     "groups": 65,
     "files": 29,
     "accumulators": 5,
