@@ -1647,14 +1647,53 @@ is a scan of *named* files. Three narrowings, each a count:
 | --- | --- |
 | checkbox writes to a `static boolean`, over 38 row classes | 113 |
 | of those, the **identity** — the target already defaults to false | 85 |
-| writes that change something | 28 |
-| writes that outlive the row that made them | 13 |
+| writes that change something | 26 |
+| writes that outlive the row that made them | 11 |
 | covered by the natural experiment | 2 |
+
+**Two of those numbers went DOWN with [#223](https://github.com/aseeber/PyFiji/issues/223), and
+the two rows that left were never writes.** `Thresholder.java:183-184` assigns to method-*locals*
+declared at `:166-167`, which shadow the private statics of the same name; the compiled class
+carries one `putstatic` in `<clinit>` and no `getstatic` at all. Both had been among the eleven the
+census called `unmeasured`, so a sixth of that population was an artefact of the scan rather than a
+gap in the evidence — and a census is least likely to notice a count that falls. `static_writers`
+now runs a shadow check and pins the two sites it removes.
 
 A `getNextBoolean` under macro options reads `false` for every box (`GenericDialog.java:1340-1354`),
 and every other `GenericDialog` reader returns the widget's own text — so **checkbox-only is an
 argument and not an omission**. What the scan cannot see is named in the module: one level deep, the
 click arm, Fiji's jars, and a write with no checkbox (`HAND_WRITES`).
+
+### `unmeasured` was a verdict about the evidence, not about the write (#223)
+
+Eleven of the escaping writes carried that one word. #223 asked what each owes, and the answer
+split it four ways rather than tightening it:
+
+- **two were not writes** (the shadowing above);
+- **three were already measured, in the writer's own cell** — `GelAnalyzer.java:160-162` folds its
+  three flags into one integer and `:165` does `Prefs.set("gel.options", options)`, which the
+  reference records: row 363's own cell reads `prefs=(+.gel.options=0)`, and that `0` *is* the
+  three flags;
+- **six are ruled by hand**, in `static_writers.AUTHORED`, because the obvious derivation is
+  refuted below;
+- and every verdict now carries a second axis, `holds`, saying whether it is a property of the
+  application or only of this sweep.
+
+**The derivation #223 proposed is refused by this census's own control**, which is the finding
+worth carrying out of that ticket. The bounded question was *which later rows' classes name the
+field, one level deep*. It returns **zero** for `ImageConverter.doScaling` — the write proved above
+to have moved a cell 292 rows downstream — and zero for `Printer.center`. `doScaling` is a
+`private static` read through `getDoScaling()`, so no file names it and no scan for the name can
+find a reader. A bound that scores both known answers as unreachable is not a bound, and shipping
+it would have traded `unmeasured` for something worse: a derived-*looking* claim that is false.
+The `named_by` column keeps the reading visible, including its zero.
+
+**And nine of the eleven verdicts, reviewed adversarially, stated a property of the application
+where only a property of this sweep had been shown.** One is closed under any row set
+(`HyperStackConverter.splitRGB`, whose only reader is a re-invocation of the writer's own command);
+the rest turn on menu order or on the sweep's single specimen. That is why `holds` is a column and
+not more verdict values — it applies to the fifteen `confined to its own row` rows too, whose scope
+is decided by how many labels their class happens to have *in this reference*.
 
 ### Three refusals
 
