@@ -40,8 +40,10 @@ of them cites -- `mutate37` and `mutate74` -- are already gone from disk.
 
 THE RATCHET, AND WHY IT IS A DEBT RATHER THAN A GATE
 ---------------------------------------------------
-307 of 429 clauses never fire today. An instrument that reports all 307 as failures is a to-do
-list, and a permanently red instrument is one nobody runs -- which is the failure this tool exists
+Most clauses never fire today -- `sum(CLAUSE_DEBT.values())` of the swept population, and
+BOTH halves of that are read rather than typed, because the denominator here said **429**
+while the census reported nearly five hundred (#220). An instrument that reports every one
+of them as a failure is a to-do list, and a permanently red instrument is one nobody runs -- which is the failure this tool exists
 to prevent. So `CLAUSE_DEBT` pins each tool's count and `check()` goes red only when a count
 **grows**: a new clause landed that no test can tell from deletion. A count that *falls* is a
 finding too, because an unread pin is how a debt stops being one. Read the live figures off the
@@ -94,14 +96,21 @@ ACCUM = ("bad", "findings", "out")
 UNFIREABLE = "# unfireable:"
 
 # Never-firing clauses per tool, measured 2026-08-22 by this tool. A count that GROWS is the
-# finding; a count that falls is a pin to lower. The four at zero are the four tools built on a
-# tagged `findings()` with a test per tag, which is the whole of what pays this debt down.
+# finding; a count that falls is a pin to lower. The tools AT zero are the ones built on a
+# tagged `findings()` with a test per tag, which is the whole of what pays this debt down --
+# and that is a property, not a number: `[t for t, x in CLAUSE_DEBT.items() if x == 0]`. This
+# comment said `four` while the dict held ten, which is the header's own stale-sentence
+# clause happening again eighty lines below where it is stated (#220).
 #
 # **Measured where `build/ij1src` is present.** A clause behind `if TREE.exists()` reads
 # differently without it, and #161 measured that only 3 of 25 Fiji-side instruments reproduce
 # their table off a machine with no Fiji. So a sandbox reading these pins will disagree, and the
 # disagreement is the environment rather than a regression.
 CLAUSE_DEBT = {
+    # 0 from the first run, and it took one added test to get there: `check_clauses
+    # --tool cause_bounds` named the `newimage` clause's absent-row branch as a
+    # GUARANTEED survivor before any test reached it (#220).
+    "cause_bounds": 0,
     "caution_numbers": 0,
     "check_clauses": 0,
     "check_sweep": 0,
