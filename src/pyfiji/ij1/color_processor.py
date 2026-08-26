@@ -48,6 +48,66 @@ from pyfiji.ij1 import image_plus, image_processor
 #: `LUT`'s size, and `applyTable`'s three lookups are all into 256 entries.
 TABLE_SIZE = 256
 
+#: `ColorProcessor.java:26` — `rWeight=1d/3d, gWeight=1d/3d, bWeight=1d/3d`, three
+#: `private static double`s with a field initialiser and no preference behind them.
+#:
+#: **`Prefs.loadOptions` can move them at startup and does not read them back**
+#: (`Prefs.java:562-564`): the WEIGHTED bit sets 0.299/0.587/0.114 and a clear bit leaves
+#: the initialiser standing, so a saved *false* is indistinguishable from never having been
+#: written. That asymmetry is why `prefs.WEIGHTED_COLOR` is a record and this list is the
+#: value — see that key's note for the whole argument.
+DEFAULT_WEIGHTS = (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
+
+#: ITU-R BT.601's luma coefficients, which is what *Weighted RGB conversions* means.
+#: `Options.java:195` and `Prefs.java:564` both spell them, and they must agree.
+WEIGHTED_WEIGHTS = (0.299, 0.587, 0.114)
+
+#: The live statics. A module-level list and **not** a `prefs` key, which is the one place
+#: this module departs from `image_converter.get_do_scaling`'s precedent and does so on
+#: purpose: `doScaling` went to `prefs` because a `prefs` key already existed to record why
+#: it is session-scoped, and these have ij1's own home on this class plus a *thread-local*
+#: sibling (`setRGBWeights`, `:1368-1373`) that a preference store has no shape for. Two
+#: stores for one value is the hazard both notes are about; here the class is the one store.
+_weights = list(DEFAULT_WEIGHTS)
+
+
+def weighting_factors() -> tuple[float, float, float]:
+    """ColorProcessor.getWeightingFactors, ColorProcessor.java:1359-1365.
+
+    ij1 hands back a fresh `double[3]` every call, so a caller cannot write through the
+    return value; a tuple is that property spelled in Python rather than a copy that has to
+    be remembered.
+
+    **`Options.conversions` compares the result to `1d/3d` with `==`** (`Options.java:171`),
+    not with a tolerance — the commented-out `:172` directly beneath it is the tolerant
+    version somebody wrote and did not use. So the checkbox reads *ticked* for any weights
+    that are not exactly thirds, and `0.3333333333333333` typed by hand would tick it. That
+    is ij1's behaviour and the reason `DEFAULT_WEIGHTS` is `1.0 / 3.0` rather than a
+    literal.
+    """
+    return tuple(_weights)
+
+
+def set_weighting_factors(r: float, g: float, b: float) -> None:
+    """ColorProcessor.setWeightingFactors, ColorProcessor.java:1348-1352.
+
+    Three assignments and no validation: ij1 does not require the weights to sum to 1, and
+    `Edit ▸ Options ▸ Conversions...` only ever writes one of two triples.
+    """
+    _weights[:] = [float(r), float(g), float(b)]
+
+
+def weighted() -> bool:
+    """`Options.java:170-171`'s `weighted`, which is not a field anywhere.
+
+    The dialog derives the *Weighted RGB conversions* checkbox's state from the live
+    factors rather than from `Prefs.weightedColor`, and so does
+    `Functions.java:2961-2963` after a macro has changed them. Two independent sites
+    recompute it the same way, which is what makes this a derivation worth naming instead
+    of a boolean worth storing.
+    """
+    return weighting_factors() != DEFAULT_WEIGHTS
+
 
 def pack_rgb(arr):
     """`(..., 3)` uint8 -> `(...)` uint32, ij1's packed `0xFFrrggbb`.

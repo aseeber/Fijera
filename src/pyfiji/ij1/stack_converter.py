@@ -63,7 +63,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import prefs
+from pyfiji.ij1 import image_converter, prefs
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_converter import UnsupportedConversion, get_do_scaling
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
@@ -107,9 +107,29 @@ class StackConverter:
         if self.type != GRAY16:
             raise UnsupportedConversion(f"no 8-bit conversion for type {self.type}")
         if prefs.get(prefs.CALIBRATE_CONVERSIONS) and not imp.composite:
-            # :45-50. Unreachable in 1.54p; see `image_converter`'s note.
-            raise NotTranscribed(
-                "ImageConverter.convertAndCalibrate (:48) — unreachable in 1.54p")
+            # :45-50, and **this is the reachable stack path into `convertAndCalibrate`**.
+            #
+            # The comment that used to stand here said *unreachable in 1.54p* and pointed
+            # at `image_converter`'s note for the argument. #189 corrected that note and
+            # this copy did not move — which is the hazard of a claim that cites a sibling
+            # instead of carrying its own evidence, and it is worth a sentence because the
+            # correction was already committed one file away.
+            #
+            # It was wrong twice over. The flag is reachable at all (`Options.java:187`,
+            # #189's finding), and separately **`ImageConverter.convertToGray8` can never
+            # deliver a stack to it**: `ImageConverter.java:25-28` returns here before its
+            # own copy of this test. So `convertAndCalibrate`'s `stackSize>1` arm is
+            # reached through *this* line and nowhere else on the 8-bit path.
+            # `docs/wayfinder/calibrate-reference.tsv`'s `st16` pair measured it before
+            # the source was read: the two rows differ, and a stack that returned early
+            # could not have moved.
+            #
+            # `:46-47`'s calibrated detour is `convertToGray32` on the stack, which lands
+            # in `convert_and_calibrate`'s named refusal for a 32-bit stack.
+            if self.type == GRAY16 and imp.calibration.calibrated():
+                self.convert_to_gray32()                          # :46-47
+            image_converter.convert_and_calibrate(imp, "8-bit")   # :48
+            return                                                # :49
 
         scale = get_do_scaling()
         nT, nZ, nC, h, w = imp.planes.shape

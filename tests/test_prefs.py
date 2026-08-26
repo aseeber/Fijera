@@ -327,11 +327,27 @@ def test_every_persisted_key_cites_both_ends_and_a_timing():
 
 def test_every_session_scoped_key_says_why_it_is_not_persisted():
     """A bare `persisted=False` would be an assertion; the note is the evidence.
-    Five of them, each failing the check a different way — and the fifth, #57's
-    `OPEN_GRAYSCALE_JPEGS_AS_RGB`, fails it the most completely: no key, no bit constant
-    and nothing commented out either, so its only writer is a macro function."""
+    Six of them, each failing the check a different way — and two fail it the most
+    completely, with no key, no bit constant and nothing commented out either.
+    #57's `OPEN_GRAYSCALE_JPEGS_AS_RGB` was the first; #224 added
+    `FULL_RANGE_16BIT_INVERSIONS`, which is the same shape and arrives from a dialog
+    rather than only from a macro function.
+
+    **Named rather than counted**, which is the neighbouring test's rule and matters more
+    here: `Key` cannot tell the two shapes apart. A field whose load and save are
+    *commented out* is a preference somebody switched off, and a field with no pair at all
+    was never one — and both spell `load=None, save=None`. Only the note carries the
+    difference, so the list is what a ticket adding a sixth has to edit.
+    """
     session = [k for k in prefs.REGISTRY if not k.persisted]
-    assert len(session) == 5
+    assert {k.name for k in session} == {
+        "scale.conversions",
+        "prefs.options2 bit CALIBRATE_CONVERSIONS",
+        "prefs.fullRange16bitInversions",
+        "prefs.autocontrast",
+        "prefs.openGrayscaleJpegsAsRGB",
+        "16-bit range",
+    }
     for k in session:
         assert k.note, f"{k.name} claims to be session-scoped without saying why"
         assert not k.read_from_file

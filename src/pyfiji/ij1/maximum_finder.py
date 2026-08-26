@@ -352,6 +352,13 @@ def _shift(values, d):
 #: defaults `Edit > Options > Conversions`' *"Weighted RGB conversions"* changes. Held as
 #: float64 because ij1's are `double` and the sum is cast to float32 only at the end
 #: (`:411`).
+#:
+#: **And that row is built now** ([#224](https://github.com/aseeber/PyFiji/issues/224)), so
+#: this literal is a second copy of a value the user can change and a shortfall rather than
+#: a default — the same one `type_converter.RGB_WEIGHTS`' note spells out in full. Both are
+#: named by `options.NOT_TRANSCRIBED['weights']`; reading
+#: `color_processor.weighting_factors()` closes both at once, and neither moves until
+#: something measures the weighted arm.
 RGB_WEIGHTS = (1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0)
 
 
