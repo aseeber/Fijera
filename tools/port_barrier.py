@@ -1,0 +1,839 @@
+"""Where PyFiji's transcription actually ends, over PyFiji's own call graph (#193).
+
+`claim_audit.transcribes` answers *"has PyFiji built this ij1 method"* and that is a question about
+one `def`. **It is not the question a walk over ij1 wants.** A walk that stops at a transcribed
+method is claiming something stronger -- that PyFiji has built it *and everything it needs* -- and
+`transcribes` cannot see one call further down.
+
+[#166](https://github.com/aseeber/PyFiji/issues/166) found this by accident. Of its six readings of
+*"which rows does this mechanism gate"*, the `sealed` reading -- stop at any ij1 method PyFiji has
+transcribed -- was the **only one that told the seven mechanisms apart at all**; the other five are
+a constant, a near-constant, or the name scan [#150](https://github.com/aseeber/PyFiji/issues/150)
+ruled a sketch. And the reason it escaped the constant is that it is not asking about ij1 at all:
+it is asking where the *port* ends, which genuinely varies per row. It also deleted the one witness
+map [#140](https://github.com/aseeber/PyFiji/issues/140) leads with:
+
+    Tiff...  ij.io.SaveDialog
+      Writer.run:22 > FileSaver.saveAsTiff > FileSaver.getPath:87 > SaveDialog:73
+
+`FileSaver.saveAsTiff` **is** transcribed, so `sealed` sealed there -- and `file_saver.save_as_tiff`
+calls `self.get_path(...)` on its no-path arm, which raises `NotTranscribed` naming
+`ij.io.SaveDialog`. The boundary is a place the walk stops, and that one is not closed.
+
+WHAT A BARRIER IS HERE
+----------------------
+**Transcribed, and no refusal reachable from it inside PyFiji.** Two graphs, both source readings,
+neither needing a JVM: `mechanism_reach` owns the ij1 side and this file owns the Python side.
+
+The answer is **three-valued on purpose**, and the third value is the whole reason this is a tool
+rather than four lines inside `mechanism_reach`:
+
+| verdict | means | a barrier? |
+| --- | --- | --- |
+| `built` | every call resolved, no refusal anywhere behind it | **yes** |
+| `refuses` | a `raise NotTranscribed` is reachable | no |
+| `unresolved` | the walk met a dispatch it cannot follow, and found no refusal | no |
+| `absent` | `transcribes` says PyFiji has not built it | no |
+
+`unresolved` is **counted and named** rather than folded into either neighbour. Folding it into
+`built` is the defect this ticket exists to fix, one level down -- a filter in the walk becoming a
+silence in the output, which `docs/agents/measuring.md` forbids by name. Folding it into `refuses`
+would be honest about the barrier and a lie about the reason, and the reason is what a reader of
+`--census` is here for.
+
+HOW A CALL RESOLVES, AND THE ONE PLACE THIS WIDENS
+--------------------------------------------------
+Structurally where Python says so: a bare name that is a module-level `def` or an import, a
+`self.method` the class or a base in the same module declares, a `module.function` or `Class.method`
+through an imported name. **Read the share off `--census`, which partitions every call** -- there is
+no figure here on purpose, and this map's own hundred-and-first caution is why.
+
+The rest are a receiver whose type Python does not carry: `imp.stack_size()`, `self.values.reshape`.
+Two rules finish them, and both were measured rather than assumed:
+
+* **A name the package defines nowhere is an external leaf.** These are `.append`, `.connect`,
+  `.endswith`, `.astype`, `.reshape`, `.setFont` -- stdlib, numpy and Qt. None of them can raise a
+  `NotTranscribed`, so a leaf is the true answer and not a concession, and it is the largest bucket
+  in the census.
+* **A name it does define resolves to every definition of that name.** This is the widening, and
+  it is deliberate: `.run()` on an unknown receiver reaches every `run` the package declares, and
+  `run` is the second most redefined name it has. Widening the refusal search can only *deny* a
+  barrier, never grant one, so it cannot hide a gate -- the same direction
+  `mechanism_reach.admits` takes for an unknown guard kind, for the same reason.
+
+**Both rules cost precision and neither can invent a barrier**, which is the property that matters.
+`--census --strict` prices the second one by refusing it: every name-resolved call becomes
+`unresolved` instead, and the difference between the two runs is what the widening is worth.
+
+WHAT COUNTS AS A REFUSAL, AND IT IS WIDER THAN `refusing_functions`
+------------------------------------------------------------------
+`claim_audit.refusing_functions` is the owner of what a refusal *looks like* and its granularity is
+a whole `def` -- **a `def` that is an address**, which is exactly right for the question it answers
+(`transcribes` must not credit seventeen histogram algorithms nobody wrote). This walk wants a
+wider one: `file_saver.save_as_tiff` is a real transcription whose `path is None` branch refuses,
+and a barrier oracle that could not see a refusal inside a branch would seal on it. So the
+predicate here is **any reachable `raise NotTranscribed`**, and `--census` prints both counts so the
+difference is a reading rather than a divergence.
+
+`NotTranscribed` is the only name in it, and `ij1/shortfall.py` is why: the four refusal classes are
+promises a *row* makes and `NotTranscribed` is the exception all four raise.
+`image_converter.UnsupportedConversion` is deliberately **not** here -- it is ij1's own error path,
+which that module's docstring rules on at length, and reading it as a shortfall would call a
+faithful reproduction a gap.
+
+WHAT THIS DOES NOT DO
+---------------------
+**It does not rule.** Whether reaching a mechanism's site stops a row stays authored inside that
+mechanism's own ticket, per ADR 0014's #150 addendum. This narrows the candidate set and nothing
+else, and `mechanism_reach --check` goes on printing that it cannot rule.
+
+Verification::
+
+    python tools/port_barrier.py                    # the barrier for every transcribed method
+    python tools/port_barrier.py --census           # how every call resolves, and both refusal reads
+    python tools/port_barrier.py --census --strict  # the same, refusing the name fallback
+    python tools/port_barrier.py --method FileSaver.saveAsTiff   # one method, with the path
+    python tools/port_barrier.py --check
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import collections
+import functools
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+SRC = ROOT / "src" / "pyfiji"
+
+#: The exception PyFiji raises for something it has not built, and it is the only one.
+#: `ij1/shortfall.py`'s docstring is the ruling: `NotBuilt`, `NeedsMechanism`, `NoFaithfulForm` and
+#: `NotIj1` are promises a **row** makes and this is the exception all of them raise.
+#: `UnsupportedConversion` is excluded on that module's own reasoning -- it is ij1's error path.
+REFUSAL = "NotTranscribed"
+
+#: A call this walk cannot follow even in principle, by the shape of the call rather than by the
+#: receiver's type. `getattr(x, name)()` and `TABLE[key]()` are the two the tree holds; `.connect(`
+#: is Qt's, where the code that runs is an argument rather than a callee.
+#:
+#: **Every `.connect` site is under `ui/` and none is under `ij1/`**, which is why the Qt case
+#: currently lands nowhere near a transcribed ij1 method -- and `--check`'s `signals:` clause
+#: asserts that rather than this sentence claiming it, because a scaffolding layer growing a
+#: signal into the transcription is exactly the change that would make this paragraph quietly
+#: false.
+DYNAMIC_CALLS = ("getattr", "connect")
+
+#: What `--census` partitions every call inside a method into. The first four resolve, the fifth is
+#: a true leaf, the sixth is the widening and the last two are the counted residue.
+BUCKETS = ("name:local", "name:imported", "self:method", "attr:imported",
+           "external", "by-name", "dynamic", "unresolved")
+
+VERDICTS = ("built", "refuses", "unresolved", "absent")
+
+#: The witness this whole ticket is about: `FileSaver.saveAsTiff` must **not** be a barrier, and it
+#: must not be one for the *refusal* reason rather than for want of resolution. Pinned as a pair so
+#: that a port which later builds `SaveDialog` turns this red instead of silently sealing again.
+WITNESS = ("FileSaver", "saveAsTiff", "refuses")
+
+#: Where the package's own numbers sit today. Pins, so that a port landing a module moves them
+#: visibly; each is asserted in `--check` and printed by `--census`.
+MODULES = 112               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 113         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 18    # of those, the ones `claim_audit.refusing_functions` also sees
+
+
+# --------------------------------------------------------------------------- the graph
+
+class Func:
+    """One `def` in the package: where it is, whether it refuses, and what it calls."""
+
+    __slots__ = ("module", "qualname", "refuses", "whole_body", "calls", "lineno", "sentence")
+
+    def __init__(self, module: str, qualname: str, lineno: int) -> None:
+        self.module = module
+        self.qualname = qualname
+        self.lineno = lineno
+        self.refuses = False
+        self.whole_body = False
+        self.sentence = ""
+        self.calls: list[tuple[str, str]] = []      # (bucket, payload)
+
+    @property
+    def node(self) -> tuple[str, str]:
+        return (self.module, self.qualname)
+
+    def __repr__(self) -> str:                                   # pragma: no cover - debugging
+        return f"<Func {self.module}:{self.qualname}>"
+
+
+def _refusal_raises(body: list[ast.stmt]) -> str | None:
+    """The sentence of the first `raise NotTranscribed` lexically inside this statement list.
+
+    Lexically rather than by control flow, which is the widening: a refusal inside an `if` is a
+    refusal this path can take, and a walk that only saw whole-body refusals would seal on
+    `file_saver.save_as_tiff`. Nested `def`s are included -- they are code inside this function
+    and excluding them would narrow.
+
+    The **sentence** rather than a boolean, because it is what names the mechanism: these are the
+    same strings `command_survey.mechanism_named` reads, so a barrier that is denied can say which
+    mechanism it is denied for without this tool owning a second vocabulary. `f`-string parts that
+    are not literals are dropped -- a mechanism is never named by an interpolation.
+    """
+    for stmt in body:
+        for node in ast.walk(stmt):
+            if not isinstance(node, ast.Raise) or node.exc is None:
+                continue
+            exc = node.exc.func if isinstance(node.exc, ast.Call) else node.exc
+            name = exc.attr if isinstance(exc, ast.Attribute) else getattr(exc, "id", None)
+            if name != REFUSAL:
+                continue
+            parts: list[str] = []
+            for arg in (node.exc.args if isinstance(node.exc, ast.Call) else []):
+                for piece in ast.walk(arg):
+                    if isinstance(piece, ast.Constant) and isinstance(piece.value, str):
+                        parts.append(piece.value)
+            return "".join(parts)
+    return None
+
+
+def _whole_body_refusal(fn: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """`claim_audit.refusing_functions`' predicate, restated so the two counts are comparable.
+
+    Not imported, because that function is keyed on a module path and answers with bare names; this
+    needs the same question asked per `def` at a qualname. `--check` holds the restatement to the
+    original over the whole package rather than trusting the copy -- a proxy is worth keeping only
+    while something checks it.
+    """
+    stmts = [s for s in fn.body
+             if not (isinstance(s, ast.Expr) and isinstance(s.value, ast.Constant)
+                     and isinstance(s.value.value, str))]
+    return len(stmts) == 1 and isinstance(stmts[0], ast.Raise)
+
+
+class Graph:
+    """PyFiji's own call graph, over `src/pyfiji`.
+
+    Two orders of magnitude smaller than ij1's and built the same way -- source only, no import.
+    Importing would be the wrong tool as well as the slower one: `prefs.load()` raises
+    `PrefsLoadedTooLate` once a key has been served from its default, so a tool that imports the
+    package for a static question inherits ij1's start-up ordering guarantee for nothing.
+    """
+
+    def __init__(self, src: pathlib.Path = SRC, *, strict: bool = False) -> None:
+        self.strict = strict
+        self.funcs: dict[tuple[str, str], Func] = {}
+        self.by_name: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
+        self.classes: dict[tuple[str, str], list[str]] = {}      # (module, class) -> bases
+        self.modules: list[str] = []
+        self._parse(src)
+        self._index()
+
+    # -- reading the tree ---------------------------------------------------
+    def _parse(self, src: pathlib.Path) -> None:
+        for path in sorted(src.rglob("*.py")):
+            try:
+                tree = ast.parse(path.read_text(encoding="utf-8"))
+            except (SyntaxError, UnicodeDecodeError, OSError):
+                continue
+            module = path.relative_to(src).as_posix()
+            self.modules.append(module)
+            imports = self._imports(tree)
+            self._walk(tree, module, "", imports, None)
+
+    @staticmethod
+    def _imports(tree: ast.Module) -> dict[str, str]:
+        """Imported name -> the module it came from, `""` for a plain `import x`.
+
+        Only `pyfiji.*` sources are recorded as package imports; `import os` lands as `""` and its
+        attribute calls resolve to an external leaf, which is what they are.
+        """
+        out: dict[str, str] = {}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    out[(alias.asname or alias.name).split(".")[0]] = ""
+            elif isinstance(node, ast.ImportFrom):
+                base = node.module or ""
+                for alias in node.names:
+                    name = alias.asname or alias.name
+                    if base.startswith("pyfiji"):
+                        out[name] = f"{base}.{alias.name}"
+                    else:
+                        out[name] = ""
+        return out
+
+    def _walk(self, node: ast.AST, module: str, prefix: str,
+              imports: dict[str, str], cls: str | None) -> None:
+        for child in getattr(node, "body", []):
+            if isinstance(child, ast.ClassDef):
+                qual = prefix + child.name
+                self.classes[(module, qual)] = [
+                    b.id if isinstance(b, ast.Name) else
+                    b.attr if isinstance(b, ast.Attribute) else ""
+                    for b in child.bases]
+                self._walk(child, module, qual + ".", imports, qual)
+            elif isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                qual = prefix + child.name
+                fn = Func(module, qual, child.lineno)
+                sentence = _refusal_raises(child.body)
+                fn.refuses = sentence is not None
+                fn.sentence = sentence or ""
+                fn.whole_body = _whole_body_refusal(child)
+                self.funcs[fn.node] = fn
+                self.by_name[child.name].append(fn.node)
+                self._record_calls(fn, child, module, imports, cls)
+                self._walk(child, module, qual + ".", imports, cls)
+
+    def _record_calls(self, fn: Func, body: ast.AST, module: str,
+                      imports: dict[str, str], cls: str | None) -> None:
+        """Bucket every call lexically inside `fn`. `self.methods` is resolved after indexing."""
+        for call in [n for n in ast.walk(body) if isinstance(n, ast.Call)]:
+            target = call.func
+            if isinstance(target, ast.Name):
+                if target.id in DYNAMIC_CALLS:
+                    fn.calls.append(("dynamic", target.id))
+                elif target.id in imports:
+                    fn.calls.append(("name:imported", f"{imports[target.id]}|{target.id}"))
+                else:
+                    fn.calls.append(("name:local", f"{module}|{target.id}"))
+            elif isinstance(target, ast.Attribute):
+                if target.attr in DYNAMIC_CALLS:
+                    fn.calls.append(("dynamic", target.attr))
+                    continue
+                owner = target.value
+                if isinstance(owner, ast.Name) and owner.id == "self" and cls is not None:
+                    fn.calls.append(("self:method", f"{module}|{cls}|{target.attr}"))
+                elif isinstance(owner, ast.Name) and owner.id in imports:
+                    fn.calls.append(("attr:imported",
+                                     f"{imports[owner.id]}|{owner.id}|{target.attr}"))
+                else:
+                    fn.calls.append(("attr:loose", target.attr))
+            elif isinstance(target, ast.Subscript):
+                fn.calls.append(("dynamic", "subscript"))
+            else:
+                fn.calls.append(("dynamic", "expression"))
+
+    def _index(self) -> None:
+        """Nothing to precompute but the base-class chains `self.method` needs."""
+        self.mro: dict[tuple[str, str], list[str]] = {}
+        for (module, qual), bases in self.classes.items():
+            chain, seen = [qual], {qual}
+            frontier = list(bases)
+            while frontier:
+                base = frontier.pop(0)
+                if not base or base in seen:
+                    continue
+                seen.add(base)
+                if (module, base) in self.classes:
+                    chain.append(base)
+                    frontier.extend(self.classes[(module, base)])
+            self.mro[(module, qual)] = chain
+
+    # -- resolving ----------------------------------------------------------
+    def _module_for(self, dotted: str) -> str | None:
+        """`pyfiji.ij1.file_saver` or `pyfiji.ij1.file_saver.FileSaver` -> `ij1/file_saver.py`."""
+        if not dotted.startswith("pyfiji."):
+            return None
+        parts = dotted.split(".")[1:]
+        while parts:
+            candidate = "/".join(parts) + ".py"
+            if candidate in self.modules:
+                return candidate
+            parts.pop()
+        return None
+
+    def resolve(self, bucket: str, payload: str) -> tuple[str, list[tuple[str, str]]]:
+        """One call -> `(bucket it really lands in, the nodes it reaches)`.
+
+        The returned bucket may differ from the syntactic one: a `name:local` that names no local
+        `def` is a class, a constant or a builtin, and lands in `external`.
+        """
+        if bucket == "dynamic":
+            return "dynamic", []
+
+        if bucket == "name:local":
+            module, name = payload.split("|", 1)
+            if (module, name) in self.funcs:
+                return bucket, [(module, name)]
+            hit = self._class_init(module, name)
+            return (bucket, hit) if hit else ("external", [])
+
+        if bucket == "name:imported":
+            dotted, name = payload.split("|", 1)
+            module = self._module_for(dotted)
+            if module is None:
+                return "external", []
+            if (module, name) in self.funcs:
+                return bucket, [(module, name)]
+            hit = self._class_init(module, name)
+            return (bucket, hit) if hit else ("external", [])
+
+        if bucket == "self:method":
+            module, cls, attr = payload.split("|", 2)
+            # EQUIVALENT MUTANT, recorded rather than pretended killed (#193's pass): replacing
+            # this chain with `[cls]` -- dropping inherited methods entirely -- leaves the verdict
+            # distribution byte-identical on the real tree, because `_by_name` below catches the
+            # same name and finds the same refusal. So the base-class walk buys **precision about
+            # which node**, not the verdict: it is what makes `--method`'s citation name the class
+            # that really declares the method rather than every class that happens to use the
+            # name. Worth keeping for that and worth knowing it is not load-bearing for a barrier.
+            for owner in self.mro.get((module, cls), [cls]):
+                if (module, f"{owner}.{attr}") in self.funcs:
+                    return bucket, [(module, f"{owner}.{attr}")]
+            return self._by_name(attr)
+
+        if bucket == "attr:imported":
+            dotted, owner, attr = payload.split("|", 2)
+            module = self._module_for(dotted)
+            if module is None:
+                return "external", []
+            for cls in self.mro.get((module, owner), [owner]):
+                if (module, f"{cls}.{attr}") in self.funcs:
+                    return bucket, [(module, f"{cls}.{attr}")]
+            if (module, attr) in self.funcs:
+                return bucket, [(module, attr)]
+            return self._by_name(attr)
+
+        return self._by_name(payload)                            # attr:loose
+
+    def _class_init(self, module: str, name: str) -> list[tuple[str, str]]:
+        """`FileSaver(imp)` is a call to `FileSaver.__init__`, where the package declares one."""
+        if (module, name) in self.classes and (module, f"{name}.__init__") in self.funcs:
+            return [(module, f"{name}.__init__")]
+        return []
+
+    def _by_name(self, attr: str) -> tuple[str, list[tuple[str, str]]]:
+        """The two measured rules: a name the package never defines is a leaf, and one it does
+        resolves to every definition of it. `--strict` refuses the second half."""
+        if attr not in self.by_name:
+            return "external", []
+        if self.strict:
+            return "unresolved", []
+        return "by-name", list(self.by_name[attr])
+
+    # -- the barrier --------------------------------------------------------
+    @functools.lru_cache(maxsize=None)
+    def verdict(self, node: tuple[str, str]) -> str:
+        """`built`, `refuses` or `unresolved` for one Python function, over its own reach.
+
+        A refusal anywhere behind the node wins over an unfollowable dispatch, because it is the
+        definite answer of the two: `refuses` says the port is known to be incomplete here and
+        `unresolved` says only that this walk cannot tell.
+        """
+        return self.walk(node)[0]
+
+    @functools.lru_cache(maxsize=None)
+    def walk(self, node: tuple[str, str]) -> tuple[str, tuple[tuple[str, str], ...]]:
+        """`(verdict, every refusing function behind this one)`, nearest first.
+
+        The walk is **complete** rather than stopping at the first refusal, which costs one pass
+        over a graph of some fifteen hundred nodes and buys the thing a reader of a denied barrier
+        actually wants: `file_saver.save_as_tiff` reaches two refusals at the same depth -- FHT and
+        `SaveDialog` -- and a walk that returned the first would name whichever the call order put
+        there and read as though it were the only one. #150's *"a class over-counts the arm"* is
+        the same mistake one level up.
+
+        A refusal beats an unfollowable dispatch, because it is the definite answer of the two:
+        `refuses` says the port is known to be incomplete here, `unresolved` only that this walk
+        cannot tell.
+        """
+        if node not in self.funcs:
+            return "unresolved", ()
+        order: dict[tuple[str, str], int] = {node: 0}
+        queue = collections.deque([node])
+        opaque = False
+        refusals: list[tuple[int, tuple[str, str]]] = []
+        if self.funcs[node].refuses:
+            refusals.append((0, node))
+        while queue:
+            here = queue.popleft()
+            for bucket, payload in self.funcs[here].calls:
+                landed, targets = self.resolve(bucket, payload)
+                if landed in ("dynamic", "unresolved"):
+                    opaque = True
+                for target in targets:
+                    if target in order or target not in self.funcs:
+                        continue
+                    order[target] = order[here] + 1
+                    if self.funcs[target].refuses:
+                        refusals.append((order[target], target))
+                    queue.append(target)
+        if refusals:
+            return "refuses", tuple(n for _d, n in sorted(refusals))
+        return ("unresolved" if opaque else "built"), ()
+
+
+@functools.lru_cache(maxsize=1)
+def graph(strict: bool = False) -> Graph:
+    return Graph(strict=strict)
+
+
+# --------------------------------------------------------------------------- the oracle
+
+def _snake(name: str) -> str:
+    import claim_audit as ca
+    return ca._snake(name)
+
+
+def barrier(cls: str, method: str | None, *, strict: bool = False) -> str:
+    """Has PyFiji built this ij1 method **and everything it needs**?
+
+    One of `VERDICTS`. `absent` where `claim_audit.transcribes` says the port has not built it at
+    all -- kept distinct from `refuses` because the two are different facts about the port and a
+    caller that wants a boolean can ask `== "built"` without losing either.
+
+    `method=None` and `"<init>"` are the constructor, which is where a `ij.plugin.frame.*` does its
+    whole job; the Python side of it is the class's `__init__`.
+    """
+    import claim_audit as ca
+
+    if not ca.transcribes(cls, None if method in (None, "<init>") else method):
+        return "absent"
+    module = ca.transcribed_classes()[cls]
+    want = "__init__" if method in (None, "<init>") else _snake(method)
+    g = graph(strict)
+    for candidate in (f"{cls}.{want}", want):
+        if (module, candidate) in g.funcs:
+            return g.verdict((module, candidate))
+    for node in g.by_name.get(want, ()):
+        if node[0] == module:
+            return g.verdict(node)
+    # EQUIVALENT MUTANT today, and a guard rather than dead code (#193's pass): changing this to
+    # `built` leaves the real tree's verdicts byte-identical, because no transcribed method reaches
+    # it -- `transcribes` only answers yes where it matched a `def` in the module, and `by_name`
+    # indexes every `def` the module has, nested ones included. It stays because the alternative to
+    # a guard is an implicit barrier: a module the `Graph` failed to parse would arrive here, and
+    # `built` is the one answer that must never be given by default.
+    return "unresolved"
+
+
+def transcribed_methods(g: Graph | None = None) -> list[tuple[str, str, str]]:
+    """`(class, method, verdict)` for every ij1 method the port has transcribed.
+
+    The population is what `claim_audit` credits, walked at the granularity `transcribes` answers
+    at: the class's own `def`s, which is the set a `sealed` walk can ever be asked about.
+    """
+    import claim_audit as ca
+
+    out: list[tuple[str, str, str]] = []
+    g = graph() if g is None else g
+    for cls, module in sorted(ca.transcribed_classes().items()):
+        for (mod, qual), _fn in sorted(g.funcs.items()):
+            if mod != module or "." not in qual:
+                continue
+            owner, _, name = qual.rpartition(".")
+            if owner != cls or name.startswith("__") and name != "__init__":
+                continue
+            method = "<init>" if name == "__init__" else name
+            out.append((cls, method, g.verdict((mod, qual))))
+    return out
+
+
+# --------------------------------------------------------------------------- the census
+
+def census(strict: bool = False) -> dict[str, int]:
+    """How every call inside a method resolves, by `BUCKETS`."""
+    g = graph(strict)
+    tally: collections.Counter[str] = collections.Counter()
+    for fn in g.funcs.values():
+        for bucket, payload in fn.calls:
+            tally[g.resolve(bucket, payload)[0]] += 1
+    return dict(tally)
+
+
+def report_census(strict: bool = False) -> str:
+    g = graph(strict)
+    tally = census(strict)
+    total = sum(tally.values())
+    out = [f"== how {total} calls inside src/pyfiji's functions resolve"
+           f"{' (--strict: no name fallback)' if strict else ''} ==", ""]
+    for bucket in BUCKETS:
+        n = tally.get(bucket, 0)
+        if n:
+            out.append(f"  {n:6d}  {100 * n / total:5.1f}%  {bucket}")
+    resolved = sum(tally.get(b, 0) for b in BUCKETS[:4])
+    out += ["",
+            f"  {100 * resolved / total:.0f}% resolve structurally; "
+            f"{100 * tally.get('external', 0) / total:.0f}% are a name the package never defines "
+            f"(stdlib, numpy, Qt) and so cannot raise {REFUSAL}.",
+            ""]
+    refusing = [f for f in g.funcs.values() if f.refuses]
+    whole = [f for f in refusing if f.whole_body]
+    out += [f"  {len(g.modules)} modules, {len(g.funcs)} defs, {len(refusing)} of them raising "
+            f"`{REFUSAL}` somewhere in the body.",
+            f"  {len(whole)} of those are a whole-body refusal -- a `def` that is an address, the "
+            f"granularity",
+            f"  `claim_audit.refusing_functions` answers at. The other "
+            f"{len(refusing) - len(whole)} are the reason this walk needs its",
+            f"  own predicate: a real transcription that refuses on a branch, which is exactly "
+            f"`file_saver.save_as_tiff`.",
+            "",
+            f"  ({len([f for f in g.funcs.values() if f.whole_body])} defs are a whole-body raise "
+            f"of *any* exception, which is the set `refusing_functions` returns;",
+            f"  `--check` holds this tool's restatement of that predicate to it, module by "
+            f"module.)"]
+    return "\n".join(out)
+
+
+def report(strict: bool = False) -> str:
+    """The barrier for every transcribed method, verdict first."""
+    found = transcribed_methods()
+    tally = collections.Counter(v for _c, _m, v in found)
+    out = [f"== the barrier over PyFiji's own call graph: {len(found)} transcribed methods ==", "",
+           "  a barrier is `built` -- transcribed, and no refusal reachable from it inside PyFiji.",
+           "  the other three are not barriers, and they are three different facts:", ""]
+    for verdict in VERDICTS:
+        if tally.get(verdict):
+            out.append(f"  {tally[verdict]:5d}  {verdict}")
+    by_verdict: dict[str, list[str]] = collections.defaultdict(list)
+    for cls, method, verdict in found:
+        by_verdict[verdict].append(f"{cls.rsplit('.', 1)[-1]}.{method}")
+    out += ["", "  `unresolved` is the counted third answer, and these are it:"]
+    unresolved = by_verdict.get("unresolved", [])
+    out += [f"    {name}" for name in unresolved[:20]]
+    if len(unresolved) > 20:
+        out.append(f"    ... and {len(unresolved) - 20} more")
+    out += ["",
+            "  NOT a verdict on any row. Whether reaching a mechanism's site stops a row is",
+            "  authored inside that mechanism's own ticket, per ADR 0014's #150 addendum."]
+    return "\n".join(out)
+
+
+def report_method(name: str) -> str:
+    """One method's verdict and, where it refuses, the path that refuses."""
+    import claim_audit as ca
+
+    cls, _, method = name.rpartition(".")
+    matches = [k for k in ca.transcribed_classes() if k.rsplit(".", 1)[-1] == cls or k == cls]
+    if not matches:
+        return f"{cls!r} is not a class `claim_audit.transcribed_classes` credits"
+    dotted = matches[0]
+    verdict = barrier(dotted, method)
+    out = [f"== {dotted}.{method} -- {verdict} ==", ""]
+    if verdict == "absent":
+        out.append("  `claim_audit.transcribes` says the port has not built this.")
+        return "\n".join(out)
+    module = ca.transcribed_classes()[dotted]
+    want = "__init__" if method in ("<init>", "") else _snake(method)
+    g = graph()
+    node = next((n for n in ((module, f"{dotted}.{want}"), (module, want)) if n in g.funcs), None)
+    if node is None:
+        out.append(f"  no `def {want}` resolved in {module}")
+        return "\n".join(out)
+    _v, refusals = g.walk(node)
+    if refusals:
+        out.append(f"  {len(refusals)} refusal(s) behind it, so the barrier is denied. Nearest "
+                   f"first, with the mechanism each names:")
+        for target in refusals[:8]:
+            fn = g.funcs[target]
+            named = mechanism_named(fn.sentence) or "(nothing MECHANISM_NAMES declares)"
+            out.append(f"    {fn.qualname:<44} {fn.module}:{fn.lineno}")
+            out.append(f"      {named}")
+        if len(refusals) > 8:
+            out.append(f"    ... and {len(refusals) - 8} more")
+    elif verdict == "unresolved":
+        out.append("  no refusal found, and the walk met a dispatch it cannot follow.")
+    else:
+        out.append("  every call behind it resolved and none of them refuses.")
+    return "\n".join(out)
+
+
+def mechanism_named(sentence: str) -> str | None:
+    """Which mechanism a refusal's sentence names, `command_survey`'s vocabulary and not ours.
+
+    Imported here rather than at module scope because `command_survey` is the heavier tool and
+    this file's other three commands do not need it. It owns `MECHANISM_NAMES`; a second copy of
+    that vocabulary is exactly the *"a mention is not a gate"* drift #150 ruled on.
+    """
+    import command_survey as cs
+    return cs.mechanism_named(sentence)
+
+
+def mechanisms_behind(cls: str, method: str | None) -> set[str]:
+    """Every mechanism named by a refusal reachable from this transcribed ij1 method.
+
+    This is the **second, independent reading** #193 asks for, at the method's granularity: it
+    comes from the refusal sentences PyFiji itself wrote, where the `sealed` reading comes from a
+    walk over ij1's source. The two share no input but the port's own tree, so a disagreement is
+    a finding about one of them rather than a restatement.
+    """
+    import claim_audit as ca
+
+    if not ca.transcribes(cls, None if method in (None, "<init>") else method):
+        return set()
+    module = ca.transcribed_classes()[cls]
+    want = "__init__" if method in (None, "<init>") else _snake(method)
+    g = graph()
+    node = next((n for n in ((module, f"{cls}.{want}"), (module, want)) if n in g.funcs), None)
+    if node is None:
+        return set()
+    named = {mechanism_named(g.funcs[t].sentence) for t in g.walk(node)[1]}
+    return {m for m in named if m}
+
+
+# --------------------------------------------------------------------------- the check
+
+def qt_signals_in_transcription(g: Graph, layer: str = "ij1/") -> list[str]:
+    """Modules in the transcription layer that connect a Qt signal.
+
+    Split out so a test can plant one, which is the only way to fire this clause: the real tree
+    has none, and a clause nothing can fire is a guaranteed mutation survivor rather than a check
+    (`docs/agents/testing-instruments.md`'s whole argument for `check_clauses`).
+    """
+    return sorted({fn.module for fn in g.funcs.values()
+                   if fn.module.startswith(layer)
+                   and any(payload == "connect" for bucket, payload in fn.calls
+                           if bucket == "dynamic")})
+
+
+def findings(g: Graph | None = None,
+             found: list[tuple[str, str, str]] | None = None) -> list[str]:
+    """Every complaint, tagged, so a test can assert WHICH one fired.
+
+    **Both inputs are injectable, and that is what makes the clauses fireable.** Seven of these
+    eleven were guaranteed mutation survivors on the first `check_clauses --tool port_barrier`
+    run -- deleting them changed nothing the suite could observe -- because each fires only on a
+    tree this package does not have: a Qt signal in the transcription layer, a verdict outside the
+    vocabulary, an empty third answer. A planted `Graph` is a tree that does, so the parameter is
+    the difference between a check and a decoration.
+
+    `docs/agents/testing-instruments.md` is the rule and #180 is the measurement behind it: the
+    proxy scored 32 of 32 against real mutants, and a clause it calls unfireable really is one.
+    """
+    bad: list[str] = []
+    g = graph() if g is None else g
+    found = transcribed_methods(g) if found is None else found
+
+    # 1. the restatement of `refusing_functions`, held to the original over the whole package.
+    #    A proxy is worth keeping only while something checks it -- `join_keys` says the same of
+    #    its copy of `STRUCTURAL`, and this one is a predicate rather than a tuple, so a drift
+    #    here would be silent in both directions.
+    try:
+        import claim_audit as ca
+        for module in sorted({fn.module for fn in g.funcs.values()}):
+            theirs = ca.refusing_functions(module)
+            mine = {fn.qualname.rpartition(".")[2] for fn in g.funcs.values()
+                    if fn.module == module and fn.whole_body}
+            if mine - theirs:
+                bad.append(f"whole-body: {module} -- this tool reads "
+                           f"{sorted(mine - theirs)} as a whole-body refusal and "
+                           f"`claim_audit.refusing_functions` does not")
+    except Exception as problem:                                 # pragma: no cover - import guard
+        # unfireable: named rather than left to a future reader to rediscover: `claim_audit` sits
+        # beside this file in `tools/` and every test here imports it at module scope, so a run that
+        # reaches this line has already imported it successfully. It is here because the alternative
+        # to a guard is a traceback where a finding belongs -- `check_sweep` reads a traceback as
+        # nobody's declaration -- and `check_clauses` reports it as a guaranteed survivor, correctly.
+        bad.append(f"whole-body: claim_audit is not importable, so the refusal predicate "
+                   f"cannot be held to its owner: {problem}")
+
+    # 2. the population's own numbers, in both directions, because a pin that only ever rises
+    #    is not a pin.
+    if len(g.modules) != MODULES:
+        bad.append(f"modules: {len(g.modules)} modules parse under src/pyfiji, MODULES pins "
+                   f"{MODULES}")
+    refusing = [f for f in g.funcs.values() if f.refuses]
+    if len(refusing) != REFUSING_DEFS:
+        bad.append(f"refusing: {len(refusing)} defs raise {REFUSAL}, REFUSING_DEFS pins "
+                   f"{REFUSING_DEFS}")
+    whole = [f for f in refusing if f.whole_body]
+    if len(whole) != WHOLE_BODY_REFUSALS:
+        bad.append(f"wholebody-count: {len(whole)} of them are a whole-body refusal, "
+                   f"WHOLE_BODY_REFUSALS pins {WHOLE_BODY_REFUSALS}")
+    if len(whole) >= len(refusing):
+        bad.append(f"wider: {len(whole)} whole-body refusals and {len(refusing)} refusing defs -- "
+                   f"this walk's wider predicate now sees nothing `refusing_functions` does not, "
+                   f"so the reason it has its own is gone; read whether that is real")
+
+    # 3. the witness the ticket exists for, and the *reason* as well as the answer.
+    cls, method, want = WITNESS
+    dotted = next((k for k in _classes() if k.rsplit(".", 1)[-1] == cls), None)
+    if dotted is None:
+        bad.append(f"witness: `claim_audit.transcribed_classes` no longer credits {cls}, so the "
+                   f"row map #140 leads with has no barrier to be denied")
+    else:
+        got = barrier(dotted, method)
+        if got != want:
+            bad.append(f"witness: {cls}.{method} is {got!r} and WITNESS pins {want!r} -- if the "
+                       f"port has built `ij.io.SaveDialog` this is an advance and the pin moves "
+                       f"with `mechanism_reach.SEALS`; if not, the barrier has gone blind")
+
+    # 4. the Qt signal case is still where the docstring says it is. A `.connect` inside a
+    #    transcribed ij1 module would put a dispatch this walk cannot follow directly behind a
+    #    boundary `mechanism_reach` seals on, and the `unresolved` bucket would grow for a reason
+    #    nothing in that tool could name.
+    signals = qt_signals_in_transcription(g)
+    if signals:
+        bad.append(f"signals: {signals} connect a Qt signal inside the transcription layer. The "
+                   f"docstring's claim that the signal case is `ui/`-only is now false, and every "
+                   f"such site is a dispatch behind a boundary `mechanism_reach` may seal on")
+
+    # 5. every verdict is one of the four, which is the whole contract a caller reads.
+    stray = {v for _c, _m, v in found} - set(VERDICTS)
+    if stray:
+        bad.append(f"vocabulary: {sorted(stray)} is not one of VERDICTS {list(VERDICTS)}")
+
+    # 6. the third answer is counted rather than empty. An `unresolved` bucket that has emptied
+    #    means either the port lost its dynamic dispatch or this walk stopped seeing it, and the
+    #    second is the failure this tool was written to avoid -- a filter becoming a silence.
+    if not any(v == "unresolved" for _c, _m, v in found):
+        bad.append("counted: no transcribed method reads `unresolved`, so nothing exercises the "
+                   "third answer; either the dynamic dispatch is gone from the port or the walk "
+                   "has stopped counting it")
+    return bad
+
+
+def _classes() -> dict[str, str]:
+    import claim_audit as ca
+    return ca.transcribed_classes()
+
+
+def check(quiet: bool = False) -> int:
+    bad = findings()
+    if not quiet:
+        print(report_census())
+        print()
+        print(report())
+        print()
+        for line in bad:
+            print(f"  FAIL  {line}")
+        if not bad:
+            print("  ok    the refusal predicate agrees with its owner where they overlap and is "
+                  "wider where it must be,")
+            print("        the witness is denied its barrier for the refusal reason, and the "
+                  "third answer is counted.")
+        print()
+        print("  NOT checked, and not checkable here: whether reaching a mechanism stops a row.")
+        print("  This narrows the candidate set. The verdict is authored in the mechanism's own "
+              "ticket.")
+    return 1 if bad else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true",
+                    help="ratchet on the population, the witness and the counted third answer")
+    ap.add_argument("--census", action="store_true",
+                    help="how every call resolves, and both readings of a refusal")
+    ap.add_argument("--strict", action="store_true",
+                    help="with --census: refuse the name fallback, to price it")
+    ap.add_argument("--method", help="one method, as `FileSaver.saveAsTiff`")
+    args = ap.parse_args(argv)
+
+    if args.method:
+        print(report_method(args.method))
+        return 0
+    if args.census:
+        print(report_census(args.strict))
+        return 0
+    if args.check:
+        return check()
+    print(report())
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

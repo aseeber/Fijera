@@ -11,6 +11,16 @@ engineering": reachability over ij1 is a *constant function*, and the more nearl
 the more exactly constant it gets. `tools/mechanism_reach.py` is the measurement that says so, and
 the one derived thing that survives it.
 
+> **AMENDED BY [#193](https://github.com/aseeber/PyFiji/issues/193), and it strengthens the ruling
+> rather than qualifying it.** #166 recorded one exception -- the `sealed` reading, which appeared
+> to tell the seven mechanisms apart, and which it read as escaping the constant by asking a *port*
+> question instead of an ij1 one. The port question is real. Its honest answer is **also a
+> constant**: #166's `sealed` sealed at `claim_audit.transcribes`, which answers for one `def` and
+> so sealed on boundaries the port has not closed. Sealed where the port really does answer
+> (`tools/port_barrier.py`), the seven mechanisms separate by about one row. So the exception was
+> the instrument, exactly as §4 says, and there is now **no exception**. §5 is rewritten around
+> that; §§1-4 and 6-7 stand as measured.
+
 ## 1. The decision
 
 > **Reachability is a constant, so the gate is authored per row inside the mechanism's own ticket —
@@ -28,8 +38,10 @@ So, to #166's four questions in its own order:
   vocabulary against `command_survey.MECHANISM_NAMES` in both directions, that every site is a
   class and method the tree really holds, the giant strongly-connected component (twice — see §3),
   the three completions of §4, that no row-backing class is left without an arm, and that the
-  calibration re-derives. It **cannot** assert that a row is gated, and §5 is the measured reason:
-  it says so on every run.
+  calibration re-derives — plus, since #193, the witness `sealed` must keep, the port's own refusal
+  rulings read against this walk, and the inequality saying a correct boundary *flattens* this
+  reading. It **cannot** assert that a row is gated, and §5.3 is the measured reason: it says so on
+  every run.
 * **Is `macro_fork.arg_reach` the engine or a cautionary tale?** **Neither — it is the vocabulary.**
   `mechanism_reach` reuses `dispatch_names`, `_arg_test` and `_GUARD_OWNERS`, so the two tools
   cannot disagree about what a guard on a row's argument *is*, and does not reuse the walk, which
@@ -63,7 +75,7 @@ because a reading that rules nothing out has answered nothing.
 | `method` | per-method call graph from the class's entry methods |
 | `guarded` | the same, admitting only the edges this row's own argument admits |
 | `partial` | `guarded` with this walk's three completions removed (§4) |
-| `sealed` | `guarded`, stopping at any ij1 method PyFiji has already transcribed (§5) |
+| `sealed` | `guarded`, stopping where PyFiji has built the method **and everything it needs** (§5) |
 
 Read the numbers off `python tools/mechanism_reach.py`, never off this file:
 `docs/wayfinder/mechanism-reach.tsv` is the asset and `--check` pins its digest. Three facts about
@@ -122,24 +134,107 @@ checkable:
 `test_an_incomplete_walk_looks_more_discriminating_than_a_complete_one` asserts `partial > guarded`
 on every mechanism, as an inequality rather than a count, so it survives a tree bump.
 
-## 5. `sealed` is the only reading that discriminates, and it is wrong about a named row
+## 5. `sealed` was the only reading that discriminated, and #193 measured that as the defect
 
-A call into code PyFiji has already transcribed cannot gate a row — #150's *"a mention is not a
-gate"* as a **derived** rule rather than an authored one, and `claim_audit.transcribes` already
-answers it, refusals excluded. It cuts the rows with a path by up to four fifths, and it is the only
-reading here that tells the seven mechanisms apart.
+A call into code PyFiji has already transcribed cannot gate a row -- #150's *"a mention is not a
+gate"* as a **derived** rule rather than an authored one. The hard part is what *already
+transcribed* means, and #166 got it wrong in a way that looked like a result.
 
-**It also deletes the `Tiff...` witness.** `FileSaver.saveAsTiff` *is* transcribed, and PyFiji's
-transcription still needs `ij.io.SaveDialog` one call further down at `FileSaver.getPath`. So
-sealing at the transcription boundary loses the single gap map #140 leads with — *"no image can be
-saved"* — which is the same row the name scan was blind to, lost again by the opposite error.
+### 5.1 What #166 shipped, and the row it deleted
 
-`--check` asserts the **shape** of that failure rather than its size: the `Tiff...` witness must
-exist under `guarded` and must vanish under `sealed`. The count drifts every time the port lands a
-module; the two named rows do not. The right form of the barrier — transcribed *and* everything it
-needs is built, computed over PyFiji's own call graph rather than at the ij1 boundary — is
-[its own ticket](https://github.com/aseeber/PyFiji/issues/193), and it was not specifiable before
-this reading existed.
+`claim_audit.transcribes` answers for one `def`. Sealing there cut the rows with a path by up to
+four fifths and was the only reading here that told the seven mechanisms apart -- and it **deleted
+the `Tiff...` witness**. `FileSaver.saveAsTiff` *is* transcribed; `file_saver.save_as_tiff`'s
+no-path arm calls `get_path`, which raises `NotTranscribed` naming `ij.io.SaveDialog`. So the walk
+sealed a boundary that is not closed and lost the single gap map #140 leads with -- *"no image can
+be saved"* -- the same row the name scan was blind to, lost again by the opposite error.
+
+### 5.2 The boundary [#193](https://github.com/aseeber/PyFiji/issues/193) built
+
+**Transcribed, and no refusal reachable from it inside PyFiji.** `tools/port_barrier.py` owns it
+and its docstring is the ruling; the short of it is a second source reading, over a graph two
+orders of magnitude smaller than ij1's, with a **three-valued** answer:
+
+| verdict | means | a barrier? |
+| --- | --- | --- |
+| `built` | every call behind it resolved, and none refuses | **yes** |
+| `refuses` | a `raise NotTranscribed` is reachable | no |
+| `unresolved` | the walk met a dispatch it cannot follow, and found no refusal | no |
+| `absent` | `transcribes` says PyFiji has not built it | no |
+
+`unresolved` is **counted, not folded**. Folding it into `built` would be the same defect one
+level down -- a filter in the walk becoming a silence in the output. Read the three populations off
+`python tools/port_barrier.py`, never off this file.
+
+The witness comes back **identical to its unsealed form**, `FileSaver.java:87` and
+`SaveDialog.java:73` and all, which is #150's citation character for character. `SEALED_KEEPS`
+pins that, and it *replaces* `SEALED_LOSES` -- the pin that used to assert the shape of the
+failure. Same pair of names, opposite sense.
+
+### 5.3 And then the reading stopped discriminating, which is the result
+
+Sealed at `transcribed`, the seven mechanisms spread across hundreds of rows. Sealed at the
+barrier they spread by about one -- the same order as `method` (1) and `guarded` (2). Read both off
+`python tools/mechanism_reach.py --delta`, which reports the move per mechanism and names the rows.
+
+So §4's rule turns out to have **no exception**:
+
+> `sealed`'s apparent discrimination was a measure of its own incompleteness, exactly as
+> `partial`'s was. The difference is only that `partial`'s incompleteness was in the **graph** and
+> `sealed`'s was in the **boundary** -- and a boundary is easier to be wrong about, because being
+> wrong about it looks like a result rather than like a gap.
+
+That completes §4's pattern rather than breaking it: every narrowing that makes this reading look
+useful also makes it wrong, and every correct one makes it a constant. #166's own words for the
+`sealed` column were *"the observation that the discriminating question was a port question all
+along"*; the port question is real, and its honest answer is as flat as the ij1 one.
+`findings`' `discrimination:` clause asserts the flattening as an **inequality**, so a future
+boundary that sharpens the reading again has to argue for itself.
+
+### 5.4 A second reading agrees, and it found a row #193 did not know about
+
+`executer.MECHANISM_GAPS` is PyFiji telling a user which mechanism a row waits on, written by hand
+by whoever built the arm. A row this walk rules out and the port says is waiting is a
+contradiction, and the two share no input but the port's own tree.
+
+Of the **seventeen** live refusals (`command_survey.live_refusals`, the owner), the old boundary
+contradicted **two**:
+
+| row | mechanism | the old boundary |
+| --- | --- | --- |
+| `Tiff...` | `ij.io.SaveDialog` | ruled out -- the case #193 was written for |
+| `Magic Montage Tools` | the toolbar's macro-tool slots | ruled out -- **nothing had ever asked** |
+
+The new boundary contradicts **none of the seventeen**, and `findings`' `second-reading:` clause
+holds it there. The second row is the argument for having a second reading at all: a pin catches
+the row it names, and only a reading catches the row nobody thought to name.
+
+### 5.5 What the barrier still cannot do, measured so that nobody re-derives it
+
+The obvious next thought is that the barrier can now *replace* `MECHANISM_GAPS`: it knows, per
+transcribed method, which mechanisms the refusals behind it name (`mechanisms_behind`), and
+`MECHANISM_GAPS` is seventeen labels somebody wrote by hand. **It cannot, and the reason is
+[#150](https://github.com/aseeber/PyFiji/issues/150)'s own third failure mode arriving on the port
+side.**
+
+Measured. Of the unbuilt rows whose class PyFiji has transcribed, filtered to those whose entry
+method the barrier calls `refuses` and whose refusals name a mechanism `MECHANISM_NAMES` declares,
+twenty-five are not in `MECHANISM_GAPS` -- and **all twenty-five are wrong in the same way**. They
+name `IJ.getDirectory`'s unbuilt arms because *something* in the class reaches it, not because the
+row's own arm does: `Converter.run` has **46** refusals behind it, unioned over nine `Image ▸ Type`
+arguments, and `16-bit`'s gap is the conversion rather than a directory. A class over-counts the
+arm, exactly as #150 said, one graph over.
+
+The arm-aware alternative is worse, and it is worse for §5.3's reason: the *sealed* walk is a
+near-constant, so it reaches most mechanisms for most rows and singles out nothing. So this
+question is **not derivable from either graph** -- it is the authored per-row judgement ADR 0014's
+#150 addendum already assigns to the mechanism's own ticket, and `mechanisms_behind` is a **query
+for that author**, like `--witness`, rather than a table waiting to be committed.
+
+Recorded here rather than raised as a ticket, which is #166's own closing argument: the tool's
+contribution is to make each judgement cheap and to stop the next three sessions from trying to
+derive the verdict.
+
 
 ## 6. What is derivable: four of #150's five hand-written citations
 
@@ -189,10 +284,29 @@ on 2026-08-22 and #190 remains its ticket.
 ```
 python tools/mechanism_reach.py --check
 python tools/mechanism_reach.py --witness "Tiff..."
-python -m pytest tests/test_mechanism_reach.py
+python tools/mechanism_reach.py --delta            # what #193's boundary moved, per row
+python tools/port_barrier.py --check
+python tools/port_barrier.py --census              # how every call in the port resolves
+python tools/port_barrier.py --method FileSaver.saveAsTiff
+python -m pytest tests/test_mechanism_reach.py tests/test_port_barrier.py
 ```
 
-Sixteen tests: the vocabulary and the two constants offline, four planted specimens firing the
-guard, the brace-scoped guard, the cross-class hop and the signature line in both directions, and
-the two ground truths. No Fiji launch, no JVM. `--check` re-derives where `build/ij1src` is present
-and says the re-derivation was skipped where it is not.
+Read the test counts off the run. Between the two modules: the vocabulary and the two constants
+offline, planted specimens firing the guard, the brace-scoped guard, the cross-class hop and the
+signature line in both directions, the two ground truths, and -- #193's -- the two boundaries
+planted side by side on one specimen so the comparison cannot quietly become an assertion that the
+walk stopped sealing at all, plus one fault-planting test per tagged `findings` clause. On the port
+side: one planted package per resolution rule, so a rule that stopped working cannot pass by being
+subsumed by another.
+
+No Fiji launch, no JVM -- both graphs are source readings. `--check` re-derives where
+`build/ij1src` is present and says the re-derivation was skipped where it is not.
+
+**`mechanism_reach --check` costs about a quarter of a minute and used to cost eight seconds.**
+#193's two new clauses walk the whole population twice more, and the walk is now memoised per
+`(arm, boundary)` because `witness` had been recomputing one walk per mechanism -- seven identical
+walks over every arm. Without the memo the check took a minute. The memo's key includes the
+boundary *function*, resolved by `walk` before it delegates: a `boundary=None` key would name
+whatever `barrier` was bound to on the first call and answer every later one from it, which cost a
+real failure before it cost a comment -- the clause test that monkeypatches `barrier` read the
+previous test's answer and reported the clause as not firing.
