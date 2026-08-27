@@ -224,8 +224,18 @@ partition asserted at tier 3 rather than a fifth test here.
 ## Correction from #76: the seven are built, and one of this doc's sentences was too kind
 
 [#76](https://github.com/aseeber/PyFiji/issues/76) closed the residue this document ends on.
-`MISSING_ROW_RATCHET` is **0**, `ROWS_WITH_INSTALL` is **1274**, and the accelerator allowance
-count went 56 → 57 because `*recent commands` was the missing key and the missing row at once.
+`MISSING_ROW_RATCHET` is **0**, `ROWS_WITH_INSTALL` stood at **1274**, and the accelerator
+allowance count went 56 → 57 because `*recent commands` was the missing key and the missing row
+at once.
+
+**That pin moved twice after #76 and this sentence did not**, which is what
+[#241](https://github.com/aseeber/PyFiji/issues/241) was raised by:
+[#104](https://github.com/aseeber/PyFiji/issues/104) added the eight ROI-popup rows and
+[#170](https://github.com/aseeber/PyFiji/issues/170)'s launch found four the walk predated, so
+`ROWS_WITH_INSTALL` is **1286** today. It is stated in the present tense here on purpose —
+`tools/prose_pins.py` checks a present-tense claim naming a pin against the pin, and this is
+the claim it was built by finding. The **1274** above stays in the past tense because it is
+true of #76 and a ratchet must not fire on a dated record.
 `tools/menutree.py --check --ijpath` exits 0 for the first time: its five named popups were
 these five, and three of them disagreed on a measured **width** as well as a row count, which
 is the sharper check a row landing in the wrong menu would have failed.
