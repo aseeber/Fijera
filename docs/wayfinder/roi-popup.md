@@ -180,6 +180,13 @@ should, and the arithmetic is now:
 | PyFiji, the team's install | 1066 | **1074** |
 | missing-row ratchet | 0 | **0** |
 
+**Three of those five rows moved with [#170](https://github.com/aseeber/PyFiji/issues/170)**,
+whose launch found four rows this walk predates: the two leaf rows and the whole-file row are
+1069/1077 and 1278/1286 now. The table is left as #104 measured it because the **scope
+decision** is what it exists to record, and that is unchanged; read the live figures off
+`LEAVES_WITH_TEAM_PREFS` and `ROWS_WITH_INSTALL`, which own them.
+[#241](https://github.com/aseeber/PyFiji/issues/241).
+
 The reason is the one #74's scope comment gave for *excluding* them: *"a completeness
 assertion cannot be extended over a surface nobody has measured"*. It is measured now, so
 the objection is spent — and the alternative is worse than a wrong number, because a count

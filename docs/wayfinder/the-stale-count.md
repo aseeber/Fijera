@@ -256,3 +256,87 @@ jobs, and a sweep is allowed a human reading 710 lines once.
   `module-info.class`, a module descriptor rather than a class, and the only entry in the jar with
   `super_class == 0`. So the claim's `says` names the population and a test pins that entry's
   `None` — because the round-trip test could not reach it, the shape having exactly one instance.
+
+## 8. A third checkable class, and the general one is still refused — #241
+
+[#241](https://github.com/aseeber/PyFiji/issues/241) came out of
+[#200](https://github.com/aseeber/PyFiji/issues/200): the inventory's row partition moved when
+[#170](https://github.com/aseeber/PyFiji/issues/170) regenerated `command-inventory.tsv`, and
+prose had not followed. Derived from that asset's own revisions rather than from a ticket body
+— `47b9632` took the rows 1274 to 1278, the `NO_CLASS` rows 105 to 108 and the blank-`klass`
+rows 346 to 347, and left the resolved rows, `NOT_LOADED` and the distinct-class count alone.
+
+**The general class is refused again, and the numbers are worse than §3's.** Sweeping 733
+tracked text files for those figures beside a noun about that file returns **338 hits** in the
+wider tier alone, and `105` turns out to be *at least four* different claims here: issue #105,
+`PlugInFilterRunner`'s 105 rows across 33 classes, a 105 ms timing, and line citations. `346`
+is three: the `props` generator's 346 rows (**live and correct**), the 346 distinct classes
+#200 measured outside `ij-1.54p.jar` (**live and correct**), and the old blank-row count. So
+the ticket's own warning that *"346 is two numbers"* was itself an undercount, and the rule
+stands: **a count with no symbol beside it has no oracle.**
+
+**But a third class carries its own oracle, and `tools/prose_pins.py` is it.** A statement of
+the shape *backtick-SYMBOL-backtick, "is", a number* says two things at once, and the second
+decides the first with no authored table — `line_citations.py`'s principle with a module-level
+integer in place of a line. Measured while deciding whether to build it at all:
+
+| pattern | candidates | checkable | alarms | real |
+| --- | --- | --- | --- | --- |
+| the symbol anywhere near a number | 203 | 101 | 60 | 1 |
+| a present-tense copula required | 27 | 23 | 2 | 1 |
+| and no quantifier, and no *"instead"* | 26 | 22 | **1** | **1** |
+| ...and `.py` comments joined to `.md` | 58 | 47 | **1** | **1** |
+
+The loose form is §3 happening again — 60 alarms for one defect. Every gate removes a false
+positive it was *measured* to produce, and the two that matter are named in the tool: a claim
+with no copula is prose **reporting** a defect (`the-macro-fork.md` names a wrong 75 beside the
+right 76), and a quantified one is about the value **at** the symbol rather than the symbol
+(`roi-bounds.md`, where the name also collides with `generic_dialog`'s alignment constant).
+Read the live figures off `python tools/prose_pins.py`.
+
+**§7's third bullet is what this narrows.** It weighed a forbidden-spelling sweep and declined
+it because *"a pattern broad enough to catch the ninth is a pattern that fires on quoted
+history"* — which is right, and the escape is that **the past tense is excluded on purpose**.
+Zero of the checkable claims use `was`, so nothing is lost, and dating a claim becomes a
+contract a document can rely on: put a pin's old value in the past tense and the ratchet leaves
+it alone. `CONTEXT.md`'s *"`POPUP_WIDTH_PAD` stood at 36 through four tickets"* was already the
+idiom; #241 only made it load-bearing.
+
+**`CLAIMS` was not widened, and that is a decision rather than an omission.** #241 asked whether
+an inventory-derived count belongs in `class_census.CLAIMS`, whose `of` callables take a class
+hierarchy. It does not: the checkable half is now *derived* by `prose_pins` with no authored
+membership, and an authored table for the uncheckable half is the thing §3 measured into the
+ground. Widening `CLAIMS` to two kinds of asset would buy four of the five sites below one
+ratchet each and leave the fifth exactly as exposed.
+
+**The five sites, and the fix that cannot rot.** Three carried a number with no symbol beside
+it, so #241 **deleted the number** and pointed at what derives it: `command-inventory.md` and
+`command_survey.kind_of` now name `class_census.resolved_rows`, and ADR 0017 names
+`LEAVES_WITH_TEAM_PREFS` and `ROWS_WITH_INSTALL`. A fourth, `roi-popup.md`'s §5 table, is
+#104's dated arithmetic and was left as measured with a correction beneath it, because the
+**scope decision** is what that table exists to record. The fifth is `tree-closed.md`'s claim
+of **1274** for `ROWS_WITH_INSTALL` — the defect `prose_pins` was built by finding. It now
+states the live value in the present tense, so the tool checks it, and the old figure beside it
+moved to the past tense.
+
+**The two colliding numbers, ruled rather than swept.** #241's own acceptance criteria asked
+for this, because a sweep that treats each as one number corrupts a correct claim:
+
+* **`346` — three claims, and the two live ones are both right.** The `props` generator really
+  does contribute 346 rows (`command-inventory.md`, ADR 0017 and ADR 0020 all quote it
+  correctly, and #170 did not move that generator: its four rows went to `scijava` and
+  `submenu`). #200's 346 distinct classes outside `ij-1.54p.jar` is also live. Only the
+  blank-`klass` row count moved, to 347 — **and no tracked prose ever quoted it.** The stale
+  346 existed solely in #241's own issue body, which is why the sweep for it came back with
+  nothing but correct claims.
+* **`436` is out of scope here, and it was already ruled twice.** It moved to 432 with
+  [#169](https://github.com/aseeber/PyFiji/issues/169) — not #170 — when `kind_of` began
+  reading the key a click sends rather than the row's label. §7's last bullet above rules it
+  (*"read the figure off `command_survey --pane origin`, which owns it"*) and map
+  [#140](https://github.com/aseeber/PyFiji/issues/140)'s Destination rules it again. ADR 0014's
+  instances are a July ADR quoting July's measurement, which is a dated record. Nothing in
+  #241 touches them, and the `436.7 MB` in ADR 0002/0004 and the `ByteProcessor.java:436`
+  citation in ADR 0012 are a different number entirely.
+
+**This section is not one of the 47.** Every number in it sits beside no symbol, which is the
+whole point of §3 and the reason the habit is still the wide half of the answer.
