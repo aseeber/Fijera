@@ -2,7 +2,7 @@
 
     python tools/class_census.py                          # the report
     python tools/class_census.py --check                   # offline: the pinned claims
-    python tools/class_census.py --check --ijpath <inst>   # and the provenance proof
+    python tools/class_census.py --check --ijpath <inst>   # and the provenance proofs (~20 s)
     python tools/class_census.py --write --ijpath <inst>   # regenerate the asset
 
 [#152](https://github.com/aseeber/PyFiji/issues/152) collected six committed claims the
@@ -79,11 +79,53 @@ against the pinned value. This is the tier the hook runs, and it is the one that
 number going stale, because a number goes stale when the *claim* moves, not when the jar does.
 
 **With `--ijpath`** — the committed census rebuilt from that install's `ij-1.54p.jar` and
-compared byte for byte. This is provenance, not staleness: it establishes that the numbers
-this repo asserts came out of a jar rather than out of a docstring. Two things make it fail
-honestly rather than mysteriously — the jar's release is in the asset's own name, and
-`ADR 0005` pins the spec at **1.54p**, so a mismatch is either a release bump (in which case
-the pinned claims are *supposed* to go red and the prose gets re-read) or a parse bug.
+compared byte for byte, **and** the inventory's two derivable columns rebuilt from the whole
+classpath. This is provenance, not staleness: it establishes that the numbers this repo
+asserts came out of a jar rather than out of a docstring. Two things make it fail honestly
+rather than mysteriously — the jar's release is in the asset's own name, and `ADR 0005` pins
+the spec at **1.54p**, so a mismatch is either a release bump (in which case the pinned claims
+are *supposed* to go red and the prose gets re-read) or a parse bug.
+
+THE SECOND PROVENANCE PROOF: THE INVENTORY'S `iface` AND `super` COLUMNS
+=======================================================================
+`docs/wayfinder/command-inventory.tsv` carries two columns that are pure functions of the
+install's class bytes, and until [#200](https://github.com/aseeber/PyFiji/issues/200) nothing
+asserted a single cell of either. `command_inventory.js`'s `classify` computes them in a
+running Fiji — `iface` is the first `IFACE_NAMES` entry `isAssignableFrom` accepts, `super` is
+one `getSuperclass()` — and both answers are in the jars on disk. So `--check --ijpath`
+rebuilds them off `scan_install`: every jar under `jars/` and `plugins/`, and every row
+carrying a resolved class compared. Read the populations off `install_jars`, `scan_install`
+and `resolved_rows`; on this desktop the parse is about twenty seconds.
+
+**Why the whole classpath and not `ij-1.54p.jar`.** The inventory covers Fiji's whole menu bar
+and not just its ij1-labelled rows, so **most of the classes it resolves are not ij1's** — read
+the split off `resolved_rows` against `load(ASSET)`, and `tests/test_class_census.py` asserts
+the majority rather than the figure. A jar-only oracle would therefore answer for a minority
+and *skip* the rest without a word, which is the failure mode a provenance proof exists to make
+impossible; the `ABSENT` clause is what makes it loud. Those rows are also the whole reason
+this tier costs twenty seconds and not one.
+
+**It is a staleness and provenance proof, not a correctness one**, and conflating those is
+`CONTEXT.md`'s hundred-and-fifteenth caution. It reads the same `INVENTORY_BASES` the
+generator does, so it answers *"is the committed column this install's own?"* and **a wrong
+list still passes it**. `derive_bases` answers the other question — *"is the list right?"* —
+and it **cannot be asked here**: over the whole classpath that same predicate returns
+twenty-six names rather than six, because a third-party plugin base class satisfies it too
+(`fiji.tool.AbstractTool`, `mpicbg.ij.InteractiveMapping`, `Sync_Windows`). Read it off
+`derive_bases(scan_install(...)[0])` to see it. So the two readings do not share a key: one is
+the authored list over the install, the other is the census over ij1's jar alone.
+
+`origin` IS THE THIRD SUCH COLUMN, AND IT IS EXCLUDED FOR A MEASURED REASON
+--------------------------------------------------------------------------
+`classify` computes `origin` off the same class object and it cannot be reproduced from bytes:
+`getProtectionDomain().getCodeSource()` is a fact about the running JVM's classloaders. A
+population of rows answers with a **null location** because Fiji reloads a patched ij1 through
+`ij1-patcher` — read it off `null_origin_rows`, which derives it. Every class in that
+population is in `ij-1.54p.jar`'s own committed census, and *that* is the proof rather than
+the excuse: the bytes are right there on disk and the column still says null.
+`command_survey.kind_of` already depends on the same asymmetry, which is why it reads the
+package and not the jar. So this tool claims two columns, and `null_origin_rows` is the
+measurement that says why it declines the third.
 """
 import argparse
 import collections
@@ -102,6 +144,24 @@ HEADER = "class\tsuper\tinterfaces\n"
 RELEASE = "1.54p"
 JAR_NAME = f"ij-{RELEASE}.jar"
 ASSET = os.path.join("docs", "wayfinder", f"ij1-{RELEASE}-classes.tsv")
+
+#: The inventory whose `iface` and `super` columns this tool is the offline oracle for. Its
+#: `origin` column is the third one `classify` computes the same way, and the one that cannot
+#: be reproduced from bytes — see `null_origin_rows`.
+INVENTORY = os.path.join("docs", "wayfinder", "command-inventory.tsv")
+
+#: Where a Fiji install keeps its classpath, and **not** `java/`. The bundled JRE is the
+#: bootstrap rather than the classpath, and pulling it in is measurably worse than merely
+#: wasteful: it doubles the parse and adds six class names two jars disagree about (`rt.jar`
+#: against `jakarta.xml.bind-api` and `xml-apis`). Nothing an `iface` or a `super` cell needs
+#: is in there — a JDK class cannot implement one of ij1's two contracts, and `super` is one
+#: level of `getSuperclass()`.
+CLASSPATH_DIRS = ("jars", "plugins")
+
+#: What `classify` writes into `iface` **instead of** a base type when there is no class to
+#: ask: a Fiji legacy-bridge `command:`/`script:` name that is not a class name, and a name
+#: `Class.forName` refused. So the column doubles as `resolved_rows`' filter.
+UNRESOLVED_IFACE = ("NO_CLASS", "NOT_LOADED")
 
 #: ij1's two plugin **contracts**, and the roots the base-type vocabulary derives from.
 #: Two authored names rather than six, because the six *are* derivable and these are not:
@@ -202,6 +262,48 @@ def read_jar(jar_path):
 
 def jar_in(ijpath):
     return os.path.join(ijpath, "jars", JAR_NAME)
+
+
+def install_jars(ijpath):
+    """Every jar on `ijpath`'s classpath, sorted, so a duplicated class resolves the same way
+    twice.
+
+    `CLASSPATH_DIRS` recursively, which is where the argument for the population lives.
+    Sorted rather than walk-order because `scan_install`'s first-wins rule has to be a
+    function of the install and not of the filesystem.
+    """
+    found = []
+    for sub_dir in CLASSPATH_DIRS:
+        for dirpath, _dirnames, filenames in os.walk(os.path.join(ijpath, sub_dir)):
+            found += [os.path.join(dirpath, f) for f in filenames if f.endswith(".jar")]
+    return sorted(found)
+
+
+def scan_install(ijpath):
+    """`(hierarchy, conflicts)` over the whole classpath — `read_jar`'s shape, 548 jars wide.
+
+    The first jar in `install_jars`' order wins a duplicated class name, and that is a
+    **choice** rather than a reading: a real classloader resolves it by classpath order,
+    which this is not. `conflicts` is what keeps the choice honest — `{class: {(super,
+    interfaces), ...}}` for every name two jars disagree about. Measured on this desktop it
+    is four names, all third-party (`jnr-ffi` against `jruby-core`, `regexp` against
+    `xalan`), and **not one of them backs a menu row**, so the choice cannot reach a cell
+    here. `check` fires only when one of them does, which is the difference between a
+    measured absence and an assumed one.
+    """
+    hierarchy, readings = {}, collections.defaultdict(set)
+    for jar_path in install_jars(ijpath):
+        with zipfile.ZipFile(jar_path) as z:
+            for info in z.infolist():
+                if not info.filename.endswith(".class"):
+                    continue
+                name, sup, ifaces = parse_class(z.read(info))
+                if name is None:
+                    continue
+                reading = (sup, tuple(ifaces))
+                readings[name].add(reading)
+                hierarchy.setdefault(name, reading)
+    return hierarchy, {n: r for n, r in readings.items() if len(r) > 1}
 
 
 def render(hierarchy):
@@ -333,6 +435,31 @@ def bases_out_of_order(hierarchy, bases):
             if assignable(hierarchy, b, a)]
 
 
+def _first_match(hierarchy, klass, bases):
+    """The short name of the first of `bases` that `klass` is assignable to, or `"OTHER"`.
+
+    `classify` takes the first `isAssignableFrom` match and stops, so this is the whole of
+    the `iface` column's rule, and `bases` is the only thing that differs between the two
+    questions asked of it.
+    """
+    for base in bases:
+        if assignable(hierarchy, klass, base):
+            return base.rsplit(".", 1)[-1]
+    return "OTHER"
+
+
+def iface_of(hierarchy, klass):
+    """The `iface` cell `command_inventory.js` writes for `klass`, rebuilt off the bytes.
+
+    The **authored** list over whatever hierarchy it is handed, which is the half a
+    provenance proof wants: `inventory_provenance` calls it with the whole classpath, where
+    `derive_bases` cannot be asked at all — twenty-six names there rather than six, and the
+    module docstring carries that measurement. So this is deliberately the half a wrong
+    `INVENTORY_BASES` passes, and `inventory_iface` below is where the other half lives.
+    """
+    return _first_match(hierarchy, klass, INVENTORY_BASES)
+
+
 def inventory_iface(hierarchy, klass):
     """What `command-inventory.tsv`'s `iface` column says about `klass`, and what is true.
 
@@ -346,13 +473,72 @@ def inventory_iface(hierarchy, klass):
     readings that share a key are not evidence — `CONTEXT.md`'s hundred-and-fifteenth caution
     — so `says` reads the list and `honest` reads the hierarchy.
     """
-    def first(bases):
-        for base in bases:
-            if assignable(hierarchy, klass, base):
-                return base.rsplit(".", 1)[-1]
-        return "OTHER"
+    return iface_of(hierarchy, klass), _first_match(hierarchy, klass,
+                                                    derive_bases(hierarchy))
 
-    return first(INVENTORY_BASES), first(derive_bases(hierarchy))
+
+# ------------------------------------------------------------ the inventory's two columns
+def inventory_rows(root):
+    """`command-inventory.tsv` as header-keyed dicts, in file order.
+
+    Deliberately **not** keyed on a column: `klass` is not a key in this file — 501 distinct
+    classes over its resolved rows — and neither is `label`, which is
+    [#165](https://github.com/aseeber/PyFiji/issues/165)'s defect and what
+    `tools/join_keys.py` exists to catch. Every reader below iterates.
+    """
+    with io.open(os.path.join(root, INVENTORY), encoding="utf-8", newline="") as fh:
+        head = fh.readline().rstrip("\n").split("\t")
+        return [dict(zip(head, line.rstrip("\n").split("\t"))) for line in fh]
+
+
+def resolved_rows(rows):
+    """The rows carrying a class `classify` resolved to a `Class` object.
+
+    Three shapes are out, and each for its own reason — which is why this is a function and
+    not a truth test on one column. A row with no command-table entry at all has an empty
+    `klass` (submenu titles, separators, the `Open Recent` rule). A Fiji legacy-bridge
+    `command:`/`script:` name is not a class name, so there is nothing to resolve. And a name
+    `Class.forName` refused cannot be asked about either. The last two are `UNRESOLVED_IFACE`,
+    which `classify` writes into the `iface` cell itself.
+    """
+    return [r for r in rows if r["klass"] and r["iface"] not in UNRESOLVED_IFACE]
+
+
+def null_origin_rows(rows):
+    """The resolved rows whose `origin` is a null `CodeSource` location — why `origin` is out.
+
+    Fiji reloads a patched ij1 through `ij1-patcher`, so `getProtectionDomain()
+    .getCodeSource().getLocation()` answers null for classes whose bytes are sitting in
+    `ij-1.54p.jar` the whole time. That is the one column of the three `classify` computes
+    off a class object that **no** reading of the bytes can reproduce, and this is the
+    population that makes the exclusion a measurement rather than an assertion:
+    `tests/test_class_census.py` asserts every class here is in the committed census.
+    `command_survey.kind_of` reads the package instead for the same reason.
+    """
+    return [r for r in resolved_rows(rows) if r["origin"] == "null"]
+
+
+def inventory_provenance(hierarchy, rows):
+    """Every `(row, column, committed, rebuilt)` where a committed cell and the bytes disagree.
+
+    `rows` is `resolved_rows(...)`; `hierarchy` is `scan_install(...)[0]`. A row whose class
+    is missing from `hierarchy` is reported as a disagreement on `klass` rather than skipped
+    — a committed cell naming a class this install does not have is a finding, and silently
+    dropping it is exactly what a jar-only oracle would do to the majority of these rows.
+    """
+    out = []
+    for row in rows:
+        klass = row["klass"]
+        entry = hierarchy.get(klass)
+        if entry is None:
+            out.append((row, "klass", klass, "no jar on the classpath holds it"))
+            continue
+        rebuilt = iface_of(hierarchy, klass)
+        if rebuilt != row["iface"]:
+            out.append((row, "iface", row["iface"], rebuilt))
+        if (entry[0] or "") != row["super"]:
+            out.append((row, "super", row["super"], entry[0] or ""))
+    return out
 
 
 # ------------------------------------------------------------------ the pinned claims
@@ -580,6 +766,49 @@ def check(hierarchy, root, ijpath=None, out=print, err=None):
             err(f"\n  ADR 0005 pins the spec at {RELEASE}. If this install is a different "
                 f"release,\n  that is a re-measurement: rebuild with --write and expect "
                 f"the pinned claims\n  to go red, then re-read every site they name.")
+
+        # The inventory's two derivable columns, against the **whole classpath** and not
+        # against ij1's jar alone: most of the classes backing a menu row live in some
+        # other jar of the install, and a jar-only oracle would drop them without a word.
+        # This is provenance and not correctness -- it reads the same `INVENTORY_BASES` the
+        # generator does, so a wrong list passes. `derive_bases` above is the other
+        # question, and the module docstring says why it cannot be asked over an install.
+        rows = resolved_rows(inventory_rows(root))
+        install, conflicts = scan_install(ijpath)
+        ambiguous = sorted({r["klass"] for r in rows} & set(conflicts))
+        if ambiguous:
+            findings += 1
+            err("AMBIGUOUS: a class backing a menu row is in more than one classpath jar "
+                "with a different hierarchy, so the rebuilt cell is a choice and not a "
+                "reading")
+            for name in ambiguous:
+                err(f"  {name}")
+                for reading in sorted(conflicts[name]):
+                    err(f"    {reading}")
+        bad = inventory_provenance(install, rows)
+        absent = [d for d in bad if d[1] == "klass"]
+        cells = [d for d in bad if d[1] != "klass"]
+        if absent:
+            findings += 1
+            err(f"ABSENT: {len(absent)} of {len(rows)} rows name a class no jar under "
+                f"{', '.join(d + '/' for d in CLASSPATH_DIRS)} of {ijpath} holds")
+            for row, _column, klass, _rebuilt in absent:
+                err(f"  {klass}  ({row['path']})")
+        if cells:
+            findings += 1
+            err(f"INVENTORY: {len(cells)} cells over {len(rows)} rows disagree with "
+                f"{ijpath}'s bytes. The first, with both readings:")
+            row, column, committed, rebuilt = cells[0]
+            err(f"  {row['path']}")
+            err(f"  {row['klass']}")
+            err(f"  {column}: committed {committed!r}, rebuilt {rebuilt!r}")
+            err(f"\n  The columns are this install's output, so a disagreement is a "
+                f"regenerated\n  asset or a moved install and never a cell to edit: "
+                f"re-run tools/command_inventory.js.")
+        if not (ambiguous or bad):
+            out(f"and the inventory's iface and super are this install's own over "
+                f"{len(rows)} rows, {len({r['klass'] for r in rows})} classes, "
+                f"{len(install)} on the classpath")
     return findings
 
 
