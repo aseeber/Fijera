@@ -490,73 +490,31 @@ def test_the_derivations_label_rule_is_not_installmacros():
     assert bridge_rows.label_of("downsample_.js") == "downsample "
 
 
-def _annotation_index(root):
-    """`{class: menu path}` for every SciJava plugin the install's own indexes declare.
-
-    `META-INF/json/org.scijava.plugin.Plugin` is a stream of concatenated JSON objects, so
-    it is read with `raw_decode` in a loop rather than `json.load`. Two annotation spellings
-    reach the same place and both are needed: 37 entries carry a flat `menuPath` string and
-    15 carry a `menu` array of `{label, weight, mnemonic, accelerator}` objects — joining
-    those labels with `>` is what `org.scijava.menu` does.
-    """
-    import json
-    import zipfile
-    out = {}
-    for jar in sorted(root.rglob("*.jar")):
-        try:
-            z = zipfile.ZipFile(jar)
-        except Exception:
-            continue
-        with z:
-            if INDEX not in z.namelist():
-                continue
-            raw = z.read(INDEX).decode("utf-8", "replace")
-            decoder, i = json.JSONDecoder(), 0
-            while i < len(raw):
-                while i < len(raw) and raw[i].isspace():
-                    i += 1
-                if i >= len(raw):
-                    break
-                try:
-                    obj, i = decoder.raw_decode(raw, i)
-                except ValueError:
-                    break
-                values = obj.get("values", {})
-                path = values.get("menuPath")
-                if path is None and isinstance(values.get("menu"), list):
-                    path = ">".join(m.get("label", "") for m in values["menu"])
-                if path:
-                    out.setdefault(obj["class"], path)
-    return out
-
-
 def test_the_52_command_rows_are_named_by_the_installs_own_annotation_index():
     r"""**The sweep that said otherwise could not read a `class` key, and 0 of 2421 did.**
 
-    Map #64 called this route *"measurably dead"* and the test here agreed on a sweep 100×
+    Map #64 called this route *"measurably dead"* and the test here agreed on a sweep 100x
     larger: *"131 annotation index files and 2418 entries, and not one of the 49 classes
     appears in any of them."* Both readings are wrong, and the fault is one character class.
-    A SciJava index entry is `{"class": ..., "values": {...}}` — **nested** — and the sweep
+    A SciJava index entry is `{"class": ..., "values": {...}}` -- **nested** -- and the sweep
     matched `\{[^{}]*\}`, which cannot span an inner brace. So every one of its 2421
     matches was an inner `values` object, none of which has a `"class"` key, and its
     `assert cm is None or ...` never once evaluated the half that was the claim. It counted
     files and entries, both large, and neither number was about what it asserted.
 
-    Read with a JSON parser instead, the index names **all 52** classes, and its paths are
-    the menu paths: 43 of 52 match `command-inventory.tsv` character for character and all
-    52 match once runs of whitespace are collapsed — the index writes `Edit >  Options` and
-    ij1's labels carry trailing spaces.
-
-    **This is why a four-row drift sat unseen for three weeks.** The one class of bridge row
-    with no second opinion was the class that changed, and the second opinion existed:
-    `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` declares `Plugins>smFRET>...` in its own index.
-    `bridge_rows.DERIVATION` and ADR 0017 both said no source existed and are corrected;
-    what is *not* built here is a derivation over it, which is
-    [#199](https://github.com/aseeber/PyFiji/issues/199).
+    **The reader is no longer here.** This module carried a private `_annotation_index` while
+    the claim was a finding; [#199](https://github.com/aseeber/PyFiji/issues/199) built
+    `tools/scijava_index.py`, which owns it, and `tests/test_scijava_index.py` is where the
+    rule and its clauses are asserted. One owner per fact. What stays here is the planted
+    defect and the bridge table's own stake in the answer.
     """
     needs_install()
     import re
     import zipfile
+
+    sys.path.insert(0, str(ROOT / "tools"))
+    import scijava_index
+
     want = {r["entry"][len("command:"):] for r in fiji_bridge.rows()
             if r["entry"].startswith("command:")}
     assert len(want) == 52
@@ -581,16 +539,47 @@ def test_the_52_command_rows_are_named_by_the_installs_own_annotation_index():
     assert files > 100 and matches > 2000, (files, matches)
     assert with_class == 0, "the old sweep would have worked, so this test is now the wrong shape"
 
-    # And the same files, parsed.
-    index = _annotation_index(FIJI_APP)
+    # And the same files, parsed -- through the tool that owns the reading.
+    index = scijava_index.menu_paths(str(FIJI_APP))
     assert want <= set(index), sorted(want - set(index))
-    paths = {r["path"]: r["entry"][len("command:"):] for r in reference()
-             if r["entry"].startswith("command:")}
-    assert len(paths) == 52
-    loose = lambda s: re.sub(r"\s+", " ", s.replace(">", " > ")).strip()
-    exact = sum(1 for path, klass in paths.items() if index[klass].replace(">", " > ") == path)
-    assert exact == 43
-    assert all(loose(index[klass]) == loose(path) for path, klass in paths.items())
+
+
+def test_the_command_halfs_derivation_covers_all_52_and_names_its_residue():
+    """**49 exact, 3 ij1's doing, 0 needing a whitespace rule** -- and #199 costed it as nine.
+
+    That ticket said *"43 of 52 paths match character for character; all 52 match once runs
+    of whitespace are collapsed"* and asked for a normalisation with its nine rows listed.
+    The nine were an artifact of the measurement's own `path.replace(">", " > ")` applied to
+    a flat `menuPath` that **already** writes `" > "` -- `'Window > Console'` became
+    `'Window  >  Console'` and read as a disagreement. Under `org.scijava.MenuPath`'s own
+    rule (`split` on `>`, `trim` each component, join with `" > "`, all four strings read off
+    its constant pool) the population needing anything is **zero** and 49 match exactly.
+
+    The residue is 3, it is not whitespace, and it must not be trimmed: `Menus.getCommands()`
+    is one flat table keyed by exact menu text, so a row wanting a label already taken gets a
+    space appended. `Image...` is `File > New`'s, `Image... ` is `File > Import`'s, and
+    `File > Export` gets two. The annotation is the *input* to that mechanism and cannot
+    carry its output. `command-inventory.md`'s trap: trimming merges five commands into two.
+    """
+    needs_install()
+    sys.path.insert(0, str(ROOT / "tools"))
+    import scijava_index
+
+    table = bridge_rows.rows()
+    covered, findings = bridge_rows.command_derivation(str(FIJI_APP), table)
+    assert findings == []
+    assert covered == 52, "every command: row spoken for by the install's own index"
+
+    index = scijava_index.menu_paths(str(FIJI_APP))
+    want = {r["entry"][len("command:"):]: r["parent"] + " > " + r["label"]
+            for r in table if r["entry"].startswith("command:")}
+    exact = {k for k in want if index[k] == want[k]}
+    assert len(exact) == 49
+    assert {index[k]: want[k] for k in set(want) - exact} == scijava_index.DISAMBIGUATED
+    # each is the bar carrying a trailing space the annotation has not, never the reverse
+    for annotated, on_the_bar in scijava_index.DISAMBIGUATED.items():
+        assert on_the_bar.startswith(annotated) and on_the_bar != annotated
+        assert on_the_bar.strip() == annotated.strip()
 
 
 def test_a_txt_file_in_plugins_is_never_a_bridge_row():

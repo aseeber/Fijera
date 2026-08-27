@@ -136,6 +136,14 @@ CLAUSE_DEBT = {
     "recorded_defaults": 9,
     "run_order_tiers": 0,
     "sampled_cells": 0,
+    # 0 from the first run, and one clause got there the hard way: `collides` was
+    # **unreachable** in the first draft, because `declarations()` deduplicated before the
+    # `Counter` that guards against duplicates ever saw one — #156's defect inside the clause
+    # written to guard against it. Moving the dedup to `menu_paths` made it fireable, and two
+    # absolute counts over the team's install (`SPELLINGS`, `DISAMBIGUATED`) had to become
+    # injectable before any *other* clause could be planted alone: a synthetic fixture trips
+    # both whatever it is testing. #199.
+    "scijava_index": 0,
     "settle_and_sweep": 44,
     "static_writers": 0,
     "unreset_channel": 18,
