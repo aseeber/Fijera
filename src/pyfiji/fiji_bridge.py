@@ -58,6 +58,24 @@ whole install actually holds **131 annotation index files and 2418 entries**, an
 one of the 49 classes appears in any of them**. So the route the map called measurably
 dead is deader than measured, on a sweep 100× larger.
 
+> **THAT PARAGRAPH IS WRONG, and it is wrong in the direction that costs**
+> ([#170](https://github.com/aseeber/PyFiji/issues/170)). The bigger sweep matched
+> `{[^{}]*}` — a brace group with no nested brace — and a SciJava index entry is
+> `{"class": ..., "values": {...}}`, so every one of its 2421 matches was the inner
+> `values` object, **0 carried a `class` key**, and the assertion it carried never once
+> evaluated. Its two large numbers were not about what it claimed. Read with
+> `json.JSONDecoder().raw_decode` in a loop, the same files name **all 52** of these
+> classes *and* their menu paths.
+>
+> **So the rows are derivable after all, and the paragraph below is why they still come
+> from this table**: the *order* is not derivable, which was always the load-bearing half.
+> [#199](https://github.com/aseeber/PyFiji/issues/199) built the reader as
+> `tools/scijava_index.py` and wired it into `tools/install_drift.py` and
+> `tools/bridge_rows.py --check --ijpath`, so the derivation is the **instrument** for
+> these 52 exactly as it is for the 54 — which is the job the last paragraph of this
+> section already said was the better one for it. Nothing in this module's behaviour
+> changes; what changes is that the claim is now checked rather than recorded.
+
 **But the rows come from this table anyway, including the 54, because the *order* is not
 derivable.** Within a submenu the bridge's block is a contiguous suffix, and of the 20
 blocks holding two or more rows, **16 are in `String.compareTo` order and 4 are not** —

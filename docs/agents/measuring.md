@@ -1607,7 +1607,12 @@ Three habits, and the first one is nearly free.
   table and PyFiji's tree agreed with each other while both disagreed with the install. Where a
   sweep's answer becomes a reason not to build a check, the sweep is load-bearing: give it a
   test that fails if its own method stops working. #195 is the general case — a named absence
-  that never raises is invisible to every ratchet.
+  that never raises is invisible to every ratchet. **Closed for this one by
+  [#199](https://github.com/aseeber/PyFiji/issues/199)**, and the shape of the fix is the
+  transferable part: the sweep's clause now names the count of what it read
+  (`scijava_index.findings`' `blind:`), so an index key that gets renamed is a red exit rather
+  than a quiet zero. A sweep asserting an absence owes a count; a sweep whose absence licensed
+  somebody to stop looking owes that count *as a clause*.
 
 ## Claims about ij1's shape, and why a count in prose is not one of them
 

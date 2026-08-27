@@ -421,8 +421,11 @@ Two limits, stated because an unstated one becomes a silence:
   `installUserPlugin` is recorded with an **empty** `jar` column, indistinguishable from ij1's
   own rows, so there is nothing to diff; `macros/` likewise. **And a third door, measured by
   [#170](https://github.com/aseeber/PyFiji/issues/170): a jar that registers through the
-  SciJava annotation index and carries no `plugins.config` at all.** That one is not a limit of
-  the manifest idea but of which manifests this tool reads — see below.
+  SciJava annotation index and carries no `plugins.config` at all.** That one was not a limit of
+  the manifest idea but of which manifests this tool reads, and
+  [#199](https://github.com/aseeber/PyFiji/issues/199) closed it: `install_drift.py` reads the
+  index as a third mechanism through `tools/scijava_index.py`. So this bullet is two doors now,
+  not three — see below.
 - **`startup-line-reference.tsv` still says 843 commands and 913 in the table**, measured in
   the same era and never re-run. Its test compares that asset against itself, so it is green
   and self-consistent — the checksum-table shape `measuring.md` warns about. Named here rather
@@ -460,10 +463,21 @@ sides of every tree comparison were missing the same four rows and agreed with e
 the exact third state `tools/bridge_rows.py` was written to catch, arriving in the one class of
 row that tool said had no second opinion.
 
-**It has one.** The index carries the class *and* its menu path, in two spellings — a flat
-`menuPath` string on 37 entries and a `menu` array of `{label, weight}` objects on 15 — and
-read with a JSON parser it names **all 52** `command:` rows, with 43 of 52 paths matching this
-file character for character and all 52 matching once runs of whitespace are collapsed. The
+**It has one, and #199 built the check.** The index carries the class *and* its menu path, in two
+spellings — a flat `menuPath` string on 37 entries and a `menu` array of `{label, weight}`
+objects on 15 — and read with a JSON parser it names **all 52** `command:` rows.
+`tools/scijava_index.py` is the reader; `install_drift.py` names a direction per row and
+`bridge_rows.py --check --ijpath` now covers 105 of its 106 leaves against 53 before.
+
+**And *"all 52 once runs of whitespace are collapsed"* over-reported its own residue.** That
+reading needed nine rows normalised; all nine were the measurement's own
+`replace(">", " > ")` over a flat `menuPath` that **already** writes `" > "`. Under
+`org.scijava.MenuPath`'s own rule — `split` on `>`, `trim` each component, join with `" > "`,
+all four strings read off its constant pool — **49 of 52** match this file exactly and nothing
+needs collapsing. The residue is **3**, and it is this file's own *37 labels end in a space*
+trap rather than whitespace: `File ▸ Import ▸ Image... ` and the two `File ▸ Export` rows carry
+a disambiguating trailing space, because the annotation is the input to ij1's flat command table
+and cannot carry its output. Trimming them would merge five distinct commands into two. The
 sweep that concluded otherwise matched `\{[^{}]*\}`, which cannot span the inner `values`
 object, so **0 of its 2421 matches carried a `class` key** and the assertion it was built
 around never ran. `tests/test_bridge_rows.py`'s

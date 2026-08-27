@@ -4226,8 +4226,16 @@ matched `{[^{}]*}`, a brace group with no nested brace, and a SciJava index entr
 `{"class": ..., "values": {...}}` — so all 2421 matches were the inner `values` object, **0 of
 them carried a `class` key**, and `assert cm is None or cm.group(1) not in want` never once
 evaluated the half that was the claim. Read with `json.JSONDecoder().raw_decode` in a loop, the
-same files name **all 52** of those classes and carry their menu paths, 43 of 52 matching the
-inventory character for character and all 52 once whitespace is collapsed.
+same files name **all 52** of those classes and carry their menu paths.
+**NARROWED BY [#199](https://github.com/aseeber/PyFiji/issues/199), which built the check and
+found the correction's own arithmetic was a third reading of the same mistake**: *"43 of 52
+character for character, all 52 once whitespace is collapsed"* was the measurement's own
+`replace(">", " > ")` applied to a flat `menuPath` that **already** writes `" > "`, so nine
+rows read as needing a normalisation that does not exist. `org.scijava.MenuPath`'s constant pool
+carries `split`, `>`, `trim` and `PATH_SEPARATOR` = `" > "`; transcribing that rule lands **49
+of 52** exactly with nothing to collapse, and the residue is **3** rows where ij1's flat command
+table appended a disambiguating trailing space the annotation cannot carry. A sweep that
+over-reports its own residue hides the mechanism behind it, which is this caution one turn on.
 
 Three things generalise, and the third is what it actually cost.
 
@@ -4247,7 +4255,9 @@ Three things generalise, and the third is what it actually cost.
   *"not derivable live"*, and why a jar that arrived on 2026-08-01 added four menu rows that no
   check reported for three weeks — PyFiji does not read that index either, so the committed
   table and PyFiji's tree agreed with each other while both disagreed with the install, which
-  is the exact third state `tools/bridge_rows.py` exists to catch. This is the
+  is the exact third state `tools/bridge_rows.py` exists to catch. **#199 closed this one**:
+  `tools/scijava_index.py` reads the index, `install_drift.py` has it as a third mechanism, and
+  the licence to stop looking is now a `--check`. This is the
   hundred-and-fourteenth caution's first bullet at one remove: there a comparison's two sides
   came from one file, here both sides are blind in the same way and the agreement is the
   symptom.
