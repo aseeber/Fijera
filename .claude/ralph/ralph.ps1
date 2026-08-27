@@ -2,7 +2,11 @@
 #
 #   .\.claude\ralph\ralph.ps1 -Iterations 1 -DryRun     # compose the prompt, run nothing
 #   .\.claude\ralph\ralph.ps1 -Iterations 1             # one iteration, you watch it
-#   .\.claude\ralph\ralph.ps1 -Iterations 5             # a run
+#   .\.claude\ralph\ralph.ps1 -Iterations 14            # work the frontier down
+#
+# Defaults are claude-opus-5 at effort high. Each iteration takes one ticket, opens a PR,
+# and -- if the loop's own ratchet run is clean -- merges it and closes the issue. A failed
+# iteration costs that ticket and not the run; three failures in a row stop it.
 #
 # Serial and in the main checkout on purpose. `.venv`'s editable install pins
 # `_editable_impl_pyfiji.pth` at this repo's own `src/`, so a worktree running these tests
@@ -13,10 +17,16 @@
 # `fiji-session` or `desktop` lock, at the PreToolUse hook rather than in prose --
 # `docs/agents/measuring.md`'s rule that the fix has to be in the mechanism.
 #
-# -PermissionMode is yours to choose and is deliberately not widened here. `acceptEdits`
-# asks before each shell command, which is what you want while you are still learning what
-# Ralph does with this backlog. Going unattended means loosening it, and that is a
-# decision to make on purpose rather than inherit from a script's default. See README.md.
+# -PermissionMode is yours to choose and is deliberately not widened here.
+#
+# NB: `-p` is headless, so `acceptEdits` does NOT stop and ask -- there is nobody to ask.
+# A command outside settings.ralph.json's allowlist is simply refused, and the agent has to
+# work around it or give up. That is a safe default and a lossy one: the iteration still
+# costs its full ratchet run before you find out. For genuinely unattended running either
+# widen the allowlist to cover what the log shows getting refused, or pass
+# `-PermissionMode bypassPermissions` -- everything except what deny_desktop.py refuses.
+# That is a real grant against a real machine, so it is a decision to make on purpose
+# rather than inherit from a script's default. See README.md.
 
 [CmdletBinding()]
 param(
