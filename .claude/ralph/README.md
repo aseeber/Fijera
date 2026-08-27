@@ -17,9 +17,10 @@ chosen by the agent, with hard feedback loops before anything lands.**
 | --- | --- |
 | `PROMPT.md` | the invariant prompt. Re-allocated identically every iteration. |
 | `frontier.ps1` | the eligible set: open, `ready-for-agent`, unassigned, unblocked, not HITL. |
-| `ralph.ps1` | the loop: preflight, frontier, agent, sentinel, wait-for-merge. |
+| `ralph.ps1` | the loop: preflight, frontier, agent, sentinel, ratchets, merge. |
 | `deny_desktop.py` | PreToolUse hook. Refuses desktop and destructive commands. |
-| `settings.ralph.json` | the settings the loop runs under. **You will want to edit this — see below.** |
+| `settings.ralph.json` | allowlist + the PreToolUse hook wiring. |
+| `known-red.txt` | the seven tests red on `main` ([#201](https://github.com/aseeber/PyFiji/issues/201)), and the gate's baseline. |
 | `state/`, `logs/` | gitignored. Progress log, composed prompts, iteration transcripts. |
 
 ## Three adaptations this repo forced
@@ -45,7 +46,7 @@ refusals still fire, and `--refresh` to print the census the list was derived fr
 **3. One loop, one checkout, serial.** `.venv/Lib/site-packages/_editable_impl_pyfiji.pth`
 pins this repo's own `src/`. A second Ralph in a git worktree would import *this* tree's
 source and report a green belonging to somebody else's work. The loop therefore runs in
-the main checkout and waits for each PR to land before starting the next iteration —
+the main checkout and lands each PR itself before starting the next iteration —
 which also avoids the conflict that is otherwise guaranteed, since several documents here
 carry a running total that every ticket adjusts.
 
@@ -90,13 +91,50 @@ Preflight refuses to start on a dirty tree or off `main`. That is not fussiness:
 stages files by name, and an unrelated half-finished edit would ride along inside a commit
 claiming to be about one ticket.
 
+## The merge gate, and why it is here rather than in CI
+
+**This repo has no CI.** There is no `.github/` directory at all, so `gh pr merge --auto`
+gates on nothing and lands a branch the moment it is asked to. "Auto-merge when green"
+would therefore have meant "merge when the agent says so" — the agent grading its own
+homework, on a repo whose entire method is that a green signal means something.
+
+So the loop is the gate. The agent opens the PR and stops; `ralph.ps1` then re-runs all
+four ratchets against the pushed branch and merges only if it sees them pass:
+
+| ratchet | asks |
+| --- | --- |
+| `pytest -q` | has anything **changed** against `known-red.txt` — in either direction |
+| `check_sweep --check` | does every `--check` run, and is each what its tool declared |
+| `check_clauses --check` | can a test tell each `check()` clause from being deleted |
+| `redaction_sweep --check` | does any tracked file carry an absolute user path or account name |
+
+None subsumes another, which is why all four run. On any red the loop comments on the PR,
+leaves it open, and exits 2 — `main` is untouched, because nothing merged.
+
+**`pytest` is not a zero-failures check, and it cannot be.** Seven tests are red on a clean
+`main` — #201's, waiting on a desktop-lock re-drive this loop is forbidden to do. A
+zero-failures gate would refuse every merge forever; dropping `pytest` would discard the
+ratchet that catches the most. So the gate asks whether anything *changed* against
+`known-red.txt`, and it fires in **both** directions: a failure not on the list is a new
+break, and a listed test that starts **passing** means the baseline is stale and someone
+fixed #201 without clearing it. That second direction is the one that rots silently, and it
+is the discipline `CLAUSE_DEBT` and `TRIAGE_ADMITS` already apply to their own numbers.
+
+`-SkipSlowRatchets` drops `pytest` and `check_clauses` (the two expensive ones) for a fast
+pass. It is a debugging convenience, not a mode to run unattended in: those two are the
+ones that catch the failures the cheap ratchets are blind to.
+
+This gate is not distrust of the agent's reading. It is the same rule as the desktop
+refusal — the mechanism does the enforcing, because a hazard you have written down is not
+a hazard you have prevented.
+
 ## The sentinels
 
 Every iteration ends with exactly one, and the loop branches on it:
 
 | sentinel | meaning | loop does |
 | --- | --- | --- |
-| `DONE` | resolved, landed, closed | waits for the merge, pulls, continues |
+| `DONE #<n>` | resolved, PR opened, **not merged** | runs the four ratchets, merges if green, pulls, continues — or comments and exits 2 if red |
 | `DESKTOP` | needs the screen; released and labelled | continues |
 | `RELEASED` | could not finish; unassigned, reason stated | continues |
 | `COMPLETE` | eligible set was empty | exits 0 |
@@ -108,6 +146,5 @@ No sentinel at all is treated as `BLOCKED`. A silent iteration is a failed one.
 
 It will not touch the six HITL tickets, will not launch Fiji, will not take a capture,
 will not `git add -A` (two large fixtures at the repo root are untracked on purpose), and
-will not resolve a second ticket in one iteration. It will also not merge anything the
-four feedback loops — `pytest`, `check_sweep --check`, `check_clauses --check`,
-`redaction_sweep --check` — have not passed.
+will not resolve a second ticket in one iteration. **The agent never merges its own PR** —
+the loop merges, and only after seeing all four ratchets pass itself.

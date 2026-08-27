@@ -44,8 +44,32 @@ def tags(a, **kw):
     return {f.split(":", 1)[0].split(" ", 1)[0] for f in pp.findings(a, **kw)}
 
 
+def tick(text):
+    """A backtick, spelled `~` in this file's source — so this file is not its own first hit.
+
+    `prose_pins` reads every **tracked** file as text, and this file is tracked, so a fixture
+    that spells a claim the way a document would *is* one. That is not hypothetical: while
+    `tests/test_prose_pins.py` was untracked it sat outside `tracked()`'s `git ls-files`
+    corpus, so the tool never read it and `--check` was green; the commit that landed #241
+    put it in the corpus and eleven fixtures below were read as live claims at once. A tool
+    that counts the tree cannot be validated by a session that never adds itself to the tree.
+
+    `tools/redaction_sweep.py` records the same defect and the same fix — *"WHY THE TERMS ARE
+    SPELLED IN HALVES: so this file is not its own first hit and can be swept exactly like
+    everything else. Exempting the sweep from the sweep is the one exemption that would hide
+    a leak in the file nobody else checks."* Excluding this path from `tracked()` was the
+    other option and is that exemption; deferring the tick to run time is not.
+
+    The fixtures keep their shape and their assertions are unchanged — only the tick moves.
+    The **docstrings** here are deliberately left spelling real backticks: they make claims
+    that are true, or dated in the past tense, and the tool is supposed to read them and pass.
+    """
+    return text.replace("~", "`")
+
+
 def one(text, path="docs/synthetic.md"):
-    return pp.claims(corpus=[(path, text)])
+    """One claim's worth of synthetic corpus. `~` becomes a backtick — see `tick`."""
+    return pp.claims(corpus=[(path, tick(text))])
 
 
 def module(tmp_path, source, name="synthetic_pins.py"):
@@ -105,7 +129,7 @@ def test_the_real_tree_has_the_pin_the_ticket_turned_on():
 def test_a_claim_needs_backticks_so_an_assignment_is_not_one():
     """Why reading `.py` files as text is safe: code has no backticks."""
     assert one("ROWS_WITH_INSTALL = 1278\n") == []
-    assert len(one("`ROWS_WITH_INSTALL` = 1278\n")) == 1
+    assert len(one("~ROWS_WITH_INSTALL~ = 1278\n")) == 1
 
 
 # ------------------------------------------------------------------ gate 2: the copula
@@ -115,7 +139,7 @@ def test_a_number_merely_near_the_symbol_is_not_a_claim():
     That prose reports a defect — the tool said 75 where ij1 admits 76 — and the file's own
     76 is right. Without this gate the loose pattern read 203 candidates where 27 are claims.
     """
-    assert one("reach a line ij1 admits it to — `SETUP_DIALOG_ROWS` 75 instead of 76.") == []
+    assert one("reach a line ij1 admits it to — ~SETUP_DIALOG_ROWS~ 75 instead of 76.") == []
 
 
 def test_the_past_tense_is_deliberately_not_checked():
@@ -125,18 +149,18 @@ def test_the_past_tense_is_deliberately_not_checked():
     nothing — and `tree-closed.md`'s own corrected sentence relies on it, because
     `ROWS_WITH_INSTALL` really did stand at 1274 at #76.
     """
-    assert one("`ROWS_WITH_INSTALL` was **1274** at #76.") == []
-    assert one("`ROWS_WITH_INSTALL` stood at **1274** at #76.") == []
-    assert len(one("`ROWS_WITH_INSTALL` is **1274**.")) == 1
+    assert one("~ROWS_WITH_INSTALL~ was **1274** at #76.") == []
+    assert one("~ROWS_WITH_INSTALL~ stood at **1274** at #76.") == []
+    assert len(one("~ROWS_WITH_INSTALL~ is **1274**.")) == 1
 
 
 def test_the_present_tense_copulas_all_read():
     for copula in ("is", "reads", "holds", "=", "=="):
-        assert len(one("`ROWS` %s 1278." % copula)) == 1, copula
+        assert len(one("~ROWS~ %s 1278." % copula)) == 1, copula
 
 
 def test_a_copula_followed_by_now_still_reads():
-    assert len(one("`ROWS` is now 1278.")) == 1
+    assert len(one("~ROWS~ is now 1278.")) == 1
 
 
 # ------------------------------------------------------------------ gate 3: quantifiers
@@ -147,13 +171,13 @@ def test_a_quantified_symbol_is_a_claim_about_the_value_at_it_not_about_it():
     are wrong with that match and this gate catches the general one.
     """
     for quantifier in ("every", "each", "any"):
-        assert one("with oldWidth == 0 %s `CENTER` is 234." % quantifier) == [], quantifier
-    assert len(one("`CENTER` is 234.")) == 1
+        assert one("with oldWidth == 0 %s ~CENTER~ is 234." % quantifier) == [], quantifier
+    assert len(one("~CENTER~ is 234.")) == 1
 
 
 # ------------------------------------------------------------------ gate 4: "instead"
 def test_a_value_named_as_the_wrong_one_is_not_a_claim():
-    assert one("`SETUP_DIALOG_ROWS` is 75 instead of 76.") == []
+    assert one("~SETUP_DIALOG_ROWS~ is 75 instead of 76.") == []
 
 
 # ------------------------------------------------------------------ the symbol pattern
@@ -163,21 +187,21 @@ def test_the_symbol_match_is_case_sensitive_and_that_is_not_a_detail():
     The gate still worked; the *count of what carries no oracle* became meaningless, and a
     number nobody can act on is how a reading turns back into a note.
     """
-    assert one("`some_local` is 5.") == []
-    assert one("`Mixed_Case` is 5.") == []
-    assert len(one("`ALL_CAPS` is 5.")) == 1
+    assert one("~some_local~ is 5.") == []
+    assert one("~Mixed_Case~ is 5.") == []
+    assert len(one("~ALL_CAPS~ is 5.")) == 1
 
 
 def test_a_two_character_symbol_is_below_the_floor():
     """`IJ` and `ID` are prose, not pins; three characters is the shortest pin name here."""
-    assert one("`IJ` is 5.") == []
-    assert len(one("`ROI` is 5.")) == 1
+    assert one("~IJ~ is 5.") == []
+    assert len(one("~ROI~ is 5.")) == 1
 
 
 # ------------------------------------------------------------------ resolution and leniency
 def test_a_claim_naming_no_pin_is_counted_rather_than_dropped():
     """measuring.md's rule: a sweep asserting an absence owes a count of what it read."""
-    a = pp.audit(claims_=one("`NO_SUCH_PIN_ANYWHERE` is 7."), pins_={})
+    a = pp.audit(claims_=one("~NO_SUCH_PIN_ANYWHERE~ is 7."), pins_={})
     assert a["checkable"] == [] and len(a["unresolved"]) == 1
     assert a["stale"] == []
     assert any(f.startswith("NOTE 1 claim") for f in pp.findings(a, floor=0))
@@ -187,13 +211,13 @@ def test_a_claim_matching_any_binding_of_a_colliding_name_passes():
     """Deliberate leniency, and `CENTER` is why: judging a document by whichever module
     happens to bind the name would fire on exactly the false positive gate 3 removes."""
     pins_ = {"CENTER": {("a.py", 1), ("b.py", 234)}}
-    a = pp.audit(claims_=one("`CENTER` is 234."), pins_=pins_)
+    a = pp.audit(claims_=one("~CENTER~ is 234."), pins_=pins_)
     assert a["stale"] == [] and len(a["checkable"]) == 1
 
 
 def test_a_claim_matching_no_binding_of_a_colliding_name_is_stale():
     pins_ = {"CENTER": {("a.py", 1), ("b.py", 234)}}
-    a = pp.audit(claims_=one("`CENTER` is 99."), pins_=pins_)
+    a = pp.audit(claims_=one("~CENTER~ is 99."), pins_=pins_)
     assert len(a["stale"]) == 1
 
 
@@ -216,15 +240,15 @@ def test_different_values_in_two_modules_is_a_collision():
 
 # ------------------------------------------------------------------ the clauses, one at a time
 def test_the_stale_clause_fires_alone_and_names_both_readings():
-    a = pp.audit(claims_=one("`ROWS` is 1274."), pins_={"ROWS": {("m.py", 1278)}})
+    a = pp.audit(claims_=one("~ROWS~ is 1274."), pins_={"ROWS": {("m.py", 1278)}})
     assert tags(a, floor=0) == {"stale", "NOTE"}
     said = "\n".join(pp.findings(a, floor=0))
     assert "docs/synthetic.md:1" in said
-    assert "`ROWS` is 1274" in said and "m.py=1278" in said
+    assert tick("~ROWS~ is 1274") in said and "m.py=1278" in said
 
 
 def test_the_stale_clause_is_silent_when_the_claim_holds():
-    a = pp.audit(claims_=one("`ROWS` is 1278."), pins_={"ROWS": {("m.py", 1278)}})
+    a = pp.audit(claims_=one("~ROWS~ is 1278."), pins_={"ROWS": {("m.py", 1278)}})
     assert tags(a, floor=0) == {"NOTE"}
 
 
@@ -238,7 +262,7 @@ def test_the_population_clause_fires_alone_when_the_pattern_stops_matching():
 
 def test_the_note_is_excluded_from_the_exit_code_on_purpose():
     """The residue is a reading, not a defect: a claim naming no pin has no oracle."""
-    a = pp.audit(claims_=one("`NO_SUCH_PIN_ANYWHERE` is 7."), pins_={})
+    a = pp.audit(claims_=one("~NO_SUCH_PIN_ANYWHERE~ is 7."), pins_={})
     hard = [f for f in pp.findings(a, floor=0) if not f.startswith("NOTE")]
     assert hard == []
 
@@ -257,7 +281,7 @@ def test_the_defect_that_motivated_the_ticket_would_be_caught_again():
     Asserted through `audit` against the live pins rather than against a synthetic dict, so
     the test would fail if `ROWS_WITH_INSTALL` stopped being resolvable at all.
     """
-    a = pp.audit(claims_=one("`ROWS_WITH_INSTALL` is **1274**."))
+    a = pp.audit(claims_=one("~ROWS_WITH_INSTALL~ is **1274**."))
     assert len(a["stale"]) == 1
     assert a["stale"][0][0].symbol == "ROWS_WITH_INSTALL"
 

@@ -24,8 +24,7 @@ param(
     [string]$Model = 'opus',
     [string]$PermissionMode = 'acceptEdits',
     [switch]$DryRun,
-    [switch]$NoWaitForMerge,
-    [int]$MergeTimeoutMinutes = 20,
+    [switch]$SkipSlowRatchets,
     [string]$Repo = 'aseeber/PyFiji'
 )
 
@@ -96,25 +95,82 @@ function Test-Preflight {
     return $true
 }
 
-function Wait-ForMerge {
-    param([int]$TimeoutMinutes)
+function Invoke-Ratchets {
+    # The merge gate, and it lives here rather than in the prompt on purpose.
+    #
+    # This repo has no CI -- there is no .github/ at all -- so `gh pr merge --auto` gates on
+    # nothing and lands the branch the moment it is asked to. "Auto-merge when green" would
+    # therefore mean "merge when the agent says so", which is the agent grading its own work.
+    # Re-running the four ratchets here is the only reading of "green" that is not the
+    # agent's own opinion.
+    #
+    # They ask different questions and none subsumes another, which is why all four run:
+    # check_sweep asks whether every --check runs and is what its tool declared;
+    # check_clauses asks whether a test can tell each clause from being deleted;
+    # redaction_sweep greps every tracked file for absolute user paths and account names.
+    param([switch]$SkipSlow)
 
-    # Serialising on the merge matters more here than in most repos: several documents
-    # carry a running total that every ticket adjusts, so two PRs in flight at once
-    # conflict in CLAUDE.md by construction rather than by bad luck.
-    $deadline = (Get-Date).AddMinutes($TimeoutMinutes)
-    while ((Get-Date) -lt $deadline) {
-        $open = gh pr list --repo $Repo --state open --author '@me' --json number,title,mergeStateStatus | ConvertFrom-Json
-        if ($open.Count -eq 0) {
-            Write-Host "  all authored PRs merged or closed." -ForegroundColor Green
-            return $true
-        }
-        $desc = ($open | ForEach-Object { "#$($_.number) [$($_.mergeStateStatus)]" }) -join ', '
-        Write-Host "  waiting on $desc ..." -ForegroundColor DarkGray
-        Start-Sleep -Seconds 30
+    $failed = @()
+
+    # pytest is not a plain exit-code check, because seven tests are red on a clean main --
+    # #201's, waiting on a desktop-lock re-drive this loop is forbidden to do. A zero-failures
+    # gate would refuse every merge forever; dropping pytest would discard the ratchet that
+    # catches the most. So the question is whether anything *changed* against the recorded
+    # baseline, in both directions: a new failure blocks, and a baselined test that starts
+    # passing is a stale baseline and also blocks. See known-red.txt.
+    if ($SkipSlow) {
+        Write-Host "  pytest: SKIPPED (-SkipSlowRatchets)" -ForegroundColor DarkYellow
     }
-    Write-Host "  timed out after $TimeoutMinutes min with PRs still open." -ForegroundColor Yellow
-    return $false
+    else {
+        Write-Host "  pytest (5,499 tests, ~10 min) ..." -NoNewline -ForegroundColor DarkGray
+        $pytestOut = & .venv\Scripts\python.exe -m pytest -q -rf 2>&1
+        $nowRed = @($pytestOut | Select-String -Pattern '^FAILED (\S+)' |
+            ForEach-Object { $_.Matches[0].Groups[1].Value })
+        $baseline = @(Get-Content (Join-Path $PSScriptRoot 'known-red.txt') |
+            Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') } |
+            ForEach-Object { $_.Trim() })
+
+        $new = @($nowRed | Where-Object { $baseline -notcontains $_ })
+        $fixed = @($baseline | Where-Object { $nowRed -notcontains $_ })
+
+        if ($new.Count -eq 0 -and $fixed.Count -eq 0) {
+            Write-Host " green ($($nowRed.Count) known-red, unchanged)" -ForegroundColor Green
+        }
+        else {
+            Write-Host " RED" -ForegroundColor Red
+            foreach ($t in $new) { Write-Host "    NEW FAILURE: $t" -ForegroundColor Red }
+            foreach ($t in $fixed) {
+                Write-Host "    NOW PASSING (baseline is stale, clear it): $t" -ForegroundColor Yellow
+            }
+            $failed += 'pytest'
+        }
+    }
+
+    $ratchets = @(
+        @{ name = 'check_sweep';     args = @('tools/check_sweep.py', '--check'); slow = $false },
+        @{ name = 'check_clauses';   args = @('tools/check_clauses.py', '--check'); slow = $true },
+        @{ name = 'redaction_sweep'; args = @('tools/redaction_sweep.py', '--check'); slow = $false }
+    )
+
+    # NB: $failed was initialised above the pytest block and may already hold 'pytest'.
+    # Re-initialising it here would silently discard that.
+    foreach ($r in $ratchets) {
+        if ($SkipSlow -and $r.slow) {
+            Write-Host "  $($r.name): SKIPPED (-SkipSlowRatchets)" -ForegroundColor DarkYellow
+            continue
+        }
+        Write-Host "  $($r.name) ..." -NoNewline -ForegroundColor DarkGray
+        $out = & .venv\Scripts\python.exe @($r.args) 2>&1
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host " green" -ForegroundColor Green
+        }
+        else {
+            Write-Host " RED (exit $LASTEXITCODE)" -ForegroundColor Red
+            $out | Select-Object -Last 15 | ForEach-Object { Write-Host "    $_" -ForegroundColor Red }
+            $failed += $r.name
+        }
+    }
+    return , $failed
 }
 
 Write-Banner "Ralph -- $Iterations iteration(s), model=$Model, permissions=$PermissionMode"
@@ -207,13 +263,60 @@ for ($i = 1; $i -le $Iterations; $i++) {
         Write-Host "Ticket released unfinished. Continuing." -ForegroundColor Yellow
         continue
     }
-    if ($text -match '<promise>DONE</promise>') {
-        Write-Host "Ticket resolved." -ForegroundColor Green
-        if (-not $NoWaitForMerge) {
-            Write-Host "Waiting for the PR to land before the next iteration..." -ForegroundColor DarkGray
-            Wait-ForMerge -TimeoutMinutes $MergeTimeoutMinutes | Out-Null
+    if ($text -match '<promise>DONE(?:\s*#(\d+))?\s*</promise>') {
+        Write-Host "Ticket resolved. Verifying before merge -- the agent does not merge itself." -ForegroundColor Green
+
+        $branch = (git rev-parse --abbrev-ref HEAD).Trim()
+
+        # The ticket number, for closing the issue once the merge lands. The sentinel is the
+        # stated source; the branch's trailing number is the fallback, because the naming
+        # convention is aseeber/<slug>-<issue>.
+        $ticket = $matches[1]
+        if (-not $ticket -and $branch -match '-(\d+)$') { $ticket = $matches[1] }
+        if ($branch -eq 'main') {
+            Write-Host "Agent reported DONE but left the tree on main -- no branch to merge." -ForegroundColor Red
+            exit 2
         }
+
+        $failed = Invoke-Ratchets -SkipSlow:$SkipSlowRatchets
+        if ($failed.Count -gt 0) {
+            Write-Host "RED: $($failed -join ', '). Leaving the PR open for a human." -ForegroundColor Red
+            $pr = gh pr list --repo $Repo --head $branch --json number --jq '.[0].number' 2>$null
+            if ($pr) {
+                $note = "Ralph stopped before merging: $($failed -join ', ') red on this branch. " +
+                        "This repo has no CI, so the loop is the gate; see .claude/ralph/README.md."
+                gh pr comment $pr --repo $Repo --body $note | Out-Null
+                Write-Host "Commented on PR #$pr." -ForegroundColor Yellow
+            }
+            exit 2
+        }
+
+        $pr = gh pr list --repo $Repo --head $branch --json number --jq '.[0].number' 2>$null
+        if (-not $pr) {
+            Write-Host "All ratchets green, but no open PR found for '$branch'." -ForegroundColor Red
+            exit 2
+        }
+
+        # Off the branch before merging, so `--delete-branch` can remove the local copy --
+        # git refuses to delete the branch that is checked out. The ratchets above needed the
+        # branch in the tree; the merge itself is a remote operation and does not.
+        Write-Host "All ratchets green -- merging PR #$pr." -ForegroundColor Green
         git switch main --quiet
+        gh pr merge $pr --repo $Repo --squash --delete-branch
+        if ($LASTEXITCODE -ne 0) {
+            Write-Host "Merge of PR #$pr failed." -ForegroundColor Red
+            exit 2
+        }
+
+        # Only now is the work actually in main, so only now is the ticket resolved.
+        if ($ticket) {
+            gh issue close $ticket --repo $Repo --comment "Landed in PR #$pr." | Out-Null
+            Write-Host "Closed issue #$ticket." -ForegroundColor Green
+        }
+        else {
+            Write-Host "Merged, but no ticket number in the sentinel or branch name -- issue left open." -ForegroundColor Yellow
+        }
+
         git pull --ff-only --quiet
         continue
     }
