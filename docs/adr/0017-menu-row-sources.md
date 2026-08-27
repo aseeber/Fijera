@@ -217,7 +217,11 @@ rest belongs to #69 and #71.
 **One thing this ADR does not answer.** The SciJava rows come from neither side: the
 install's own annotation indexes carry `menuPath` on none of them (60 index files, 23
 plugin entries, measured while charting the map), so they are not derivable live, and
-they are not ij1 data to vendor. [The 105 rows no ij1 mechanism
+they are not ij1 data to vendor. **The parenthesis is wrong and the clause it supports is
+wrong with it** — see the #71 addendum's #170 correction and #199 note below. 220 entries
+across 61 index files carry a menu path, all 52 of these classes are among them, and
+`tools/scijava_index.py` reads them. What survives is the *decision*, on the order argument
+alone: the rows still come from a table. [The 105 rows no ij1 mechanism
 generates](https://github.com/aseeber/PyFiji/issues/71) owns that, and this decision
 narrows it to "a table, because there is no mechanism" rather than leaving it open.
 **There are 103 of them, not 105** — the 105 was the charting estimate and #65's
@@ -250,19 +254,48 @@ against this ADR's *"60 index files, 23 plugin entries"*. The route is deader th
 > the size.
 >
 > Read with a JSON parser, `META-INF/json/org.scijava.plugin.Plugin` names **all 52**
-> `command:` classes (61 of the install's 548 jars carry one) and carries the menu path in two
-> spellings: a flat `menuPath` string on 37 and a `menu` array of `{label, weight}` objects on
-> 15, joined with `>`. 43 of 52 paths match `command-inventory.tsv` character for character and
-> all 52 match once runs of whitespace are collapsed.
+> `command:` classes and carries the menu path in two spellings: a flat `menuPath` string on 37
+> and a `menu` array of `{label, weight}` objects on 15. Read the jar and entry counts off
+> `python tools/scijava_index.py --ijpath <install>`, which owns them — this addendum said *"61
+> of the install's 548 jars"* and the live figures are 61 of 531 on the class path, because 548
+> was neither the class path nor `rglob`.
 >
 > **The decision below does not move, and the reason for it does.** *"A table, because there is
-> no mechanism"* becomes *"a table, because the mechanism is a second reference this repo has
-> not built"* — and the order argument in the next paragraph was always the load-bearing half.
-> What the correction costs is a blind spot with a price: three of these rows arrived on
+> no mechanism"* becomes *"a table, because the mechanism is an instrument rather than a
+> source"* — and the order argument in the next paragraph was always the load-bearing half.
+> What the correction cost is a blind spot with a price: three of these rows arrived on
 > 2026-08-01 and no check reported them for three weeks, because a jar with no `plugins.config`
-> is invisible to `install_drift.py` too. [#199](https://github.com/aseeber/PyFiji/issues/199)
-> is the derivation; `tools/bridge_rows.py`'s docstring and `tools/install_drift.py`'s *what
-> this cannot see* carry the same correction where a reader meets them.
+> is invisible to `install_drift.py` too.
+
+> **BUILT BY [#199](https://github.com/aseeber/PyFiji/issues/199), so the third source is now
+> read rather than named as missing**, and one figure above is wrong in a way worth keeping.
+> `tools/scijava_index.py` is the reader; `install_drift.py`'s third mechanism names a direction
+> per row, and `bridge_rows.py --check --ijpath` covers 105 of its 106 leaves — 53 script rows
+> from the install's directories and all 52 command rows from its index — against 53 of 106
+> before.
+>
+> **There is no whitespace normalisation, and *"all 52 match once runs of whitespace are
+> collapsed"* is the sentence that hid the real finding.** The nine rows that needed collapsing
+> were an artifact of the measurement's own `path.replace(">", " > ")` applied to a flat
+> `menuPath` that **already** writes `" > "` — `'Window > Console'` became `'Window  >  Console'`
+> and read as a disagreement. `org.scijava.MenuPath`'s constant pool carries `split`, `>`,
+> `trim` and `PATH_SEPARATOR` = `" > "`, so the rule is SciJava's own and transcribing it lands
+> **49 of 52 character for character** with nothing to normalise. TrackMate's genuinely irregular
+> `Edit >  Options` is absorbed by `trim` with no special case.
+>
+> **The residue is 3 rows and it is ij1's flat command table, not drift.** `File ▸ Import ▸
+> Image... ` and the two `File ▸ Export` rows carry a disambiguating trailing space, because
+> `Menus.getCommands()` is keyed by exact menu text and `Image...` is already `File ▸ New`'s.
+> The annotation is the *input* to that mechanism and cannot carry its output, so those three
+> are a named population (`scijava_index.DISAMBIGUATED`) rather than a `strip()` — trimming
+> would merge five distinct commands into two, which is `command-inventory.md`'s own trap.
+>
+> **And §3's *"read the way the running Fiji reads it"* rule takes the index too.** The class
+> path is `jars/` + `plugins/`, which is #76's population below, and the index declares **220**
+> classes over it against the 52 the bridge draws: 81 sit at a path an ij1 row already owns and
+> 87 are suppressed entirely. So a *drift* diff is scoped to `plugins/` — where all 15 declared
+> classes are measured rows, exactly — and an unscoped one would report 168 phantom gains every
+> run.
 
 **But the rows still come from a committed table, and the reason is order rather than
 derivability.** Of the 20 bridge blocks holding two or more rows, 16 are in `String.compareTo`

@@ -38,7 +38,7 @@ run. `tools/jar_plugins.py` already knows the difference and this reads it from 
 
 WHAT THIS CANNOT SEE
 ====================
-Only the two mechanisms whose measurement is a committed manifest of names. A row an install
+Only the mechanisms whose measurement is a committed manifest of names. A row an install
 adds any other way is outside it, and the count tests say so where they use it:
 
   * a loose `plugins/**/*.class` through `installUserPlugin` — the measurement records the
@@ -47,23 +47,27 @@ adds any other way is outside it, and the count tests say so where they use it:
   * a `macros/` declaration, and `StartupMacros`' own rows;
   * anything a jar installs that is not a `plugins.config` line.
 
-**AND THE THIRD ONE HAS NOW COST THREE WEEKS, SO IT IS NOT A HYPOTHETICAL.**
+**AND THE THIRD ONE COST THREE WEEKS, WHICH IS WHY IT IS NOW A MECHANISM AND NOT A CAVEAT.**
 [#170](https://github.com/aseeber/PyFiji/issues/170) went to Fiji for six unrelated cells and
 found four rows this tool had reported nothing about: `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` went
 into `plugins/` on 2026-08-01 at 22:01, ten hours after the walk, and `--check --ijpath` was
 green every day since. It carries **no `plugins.config`** — its rows come from
 `META-INF/json/org.scijava.plugin.Plugin`, the SciJava annotation index — so both sides of the
-comparison here are silent about it, which reads exactly like an install that has not moved.
+comparison were silent about it, which reads exactly like an install that has not moved.
 
-That is worse than the two limits above, because those two produce rows the *measurement* also
-cannot attribute, whereas this one is a manifest of names sitting in the jar unread: the index
-holds one JSON object per plugin with the class and its menu path, and #170 measured that it
-names **all 52** `command:` rows with all 52 paths agreeing once whitespace is collapsed. So the
-third source exists and this tool does not read it. Building that is
-[#199](https://github.com/aseeber/PyFiji/issues/199); the measurement is in
-`tests/test_bridge_rows.py`, and the reason nobody looked is in `tools/bridge_rows.py`'s
-docstring — the sweep that established *"no second opinion"* used a non-nested brace regex over
-nested objects and matched 0 class keys in 2421 tries.
+That was worse than the two limits above, because those two produce rows the *measurement* also
+cannot attribute, whereas this one was a manifest of names sitting in the jar unread.
+[#199](https://github.com/aseeber/PyFiji/issues/199) built the reader —
+`tools/scijava_index.py`, which owns it — and `live_index_rows` below is the third mechanism
+here. **So this list is now two limits rather than three**, and the third source is read rather
+than named as missing.
+
+Two things about it a reader of this module should know, because both shaped the diff.
+`plugins/` is the scope, for the reason `live_index_rows` gives: the index declares 220 classes
+across the class path and only 52 are bridge rows, so an unscoped diff reports 168 phantom
+gains. And a **loss** is asked of the whole class path instead, because the measurement's `jar`
+column is empty for all 52 — the bridge added those rows after ij1 built the bar, so
+`Menus.getJarFileForMenuEntry` never had a jar to record. `index_declares` carries that.
 
 And the live half reads each jar's config through `menus.get_configuration_file`, so a jar
 whose bytes PyFiji cannot read reads here as a **loss**. That is the honest reading — an
@@ -97,9 +101,15 @@ LUTS = os.path.join(ROOT, "docs", "wayfinder", "luts-listing.tsv")
 #: if the launcher moves. Not retyped here: one owner per fact.
 LAUNCHER_ENV = os.path.join(ROOT, "docs", "wayfinder", "launch-forms-env.tsv")
 
-#: One drifted row. `where` is the mechanism (`jar` or `lut`), `source` the file that adds
-#: it, and `label` the row's own label — with its trailing space, if it has one, because
-#: `TurboReg ` has and ij1 disambiguates on exactly that.
+#: One drifted row. `where` is the mechanism (`jar`, `lut` or `index`), `source` the file
+#: that adds it, and `label` the row's own label — with its trailing space, if it has one,
+#: because `TurboReg ` has and ij1 disambiguates on exactly that.
+#:
+#: **`index` is the one mechanism whose `label` is a whole menu path** rather than a leaf
+#: label, and whose `source` is a jar for a gain and a **class** for a loss. Both follow
+#: from the same measured fact and neither is a choice: the annotation names a path, and the
+#: measurement's `jar` column is empty for every row it adds. `live_index_rows` and
+#: `index_declares` carry it.
 Row = collections.namedtuple("Row", "where source label")
 
 
@@ -204,8 +214,59 @@ def live_luts(ijpath):
             for name in os.listdir(luts) if name.endswith(".lut")}
 
 
+def measured_index_rows(inventory=INVENTORY):
+    """`{class: path}` for every `command:` row the measurement recorded — 52 of them.
+
+    Delegated to `tools/scijava_index.py`, which owns the reader; one owner per fact.
+    """
+    import scijava_index
+
+    return scijava_index.measured_command_rows(inventory)
+
+
+def live_index_rows(ijpath):
+    """`{class: path}` for what **`plugins/`**'s own annotation indexes declare now.
+
+    `plugins/` and not the whole class path, and the restriction is measured rather than
+    convenient. The index declares **220** classes across `jars/` + `plugins/` and only
+    **52** are bridge rows: 81 more sit at a path ij1's own row already owns
+    (`Edit ▸ Options ▸ Appearance...` is `ij.plugin.AppearanceOptions` on the bar and an
+    ImageJ2 command in the index) and 87 are suppressed entirely. Diffing all 220 against
+    the 52 would report **168 phantom gains** every run — the same fault the raw jar
+    listing has above, at twenty-eight times the size.
+
+    Over `plugins/` alone the population is exact: **15 classes declared, 15 of them
+    `command:` rows, no exceptions and no list of names**. That is the same directory
+    `live_jar_rows` scopes to, and for the same reason — `plugins/` is where somebody drops
+    a plugin, and `jars/` is the updater's. So this asks the existing question through a
+    second manifest rather than asking a new one.
+    """
+    import scijava_index
+
+    plugins = os.path.join(os.path.abspath(ijpath), "plugins")
+    keep = {os.path.basename(jar) for jar, _raw in scijava_index.index_jars(ijpath)
+            if os.path.dirname(os.path.abspath(jar)) == plugins}
+    return {e.klass: (e.path, e.jar) for e in scijava_index.declarations(ijpath)
+            if e.jar in keep}
+
+
+def index_declares(ijpath):
+    """Every class any index on the class path declares, which is the **loss** question.
+
+    Asymmetric with `live_index_rows` on purpose, and the reason is a column: the
+    measurement's `jar` field is **empty for all 52** `command:` rows, because
+    `Menus.getJarFileForMenuEntry` never saw them — the bridge added them after ij1 built
+    the bar. So there is no measured jar to scope a loss to, and the only honest question
+    left is whether *anything* still declares the class. It has no false positive today:
+    all 52 are declared.
+    """
+    import scijava_index
+
+    return {e.klass: e.jar for e in scijava_index.declarations(ijpath)}
+
+
 def drift(ijpath, inventory=INVENTORY, listing=LUTS):
-    """The two directions, per row, over both mechanisms that have a manifest."""
+    """The two directions, per row, over all three mechanisms that have a manifest."""
     gained, lost = [], []
 
     measured, live = measured_jar_rows(inventory), live_jar_rows(ijpath)
@@ -232,6 +293,23 @@ def drift(ijpath, inventory=INVENTORY, listing=LUTS):
     # A filename in both whose *label* disagrees is `lut_label` diverging from the measured
     # rule, not drift at all — so it is reported as neither, and the assertion that catches
     # it lives in `tests/test_menus.py` where `addLuts` is the subject.
+
+    # THE THIRD MECHANISM, and the one whose absence cost three weeks (#170, #199). A jar
+    # that registers only through `META-INF/json/org.scijava.plugin.Plugin` contributes no
+    # `plugins.config` line and no `.lut`, so both halves above are silent about it — which
+    # reads exactly like an install that has not moved.
+    was_index, now_index = measured_index_rows(inventory), live_index_rows(ijpath)
+    for klass in sorted(set(now_index) - set(was_index)):
+        path, jar = now_index[klass]
+        gained.append(Row("index", jar, path))
+    declared = index_declares(ijpath)
+    for klass in sorted(set(was_index) - set(declared)):
+        # No jar to name: see `index_declares` on the empty `jar` column, so the class
+        # stands in as the source. It is the only attribution the measurement has.
+        lost.append(Row("index", klass, was_index[klass]))
+    # A class in both whose *path* disagrees is `scijava_index`'s question rather than this
+    # one's — it is the annotation and the bar disagreeing, not the install moving — and
+    # `scijava_index.findings`' `path:` clause is where it is reported.
 
     return Drift(tuple(gained), tuple(lost))
 
@@ -310,9 +388,15 @@ def main(argv=None):
 
     d = drift(args.ijpath)
     if not d:
+        # All three mechanisms are named, including the one that found nothing. A green
+        # line that lists two of three reads as though the third was not looked at, which
+        # is the state #170 spent three weeks in.
         print(f"the committed measurement is {args.ijpath}'s own: "
-              f"{sum(len(v) for v in measured_jar_rows().values())} jar rows and "
-              f"{len(measured_luts())} LUTs, all of them still there")
+              f"{sum(len(v) for v in measured_jar_rows().values())} jar rows, "
+              f"{len(measured_luts())} LUTs and "
+              f"{len(measured_index_rows())} SciJava index rows "
+              f"({len(live_index_rows(args.ijpath))} declared by plugins/), "
+              f"all of them still there")
         return 0
     print(f"the install has moved ahead of the measurement by "
           f"{len(d.gained)} row(s) and behind it by {len(d.lost)}:")

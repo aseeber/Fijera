@@ -17,31 +17,39 @@ So `--check` has two halves and they answer different questions:
   * **`--check`** — the table is what `docs/wayfinder/command-inventory.tsv` measured.
     Reproducible on any checkout, no install needed. Catches a hand-edit.
   * **`--check --ijpath <install>`** — the **derivation**, and the answer to the third
-    state. 54 of the 106 rows name a *file*, and the file's own location in the install
-    implies the row's menu path. So those 54 can be regenerated from the install's
-    directories and compared to the table row for row. When the updater adds or removes a
-    script, this half goes red and the other half stays green.
+    state. It now covers **all 106 rows through two readers**, and they are two because the
+    entries are two shapes. When the updater adds or removes a script or a plugin, this half
+    goes red and the other half stays green.
 
-The remaining 52 rows name a SciJava class and nothing else.
+**54 rows name a file**, and the file's own location in the install implies the row's menu
+path, so those are regenerated from the install's directories by `derive` below and compared
+row for row. **52 name a SciJava class**, and their oracle is the install's own annotation
+index — `tools/scijava_index.py`, which owns that reader.
 
-**This file said there was no second opinion to be had about those anywhere in the install,
-and that is wrong** — [#170](https://github.com/aseeber/PyFiji/issues/170). Every jar carrying
+**This file said there was no second opinion to be had about those 52 anywhere in the
+install, and that was wrong** — [#170](https://github.com/aseeber/PyFiji/issues/170) found it
+and [#199](https://github.com/aseeber/PyFiji/issues/199) built the reader. Every jar carrying
 SciJava plugins carries `META-INF/json/org.scijava.plugin.Plugin`, an index of one JSON object
-per plugin holding the class **and** its menu path; 61 of the install's 548 jars have one, and
-read with a JSON parser they name **all 52** of these classes, 43 of 52 paths matching
-`command-inventory.tsv` character for character and all 52 matching once runs of whitespace are
-collapsed. The sweep that concluded otherwise matched `{[^{}]*}`, which cannot span the nested
-`values` object, so 0 of its 2421 matches carried a `class` key and the assertion built around
-it never ran.
+per plugin holding the class **and** its menu path; read with a JSON parser these name **all
+52** of these classes. The sweep that concluded otherwise matched `{[^{}]*}`, which cannot span
+the nested `values` object, so 0 of its 2421 matches carried a `class` key and the assertion
+built around it never ran.
 
 **What that cost is measurable.** `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` added three of these rows
-on 2026-08-01 and no check reported it for three weeks: `install_drift.py` reads
-`plugins.config` and the jar has none, PyFiji does not read the index either, so the table and
-the tree agreed with each other while both disagreed with the install — the third state named
-at the top of this docstring, arriving in the one half said to have no oracle. A derivation over
-the index is [#199](https://github.com/aseeber/PyFiji/issues/199); the measurement is
-`tests/test_bridge_rows.py`'s
-`test_the_52_command_rows_are_named_by_the_installs_own_annotation_index`.
+on 2026-08-01 and no check reported it for three weeks: `install_drift.py` read `plugins.config`
+and the jar has none, PyFiji does not read the index either, so the table and the tree agreed
+with each other while both disagreed with the install — the third state named at the top of this
+docstring, arriving in the one half said to have no oracle. That half now has one, and
+`install_drift.py`'s third mechanism names the direction per row.
+
+**49 of the 52 match character for character and the other 3 are ij1's doing, not drift.**
+`File ▸ Import ▸ Image... ` and the two `File ▸ Export` rows carry a disambiguating trailing
+space, because `Menus.getCommands()` is one flat table keyed by exact menu text and `Image...`
+is already `File ▸ New`'s. The annotation is the input to that mechanism and cannot carry its
+output, so `scijava_index.DISAMBIGUATED` names those three rather than trimming them —
+trimming would merge five distinct commands into two. #199's costing said *nine* rows needed a
+whitespace normalisation; there are none, and the nine were an artifact of the measurement's own
+`replace(">", " > ")` over a flat path that already writes `" > "`.
 """
 from __future__ import annotations
 
@@ -127,10 +135,17 @@ SCRIPT_EXTENSIONS = (".py", ".bsh", ".ijm", ".clj", ".js", ".rb", ".java")
 #: the one non-`.txt` script file that is not a row — does not.
 #:
 #: **This covers the 54 `script:` rows and not the 52 `command:` ones**, which is the split the
-#: docstring above describes. The `command:` half has an install-side oracle after all, found by
-#: [#170](https://github.com/aseeber/PyFiji/issues/170) and not built here: see that ticket and
-#: [#199](https://github.com/aseeber/PyFiji/issues/199).
+#: docstring above describes. The `command:` half has an install-side oracle, found by
+#: [#170](https://github.com/aseeber/PyFiji/issues/170) and built by
+#: [#199](https://github.com/aseeber/PyFiji/issues/199) as `tools/scijava_index.py`; it is a
+#: different derivation over a different manifest, so it lives there rather than here and
+#: `command_derivation` below is the call site.
 DERIVATION = """plugins/Scripts/<path>, plugins/<path>, <jar>!/scripts/<path>"""
+
+#: **The `command:` half's derivation**, named beside the `script:` one so the split is legible
+#: from the constants rather than only from the prose: a class's menu path is what its own jar's
+#: `META-INF/json/org.scijava.plugin.Plugin` declares, under `org.scijava.MenuPath`'s rule.
+COMMAND_DERIVATION = """<jar>!/META-INF/json/org.scijava.plugin.Plugin -> {class: menuPath}"""
 
 
 #: **The language census, by FILE, with the row count printed beside it so neither figure can
@@ -343,6 +358,35 @@ def derive(ijpath):
     return found
 
 
+def command_derivation(ijpath, table):
+    """The `command:` half of the install-side check: `(covered, findings)`.
+
+    `COMMAND_DERIVATION`'s call site. The table's own 52 `command:` entries against what the
+    install's annotation indexes declare for those classes — `tools/scijava_index.py` owns
+    the reader and `agrees` owns the one allowance, ij1's disambiguating trailing space.
+
+    Returns the number of rows the index could speak for, so `--check` can print a coverage
+    figure rather than a bare pass: a derivation that silently spoke for 3 rows and passed
+    would read exactly like one that spoke for 52.
+    """
+    import scijava_index
+
+    declared = scijava_index.menu_paths(ijpath)
+    want = {r["entry"][len("command:"):]: r["parent"] + " > " + r["label"]
+            for r in table if r["entry"].startswith("command:")}
+    findings, covered = [], 0
+    for klass in sorted(want):
+        if klass not in declared:
+            findings.append("    no index on the class path names %s, whose row the table "
+                            "has at %r" % (klass, want[klass]))
+            continue
+        covered += 1
+        if not scijava_index.agrees(declared[klass], want[klass]):
+            findings.append("    %s: table %r, the install's own index %r"
+                            % (klass, want[klass], declared[klass]))
+    return covered, findings
+
+
 # ---------------------------------------------------------------------------
 def render(table):
     out = io.StringIO()
@@ -439,7 +483,8 @@ def main(argv=None):
     # the one row inside `jars/`, excluded by `derive`'s measured trade.
     OUT_OF_REACH = ["Image > Adjust > Manual Threshold..."]
     absent = [p for p in absent if p not in OUT_OF_REACH]
-    if invented or absent or wrong:
+    covered, command_bad = command_derivation(args.ijpath, table)
+    if invented or absent or wrong or command_bad:
         print("the table and the install disagree:")
         for p in invented:
             print("    the install has a script row the table does not:", p)
@@ -447,10 +492,22 @@ def main(argv=None):
             print("    the table has a script row the install does not:", p)
         for p in wrong:
             print("    %s: table %s, install %s" % (p, want[p], derived[p]))
+        for line in command_bad:
+            print(line)
         return 1
-    print("the committed table is command-inventory.tsv's own, %d rows (%d leaves), "
-          "and %d of its %d script rows are the install's own files"
-          % (got["rows"], got["leaves"], len(want) - len(OUT_OF_REACH), got["script_rows"]))
+    # **Both halves, and the coverage said out loud** (#199). This line read *"53 of its 54
+    # script rows"* and stopped there, so the 52 `command:` rows were absent from a message
+    # that looked complete — which is the shape of the three weeks #170 cost.
+    scripts = len(want) - len(OUT_OF_REACH)
+    print("the committed table is command-inventory.tsv's own, %d rows (%d leaves), and "
+          "%d of its %d leaves are the install's own: %d script rows from its directories, "
+          "%d command rows from its annotation index"
+          % (got["rows"], got["leaves"], scripts + covered, got["leaves"], scripts, covered))
+    if scripts + covered != got["leaves"]:
+        print("  the %d not covered: %s, and %s"
+              % (got["leaves"] - scripts - covered, ", ".join(OUT_OF_REACH),
+                 "the submenu titles and separators the bridge creates"
+                 if got["leaves"] - scripts - covered > len(OUT_OF_REACH) else "nothing else"))
     print(*render_census(census), sep="\n")
     return 0
 
