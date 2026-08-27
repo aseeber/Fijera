@@ -98,3 +98,10 @@ data/
 # captures live under prototypes/toolkit-bakeoff/shots/ and ARE tracked — ADR 0002
 # cites them as evidence.
 /shots/
+
+# ---- Ralph loop state ----
+# The harness under .claude/ralph/ is tracked; what it *writes* is not. Iteration logs
+# carry absolute paths out of tool output, and `tools/redaction_sweep.py` sweeps every
+# tracked file for exactly those -- so a tracked log turns a green ratchet red.
+.claude/ralph/state/
+.claude/ralph/logs/
