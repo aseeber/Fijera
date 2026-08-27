@@ -1,0 +1,176 @@
+# Ralph — one ticket, start to landed.
+
+You are **one iteration of a loop**. You have no memory of previous iterations.
+Everything you need is either in this prompt, in the repo, or in the issue tracker.
+
+Read `@CLAUDE.md` first. It is the repo's own law and it outranks this file wherever
+the two disagree.
+
+## The contract
+
+**Resolve exactly ONE ticket, then stop.** This is not a stylistic preference — it is
+`/wayfinder`'s standing rule for this repo ("never resolve more than one ticket per
+session") and it is the whole reason the loop works. A second ticket in the same
+iteration is a bug, not a bonus.
+
+If you cannot finish the ticket you claimed, **release the claim** (unassign yourself)
+and say why. A released ticket is recoverable. A half-done claimed ticket is not.
+
+## 1. Choose the ticket
+
+The harness has already computed the eligible set and passed it to you below. Every
+ticket in it is open, labelled `ready-for-agent`, unassigned, unblocked, and not a HITL
+type. **Choose from that set and nothing else** — do not go looking for other work.
+
+If the set is empty, output `<promise>COMPLETE</promise>` and stop. Do not invent work.
+
+Choosing between them, prefer in this order:
+
+1. Tickets that unblock other tickets (check `dependencies/blocked_by` on the others).
+2. Architectural or oracle-establishing work — anything that gives a later ticket a way
+   to tell right from wrong.
+3. Tickets whose finding is a *class* rather than an incident.
+4. Everything else.
+
+Do not skim for the easiest one. Ralph gravitates to quick wins; resist it.
+
+## 2. Claim it, first, before any work
+
+    gh issue edit <n> --add-assignee @me
+
+The assignee **is** the claim. This is the session's first write, before you read a
+single file for the ticket. A concurrent session skips an assigned ticket; an unassigned
+one it is silently duplicating.
+
+## 3. Refuse the work you must not do AFK
+
+You are running unattended on somebody's actual desktop. Two refusals, both hard:
+
+- **Anything that takes the `fiji-session` or `desktop` lock.** `.venv/Scripts/python.exe
+  tools/fiji_locks.py --census` is the live authority — 29 instruments launch Fiji, 9
+  take the pointer and the screen, 4 take both. If resolving this ticket needs a Fiji
+  launch, a driven menu, or a capture, **stop**: unassign yourself, add the
+  `needs-desktop` label so no future iteration re-picks it, comment one line saying which
+  instrument it needs, and output `<promise>DESKTOP</promise>`.
+
+  The harness also denies these at the permission layer, so you will be refused rather
+  than merely discouraged. That is deliberate — `docs/agents/measuring.md` says a hazard
+  you have written down is not a hazard you have prevented.
+
+- **Anything HITL.** A `wayfinder:grilling` or `wayfinder:prototype` ticket resolves only
+  through live exchange with a human. An agent that answers its own grilling questions
+  has broken the ticket. These are filtered out before you see them; if one reaches you
+  anyway, release it and say so.
+
+## 4. Do the work
+
+**Search before you build.** This repo is large and prose-dense, and the thing you are
+about to write very often already exists under a different name. Use subagents to search
+so the finding costs you a summary rather than a context window. Think hard.
+
+**No placeholders.** Full implementations only. A stub that satisfies a ratchet is worse
+than no change, because it converts a red signal into a green one and the next iteration
+inherits a lie.
+
+**Match the prose.** Every document here states what was *measured*, cites the file and
+line, and names the ticket that decided it. A sentence carrying a number needs an oracle
+— a way for something to tell it from being wrong. If you write a count, wire it to
+whatever derives that count, or say plainly that it is a hand count and will go stale.
+
+**Use the venv.** `.venv/Scripts/python.exe`, not bare `python` — bare Python here has no
+PySide6 and the failure is deep and confusing rather than an ImportError at the top.
+
+**Do not add a `--check` tool without reading `docs/agents/testing-instruments.md`.**
+A new `tools/*.py` containing the literal `"--check"` joins `check_sweep`'s population
+automatically, and the running total in `CLAUDE.md` and in that document has to be
+corrected in the same commit. It has been stale on arrival for most of its history;
+read the count off the tool, never off the sentence.
+
+## 5. The feedback loops — all of them, before you commit
+
+    .venv/Scripts/python.exe -m pytest -q
+    .venv/Scripts/python.exe tools/check_sweep.py --check      # ~2 min
+    .venv/Scripts/python.exe tools/check_clauses.py --check    # ~6 min
+    .venv/Scripts/python.exe tools/redaction_sweep.py --check
+
+They ask different questions and none subsumes another. `check_sweep` asks whether every
+`--check` runs and is what its tool declared; `check_clauses` asks whether a test can
+tell each clause from being deleted; `redaction_sweep` greps every tracked file for
+absolute user paths and account names.
+
+**If any is red, fix it or release the ticket.** Do not commit around a red ratchet and
+do not narrow a test to make it pass. If a ratchet was *already* red before you started,
+say so explicitly in the PR body so the failure is not attributed to your change.
+
+## 6. Land it
+
+Branch, commit, push, PR — one ticket, one branch, one PR:
+
+    git switch -c aseeber/<short-slug>-<issue-number>
+
+**Never `git add -A` or `git add .`.** Two large files at the repo root are untracked
+*on purpose* — a `.tif` and a `.jar` fixture — and a blind add commits them. Stage the
+files you actually changed, by name.
+
+**Check `git diff --numstat` before you stage, never `git status`.** This box writes CRLF
+into files whose blob is LF, and `core.autocrlf` is `false` here, so an edit that touched
+three lines can present as the whole file rewritten — `git status` says "modified" either
+way and tells you nothing. If numstat shows a line count near the file's whole length,
+you have flipped its endings: rewrite it as LF with an explicit
+`io.open(path, "w", encoding="utf-8", newline="")` pass and re-check. A commit that
+silently re-ends a document is a commit nobody can review.
+
+Commit message: the repo's style is a full sentence stating the finding, not a summary of
+the diff. Look at `git log --oneline -10` and match it. End with the ticket number in
+parentheses. Include the `Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>` trailer.
+
+Then open the PR and let it merge when green:
+
+    gh pr create --fill
+    gh pr merge --auto --squash
+
+Auto-merge, so the branch lands only if CI agrees. If auto-merge is not enabled on the
+repo, merge directly **only after** you have seen all four loops above pass locally.
+
+## 7. Record what happened
+
+Three places, and they are not redundant:
+
+- **The issue**: `gh issue comment <n> --body-file <file>` then `gh issue close <n>`.
+  Use `--body-file` with a UTF-8 file, **never** `--body` with an inline string — this
+  box's default encoding is cp1252 and an inline body silently double-encodes every dash
+  and quote. `docs/agents/issue-tracker.md` has the whole account of how that corrupted
+  the map body.
+- **The map** (`#140`): append one line to *Decisions so far* — the ticket's name wrapping
+  its link, then a one-line gist of the answer. The map is an index; it points, it does
+  not restate. Read the body with an explicit UTF-8 decode and assert it is clean before
+  editing it.
+- **`.claude/ralph/state/progress.md`**: append an entry for the next iteration, which
+  will have none of your context:
+
+      ## <iso-date> — #<n> <title>
+      - Answer: <the finding in one line>
+      - Files: <what changed>
+      - Ratchets: pytest <n> passed / sweep green / clauses green / redaction green
+      - Left behind: <anything the next iteration should know, or "nothing">
+
+## 8. Say how it went
+
+End your output with exactly one sentinel:
+
+- `<promise>DONE</promise>` — ticket resolved, landed, closed.
+- `<promise>DESKTOP</promise>` — needed the screen or a Fiji launch; released and labelled.
+- `<promise>RELEASED</promise>` — could not finish; unassigned, with the reason stated.
+- `<promise>COMPLETE</promise>` — the eligible set was empty. Nothing left to take.
+- `<promise>BLOCKED</promise>` — something is wrong that a human must look at (a
+  pre-existing red ratchet, a dirty tree, a failing push). Stop the loop.
+
+## Quality
+
+This codebase will outlive this loop. It is unusually disciplined — every claim is
+measured, every number has a citation, every document says which ticket decided it. That
+discipline is the product, not overhead around it.
+
+You will be tempted to write a smaller thing that passes. Don't. A shortcut here does not
+just add debt, it adds a **false green**, and this repo's whole method is that a green
+signal means something. Leave it better than you found it.

@@ -1,0 +1,113 @@
+# Ralph, adapted to this repo
+
+[Ralph](https://ghuntley.com/ralph/) is one prompt, run in a loop, where the agent picks
+its own next task. The canonical form is `while :; do cat PROMPT.md | claude-code; done`
+over a `PRD.md` and a `progress.txt`.
+
+**This repo does not need the `PRD.md` half.** Its backlog is already better structured
+than a PRD: GitHub issues, `ready-for-agent` as the takeable set, assignee-as-claim so
+concurrent sessions skip each other, and native dependency edges giving a real frontier
+query. Ralph's own tip #11 — *make it your own; task sources can be GitHub Issues* — is
+the variant built here. What was kept is the part that matters: **one task per iteration,
+chosen by the agent, with hard feedback loops before anything lands.**
+
+## What is here
+
+| file | what it is |
+| --- | --- |
+| `PROMPT.md` | the invariant prompt. Re-allocated identically every iteration. |
+| `frontier.ps1` | the eligible set: open, `ready-for-agent`, unassigned, unblocked, not HITL. |
+| `ralph.ps1` | the loop: preflight, frontier, agent, sentinel, wait-for-merge. |
+| `deny_desktop.py` | PreToolUse hook. Refuses desktop and destructive commands. |
+| `settings.ralph.json` | the settings the loop runs under. **You will want to edit this — see below.** |
+| `state/`, `logs/` | gitignored. Progress log, composed prompts, iteration transcripts. |
+
+## Three adaptations this repo forced
+
+**1. HITL tickets are excluded, not deprioritised.** `wayfinder:grilling` and
+`wayfinder:prototype` resolve only through live exchange with a human. The wayfinder
+skill is explicit that an agent answering its own grilling questions has broken the
+ticket, so `frontier.ps1` filters them out entirely. Six open tickets are currently in
+this class; they are yours to drive, not Ralph's.
+
+**2. The screen is off limits, enforced at the hook.** `tools/fiji_locks.py --census`
+shows 29 instruments that launch Fiji, 9 that take the pointer and the screen, and 4 that
+take both. An unattended iteration that opens a real Fiji fights you for the mouse, and a
+window landing on top silently corrupts whatever capture was being taken.
+`deny_desktop.py` refuses those commands at `PreToolUse` — exit 2, with a message telling
+the agent to release the ticket and label it `needs-desktop`. This is deliberately a
+mechanism and not a paragraph: `docs/agents/measuring.md` records that a hazard you have
+written down is not a hazard you have prevented.
+
+Run `.venv/Scripts/python.exe .claude/ralph/deny_desktop.py --self-test` to check the
+refusals still fire, and `--refresh` to print the census the list was derived from.
+
+**3. One loop, one checkout, serial.** `.venv/Lib/site-packages/_editable_impl_pyfiji.pth`
+pins this repo's own `src/`. A second Ralph in a git worktree would import *this* tree's
+source and report a green belonging to somebody else's work. The loop therefore runs in
+the main checkout and waits for each PR to land before starting the next iteration —
+which also avoids the conflict that is otherwise guaranteed, since several documents here
+carry a running total that every ticket adjusts.
+
+## Before the first run: the permission decision
+
+`settings.ralph.json` carries an **allowlist**: the venv Python, `git`, `gh`, and the
+read-only search tools. Anything outside it still prompts, so an unexpected command stops
+the loop rather than running — and the hook's refusals apply on top of the allowlist, not
+instead of it. `Bash(git:*)` is broad on purpose and is narrowed from below: the hook
+refuses `git add -A`, `git push --force`, `git reset --hard origin` and `git clean -f`.
+
+That is a deliberately smaller grant than the classic Ralph setup, which is
+`-PermissionMode bypassPermissions` — everything except what the hook catches, unsandboxed
+against your real machine and your real GitHub account. The allowlist's failure mode is a
+stalled loop; that one's is an unreviewed command.
+
+The hook is what stands between the loop and your desktop, so **re-run its self-test after
+editing either list**:
+
+```powershell
+.venv\Scripts\python.exe .claude\ralph\deny_desktop.py --self-test
+```
+
+## Running it
+
+Tip #2 from the Ralph write-ups: **start human-in-the-loop, then go AFK.** Do not skip
+this — the first iterations are how you find out what Ralph does with *this* backlog.
+
+```powershell
+# 0. See what it would take, and read the composed prompt without running anything.
+.\.claude\ralph\frontier.ps1
+.\.claude\ralph\ralph.ps1 -Iterations 1 -DryRun
+
+# 1. One iteration, watching every step.
+.\.claude\ralph\ralph.ps1 -Iterations 1
+
+# 2. A run, once you trust the prompt.
+.\.claude\ralph\ralph.ps1 -Iterations 5
+```
+
+Preflight refuses to start on a dirty tree or off `main`. That is not fussiness: Ralph
+stages files by name, and an unrelated half-finished edit would ride along inside a commit
+claiming to be about one ticket.
+
+## The sentinels
+
+Every iteration ends with exactly one, and the loop branches on it:
+
+| sentinel | meaning | loop does |
+| --- | --- | --- |
+| `DONE` | resolved, landed, closed | waits for the merge, pulls, continues |
+| `DESKTOP` | needs the screen; released and labelled | continues |
+| `RELEASED` | could not finish; unassigned, reason stated | continues |
+| `COMPLETE` | eligible set was empty | exits 0 |
+| `BLOCKED` | a human must look | exits 2 |
+
+No sentinel at all is treated as `BLOCKED`. A silent iteration is a failed one.
+
+## What it will not do
+
+It will not touch the six HITL tickets, will not launch Fiji, will not take a capture,
+will not `git add -A` (two large fixtures at the repo root are untracked on purpose), and
+will not resolve a second ticket in one iteration. It will also not merge anything the
+four feedback loops — `pytest`, `check_sweep --check`, `check_clauses --check`,
+`redaction_sweep --check` — have not passed.
