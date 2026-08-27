@@ -63,9 +63,12 @@ from __future__ import annotations
 import collections
 import csv
 import hashlib
+import io
+import json
 import ntpath
 import pathlib
 import sys
+import zipfile
 
 import pytest
 
@@ -1088,6 +1091,98 @@ def test_the_drift_check_reads_two_sources_and_neither_is_pyfijis_tree(tmp_path)
     lost = install_drift.drift(str(FIJI_APP), listing=str(listing)).lost
     assert [(r.where, r.source, r.label) for r in lost] == [
         ("lut", "Departed_Ramp.lut", "Departed Ramp")]
+
+
+def test_the_drift_check_reads_the_annotation_index_as_its_third_source(tmp_path):
+    """The mechanism whose absence cost three weeks, driven in **both** directions (#199).
+
+    `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` went into `plugins/` on 2026-08-01 and carries no
+    `plugins.config`, so the jar half above is blind to it and `--check --ijpath` was green
+    every day for three weeks ([#170](https://github.com/aseeber/PyFiji/issues/170)). Its
+    rows come from `META-INF/json/org.scijava.plugin.Plugin`, and `install_drift` now reads
+    it through `tools/scijava_index.py`.
+
+    **Neither direction touches the team's install.** The loss is planted in a *copy* of
+    the inventory, exactly as the LUT loss above is; the gain is a **synthetic** install
+    this test builds, because the alternative — shelving a jar out of
+    `C:\\Utility\\Fiji.app` and putting it back — mutates somebody else's Fiji and leaves
+    it broken if the test fails halfway. ADR 0017 §6's tier 2.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import install_drift
+    import scijava_index
+
+    # --- the LOSS: the measurement has a command: row nothing on the class path declares.
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — a planted drift still needs a real "
+                    f"install on the other side of the comparison")
+    committed = (WAYFINDER / "command-inventory.tsv").read_text(encoding="utf-8")
+    header = committed.splitlines()[0].split("\t")
+    row = dict.fromkeys(header, "")
+    row.update({"menu": "Plugins", "path": "Plugins > Departed > Shelved Row", "idx": "99",
+                "depth": "2", "label": "Shelved Row", "kind": "item",
+                "generator": "scijava", "entry": "command:org.departed.ShelvedCommand"})
+    planted = tmp_path / "command-inventory.tsv"
+    planted.write_text(committed + "\t".join(row[c] for c in header) + "\n",
+                       encoding="utf-8")
+    lost = install_drift.drift(str(FIJI_APP), inventory=str(planted)).lost
+    # the class stands in for the jar, because the measurement has no jar for a bridge row
+    assert [(r.where, r.source, r.label) for r in lost] == [
+        ("index", "org.departed.ShelvedCommand", "Plugins > Departed > Shelved Row")]
+
+    # --- the GAIN: a synthetic install whose plugins/ jar registers ONLY via the index.
+    app = tmp_path / "fixture"
+    (app / "plugins").mkdir(parents=True)
+    (app / "jars").mkdir()
+    with zipfile.ZipFile(app / "plugins" / "Fabricated_-1.0.0.jar", "w") as z:
+        z.writestr(scijava_index.INDEX_KEY, "\n".join([
+            json.dumps({"class": "org.fabricated.Flat",
+                        "values": {"menuPath": "Plugins > Fabricated >  Flat Row..."}}),
+            json.dumps({"class": "org.fabricated.Array",
+                        "values": {"menu": [{"label": "Plugins"}, {"label": "Fabricated"},
+                                            {"label": "Array Row"}]}})]))
+    assert not (app / "plugins" / "Fabricated_-1.0.0.jar").with_suffix(".config").exists()
+    empty_inv = tmp_path / "inventory-empty.tsv"
+    empty_inv.write_text(committed.splitlines(True)[0], encoding="utf-8")
+    empty_luts = tmp_path / "luts-empty.tsv"
+    empty_luts.write_text("filename\tlabel\n", encoding="utf-8")
+    gained = install_drift.drift(str(app), inventory=str(empty_inv),
+                                 listing=str(empty_luts)).gained
+    # both annotation spellings, and the flat one's stray double space trimmed by MenuPath's
+    # own rule rather than by anything this comparison invents.
+    assert [(r.where, r.source, r.label) for r in gained] == [
+        ("index", "Fabricated_-1.0.0.jar", "Plugins > Fabricated > Array Row"),
+        ("index", "Fabricated_-1.0.0.jar", "Plugins > Fabricated > Flat Row...")]
+
+
+def test_the_index_mechanism_is_scoped_to_plugins_and_the_reason_is_measured():
+    """168 phantom gains is what an unscoped diff costs, so the scope is a measurement.
+
+    The index declares 220 classes across `jars/` + `plugins/` and only 52 are bridge rows:
+    81 sit at a path ij1's own row already owns and 87 are suppressed. Over `plugins/`
+    alone — the directory `live_jar_rows` already scopes to — the population is exact.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the index ships inside the install")
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import install_drift
+    import scijava_index
+
+    declared = scijava_index.menu_paths(str(FIJI_APP))
+    measured = install_drift.measured_index_rows()
+    assert len(declared) == 220 and len(measured) == 52
+    assert len(set(declared) - set(measured)) == 168, "what the scope exists to exclude"
+
+    scoped = install_drift.live_index_rows(str(FIJI_APP))
+    assert len(scoped) == 15
+    assert set(scoped) <= set(measured), "every class plugins/ declares is a measured row"
+    # and the loss question is asked of the whole class path, because the measurement has
+    # no jar for these rows -- the `jar` column is empty for all 52.
+    assert set(measured) <= set(install_drift.index_declares(str(FIJI_APP)))
+    with io.open(WAYFINDER / "command-inventory.tsv", encoding="utf-8", newline="") as f:
+        rows = [r for r in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE)
+                if r["entry"].startswith("command:")]
+    assert {r["jar"] for r in rows} == {""}, "the empty column that forces the asymmetry"
 
 
 def test_the_drift_checks_own_lut_rule_is_the_measured_one():
