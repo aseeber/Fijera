@@ -22,12 +22,17 @@
 param(
     [int]$Iterations = 1,
 
-    # An alias for the latest of a family -- 'opus', 'sonnet', 'fable' -- or a full name like
-    # 'claude-opus-5'. This backlog is prose-dense and its tickets turn on reading a document
-    # closely enough to spot that a number has no oracle, so opus is the default rather than
-    # the cheap choice. Drop to sonnet for mechanical sweeps, not for a citation ticket.
-    [ValidateSet('opus', 'sonnet', 'fable', 'haiku')]
-    [string]$Model = 'opus',
+    # Pinned to the full name rather than the `opus` alias, deliberately. The alias means
+    # "latest opus" and will silently become a different model the day one ships -- which is
+    # exactly the kind of unannounced drift the rest of this repo exists to catch. An
+    # unattended run that changes model without anybody deciding to is a run whose output
+    # nobody can attribute. Pass an alias explicitly if you want the floating behaviour.
+    #
+    # This backlog is prose-dense and its tickets turn on reading a document closely enough
+    # to spot that a number has no oracle, so opus is the default rather than the cheap one.
+    [ValidateSet('claude-opus-5', 'claude-sonnet-5', 'claude-fable-5',
+                 'opus', 'sonnet', 'fable', 'haiku')]
+    [string]$Model = 'claude-opus-5',
 
     # How hard the agent thinks before acting. The ratchets here are cheap to satisfy and
     # expensive to satisfy *honestly* -- a stub that turns a red signal green passes the same
@@ -39,6 +44,13 @@ param(
     [string]$PermissionMode = 'acceptEdits',
     [switch]$DryRun,
     [switch]$SkipSlowRatchets,
+
+    # An unattended run should survive one bad ticket and stop for a systemic problem. A
+    # single red iteration leaves `main` untouched and its PR open, so continuing is safe;
+    # three in a row means something is wrong with the loop, the repo or the model, and
+    # grinding through the rest of the backlog would just produce more of it.
+    [int]$MaxConsecutiveFailures = 3,
+
     [string]$Repo = 'aseeber/PyFiji'
 )
 
@@ -107,6 +119,36 @@ function Test-Preflight {
     }
 
     return $true
+}
+
+function Reset-ToMain {
+    # Put the tree back where the next iteration's preflight expects it.
+    #
+    # Without this, an unattended run dies on its second ticket rather than its last: an
+    # iteration that ends in DESKTOP or RELEASED has usually already branched, and may have
+    # left edits behind, so the next preflight refuses on "not on main" or "tree is dirty"
+    # and the whole run stops with thirteen tickets still takeable.
+    #
+    # Leftover tracked edits are **stashed, not discarded**. A `reset --hard` here would be
+    # the loop quietly destroying work nobody reviewed; a stash is recoverable from
+    # `git stash list` and costs nothing. Deliberately no `-u`: untracked files stay put,
+    # because `hel1.tif` and the smFRET jar live untracked at the repo root on purpose and a
+    # stash that swept them up would be the same mistake as `git add -A`.
+    param([string]$Why = 'iteration ended')
+
+    $dirty = git status --porcelain --untracked-files=no
+    if ($dirty) {
+        $label = "ralph: $Why"
+        git stash push -m $label --quiet
+        Write-Host "  stashed leftover tracked edits as '$label' (git stash list to recover)" -ForegroundColor Yellow
+    }
+
+    $branch = (git rev-parse --abbrev-ref HEAD).Trim()
+    if ($branch -ne 'main') {
+        git switch main --quiet
+        Write-Host "  back on main (left branch '$branch' in place)" -ForegroundColor DarkGray
+    }
+    git pull --ff-only --quiet 2>$null | Out-Null
 }
 
 function Invoke-Ratchets {
@@ -189,9 +231,12 @@ function Invoke-Ratchets {
 
 Write-Banner "Ralph -- $Iterations iteration(s), model=$Model, effort=$Effort, permissions=$PermissionMode"
 
+$merged = 0
+$consecutiveFailures = 0
+
 for ($i = 1; $i -le $Iterations; $i++) {
 
-    Write-Banner "Iteration $i of $Iterations"
+    Write-Banner "Iteration $i of $Iterations   (landed: $merged, consecutive failures: $consecutiveFailures)"
 
     # A dry run writes nothing and starts no agent, so a failed preflight is worth
     # reporting but is not worth refusing over -- inspecting the composed prompt is
@@ -263,19 +308,26 @@ for ($i = 1; $i -le $Iterations; $i++) {
     $text = ($output | Out-String)
 
     if ($text -match '<promise>COMPLETE</promise>') {
-        Write-Host "Frontier empty -- Ralph reports COMPLETE after $i iteration(s)." -ForegroundColor Green
+        Write-Banner "Frontier empty after $i iteration(s) -- $merged ticket(s) landed and closed."
         exit 0
     }
     if ($text -match '<promise>BLOCKED</promise>') {
+        # The one sentinel that stops the run rather than costing a ticket, and the tree is
+        # deliberately left as the agent left it: BLOCKED means "come and look", and resetting
+        # to main would destroy the evidence somebody is being asked to read.
         Write-Host "BLOCKED: a human needs to look. See $log" -ForegroundColor Red
+        Write-Host "Tree left as-is for inspection -- $merged ticket(s) landed before this." -ForegroundColor Red
+        Write-Host "Run 'git status' and 'git stash list' before rerunning." -ForegroundColor Red
         exit 2
     }
     if ($text -match '<promise>DESKTOP</promise>') {
         Write-Host "Ticket needed the screen; released and labelled needs-desktop. Continuing." -ForegroundColor Yellow
+        Reset-ToMain -Why "desktop refusal, iteration $i"
         continue
     }
     if ($text -match '<promise>RELEASED</promise>') {
         Write-Host "Ticket released unfinished. Continuing." -ForegroundColor Yellow
+        Reset-ToMain -Why "released, iteration $i"
         continue
     }
     if ($text -match '<promise>DONE(?:\s*#(\d+))?\s*</promise>') {
@@ -290,26 +342,36 @@ for ($i = 1; $i -le $Iterations; $i++) {
         if (-not $ticket -and $branch -match '-(\d+)$') { $ticket = $matches[1] }
         if ($branch -eq 'main') {
             Write-Host "Agent reported DONE but left the tree on main -- no branch to merge." -ForegroundColor Red
-            exit 2
+            $consecutiveFailures++
+            Reset-ToMain -Why "DONE with no branch, iteration $i"
+            if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+            continue
         }
 
         $failed = Invoke-Ratchets -SkipSlow:$SkipSlowRatchets
         if ($failed.Count -gt 0) {
+            # main is untouched and the PR is open, so this costs one ticket, not the run.
             Write-Host "RED: $($failed -join ', '). Leaving the PR open for a human." -ForegroundColor Red
             $pr = gh pr list --repo $Repo --head $branch --json number --jq '.[0].number' 2>$null
             if ($pr) {
-                $note = "Ralph stopped before merging: $($failed -join ', ') red on this branch. " +
+                $note = "Ralph did not merge this: $($failed -join ', ') red on this branch. " +
                         "This repo has no CI, so the loop is the gate; see .claude/ralph/README.md."
                 gh pr comment $pr --repo $Repo --body $note | Out-Null
-                Write-Host "Commented on PR #$pr." -ForegroundColor Yellow
+                Write-Host "Commented on PR #$pr; it stays open." -ForegroundColor Yellow
             }
-            exit 2
+            $consecutiveFailures++
+            Reset-ToMain -Why "red ratchets, iteration $i"
+            if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+            continue
         }
 
         $pr = gh pr list --repo $Repo --head $branch --json number --jq '.[0].number' 2>$null
         if (-not $pr) {
             Write-Host "All ratchets green, but no open PR found for '$branch'." -ForegroundColor Red
-            exit 2
+            $consecutiveFailures++
+            Reset-ToMain -Why "no PR for branch, iteration $i"
+            if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+            continue
         }
 
         # Off the branch before merging, so `--delete-branch` can remove the local copy --
@@ -319,8 +381,11 @@ for ($i = 1; $i -le $Iterations; $i++) {
         git switch main --quiet
         gh pr merge $pr --repo $Repo --squash --delete-branch
         if ($LASTEXITCODE -ne 0) {
-            Write-Host "Merge of PR #$pr failed." -ForegroundColor Red
-            exit 2
+            Write-Host "Merge of PR #$pr failed -- it stays open." -ForegroundColor Red
+            $consecutiveFailures++
+            Reset-ToMain -Why "merge failed, iteration $i"
+            if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+            continue
         }
 
         # Only now is the work actually in main, so only now is the ticket resolved.
@@ -332,13 +397,23 @@ for ($i = 1; $i -le $Iterations; $i++) {
             Write-Host "Merged, but no ticket number in the sentinel or branch name -- issue left open." -ForegroundColor Yellow
         }
 
+        $merged++
+        $consecutiveFailures = 0
         git pull --ff-only --quiet
         continue
     }
 
-    Write-Host "No sentinel found in the agent's output. Treating as BLOCKED." -ForegroundColor Red
+    Write-Host "No sentinel found in the agent's output. Treating as a failed iteration." -ForegroundColor Red
     Write-Host "See $log" -ForegroundColor Red
+    $consecutiveFailures++
+    Reset-ToMain -Why "no sentinel, iteration $i"
+    if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+}
+
+if ($consecutiveFailures -ge $MaxConsecutiveFailures) {
+    Write-Banner "Ralph STOPPED after $consecutiveFailures consecutive failures -- $merged ticket(s) landed."
+    Write-Host "Something systemic is wrong. Read the last logs in .claude\ralph\logs\ before rerunning." -ForegroundColor Red
     exit 2
 }
 
-Write-Banner "Ralph finished $Iterations iteration(s)."
+Write-Banner "Ralph finished -- $merged ticket(s) landed and closed."
