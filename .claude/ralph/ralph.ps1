@@ -110,14 +110,50 @@ function Invoke-Ratchets {
     # redaction_sweep greps every tracked file for absolute user paths and account names.
     param([switch]$SkipSlow)
 
+    $failed = @()
+
+    # pytest is not a plain exit-code check, because seven tests are red on a clean main --
+    # #201's, waiting on a desktop-lock re-drive this loop is forbidden to do. A zero-failures
+    # gate would refuse every merge forever; dropping pytest would discard the ratchet that
+    # catches the most. So the question is whether anything *changed* against the recorded
+    # baseline, in both directions: a new failure blocks, and a baselined test that starts
+    # passing is a stale baseline and also blocks. See known-red.txt.
+    if ($SkipSlow) {
+        Write-Host "  pytest: SKIPPED (-SkipSlowRatchets)" -ForegroundColor DarkYellow
+    }
+    else {
+        Write-Host "  pytest (5,499 tests, ~10 min) ..." -NoNewline -ForegroundColor DarkGray
+        $pytestOut = & .venv\Scripts\python.exe -m pytest -q -rf 2>&1
+        $nowRed = @($pytestOut | Select-String -Pattern '^FAILED (\S+)' |
+            ForEach-Object { $_.Matches[0].Groups[1].Value })
+        $baseline = @(Get-Content (Join-Path $PSScriptRoot 'known-red.txt') |
+            Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') } |
+            ForEach-Object { $_.Trim() })
+
+        $new = @($nowRed | Where-Object { $baseline -notcontains $_ })
+        $fixed = @($baseline | Where-Object { $nowRed -notcontains $_ })
+
+        if ($new.Count -eq 0 -and $fixed.Count -eq 0) {
+            Write-Host " green ($($nowRed.Count) known-red, unchanged)" -ForegroundColor Green
+        }
+        else {
+            Write-Host " RED" -ForegroundColor Red
+            foreach ($t in $new) { Write-Host "    NEW FAILURE: $t" -ForegroundColor Red }
+            foreach ($t in $fixed) {
+                Write-Host "    NOW PASSING (baseline is stale, clear it): $t" -ForegroundColor Yellow
+            }
+            $failed += 'pytest'
+        }
+    }
+
     $ratchets = @(
-        @{ name = 'pytest';          args = @('-m', 'pytest', '-q'); slow = $true },
         @{ name = 'check_sweep';     args = @('tools/check_sweep.py', '--check'); slow = $false },
         @{ name = 'check_clauses';   args = @('tools/check_clauses.py', '--check'); slow = $true },
         @{ name = 'redaction_sweep'; args = @('tools/redaction_sweep.py', '--check'); slow = $false }
     )
 
-    $failed = @()
+    # NB: $failed was initialised above the pytest block and may already hold 'pytest'.
+    # Re-initialising it here would silently discard that.
     foreach ($r in $ratchets) {
         if ($SkipSlow -and $r.slow) {
             Write-Host "  $($r.name): SKIPPED (-SkipSlowRatchets)" -ForegroundColor DarkYellow

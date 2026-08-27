@@ -98,9 +98,18 @@ They ask different questions and none subsumes another. `check_sweep` asks wheth
 tell each clause from being deleted; `redaction_sweep` greps every tracked file for
 absolute user paths and account names.
 
-**If any is red, fix it or release the ticket.** Do not commit around a red ratchet and
-do not narrow a test to make it pass. If a ratchet was *already* red before you started,
-say so explicitly in the PR body so the failure is not attributed to your change.
+**Seven tests are red on a clean `main` and they are not yours.** They belong to
+[#201](https://github.com/aseeber/PyFiji/issues/201) — two geometry references taken by
+driving a real Fiji menu, stale since #170 found the install had grown four rows, and
+re-driving them needs the `desktop` lock this loop refuses. `.claude/ralph/known-red.txt`
+lists them. Expect `pytest` to exit 1 with exactly those seven. **Do not try to fix them**
+(you cannot — it needs the screen) and do not treat them as evidence you broke something.
+Any *other* failure is yours.
+
+**If a ratchet is red beyond that baseline, fix it or release the ticket.** Do not commit
+around a red ratchet and do not narrow a test to make it pass. If a ratchet was *already*
+red before you started, say so explicitly in the PR body so the failure is not attributed
+to your change.
 
 ## 6. Land it
 

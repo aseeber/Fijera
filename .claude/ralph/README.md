@@ -20,6 +20,7 @@ chosen by the agent, with hard feedback loops before anything lands.**
 | `ralph.ps1` | the loop: preflight, frontier, agent, sentinel, ratchets, merge. |
 | `deny_desktop.py` | PreToolUse hook. Refuses desktop and destructive commands. |
 | `settings.ralph.json` | allowlist + the PreToolUse hook wiring. |
+| `known-red.txt` | the seven tests red on `main` ([#201](https://github.com/aseeber/PyFiji/issues/201)), and the gate's baseline. |
 | `state/`, `logs/` | gitignored. Progress log, composed prompts, iteration transcripts. |
 
 ## Three adaptations this repo forced
@@ -102,13 +103,22 @@ four ratchets against the pushed branch and merges only if it sees them pass:
 
 | ratchet | asks |
 | --- | --- |
-| `pytest -q` | do the 5,499 tests pass |
+| `pytest -q` | has anything **changed** against `known-red.txt` — in either direction |
 | `check_sweep --check` | does every `--check` run, and is each what its tool declared |
 | `check_clauses --check` | can a test tell each `check()` clause from being deleted |
 | `redaction_sweep --check` | does any tracked file carry an absolute user path or account name |
 
 None subsumes another, which is why all four run. On any red the loop comments on the PR,
 leaves it open, and exits 2 — `main` is untouched, because nothing merged.
+
+**`pytest` is not a zero-failures check, and it cannot be.** Seven tests are red on a clean
+`main` — #201's, waiting on a desktop-lock re-drive this loop is forbidden to do. A
+zero-failures gate would refuse every merge forever; dropping `pytest` would discard the
+ratchet that catches the most. So the gate asks whether anything *changed* against
+`known-red.txt`, and it fires in **both** directions: a failure not on the list is a new
+break, and a listed test that starts **passing** means the baseline is stale and someone
+fixed #201 without clearing it. That second direction is the one that rots silently, and it
+is the discipline `CLAUSE_DEBT` and `TRIAGE_ADMITS` already apply to their own numbers.
 
 `-SkipSlowRatchets` drops `pytest` and `check_clauses` (the two expensive ones) for a fast
 pass. It is a debugging convenience, not a mode to run unattended in: those two are the
