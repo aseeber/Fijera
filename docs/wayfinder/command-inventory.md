@@ -324,6 +324,59 @@ rows that had nothing to do with it — see *A second re-measurement* below.
 against `derive_bases`, so an omitted or misordered name is a red exit rather than something a
 reader has to notice.
 
+## The two columns that are functions of the bytes, and the one that is not (#200)
+
+`iface` and `super` are computed in a running Fiji and both answers are sitting in the jars on
+disk: `iface` is the first `IFACE_NAMES` entry `isAssignableFrom` accepts, `super` is one
+`getSuperclass()`. So both can be rebuilt with no session at all — and until
+[#200](https://github.com/aseeber/PyFiji/issues/200) **nothing asserted a single cell of
+either.** The six `iface` cells #170 moved were pinned as a *count*, and a count is not a cell:
+an asset regenerated with a different list, or an install whose plugin hierarchy moved under a
+committed column, would both have passed everything this repo ran.
+
+`python tools/class_census.py --check --ijpath <install>` rebuilds them now, off every jar under
+`jars/` and `plugins/`. Read the populations off `install_jars`, `scan_install` and
+`resolved_rows`; on this desktop the parse is about twenty seconds and every cell reproduces.
+Three things it can say, each with its own tag so a test can plant a fault only one of them
+catches:
+
+* **`INVENTORY`** — a cell disagrees. Named with **both readings** rather than counted, because
+  the committed value and the rebuilt one are what tell a regenerated asset from a moved
+  install.
+* **`ABSENT`** — a row names a class no jar on the classpath holds.
+* **`AMBIGUOUS`** — a class backing a row sits in two jars with *different* hierarchies, so the
+  rebuilt cell would be a choice rather than a reading. Four classpath classes are in that
+  state on this desktop (`jnr-ffi` against `jruby-core`, `regexp` against `xalan`) and **none
+  of them backs a row**, which is why the clause fires on the conjunction and not on the
+  conflict alone. A clause that fired on all four would be switched off within a week.
+
+**It is a provenance and staleness proof, not a correctness one**, and `CONTEXT.md`'s
+hundred-and-fifteenth caution is why those must not be conflated. It reads the same
+`INVENTORY_BASES` the generator does, so it answers *"is this column this install's own?"* and
+**a wrong list still passes it**. `derive_bases` answers the other question — *"is the list
+right?"* — and **it cannot be asked here**: the same predicate returns twenty-six names over
+the whole classpath rather than six, because a third-party plugin base class satisfies it too
+(`fiji.tool.AbstractTool`, `mpicbg.ij.InteractiveMapping`, `Sync_Windows`). Two questions, two
+keys, two checks — which is the shape #170 already chose and this is the measurement that says
+it was necessary rather than tidy.
+
+**Why the whole classpath and not `ij-1.54p.jar`.** This inventory covers Fiji's whole bar and
+not just the 432 ij1-labelled rows *The leverage* above is about, so **most of the classes it
+resolves are not ij1's** — read the split off `resolved_rows` against `load(ASSET)`, and
+`tests/test_class_census.py` asserts the majority rather than the figure. A jar-only oracle
+would therefore have answered for a minority and skipped the rest without a word. That is the
+failure this check exists to make impossible, and the `ABSENT` tag is what makes it loud.
+
+**`origin` is the third column `classify` computes off the same class object, and it is
+excluded.** `getProtectionDomain().getCodeSource()` is a fact about the running JVM's
+classloaders and not about disk: a population of rows answers with a **null location** because
+Fiji reloads a patched ij1 through `ij1-patcher`. Read it off `class_census.null_origin_rows`.
+Every class in that population **is** in `ij-1.54p.jar`'s own committed census, and *that* is
+the proof rather than the excuse — the bytes are right there and the column still says null. So
+the exclusion is measured: if `null_origin_rows` ever comes back empty, `origin` has become
+derivable and this paragraph has expired. `command_survey.kind_of` reads the package instead of
+the jar for exactly this reason.
+
 ## The right-click popup is declared in a macro file, not in `IJ_Props.txt`
 
 `IJ_Props.txt` has a `popup` family of 11 lines and `Menus.installPopupMenu`
