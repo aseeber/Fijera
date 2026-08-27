@@ -524,11 +524,15 @@ def kind_of(row):
     `ij.plugin.CommandFinder`, `ij.plugin.frame.RoiManager` among them, which are
     hardly peripheral.
 
-    And 105 rows have no class at all: Fiji's legacy bridge registers a SciJava
-    command or a script under a `command:` or `script:` prefix, so the value in
-    `Menus.getCommands()` is a *name*, not a class name. Those cannot be resolved,
-    and reporting them as "would not load" reads as a measurement failure when it is
-    the answer.
+    And a further population of rows has no class at all: Fiji's legacy bridge
+    registers a SciJava command or a script under a `command:` or `script:` prefix,
+    so the value in `Menus.getCommands()` is a *name*, not a class name. Those cannot
+    be resolved, and reporting them as "would not load" reads as a measurement failure
+    when it is the answer. **Read the count off `class_census.resolved_rows`**, which
+    owns the partition since #200 -- this sentence said 105 from #75 until #241, and
+    #170's re-measurement had taken it to 108 with nothing red. A count with no symbol
+    beside it has no oracle, so the figure is deleted rather than corrected
+    (`tools/prose_pins.py` explains which half of that rule is checkable).
     """
     # **A row that does not send its own label has no entry of its own**, whatever the
     # `entry` column holds: that cell is `Menus.getCommands().get(label)` and the label is

@@ -132,6 +132,12 @@ CLAUSE_DEBT = {
     # 0 from the first run of a new tool, after the same treatment #193 gave `mechanism_reach`:
     # eleven clauses, ten with a fault-planting test, one import guard marked unfireable.
     "port_barrier": 0,
+    # 0 from the first run of a new tool (#241). Three clauses, all three tagged and firing:
+    # `stale`, `population` and a `NOTE`. The floor the `population` clause reads had to
+    # become **injectable** before either of the other two could be planted alone -- a
+    # synthetic corpus is always under an absolute floor over the real tree, which is the
+    # lesson `scijava_index` below records in the other direction.
+    "prose_pins": 0,
     "qt_origins": 2,
     "recorded_defaults": 9,
     "run_order_tiers": 0,

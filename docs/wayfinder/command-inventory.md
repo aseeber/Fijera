@@ -119,10 +119,17 @@ location for those classes — and they are not peripheral ones:
 the signal and the jar is the corroboration, not the other way round; `kind_of` in
 `tools/command_survey.py` is that rule.
 
-**And 105 rows have no class at all.** Fiji's legacy bridge registers a SciJava
+**And a further population of rows has no class at all** — read the count off
+`class_census.resolved_rows`, which owns this partition since
+[#200](https://github.com/aseeber/PyFiji/issues/200). Fiji's legacy bridge registers a SciJava
 command or a script under a `command:` or `script:` prefix, so the value in
 `Menus.getCommands()` is a *name*, not a class name. The first run reported these as
 `NOT_LOADED`, which reads as a measurement failure when it is the answer.
+
+*This sentence read "105 rows" from #75 until
+[#241](https://github.com/aseeber/PyFiji/issues/241).* [#170](https://github.com/aseeber/PyFiji/issues/170)'s
+re-measurement took it to 108 and nothing was red, because a count with no symbol beside it
+has no oracle — which is why the figure is gone rather than corrected.
 
 ### The 138 rows with no command-table entry, and the ladder that answers them
 

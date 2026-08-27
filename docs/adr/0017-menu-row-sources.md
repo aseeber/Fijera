@@ -370,8 +370,13 @@ the `plugins/` half contributes no row here, and it is the only thing that verif
 readers agree about every label the install declares. A sweep restricted to where the rows
 turned out to be is the hand-picked list #76 was asked to avoid.
 
-**Tier 3's contribution is complete**: 1066 leaves and all 1274 rows of
-`command-inventory.tsv` on the team's install, against the vendored floor's 501.
+**Tier 3's contribution is complete**: every leaf and every row of
+`command-inventory.tsv` on the team's install, against the vendored floor's 501. **The two
+figures here read 1066 and 1274 until [#170](https://github.com/aseeber/PyFiji/issues/170)**,
+whose launch found four rows the walk predated; they are `LEAVES_WITH_TEAM_PREFS`' and
+`ROWS_WITH_INSTALL`' business rather than this ADR's, and
+[#241](https://github.com/aseeber/PyFiji/issues/241) deleted them here for that reason. The
+completeness is the claim and it is unchanged.
 
 ## Addendum, #109: a fourth mechanism, and it removes rather than adds
 
