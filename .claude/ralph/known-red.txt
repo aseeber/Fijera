@@ -1,0 +1,41 @@
+# Tests that are red on main, and the ticket that owns them.
+#
+# Seven tests fail on a clean main. They are #201's:
+# https://github.com/aseeber/PyFiji/issues/201
+#
+#   "Seven tests are red: two driven geometry references predate a jar, and re-driving
+#    needs the desktop lock"
+#
+# #170 re-measured command-inventory.tsv and found the install had grown four rows --
+# `Plugins > smFRET` and its three items, from the snapshot jar in plugins/. That ticket
+# carried the ripple through every reference it could regenerate WITHOUT the desktop lock.
+# Two references it could not, because they were taken by driving a real Fiji menu, and a
+# shown menu takes a mouse grab. So they are red until somebody re-drives them at the
+# console -- which is exactly the work this loop refuses to do unattended.
+#
+# WHY THIS FILE EXISTS RATHER THAN A `pytest` THE LOOP IGNORES
+# ===========================================================
+# The merge gate runs the full suite. With seven permanent reds and a plain non-zero-exit
+# check, the gate would refuse every merge forever and the loop would be dead on arrival.
+# The alternative -- dropping pytest from the gate -- throws away the ratchet that catches
+# the most.
+#
+# So the gate asks the sharper question: *has anything changed?* A failure not listed here
+# is a new break and blocks the merge. And a test listed here that PASSES is also a
+# finding: it means this baseline is stale and someone fixed #201 without clearing it.
+# That second direction is the one that rots silently, and it is the same discipline
+# `CLAUSE_DEBT` and `TRIAGE_ADMITS` already apply to their own recorded numbers -- a debt
+# nobody re-reads is a debt that becomes a lie.
+#
+# Read the live list off the suite, never off this file. To refresh after #201 lands:
+#   .venv\Scripts\python.exe -m pytest -q -rf
+#
+# One node id per line. Blank lines and `#` comments ignored.
+
+tests/test_menu_geometry.py::test_every_popup_windows_opened_is_the_size_the_rule_predicted
+tests/test_menu_geometry.py::test_the_inventory_is_now_windows_own_shape_and_the_splice_inserts_nothing
+tests/test_menu_geometry.py::test_pyfiji_reproduces_every_popup_fiji_granted_row_rect_for_row_rect
+tests/test_menu_geometry.py::test_the_four_popups_the_walk_missed_are_recorded_rather_than_absent
+tests/test_menu_geometry.py::test_the_driven_round_reached_all_115_popups_including_the_four_that_were_not
+tests/test_menu_geometry.py::test_pyfiji_reproduces_all_115_of_the_driven_reference_row_rect_for_row_rect
+tests/test_qt_origins.py::test_the_reading_expires_loudly_if_the_tree_or_the_monitor_has_moved

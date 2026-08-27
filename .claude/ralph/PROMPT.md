@@ -27,8 +27,8 @@ If the set is empty, output `<promise>COMPLETE</promise>` and stop. Do not inven
 Choosing between them, prefer in this order:
 
 1. Tickets that unblock other tickets (check `dependencies/blocked_by` on the others).
-2. Architectural or oracle-establishing work — anything that gives a later ticket a way
-   to tell right from wrong.
+2. Architectural or oracle-establishing work — anything that gives the tickets after it a
+   way to tell right from wrong.
 3. Tickets whose finding is a *class* rather than an incident.
 4. Everything else.
 
@@ -98,9 +98,18 @@ They ask different questions and none subsumes another. `check_sweep` asks wheth
 tell each clause from being deleted; `redaction_sweep` greps every tracked file for
 absolute user paths and account names.
 
-**If any is red, fix it or release the ticket.** Do not commit around a red ratchet and
-do not narrow a test to make it pass. If a ratchet was *already* red before you started,
-say so explicitly in the PR body so the failure is not attributed to your change.
+**Seven tests are red on a clean `main` and they are not yours.** They belong to
+[#201](https://github.com/aseeber/PyFiji/issues/201) — two geometry references taken by
+driving a real Fiji menu, stale since #170 found the install had grown four rows, and
+re-driving them needs the `desktop` lock this loop refuses. `.claude/ralph/known-red.txt`
+lists them. Expect `pytest` to exit 1 with exactly those seven. **Do not try to fix them**
+(you cannot — it needs the screen) and do not treat them as evidence you broke something.
+Any *other* failure is yours.
+
+**If a ratchet is red beyond that baseline, fix it or release the ticket.** Do not commit
+around a red ratchet and do not narrow a test to make it pass. If a ratchet was *already*
+red before you started, say so explicitly in the PR body so the failure is not attributed
+to your change.
 
 ## 6. Land it
 
@@ -124,19 +133,26 @@ Commit message: the repo's style is a full sentence stating the finding, not a s
 the diff. Look at `git log --oneline -10` and match it. End with the ticket number in
 parentheses. Include the `Co-Authored-By: Claude Opus 5 <noreply@anthropic.com>` trailer.
 
-Then open the PR and let it merge when green:
+Then open the PR — and **do not merge it**:
 
     gh pr create --fill
-    gh pr merge --auto --squash
 
-Auto-merge, so the branch lands only if CI agrees. If auto-merge is not enabled on the
-repo, merge directly **only after** you have seen all four loops above pass locally.
+**This repo has no CI.** There is no `.github/` directory, so `gh pr merge --auto` gates on
+nothing and lands the branch immediately; "auto-merge when green" would mean "merge on your
+own say-so". The loop therefore re-runs all four ratchets itself against your pushed branch
+and merges only if it sees them pass. Your job is to open the PR and stop.
+
+That is not distrust of your reading, it is the same rule as the desktop refusal: the
+mechanism does the enforcing. If you merge the PR yourself you have removed the only check
+that is not your own opinion of your own work.
 
 ## 7. Record what happened
 
 Three places, and they are not redundant:
 
-- **The issue**: `gh issue comment <n> --body-file <file>` then `gh issue close <n>`.
+- **The issue**: `gh issue comment <n> --body-file <file>`. **Do not close it** — the loop
+  closes it after the merge lands, so that a red ratchet cannot leave a closed issue whose
+  work never merged.
   Use `--body-file` with a UTF-8 file, **never** `--body` with an inline string — this
   box's default encoding is cp1252 and an inline body silently double-encodes every dash
   and quote. `docs/agents/issue-tracker.md` has the whole account of how that corrupted
@@ -158,7 +174,8 @@ Three places, and they are not redundant:
 
 End your output with exactly one sentinel:
 
-- `<promise>DONE</promise>` — ticket resolved, landed, closed.
+- `<promise>DONE #<n></promise>` — ticket resolved, committed, pushed, PR opened. Name the
+  ticket number in the sentinel; the loop needs it to close the issue after it merges.
 - `<promise>DESKTOP</promise>` — needed the screen or a Fiji launch; released and labelled.
 - `<promise>RELEASED</promise>` — could not finish; unassigned, with the reason stated.
 - `<promise>COMPLETE</promise>` — the eligible set was empty. Nothing left to take.
