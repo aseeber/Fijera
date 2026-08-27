@@ -24,11 +24,28 @@ Three things, and the first is the least obvious:
   it goes red too. The second half is the one that makes it a staleness check rather than a
   restatement, and the planted-defect tests below are all of that half.
 
+* **the inventory's `iface` and `super` are the install's own**, which is
+  [#200](https://github.com/aseeber/PyFiji/issues/200) and the second half of this file. Those
+  two columns are pure functions of class bytes, and until #200 nothing asserted a cell of
+  either. The tests below drive the real derivations — `install_jars` and `scan_install` over
+  jars this module builds, `inventory_provenance` over a hierarchy it authors — rather than
+  stubbing them, because `docs/agents/testing-instruments.md` records a `--check` driven with
+  its derivation monkeypatched as its own fourth failure shape.
+
 WHAT IT DOES NOT ASSERT, DELIBERATELY
 =====================================
-That the committed census is *this desktop's* jar. That is `--check --ijpath`, a provenance
-proof needing an install, and `tools/jar_plugins.py` draws the same line for the same reason.
-Every test here runs off the committed TSV, so the suite is offline.
+That the committed census is *this desktop's* jar, or that the inventory's columns are. Both
+are `--check --ijpath`, provenance proofs needing an install, and `tools/jar_plugins.py` draws
+the same line for the same reason. **Every test here is offline**: the ones that need an
+install build a synthetic one in `tmp_path` out of class files this module assembles byte by
+byte, so what runs is the shipped parse over real zip members and only the *install* is
+synthetic.
+
+`origin` is the third column `classify` computes off a class object and the one #200 excludes.
+The exclusion is measured here rather than asserted: `null_origin_rows` derives the rows whose
+`CodeSource` location is null, and `test_every_null_origin_class_is_in_the_committed_census`
+shows their bytes are in the jar all along — which is the proof that the column is a fact
+about the running JVM's classloaders and not about disk.
 """
 from __future__ import annotations
 
@@ -36,6 +53,7 @@ import io
 import pathlib
 import struct
 import sys
+import zipfile
 
 import pytest
 
@@ -44,10 +62,19 @@ import class_census as cc                                          # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+#: Captured at import, because several tests below monkeypatch `cc.INVENTORY` to a synthetic
+#: file and still need the committed header to build one the readers will accept.
+INVENTORY_PATH = ROOT / cc.INVENTORY
+
 
 @pytest.fixture(scope="module")
 def census():
     return cc.load(ROOT / cc.ASSET)
+
+
+@pytest.fixture(scope="module")
+def inventory():
+    return cc.inventory_rows(ROOT)
 
 
 # ------------------------------------------------------------------ the parse
@@ -356,3 +383,396 @@ def test_the_pattern_survives_a_copy_edit_of_the_sentence_around_it(census):
                     "11 Roi subclasses",
                     "ij1 has eleven subclasses and PyFiji has one value object"):
         assert re.search(pattern, wording, re.I), wording
+
+
+# ------------------------------------------------------------ #200: the install as an oracle
+#: ij1's two contracts and the four base types under them, as a hierarchy a synthetic jar can
+#: hold. Authored rather than read out of `ij-1.54p.jar`, because a test that needed the jar
+#: would need the install and this half of the file is the offline half. The shape is the one
+#: `tests` already measures out of the real bytes above: `PlugInFilter` implements nothing, so
+#: it is a second root, and the two frame classes are twins apart from their AWT base.
+CONTRACTS = {
+    "ij.plugin.PlugIn": ("java.lang.Object", ()),
+    "ij.plugin.filter.PlugInFilter": ("java.lang.Object", ()),
+    "ij.plugin.filter.ExtendedPlugInFilter":
+        ("java.lang.Object", ("ij.plugin.filter.PlugInFilter",)),
+    "ij.plugin.frame.PlugInFrame": ("java.awt.Frame", ("ij.plugin.PlugIn",)),
+    "ij.plugin.frame.PlugInDialog": ("java.awt.Dialog", ("ij.plugin.PlugIn",)),
+    "ij.plugin.tool.PlugInTool": ("java.lang.Object", ("ij.plugin.PlugIn",)),
+}
+
+
+def _jar(path, classes):
+    """A jar holding `classes` — `{name: (super, interfaces)}` — plus one non-class member.
+
+    The stray `plugins.config` is not decoration: the committed fixture install's three jars
+    hold exactly that and no class file at all, so a scan that assumed every member was a
+    class would crash on the bytes this repo already ships.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("plugins.config", "# not a class file\n")
+        for name, (sup, ifaces) in classes.items():
+            z.writestr(name.replace(".", "/") + ".class",
+                       _class_file(name, sup, list(ifaces)))
+
+
+def _install(tmp_path, jars=(), plugins=(), jre=()):
+    """A synthetic install: `(root, ...)` with jars in the three places one can sit."""
+    root = tmp_path / "Fiji.app"
+    for where, group in (("jars", jars), ("plugins", plugins),
+                         ("java/win64/jre/lib", jre)):
+        for n, classes in enumerate(group):
+            _jar(root / where / f"synthetic-{n}.jar", classes)
+    return root
+
+
+def _inventory(tmp_path, rows, name="inv.tsv"):
+    """A synthetic `command-inventory.tsv` carrying the committed file's own header."""
+    head = io.open(INVENTORY_PATH, encoding="utf-8", newline="").readline().rstrip("\n")
+    cols = head.split("\t")
+    path = tmp_path / name
+    io.open(path, "w", encoding="utf-8", newline="\n").writelines(
+        [head + "\n"] + ["\t".join(r.get(c, "") for c in cols) + "\n" for r in rows])
+    return path
+
+
+def _row(klass, iface, sup, path="File > Synthetic", origin="synthetic-0.jar"):
+    return {"path": path, "label": path.rsplit("> ", 1)[-1], "klass": klass,
+            "iface": iface, "super": sup, "origin": origin, "entry": klass}
+
+
+def test_install_jars_is_the_classpath_and_not_the_bundled_jre(tmp_path):
+    """`java/` is the bootstrap, not the classpath, and including it is worse than wasteful.
+
+    Measured on this desktop: adding it takes the parse from 548 jars to 576 and brings six
+    more class names two jars disagree about, none of which any `iface` cell needs.
+    """
+    root = _install(tmp_path, jars=[CONTRACTS], plugins=[{}], jre=[CONTRACTS])
+    found = cc.install_jars(root)
+    assert len(found) == 2
+    assert not [p for p in found if "win64" in p]
+    assert {pathlib.Path(p).parent.name for p in found} == {"jars", "plugins"}
+
+
+def test_install_jars_finds_a_jar_in_a_subdirectory_of_plugins(tmp_path):
+    root = _install(tmp_path)
+    _jar(root / "plugins" / "nested" / "deep" / "x.jar", CONTRACTS)
+    assert [pathlib.Path(p).name for p in cc.install_jars(root)] == ["x.jar"]
+
+
+def test_install_jars_is_sorted_so_first_wins_is_a_fact_about_the_install(tmp_path):
+    """The **nested** jar is what makes this test able to fail, and a mutation pass is how
+    that was found.
+
+    `os.walk` yields a directory's own files before it descends, and NTFS hands them back
+    alphabetically — so a flat set of names cannot tell `sorted(found)` from `found`, and
+    dropping the sort survived with all 58 green. Unsorted, `nested/middle.jar` arrives
+    *after* `zulu.jar`; sorted, it arrives before it. Which matters because `scan_install`'s
+    first-wins rule has to be a property of the install rather than of whichever filesystem
+    the agent is on — `docs/agents/testing-instruments.md` records that a sandbox reads these
+    differently.
+    """
+    root = _install(tmp_path)
+    for name in ("zulu.jar", "alpha.jar"):
+        _jar(root / "plugins" / name, {})
+    _jar(root / "plugins" / "nested" / "middle.jar", {})
+    assert [pathlib.Path(p).name for p in cc.install_jars(root)] == [
+        "alpha.jar", "middle.jar", "zulu.jar"]
+
+
+def test_a_jar_holding_no_class_files_is_read_rather_than_refused(tmp_path):
+    """The committed fixture install's own shape — `plugins.config` and a manifest."""
+    root = _install(tmp_path, plugins=[{}])
+    hierarchy, conflicts = cc.scan_install(root)
+    assert hierarchy == {} and conflicts == {}
+
+
+def test_scan_install_reads_every_jar_on_the_classpath(tmp_path):
+    root = _install(tmp_path, jars=[CONTRACTS],
+                    plugins=[{"vib.Fake_Plugin": ("java.lang.Object",
+                                                  ("ij.plugin.PlugIn",))}])
+    hierarchy, conflicts = cc.scan_install(root)
+    assert set(hierarchy) == set(CONTRACTS) | {"vib.Fake_Plugin"}
+    assert conflicts == {}
+    assert cc.assignable(hierarchy, "vib.Fake_Plugin", "ij.plugin.PlugIn")
+
+
+def test_a_class_two_jars_disagree_about_is_reported_rather_than_silently_resolved(tmp_path):
+    """Measured on this desktop: four such names on the classpath, and none backs a row.
+
+    `hierarchy` has to answer *something*, so `scan_install` takes the first jar in
+    `install_jars` order — a choice, not a reading, which is why `conflicts` sits beside it.
+    """
+    root = _install(tmp_path)
+    _jar(root / "jars" / "a-first.jar", {"org.apache.regexp.RE": ("java.lang.Object", ())})
+    _jar(root / "jars" / "b-second.jar",
+         {"org.apache.regexp.RE": ("java.lang.RuntimeException", ())})
+    hierarchy, conflicts = cc.scan_install(root)
+    assert set(conflicts) == {"org.apache.regexp.RE"}
+    assert len(conflicts["org.apache.regexp.RE"]) == 2
+    assert hierarchy["org.apache.regexp.RE"] == ("java.lang.Object", ())
+
+
+def test_two_jars_agreeing_about_a_class_is_not_a_conflict(tmp_path):
+    """1152 classpath classes sit in more than one jar and 4 disagree, so agreement is the
+    common case and reporting it would drown the four that matter."""
+    root = _install(tmp_path)
+    for name in ("a.jar", "b.jar"):
+        _jar(root / "jars" / name, {"shared.Twin": ("java.lang.Object", ())})
+    hierarchy, conflicts = cc.scan_install(root)
+    assert conflicts == {} and "shared.Twin" in hierarchy
+
+
+# ------------------------------------------------------------ the inventory's own readers
+def test_the_committed_inventory_partitions_into_the_four_shapes(inventory):
+    """Every row is resolved, a bridge name, a refused name, or has no entry at all."""
+    resolved = cc.resolved_rows(inventory)
+    blank = [r for r in inventory if not r["klass"]]
+    unresolved = [r for r in inventory
+                  if r["klass"] and r["iface"] in cc.UNRESOLVED_IFACE]
+    assert len(resolved) + len(blank) + len(unresolved) == len(inventory)
+    assert resolved and blank and unresolved
+
+
+def test_a_resolved_row_never_carries_a_sentinel_in_the_column_it_is_filtered_on(inventory):
+    assert not [r for r in cc.resolved_rows(inventory)
+                if r["iface"] in cc.UNRESOLVED_IFACE]
+
+
+def test_both_unresolved_sentinels_are_present_in_the_committed_file(inventory):
+    """The filter names two shapes and drops both, so both have to exist to be dropped."""
+    seen = {r["iface"] for r in inventory if r["klass"]} & set(cc.UNRESOLVED_IFACE)
+    assert seen == set(cc.UNRESOLVED_IFACE)
+
+
+def test_iface_of_is_the_authored_half_of_inventory_iface(census):
+    """#170's two-computation property survives the split #200 made to reuse one of them."""
+    for klass in census:
+        assert cc.iface_of(census, klass) == cc.inventory_iface(census, klass)[0], klass
+
+
+# ------------------------------------------------------------ why `origin` is excluded
+def test_every_null_origin_class_is_in_the_committed_census(inventory, census):
+    """The exclusion, measured. The bytes are in the jar and the column still says null.
+
+    That is the whole argument for leaving `origin` out: it is a fact about the running JVM's
+    classloaders — Fiji reloads a patched ij1 through `ij1-patcher` — and no reading of disk
+    can reproduce it. If this ever fails, `origin` has become derivable and the docstring's
+    reason has expired.
+    """
+    rows = cc.null_origin_rows(inventory)
+    assert rows, "no null-origin rows: the reason `origin` is excluded has gone"
+    for row in rows:
+        assert row["klass"] in census, row["klass"]
+
+
+def test_the_null_origin_population_is_thirty_one_rows_over_ten_classes(inventory):
+    """Counted rather than described, so a regenerated inventory re-opens the question."""
+    rows = cc.null_origin_rows(inventory)
+    assert len(rows) == 31
+    assert len({r["klass"] for r in rows}) == 10
+
+
+def test_null_is_the_only_origin_a_resolved_row_carries_that_is_not_a_jar(inventory):
+    """So the exclusion is one shape and not a family of them."""
+    odd = {r["origin"] for r in cc.resolved_rows(inventory)
+           if not r["origin"].endswith(".jar")}
+    assert odd == {"null"}
+
+
+def test_the_two_claimed_columns_are_never_empty_on_a_resolved_row(inventory):
+    """`iface` always answers — `OTHER` if nothing matches — and `super` is empty only for a
+    class extending nothing, which no menu row's class does."""
+    for row in cc.resolved_rows(inventory):
+        assert row["iface"] and row["super"], row["klass"]
+
+
+# ------------------------------------------------------------ why the whole classpath
+def test_most_classes_backing_a_menu_row_are_not_in_ij1s_own_jar(inventory, census):
+    """The reason this tier parses 548 jars instead of one, and the half a jar-only oracle
+    would have dropped without a word.
+
+    Not asserted as a number: the property is that the majority is outside ij1's jar, so the
+    cheap oracle answers for a minority. Both figures are read off the committed files.
+    """
+    classes = {r["klass"] for r in cc.resolved_rows(inventory)}
+    outside = {k for k in classes if k not in census}
+    assert len(outside) > len(classes - outside), (len(outside), len(classes))
+
+
+def test_derive_bases_cannot_be_asked_over_an_install(tmp_path):
+    """Why the provenance proof reads `INVENTORY_BASES` and not the derived vocabulary.
+
+    `derive_bases`' predicate — a type under one of ij1's contracts that something else is
+    assignable to — is exactly right over `ij-1.54p.jar` and answers a different question
+    over a classpath, because a third-party plugin base class satisfies it too. Measured on
+    this desktop it returns twenty-six names there against six here.
+    """
+    root = _install(tmp_path, jars=[CONTRACTS], plugins=[{
+        "fiji.tool.AbstractTool": ("java.lang.Object", ("ij.plugin.PlugIn",)),
+        "fiji.tool.Fake_Tool": ("fiji.tool.AbstractTool", ()),
+    }])
+    hierarchy, _ = cc.scan_install(root)
+    derived = cc.derive_bases(hierarchy)
+    assert "fiji.tool.AbstractTool" in derived
+    assert set(derived) - set(cc.INVENTORY_BASES) == {"fiji.tool.AbstractTool"}
+
+
+# ------------------------------------------------------------ the comparison itself
+def _hierarchy():
+    return dict(CONTRACTS, **{
+        "ij.plugin.Fake": ("java.lang.Object", ("ij.plugin.PlugIn",)),
+        "vib.Fake_Filter": ("java.lang.Object", ("ij.plugin.filter.PlugInFilter",)),
+    })
+
+
+def test_inventory_provenance_is_silent_when_every_cell_is_the_hierarchys_own():
+    rows = [_row("ij.plugin.Fake", "PlugIn", "java.lang.Object"),
+            _row("vib.Fake_Filter", "PlugInFilter", "java.lang.Object")]
+    assert cc.inventory_provenance(_hierarchy(), rows) == []
+
+
+def test_a_wrong_iface_cell_is_named_with_both_readings():
+    rows = [_row("vib.Fake_Filter", "PlugIn", "java.lang.Object")]
+    bad = cc.inventory_provenance(_hierarchy(), rows)
+    assert [(d[1], d[2], d[3]) for d in bad] == [
+        ("iface", "PlugIn", "PlugInFilter")]
+
+
+def test_a_wrong_super_cell_is_named_with_both_readings():
+    rows = [_row("ij.plugin.Fake", "PlugIn", "ij.plugin.Something")]
+    bad = cc.inventory_provenance(_hierarchy(), rows)
+    assert [(d[1], d[2], d[3]) for d in bad] == [
+        ("super", "ij.plugin.Something", "java.lang.Object")]
+
+
+def test_both_columns_of_one_row_can_disagree_and_both_are_reported():
+    rows = [_row("vib.Fake_Filter", "PlugIn", "ij.plugin.Something")]
+    assert {d[1] for d in cc.inventory_provenance(_hierarchy(), rows)} == {"iface", "super"}
+
+
+def test_a_row_naming_a_class_the_install_lacks_is_reported_rather_than_skipped():
+    """A jar-only oracle's failure mode, made loud. Skipping it is what #200 exists to stop."""
+    rows = [_row("nowhere.Missing_Plugin", "PlugIn", "java.lang.Object")]
+    bad = cc.inventory_provenance(_hierarchy(), rows)
+    assert len(bad) == 1 and bad[0][1] == "klass"
+    assert bad[0][2] == "nowhere.Missing_Plugin"
+
+
+def test_a_class_extending_nothing_compares_as_an_empty_super_cell():
+    """`classify` writes `""` where `getSuperclass()` is null, so the rebuilt side has to
+    normalise `None` the same way or an interface-backed row reads as a false disagreement.
+
+    Nothing reaches this today — measured, zero empty `super` cells over the committed
+    inventory's 821 resolved rows — and a mutation pass named it as the one normalisation
+    that could be dropped with the suite green. So it is a guard on a reachable branch
+    nothing currently reaches, which is the case a planted fault has to cover rather than a
+    count.
+    """
+    hierarchy = dict(_hierarchy(), **{"ij.plugin.Contract": (None, ())})
+    assert cc.iface_of(hierarchy, "ij.plugin.Contract") == "OTHER"
+    assert cc.inventory_provenance(
+        hierarchy, [_row("ij.plugin.Contract", "OTHER", "")]) == []
+    bad = cc.inventory_provenance(
+        hierarchy, [_row("ij.plugin.Contract", "OTHER", "java.lang.Object")])
+    assert [(d[1], d[2], d[3]) for d in bad] == [("super", "java.lang.Object", "")]
+
+
+def test_a_class_matching_nothing_reads_as_OTHER_the_way_classify_writes_it():
+    """`classify`'s fallback, so a plugin under neither contract compares rather than crashes."""
+    hierarchy = dict(_hierarchy(), **{"loose.Thing": ("java.lang.Object", ())})
+    assert cc.iface_of(hierarchy, "loose.Thing") == "OTHER"
+    assert cc.inventory_provenance(hierarchy, [_row("loose.Thing", "OTHER",
+                                                    "java.lang.Object")]) == []
+
+
+# ------------------------------------------------------------ the clauses, planted one at a time
+def _drive(census, tmp_path, monkeypatch, rows, extra_plugins=()):
+    """`check` with `--ijpath` at a synthetic install, and the said/complained pair.
+
+    The census half of the tier necessarily says `MISMATCH` here — a synthetic install is not
+    `ij-1.54p.jar` — so every assertion below is on the tag of the clause being planted, which
+    is `docs/agents/testing-instruments.md`'s rule: assert the tag, never the exit code.
+    """
+    root = _install(tmp_path, jars=[CONTRACTS],
+                    plugins=[dict(_hierarchy())] + list(extra_plugins))
+    _jar(root / "jars" / cc.JAR_NAME, CONTRACTS)
+    monkeypatch.setattr(cc, "INVENTORY", str(_inventory(tmp_path, rows)))
+    said, complained = [], []
+    cc.check(census, ROOT, str(root), out=said.append, err=complained.append)
+    return "\n".join(said), "\n".join(complained)
+
+
+def test_a_planted_iface_cell_takes_the_inventory_clause_red(census, tmp_path, monkeypatch):
+    said, complained = _drive(census, tmp_path, monkeypatch,
+                              [_row("vib.Fake_Filter", "PlugIn", "java.lang.Object")])
+    assert "INVENTORY:" in complained
+    assert "'PlugIn'" in complained and "'PlugInFilter'" in complained
+    assert "vib.Fake_Filter" in complained
+    assert "ABSENT:" not in complained and "AMBIGUOUS:" not in complained
+
+
+def test_a_planted_super_cell_takes_the_inventory_clause_red(census, tmp_path, monkeypatch):
+    said, complained = _drive(census, tmp_path, monkeypatch,
+                              [_row("ij.plugin.Fake", "PlugIn", "ij.plugin.Wrong")])
+    assert "INVENTORY:" in complained
+    assert "'ij.plugin.Wrong'" in complained and "'java.lang.Object'" in complained
+    assert "ABSENT:" not in complained
+
+
+def test_a_row_whose_class_no_jar_holds_takes_the_absent_clause_red(census, tmp_path,
+                                                                   monkeypatch):
+    said, complained = _drive(census, tmp_path, monkeypatch,
+                              [_row("nowhere.Missing_Plugin", "PlugIn", "java.lang.Object")])
+    assert "ABSENT:" in complained
+    assert "nowhere.Missing_Plugin" in complained
+    assert "INVENTORY:" not in complained
+
+
+def test_a_conflict_that_backs_a_row_takes_the_ambiguous_clause_red(census, tmp_path,
+                                                                   monkeypatch):
+    """The clause fires on the conflict *reaching a row*, which is the only case where
+    `scan_install`'s first-wins choice can reach a committed cell."""
+    said, complained = _drive(
+        census, tmp_path, monkeypatch,
+        [_row("vib.Fake_Filter", "PlugInFilter", "java.lang.Object")],
+        extra_plugins=[{"vib.Fake_Filter": ("java.lang.RuntimeException", ())}])
+    assert "AMBIGUOUS:" in complained
+    assert "vib.Fake_Filter" in complained
+
+
+def test_a_conflict_no_row_names_leaves_the_ambiguous_clause_silent(census, tmp_path,
+                                                                   monkeypatch):
+    """This desktop's four conflicts are all of this kind, so the quiet direction is the
+    measured one and a clause that fired on them would be off within a week."""
+    said, complained = _drive(
+        census, tmp_path, monkeypatch,
+        [_row("ij.plugin.Fake", "PlugIn", "java.lang.Object")],
+        extra_plugins=[{"org.apache.regexp.RE": ("java.lang.RuntimeException", ())},
+                       {"org.apache.regexp.RE": ("java.lang.Object", ())}])
+    assert "AMBIGUOUS:" not in complained
+
+
+def test_a_correct_synthetic_install_leaves_all_three_new_clauses_silent(census, tmp_path,
+                                                                        monkeypatch):
+    """The other direction, which is the half a ratchet is useless without."""
+    said, complained = _drive(census, tmp_path, monkeypatch, [
+        _row("ij.plugin.Fake", "PlugIn", "java.lang.Object"),
+        _row("vib.Fake_Filter", "PlugInFilter", "java.lang.Object"),
+        _row("ij.plugin.frame.PlugInDialog", "PlugInDialog", "java.awt.Dialog"),
+    ])
+    for tag in ("INVENTORY:", "ABSENT:", "AMBIGUOUS:"):
+        assert tag not in complained, tag
+    assert "iface and super are this install's own" in said
+
+
+def test_the_new_clauses_do_not_run_without_an_install(census):
+    """The offline tier is unchanged in cost, which is #200's second acceptance criterion:
+    no `--check` without `--ijpath` may grow a jar parse."""
+    said, complained = [], []
+    assert cc.check(census, ROOT, out=said.append, err=complained.append) == 0
+    joined = "\n".join(said)
+    assert "this install's own" not in joined
+    for tag in ("INVENTORY:", "ABSENT:", "AMBIGUOUS:"):
+        assert tag not in "\n".join(complained)
