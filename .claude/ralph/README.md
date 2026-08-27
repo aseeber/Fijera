@@ -91,6 +91,35 @@ Preflight refuses to start on a dirty tree or off `main`. That is not fussiness:
 stages files by name, and an unrelated half-finished edit would ride along inside a commit
 claiming to be about one ticket.
 
+## Model and effort
+
+Both are parameters on `ralph.ps1`, validated against the CLI's own accepted values, and
+both are passed straight through to `claude -p`:
+
+```powershell
+.\.claude\ralph\ralph.ps1 -Iterations 3 -Model opus -Effort high      # the defaults
+.\.claude\ralph\ralph.ps1 -Iterations 1 -Model sonnet -Effort medium  # a cheap mechanical pass
+.\.claude\ralph\ralph.ps1 -Iterations 1 -Effort max                   # one hard ticket
+```
+
+| | accepts | default | why |
+| --- | --- | --- | --- |
+| `-Model` | `opus`, `sonnet`, `fable`, `haiku` | `opus` | This backlog is prose-dense and its tickets turn on reading a document closely enough to notice a number has no oracle. Opus is the default because that is the work, not because bigger is better. |
+| `-Effort` | `low`, `medium`, `high`, `xhigh`, `max` | `high` | The knob that decides whether an iteration is worth its verification time. |
+
+**Effort matters more than model here, and for a specific reason.** This repo's ratchets are
+cheap to satisfy and expensive to satisfy *honestly*: a stub that turns a red signal green
+passes the same gate a real fix does. `check_clauses` exists precisely because a green
+`check()` can check nothing. Thinking time is what separates the two, so `high` is the floor
+worth running unattended — a `low`-effort iteration that produces a plausible-looking
+placeholder still costs the full ~20 minutes of ratchets to reject.
+
+The banner prints both at the top of every run, and each iteration's log records what it was
+run with, so a bad batch can be attributed rather than guessed at.
+
+Subagents the iteration spawns inherit the session's model and effort, so one `-Model sonnet`
+makes the whole iteration cheap, searches included.
+
 ## The merge gate, and why it is here rather than in CI
 
 **This repo has no CI.** There is no `.github/` directory at all, so `gh pr merge --auto`
