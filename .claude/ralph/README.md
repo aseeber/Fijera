@@ -53,15 +53,16 @@ carry a running total that every ticket adjusts.
 ## Before the first run: the permission decision
 
 `settings.ralph.json` carries an **allowlist**: the venv Python, `git`, `gh`, and the
-read-only search tools. Anything outside it still prompts, so an unexpected command stops
-the loop rather than running — and the hook's refusals apply on top of the allowlist, not
-instead of it. `Bash(git:*)` is broad on purpose and is narrowed from below: the hook
+read-only search tools. `-p` is headless, so anything outside it is **refused outright** —
+there is nobody to prompt. The hook's refusals apply on top of the allowlist, not instead
+of it. `Bash(git:*)` is broad on purpose and is narrowed from below: the hook
 refuses `git add -A`, `git push --force`, `git reset --hard origin` and `git clean -f`.
 
 That is a deliberately smaller grant than the classic Ralph setup, which is
 `-PermissionMode bypassPermissions` — everything except what the hook catches, unsandboxed
-against your real machine and your real GitHub account. The allowlist's failure mode is a
-stalled loop; that one's is an unreviewed command.
+against your real machine and your real GitHub account. The allowlist's failure mode is an
+iteration that works around a refusal or gives up — and still spends its full ratchet run
+before you find out; that one's is an unreviewed command.
 
 The hook is what stands between the loop and your desktop, so **re-run its self-test after
 editing either list**:
@@ -84,7 +85,7 @@ this — the first iterations are how you find out what Ralph does with *this* b
 .\.claude\ralph\ralph.ps1 -Iterations 1
 
 # 2. A run, once you trust the prompt.
-.\.claude\ralph\ralph.ps1 -Iterations 5
+.\.claude\ralph\ralph.ps1 -Iterations 14
 ```
 
 Preflight refuses to start on a dirty tree or off `main`. That is not fussiness: Ralph
@@ -97,15 +98,21 @@ Both are parameters on `ralph.ps1`, validated against the CLI's own accepted val
 both are passed straight through to `claude -p`:
 
 ```powershell
-.\.claude\ralph\ralph.ps1 -Iterations 3 -Model opus -Effort high      # the defaults
-.\.claude\ralph\ralph.ps1 -Iterations 1 -Model sonnet -Effort medium  # a cheap mechanical pass
+.\.claude\ralph\ralph.ps1 -Iterations 3                              # the defaults
+.\.claude\ralph\ralph.ps1 -Iterations 1 -Model claude-sonnet-5 -Effort medium  # cheap
 .\.claude\ralph\ralph.ps1 -Iterations 1 -Effort max                   # one hard ticket
 ```
 
 | | accepts | default | why |
 | --- | --- | --- | --- |
-| `-Model` | `opus`, `sonnet`, `fable`, `haiku` | `opus` | This backlog is prose-dense and its tickets turn on reading a document closely enough to notice a number has no oracle. Opus is the default because that is the work, not because bigger is better. |
+| `-Model` | `claude-opus-5`, `claude-sonnet-5`, `claude-fable-5`, or the floating aliases `opus`/`sonnet`/`fable`/`haiku` | `claude-opus-5` | This backlog is prose-dense and its tickets turn on reading a document closely enough to notice a number has no oracle. Opus is the default because that is the work, not because bigger is better. |
 | `-Effort` | `low`, `medium`, `high`, `xhigh`, `max` | `high` | The knob that decides whether an iteration is worth its verification time. |
+
+**The default is the pinned name, not the `opus` alias.** An alias means "latest opus" and
+will silently become a different model the day one ships -- exactly the unannounced drift the
+rest of this repo exists to catch. An unattended run that changes model without anybody
+deciding to is a run whose output nobody can attribute. Pass an alias if you want the
+floating behaviour on purpose.
 
 **Effort matters more than model here, and for a specific reason.** This repo's ratchets are
 cheap to satisfy and expensive to satisfy *honestly*: a stub that turns a red signal green
@@ -156,6 +163,47 @@ ones that catch the failures the cheap ratchets are blind to.
 This gate is not distrust of the agent's reading. It is the same rule as the desktop
 refusal — the mechanism does the enforcing, because a hazard you have written down is not
 a hazard you have prevented.
+
+## Running unattended
+
+Each iteration takes one ticket, opens a PR, and -- if the loop's own ratchet run is clean --
+merges it and closes the issue. To work the frontier down:
+
+```powershell
+.\.claude\ralph\ralph.ps1 -Iterations 14
+```
+
+**A failed iteration costs that ticket, not the run.** `main` is untouched and the PR is left
+open with a comment saying which ratchet was red, then the loop resets and takes the next
+ticket. Three failures in a row stop it (`-MaxConsecutiveFailures`), because that is a
+systemic problem and grinding through the backlog would only produce more of it. A merge
+resets the counter, so it counts a streak rather than a total.
+
+**Between iterations the tree is put back.** An iteration ending in `DESKTOP` or `RELEASED`
+has usually already branched and may have left edits behind; without a reset the next
+preflight refuses on "not on main" or "tree is dirty" and the run dies with most of the
+frontier still takeable. Leftover tracked edits are **stashed, not discarded** -- recoverable
+from `git stash list` -- and untracked files are deliberately left alone, because `hel1.tif`
+and the smFRET jar live untracked at the repo root on purpose.
+
+`BLOCKED` is the one sentinel that still stops immediately, and the only one that does *not*
+reset: it means "come and look", and resetting would destroy the evidence somebody is being
+asked to read.
+
+### The permission decision, again, because unattended is where it bites
+
+`-p` is headless, so `acceptEdits` does **not** stop and ask -- there is nobody to ask. A
+command outside the allowlist is simply refused and the agent has to work around it or give
+up, and you only find out after the iteration has spent its full ratchet run. For genuinely
+unattended running, either widen `settings.ralph.json`'s allowlist to cover what the logs show
+getting refused, or:
+
+```powershell
+.\.claude\ralph\ralph.ps1 -Iterations 14 -PermissionMode bypassPermissions
+```
+
+That is everything except what `deny_desktop.py` refuses -- the classic Ralph setup, and a
+real grant against a real machine and a real GitHub account. Make it deliberately.
 
 ## The sentinels
 
