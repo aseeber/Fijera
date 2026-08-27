@@ -21,7 +21,21 @@
 [CmdletBinding()]
 param(
     [int]$Iterations = 1,
+
+    # An alias for the latest of a family -- 'opus', 'sonnet', 'fable' -- or a full name like
+    # 'claude-opus-5'. This backlog is prose-dense and its tickets turn on reading a document
+    # closely enough to spot that a number has no oracle, so opus is the default rather than
+    # the cheap choice. Drop to sonnet for mechanical sweeps, not for a citation ticket.
+    [ValidateSet('opus', 'sonnet', 'fable', 'haiku')]
     [string]$Model = 'opus',
+
+    # How hard the agent thinks before acting. The ratchets here are cheap to satisfy and
+    # expensive to satisfy *honestly* -- a stub that turns a red signal green passes the same
+    # gate a real fix does -- so this is the knob that decides whether an iteration is worth
+    # its ~20 minutes of verification. 'high' is the floor worth running unattended.
+    [ValidateSet('low', 'medium', 'high', 'xhigh', 'max')]
+    [string]$Effort = 'high',
+
     [string]$PermissionMode = 'acceptEdits',
     [switch]$DryRun,
     [switch]$SkipSlowRatchets,
@@ -173,7 +187,7 @@ function Invoke-Ratchets {
     return , $failed
 }
 
-Write-Banner "Ralph -- $Iterations iteration(s), model=$Model, permissions=$PermissionMode"
+Write-Banner "Ralph -- $Iterations iteration(s), model=$Model, effort=$Effort, permissions=$PermissionMode"
 
 for ($i = 1; $i -le $Iterations; $i++) {
 
@@ -242,7 +256,8 @@ for ($i = 1; $i -le $Iterations; $i++) {
 
     $settings = Join-Path $ralph 'settings.ralph.json'
     $output = Get-Content $promptFile -Raw -Encoding utf8 |
-        claude -p --model $Model --permission-mode $PermissionMode --settings $settings 2>&1 |
+        claude -p --model $Model --effort $Effort `
+            --permission-mode $PermissionMode --settings $settings 2>&1 |
         Tee-Object -FilePath $log
 
     $text = ($output | Out-String)
