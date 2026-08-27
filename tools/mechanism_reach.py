@@ -40,7 +40,7 @@ many rows it can **rule out**, because a reading that rules nothing out has answ
 | `method` | per-method call graph from the class's entry methods |
 | `guarded` | the same, admitting only the edges this row's argument admits |
 | `partial` | `guarded` with this walk's own three completions removed — see below |
-| `sealed` | `guarded`, stopping at any ij1 method PyFiji has already transcribed |
+| `sealed` | `guarded`, stopping where PyFiji has built the method **and everything it needs** |
 
 **There are no numbers in that table on purpose** — they are the asset, `docs/wayfinder/
 mechanism-reach.tsv`, and the default report prints them. Three facts about it are the ruling:
@@ -96,23 +96,47 @@ first. Every instrument here reports a path, at depth 3, and no depth cap separa
 real gate: the site is guarded by *state*, not by the argument, and a call graph cannot see
 state. **So the verdict is not derivable.** `GROUND_TRUTH` pins both halves of that sentence.
 
-WHY `sealed` IS THE MOST TEMPTING READING AND STILL WRONG
-==========================================================
-A call into code PyFiji has already transcribed cannot gate a row — which is #150's *"a mention
-is not a gate"* as a derived rule rather than an authored one, and `claim_audit.transcribes`
-already answers it. It cuts the pairs with a path by about four fifths, and it **deletes the
-`Tiff...` witness**: `FileSaver.saveAsTiff` *is* transcribed, and PyFiji's transcription still
-needs `SaveDialog` one call further down. Sealing a boundary that is not sealed loses the one
-gap this map leads with.
+`sealed`, AND WHY IT STOPPED DISCRIMINATING WHEN IT STOPPED BEING WRONG — #193
+==============================================================================
+A call into code PyFiji has already transcribed cannot gate a row — #150's *"a mention is not a
+gate"* as a derived rule rather than an authored one. **The hard part is what "already
+transcribed" means**, and getting it wrong is what made this the one reading that appeared to
+tell the seven mechanisms apart.
 
-That is the trade, and with the `partial` column beside it the pattern is complete: **every
-narrowing that makes the reading useful also makes it wrong, and the one that keeps it right
-makes it a constant.** `sealed` is wrong about a named row; `partial` and `name` are wrong
-because they cannot see; `class`, `method` and `guarded` are right and say nothing.
+`claim_audit.transcribes` answers for one `def`, and until
+[#193](https://github.com/aseeber/PyFiji/issues/193) that was the boundary. It is too weak by
+exactly one call: `FileSaver.saveAsTiff` *is* transcribed, and `file_saver.save_as_tiff`'s
+no-path arm still raises `NotTranscribed` at `get_path`, naming `ij.io.SaveDialog`. So the walk
+sealed on a boundary that is not closed and **deleted the `Tiff...` witness** — the one gap this
+map leads with, lost by the opposite error to the name scan's.
 
-`--check` asserts the shape of the `sealed` failure rather than its size: the `Tiff...` witness
-must exist under `guarded` and must vanish under `sealed`. A count would drift as the port
-advances; the two named rows will not.
+`barrier` is the boundary now: transcribed **and** no refusal reachable from the Python side, over
+PyFiji's own call graph, with a method whose Python side cannot be resolved counted as a third
+answer rather than silently sealed. `tools/port_barrier.py` owns it. The witness comes back
+identical to its unsealed form, `FileSaver.java:87` and `SaveDialog.java:73` and all, and
+`SEALED_KEEPS` pins that.
+
+**And then the reading stops discriminating.** Sealed at `transcribed`, the seven mechanisms
+spread across hundreds of rows; sealed at `barrier`, they spread by about one — the same order as
+`method` and `guarded`. Read both off `--delta`. So the §`partial` rule below turns out to have
+**no exception**:
+
+> `sealed`'s apparent discrimination was a measure of its own incompleteness, exactly as
+> `partial`'s was. The difference is only that `partial`'s incompleteness was in the *graph* and
+> `sealed`'s was in the *boundary*, and a boundary is easier to be wrong about because being wrong
+> about it looks like a result.
+
+That completes the pattern rather than breaking it: **every narrowing that makes this reading look
+useful also makes it wrong, and every correct one makes it a constant.** `check`'s
+`discrimination:` clause asserts the flattening as an inequality, so a future boundary that
+sharpens the reading again has to argue for itself.
+
+**A second, independent reading agrees, and it caught a row #193 did not know about.**
+`executer.MECHANISM_GAPS` is PyFiji telling a user which mechanism a row waits on, written by hand
+by whoever built the arm; a row this walk rules out and the port says is waiting is a
+contradiction. Of the seventeen live refusals, the old boundary contradicted **two** —
+`Tiff...`, which #193 was written for, and `Magic Montage Tools`, which nothing had ever asked.
+The new boundary contradicts none, and `check`'s `second-reading:` clause holds it there.
 
 WHY THE PER-ROW COLUMN IS NOT COMMITTED
 ========================================
@@ -181,6 +205,7 @@ from __future__ import annotations
 import argparse
 import collections
 import csv
+import functools
 import hashlib
 import pathlib
 import re
@@ -194,7 +219,7 @@ import macro_fork as mf                                                         
 TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
 ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
-DIGEST = "443a7468dab04398452a66b2256be5e74e665c90ed8075483a15d9f28093172b"
+DIGEST = "45fa42848a927ce66750077883e15a2be0b9bbb0f91453392f7d47634ed3905a"
 
 #: Where a click enters the class, and it is `macro_fork.entry_methods`' **signature** test, not
 #: a name match — the distinction [#164](https://github.com/aseeber/PyFiji/issues/164) is about.
@@ -275,9 +300,18 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
     "Stack to Images": ("a modal message box", ("ij.plugin.StackEditor", "convertStackToImages")),
 }
 
-#: The row whose witness the `sealed` reading deletes, and the mechanism it deletes it for. Named
+#: The row whose witness the `sealed` reading **keeps**, and the mechanism it keeps it for. Named
 #: rather than counted: the count drifts with every module the port lands, and this pair does not.
-SEALED_LOSES = ("Tiff...", "ij.io.SaveDialog")
+#:
+#: **This retires `SEALED_LOSES`, which is what stood here until
+#: [#193](https://github.com/aseeber/PyFiji/issues/193)**, and the retirement is the ticket. That
+#: pin asserted the *shape of a failure* — the `Tiff...` witness must exist under `guarded` and
+#: must vanish under `sealed` — because sealing at `claim_audit.transcribes` sealed on
+#: `FileSaver.saveAsTiff`, whose Python side still refuses one call down. `barrier` seals over
+#: PyFiji's own call graph instead, so the witness survives, and what was pinned as a known defect
+#: is now pinned as the thing that must keep working. Same pair, opposite sense; a stale exemption
+#: outliving its reason is `check_clauses`' own `RED_ON_PURPOSE` caution one tool over.
+SEALED_KEEPS = ("Tiff...", "ij.io.SaveDialog")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob
@@ -576,13 +610,39 @@ class Tree:
         return seen
 
     def walk(self, klass: str, arg: str, *, guards: bool, sealed: bool = False,
-             partial: bool = False
+             partial: bool = False, boundary=None
              ) -> dict[tuple[str, str], tuple[int, tuple[str, str] | None, int]]:
         """`node -> (distance, previous node, the line the call is on)` from this row's arm.
 
         A node the walk may **reach but not transit** is recorded and not enqueued, which is how
         both `sealed` and `partial` are expressed: a boundary is a place the walk stops, not a
         place it goes blind.
+
+        `boundary` is the predicate `sealed` seals on, defaulting to `barrier` — #193's, over
+        PyFiji's own call graph. It is a parameter rather than a constant for one reason: `--delta`
+        passes `transcribed`, the boundary this reading used to have, and a comparison that had to
+        edit the walk to make it would not be a comparison.
+
+        **The default is resolved here and not in `_walk`, and that is a cache-key bug rather than
+        a style.** `_walk` is memoised, so a `boundary=None` key would name whatever `barrier` was
+        bound to on the *first* call and answer every later one from it. It cost a real failure:
+        #193's clause test monkeypatches `barrier` to plant its fault, and against the cached
+        `None` key it read the previous test's answer and reported the clause as not firing. A
+        memo keyed on a defaulted callable is keyed on nothing.
+        """
+        return self._walk(klass, arg, guards, sealed, partial, boundary or barrier)
+
+    @functools.lru_cache(maxsize=None)
+    def _walk(self, klass: str, arg: str, guards: bool, sealed: bool, partial: bool, boundary
+              ) -> dict[tuple[str, str], tuple[int, tuple[str, str] | None, int]]:
+        """`walk`'s memo. Positional on purpose — one spelling per key.
+
+        Cached because `witness` asks per mechanism and the walk does not depend on which one:
+        seven mechanisms over one arm was seven identical walks, and #193's two new `check`
+        clauses walk the whole population twice more, which made the redundancy the dominant cost
+        (a minute against a quarter of one). The returned dict is read and never mutated by any
+        caller here, and the key includes `self`, so a planted `Tree` cannot inherit the real
+        tree's answers.
         """
         seeds = ([(klass, n) for n in ENTRY_FALLBACK + ("showDialog",)
                   if n in self.own.get(klass, ())] if partial else self.entries(klass))
@@ -599,13 +659,13 @@ class Tree:
                 dist[target] = (dist[node][0] + 1, node, lineno)
                 if partial and target in self.completions:
                     continue
-                if sealed and transcribed(target):
+                if sealed and boundary(target):
                     continue
                 queue.append(target)
         return dist
 
     def witness(self, klass: str, arg: str, mechanism: str, *, guards: bool = True,
-                sealed: bool = False, partial: bool = False
+                sealed: bool = False, partial: bool = False, boundary=None
                 ) -> list[tuple[tuple[str, str], int]] | None:
         """The shortest call path from this row's arm to a site of `mechanism`, or `None`.
 
@@ -613,7 +673,8 @@ class Tree:
         the line it names — and whether reaching the site *stops the row* is the authored half
         this tool cannot supply.
         """
-        dist = self.walk(klass, arg, guards=guards, sealed=sealed, partial=partial)
+        dist = self.walk(klass, arg, guards=guards, sealed=sealed, partial=partial,
+                         boundary=boundary)
         hit = min(((dist[s][0], s) for s in sorted(SITES[mechanism]) if s in dist), default=None)
         if hit is None:
             return None
@@ -707,6 +768,12 @@ def transcribed(node: tuple[str, str]) -> bool:
     module named after it and excludes a `def` whose whole body is a refusal. Imported lazily
     because it parses every module under `src/pyfiji`, which the other four readings do not
     need and `--check` should not pay for when the tree is absent.
+
+    **This is the boundary `sealed` used until [#193](https://github.com/aseeber/PyFiji/issues/193)
+    and it is the wrong one**, kept because `--delta` prices the replacement against it. It answers
+    for one `def` and `sealed` needs *"built, and everything it needs"* — which is why it sealed on
+    `FileSaver.saveAsTiff` and deleted the witness this map leads with. `barrier` below is the
+    boundary now; this one has no caller but the delta.
     """
     if node not in _TRANSCRIBED:
         import claim_audit as ca
@@ -715,6 +782,28 @@ def transcribed(node: tuple[str, str]) -> bool:
         _TRANSCRIBED[node] = ca.transcribes(klass.rsplit(".", 1)[1],
                                             None if method == "<init>" else method)
     return _TRANSCRIBED[node]
+
+
+_BARRIER: dict[tuple[str, str], bool] = {}
+
+
+def barrier(node: tuple[str, str]) -> bool:
+    """Has PyFiji built this ij1 method **and everything it needs**? — #193's boundary.
+
+    `tools/port_barrier.py` owns it and its docstring is the ruling. The short of it: a
+    transcribed method is a barrier only if no `NotTranscribed` is reachable from the
+    corresponding Python function, over PyFiji's own call graph, and a method whose Python side
+    cannot be resolved is a **counted** third answer rather than a silent barrier.
+
+    A boundary is a place the walk stops. `transcribed` above stops at places that are not
+    closed; this stops only where the port really does answer, so the `Tiff...` witness survives.
+    """
+    if node not in _BARRIER:
+        import port_barrier as pb
+
+        klass, method = node
+        _BARRIER[node] = pb.barrier(klass.rsplit(".", 1)[1], method) == "built"
+    return _BARRIER[node]
 
 
 # --------------------------------------------------------------------------- the population
@@ -737,9 +826,11 @@ def calibrate(tree: Tree, population: list[dict[str, str]] | None = None
     """One line per `(mechanism, reading)`: how many rows reach it, and how many are ruled out.
 
     The `sealed` reading is computed and **not** pinned by `--check`: it asks what PyFiji has
-    transcribed, so its number moves every time the port lands a module, and a ratchet that
-    fires for someone else's reason teaches a session to re-pin without reading. What is
-    pinned about `sealed` is `SEALED_LOSES` — the shape of its failure, which does not drift.
+    built, so its number moves every time the port lands a module, and a ratchet that fires for
+    someone else's reason teaches a session to re-pin without reading. What is pinned about
+    `sealed` are the three things that do not drift — `SEALED_KEEPS`, the second reading against
+    the port's own refusal rulings, and the inequality saying this reading is flatter than the
+    boundary #193 replaced.
     """
     population = rows() if population is None else population
     known = {r["klass"] for r in population if r["klass"] in tree.paths}
@@ -819,6 +910,69 @@ def report(calibration: list[dict[str, str]]) -> str:
     return "\n".join(out)
 
 
+def delta(tree: Tree, population: list[dict[str, str]] | None = None
+          ) -> list[dict[str, object]]:
+    """What #193's boundary changed, per mechanism and per row.
+
+    Both walks over the same population: `transcribed`, the boundary `sealed` had, against
+    `barrier`, the boundary it has. A row **gains** when the old boundary sealed on a method whose
+    Python side still refuses -- which is the defect -- and **loses** when the new one seals on a
+    method the old one did not credit, which cannot happen and is asserted rather than assumed.
+    """
+    population = rows() if population is None else population
+    out: list[dict[str, object]] = []
+    for mechanism in sorted(SITES):
+        gained, lost = [], []
+        for row in population:
+            klass, arg = row["klass"], row["arg"]
+            if klass not in tree.paths:
+                continue
+            was = tree.witness(klass, arg, mechanism, sealed=True, boundary=transcribed)
+            now = tree.witness(klass, arg, mechanism, sealed=True, boundary=barrier)
+            if was is None and now is not None:
+                gained.append(row["label"])
+            elif was is not None and now is None:
+                lost.append(row["label"])
+        out.append({"mechanism": mechanism, "gained": gained, "lost": lost})
+    return out
+
+
+def report_delta(tree: Tree, population: list[dict[str, str]] | None = None) -> str:
+    """#157's criterion, for #157's reason: the delta named before the calibration moves."""
+    population = rows() if population is None else population
+    moved = delta(tree, population)
+    out = ["== what #193's boundary changed in the `sealed` reading ==", "",
+           "  `transcribed` sealed at any ij1 method PyFiji has a `def` for. `barrier` seals only",
+           "  where nothing behind that `def` refuses. So rows are **gained**: a boundary that was",
+           "  not closed stops closing the walk early.", ""]
+    width = max(len(str(m["mechanism"])) for m in moved)
+    for row in moved:
+        gained, lost = row["gained"], row["lost"]                # type: ignore[index]
+        out.append(f"  {str(row['mechanism']):<{width}}  +{len(gained):<4} "
+                   f"{'-' + str(len(lost)) if lost else '  '}")
+    out.append("")
+    for row in moved:
+        gained = row["gained"]                                    # type: ignore[index]
+        if not gained:
+            continue
+        out.append(f"  {row['mechanism']} gains {len(gained)}:")
+        shown = sorted(gained)
+        out += [f"    {name!r}" for name in shown[:12]]
+        if len(shown) > 12:
+            out.append(f"    ... and {len(shown) - 12} more")
+    losses = [(row["mechanism"], row["lost"]) for row in moved if row["lost"]]
+    if losses:
+        out += ["", "  AND SOMETHING WAS LOST, which the derivation says cannot happen -- a barrier",
+                "  that is stricter than `transcribed` can only ever seal in fewer places:"]
+        for mechanism, lost in losses:
+            out.append(f"    {mechanism}: {sorted(lost)}")       # type: ignore[arg-type]
+    else:
+        out += ["", "  Nothing lost, in either direction of the reading: the new boundary is a "
+                "subset of the old one,",
+                "  so no row can stop reaching a mechanism it reached before."]
+    return "\n".join(out)
+
+
 def report_witness(tree: Tree, label: str) -> str:
     """One row's candidate citation per mechanism, with the hop count in front of each.
 
@@ -856,16 +1010,30 @@ def report_witness(tree: Tree, label: str) -> str:
     if lost:
         out.append(f"\n  the `sealed` reading loses {len(lost)} of these witnesses "
                    f"({', '.join(sorted(lost))}),")
-        out.append("  because a hop is already transcribed -- and transcribed code can still "
-                   "need the mechanism.")
-        out.append("  That is why sealing is not the answer; the module docstring measures it.")
+        out.append("  because every hop on the way is a **barrier**: transcribed, and nothing "
+                   "behind it refuses.")
+        out.append("  `python tools/port_barrier.py --method <Class>.<method>` says which, and "
+                   "why.")
+    else:
+        out.append("\n  the `sealed` reading keeps every one of these, so nothing on any of these "
+                   "arms is a")
+        out.append("  barrier -- each has a refusal, or a dispatch `port_barrier` cannot follow, "
+                   "behind it.")
     return "\n".join(out)
 
 
 # --------------------------------------------------------------------------- the check
 
-def check(quiet: bool = False) -> int:
-    """The calibration, the vocabulary and the two ground truths -- and its refusal to rule."""
+def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
+    """Every complaint, and whether the calibration was re-derived.
+
+    Split out of `check` by [#193](https://github.com/aseeber/PyFiji/issues/193), which added
+    three clauses and needed them readable by a test rather than inferable from an exit code.
+    Only the split is new: the clauses below are #166's, unchanged, and
+    [#214](https://github.com/aseeber/PyFiji/issues/214) is the ticket for tagging them -- most
+    still open with prose rather than a tag, so `check_clauses` reports them untagged and it is
+    right to.
+    """
     findings: list[str] = []
     import command_survey as cs
 
@@ -901,11 +1069,9 @@ def check(quiet: bool = False) -> int:
             if len(load()) != len(SITES) * len(READINGS):
                 findings.append(f"the calibration has {len(load())} lines, expected "
                                 f"{len(SITES) * len(READINGS)}")
-        if not quiet:
-            _say(findings, rederived=False)
-        return 1 if findings else 0
+        return findings, False
 
-    tree = Tree()
+    tree = Tree() if tree is None else tree
 
     # ---- every site is a place the tree really has
     for mechanism, sites in sorted(SITES.items()):
@@ -973,17 +1139,97 @@ def check(quiet: bool = False) -> int:
                             f"reachability reading is not supposed to be able to. Read why "
                             f"before repinning: it is either a real advance or a lost edge")
 
-    # ---- the sealed reading's failure keeps its shape
-    label, mechanism = SEALED_LOSES
+    # ---- the sealed reading keeps the witness this map leads with (#193, retiring SEALED_LOSES)
+    label, mechanism = SEALED_KEEPS
     row = by_label.get(label)
     if row is None:
-        findings.append(f"SEALED_LOSES names {label!r}, which the effect reference no longer holds")
+        findings.append(f"sealed-keeps: SEALED_KEEPS names {label!r}, which the effect reference "
+                     f"no longer holds")
     else:
         open_path = tree.witness(row["klass"], row["arg"], mechanism)
         shut = tree.witness(row["klass"], row["arg"], mechanism, sealed=True)
-        if open_path is None or shut is not None:
-            findings.append(f"the `sealed` reading no longer loses {label!r}'s {mechanism!r} "
-                            f"witness, which is the measured reason it is not the answer")
+        if open_path is None:
+            findings.append(f"sealed-keeps: {label!r} no longer reaches {mechanism!r} even "
+                         f"unsealed, so the witness this pin is about has gone for another "
+                         f"reason -- read `--witness {label!r}` before touching the boundary")
+        elif shut is None:
+            findings.append(f"sealed-keeps: the `sealed` reading has gone back to losing {label!r}'"
+                         f"s {mechanism!r} witness. #193's boundary seals over PyFiji's own "
+                         f"call graph so that it does not; either `port_barrier` now calls "
+                         f"`FileSaver.saveAsTiff` a barrier, or the port has built "
+                         f"`ij.io.SaveDialog` and this pin retires with SEALED_KEEPS")
+        elif _spell(shut) != _spell(open_path):
+            findings.append(f"sealed-keeps: {label!r}'s sealed witness is {_spell(shut)} and its "
+                         f"unsealed one is {_spell(open_path)}. #193 measured them identical -- "
+                         f"a boundary that reroutes the citation is not the same claim")
+
+    # ---- #193's second, independent reading: PyFiji's own refusals against this walk
+    #
+    # The two share no input but the port's tree. `sealed` says *"this row's arm cannot reach that
+    # mechanism, because the port answers everything on the way"*; `MECHANISM_GAPS` is PyFiji
+    # telling a user *"this row waits on that mechanism"*, written by hand by whoever built the
+    # arm. A row the walk rules out and the port says is waiting is a contradiction, and it is the
+    # finding whichever of the two is wrong.
+    #
+    # Under the boundary #193 replaced, **two** of the seventeen contradicted: `Tiff...` and
+    # `Magic Montage Tools`. The ticket knew about the first. Nothing had ever asked the second.
+    try:
+        live = cs.live_refusals()
+    except Exception as problem:                                 # pragma: no cover - boot guard
+        # unfireable: the boot guard, and named rather than left for a future reader to rediscover.
+        # `live_refusals` boots `pyfiji.ij1.executer`, and every test that reaches this line has
+        # already imported `command_survey` at module scope and booted it. It is a guard rather than
+        # a bare call because a traceback here would land where a finding belongs -- `check_sweep`
+        # reads a traceback as nobody's declaration -- and `check_clauses` calls it a guaranteed
+        # survivor, correctly. `port_barrier`'s import guard is the same shape for the same reason.
+        findings.append(f"second-reading: `command_survey.live_refusals` will not boot, so the "
+                     f"port's own refusal rulings cannot be read against this walk: {problem}")
+        live = {}
+    contradicted, unnamed = [], []
+    for gap_label, sentence in sorted(live.items()):
+        named = cs.mechanism_named(sentence)
+        if named is None:
+            unnamed.append(gap_label)
+            continue
+        row = by_label.get(gap_label)
+        if row is None or row["klass"] not in tree.paths or named not in SITES:
+            continue
+        if tree.witness(row["klass"], row["arg"], named, sealed=True) is None:
+            contradicted.append((gap_label, named))
+    if contradicted:
+        findings.append(f"second-reading: {len(contradicted)} row(s) the port says are waiting on a "
+                     f"mechanism, which the `sealed` walk rules out: "
+                     f"{[f'{l} -> {m}' for l, m in contradicted]}. One of the two is wrong and "
+                     f"the disagreement is the finding -- #193 left this at zero of "
+                     f"{len(live)}")
+    if unnamed:
+        findings.append(f"second-reading: {len(unnamed)} live refusal(s) name a mechanism "
+                     f"`MECHANISM_NAMES` does not declare, so this reading cannot see them: "
+                     f"{unnamed}")
+
+    # ---- and the ruling #193 turned into a rule with no exception
+    #
+    # #166's §4: *a static walk's apparent discrimination is a measure of its own incompleteness*.
+    # `sealed` was the one reading that escaped it, and #193 measured the escape as the defect: a
+    # boundary that sealed where the port still refuses. Sealed correctly, `sealed` spreads across
+    # the seven mechanisms by about as much as `guarded` does, and sealed at `transcribed` it
+    # spreads by hundreds. Asserted as an **inequality** rather than a count, like
+    # `partial > guarded` next door, so it survives the port landing a module.
+    reach = {}
+    for boundary in (transcribed, barrier):
+        per = []
+        for mechanism in sorted(SITES):
+            per.append(sum(1 for r in population if r["klass"] in tree.paths
+                           and tree.witness(r["klass"], r["arg"], mechanism, sealed=True,
+                                            boundary=boundary) is not None))
+        reach[boundary] = max(per) - min(per)
+    if reach[barrier] >= reach[transcribed]:
+        findings.append(f"discrimination: sealing at the barrier spreads the seven mechanisms by "
+                     f"{reach[barrier]} rows and sealing at `transcribed` by "
+                     f"{reach[transcribed]}. #193's whole result is that the discrimination was "
+                     f"the incompleteness: fixing the boundary should *flatten* the reading, "
+                     f"not sharpen it. Read which boundary moved")
+
 
     # ---- the three completions, so `partial` has a documented cause
     ctors = sum(1 for spans in tree.spans.values() if any(s[0] == "<init>" for s in spans))
@@ -1042,9 +1288,15 @@ def check(quiet: bool = False) -> int:
     else:
         findings.append(f"no asset at {ASSET.relative_to(ROOT).as_posix()}; run --write")
 
+    return findings, True
+
+
+def check(quiet: bool = False) -> int:
+    """The calibration, the vocabulary and the two ground truths -- and its refusal to rule."""
+    found, rederived = findings()
     if not quiet:
-        _say(findings, rederived=True)
-    return 1 if findings else 0
+        _say(found, rederived=rederived)
+    return 1 if found else 0
 
 
 def _say(findings: list[str], *, rederived: bool) -> None:
@@ -1053,8 +1305,11 @@ def _say(findings: list[str], *, rederived: bool) -> None:
     print(f"\n{len(findings)} finding(s)")
     print("checked the vocabulary, the sites, the blob, the four citations that derive and the "
           "one that does not,")
-    print("and the calibration's digest." + ("" if rederived else " Re-derivation SKIPPED: no "
-                                             "ij1 source tree."))
+    print("the calibration's digest, and #193's three: the witness `sealed` must keep, the port's "
+          "own refusal")
+    print("rulings read against this walk, and the inequality saying a correct boundary flattens "
+          "this reading."
+          + ("" if rederived else " Re-derivation SKIPPED: no ij1 source tree."))
     print("NOT checked, and not checkable by any query: whether a row is *gated*. #150 read "
           "ContrastAdjuster's")
     print("three rows as reaching nothing and every reading here reports a path -- the site is "
@@ -1069,13 +1324,15 @@ def main(argv: list[str] | None = None) -> int:
                         help="candidate citations for one row of the effect reference")
     parser.add_argument("--check", action="store_true",
                         help="vocabulary, sites, the blob, the ground truths, the digest")
+    parser.add_argument("--delta", action="store_true",
+                        help="what #193's boundary changed in `sealed`, per mechanism and row")
     parser.add_argument("--write", action="store_true", help="re-derive the calibration")
     args = parser.parse_args(argv)
 
     if args.check:
         return check()
     if not TREE.exists():
-        if args.witness or args.write:
+        if args.witness or args.write or args.delta:
             print(f"no ij1 source tree at {TREE.relative_to(ROOT).as_posix()}; unpack "
                   f"build/ij1src/ij154p.tar.gz -- the same tree tools/macro_fork.py --write and "
                   f"tools/dicom_dictionary.py --write want, and it is untracked on purpose")
@@ -1089,6 +1346,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"wrote {ASSET.relative_to(ROOT).as_posix()}: "
               f"{len(SITES)} mechanisms x {len(READINGS)} readings")
         print(f"digest {digest(text)}")
+        return 0
+    if args.delta:
+        print(report_delta(tree))
         return 0
     if args.witness:
         print(report_witness(tree, args.witness))

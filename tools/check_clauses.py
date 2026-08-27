@@ -120,10 +120,18 @@ CLAUSE_DEBT = {
     "join_keys": 0,
     "line_citations": 0,
     "macro_fork": 12,
-    "mechanism_reach": 30,
+    # 30 until [#193](https://github.com/aseeber/PyFiji/issues/193), which added eight clauses,
+    # gave seven of them a test that plants a fault only that one catches, marked the eighth
+    # unfireable with its reason, and split `check` into a `findings` seam so a test could read
+    # which clause fired at all. The fall is the pin's own rule working: a count that grows is
+    # the finding and one that falls is a pin to lower.
+    "mechanism_reach": 27,
     "menu_census": 45,
     "options_census": 58,
     "outside_jvm": 0,
+    # 0 from the first run of a new tool, after the same treatment #193 gave `mechanism_reach`:
+    # eleven clauses, ten with a fault-planting test, one import guard marked unfireable.
+    "port_barrier": 0,
     "qt_origins": 2,
     "recorded_defaults": 9,
     "run_order_tiers": 0,
