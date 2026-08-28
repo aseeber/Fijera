@@ -68,6 +68,23 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 Set-Location $root
 
+# Give the loop the shell environment this repo's tools were written against.
+#
+# `tools/menu_census.py` and `tools/sampled_cells.py` shell out to `grep`, which lives in
+# Git's `usr\bin` and is NOT on PATH in PowerShell or cmd. Run from Git Bash they pass; run
+# the way this loop runs them they throw `FileNotFoundError: [WinError 2]`, and the damage is
+# not the two tools -- it is 25 test failures in files the iteration never touched, which the
+# merge gate then reports as the agent's work. The first real run lost a good ticket that way.
+#
+# The baseline in known-red.txt has the same requirement and it is the sharper lesson: a
+# recorded set of expected failures is only true of the environment it was measured in. That
+# one was taken from Git Bash while the loop runs from PowerShell, so it described a machine
+# nobody was using.
+$gitUsrBin = 'C:\Program Files\Git\usr\bin'
+if ((Test-Path $gitUsrBin) -and (($env:PATH -split ';') -notcontains $gitUsrBin)) {
+    $env:PATH = "$gitUsrBin;$env:PATH"
+}
+
 $ralph = Join-Path $root '.claude\ralph'
 $stateDir = Join-Path $ralph 'state'
 $logDir = Join-Path $ralph 'logs'
@@ -115,6 +132,18 @@ function Test-Preflight {
         Write-Host "PREFLIGHT FAILED: on branch '$branch', not 'main'." -ForegroundColor Red
         Write-Host "Ralph branches from main each iteration. Switch first." -ForegroundColor Red
         return $false
+    }
+
+    # The tools this repo ships assume a Unix `grep` on PATH. Without it two of them throw and
+    # the merge gate reports 25 failures against an iteration that never touched their files.
+    # Checked here so the run refuses in one line rather than after a ten-minute suite.
+    foreach ($needed in @('grep')) {
+        if (-not (Get-Command $needed -ErrorAction SilentlyContinue)) {
+            Write-Host "PREFLIGHT FAILED: '$needed' is not on PATH." -ForegroundColor Red
+            Write-Host "menu_census and sampled_cells shell out to it and will throw." -ForegroundColor Red
+            Write-Host "Install Git for Windows, or add its usr\bin to PATH." -ForegroundColor Red
+            return $false
+        }
     }
 
     git fetch --quiet origin

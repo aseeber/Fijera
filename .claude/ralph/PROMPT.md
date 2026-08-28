@@ -80,6 +80,32 @@ whatever derives that count, or say plainly that it is a hand count and will go 
 **Use the venv.** `.venv/Scripts/python.exe`, not bare `python` — bare Python here has no
 PySide6 and the failure is deep and confusing rather than an ImportError at the top.
 
+**If you build a tool that sweeps the tree for a prose pattern, it will read its own test
+file.** This has now caught two tools in a row and it is the single most likely way your
+iteration fails:
+
+- `prose_pins` ([#241](https://github.com/aseeber/PyFiji/issues/241)) was green until the
+  commit that landed it, because `tests/test_prose_pins.py` was untracked and therefore
+  outside its `git ls-files` corpus. Committing put it in and eleven fixtures were read as
+  live claims at once.
+- `range_citations` ([#235](https://github.com/aseeber/PyFiji/issues/235)) repeated it
+  exactly: 14 findings, **all but one** of them inside `tests/test_range_citations.py`, and
+  a test asserting *"the real tree fires nothing"* that the real tree contradicted.
+
+Your fixtures have to spell the pattern to test it, and a tool whose corpus is `git ls-files`
+cannot tell your fixture from a document. So **defer the spelling to run time**. The repo has
+three worked examples of the same move: `tests/test_prose_pins.py`'s `tick()` helper,
+`tools/redaction_sweep.py` spelling its search terms in halves (*"so this file is not its own
+first hit"*), and `tools/claim_audit.py` writing its own idiom as `"later tick" + "et"`.
+
+Excluding your test file from the corpus is the **wrong** fix, and `redaction_sweep` says why:
+exempting the sweep from the sweep is the one exemption that hides a defect in the file nobody
+else checks. Convert **every** fixture, not only the ones that happen to fire today — the
+property you want is that the file *cannot* be its own hit.
+
+And check it the only way that works: **commit the test file, then run `--check`.** Green
+before the commit means nothing, because your file was not in the corpus yet.
+
 **Do not add a `--check` tool without reading `docs/agents/testing-instruments.md`.**
 A new `tools/*.py` containing the literal `"--check"` joins `check_sweep`'s population
 automatically, and the running total in `CLAUDE.md` and in that document has to be
