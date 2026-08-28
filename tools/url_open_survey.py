@@ -220,6 +220,13 @@ def pane_check() -> int:
         failed += 1
         print(f"FAIL  {STATIC_DEFAULT} is {url_opener.DEFAULT_URL}, "
               f"table says {r['url']}")
+    # **This NOTE is not a declined comparison, and there is no `DECLINES` here on purpose**
+    # ([#228](https://github.com/aseeber/PyFiji/issues/228)). That ticket read it as one of
+    # three checks that exit 0 while skipping a comparison; measured, the other two name a flag
+    # that would restore theirs and this one names an absence nothing restores -- no copy of
+    # these bytes exists to diff against, so there is no argument to pass. What corroborates
+    # them is the paragraph above, and it is stronger. A `DECLINES` entry here would put a
+    # standing caveat into a census whose only value is that it is short and actionable.
     for what in ("WHAT AGREED WITH THIS TABLE", "independent copy"):
         print(f"NOTE  {what}: {env(what)}")
     return 1 if failed else 0

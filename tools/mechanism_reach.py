@@ -221,6 +221,17 @@ EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
 ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 DIGEST = "45fa42848a927ce66750077883e15a2be0b9bbb0f91453392f7d47634ed3905a"
 
+#: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
+#: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
+#: silent wherever somebody unpacked the tarball**, and that is the measured reason #228 reads
+#: the marker off a run instead of gating a declared tag on having fired: `build/ij1src` is
+#: gitignored, so a two-way ratchet over this entry would make the sweep's verdict a property
+#: of an untracked directory -- which is #180's worktree finding from the other side.
+DECLINES = (
+    "rederive: the calibration re-derived from ij1 rather than checked against its pinned "
+    "digest -- unpack build/ij1src/ij154p.tar.gz",
+)
+
 #: Where a click enters the class, and it is `macro_fork.entry_methods`' **signature** test, not
 #: a name match — the distinction [#164](https://github.com/aseeber/PyFiji/issues/164) is about.
 #: A plain `PlugIn` with a private `showDialog` helper would otherwise get an arm the framework
@@ -1308,8 +1319,16 @@ def _say(findings: list[str], *, rederived: bool) -> None:
     print("the calibration's digest, and #193's three: the witness `sealed` must keep, the port's "
           "own refusal")
     print("rulings read against this walk, and the inequality saying a correct boundary flattens "
-          "this reading."
-          + ("" if rederived else " Re-derivation SKIPPED: no ij1 source tree."))
+          "this reading.")
+    if not rederived:
+        # **Its own line, at the start of a line, tagged** (#228). This sentence used to be
+        # appended to the tail of the paragraph above, where neither a reader nor a sweep
+        # would find it -- and it fires only where `build/ij1src` is absent, so on a box that
+        # unpacked the tarball it is invisible in both places at once. That pair is the whole
+        # argument for reading the omission off the **run** rather than off a table.
+        print("DECLINED rederive: no ij1 source tree at "
+              f"{TREE.relative_to(ROOT).as_posix()}, so the calibration was checked against "
+              "its pinned digest and not re-derived; unpack build/ij1src/ij154p.tar.gz")
     print("NOT checked, and not checkable by any query: whether a row is *gated*. #150 read "
           "ContrastAdjuster's")
     print("three rows as reaching nothing and every reading here reports a path -- the site is "

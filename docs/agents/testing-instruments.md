@@ -52,6 +52,56 @@ sits with the tool rather than in a list inside the sweeper, which is what
 [#161](https://github.com/aseeber/PyFiji/issues/161) found excluding the two files it was written
 to describe.
 
+## A check that exits 0 while declining to compare
+
+`BARE_CHECK` says what a **non-zero exit** means. A different thing can go wrong in a green one:
+the check started, ran, and **skipped a comparison** while reporting success.
+[#228](https://github.com/aseeber/PyFiji/issues/228) settled it, and settled it *against* the
+obvious answer — these must **not** exit non-zero. An exit code carries one bit and the reader
+needs two things: which comparison, and what would restore it. Turning them red would also cost
+each one a `reading:` declaration, converting a live gate into a standing red, and #229 is the
+worked example of what a standing red hides.
+
+So the **run** says it, in one line the sweep reads off the child's own output, and the tool
+declares the same tags beside itself:
+
+```python
+DECLINED samples: not run — pass --fiji-dir to compare (an omission, not a pass)
+
+#: `tools/check_sweep.py` reads this (#228).
+DECLINES = ("samples: the install's own samples/ against this table -- pass --fiji-dir",)
+```
+
+**The definition is `samples_survey`'s own sentence**: a comparison this run could have made and
+did not, because something it needs was not supplied — and it can name what would restore it.
+*Pass `--fiji-dir` to compare* is an omission a reader can undo, and that is the line, because it
+is the one a machine can act on. #196 quoted that sentence as the vocabulary the others wanted;
+the reusable part turns out to be the **restorer**, not the parenthesis.
+
+Three clauses gate it, and the middle one is why this is not a table:
+
+| clause | fires when |
+| --- | --- |
+| `undeclined:` | a run printed a tag its tool does not declare — #168's shape for this class |
+| `unprintable:` | a tag is declared and `DECLINED <tag>` is nowhere in the tool's source |
+| `decline-shape:` | an entry with no tag or no restorer, which is not a declaration |
+
+`unprintable:` is the second direction asked the only way that is answerable. *Did this run
+print it* depends on the machine — `mechanism_reach`'s decline fires only where the gitignored
+`build/ij1src` is absent — so gating on it would make the sweep's verdict a property of an
+untracked directory, which is #180's worktree finding from the other side. *Can this tool print
+it at all* has no such dependence. What "did it fire here" gets instead is a census in the
+report, derived from the runs, which lists the declared-and-silent tags rather than dropping
+them.
+
+**#228 named three tools and measured six, and one of the three was not in the class.** The
+three came off one sweep's `tail` column; running every `--check` and reading the whole of each
+output found `bridge_rows`, `command_survey` and `menutree` too, and ruled `url_open_survey`
+out — its `NOTE independent copy: none` names an absence no argument restores, so it is a
+standing caveat and belongs with the tools that print *"NOT checked, and not checkable by any
+query"*. **Do not give a `DECLINES` to a tool that declines nothing**: the census is worth
+having only while it is short and every line of it is actionable.
+
 **Do not exclude the Fiji-side instruments from a check sweep.** #196 was raised saying a sweep
 should skip them by asking `fiji_locks.py --census`. The lock is a property of a **file** and
 `--check` is an **arm**: seven lock-holding `tools/*.py` take `--check`, five are an offline
@@ -194,5 +244,10 @@ not there. A `git clone` carries this file; it carries none of them.
 - Adding a tool, or changing what a `--check` needs to run? `python tools/check_sweep.py --check`,
   and if your tool cannot answer a bare one, `BARE_CHECK` beside it saying which of the three
   kinds it is. An undeclared refusal and a crash are the same exit code to a sweep.
+- Writing a `--check` that **skips a comparison and still exits 0**? Print `DECLINED <tag>` at
+  the head of the line where it happens and put the same tag in a `DECLINES` beside the tool,
+  naming what would restore the comparison. A green exit and a green exit that compared nothing
+  are the same statement otherwise (#228). Both halves, or the sweep fires: a tag no source
+  writes is `unprintable:`, and a tag no declaration names is `undeclined:`.
 - Either way: `python tools/check_clauses.py --check` and `python tools/check_sweep.py --check`
   before the commit.
