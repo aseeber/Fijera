@@ -112,12 +112,25 @@ onward.
 
     Fiji's live bar        47 rows in `Plugins`. The thing being measured.
     command-inventory.tsv  47 -- the same rows, re-measured in #105.
-    PyFiji's own tree      46 -- has `TurboReg `, lacks `Install PlugIn...` (#74).
+    PyFiji's own tree      48 -- has `TurboReg `, has `Install PlugIn...`, and has
+                           `smFRET` from a jar installed after the round was driven.
 
-`--check` therefore pairs the reference with PyFiji by **label path**, not index path:
-**50 of the 115 popups** sit at a different index in the two trees, so an index-keyed
-comparison would hold fifty popups against their neighbour and report confident nonsense
-about widths that are in fact right.
+**That third line said 46 and *"lacks `Install PlugIn...`"* until #229 ran the command and
+read it.** #76 built the row; nothing here re-read the table, which is what a hand count in a
+header does. Re-measured 2026-08-28 against `C:/Utility/Fiji.app`, and it moved in both
+directions at once: PyFiji gained the row it lacked and gained one Fiji's own bar has too and
+the reference does not, because the install has grown since. `--check --ijpath` prints all
+three figures every run, so this paragraph is a reading of that output and not a second
+opinion about it.
+
+`--check` pairs the reference with PyFiji by **label path**, not index path — and the number
+that used to justify it has gone to **zero**: with an install, 0 of the 115 popups sit at a
+different index in the two trees, where the header said fifty. The pairing stays, and #229's
+own state is why it has to. The `smFRET` row is the last row of `Plugins`, so it renumbers
+nothing today; a jar landing one row higher renumbers everything below it, and label-path
+pairing is what keeps `report_check` from holding fifty popups against their neighbour on the
+day that happens. A justification that has to survive its own measurement going to zero is one
+worth stating as the rule rather than as the count.
 
 **It was three trees, and that is the more instructive state.** `command-inventory.tsv` was
 measured before `TurboReg_-2.0.1.jar` was installed, so it held 46 rows for a *second*
@@ -151,28 +164,44 @@ from menupopup import (DROPDOWN_DONE, DROPDOWN_MARKER, MENUITEMINFOW,  # noqa: E
 from pyfiji import fiji_menubar                                     # noqa: E402
 from pyfiji.ij1 import menus                                        # noqa: E402
 
-#: `tools/check_sweep.py` reads this (#196). **`--check` is two instruments in one
-#: command and only one of them is a gate.** The origin sweeps need no Qt, no install
-#: and no launch, and report 0 disagreements over 852 origins; `--origins` runs that
-#: half alone and exits 0. The other half is `report_check`, PyFiji's built popups
-#: against Fiji's measured ones — 111 popups against PyFiji's 49, 36 width and 27
-#: row disagreements — and every one of those is map #140's backlog rather than a
-#: defect here. So this command is red until the backlog empties, and saying so is
-#: the point: **it stays red rather than being narrowed to exit 0**, because a
-#: silenced comparison is how a measurement expires unnoticed, which is that map's
-#: own hundred-and-sixteenth caution and the reason its seven `#201` tests fail
-#: rather than skip. Whether the verdict should narrow to the popups PyFiji claims
-#: to have finished is [#229](https://github.com/aseeber/PyFiji/issues/229).
-BARE_CHECK = "reading: report_check tracks map #140's backlog; --origins is the gate half"
-
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
-#: decline, as `<tag>: <what is not compared, and what would restore it>`. It is a separate
-#: axis from `BARE_CHECK` above and a tool can need both: that one says what the **exit code**
-#: means, this one says which comparisons did not happen. Conflating them would have forced a
-#: choice here, since this check is a `reading:` *and* declines.
+#: decline, as `<tag>: <what is not compared, and what would restore it>`.
+#:
+#: **`gated:` is [#229](https://github.com/aseeber/PyFiji/issues/229)'s answer, and what it
+#: replaced was a `BARE_CHECK = "reading: report_check tracks map #140's backlog"` — a standing
+#: red, declared on a premise that is false.** #229 asked whether the verdict should narrow to
+#: the popups PyFiji claims to have finished. It should not, because the disagreement is not
+#: about how much PyFiji has built. It is about whether there is an install to build it from.
+#:
+#: Measured 2026-08-28 by running both arms rather than reading either:
+#:
+#:     --check                                 --check --ijpath C:/Utility/Fiji.app
+#:     49 popups, 62 with no popup at all      116 popups, 0 with no popup at all
+#:     48 compared, 36 width, 27 row           110 and 115 compared, 0 width, 0 row-rect
+#:
+#: Every one of the 63 bare disagreements resolves when the install is there, and the reason is
+#: structural rather than lucky: PyFiji's menu tree is *built from* the install — `menus.py`
+#: reads `IJ_Props.txt`, `IJ_Prefs.txt` and the jars' own `plugins.config` — so a bare run
+#: compares Fiji's measured tree against a 49-popup tree PyFiji shows nobody who has Fiji. Not
+#: one of the 27 short popups is short in the other direction and not one is *wider* than the
+#: reference, which is what a missing install looks like and is not what a layout defect looks
+#: like. The left column is printed by every run below; the right one is an install-side reading
+#: of this desktop on that date, re-derivable only with the command above it and expected to
+#: move as the install does.
+#:
+#: So this is a **shut gate**, which is `command_survey.GATED_WITHOUT_AN_INSTALL`'s ruling over
+#: the same rows — *"only asserted with `--ijpath`"* — reached again one instrument over. The red
+#: is not silenced: every line it printed still prints, and the census below it is unchanged.
+#: What changes is that the exit code stops carrying a verdict this run cannot form and starts
+#: carrying one it can, so a real layout defect turns it red instead of joining a red that was
+#: already there. Map #140's hundred-and-sixteenth caution says a silenced reference is how a
+#: measurement expires unnoticed; this is the same caution's other edge, because a reference
+#: that is red whatever it reads has expired too and says so to nobody.
 DECLINES = (
     "reconcile: the committed inventory against the install's own tree, so a plugin added "
     "since the measurement re-keys every index path after it (#105) -- pass --ijpath",
+    "gated: PyFiji's built popups against the reference, which needs the install PyFiji "
+    "builds its own menu tree out of (#229) -- pass --ijpath",
 )
 
 INVENTORY = "docs/wayfinder/command-inventory.tsv"
@@ -1213,6 +1242,16 @@ def write_bar(measured, path=BAR, out=sys.stdout, park=None, append=False):
           file=out)
 
 
+#: The `join` `read_reference` writes for a popup the **tree** has and the reference file
+#: carries no row for at all, as against `NOT REACHED: popup closed before it could be read`,
+#: which the file records about itself. Spelled once because `report_check` has to tell the two
+#: apart ([#229](https://github.com/aseeber/PyFiji/issues/229)): the second is a reading that was
+#: attempted and failed, and the parent's row count still counts that row; the first is a
+#: reference that has gone stale against an install which has grown a submenu since, and the
+#: parent's row count in the file cannot include it.
+ABSENT_FROM_THE_REFERENCE = "NOT REACHED: absent from the reference"
+
+
 def read_reference(geometry=GEOMETRY, rows_path=ROWS, tree=None):
     """`(popups, rows, unreached)` — a dict per popup keyed by index path, and its rows.
 
@@ -1234,7 +1273,7 @@ def read_reference(geometry=GEOMETRY, rows_path=ROWS, tree=None):
     for index_path in (tree or ()):
         if index_path not in popups and index_path not in unreached:
             unreached[index_path] = {"index_path": index_path, "path": "?",
-                                     "join": "NOT REACHED: absent from the reference"}
+                                     "join": ABSENT_FROM_THE_REFERENCE}
     rows = {}
     for r in csv.DictReader(io.open(rows_path, encoding="utf-8"), delimiter="\t"):
         rows.setdefault(r["index_path"], []).append(r)
@@ -1260,7 +1299,7 @@ def read_parked_reference(geometry=PARKED_GEOMETRY, rows_path=PARKED_ROWS, tree=
         for index_path in (tree or ()):
             if index_path not in popups and index_path not in unreached:
                 unreached[index_path] = {"index_path": index_path, "path": "?",
-                                         "join": "NOT REACHED: absent from the reference"}
+                                         "join": ABSENT_FROM_THE_REFERENCE}
     return by_park
 
 
@@ -1810,18 +1849,24 @@ def pyfiji_popups():
 def match_popups(ref_paths, mine_paths):
     """`({ref index path: mine index path}, unmatched)` — paired by **label path**.
 
-    The two trees cannot be compared on index paths, and saying why is most of the value.
-    PyFiji is short four rows the bar has ([#74](https://github.com/aseeber/PyFiji/issues/74):
-    `Tracks for TrackMate (807K)`, `N5`, `Install PlugIn...`, `*recent commands`), and an
-    index path is positional — so `Install PlugIn...` alone renumbers all of `Plugins` from
-    index 6 down, and a comparison keyed on the index would hold **~30 submenus against
-    their neighbour**, reporting garbage widths for popups that are in fact correct while
-    burying the four rows that are really missing.
+    The two trees cannot be assumed to share index paths, and saying why is most of the value.
+    An index path is positional, so one row's difference renames every popup below it: PyFiji
+    was once short four rows the bar has ([#74](https://github.com/aseeber/PyFiji/issues/74):
+    `Tracks for TrackMate (807K)`, `N5`, `Install PlugIn...`, `*recent commands`), and
+    `Install PlugIn...` alone renumbered all of `Plugins` from index 6 down — a comparison
+    keyed on the index held **~30 submenus against their neighbour**, reporting garbage widths
+    for popups that were in fact correct while burying the four rows really missing.
 
-    So the pairing is on the label path, which is stable under a missing sibling, and the
-    four absences fall out as exactly four unmatched popups. Where a label path is not
-    unique — `Plugins` has two submenus called `Utilities` — the candidates are paired in
-    index order, which is the only tie-break either tree offers.
+    **All four are built now** (#76; `command_survey.MISSING_ROW_RATCHET` is 0), and measured
+    2026-08-28 against `C:/Utility/Fiji.app` this returns 111 and 115 matches with **nothing
+    unmatched and nothing moved**. The pairing is not thereby unnecessary, and #229 is why: the
+    install has since grown `Plugins ▸ smFRET`, so the trees are one row out again, in the other
+    direction and from the other side. It lands last and renumbers nothing; the next jar need
+    not. Pairing on the label path is stable under a sibling either tree lacks, which is the
+    only property that keeps this working across a state nobody controls.
+
+    Where a label path is not unique — `Plugins` has two submenus called `Utilities` — the
+    candidates are paired in index order, which is the only tie-break either tree offers.
     """
     def by_label(paths):
         out = {}
@@ -1841,8 +1886,37 @@ def match_popups(ref_paths, mine_paths):
     return matched, unmatched
 
 
+def child_popups(index_path, paths):
+    """This popup's **direct** submenus, in row order, as index paths into `paths`.
+
+    Direct rather than descendant, because the caller is counting *rows of one popup* and a
+    grandchild is a row of somebody else. `Plugins ▸ Multiview Reconstruction ▸ Batch
+    Processing`'s three unmeasured children are the live case: they are absent from the
+    reference and they say nothing whatever about how many rows `Plugins` has.
+    """
+    depth = index_path.count(".") + 1
+    return sorted((p for p in paths
+                   if p.startswith(index_path + ".") and p.count(".") == depth),
+                  key=lambda p: int(p.rsplit(".", 1)[1]))
+
+
+def reference_carries(ref_paths, unreached, paths):
+    """Every label path the reference file has a row for, reached or not.
+
+    The `unreached` half is the part that matters and it is not all of `unreached`: a row saying
+    `NOT REACHED: popup closed before it could be read` **is in the file**, so its parent's row
+    count includes it, while one `read_reference` synthesised from the tree is not and cannot be.
+    `ABSENT_FROM_THE_REFERENCE` is the seam.
+    """
+    out = set(ref_paths.values())
+    for index_path, row in unreached.items():
+        if row["join"] != ABSENT_FROM_THE_REFERENCE:
+            out.add(row["path"] if row["path"] != "?" else paths.get(index_path, index_path))
+    return out
+
+
 def report_check(paths, tree=None, out=sys.stdout, geometry=GEOMETRY, rows_path=ROWS,
-                 predicted=None, pyfiji=None):
+                 predicted=None, pyfiji=None, installed=False):
     """The reference against PyFiji's Qt layout, popup by popup and row by row.
 
     Three claims, and they are deliberately separate. The **advances** are GDI's for all
@@ -1851,11 +1925,37 @@ def report_check(paths, tree=None, out=sys.stdout, geometry=GEOMETRY, rows_path=
     **rows** are every rect, which is what catches a right total made of wrong rows — a
     26 px item, a 9 px separator, and every item spanning the full client.
 
-    Paired by label path (`match_popups`), so #74's four missing rows arrive as **four**
-    row-count disagreements rather than as a fifty-popup cascade of wrong widths. Keeping
+    Paired by label path (`match_popups`), so a row PyFiji does not have arrives as **one**
+    row-count disagreement rather than as a fifty-popup cascade of wrong widths. Keeping
     the row-count report separate from the rect report is the same split: a popup that
-    disagrees because it is missing a row is #74's, and one whose rows are the same and
-    laid out differently is this ticket's.
+    disagrees because it is missing a row is a build ticket's, and one whose rows are the same
+    and laid out differently is this instrument's.
+
+    **THE COMPARISON IS INSTALL-GATED, WHICH IS #229'S ANSWER.** `installed` is false on a bare
+    run and then every line below still prints and the verdict is `None`: not a pass, not a
+    failure, a comparison this run could not form. The whole census is kept because the reader
+    who wants it is exactly the reader looking at a run that declined — what is withdrawn is
+    the *claim*, since PyFiji builds its menu tree out of the install and without one the
+    subject under test is a 49-popup tree it shows nobody. `DECLINES` carries the measurement.
+
+    **A reference the install has outgrown is not a PyFiji defect, and it reads as one.** This
+    is `expired`'s lesson at the row count: a check borrows its direction from whichever side is
+    the reference and gets it backwards precisely when the reference is what moved. `Plugins`
+    reports *"47 rows against 48"* on this desktop because a jar was installed after the round
+    was driven, and `read_reference` already knows — it lists `Plugins ▸ smFRET` as absent from
+    the reference one line above. So an excess that is exactly the popup's own submenus the
+    reference has no row for is reported as `STALE REFERENCE` and those rows alone are dropped;
+    the rest of the popup is asserted rect for rect, and the width is asserted too unless PyFiji
+    came out **wider**, which is the one direction a dropped row can account for.
+
+    **That is an excuse, so it owes `expired`'s three tests, and it is granted the same way.**
+    It cannot be spent while the counts agree; it is granted not to a named popup but to a
+    difference `read_reference` derives from the tree, so no allowance outlives the state that
+    justified it; and the claim is not lost, because the reference this excuses is #201's and
+    its seven tests go on failing rather than skipping until somebody re-drives the round at the
+    console. A green here says *the 47 rows the reference measured are laid out right*, and the
+    48th row's own popup is asserted whole two lines up in the same report — what nobody can
+    assert is where `Plugins` put a row measured on a tree that did not have it.
 
     Run against **both** references by `main`, and neither one subsumes the other: the
     clicked file is 111 popups of the gesture PyFiji ships and the driven file is all 115 of
@@ -1894,27 +1994,53 @@ def report_check(paths, tree=None, out=sys.stdout, geometry=GEOMETRY, rows_path=
     for key in missing:
         print(f"  PyFiji has no popup at {ref_paths.get(key, key)}   (#74)", file=out)
 
+    carried = reference_carries(ref_paths, unreached, paths)
     width_bad, row_bad, checked = [], [], 0
     inset = fiji_menubar.POPUP_CLIENT_INSET
     for index_path, ref in popups.items():
-        menu = mine.get(matched.get(index_path))
+        mine_path = matched.get(index_path)
+        menu = mine.get(mine_path)
         if menu is None or index_path in stale:
             continue
         checked += 1
         name = ref_paths.get(index_path, index_path)
         want = int(ref["client_w"])
-        ours = [menu.actionGeometry(a) for a in menu.actions()]
-        ours = [r for r in ours if not r.isEmpty()]
+        rects = [(i, menu.actionGeometry(a)) for i, a in enumerate(menu.actions())]
+        rects = [(i, r) for i, r in rects if not r.isEmpty()]
+        ours = [r for _i, r in rects]
+        # The rows of this popup the reference has no row for, because the install grew a
+        # submenu after the round was driven. Derived from the label path rather than the
+        # index, for `match_popups`' reason: an index path is positional and this is the one
+        # state in which the two trees are known to be one row out.
+        outgrown = {}
+        for child in child_popups(mine_path, mine_paths):
+            if mine_paths[child] not in carried:
+                outgrown[int(child.rsplit(".", 1)[1])] = mine_paths[child]
+        kept = [r for i, r in rects if i not in outgrown]
         got = {r.width() for r in ours}
-        if got != {want}:
+        # A row the reference cannot carry can only make PyFiji's popup *wider*, so that is the
+        # one direction the stale reference excuses; narrower or differently-sized is asserted.
+        widened = bool(outgrown) and menu.width() > want + 2 * inset
+        if got != {want} and not widened:
             width_bad.append((name, want, sorted(got)))
-        if menu.width() != want + 2 * inset:
+        if menu.width() != want + 2 * inset and not widened:
             width_bad.append((name + " (window)", want + 2 * inset, menu.width()))
         theirs = rows.get(index_path, [])
-        if len(theirs) != len(ours):
+        if outgrown and len(theirs) == len(kept):
+            print(f"  STALE REFERENCE, so {len(outgrown)} row(s) not compared: {name} has "
+                  f"{len(ours)} rows against the reference's {len(theirs)}, and the reference "
+                  f"carries no row for {', '.join(sorted(outgrown.values()))} — the install has "
+                  f"grown a submenu since the round was driven (#170, and the reference is "
+                  f"#201's). The other {len(kept)} rows are compared. Re-take with "
+                  f"`--drive --ijpath <install>`", file=out)
+        elif len(theirs) != len(ours):
             row_bad.append((name, f"{len(theirs)} rows against {len(ours)}"))
             continue
-        for r, q in zip(theirs, ours):
+        else:
+            # The excuse did not apply, so nothing is dropped: a popup whose row count already
+            # agrees is compared whole, outgrown submenus included, rather than compared short.
+            kept = ours
+        for r, q in zip(theirs, kept):
             if (int(r["w"]), int(r["h"])) != (q.width(), q.height()):
                 row_bad.append((name, f"row {r['idx']} {r['w']}x{r['h']} against "
                                       f"{q.width()}x{q.height()}"))
@@ -1925,6 +2051,14 @@ def report_check(paths, tree=None, out=sys.stdout, geometry=GEOMETRY, rows_path=
         print(f"    width {name}: Fiji {want}, PyFiji {got}", file=out)
     for name, why in row_bad[:20]:
         print(f"    rows  {name}: {why}", file=out)
+    if not installed:
+        print("DECLINED gated: PyFiji's popups against this reference — the census above is "
+              "printed, and it is not a verdict.\n"
+              "  PyFiji builds its menu tree out of the install (`IJ_Props.txt` and the jars' "
+              "own `plugins.config`), so without one the tree compared here is not the one "
+              "PyFiji shows anybody who has Fiji (#229) — pass --ijpath <install> to compare.",
+              file=out)
+        return None
     return not (missing or width_bad or row_bad)
 
 
@@ -2029,12 +2163,19 @@ def main(argv=None):
         # second reference was compared against a 127-popup tree and reported 36 row-count
         # disagreements about a tree that is correct. An instrument failing as a table of
         # findings is this ticket's own hazard, one file over.
+        #
+        # And the comparison is gated on there being an install, which is #229's answer: a
+        # `None` back is a declined comparison and leaves `ok` alone, where `False` is a
+        # verdict. `bool()` would collapse the two into the standing red this ticket removed.
         predicted = predict(tree, 1440) if tree else {}
         pyfiji = pyfiji_popups()
         for files in ((GEOMETRY, ROWS), (DRIVEN_GEOMETRY, DRIVEN_ROWS)):
             if os.path.exists(files[0]):
-                ok = bool(report_check(paths, tree, geometry=files[0], rows_path=files[1],
-                                       predicted=predicted, pyfiji=pyfiji)) and ok
+                verdict = report_check(paths, tree, geometry=files[0], rows_path=files[1],
+                                       predicted=predicted, pyfiji=pyfiji,
+                                       installed=ijpath is not None)
+                if verdict is not None:
+                    ok = bool(verdict) and ok
     if not any(a.startswith("--") and a != "--ijpath" for a in argv):
         print(__doc__.strip().splitlines()[0])
         print("  --predict | --drive | --parks | --measure | --check | --origins")

@@ -41,8 +41,18 @@ BARE_CHECK = "needs: --ijpath <install>"
 | kind | claims | the sweep expects |
 | --- | --- | --- |
 | `needs: <what to pass>` | a bare `--check` has nothing to compare against | a non-zero exit with no traceback |
-| `reading: <why>` | a non-zero exit here is a reading, not a gate | red |
 | `slow: <cost and why>` | green, and expensive enough to be opt-in | not run without `--slow`, and said so |
+
+**A third kind, `reading: <why>`, was retired by
+[#229](https://github.com/aseeber/PyFiji/issues/229).** It claimed that a tool's non-zero exit
+was a reading rather than a gate, and the sweep expected red. `menutree` was the only tool that
+ever declared it — saying its Qt comparison tracked map #140's backlog — and #229 ran both arms
+and measured that premise false: the comparison is install-gated, `--check --ijpath` is green
+over all 115 popups, and the standing red tracked the absent install. With the declaration gone
+nothing wrote the word, `check_sweep`'s own `dead-kind` clause fired, and the kind left
+`VOCABULARY` in the same commit. **Prefer a `DECLINES` entry to a standing red.** A red that is
+red whatever the run reads carries no bit, and this one hid a green for as long as the only
+thing invoking the command was a test with the derivation stubbed out.
 
 **Disagreement is a finding in both directions.** A tool that declared `needs:` and then answered
 green has a stale declaration; a tool that declares nothing and is red is #168 arriving on its
@@ -58,9 +68,10 @@ to describe.
 the check started, ran, and **skipped a comparison** while reporting success.
 [#228](https://github.com/aseeber/PyFiji/issues/228) settled it, and settled it *against* the
 obvious answer — these must **not** exit non-zero. An exit code carries one bit and the reader
-needs two things: which comparison, and what would restore it. Turning them red would also cost
-each one a `reading:` declaration, converting a live gate into a standing red, and #229 is the
-worked example of what a standing red hides.
+needs two things: which comparison, and what would restore it. Turning them red would also have
+cost each one a `reading:` declaration, converting a live gate into a standing red — and #229,
+named here as the worked example of what a standing red hides, resolved as one: the red hid a
+green, and both the declaration and the kind are gone.
 
 So the **run** says it, in one line the sweep reads off the child's own output, and the tool
 declares the same tags beside itself:
@@ -105,7 +116,8 @@ having only while it is short and every line of it is actionable.
 **Do not exclude the Fiji-side instruments from a check sweep.** #196 was raised saying a sweep
 should skip them by asking `fiji_locks.py --census`. The lock is a property of a **file** and
 `--check` is an **arm**: seven lock-holding `tools/*.py` take `--check`, five are an offline
-comparison against a committed table, one refuses for an install, and one is red. And
+comparison against a committed table, one refuses for an install, and the seventh was the red
+one — `menutree`, green since #229 gated its comparison on the install it needs. And
 `tests/test_launch_provenance.py` already drives `launch_forms --check` as a subprocess, so the
 exclusion skips an instrument the suite is running. `fiji_locks` is still the right question for
 scheduling a **launch**.
@@ -114,8 +126,13 @@ scheduling a **launch**.
 shape beside the failure mode below. `tests/test_menu_geometry.py` asserts
 `menutree.main(["--check"]) == 0` with `report_check`, `tree_for`, `predict` and `pyfiji_popups`
 all monkeypatched — correct for what it tests, and its docstring says so. The real command
-exits 1 ([#229](https://github.com/aseeber/PyFiji/issues/229)), and nothing saw that for as long
-as that test was the only thing invoking it.
+exited 1 for months and nothing saw it, because that test was the only thing invoking it.
+`check_sweep --check` is what sees it now, and [#229](https://github.com/aseeber/PyFiji/issues/229)
+is what the seeing was worth: run for the first time, the exit-1 turned out to be a comparison
+with no install rather than a defect, and the command is green with one. **The cost of a stubbed
+check is not that a defect hides in it — it is that nothing about it is known in either
+direction**. This one was wrong in the *un*flattering direction, which is why nobody looked:
+a red that says the subject is worse than it is reads as honest right up until somebody runs it.
 
 ## The failure mode, and it is not weak tests
 

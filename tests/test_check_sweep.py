@@ -1,8 +1,9 @@
 """`tools/check_sweep.py` — the population, the declarations, and one fault per clause (#196).
 
-**Nothing here runs the fifty-two `--check` commands**, and that is deliberate: the sweep costs
-about two minutes, which is a tool's budget and not a suite's. What the suite owes is the other
-half — that the population is derived rather than typed, that a declaration is read from the
+**Nothing here runs the tree's `--check` commands** — 57 of them as this was last read, and
+read that off `python tools/check_sweep.py` rather than off this line. It is deliberate: the
+sweep costs about two minutes, which is a tool's budget and not a suite's. What the suite owes
+is the other half — that the population is derived rather than typed, that a declaration is read from the
 tool it sits beside, and that **every clause can be told apart from being deleted**. Written as
 a rule and not as a count, because the count moved: the file had six clauses when this docstring
 first said six, and [#228](https://github.com/aseeber/PyFiji/issues/228) added two.
@@ -18,6 +19,7 @@ somebody runs. This file is what makes that command's verdict mean something.
 """
 from __future__ import annotations
 
+import collections
 import pathlib
 import sys
 
@@ -94,7 +96,8 @@ def test_the_fiji_lock_population_is_not_the_exclusion_and_the_measurement_says_
 
     **The lock is a property of a file and `--check` is an arm.** Seven lock-holding
     `tools/*.py` take `--check`; five of them are an offline comparison against a committed
-    table, one refuses for an install it declares, and one is red. `launch_forms` settles it
+    table, one refuses for an install it declares, and the seventh was red until #229 gated its
+    comparison on an install rather than failing without one. `launch_forms` settles it
     without any of that arithmetic: `tests/test_launch_provenance.py` already drives its
     `--check` as a subprocess, so the rule excludes an instrument the suite is running.
     """
@@ -118,7 +121,7 @@ def test_the_fiji_lock_population_is_not_the_exclusion_and_the_measurement_says_
 # ---------------------------------------------------------------------------
 
 def test_a_declaration_is_read_by_ast_from_the_tool_rather_than_imported(tmp_path):
-    """`BARE_CHECK` off the source text, because importing fifty-two tools to read one string
+    """`BARE_CHECK` off the source text, because importing every tool to read one string
     each would decide their import order for them — several read a preference at import, and
     `prefs.load()` raises once a key has been served from its default.
 
@@ -132,8 +135,8 @@ def test_a_declaration_is_read_by_ast_from_the_tool_rather_than_imported(tmp_pat
     assert sweep.declaration(good) == ("needs", "--ijpath <install>")
 
     bare = tmp_path / "bare.py"
-    bare.write_text('"--check"\nBARE_CHECK = "reading"\n', encoding="utf-8")
-    assert sweep.declaration(bare) == ("reading", "(no reason given)")
+    bare.write_text('"--check"\nBARE_CHECK = "slow"\n', encoding="utf-8")
+    assert sweep.declaration(bare) == ("slow", "(no reason given)")
 
     computed = tmp_path / "computed.py"
     computed.write_text('"--check"\nX = "a"\nBARE_CHECK = X + "b"\n', encoding="utf-8")
@@ -145,7 +148,7 @@ def test_a_declaration_is_read_by_ast_from_the_tool_rather_than_imported(tmp_pat
 
 
 def test_every_live_declaration_is_in_the_closed_vocabulary():
-    """The tree's own six, held to `VOCABULARY`. The tool checks this too; here it is asserted
+    """Every live declaration, held to `VOCABULARY`. The tool checks this too; here it is asserted
     against the real files rather than against a fixture, so a declaration typed into a tool
     tomorrow fails in the suite and not only in a command somebody has to remember to run."""
     for tool, (kind, why) in sweep.declared().items():
@@ -195,14 +198,23 @@ def test_vocabulary_clause_fires_alone_on_a_kind_nothing_understands(monkeypatch
 def test_dead_kind_clause_fires_alone_when_the_last_tool_of_a_kind_leaves(monkeypatch):
     """`command_survey.MECHANISM_NAMES`' retirement rule, one tool over: a mechanism that has
     been paid cannot be quietly kept, and a word with no reader is how the next tool to need it
-    finds a vocabulary that has drifted."""
-    marks = {k: v for k, v in sweep.declared().items() if v[0] != "reading"}
+    finds a vocabulary that has drifted.
+
+    **This clause has fired for real once**, and the plant used to be that run: `menutree`
+    declared the only `reading:` in the tree, and when
+    [#229](https://github.com/aseeber/PyFiji/issues/229) measured the premise false and removed
+    the declaration, the word had no writer left and left `VOCABULARY` in the same commit. So
+    the plant moves to `slow:`, which is now the kind with exactly one declarer — the property
+    the plant needs, and the reason it was `reading:` before.
+    """
+    kinds = collections.Counter(kind for kind, _ in sweep.declared().values())
+    sole = sorted(k for k in sweep.VOCABULARY if kinds[k] == 1)
+    assert sole, "the plant needs a kind exactly one tool declares; pick another if this empties"
+    marks = {k: v for k, v in sweep.declared().items() if v[0] != sole[0]}
     rows = clean()
     monkeypatch.setattr(sweep, "declared", lambda: marks)
-    for r in rows:
-        if r["tool"] == "menutree":
-            r["outcome"], r["exit"] = "green", 0
     assert tags(rows) == {"dead-kind"}
+    assert sole[0] in sweep.findings(rows)[0]
 
 
 def test_declared_clause_fires_alone_when_a_declaration_stops_being_true():
@@ -228,13 +240,17 @@ def test_undeclared_clause_fires_alone_and_it_is_the_ticket():
 
 
 def test_crashed_clause_fires_even_for_a_tool_that_declared():
-    """The one clause no declaration can silence: `reading:` claims a verdict and `needs:`
-    claims a precondition, and neither of them claims a crash. Planted on `menutree`, which
-    declares `reading:` — so the `declared` clause fires too, and that pair is the assertion.
+    """The one clause no declaration can silence: `needs:` claims a precondition and `slow:`
+    claims a cost, and neither of them claims a crash. Planted on `install_drift`, which
+    declares `needs:` — so the `declared` clause fires too, and that pair is the assertion.
+
+    It was planted on `menutree` until #229, which declared the tree's only `reading:`; that
+    declaration and the kind both left when the premise under them was measured false, so the
+    plant moved to a tool that still declares something.
     """
     rows = clean()
     for r in rows:
-        if r["tool"] == "menutree":
+        if r["tool"] == "install_drift":
             r["outcome"], r["tail"] = "threw", "KeyError: 'path'"
     assert tags(rows) == {"crashed", "declared"}, (
         "a declaration moves the verdict and does not excuse the traceback")

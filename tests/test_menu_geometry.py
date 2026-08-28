@@ -2055,6 +2055,311 @@ def test_check_runs_the_origin_sweep_over_both_references_before_the_qt_comparis
 
 
 # ======================================================================================
+# THE VERDICT IS INSTALL-GATED, AND A STALE REFERENCE IS NOT A DEFECT ([#229])
+#
+# `--check` was red on every run for as long as anything had run it, on a `BARE_CHECK`
+# declaring that the red tracked map #140's backlog. #229 ran both arms and the premise was
+# false: with `--ijpath` the same command reports 0 width and 0 row-rect disagreements over
+# all 115 popups, because PyFiji builds its menu tree out of the install and a bare run
+# compares Fiji's tree against a 49-popup one PyFiji shows nobody.
+#
+# So the comparison declines without an install and gates with one. Everything it printed
+# still prints; what it stops doing is answering a question it could not ask. The tests
+# below are the four readings that decision rests on, and each plants its own fault: the
+# stubbed-derivation test above cannot see any of them, which is #196's finding and the
+# reason this section exists rather than a wider assertion in that one.
+# ======================================================================================
+
+class _Rect:
+    """`QRect`'s three methods `report_check` uses, and `isEmpty` is one of them."""
+
+    def __init__(self, w, h):
+        self._w, self._h = w, h
+
+    def isEmpty(self):
+        return self._w <= 0 or self._h <= 0
+
+    def width(self):
+        return self._w
+
+    def height(self):
+        return self._h
+
+
+class _Menu:
+    """Enough of `QMenu` for `report_check`: `actions()`, `actionGeometry()`, `width()`.
+
+    A fake rather than a real `QMenu` on purpose. A real one lays itself out, so a planted
+    row-count fault would drag the width with it and no test could tell the row clause from
+    the width clause — which is `docs/agents/testing-instruments.md`'s whole failure mode,
+    arriving through the fixture instead of through the assertion.
+    """
+
+    def __init__(self, rects, width):
+        self._rects = [_Rect(w, h) for w, h in rects]
+        self._width = width
+
+    def actions(self):
+        return list(range(len(self._rects)))
+
+    def actionGeometry(self, action):
+        return self._rects[action]
+
+    def width(self):
+        return self._width
+
+
+def _fake_reference(tmp_path, popups, rows):
+    """A geometry/rows pair on disk. `popups` is `{index_path: (label path, client_w)}`."""
+    geometry = tmp_path / "geometry.tsv"
+    rows_path = tmp_path / "rows.tsv"
+    with io.open(geometry, "w", encoding="utf-8", newline="") as fh:
+        fh.write("\t".join(mt.GEOMETRY_COLUMNS) + "\n")
+        for index_path, (label, client_w) in popups.items():
+            cells = {c: "-" for c in mt.GEOMETRY_COLUMNS}
+            cells.update(index_path=index_path, path=label, join="ok",
+                         client_w=str(client_w), win_h="0", rows=str(len(rows[index_path])))
+            fh.write("\t".join(cells[c] for c in mt.GEOMETRY_COLUMNS) + "\n")
+    with io.open(rows_path, "w", encoding="utf-8", newline="") as fh:
+        fh.write("\t".join(mt.ROW_COLUMNS) + "\n")
+        for index_path, rects in rows.items():
+            for idx, (w, h) in enumerate(rects):
+                cells = {c: "-" for c in mt.ROW_COLUMNS}
+                cells.update(index_path=index_path, idx=str(idx), w=str(w), h=str(h))
+                fh.write("\t".join(cells[c] for c in mt.ROW_COLUMNS) + "\n")
+    return str(geometry), str(rows_path)
+
+
+WIDE = 200                                  # one client width for every fixture popup
+BOXED = WIDE + 2 * fm.POPUP_CLIENT_INSET    # and the window width that goes with it
+
+
+def _one_popup(tmp_path, ref_rects, our_rects, extra=(), our_width=None):
+    """One popup called `File`, in both trees. `extra` names PyFiji-only submenus of it.
+
+    Returns `(kwargs for report_check, out)` — the caller runs it and reads the buffer.
+    """
+    geometry, rows_path = _fake_reference(tmp_path, {"0": ("File", WIDE)},
+                                          {"0": ref_rects})
+    mine_paths = {"0": "File"}
+    for index, label in extra:
+        mine_paths[f"0.{index}"] = label
+    menu = _Menu(our_rects, BOXED if our_width is None else our_width)
+    out = io.StringIO()
+    return dict(paths={"0": "File"}, out=out, geometry=geometry, rows_path=rows_path,
+                predicted={}, pyfiji=(None, {"0": menu}, mine_paths)), out
+
+
+ROW = (WIDE, 26)
+
+
+def _dir(tmp_path, name):
+    """A fresh directory, because two fixtures in one test must not share a file name."""
+    (tmp_path / name).mkdir()
+    return tmp_path / name
+
+
+def test_the_comparison_declines_without_an_install_and_the_census_is_printed_anyway(
+        tmp_path):
+    """#229's answer, and the half of it that is easy to get wrong.
+
+    Declining is not silencing. Every line the standing red printed still prints — the count,
+    the disagreements, the popups PyFiji has none of — because the reader who most needs that
+    census is the one looking at a run that could not form a verdict. What is withdrawn is
+    the *claim*, and the run says which one and what would restore it, which is #228's channel
+    rather than the exit code's one bit.
+    """
+    kwargs, out = _one_popup(tmp_path, [ROW], [(WIDE - 4, 26)])
+    assert mt.report_check(**kwargs) is None, "not a pass and not a failure"
+    printed = out.getvalue()
+    assert "DECLINED gated:" in printed, "the tag `check_sweep` reads off the run (#228)"
+    assert "--ijpath" in printed, "and the restorer, which is what makes it actionable"
+    assert "1 width disagreements" in printed, "the census survives the decline"
+
+
+def test_the_same_comparison_is_a_verdict_with_an_install_and_it_can_go_either_way(tmp_path):
+    """The other half: `installed=True` and it gates. Both directions, because a gate that
+    only ever returns one value is the standing red under a different name."""
+    bad, out = _one_popup(_dir(tmp_path, "bad"), [ROW], [(WIDE - 4, 26)])
+    assert mt.report_check(installed=True, **bad) is False
+    assert "DECLINED gated:" not in out.getvalue(), "nothing was declined"
+
+    good, _out = _one_popup(_dir(tmp_path, "good"), [ROW], [ROW])
+    assert mt.report_check(installed=True, **good) is True
+
+
+def test_a_submenu_the_reference_has_no_row_for_is_a_stale_reference_and_not_a_defect(
+        tmp_path):
+    """`expired`'s lesson at the row count, and the live case is `Plugins`.
+
+    The reference is #201's and predates the jar that added `Plugins ▸ smFRET`, so PyFiji has
+    48 rows where it measured 47 — and the comparison reports that as *"47 rows against 48"*,
+    which reads as PyFiji having invented a row. Nothing about PyFiji moved; the install did.
+    `read_reference` already knows, because it lists the child popup as absent from the
+    reference; this is that knowledge reaching the parent's row count.
+    """
+    kwargs, out = _one_popup(tmp_path, [ROW, ROW], [ROW, ROW, ROW],
+                             extra=[(2, "File > smFRET")])
+    assert mt.report_check(installed=True, **kwargs) is True
+    printed = out.getvalue()
+    assert "STALE REFERENCE, so 1 row(s) not compared" in printed
+    assert "File > smFRET" in printed, "named, so the excuse can be checked by hand"
+    assert "The other 2 rows are compared" in printed, "and it excuses only the one row"
+    assert "0 row disagreements" in printed
+
+
+def test_a_row_pyfiji_is_short_is_never_excused_and_neither_is_an_extra_one_it_owns(tmp_path):
+    """The direction that matters, planted twice.
+
+    An absent submenu can only make PyFiji's popup *longer*, so a popup that is **short** of
+    the reference is a finding whatever else is going on — and so is one that is long by a row
+    the reference does carry, which is a real extra row rather than an unmeasured one.
+    """
+    short, out = _one_popup(_dir(tmp_path, "short"), [ROW, ROW], [ROW],
+                            extra=[(1, "File > smFRET")])
+    assert mt.report_check(installed=True, **short) is False
+    assert "2 rows against 1" in out.getvalue()
+
+    # PyFiji's third row is a plain row, not a submenu the reference is missing.
+    owned, out = _one_popup(_dir(tmp_path, "owned"), [ROW, ROW], [ROW, ROW, ROW])
+    assert mt.report_check(installed=True, **owned) is False
+    assert "2 rows against 3" in out.getvalue()
+    assert "STALE REFERENCE" not in out.getvalue()
+
+    # And the excuse is **exact**: one unmeasured submenu excuses one row and not two. A
+    # `<=` here would forgive an excess larger than the thing accounting for it, and then
+    # compare the reference's rows against a truncated list without saying so.
+    over, out = _one_popup(_dir(tmp_path, "over"), [ROW, ROW], [ROW, ROW, ROW, ROW],
+                           extra=[(3, "File > smFRET")])
+    assert mt.report_check(installed=True, **over) is False
+    assert "2 rows against 4" in out.getvalue()
+    assert "STALE REFERENCE" not in out.getvalue()
+
+
+def test_the_rows_a_stale_reference_does_carry_are_still_asserted_rect_for_rect(tmp_path):
+    """The excuse drops one row and not the popup. Planted on a row the reference **has**, so
+    a version that skipped the whole comparison would pass this and a correct one cannot."""
+    kwargs, out = _one_popup(tmp_path, [ROW, ROW], [ROW, (WIDE, 25), ROW],
+                             extra=[(2, "File > smFRET")])
+    assert mt.report_check(installed=True, **kwargs) is False
+    printed = out.getvalue()
+    assert "STALE REFERENCE" in printed, "the excuse still applied"
+    assert f"row 1 {WIDE}x26 against {WIDE}x25" in printed, "and the kept rows still failed"
+
+
+def test_a_popup_the_excuse_does_not_fit_is_compared_whole_and_not_compared_short(tmp_path):
+    """The quietest way this could have gone wrong, and it needs both halves in one popup.
+
+    The reference has three rows and PyFiji has three, and *one of PyFiji's is a submenu the
+    reference carries no row for* — so the counts agree while the row lists do not line up.
+    The excuse does not fit, and the rows that get compared must be all three rather than the
+    two left after dropping. Dropping without excusing compares a three-row reference against
+    a two-row list, `zip` truncates, and the third row is asserted by nobody.
+    """
+    kwargs, out = _one_popup(tmp_path, [ROW, ROW, ROW], [ROW, ROW, (WIDE, 25)],
+                             extra=[(2, "File > smFRET")])
+    assert mt.report_check(installed=True, **kwargs) is False
+    printed = out.getvalue()
+    assert "STALE REFERENCE" not in printed, "the counts agree, so nothing is excused"
+    assert f"row 2 {WIDE}x26 against {WIDE}x25" in printed
+
+
+def test_a_stale_reference_excuses_a_wider_popup_and_never_a_narrower_one(tmp_path):
+    """The width has its own direction and it is the opposite of the row count's.
+
+    An unmeasured row can be the widest label in the popup, so PyFiji coming out wider is
+    accounted for. It cannot make PyFiji *narrower* than what the reference measured, so that
+    is asserted — and this is where the excuse would turn into an allowance if it were granted
+    by popup name rather than by direction.
+    """
+    wider, out = _one_popup(_dir(tmp_path, "wider"), [ROW, ROW],
+                            [ROW, ROW, (WIDE + 40, 26)], extra=[(2, "File > smFRET")],
+                            our_width=BOXED + 40)
+    assert mt.report_check(installed=True, **wider) is True
+    assert "0 width disagreements" in out.getvalue()
+
+    narrower, out = _one_popup(_dir(tmp_path, "narrower"), [ROW, ROW],
+                               [(WIDE - 40, 26)] * 3, extra=[(2, "File > smFRET")],
+                               our_width=BOXED - 40)
+    assert mt.report_check(installed=True, **narrower) is False
+    assert "2 width disagreements" in out.getvalue()
+
+
+def test_child_popups_is_direct_children_and_reference_carries_splits_the_two_unreached():
+    """The two derivations under the excuse, apart from it.
+
+    `child_popups` has to stop at one level or a grandchild would be counted as a row of its
+    grandparent — `Plugins ▸ Multiview Reconstruction ▸ Batch Processing`'s three unmeasured
+    children are the live case and they are rows of `Batch Processing`.
+
+    `reference_carries` has to split `unreached` rather than take all of it, and the seam is
+    `ABSENT_FROM_THE_REFERENCE`: a popup the reference says it *could not read* still has a row
+    in the file, so its parent's count includes it, while one `read_reference` synthesised from
+    the tree has no row at all. Conflating them would excuse a real row-count disagreement in
+    every popup with an unread child.
+    """
+    paths = {"5": "Plugins", "5.1": "a", "5.23": "b", "5.23.4": "c", "50": "elsewhere"}
+    assert mt.child_popups("5", paths) == ["5.1", "5.23"]
+    assert mt.child_popups("5.23", paths) == ["5.23.4"]
+
+    unreached = {
+        "5.1": {"path": "Plugins > closed", "join": "NOT REACHED: popup closed before it "
+                                                    "could be read"},
+        "5.23": {"path": "?", "join": mt.ABSENT_FROM_THE_REFERENCE},
+    }
+    carried = mt.reference_carries({"5": "Plugins"}, unreached, {"5.23": "Plugins > smFRET"})
+    assert carried == {"Plugins", "Plugins > closed"}
+    assert "Plugins > smFRET" not in carried, "the file has no row for it, so nor has its parent"
+
+
+def test_a_declined_comparison_leaves_the_commands_exit_code_alone(monkeypatch):
+    """The wiring, and `bool()` is the bug it exists to prevent: `bool(None)` is `False`, so a
+    declined comparison would have gone on failing the command under a new name."""
+    monkeypatch.setattr(mt, "tree_for", lambda ijpath=None, out=None: ({}, {}))
+    monkeypatch.setattr(mt, "predict", lambda tree, height=None: {})
+    monkeypatch.setattr(mt, "pyfiji_popups", lambda: (None, {}, {}))
+    monkeypatch.setattr(mt, "report_origins", lambda paths, **k: True)
+    monkeypatch.setattr(mt, "report_parks", lambda paths, **k: True)
+
+    seen = []
+    monkeypatch.setattr(mt, "report_check",
+                        lambda *a, **k: seen.append(k["installed"]) or None)
+    assert mt.main(["--check"]) == 0, "a declined comparison is not a failure"
+    assert seen == [False, False], "and it is bare-run only, both references"
+
+    monkeypatch.setattr(mt, "report_check", lambda *a, **k: False)
+    assert mt.main(["--check"]) == 1, "a verdict of False still fails the command"
+
+    # And the gate opens on the flag rather than on nothing: `installed` is `main`'s only
+    # reading of whether there is an install, so a wiring that passed a constant would decline
+    # on a machine that has one and never compare anything anywhere.
+    from pyfiji.ij1 import prefs
+    monkeypatch.setattr(prefs, "set_home_dir", lambda path: None)
+    monkeypatch.setattr(prefs, "load", lambda *a, **k: None)
+    seen.clear()
+    monkeypatch.setattr(mt, "report_check",
+                        lambda *a, **k: seen.append(k["installed"]) or True)
+    assert mt.main(["--check", "--ijpath", "C:/nowhere"]) == 0
+    assert seen == [True, True], "with --ijpath the comparison is a verdict, both references"
+
+
+def test_the_tool_declares_the_gate_it_declines_and_no_bare_check_at_all():
+    """Both halves of #229's declaration, read off the module.
+
+    `check_sweep` gates the first: a run printing `DECLINED gated` whose tool does not declare
+    the tag is `undeclined:`, and a declared tag its source can never print is `unprintable:`.
+    The second half is the absence — `menutree` declared the tree's only `reading:`, so a
+    `BARE_CHECK` reappearing here means the standing red is back.
+    """
+    assert not hasattr(mt, "BARE_CHECK"), "#229 removed it; a bare --check is green"
+    tags = {entry.split(":", 1)[0] for entry in mt.DECLINES}
+    assert tags == {"reconcile", "gated"}
+    source = pathlib.Path(mt.__file__).read_text(encoding="utf-8")
+    for tag in tags:
+        assert f"DECLINED {tag}" in source, f"nothing can announce {tag!r}"
+
+
+# ======================================================================================
 # THE THREE CORNERS FIJI'S OWN TREE AT ONE PARK CANNOT REACH ([#112])
 #
 # #111's census ended in three residues, and every one of them was a fact about where the
