@@ -30,11 +30,12 @@ Read the live counts off the report; what follows is what each clause *is*.
 
 1. **`OFF THE END`** -- a span past the file's last line, or with its end before its start.
    No parsing at all, and it is the cheapest check that exists. It is not hypothetical: the
-   census finds `ImagePlus.java:3585-3590` in a file of 3548 lines, cited from three places.
+   census finds lines 3585-3590 of `ImagePlus.java` cited in a file of 3548 lines, from three
+   places.
 2. **`SITE`** -- `openStream at :128`, the idiom `outside_jvm` writes. A name and a **line** in
    one phrase, so it is [#182](https://github.com/aseeber/PyFiji/issues/182)'s checkable shape
    with a name where the value was: that line either writes the name or it does not.
-3. **`METHOD`** -- `` `Menus.addPlugInItem`, `Menus.java:443-447` ``: a dotted name written
+3. **`METHOD`** -- `Menus.addPlugInItem` cited at lines 443-447 of `Menus.java`: a dotted name written
    **immediately beside** the citation. The claim is that the range points **into** that method,
    and the oracle is the method's real extent, walked by braces.
 4. **`REFUSAL`** -- the negative form, and #220's shape. *"constructs no `Robot`"* over a range
@@ -53,7 +54,8 @@ below removes a false positive it was measured to produce.
    semicolons and sentence stops, and a name outside the citation's own segment is somebody
    else's claim. This is what makes the generated `docs/wayfinder/*.tsv` safe to read: a TSV row
    is **one physical line** holding a dozen independent rulings, and without the split
-   `empty-cells.tsv`'s `IJ.java:1868-1869` collected an `error at :230` belonging to
+   `empty-cells.tsv`'s citation of lines 1868-1869 of `IJ.java` collected an `error at :230`
+   belonging to
    `SimpleCommands`. Measured: the `at :N` clause went from **171** disagreements to 2, and the
    remaining 2 went with gate 5.
 2. **A dotted name must be IMMEDIATELY beside its citation** -- nothing but backticks, brackets,
@@ -87,7 +89,8 @@ WHAT THE ORACLE FOUND, AND EVERY ROW OF IT WAS READ
 Thirty distinct disagreements at thirty-five sites, and the ticket's obligation is to rule each
 one rather than to pin it. **Twenty-nine are wrong and one is right with the oracle short.**
 
-The one that is right is `Opener.allSameSizeAndType, Opener.java:818-819`: those two lines are
+The one that is right is `Opener.allSameSizeAndType` cited at lines 818-819 of `Opener.java`:
+those two lines are
 `if (info.length>1 && !allSameSizeAndType(info)) return null;` -- the **call site**, and the
 sentence beside it (*"returns null, and the caller reports the file as unopenable"*) is about
 the caller. The range points at the method by naming it, not by containing it.
