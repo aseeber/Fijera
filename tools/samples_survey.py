@@ -74,6 +74,13 @@ DIGESTS_ENV = WAYFINDER / "open-samples-digests-env.tsv"
 
 COLUMNS = ("label", "argument", "url", "file", "bytes", "sha256")
 
+#: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
+#: decline, as `<tag>: <what is not compared, and what would restore it>`. The run prints
+#: `DECLINED <tag>` where it happens, so the sweep reads the omission off the run.
+DECLINES = (
+    "samples: the install's own samples/ against this table -- pass --fiji-dir",
+)
+
 #: The tracked size of this repository, in bytes, and the one place it is written down.
 #:
 #: **It is a denominator, and it had gone stale in seven places before
@@ -681,7 +688,11 @@ def pane_check(fiji_dir: str | None) -> int:
 
     print("cross-check against a Fiji install's own samples/:")
     if fiji_dir is None:
-        print("  not run — pass --fiji-dir to compare (an omission, not a pass)")
+        # The sentence is unchanged and the tag is in front of it: `tools/check_sweep.py` reads
+        # `DECLINED <tag>` at the head of a line (#228), and #196 cited this wording as the
+        # vocabulary the other declining checks wanted. It keeps it.
+        print("  DECLINED samples: not run — pass --fiji-dir to compare "
+              "(an omission, not a pass)")
         return 0
     install = pathlib.Path(fiji_dir) / "samples"
     if not install.is_dir():

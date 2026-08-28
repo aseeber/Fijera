@@ -112,6 +112,14 @@ ALSO_IJ1 = ("Plugins > wrmtrck > Stack Deflicker",)
 #: scripting language to SciJava.
 SCRIPT_EXTENSIONS = (".py", ".bsh", ".ijm", ".clj", ".js", ".rb", ".java")
 
+#: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
+#: decline, as `<tag>: <what is not compared, and what would restore it>`. A bare `--check`
+#: verifies the committed table against `command-inventory.tsv` and stops there; the two halves
+#: below -- `derive` and `command_derivation` -- are the install's, and both are skipped.
+DECLINES = (
+    "derive: both derivations against a real install's scripts and jars -- pass --ijpath",
+)
+
 #: **The derivation.** A script row's menu path is its file's own path, from one of three
 #: roots, and this is measured rather than transcribed — SciJava's script service is not
 #: ij1 source. Fitted to all 54 files and exact on every one:
@@ -465,7 +473,7 @@ def main(argv=None):
         return 1
 
     if not args.ijpath:
-        print("the committed table is command-inventory.tsv's own, %d rows "
+        print("DECLINED derive: the committed table is command-inventory.tsv's own, %d rows "
               "(%d leaves); pass --ijpath to run the derivation"
               % (got["rows"], got["leaves"]))
         print(*render_census(census), sep="\n")
