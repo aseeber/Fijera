@@ -400,17 +400,49 @@ for ($i = 1; $i -le $Iterations; $i++) {
     }
 
     $claudeArgs = @('-p', '--model', $Model, '--effort', $Effort,
-                    '--permission-mode', $PermissionMode, '--settings', $settings)
+                    '--permission-mode', $PermissionMode, '--settings', $settings,
+                    '--add-dir', $root)
 
     $started = Get-Date
+    # `Set-Location $workDir` is load-bearing, and its absence is what the first batch run hit.
+    #
+    # `Start-Job` opens a FRESH runspace, and a fresh runspace's working directory is the
+    # user's profile -- NOT the caller's. The direct pipeline this replaced inherited the
+    # loop's `Set-Location $root` for free; the job does not. So the agent launched in
+    # `C:\Users\Andrew\Documents`, its sandbox confined it there, and it correctly reported
+    # that the repo did not exist rather than doing anything. Two minutes, nothing touched.
+    #
+    # `--add-dir` belts the same braces from the other side: even if the working directory
+    # were wrong again, the checkout is explicitly on the allowed list. And the guard below
+    # fails loudly inside the job rather than letting a misdirected agent spend an iteration
+    # discovering it -- an empty directory is exactly the shape that produces a confident
+    # report about nothing.
     $job = Start-Job -ScriptBlock {
-        param($promptPath, $exe, $exeArgs)
+        param($workDir, $promptPath, $exe, $exeArgs)
+        Set-Location $workDir
+        if (-not (Test-Path (Join-Path $workDir 'CLAUDE.md'))) {
+            throw "job runspace is in '$(Get-Location)' and CLAUDE.md is not there -- refusing to start the agent"
+        }
         Get-Content $promptPath -Raw | & $exe @exeArgs 2>&1
-    } -ArgumentList $promptFile, $claudeExe, $claudeArgs
+    } -ArgumentList $root, $promptFile, $claudeExe, $claudeArgs
 
     while ($job.State -eq 'Running') {
         Start-Sleep -Seconds $ProgressSeconds
         if ($job.State -eq 'Running') { Show-AgentProgress -Started $started }
+    }
+
+    # A job that failed to start produces no output at all, which the sentinel check would
+    # otherwise report as the blandest possible "No sentinel found" -- true, useless, and
+    # indistinguishable from an agent that ran and said nothing. Say which it was.
+    if ($job.State -eq 'Failed') {
+        $reason = $job.ChildJobs[0].JobStateInfo.Reason
+        $why = if ($reason) { $reason.Message } else { 'no reason recorded' }
+        Write-Host "AGENT JOB FAILED TO START: $why" -ForegroundColor Red
+        Remove-Job $job -Force
+        $consecutiveFailures++
+        Reset-ToMain -Why "agent job failed, iteration $i"
+        if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+        continue
     }
 
     $output = Receive-Job $job
