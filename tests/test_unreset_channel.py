@@ -11,6 +11,10 @@ Six tiers, and the order is the argument:
 5. **the two rows** -- what the reader row's cell is, and why the door row stays in the walk
 6. **the instrument's hygiene** -- the harness change, the refusals, and the ratchets that hold
    another module to its correction
+7. **one test per clause** -- [#213](https://github.com/aseeber/PyFiji/issues/213). Tiers 1 to 6
+   assert what the halves say; tier 7 asserts that `findings()` would *notice* if they stopped
+   saying it. Before #213 the whole of tier 7 was `assert found == []`, which #180 measured as
+   18 clauses no test could tell from being deleted.
 """
 from __future__ import annotations
 
@@ -30,6 +34,12 @@ import unreset_channel as uc                                     # noqa: E402
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
 HARNESS = REPO / "tools" / "command_effects.js"
+
+#: The derivation, read once at import so a monkeypatched reader can be built **from** it rather
+#: than instead of it -- `test_outside_jvm._AUTHORED`'s idiom. A planted trajectory that replaced
+#: the real one would move every count at once and no test could say which clause it was testing.
+_TRAJECTORY = tuple(uc.trajectory())
+_TABLE = tuple(uc.table())
 
 
 def harness_code_lines() -> list[str]:
@@ -267,3 +277,170 @@ def test_the_instrument_is_ahead_of_its_table_and_says_so():
         assert all(uc.OWNED_VALUE == v or "@" not in (v or "")
                    for v in (uc.reading(r) for r in uc.half(name)) if v), \
             "no committed reading carries the new encoding yet"
+
+
+def test_the_report_and_the_complaint_list_are_two_different_functions():
+    """The rename #213 needed: `findings()` is the complaint list everywhere in this tree, and
+    this was the one tool where it returned prose -- which is also the one tool whose eighteen
+    clauses were all still inline in `check()`. `check_clauses.SEAM` looks for the name."""
+    assert isinstance(uc.findings(), list)
+    assert all(isinstance(f, str) for f in uc.findings())
+    assert all(isinstance(t, str) and isinstance(lines, list) for t, lines in uc.sections())
+    assert uc.check() == (uc.findings(), uc.unchecked())
+
+
+# ------------------------------------------------- 7. one test per clause (#213)
+#
+# `docs/agents/testing-instruments.md`: a test asserting a non-zero exit -- or, weaker still,
+# `found == []` -- cannot tell one clause from another. Every test below plants a fault **only one
+# clause catches** and asserts that clause's tag, so deleting the clause turns its own test red
+# rather than nothing at all.
+
+
+def tags() -> set[str]:
+    """The tag of every clause that fired, so a test names the clause and not the exit code."""
+    return {f.split(":", 1)[0] for f in uc.findings()}
+
+
+def plant_trajectory(monkeypatch, moves: list[dict[str, str]]) -> None:
+    """Make `findings()` read a doctored trajectory, with the asset comparison held still.
+
+    `table()` **is** `trajectory()`, so a planted trajectory also makes the committed asset fail
+    to re-derive -- a second clause, and not the one under test. Holding `table()` at the real
+    derivation is what keeps the plant to one clause; a plant that moved both would be asserting
+    the tag of whichever clause happened to come first.
+    """
+    monkeypatch.setattr(uc, "trajectory", lambda base=uc.WAYFINDER: [dict(m) for m in moves])
+    monkeypatch.setattr(uc, "table", lambda: [dict(r) for r in _TABLE])
+
+
+# --- the trajectory and its kinds
+
+def test_a_movement_count_off_its_pin_fires_moves_alone(monkeypatch):
+    """Any of the six kinds; `unattributable` is the one the whole ruling is about."""
+    monkeypatch.setattr(uc, "UNATTRIBUTABLE", uc.UNATTRIBUTABLE + 1)
+    assert tags() == {"moves"}
+
+
+def test_a_moved_carry_value_fires_carry_alone(monkeypatch):
+    """What a launch inherited before it ran a command: if that moved, the halves were re-driven."""
+    monkeypatch.setattr(uc, "CARRY", dict(uc.CARRY, a="text:planted0"))
+    assert tags() == {"carry"}
+
+
+def test_a_reset_move_away_from_the_door_row_fires_reset_row_alone(monkeypatch):
+    """The flush follows the door row, and that adjacency is the argument that `reset()` did it."""
+    monkeypatch.setattr(uc, "RESET_ROW", uc.RESET_ROW + 1)
+    assert tags() == {"reset-row"}
+
+
+def test_a_second_row_reaching_the_door_fires_second_door_alone(monkeypatch):
+    """`outside_jvm.ARMS` said one row reaches the write door; a second one is a finding about
+    the narrowing rather than about this table."""
+    moves = [dict(m) for m in _TRAJECTORY]
+    for m in moves:
+        if m["kind"] == "door":
+            m["label"] = "Nonesuch"
+    plant_trajectory(monkeypatch, moves)
+    assert tags() == {"second-door"}
+
+
+# --- the census over one half
+
+def test_a_moved_owned_reading_count_fires_owned_alone(monkeypatch):
+    monkeypatch.setattr(uc, "OWNED", dict(uc.OWNED, a=uc.OWNED["a"] + 1))
+    assert tags() == {"owned"}
+
+
+def test_a_moved_no_snapshot_count_fires_no_snapshot_alone(monkeypatch):
+    """The denominator of every count here, which is why it is pinned rather than derived twice."""
+    monkeypatch.setattr(uc, "NO_SNAPSHOT_PER_HALF", uc.NO_SNAPSHOT_PER_HALF + 1)
+    assert tags() == {"no-snapshot"}
+
+
+def test_a_half_of_another_length_fires_half_rows_alone(monkeypatch):
+    monkeypatch.setattr(uc, "ROWS_PER_HALF", uc.ROWS_PER_HALF + 1)
+    assert tags() == {"half-rows"}
+
+
+def test_a_moved_row_label_fires_row_label_alone(monkeypatch):
+    """Row numbers here are 1-based over the whole walk, controls included, so a corpus that
+    grew a row silently re-points every index in this module."""
+    monkeypatch.setattr(uc, "READER", ("Nonesuch", uc.READER[1]))
+    assert tags() == {"row-label"}
+
+
+def test_a_text_value_nobody_named_fires_unknown_text_alone(monkeypatch):
+    """`FOREIGN_TEXT` is a list rather than a count so that a fourth foreign value is a finding
+    and not a bigger number -- planted by shortening the list to one."""
+    monkeypatch.setattr(uc, "FOREIGN_TEXT", uc.FOREIGN_TEXT[:1])
+    assert tags() == {"unknown-text"}
+
+
+# --- the correction this module holds another module to, from both sides
+
+def test_the_refuted_prescription_coming_back_fires_refuted_live_alone(monkeypatch):
+    """Planted with a string that IS in `run_order_tiers.py`, so the clause is exercised against
+    a real read of a real file rather than against a stubbed one."""
+    monkeypatch.setattr(uc, "REFUTED_FIX", "a channel outside the JVM")
+    assert tags() == {"refuted-live"}
+
+
+def test_the_correction_losing_this_modules_name_fires_refuted_correction_alone(monkeypatch):
+    """The negative pin only says the old prescription is gone; this one says the correction is
+    still there, and an exemption nothing revokes outlives its reason."""
+    monkeypatch.setattr(uc, "REFUTED_BY", "nonesuch_module")
+    assert tags() == {"refuted-correction"}
+
+
+# --- what a port sees
+
+def test_the_key_joining_produced_fires_produced_alone(monkeypatch):
+    """The valve #156 built: producing `sysclip` turns four rows' honest refusal into a
+    comparison against whatever the operator last copied."""
+    monkeypatch.setattr(cs, "PRODUCED", cs.PRODUCED | {uc.KEY})
+    assert tags() == {"produced"}
+
+
+def test_the_reader_row_carrying_the_key_fires_reader_carries_alone(monkeypatch):
+    """It reads; it does not write. If it appears in the joined union its own command moved the
+    channel, which would retire the whole `the reader cannot show it` half of the ruling."""
+    monkeypatch.setattr(uc, "cells_carrying_key",
+                        lambda: [(uc.READER[0], "ij.plugin.Clipboard")])
+    assert tags() == {"reader-carries"}
+
+
+def test_the_two_modules_disagreeing_on_a_row_index_fires_index_alone(monkeypatch):
+    """One table, two readers. Planted on the *other* module, which is the direction that
+    matters: this clause exists so a change over there cannot pass unnoticed over here."""
+    monkeypatch.setattr(ss, "CHOOSER_INDEX", ss.CHOOSER_INDEX + 1)
+    assert tags() == {"index"}
+
+
+# --- the first run, and the asset
+
+def test_a_first_run_summary_off_its_pin_fires_first_run_alone(monkeypatch):
+    """Pointed at the committed halves rather than at `build/cef185`, which is what makes this
+    test say the same thing on a fresh clone: #180 measured this clause reading *hotter* where
+    the untracked directory is present, so a plant that needed it would be an environment test."""
+    monkeypatch.setattr(uc, "FIRST_RUN_DIR", uc.WAYFINDER)
+    assert tags() == {"first-run"}
+
+
+def test_an_absent_asset_fires_asset_missing_alone(monkeypatch, tmp_path):
+    monkeypatch.setattr(uc, "ASSET", tmp_path / "unreset-channel.tsv")
+    assert tags() == {"asset-missing"}
+
+
+def test_a_hand_edited_asset_fires_asset_digest_alone(monkeypatch):
+    monkeypatch.setattr(uc, "DIGEST", "00" * 32)
+    assert tags() == {"asset-digest"}
+
+
+def test_an_asset_that_no_longer_re_derives_fires_asset_rederive_alone(monkeypatch):
+    """The digest and the re-derivation are two questions: a table can hash to its pin and still
+    disagree with what the halves now say, which is the case the pin alone cannot see."""
+    stale = [dict(r) for r in uc._read_asset()]
+    stale[0]["why"] = "planted"
+    monkeypatch.setattr(uc, "_read_asset", lambda: stale)
+    assert tags() == {"asset-rederive"}
