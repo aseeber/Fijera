@@ -704,8 +704,12 @@ def props() -> dict[str, str]:
 
 
 def properties_path() -> Path | None:
-    """`Prefs.getPropertiesPath`, `Prefs.java:740-742` — *"the custom properties
+    """`Prefs.getCustomPropsPath`, `Prefs.java:740-742` — *"the custom properties
     (IJ_Props.txt) file path"*, or `None` when the vendored copy answered.
+
+    The name was `getPropertiesPath` here until #230, which is the field's name with `get`
+    in front of it and is a method `Prefs.java` has never had. The range was right the whole
+    time, so no span oracle could have seen it.
 
     `Prefs.propertiesPath` (`:218`) is assigned at exactly one line, `:310`, and only on
     the rung that found a loose file — so `None` is ij1's own `null` and means *this

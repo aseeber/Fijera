@@ -139,10 +139,11 @@ CLAUSE_DEBT = {
     # lesson `scijava_index` below records in the other direction.
     "prose_pins": 0,
     "qt_origins": 2,
-    # 0 from the first run (#235). Its four verdict KINDS -- OFF THE END, SITE, METHOD,
-    # REFUSAL -- share one append, so this proxy counts them as one clause and cannot tell
-    # them apart; `tests/test_range_citations.py` plants a fault per kind and asserts the kind,
-    # which is a finer grain than the seam has.
+    # 0 from the first run (#235). Its verdict KINDS -- OFF THE END, SITE, METHOD, REFUSAL and,
+    # since #230, NO SUCH MEMBER -- share one append, so this proxy counts them as one clause
+    # and cannot tell them apart; `tests/test_range_citations.py` plants a fault per kind and
+    # asserts the kind, which is a finer grain than the seam has. A fifth kind therefore costs
+    # this pin nothing and owes a test there instead, which is where #230 paid it.
     "range_citations": 0,
     "recorded_defaults": 9,
     "run_order_tiers": 0,

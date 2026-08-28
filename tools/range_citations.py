@@ -5,6 +5,7 @@ https://github.com/aseeber/PyFiji/issues/235).
     python tools/range_citations.py --check         # the ratchet
     python tools/range_citations.py --file menus.py # one file, every disagreement named
     python tools/range_citations.py --loose         # the readings this module REFUSES, with counts
+    python tools/range_citations.py --clusters      # can one alternate copy explain a run of them?
 
 WHY A RANGE NEEDED ITS OWN ORACLE
 =================================
@@ -24,7 +25,7 @@ that planted the *correct* derivation as KILLED. `tests/test_range_citations.py`
 exact string as this module's control, because an oracle that does not catch the one citation
 known to be wrong is not an oracle.
 
-THE FOUR CLAUSES, AND WHAT EACH ONE CAN DECIDE
+THE FIVE CLAUSES, AND WHAT EACH ONE CAN DECIDE
 ==============================================
 Read the live counts off the report; what follows is what each clause *is*.
 
@@ -42,6 +43,19 @@ Read the live counts off the report; what follows is what each clause *is*.
    is decided by the **enclosing method** of the range, not by the range: a reading that stops
    short of the construct is exactly the defect, so a check confined to the cited lines would
    agree with it.
+5. **`NO SUCH MEMBER`** -- [#230](https://github.com/aseeber/PyFiji/issues/230)'s, and the one
+   clause here that is not about a span at all. A dotted name beside the citation that the
+   anchor declares no method for **and does not write anywhere in the file**. Clause 3 was
+   silent on these by construction: its `if name not in src.methods: continue` was written as
+   a gate against English words, and it reads an invented member as a non-claim.
+
+   The finding it was built on is the sharpest this module has, because **the span was right**.
+   `src/pyfiji/ij1/prefs.py` cited lines 740-742 of `Prefs.java` -- exactly the javadoc,
+   declaration and body of the method that answers there -- and named it `getPropertiesPath`,
+   which is the FIELD's name with `get` in front of it and is not a method ij1 has ever
+   declared. No span oracle can see that, however good: the span agrees. #230 named
+   `TypeConverter.convertShortToShort` as the same shape and `673c5aa` had already corrected
+   it, so this one is the class's live representative.
 
 THE GATES, AND THE FALSE POSITIVE EACH ONE WAS MEASURED TO KILL
 ===============================================================
@@ -59,7 +73,9 @@ below removes a false positive it was measured to produce.
    `SimpleCommands`. Measured: the `at :N` clause went from **171** disagreements to 2, and the
    remaining 2 went with gate 5.
 2. **A dotted name must be IMMEDIATELY beside its citation** -- nothing but backticks, brackets,
-   commas, dashes and spaces between them. Measured across the whole gap range:
+   commas, dashes and spaces between them. Measured across the whole gap range, at #235, when
+   the immediate column stood at 484; #230's one correction has since made it 485, and the two
+   looser columns were not re-measured, so read the table as the comparison it is:
 
    | gap | claims | disagreeing |
    | --- | --- | --- |
@@ -83,6 +99,15 @@ below removes a false positive it was measured to produce.
    counts from a `GelAnalyzer.java` citation in another column, and without the gate the nearest
    `ImagePlus.java` citation collected it. It is the whole of the `SITE` clause's remaining
    noise -- with it, the clause disagrees **nowhere** over 118 claims.
+6. **A dotted name INSIDE a citation is part of one, not a claim beside one.** #230's, and it
+   is the gate clause 5 could not ship without. Every citation in this repo spells its own file
+   as `<Anchor>.java`, which satisfies the dotted shape exactly, so a segment carrying two
+   citations reads the first one's extension as a member of the second one's class. Measured:
+   **23 sites**, concentrated in `empty-cells.tsv` where a row is one physical line holding a
+   dozen rulings. Clause 3 never noticed, because `java` is not a method name and its filter
+   dropped them in silence -- which is the same blindness clause 5 exists to end, arriving from
+   the other direction. Excluding the literal word `java` would pass today and is the wrong
+   rule: it names the extension rather than the reason.
 
 WHAT THE ORACLE FOUND, AND EVERY ROW OF IT WAS READ
 ===================================================
@@ -108,13 +133,67 @@ transcription taken against another copy of the file**, not a slip per line. The
 neighbours alone: a subset-corrected body of citations is worse than an uncorrected one, because
 a reader can no longer tell which copy a citation follows.
 
+**That last diagnosis is #235's, and it is right of `Menus` and wrong of `ImagePlus`.** #230 gave
+it the order test it had never had; read the section below before quoting it.
+
+#230'S FOUR QUESTIONS, AND WHAT EACH ONE ANSWERED TO
+====================================================
+[#230](https://github.com/aseeber/PyFiji/issues/230) asked whether a bare span is checkable and
+against what, and listed four readings. Two of them #235 had already decided; two were open.
+
+1. **Is the cheap containment check worth doing alone?** *Yes, and it shipped as `OFF THE END`.*
+   #230 costed it at "about four lines" and it is; it finds 6 today and one of them is 136 lines
+   past the end of a file, which cannot be a slip.
+2. **Can a span be checked against a method's real extent?** *Yes, as OVERLAP.* The strong
+   reading -- the span IS the extent -- is refused and `UNDERIVABLE` carries the measurement:
+   107 disagreements against overlap's 29, and the deltas pile up two lines either side because
+   this repo cites a method inclusive of its javadoc and exclusive of its closing brace.
+3. **Can a cited method name be checked to exist?** *Yes, and #230 was right that it is the
+   sharpest of the four.* It is clause 5 above. The false-positive rate #230 asked about was
+   the whole question and it is now measured rather than feared. Read the live figures off the
+   report; on the tree #230 left, the adjacency gate admits **494** dotted names in the
+   population the clauses reach and they partition into **485** declared methods and **9**
+   names the file writes without declaring. Gate 6 excluded a further 23 before any of that,
+   and the count this clause reports is **0** -- because the one member no class had was
+   `prefs.py`'s, and #230 corrected it rather than pinning it.
+
+   The 9 are why the clause asks whether the file writes the word ANYWHERE rather than whether
+   it declares a method. Every one is a real FIELD -- `Menus.pluginsPrefs`, `Opener.types`,
+   `ProgressBar.HEIGHT`, `FloatBlitter.divideByZeroValue` -- and brace-walking cannot see a
+   field, so the stricter question would invent nine findings for one true one.
+
+   **Two more sat in `tests/test_line_citations.py` and they are the reason that file changed
+   too.** `CommandFinder.f` and `Menus.g` are synthetic fixture names, and they stayed out of
+   this clause only by accident: `CommandFinder.java` happens to write `File f`, and
+   `Menus.java` happens to write "e.g." in three javadocs, so `\\bg\\b` matched a comment. A
+   clause whose green rests on a javadoc's wording in an unrelated file is not green. #230
+   deferred that file's citation colons to run time -- the same move `spelled` makes here, for
+   the same reason, one file over -- which is why the 11 measured mid-ticket read 9 now.
+4. **Is the off-by-one cluster a shape worth naming?** *Yes, and naming it derived it, and
+   deriving it CONTRADICTED this module's own prose.* Run `--clusters`. #182 and this module
+   both wrote that citations agreeing with each other and disagreeing with the tree by a
+   constant are "a transcription taken against another copy of the file". That hypothesis has a
+   test, and nobody had run it: a copy of a file shifts a method's lines, but it does not
+   REORDER the methods relative to one another, so the cited order and the real order must
+   agree under any single copy whatever the deltas do.
+
+   Run over the 29 disagreements, 18 (document, class) clusters, and **2 fail the order test**.
+   `menus.py`'s `Menus` passes -- `addPlugInItem` and `addCheckboxItem` at +8, `validShortcut`
+   and `shortcutInUse` at +74 and +75, `getFont` at -25, all in the same order the file has
+   them -- so the alternate-copy reading survives its own test there, as it does for
+   `calibration.py`'s `Calibration` at -3 and -4. `image_plus.py` does not: its `ImagePlus`
+   deltas run -87, -1041, +44, +479, +127, +7 with **2 pairs out of order**, and its
+   `ImageProcessor` with 1. Those are individually wrong citations and no single copy of any
+   file explains them, so the diagnosis in `CITATION_DEBT` below is right for the `Menus`
+   entries and was over-generalised to the `ImagePlus` ones.
+
 WHAT THIS REFUSES, AND THE MEASUREMENT THAT REFUSED IT
 ======================================================
 `--loose` prints these live. `UNDERIVABLE` below is the list, and it follows
 `cause_bounds.UNDERIVABLE`'s habit of naming the reason rather than dropping the row.
 
 **The strong reading of clause 3 -- "this span IS the method's extent" -- is refused.** Over the
-same 484 claims, containment disagrees **106** times against overlap's 29, and the 77 it adds are
+same claims, containment disagrees **107** times against overlap's 29, and the 78 it adds are
 not mistakes: their (start, end) deltas against the real extent pile up on (-1, 0), (-1, -1),
 (0, +1), (-2, -1) and (-2, 0), which is 39 of the 77 inside two lines at each end. That is one
 convention, not seventy-seven slips -- **this repo cites a method inclusive of the javadoc above
@@ -166,6 +245,7 @@ from __future__ import annotations
 
 import argparse
 import collections
+import difflib
 import io
 import os
 import pathlib
@@ -215,7 +295,7 @@ NOT_A_METHOD = frozenset(("if", "for", "while", "switch", "catch", "synchronized
 #: live count beside each, so a reason that stops being true stops being invisible.
 UNDERIVABLE = (
     ("the span IS the method's extent",
-     "refused: against overlap's 29 over the same 484 claims, and the deltas pile up on (-1,0), "
+     "refused: against overlap's 29 over the same 485 claims, and the deltas pile up on (-1,0), "
      "(-1,-1), (0,+1), (-2,-1) -- this repo cites a method inclusive of its javadoc and "
      "exclusive of its closing brace, so the strong reading measures the house style"),
     ("a dotted name anywhere in the segment",
@@ -227,6 +307,11 @@ UNDERIVABLE = (
     ("a bare `:NNN` counting from an anchor in another cell",
      "underivable here: `empty-cells.tsv`'s `getCanvas() at :67` counts from a `GelAnalyzer.java` "
      "citation in a different column of the same row, and a row is one line"),
+    ("a dotted name the anchor writes but does not declare as a method",
+     "refused: brace-walking finds methods, and every one of these sites is a real FIELD -- "
+     "`Menus.pluginsPrefs`, `Opener.types`, `ProgressBar.HEIGHT`, "
+     "`FloatBlitter.divideByZeroValue`. `NO SUCH MEMBER` therefore fires only where the file "
+     "does not write the word AT ALL, which is the half no field can be hiding in"),
     ("a range that WRITES the name counts as pointing at it",
      "refused: it would silence 2 of the 30, and one of those 2 is real -- "
      "`Calibration.setUnit` cited `:106-111` lands on `setXUnit`, which happens to call "
@@ -283,12 +368,14 @@ class Java:
     """One vendored `.java`, with its method extents and where it writes a name."""
 
     def __init__(self, text: str):
+        self.text = text
         self.lines = text.split("\n")
         self.bare = strip_java(text)
         self.bare_lines = self.bare.split("\n")
         self._line_of = self._line_index()
         self.methods = self._walk()
         self._occ: dict[str, list[int]] = {}
+        self._word: dict[str, bool] = {}
 
     def _line_index(self) -> list[int]:
         out, line = [], 1
@@ -356,6 +443,19 @@ class Java:
             pat = re.compile(r"\b" + re.escape(name) + r"\s*\(")
             self._occ[name] = [i + 1 for i, line in enumerate(self.bare_lines) if pat.search(line)]
         return self._occ[name]
+
+    def writes(self, name: str) -> bool:
+        """Does the file contain this word ANYWHERE -- code, comment or javadoc alike?
+
+        The deliberate opposite of `occurrences`, which reads the blanked text because a name
+        in a comment is not a call. Here the question is whether the class has a member of
+        this name at all, and the conservative answer takes the comment as evidence: ij1's
+        javadoc names its own fields constantly, and a field is exactly what brace-walking
+        cannot see. `NO SUCH MEMBER` fires only where the word is absent from all of it.
+        """
+        if name not in self._word:
+            self._word[name] = bool(re.search(r"\b" + re.escape(name) + r"\b", self.text))
+        return self._word[name]
 
     def enclosing(self, a: int, b: int) -> tuple[str, int, int] | None:
         """The innermost method extent the span touches, or None where it touches none."""
@@ -483,18 +583,53 @@ def site_claims(cite: Cite, src: Java) -> list[tuple[str, int, int]]:
     return out
 
 
-def method_claims(cite: Cite, src: Java) -> list[str]:
-    """Clause 3's claims: each `Anchor.method` written immediately beside the citation."""
+def _dotted(cite: Cite) -> list[str]:
+    """Each `Anchor.name` written IMMEDIATELY beside this citation, the citations themselves
+    excluded. Gate 2 is the adjacency; the exclusion is gate 6 and it is #230's.
+
+    `<Anchor>.java` satisfies the dotted shape, so a segment carrying two citations reads the
+    first one's own file extension as a member of the second one's class. Measured: 23 sites,
+    every one of them a citation and not prose, concentrated in `empty-cells.tsv` where a row
+    is one line holding a dozen rulings. Clause 3 never noticed because `java` is not a method
+    name and its filter dropped them silently; clause 5 asks the opposite question and would
+    have reported all 23 as invented members.
+
+    Excluding by the literal word `java` would work today and is the wrong rule: it describes
+    the extension rather than the reason. A match that lies INSIDE a citation is part of one.
+    """
+    spans = [(m.start(), m.end()) for m in CITE.finditer(cite.segment)]
     out = []
     for m in re.finditer(r"\b" + re.escape(cite.anchor) + r"\.([A-Za-z_][A-Za-z0-9_]*)",
                          cite.segment):
-        if m.group(1) not in src.methods:
+        if any(lo <= m.start() < hi for lo, hi in spans):
             continue
         if m.end() <= cite.at and _adjacent(cite.segment, m.end(), cite.at):
             out.append(m.group(1))
         elif m.start() >= cite.end and _adjacent(cite.segment, cite.end, m.start()):
             out.append(m.group(1))
     return out
+
+
+def method_claims(cite: Cite, src: Java) -> list[str]:
+    """Clause 3's claims: each `Anchor.method` written immediately beside the citation."""
+    return [n for n in _dotted(cite) if n in src.methods]
+
+
+def member_claims(cite: Cite, src: Java) -> list[str]:
+    """Clause 5's claims: each `Anchor.name` beside the citation that the class has no member
+    of -- not a method it declares, and not a word the file writes anywhere at all.
+
+    This is the question a span oracle cannot ask. Clause 3 checks where a range points and is
+    silent when the name does not resolve, because `if name not in src.methods: continue` was
+    written as a gate against English words and reads an invented member as a non-claim.
+    """
+    return [n for n in _dotted(cite) if n not in src.methods and not src.writes(n)]
+
+
+def field_like(cite: Cite, src: Java) -> list[str]:
+    """The refused middle: a name beside the citation that the file writes but does not declare
+    as a method. Counted so `--loose` can print it, never a finding -- see `UNDERIVABLE`."""
+    return [n for n in _dotted(cite) if n not in src.methods and src.writes(n)]
 
 
 def refusal_claims(cite: Cite, src: Java) -> list[str]:
@@ -505,6 +640,13 @@ def refusal_claims(cite: Cite, src: Java) -> list[str]:
         if src.occurrences(name):
             out.append(name)
     return out
+
+
+#: Every part `audit` partitions the citations into, named once. A synthetic audit in a test has
+#: to hold all of them or `findings` reads a key that is not there -- and it was three tests that
+#: had typed the list out, which is #180's *"read it off the module"* in a second register.
+BUCKETS = ("all", "no_tree", "off_end", "site", "method", "refusal", "member",
+           "site_ok", "method_ok", "refusal_ok", "contained_bad", "field_like", "silent")
 
 
 class Verdict:
@@ -520,8 +662,7 @@ class Verdict:
 def audit(cites: list[Cite] | None = None) -> dict:
     """Partition the citations and name every disagreement, clause by clause."""
     cites = cites if cites is not None else citations()
-    out: dict = {k: [] for k in ("all", "no_tree", "off_end", "site", "method", "refusal",
-                                 "site_ok", "method_ok", "refusal_ok", "contained_bad")}
+    out: dict = {k: [] for k in BUCKETS}
     out["all"] = cites
     for cite in cites:
         src = java(cite.anchor + ".java")
@@ -537,7 +678,15 @@ def audit(cites: list[Cite] | None = None) -> dict:
                 cite, "OFF THE END", f"{cite.anchor}@{cite.cited}",
                 f"{cite.anchor}.java has {last} lines"))
             continue
-        for name, a, b in site_claims(cite, src):
+        sites, methods = site_claims(cite, src), method_claims(cite, src)
+        members, refusals = member_claims(cite, src), refusal_claims(cite, src)
+        out["field_like"] += [(cite, n) for n in field_like(cite, src)]
+        if not (sites or methods or members or refusals):
+            # #230's acceptance criterion 1: the size of the class NO oracle reaches, derived
+            # rather than estimated. A citation lands here when nothing beside it names a
+            # method, a site or a construct -- a bare span in a sentence of prose.
+            out["silent"].append(cite)
+        for name, a, b in sites:
             occ = src.occurrences(name)
             key = f"{cite.anchor}.{name}@{a}" + (f"-{b}" if b != a else "")
             if any(a <= o <= b for o in occ):
@@ -546,7 +695,15 @@ def audit(cites: list[Cite] | None = None) -> dict:
                 out["site"].append(Verdict(
                     cite, "SITE", key,
                     f"{cite.anchor}.java writes {name!r} at {occ[:5]}, not in :{a}-{b}"))
-        for name in method_claims(cite, src):
+        for name in members:
+            near = difflib.get_close_matches(name, sorted(src.methods), n=3, cutoff=0.6)
+            out["member"].append(Verdict(
+                cite, "NO SUCH MEMBER", f"{cite.anchor}.{name}",
+                f"{cite.anchor}.java declares no method {name!r} and does not write that word "
+                f"anywhere in the file"
+                + (f". The closest names it does declare, by string distance, are {near}"
+                   if near else "")))
+        for name in methods:
             ext = src.methods[name]
             key = f"{cite.anchor}.{name}@{cite.cited}"
             if any(lo <= b and a <= hi for a, b in cite.spans for lo, hi in ext):
@@ -556,7 +713,7 @@ def audit(cites: list[Cite] | None = None) -> dict:
                     cite, "METHOD", key, f"{cite.anchor}.{name} is {_fmt(ext)}"))
             if not any(lo <= a and b <= hi for a, b in cite.spans for lo, hi in ext):
                 out["contained_bad"].append(cite)     # the refused strong reading, counted only
-        for name in refusal_claims(cite, src):
+        for name in refusals:
             occ = src.occurrences(name)
             hits = []
             for a, b in cite.spans:
@@ -584,11 +741,19 @@ def _fmt(ext: list[tuple[int, int]]) -> str:
 #: `line_citations.DRIFT_DEBT` moves: red when a count grows, and red when it falls, because an
 #: unread pin is how a debt stops being one.
 #:
-#: **The shape in the `Menus` and `ImagePlus` entries is worth more than the entries.** Several
-#: neighbouring methods are off by a CONSTANT -- `addPlugInItem` and `addCheckboxItem` both by 8,
+#: **The shape in the `Menus` entries is worth more than the entries.** Several neighbouring
+#: methods are off by a CONSTANT -- `addPlugInItem` and `addCheckboxItem` both by 8,
 #: `validShortcut` and `shortcutInUse` both by 74 -- which is #182's finding again and its own
 #: diagnosis: a run of citations agreeing with each other and disagreeing with the tree by a
 #: constant is a transcription taken against another copy of the file, not a slip per line.
+#:
+#: **That diagnosis was stated of the `ImagePlus` entries too, and `--clusters` refutes it
+#: there.** #230 gave the hypothesis the test it had never had -- one copy of a file shifts
+#: methods, it does not reorder them -- and `image_plus.py`'s six `ImagePlus` citations put two
+#: pairs out of order and its two `ImageProcessor` citations one. They are individually wrong,
+#: not one transcription. The `Menus` and `Calibration` entries pass the same test and keep the
+#: reading. The entries below are unchanged: which copy a citation followed is a question about
+#: how to CORRECT them, and correcting any of them lowers a pin in the same commit.
 #:
 #: Every entry was read against the pinned tree before it was written down. **One of the thirty
 #: is not a wrong citation** and says so: `Opener.allSameSizeAndType@818-819` cites the call
@@ -678,7 +843,7 @@ def findings(a: dict | None = None) -> list[str]:
         out.append(f"NOTE: no source tree at {TREE.relative_to(ROOT).as_posix()}, so there is "
                    f"no oracle and nothing below was checked")
         return out
-    verdicts = a["off_end"] + a["site"] + a["method"] + a["refusal"]
+    verdicts = a["off_end"] + a["site"] + a["method"] + a["refusal"] + a["member"]
     seen = collections.Counter(v.key for v in verdicts)
     for verdict in verdicts:
         if verdict.key in CITATION_DEBT:
@@ -702,28 +867,99 @@ def findings(a: dict | None = None) -> list[str]:
 
 def report(a: dict, out=sys.stdout) -> None:
     reach = len(a["site"]) + len(a["site_ok"]) + len(a["method"]) + len(a["method_ok"]) \
-        + len(a["refusal"]) + len(a["refusal_ok"])
+        + len(a["refusal"]) + len(a["refusal_ok"]) + len(a["member"])
     print(f"{len(a['all'])} range citation(s) over {len({c.path for c in a['all']})} file(s); "
           f"{reach} claim(s) reached by an oracle", file=out)
+    # #230's first acceptance criterion. The claim count above is per CLAIM and one citation
+    # can carry several, so it cannot say how big the unreached class is; this line can.
+    print(f"  per citation: {len(a['silent'])} carry no claim any clause can read, "
+          f"{len(a['all']) - len(a['silent']) - len(a['no_tree']) - len(a['off_end'])} carry "
+          f"one, {len(a['no_tree'])} name a class off the tree, {len(a['off_end'])} run off "
+          f"the end of their file", file=out)
     print(f"  OFF THE END {len(a['off_end'])}   "
           f"SITE {len(a['site'])}/{len(a['site']) + len(a['site_ok'])}   "
           f"METHOD {len(a['method'])}/{len(a['method']) + len(a['method_ok'])}   "
-          f"REFUSAL {len(a['refusal'])}/{len(a['refusal']) + len(a['refusal_ok'])}"
+          f"REFUSAL {len(a['refusal'])}/{len(a['refusal']) + len(a['refusal_ok'])}   "
+          f"NO SUCH MEMBER {len(a['member'])}"
           f"   (disagreeing / claims)", file=out)
     ghosts = collections.Counter(c.anchor for c in a["no_tree"])
     print(f"  refused: {len(a['no_tree'])} citation(s) name a class the vendored tree has not "
           f"got -- {', '.join('%s %d' % kv for kv in ghosts.most_common(6))}", file=out)
-    by = collections.Counter(v.key for v in a["off_end"] + a["site"] + a["method"] + a["refusal"])
+    by = collections.Counter(v.key for v in a["off_end"] + a["site"] + a["method"]
+                             + a["refusal"] + a["member"])
     for key, n in by.most_common():
         debt = CITATION_DEBT.get(key)
         print("  %-46s %d site(s)%s" % (key, n, "  (debt)" if debt else "  ** UNDEBTED **"),
               file=out)
 
 
+def clusters(a: dict | None = None) -> list[dict]:
+    """Every (document, anchor) whose `METHOD` disagreements can be read together, with the one
+    thing that can falsify *"this was transcribed against another copy of the file"*.
+
+    The fourth reading #230 listed, answered here rather than deferred: the hypothesis
+    has a test. A copy of a file
+    shifts a method's lines; it does not REORDER the methods relative to each other. So take
+    the disagreements of one document against one class, sort them by the line they cite, and
+    ask whether the lines they really are at rise in the same order. They must, under one copy,
+    whatever the deltas do -- a block inserted above shifts everything below it down, a block
+    deleted shifts it up, and neither swaps two methods round.
+
+    An inversion is therefore a citation that cannot be explained by any single alternate copy,
+    and the count of them is what this returns beside the deltas.
+    """
+    a = a if a is not None else audit()
+    per = collections.defaultdict(list)
+    for v in a["method"]:
+        name = v.key.split("@")[0].split(".", 1)[1]
+        src = java(v.cite.anchor + ".java")
+        for ca, _cb in v.cite.spans:
+            # An overloaded name has several extents and the cited span disagrees with all of
+            # them; the nearest start is the one that makes the delta smallest, which is the
+            # reading most favourable to the citation and so the honest one to test.
+            lo, _hi = min(src.methods[name], key=lambda e: abs(e[0] - ca))
+            per[(v.cite.path, v.cite.anchor)].append((name, ca, lo))
+    out = []
+    for (path, anchor), rows in sorted(per.items()):
+        rows.sort(key=lambda r: r[1])
+        real = [r[2] for r in rows]
+        inversions = sum(1 for i in range(len(real)) for j in range(i + 1, len(real))
+                         if real[i] > real[j])
+        deltas = [r[2] - r[1] for r in rows]
+        if len(rows) < 2:
+            verdict = "single citation, no cluster to read"
+        elif inversions:
+            verdict = (f"NOT ONE COPY -- {inversions} pair(s) out of order, so no single "
+                       f"alternate file explains these")
+        elif len(set(deltas)) == 1:
+            verdict = f"ONE COPY, CONSTANT SHIFT of {deltas[0]:+d}"
+        else:
+            verdict = "order preserved, so one alternate copy remains possible"
+        out.append({"path": path, "anchor": anchor, "rows": rows, "deltas": deltas,
+                    "inversions": inversions, "verdict": verdict})
+    return out
+
+
+def print_clusters(a: dict, out=sys.stdout) -> None:
+    """The cluster reading, per document and class, with the deltas in cited-line order."""
+    rows = clusters(a)
+    reorder = [c for c in rows if c["inversions"]]
+    print(f"{len(rows)} (document, class) cluster(s) over the METHOD disagreements; "
+          f"{len(reorder)} cannot be one alternate copy of the file", file=out)
+    for c in rows:
+        print("  %-52s %-15s %s" % (c["path"], c["anchor"],
+                                    ", ".join("%s %+d" % (n, d)
+                                              for (n, _ca, _lo), d in zip(c["rows"],
+                                                                          c["deltas"]))),
+              file=out)
+        print("  %-68s %s" % ("", c["verdict"]), file=out)
+
+
 def print_loose(a: dict, out=sys.stdout) -> None:
     """The readings this module refuses, each with the count it would have produced."""
     live = {
         "the span IS the method's extent": len(a["contained_bad"]),
+        "a dotted name the anchor writes but does not declare as a method": len(a["field_like"]),
         "a dotted name anywhere in the segment": None,
         "a negative ruling naming no construct": None,
         "a bare `:NNN` counting from an anchor in another cell": None,
@@ -741,6 +977,9 @@ def main(argv=None) -> int:
     ap.add_argument("--file", default=None, help="name every disagreement in one file")
     ap.add_argument("--loose", action="store_true",
                     help="the readings this module refuses, with their counts")
+    ap.add_argument("--clusters", action="store_true",
+                    help="the METHOD disagreements grouped by document and class, with the "
+                         "order test that falsifies `another copy of the file`")
     args = ap.parse_args(argv)
     a = audit()
     bad = findings(a)
@@ -753,10 +992,12 @@ def main(argv=None) -> int:
               f"disagreeing, {len(bad)} finding(s)")
         return 1 if hard else 0
     report(a)
+    if args.clusters:
+        print_clusters(a)
     if args.loose:
         print_loose(a)
     if args.file:
-        for verdict in a["off_end"] + a["site"] + a["method"] + a["refusal"]:
+        for verdict in a["off_end"] + a["site"] + a["method"] + a["refusal"] + a["member"]:
             if args.file in verdict.cite.path:
                 print("  %-34s %-12s %-40s %s" % (verdict.cite.where, verdict.kind,
                                                   verdict.key, verdict.detail))
