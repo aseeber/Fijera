@@ -165,6 +165,16 @@ from pyfiji.ij1 import menus                                        # noqa: E402
 #: to have finished is [#229](https://github.com/aseeber/PyFiji/issues/229).
 BARE_CHECK = "reading: report_check tracks map #140's backlog; --origins is the gate half"
 
+#: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
+#: decline, as `<tag>: <what is not compared, and what would restore it>`. It is a separate
+#: axis from `BARE_CHECK` above and a tool can need both: that one says what the **exit code**
+#: means, this one says which comparisons did not happen. Conflating them would have forced a
+#: choice here, since this check is a `reading:` *and* declines.
+DECLINES = (
+    "reconcile: the committed inventory against the install's own tree, so a plugin added "
+    "since the measurement re-keys every index path after it (#105) -- pass --ijpath",
+)
+
 INVENTORY = "docs/wayfinder/command-inventory.tsv"
 GEOMETRY = "docs/wayfinder/menu-geometry.tsv"
 ROWS = "docs/wayfinder/menu-geometry-rows.tsv"
@@ -1927,7 +1937,8 @@ def tree_for(ijpath=None, out=sys.stdout):
     """
     roots = nested_inventory()
     if ijpath is None:
-        print("no --ijpath: predicting against the committed inventory as measured.\n"
+        print("DECLINED reconcile: no --ijpath, predicting against the committed inventory "
+              "as measured.\n"
               "  If the install has gained a plugin since, every index path after it "
               "names its neighbour (#105) — `python tools/install_drift.py --ijpath "
               "<install>` is the check.", file=out)

@@ -191,6 +191,18 @@ GATED_WITHOUT_AN_INSTALL = (
     ("Plugins > Utilities > Find Commands...", "accelerator", "", "Ctrl+L"),
 )
 
+#: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
+#: decline, as `<tag>: <what is not compared, and what would restore it>`. Two, because they
+#: are two comparisons and not one omission: a **shut gate** softens the per-row assertion for
+#: the rows above, and the install's whole contribution is not ratcheted at all. The comment
+#: below the second one had already written #228's argument -- *a check that silently softened
+#: when the flag was absent would be soft on every CI run* -- and answered it the way #228
+#: settled: say so out loud rather than fail. All this adds is a shape a sweep can read.
+DECLINES = (
+    "gated: the accelerator of every row a Fiji-side mechanism EDITS -- pass --ijpath",
+    "missing: the ratchet over the rows an install contributes -- pass --ijpath",
+)
+
 #: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
 #: rather than tested for one at a time. There are two here and **three in the
 #: vocabulary** as of ADR 0018 — `NotIj1` joins them in #69, with the first rows read out
@@ -1633,7 +1645,7 @@ def report_converse(report, ours, drifted):
         report.ok("every paired row's accelerator, checkbox state and enabled state is "
                   "Fiji's" + (", with nothing allowed for" if _IJPATH else ""))
     for path, what, theirs, mine in gated:
-        report.note(f"{path}: Fiji {theirs!r}, ij1 and so a bare PyFiji {mine!r} "
+        report.note(f"DECLINED gated: {path}: Fiji {theirs!r}, ij1 and so a bare PyFiji {mine!r} "
                     f"— the mechanism is in the install; NOT asserted without --ijpath")
 
     # **The ratchet, and it is `--ijpath`'s to assert.** Without an install the missing rows
@@ -1643,8 +1655,8 @@ def report_converse(report, ours, drifted):
     # direction over.
     if not _IJPATH:
         report.note()
-        report.note(f"{len(d.missing)} of Fiji's rows are absent, which is what an install "
-                    f"contributes; NOT asserted without --ijpath")
+        report.note(f"DECLINED missing: {len(d.missing)} of Fiji's rows are absent, which is "
+                    f"what an install contributes; NOT asserted without --ijpath")
         return
 
     # **The install can be ahead of the measurement, and this comparison cannot see it** — a

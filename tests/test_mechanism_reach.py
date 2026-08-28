@@ -147,6 +147,29 @@ def test_check_is_green_and_says_what_it_will_not_assert():
     assert "ContrastAdjuster" in text
 
 
+def test_the_declined_re_derivation_is_announced_on_its_own_line_where_the_tree_is_absent():
+    """[#228](https://github.com/aseeber/PyFiji/issues/228): this decline is invisible on this
+    box, because `build/ij1src` is unpacked here and it fires only where it is not.
+
+    It used to be a clause appended to the tail of the paragraph `_say` prints, where neither
+    a reader nor `tools/check_sweep.py` would find it — and it is the measured reason that
+    sweep reads the marker off a **run** rather than off a table: an authored census of
+    declining tools would have been wrong about this one on whichever box wrote it.
+    """
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        mr._say([], rederived=False)
+    lines = out.getvalue().splitlines()
+    marked = [ln for ln in lines if ln.startswith("DECLINED rederive:")]
+    assert len(marked) == 1, "one line, at the head of the line, so a sweep can read it"
+    assert "build/ij1src" in marked[0], "and it names what would restore the comparison"
+
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        mr._say([], rederived=True)
+    assert "DECLINED" not in out.getvalue(), "and nothing is declined when the tree is there"
+
+
 def test_the_calibration_reproduces_and_is_the_shape_it_claims(tree):
     fresh = mr.render(mr.calibrate(tree))
     assert mr.digest(fresh) == mr.DIGEST

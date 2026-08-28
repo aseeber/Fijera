@@ -141,6 +141,15 @@ REQUIRED_DUMPS = ("warped_source_f32.raw", "warped_source_mask_f32.raw",
                   "warped_source_16.raw", "qc_blue.raw",
                   "overlap_mask_8.raw", "overlap_mask_16.raw")
 
+#: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
+#: decline, as `<tag>: <what is not compared, and what would restore it>`. `missing_inputs`
+#: above names four different ways to arrive here and they all decline the same comparison, so
+#: the tag is one and the sentence it prints beside it is the one that says which.
+DECLINES = (
+    "fit: the committed affine-fit-python.tsv against a fresh survey -- pass --port-mapping, "
+    "with the specimen and the five --measure dumps present",
+)
+
 
 def missing_inputs(port_mapping):
     """Why this cannot be measured here, or None when it can.
@@ -941,7 +950,7 @@ def main(argv=None):
     # reference* has destroyed the thing it was measuring against.
     why = missing_inputs(args.port_mapping)
     if why:
-        print(f"SKIP {OUT_TSV.name}: {why}. Nothing written, nothing checked.")
+        print(f"DECLINED fit: SKIP {OUT_TSV.name}: {why}. Nothing written, nothing checked.")
         return 0
 
     text = survey(args.port_mapping).text()
