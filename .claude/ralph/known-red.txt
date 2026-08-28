@@ -27,6 +27,18 @@
 # `CLAUSE_DEBT` and `TRIAGE_ADMITS` already apply to their own recorded numbers -- a debt
 # nobody re-reads is a debt that becomes a lie.
 #
+# MEASURE IT IN THE SHELL THE LOOP RUNS IN
+# ========================================
+# This baseline was first taken from Git Bash while the loop runs from PowerShell, and the
+# two disagree. `tools/menu_census.py` and `tools/sampled_cells.py` shell out to `grep`,
+# which is in Git's usr\bin and not on PATH in PowerShell or cmd -- so they throw there and
+# pass under Git Bash. The first real run reported 25 failures against an iteration that had
+# not touched either file, and the ticket was refused for it.
+#
+# `ralph.ps1` now puts Git's usr\bin on PATH and preflight refuses without `grep`, so the
+# environments agree. The lesson outlives the fix: a recorded set of expected failures is only
+# true of the environment it was measured in, and this one described a machine nobody used.
+#
 # Read the live list off the suite, never off this file. To refresh after #201 lands:
 #   .venv\Scripts\python.exe -m pytest -q -rf
 #
