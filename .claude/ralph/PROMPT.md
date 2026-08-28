@@ -89,8 +89,12 @@ iteration fails:
   outside its `git ls-files` corpus. Committing put it in and eleven fixtures were read as
   live claims at once.
 - `range_citations` ([#235](https://github.com/aseeber/PyFiji/issues/235)) repeated it
-  exactly: 14 findings, **all but one** of them inside `tests/test_range_citations.py`, and
-  a test asserting *"the real tree fires nothing"* that the real tree contradicted.
+  exactly: 14 findings and **not one of them a real defect in the tree** — ten in
+  `tests/test_range_citations.py`, one in the tool's own docstring, and three because the
+  docstring's worked examples added a site to the very debts the ticket had pinned from the
+  tree *before that file existed*. A tool that counts sites cannot cite one in its own
+  explanation without moving the count. Its test asserting *"the real tree fires nothing"*
+  was contradicted by the real tree.
 
 Your fixtures have to spell the pattern to test it, and a tool whose corpus is `git ls-files`
 cannot tell your fixture from a document. So **defer the spelling to run time**. The repo has
@@ -176,9 +180,11 @@ that is not your own opinion of your own work.
 
 Three places, and they are not redundant:
 
-- **The issue**: `gh issue comment <n> --body-file <file>`. **Do not close it** — the loop
-  closes it after the merge lands, so that a red ratchet cannot leave a closed issue whose
-  work never merged.
+- **The issue**: `gh issue comment <n> --body-file <file>`. **Do not close it yourself.**
+  Open the PR body with `Resolves #<n>` and let GitHub close it when the PR merges — that
+  fires on merge and never on open, so a red gate still cannot leave a closed issue whose work
+  never landed. The loop closes it too, as a fallback for a PR body that forgot the keyword.
+  (#235 was closed exactly this way, which is why the loop's own close never ran.)
   Use `--body-file` with a UTF-8 file, **never** `--body` with an inline string — this
   box's default encoding is cp1252 and an inline body silently double-encodes every dash
   and quote. `docs/agents/issue-tracker.md` has the whole account of how that corrupted
