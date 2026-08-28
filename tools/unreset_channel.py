@@ -475,7 +475,14 @@ def _four_launches() -> list[str]:
     return out
 
 
-def findings() -> list[tuple[str, list[str]]]:
+def sections() -> list[tuple[str, list[str]]]:
+    """The report, in titled groups. **Not** the complaint list -- that is `findings()`.
+
+    This was called `findings()` until [#213](https://github.com/aseeber/PyFiji/issues/213), and
+    the name had to move: every other instrument here spells its complaint list `findings()`, and
+    `check_clauses.SEAM` looks for exactly that name, so the one tool whose `findings()` returned
+    prose was also the tool whose 18 clauses were all still inline in `check()`.
+    """
     tr = trajectory()
     by_kind = collections.Counter(m["kind"] for m in tr)
     groups: list[tuple[str, list[str]]] = []
@@ -538,7 +545,7 @@ def findings() -> list[tuple[str, list[str]]]:
 
 def report() -> str:
     out = ["== the channel the harness cannot reset (#178) =="]
-    for title, lines in findings():
+    for title, lines in sections():
         out.append("")
         out.append("  " + title)
         out.extend("    " + line for line in lines)
@@ -562,109 +569,129 @@ def trace(base: pathlib.Path = WAYFINDER) -> str:
 
 
 # ---------------------------------------------------------------- the ratchets
-def check() -> tuple[list[str], list[str]]:
-    """Findings, and the things this module deliberately cannot check."""
+def findings() -> list[str]:
+    """Every complaint a query can raise against the ruling above. Empty list is the pass.
+
+    **Each one opens with a short tag**, because [#180](https://github.com/aseeber/PyFiji/issues/180)
+    measured all 18 of them as clauses no test could tell from being deleted: the only thing
+    asserting them was `check() == ([], ...)`, which trips *a* clause and names none.
+    [#213](https://github.com/aseeber/PyFiji/issues/213) split the list out of `check()` and gave
+    each clause a test that plants a fault only it catches -- `tests/test_unreset_channel.py`'s
+    `tags()` splits on the first colon, so a tag may not contain one.
+    """
     out: list[str] = []
-    unchecked: list[str] = []
     tr = trajectory()
     by_kind = collections.Counter(m["kind"] for m in tr)
 
     for kind, want in (("unattributable", UNATTRIBUTABLE), ("race", RACES),
                        ("ownership", OWNERSHIP), ("door", 2), ("reset", 2), ("carry", 2)):
         if by_kind[kind] != want:
-            out.append("%s MOVES: %d, pinned %d. Either a row gained a door, or the desktop was "
-                       "quieter, or the halves were re-driven -- all three are findings."
-                       % (kind.upper(), by_kind[kind], want))
+            out.append(f"moves: {kind.upper()} MOVES {by_kind[kind]}, pinned {want}. Either a row "
+                       f"gained a door, or the desktop was quieter, or the halves were re-driven "
+                       f"-- all three are findings.")
 
     for name, want in CARRY.items():
         got = reading(half(name)[0])
         if got != want:
-            out.append("CARRY CHANGED on half %s: %r, pinned %r. This is what the launch "
-                       "inherited; if it moved, the halves were re-driven." % (name, got, want))
+            out.append(f"carry: CHANGED on half {name}: {got!r}, pinned {want!r}. This is what "
+                       f"the launch inherited; if it moved, the halves were re-driven.")
     for m in tr:
         if m["kind"] == "reset" and int(m["row"]) != RESET_ROW:
-            out.append("RESET MOVE NOT AT ROW %d: half %s row %s -- the flush is supposed to "
-                       "follow the door row." % (RESET_ROW, m["half"], m["row"]))
+            out.append(f"reset-row: a reset move is not at row {RESET_ROW}: half {m['half']} row "
+                       f"{m['row']} -- the flush is supposed to follow the door row.")
         if m["kind"] == "door" and m["label"] != DOOR[0]:
-            out.append("A SECOND ROW REACHES THE DOOR: %r on half %s. outside_jvm.ARMS said one."
-                       % (m["label"], m["half"]))
+            out.append(f"second-door: A SECOND ROW REACHES THE DOOR: {m['label']!r} on half "
+                       f"{m['half']}. outside_jvm.ARMS said one.")
 
     for name in ("a", "b"):
         c = census(name)
         if c["owned, rendered null"] != OWNED[name]:
-            out.append("OWNED READINGS on half %s: %d, pinned %d."
-                       % (name, c["owned, rendered null"], OWNED[name]))
+            out.append(f"owned: OWNED READINGS on half {name}: {c['owned, rendered null']}, "
+                       f"pinned {OWNED[name]}.")
         if c["no snapshot"] != NO_SNAPSHOT_PER_HALF:
-            out.append("NO-SNAPSHOT ROWS on half %s: %d, pinned %d -- the denominator of every "
-                       "count here." % (name, c["no snapshot"], NO_SNAPSHOT_PER_HALF))
+            out.append(f"no-snapshot: NO-SNAPSHOT ROWS on half {name}: {c['no snapshot']}, pinned "
+                       f"{NO_SNAPSHOT_PER_HALF} -- the denominator of every count here.")
         rows = half(name)
         if len(rows) != ROWS_PER_HALF:
-            out.append("HALF %s IS %d ROWS, pinned %d." % (name, len(rows), ROWS_PER_HALF))
+            out.append(f"half-rows: HALF {name} IS {len(rows)} ROWS, pinned {ROWS_PER_HALF}.")
         for label, idx in (READER, DOOR, CHOOSER):
             if rows[idx - 1]["label"] != label:
-                out.append("ROW %d OF HALF %s IS %r, not %r -- the corpus moved."
-                           % (idx, name, rows[idx - 1]["label"], label))
+                out.append(f"row-label: ROW {idx} OF HALF {name} IS "
+                           f"{rows[idx - 1]['label']!r}, not {label!r} -- the corpus moved.")
 
     texts = {m["to"] for m in tr} | {m["from"] for m in tr}
     unknown = sorted(t for t in texts if t.startswith("text:") and t not in FOREIGN_TEXT)
     if unknown:
-        out.append("A TEXT VALUE NOBODY NAMED: %s. FOREIGN_TEXT is a list rather than a count so "
-                   "this is a finding." % unknown)
+        out.append(f"unknown-text: A TEXT VALUE NOBODY NAMED: {unknown}. FOREIGN_TEXT is a list "
+                   f"rather than a count so this is a finding.")
 
     src = (HERE / "run_order_tiers.py").read_text(encoding="utf-8")
     if REFUTED_FIX in src:
-        out.append("run_order_tiers STILL PRESCRIBES THE REFUTED FIX (%r)." % REFUTED_FIX)
+        out.append(f"refuted-live: run_order_tiers STILL PRESCRIBES THE REFUTED FIX "
+                   f"({REFUTED_FIX!r}).")
     import run_order_tiers
     if REFUTED_BY not in run_order_tiers.CAUSES.get("a channel outside the JVM", ""):
-        out.append("run_order_tiers' `a channel outside the JVM` no longer names %r. The negative "
-                   "pin only says the old prescription is gone; this one says the correction is "
-                   "still there." % REFUTED_BY)
+        out.append(f"refuted-correction: run_order_tiers' `a channel outside the JVM` no longer "
+                   f"names {REFUTED_BY!r}. The negative pin only says the old prescription is "
+                   f"gone; this one says the correction is still there.")
 
     import command_survey
     if KEY in command_survey.PRODUCED:
-        out.append("%r JOINED command_survey.PRODUCED, which turns four rows' refusal into a "
-                   "comparison against the operator's clipboard. #188 owns what to assert instead."
-                   % KEY)
+        out.append(f"produced: {KEY!r} JOINED command_survey.PRODUCED, which turns four rows' "
+                   f"refusal into a comparison against the operator's clipboard. #188 owns what "
+                   f"to assert instead.")
     if READER[0] in [lab for lab, _ in cells_carrying_key()]:
-        out.append("THE READER ROW NOW CARRIES THE KEY IN THE JOINED TABLE, which would mean its "
-                   "own command moved the channel. It reads; it does not write.")
+        out.append("reader-carries: THE READER ROW NOW CARRIES THE KEY IN THE JOINED TABLE, which "
+                   "would mean its own command moved the channel. It reads; it does not write.")
 
     import settle_and_sweep
     if settle_and_sweep.CHOOSER_INDEX != CHOOSER[1]:
-        out.append("INDEX CONVENTIONS DIVERGED: settle_and_sweep puts %r at %d and this module at "
-                   "%d. Two readings of one table must not count rows differently."
-                   % (CHOOSER[0], settle_and_sweep.CHOOSER_INDEX, CHOOSER[1]))
+        out.append(f"index: CONVENTIONS DIVERGED: settle_and_sweep puts {CHOOSER[0]!r} at "
+                   f"{settle_and_sweep.CHOOSER_INDEX} and this module at {CHOOSER[1]}. Two "
+                   f"readings of one table must not count rows differently.")
 
-    if not (FIRST_RUN_DIR / "command-effects.a.tsv").exists():
-        unchecked.append("the first run's halves are gone from %s, so FIRST_RUN is a record and "
-                         "not a ratchet. They were never committed; that is why this is said "
-                         "rather than passed over." % FIRST_RUN_DIR.as_posix())
-    else:
+    # The same condition `unchecked()` tests, spelled twice on purpose: which half of the answer a
+    # missing `build/cef185` produces is the whole of #180's worktree finding, and a shared helper
+    # would hide that this clause is the one that reads differently off a fresh clone.
+    if (FIRST_RUN_DIR / "command-effects.a.tsv").exists():
         got = summarise(FIRST_RUN_DIR)
         for name in ("a", "b"):
             for k, want in FIRST_RUN[name].items():
                 if got[name][k] != want:
-                    out.append("FIRST RUN half %s %s: %r, pinned %r."
-                               % (name, k, got[name][k], want))
-
-    unchecked.append("whether a re-take reproduces any of it: the halves were driven with the old "
-                     "getter, so this instrument is ahead of its table (#209).")
-    unchecked.append("the class name in `image:null@...`. It is derived from Clipboard.java:106 "
-                     "passing `this`, and no committed byte measures it.")
-    unchecked.append("whether a save-and-restore would be faithful for a clipboard that is not "
-                     "plain text: %d of %d flavours nameable is one clipboard at one moment."
-                     % (FLAVOURS_NAMEABLE, FLAVOURS))
+                    out.append(f"first-run: half {name} {k}: {got[name][k]!r}, pinned {want!r}.")
 
     if not ASSET.exists():
-        out.append("ASSET MISSING: %s -- run --write." % ASSET.name)
+        out.append(f"asset-missing: {ASSET.name} -- run --write.")
     else:
         got_d = digest_of()
         if got_d != DIGEST:
-            out.append("ASSET DIGEST: %s, pinned %s. Re-derive with --write and re-pin, or the "
-                       "table was edited by hand." % (got_d[:16], DIGEST[:16]))
+            out.append(f"asset-digest: {got_d[:16]}, pinned {DIGEST[:16]}. Re-derive with --write "
+                       f"and re-pin, or the table was edited by hand.")
         if [dict(r) for r in _read_asset()] != [dict(r) for r in table()]:
-            out.append("ASSET DOES NOT RE-DERIVE from the committed halves.")
-    return out, unchecked
+            out.append("asset-rederive: the asset DOES NOT RE-DERIVE from the committed halves.")
+    return out
+
+
+def unchecked() -> list[str]:
+    """What this module deliberately cannot settle, said out loud rather than passed over."""
+    out: list[str] = []
+    if not (FIRST_RUN_DIR / "command-effects.a.tsv").exists():
+        out.append("the first run's halves are gone from %s, so FIRST_RUN is a record and "
+                   "not a ratchet. They were never committed; that is why this is said "
+                   "rather than passed over." % FIRST_RUN_DIR.as_posix())
+    out.append("whether a re-take reproduces any of it: the halves were driven with the old "
+               "getter, so this instrument is ahead of its table (#209).")
+    out.append("the class name in `image:null@...`. It is derived from Clipboard.java:106 "
+               "passing `this`, and no committed byte measures it.")
+    out.append("whether a save-and-restore would be faithful for a clipboard that is not "
+               "plain text: %d of %d flavours nameable is one clipboard at one moment."
+               % (FLAVOURS_NAMEABLE, FLAVOURS))
+    return out
+
+
+def check() -> tuple[list[str], list[str]]:
+    """Findings, and the things this module deliberately cannot check."""
+    return findings(), unchecked()
 
 
 def main(argv: list[str] | None = None) -> int:

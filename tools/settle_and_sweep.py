@@ -279,159 +279,185 @@ def downstream_rulings() -> list[str]:
 
 
 def findings() -> list[str]:
-    """Everything a query can settle about the ruling above. Empty list is the pass."""
+    """Everything a query can settle about the ruling above. Empty list is the pass.
+
+    **Every complaint opens with a short tag**, and that is not decoration: #180 measured all 44
+    of these as clauses no test could tell from being deleted, because the only thing asserting
+    them was `findings() == []`. A tag is what lets a test say *this* clause and no other, which
+    is the whole of what [#213](https://github.com/aseeber/PyFiji/issues/213) paid down here --
+    `tests/test_settle_and_sweep.py`'s `tags()` splits on the first colon, so a tag may not
+    contain one.
+    """
     bad: list[str] = []
     rows = table()
 
     for name, want in DIGESTS.items():
         got = digest(WAY / name)
         if got != want:
-            bad.append(f"{name}: sha256 {got[:16]}... != pinned {want[:16]}...")
+            bad.append(f"digest: {name} sha256 {got[:16]}... != pinned {want[:16]}...")
 
     # ---- the shape of the table
     if tuple(rows[0].keys()) != COLUMNS:
-        bad.append(f"columns {tuple(rows[0].keys())} != {COLUMNS}")
+        bad.append(f"columns: {tuple(rows[0].keys())} != {COLUMNS}")
     if len(rows) != ROWS:
-        bad.append(f"{len(rows)} driven rows, pinned {ROWS}")
+        bad.append(f"rows: {len(rows)} driven rows, pinned {ROWS}")
     if {r["arm"] for r in rows} != set(ARMS):
-        bad.append(f"arms {sorted({r['arm'] for r in rows})} != {sorted(ARMS)}")
+        bad.append(f"arms: {sorted({r['arm'] for r in rows})} != {sorted(ARMS)}")
     if len(arm("verbatim")) != VERBATIM_ROWS:
-        bad.append(f"{len(arm('verbatim'))} verbatim rows, pinned {VERBATIM_ROWS}")
+        bad.append(f"verbatim-rows: {len(arm('verbatim'))} verbatim rows, pinned {VERBATIM_ROWS}")
 
     # ---- 1. the parked frame, which is the whole mechanism
     parked = [v for k, v in env().items() if "parked frame" in k]
     if len(parked) != 1:
-        bad.append(f"{len(parked)} thread reports name the parked frame, want 1")
+        bad.append(f"parked-count: {len(parked)} thread reports name the parked frame, want 1")
     else:
         if PARKED_STATE not in parked[0]:
-            bad.append(f"the parked thread is not {PARKED_STATE}: {parked[0][:80]}")
+            bad.append(f"parked-state: the parked thread is not {PARKED_STATE}: {parked[0][:80]}")
         for frame in PARKED_FRAMES:
             if frame not in parked[0]:
-                bad.append(f"the parked frame does not name {frame}")
+                bad.append(f"parked-frame: the parked frame does not name {frame}")
     ends = [v for k, v in env().items() if k.startswith("thread: fixed")]
     if not ends or any(PARKED_STATE == v.split()[0].split("=")[-1] for v in ends):
-        bad.append("no thread report for the fixed arm, or one of them is parked")
+        bad.append("fixed-thread: no thread report for the fixed arm, or one of them is parked")
 
     # ---- 2. the verbatim arm loses the sighting after the chooser, and it is not the row
     ver = arm("verbatim")
     if not sighted(ver[0]) or ver[0]["label"].strip() != BOX:
-        bad.append("the verbatim arm's control is not a sighted box")
+        bad.append("control: the verbatim arm's control is not a sighted box")
     if ver[1]["label"].strip() != CHOOSER or not sighted(ver[1]):
-        bad.append("the verbatim arm's second row is not the sighted chooser")
+        bad.append("chooser-row: the verbatim arm's second row is not the sighted chooser")
     after = ver[2:]
     if not after:
-        bad.append("the verbatim arm has no row after the chooser")
-    for row in after:
-        if sighted(row):
-            bad.append(f"verbatim {row['label'].strip()} after the chooser recorded {row['dlg']}")
-        if row["outcome"] != "TIMED OUT":
-            bad.append(f"verbatim {row['label'].strip()} after the chooser is {row['outcome']}")
-        if row["state"] != UNSEEN:
-            bad.append(f"verbatim {row['label'].strip()} state {row['state']} != {UNSEEN}")
-    if {r["label"].strip() for r in after} != {BOX, "Insert..."}:
-        bad.append("the verbatim arm does not drive a SECOND box after the chooser, so nothing in "
-                   "this table separates the sweep from the row")
+        bad.append("no-after: the verbatim arm has no row after the chooser")
+    else:
+        # The `second-box` complaint below is a statement ABOUT these rows, so it belongs under
+        # the branch where there are some: an empty set is not a table that drove one box, it is
+        # a table that drove none, and `no-after` has already said so. #213 needed this to plant
+        # a fault only `no-after` catches; before it, both fired together and neither was
+        # addressable.
+        for row in after:
+            if sighted(row):
+                bad.append(f"after-sighted: verbatim {row['label'].strip()} after the chooser "
+                           f"recorded {row['dlg']}")
+            if row["outcome"] != "TIMED OUT":
+                bad.append(f"after-outcome: verbatim {row['label'].strip()} after the chooser is "
+                           f"{row['outcome']}")
+            if row["state"] != UNSEEN:
+                bad.append(f"after-state: verbatim {row['label'].strip()} state {row['state']} "
+                           f"!= {UNSEEN}")
+        if {r["label"].strip() for r in after} != {BOX, "Insert..."}:
+            bad.append("second-box: the verbatim arm does not drive a SECOND box after the "
+                       "chooser, so nothing in this table separates the sweep from the row")
 
     # ---- 3. the fix returns the sighting, on the same rows, in the same launch
     boxes = rows_for(BOX, "fixed")
     if len(boxes) < 3:
-        bad.append(f"{len(boxes)} fixed drives of the box, want 3 or more")
+        bad.append(f"box-drives: {len(boxes)} fixed drives of the box, want 3 or more")
     for row in boxes:
         if row["dlg"] != BOX_CELL:
-            bad.append(f"fixed {BOX} recorded {row['dlg']!r}, want {BOX_CELL!r}")
+            bad.append(f"box-cell: fixed {BOX} recorded {row['dlg']!r}, want {BOX_CELL!r}")
         if row["outcome"] != "OK":
-            bad.append(f"fixed {BOX} is {row['outcome']}")
+            bad.append(f"box-outcome: fixed {BOX} is {row['outcome']}")
     if not all(r["outcome"] == "THREW" and sighted(r) for r in rows_for(CHOOSER, "fixed")):
-        bad.append("the fixed arm's chooser row changed outcome or lost its sighting")
+        bad.append("fixed-chooser: the fixed arm's chooser row changed outcome or lost its "
+                   "sighting")
 
     # ---- 4. the regression pair: the fix did not lose what the old path caught
     for label in REGRESSION:
         got = rows_for(label, "fixed")
         if not got:
-            bad.append(f"{label} is not driven under the fix, so nothing checks the regression")
+            bad.append(f"regression-missing: {label} is not driven under the fix, so nothing "
+                       f"checks the regression")
         elif not all(sighted(r) for r in got):
-            bad.append(f"{label} lost its dialog under the fix")
+            bad.append(f"regression-dlg: {label} lost its dialog under the fix")
 
     # ---- 5. Fonts: the sampling race, and what the cell is
     fonts = rows_for(FONTS, "fixed")
     if len(fonts) != FONTS_DRIVES:
-        bad.append(f"{len(fonts)} drives of {FONTS}, pinned {FONTS_DRIVES}")
+        bad.append(f"fonts-drives: {len(fonts)} drives of {FONTS}, pinned {FONTS_DRIVES}")
     for row in fonts:
         if row["dlg"] != FONTS_CELL:
-            bad.append(f"{FONTS} recorded {row['dlg']!r}, want {FONTS_CELL!r}")
+            bad.append(f"fonts-cell: {FONTS} recorded {row['dlg']!r}, want {FONTS_CELL!r}")
         if int(row["ms"]) > 10:
-            bad.append(f"{FONTS} cost {row['ms']} ms, so it no longer returns before its window")
+            bad.append(f"fonts-ms: {FONTS} cost {row['ms']} ms, so it no longer returns before "
+                       f"its window")
     lat = tuple(int(r["latency_ms"]) for r in fonts)
     if lat != FONTS_LATENCY_MS:
-        bad.append(f"{FONTS} latencies {lat} != pinned {FONTS_LATENCY_MS}")
+        bad.append(f"fonts-latency: {FONTS} latencies {lat} != pinned {FONTS_LATENCY_MS}")
     lo, hi = FONTS_LATENCY_BAND
     for value in lat:
         if not lo <= value <= hi:
-            bad.append(f"{FONTS} latency {value} ms outside the measured band {FONTS_LATENCY_BAND}")
+            bad.append(f"fonts-band: {FONTS} latency {value} ms outside the measured band "
+                       f"{FONTS_LATENCY_BAND}")
         if value <= OLD_SETTLE_MS:
-            bad.append(f"{FONTS} latency {value} ms is inside the old {OLD_SETTLE_MS} ms settle, "
-                       f"so the race this module rules on is not there")
+            bad.append(f"fonts-race: {FONTS} latency {value} ms is inside the old "
+                       f"{OLD_SETTLE_MS} ms settle, so the race this module rules on is not there")
 
     # ---- 6. the price, and the ceiling nobody reached
     quiet = tuple(int(r["settle_ms"]) for r in rows_for("Select None", "fixed"))
     if quiet != QUIET_SETTLE_MS:
-        bad.append(f"quiet settle {quiet} != pinned {QUIET_SETTLE_MS}")
+        bad.append(f"quiet: quiet settle {quiet} != pinned {QUIET_SETTLE_MS}")
     deadlines = sum(1 for r in rows if r["settle_why"] != "stable")
     if deadlines != SETTLE_DEADLINES:
-        bad.append(f"{deadlines} row(s) hit the settle ceiling, pinned {SETTLE_DEADLINES}")
+        bad.append(f"deadlines: {deadlines} row(s) hit the settle ceiling, pinned "
+                   f"{SETTLE_DEADLINES}")
     stable, interval, ceiling = settle_rule()
     if ceiling != SETTLE_DEADLINE_MS:
-        bad.append(f"the launch used a {ceiling} ms ceiling, pinned {SETTLE_DEADLINE_MS}")
+        bad.append(f"ceiling: the launch used a {ceiling} ms ceiling, pinned {SETTLE_DEADLINE_MS}")
     floor = stable * interval
     for row in rows:
         if int(row["settle_samples"]) < stable + 1:
-            bad.append(f"{row['label'].strip()} settled in {row['settle_samples']} samples, "
-                       f"fewer than the {stable + 1} the rule needs to call anything quiet")
+            bad.append(f"samples: {row['label'].strip()} settled in {row['settle_samples']} "
+                       f"samples, fewer than the {stable + 1} the rule needs to call anything "
+                       f"quiet")
         if int(row["settle_ms"]) < floor:
-            bad.append(f"{row['label'].strip()} settled in {row['settle_ms']} ms, under the "
-                       f"{floor} ms floor the rule's own constants set")
+            bad.append(f"floor: {row['label'].strip()} settled in {row['settle_ms']} ms, under "
+                       f"the {floor} ms floor the rule's own constants set")
 
     # ---- 7. #187's sixth row, joined to #175's launches
     refresh = rows_for(REFRESH, "fixed")
     if len(refresh) != 1 or refresh[0]["dlg"] != REFRESH_CELL:
-        bad.append(f"{REFRESH} did not record {REFRESH_CELL!r} under the fix")
+        bad.append(f"refresh: {REFRESH} did not record {REFRESH_CELL!r} under the fix")
 
     # ---- 8. the corpus: the chooser's index, the 84 rows, and the last sighting in every reading
     if corpus_index(CHOOSER) != CHOOSER_INDEX:
-        bad.append(f"{CHOOSER} is at corpus index {corpus_index(CHOOSER)}, pinned {CHOOSER_INDEX}")
+        bad.append(f"corpus-index: {CHOOSER} is at corpus index {corpus_index(CHOOSER)}, "
+                   f"pinned {CHOOSER_INDEX}")
     if len(downstream_labels()) != DOWNSTREAM:
-        bad.append(f"{len(downstream_labels())} rows downstream, pinned {DOWNSTREAM}")
+        bad.append(f"downstream: {len(downstream_labels())} rows downstream, pinned {DOWNSTREAM}")
     if corpus_index(BOX) <= CHOOSER_INDEX or corpus_index(FONTS) >= CHOOSER_INDEX:
-        bad.append("the two rows are not on opposite sides of the chooser, which is the whole "
-                   "reason their causes differ")
+        bad.append("opposite: the two rows are not on opposite sides of the chooser, which is "
+                   "the whole reason their causes differ")
     seen = halves()
     if len(seen) < 2:
-        bad.append("neither committed half is readable")
+        bad.append("halves: neither committed half is readable")
     for name, rows_half in seen.items():
         index, label = last_sighting(rows_half)
         if label != CHOOSER:
-            bad.append(f"{name}: the last sighting is row {index} {label!r}, not {CHOOSER!r}")
+            bad.append(f"last-sighting: {name} last sighting is row {index} {label!r}, "
+                       f"not {CHOOSER!r}")
     if len(seen) >= FULL_WALK_READINGS:
         pass          # every reading `build/` still holds agreed; nothing more to assert
     # ---- 9. the same shape in the other sweeps, bounded rather than described
     sweeps = sibling_sweeps()
     if len(sweeps) != SWEEPS:
-        bad.append(f"{len(sweeps)} instruments have a sweepDialogs, pinned {SWEEPS}")
+        bad.append(f"sweeps: {len(sweeps)} instruments have a sweepDialogs, pinned {SWEEPS}")
     if sweeps.get("command_effects.js", True):
-        bad.append("command_effects.js still disposes on the sweep thread, which is the defect "
-                   "this module exists to have fixed")
+        bad.append("cef-dispose: command_effects.js still disposes on the sweep thread, which is "
+                   "the defect this module exists to have fixed")
     still = sorted(name for name, raw in sweeps.items() if raw)
     if len(still) != SIBLING_SWEEPS:
-        bad.append(f"{len(still)} sibling sweeps still dispose on their own thread "
+        bad.append(f"siblings: {len(still)} sibling sweeps still dispose on their own thread "
                    f"({', '.join(still)}), pinned {SIBLING_SWEEPS}")
 
     ruled = downstream_rulings()
     if len(ruled) != DOWNSTREAM_RULED:
-        bad.append(f"{len(ruled)} empty-cell rulings sit downstream, pinned {DOWNSTREAM_RULED}")
+        bad.append(f"ruled: {len(ruled)} empty-cell rulings sit downstream, pinned "
+                   f"{DOWNSTREAM_RULED}")
     for label in (BOX, REFRESH) + GEL_ROWS:
         if label not in ruled:
-            bad.append(f"{label} is downstream of the park and carries no empty-cell ruling, "
-                       f"so the join this module reports is not the join it computed")
+            bad.append(f"join: {label} is downstream of the park and carries no empty-cell "
+                       f"ruling, so the join this module reports is not the join it computed")
 
     return bad
 
