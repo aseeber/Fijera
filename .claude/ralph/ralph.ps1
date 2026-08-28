@@ -61,6 +61,11 @@ param(
     # grinding through the rest of the backlog would just produce more of it.
     [int]$MaxConsecutiveFailures = 3,
 
+    # How often the loop says what the agent is doing. `-p` emits nothing until it finishes,
+    # so without this the console is silent for the whole iteration -- over two hours on the
+    # #228 run -- and looks equally like a hang and a completed run.
+    [int]$ProgressSeconds = 60,
+
     [string]$Repo = 'aseeber/PyFiji'
 )
 
@@ -80,9 +85,15 @@ Set-Location $root
 # recorded set of expected failures is only true of the environment it was measured in. That
 # one was taken from Git Bash while the loop runs from PowerShell, so it described a machine
 # nobody was using.
+# APPENDED, not prepended, and that is the whole care in this block. Git's `usr\bin` also
+# carries GNU `find.exe` and `sort.exe`, which would shadow the Windows built-ins of the same
+# name if it went first. Nothing in `tools/` shells out to either -- the whole set is `git`,
+# `grep`, `taskkill`, `tasklist` -- but shadowing a system command to reach one missing one is
+# a trade with no upside: appending finds `grep` (nothing else on PATH provides it) and
+# displaces nothing.
 $gitUsrBin = 'C:\Program Files\Git\usr\bin'
 if ((Test-Path $gitUsrBin) -and (($env:PATH -split ';') -notcontains $gitUsrBin)) {
-    $env:PATH = "$gitUsrBin;$env:PATH"
+    $env:PATH = "$env:PATH;$gitUsrBin"
 }
 
 $ralph = Join-Path $root '.claude\ralph'
@@ -158,6 +169,41 @@ function Test-Preflight {
     }
 
     return $true
+}
+
+function Resolve-ClaudeCommand {
+    # Prefer the `.cmd` shim over the `.ps1` one. A background job is a fresh powershell
+    # process and does NOT inherit this process's `-ExecutionPolicy Bypass`, so a `.ps1`
+    # shim can be refused inside the job while working perfectly outside it. The `.cmd`
+    # has no such gate.
+    foreach ($name in @('claude.cmd', 'claude.exe')) {
+        $c = Get-Command $name -ErrorAction SilentlyContinue
+        if ($c) { return $c.Source }
+    }
+    $c = Get-Command claude -ErrorAction SilentlyContinue
+    if ($c) { return $c.Source }
+    return $null
+}
+
+function Show-AgentProgress {
+    # What the agent is doing, read off its own child processes -- the only signal available,
+    # because `-p` is print mode and emits nothing until it is completely finished.
+    param([datetime]$Started)
+
+    $elapsed = (Get-Date) - $Started
+    $busy = @()
+    try {
+        $busy = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop |
+            ForEach-Object {
+                $cl = $_.CommandLine
+                if ($cl -match '-m\s+pytest') { 'pytest' }
+                elseif ($cl -match '([\w./\\-]+\.py)\s*$|([\w./\\-]+\.py)\s') { $matches[0].Trim() -replace '.*[\\/]', '' }
+            } | Where-Object { $_ } | Select-Object -Unique -First 3)
+    }
+    catch { }
+
+    $what = if ($busy.Count) { $busy -join ', ' } else { 'reading / editing' }
+    Write-Host ("  [{0:hh\:mm\:ss}] working -- {1}" -f $elapsed, $what) -ForegroundColor DarkGray
 }
 
 function Reset-ToMain {
@@ -338,13 +384,40 @@ for ($i = 1; $i -le $Iterations; $i++) {
 
     Write-Host "Running agent (log: $log)" -ForegroundColor DarkGray
 
+    # Run the agent in a background job so this thread can say what is happening.
+    #
+    # `-p` is print mode: it emits nothing until it is completely done, and `Tee-Object`
+    # creates its file only when the first object flows -- so the old shape printed one line
+    # and then went silent for over two hours, with no log at the path it had just named. It
+    # looked hung and it looked finished, and it was neither. `Tee-Object` also has no
+    # `-Encoding` in Windows PowerShell 5.1 and defaults to UTF-16LE, which is why the logs
+    # it wrote could not be grepped.
     $settings = Join-Path $ralph 'settings.ralph.json'
-    $output = Get-Content $promptFile -Raw -Encoding utf8 |
-        claude -p --model $Model --effort $Effort `
-            --permission-mode $PermissionMode --settings $settings 2>&1 |
-        Tee-Object -FilePath $log
+    $claudeExe = Resolve-ClaudeCommand
+    if (-not $claudeExe) {
+        Write-Host "Cannot find the claude CLI on PATH." -ForegroundColor Red
+        exit 2
+    }
 
+    $claudeArgs = @('-p', '--model', $Model, '--effort', $Effort,
+                    '--permission-mode', $PermissionMode, '--settings', $settings)
+
+    $started = Get-Date
+    $job = Start-Job -ScriptBlock {
+        param($promptPath, $exe, $exeArgs)
+        Get-Content $promptPath -Raw | & $exe @exeArgs 2>&1
+    } -ArgumentList $promptFile, $claudeExe, $claudeArgs
+
+    while ($job.State -eq 'Running') {
+        Start-Sleep -Seconds $ProgressSeconds
+        if ($job.State -eq 'Running') { Show-AgentProgress -Started $started }
+    }
+
+    $output = Receive-Job $job
+    Remove-Job $job -Force
     $text = ($output | Out-String)
+    Write-Utf8NoBom -Path $log -Text $text
+    Write-Host ("  agent finished in {0:hh\:mm\:ss}" -f ((Get-Date) - $started)) -ForegroundColor DarkGray
 
     if ($text -match '<promise>COMPLETE</promise>') {
         Write-Banner "Frontier empty after $i iteration(s) -- $merged ticket(s) landed and closed."
@@ -429,8 +502,13 @@ for ($i = 1; $i -le $Iterations; $i++) {
 
         # Only now is the work actually in main, so only now is the ticket resolved.
         if ($ticket) {
-            gh issue close $ticket --repo $Repo --comment "Landed in PR #$pr." | Out-Null
-            Write-Host "Closed issue #$ticket." -ForegroundColor Green
+            # A PR body opening with `Resolves #<n>` means GitHub already closed it on merge,
+            # so this is a fallback and must not claim credit it has not earned -- read the
+            # state back rather than announcing an outcome.
+            gh issue close $ticket --repo $Repo --comment "Landed in PR #$pr." 2>$null | Out-Null
+            gh issue edit $ticket --repo $Repo --remove-assignee '@me' 2>$null | Out-Null
+            $state = gh issue view $ticket --repo $Repo --json state --jq '.state' 2>$null
+            Write-Host "Issue #$ticket is $state, claim released." -ForegroundColor Green
         }
         else {
             Write-Host "Merged, but no ticket number in the sentinel or branch name -- issue left open." -ForegroundColor Yellow

@@ -205,6 +205,42 @@ getting refused, or:
 That is everything except what `deny_desktop.py` refuses -- the classic Ralph setup, and a
 real grant against a real machine and a real GitHub account. Make it deliberately.
 
+## What it prints while it works
+
+`claude -p` is print mode: it emits **nothing** until the whole iteration is finished. The
+first version of this loop therefore printed one line and then went silent for **2h15m** on
+the #228 run, with no log at the path it had just named -- indistinguishable from a hang and
+from a completed run.
+
+The agent now runs as a background job so the loop can report on it every `-ProgressSeconds`
+(default 60), reading what it is doing off its own child processes:
+
+```
+  [00:41:12] working -- mutate228.py, pytest
+  [00:42:12] working -- reading / editing
+  agent finished in 02:15:03
+```
+
+That is the only signal available without changing the output contract, and it is a real one:
+`mutate228.py` is how the #228 iteration was identified as running a mutation pass rather than
+hanging.
+
+**Logs are UTF-8 now.** `Tee-Object` has no `-Encoding` in Windows PowerShell 5.1 and defaults
+to UTF-16LE, so every log the loop wrote was invisible to `grep`, `rg` and every other tool
+anybody would reach for. They go through the same explicit writer as the prompt file.
+
+## Why the ratchets run twice
+
+The agent runs them before committing, and the loop runs them again before merging, and that
+is roughly 40 minutes an iteration. It is **not** redundancy to remove: the agent has to know
+whether it broke something before it commits, and the gate has to be an independent reading
+rather than the agent's own opinion of its own work. Removing either end gives up one of those.
+
+The real lever is that the suite is serial. `pytest-xdist` is not installed and this box has 24
+logical CPUs, so the ~13 minutes is very reducible -- but `tests/conftest.py` documents why the
+Qt tests run on the native platform, so parallelising them is its own ticket and not a
+drive-by.
+
 ## The sentinels
 
 Every iteration ends with exactly one, and the loop branches on it:
