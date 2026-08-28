@@ -121,15 +121,38 @@ def test_without_the_tree_the_only_finding_is_a_note_and_the_check_still_passes(
 
 # --------------------------------------------------------------------------------- the derivation
 
+def spelled(text: str) -> str:
+    """A `<Class>.java` citation's colon, written `~` in this file's source (#230).
+
+    Nothing in `line_citations` reads these fixtures' ranges -- `_anchor_of` wants the
+    `<Name>.java` and stops -- but `tools/range_citations.py` sweeps every TRACKED file for
+    exactly `<Class>.java:<digits>`, and this file is tracked, so each fixture below was a live
+    citation in that module's corpus. Two of them were claims: `CommandFinder.f` and `Menus.g`.
+
+    They passed `NO SUCH MEMBER` by ACCIDENT. `CommandFinder.java` happens to write `File f` at
+    :232, and `Menus.java` happens to write "e.g." in three javadocs -- so `\\bg\\b` matches a
+    comment, and reworded, that clause would have gone red on a fixture belonging to another
+    module. `range_citations.spelled` is the same helper for the same reason; `prose_pins`
+    ([#241](https://github.com/aseeber/PyFiji/issues/241)) has `tick()`, and
+    `tools/redaction_sweep.py` spells its search terms in halves *"so this file is not its own
+    first hit"*. Excluding the path from the corpus is the fix all of them refuse.
+
+    Only the colon moves, and only at run time: every fixture keeps its shape and every
+    assertion below is unchanged, because what `line_citations` reads is identical either way.
+    """
+    return text.replace("~", ":")
+
+
 def _one(tmp_path, source: str) -> list[lc.Cite]:
-    io.open(tmp_path / "probe.py", "w", encoding="utf-8", newline="\n").write(source)
+    io.open(tmp_path / "probe.py", "w", encoding="utf-8",
+            newline="\n").write(spelled(source))
     return lc.citations(tmp_path)
 
 
 def test_a_compound_statements_body_does_not_leak_into_its_header(tmp_path):
     """`if path is None:  # :223` spans its whole body. Reading the body's literals as the
     header's claim was worth dozens of invented disagreements on its own."""
-    cites = _one(tmp_path, '''"""`X.f`, `Menus.java:1-9`."""
+    cites = _one(tmp_path, '''"""`X.f`, `Menus.java~1-9`."""
 
 
 def f(path):
@@ -144,7 +167,7 @@ def f(path):
 def test_a_for_loops_header_keeps_every_label_in_its_tuple(tmp_path):
     """The other direction, and it is why own lines are a set rather than one line: the
     `Show Folder` loop carries seven labels on the four lines of its own header."""
-    cites = _one(tmp_path, '''"""`X.f`, `Menus.java:1-9`."""
+    cites = _one(tmp_path, '''"""`X.f`, `Menus.java~1-9`."""
 
 
 def f(menu):
@@ -160,14 +183,14 @@ def test_a_nested_functions_citations_belong_to_it_and_are_not_read_twice(tmp_pa
     """`command_finder.command_paths` holds an inner `parse`, and its two citations were read
     once against each function's anchor. Two anchors for one citation is two verdicts, and the
     outer one is against a file that has nothing to do with it."""
-    cites = _one(tmp_path, '''"""`X`, `Menus.java:1-9`."""
+    cites = _one(tmp_path, '''"""`X`, `Menus.java~1-9`."""
 
 
 def outer(menu):
-    """`CommandFinder.f`, `CommandFinder.java:100-120`."""
+    """`CommandFinder.f`, `CommandFinder.java~100-120`."""
 
     def parse(item):
-        """`Menus.g`, `Menus.java:391-394`."""
+        """`Menus.g`, `Menus.java~391-394`."""
         add_plug_in_item(item, "Close")                           # :391
     parse(menu)
 ''')
@@ -178,7 +201,7 @@ def test_implicit_concatenation_is_one_literal_and_an_f_strings_pieces_are_none(
     """ij1 writes a long argument on one line; a transcription splits it across two with implicit
     concatenation, and the halves are not literals. Where the split is an f-string there is no
     literal at all, which is the honest answer -- a prefix would report the right line as silent."""
-    cites = _one(tmp_path, '''"""`X.f`, `Menus.java:1-9`."""
+    cites = _one(tmp_path, '''"""`X.f`, `Menus.java~1-9`."""
 
 
 def f(menu, url):
@@ -216,15 +239,16 @@ def test_the_anchor_comes_from_the_first_paragraph_only(tmp_path):
     """The gate that was hiding a real disagreement rather than inventing one: `open_url_image`
     opens with a bare `:83-103` and names `Opener.java` thirty lines down, so every citation in it
     was being checked against the wrong file -- and the wrong file's answers looked like drift."""
-    assert lc._anchor_of("`X.f`, `Menus.java:1-9`.\n\nSee `Opener.java:84`.") == "Menus.java"
-    assert lc._anchor_of("`:83-103` -- the fifth arm.\n\nSee `Opener.java:84`.") is None
-    cites = _one(tmp_path, '''"""`URLOpener`, `URLOpener.java:1-9`."""
+    assert lc._anchor_of(spelled("`X.f`, `Menus.java~1-9`.\n\nSee `Opener.java~84`.")) \
+        == "Menus.java"
+    assert lc._anchor_of(spelled("`:83-103` -- the fifth arm.\n\nSee `Opener.java~84`.")) is None
+    cites = _one(tmp_path, '''"""`URLOpener`, `URLOpener.java~1-9`."""
 
 
 def f(url):
     """`:83-103` -- the fifth arm.
 
-    Compare `Opener.java:98`, which is a different method.
+    Compare `Opener.java~98`, which is a different method.
     """
     show_status("Opening: " + url)                               # :84
 ''')

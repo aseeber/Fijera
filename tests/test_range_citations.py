@@ -180,8 +180,7 @@ def test_a_range_pointing_into_the_method_it_names_fires_nothing():
 @needs_tree
 def test_a_debt_that_grew_fires_debt_grew():
     key = "Menus.addPlugInItem@443-447"
-    a = {k: [] for k in ("all", "no_tree", "off_end", "site", "method", "refusal",
-                         "site_ok", "method_ok", "refusal_ok", "contained_bad")}
+    a = {k: [] for k in rc.BUCKETS}
     cite = rc.Cite("build/filler.md", 1, "Menus", [(443, 447)], "", 0, 0)
     a["method"] = _filler() + [rc.Verdict(cite, "METHOD", key, "one more site")]
     assert tags(a) == {"DEBT GREW"}
@@ -191,8 +190,7 @@ def test_a_debt_that_grew_fires_debt_grew():
 def test_a_debt_that_fell_without_reaching_zero_fires_debt_paid():
     key = "ImageJ.itemStateChanged@343-352"
     assert rc.CITATION_DEBT[key][0] > 1, "this test needs a debt that can fall and stay nonzero"
-    a = {k: [] for k in ("all", "no_tree", "off_end", "site", "method", "refusal",
-                         "site_ok", "method_ok", "refusal_ok", "contained_bad")}
+    a = {k: [] for k in rc.BUCKETS}
     a["method"] = [v for v in _filler() if v.key != key]
     cite = rc.Cite("build/filler.md", 1, "ImageJ", [(343, 352)], "", 0, 0)
     a["method"].append(rc.Verdict(cite, "METHOD", key, "one site left"))
@@ -204,8 +202,7 @@ def test_a_debt_that_disagrees_nowhere_fires_dead_debt_entry_rather_than_passing
     """An unread pin is how a debt stops being one, so a corrected citation is a finding until
     somebody deletes its entry."""
     key = "Tools.int2hex@17-25"
-    a = {k: [] for k in ("all", "no_tree", "off_end", "site", "method", "refusal",
-                         "site_ok", "method_ok", "refusal_ok", "contained_bad")}
+    a = {k: [] for k in rc.BUCKETS}
     a["method"] = [v for v in _filler() if v.key != key]
     assert tags(a) == {"DEAD DEBT ENTRY"}
 
@@ -282,6 +279,52 @@ def test_a_span_off_the_end_is_one_finding_and_not_three():
                                          "`ScreenGrabber.captureImage`, "
                                          "`ScreenGrabber.java~900-910`"))]))
     assert len(raw["off_end"]) == 1 and not raw["method"] and not raw["site"]
+
+
+@needs_tree
+def test_a_name_the_anchor_has_no_member_of_fires_no_such_member():
+    """Clause 5, and the fault it plants is #230's own: a range that is RIGHT beside a method
+    name that does not exist. `ScreenGrabber.java~57-87` really is `captureImage`, so every
+    span clause here agrees -- the only thing wrong is the name, which is why no span oracle,
+    however good, can be the one that catches it."""
+    a = audit_of("`ScreenGrabber.captureBitmap`, `ScreenGrabber.java~57-87`")
+    assert tags(a) == {"NO SUCH MEMBER"}
+
+
+@needs_tree
+def test_the_correction_that_paid_this_clause_off_is_the_name_and_not_the_span():
+    """`prefs.py` cited the right lines under a name `Prefs.java` has never declared, and the
+    correction moved the name alone. Both halves are asserted: the invented name fires, and the
+    real one is a `METHOD` claim that passes -- so correcting it turned an unfalsifiable
+    citation into a checked one rather than into a silent one."""
+    real, invented = "getCustomPropsPath", "getPropertiesPath"
+    src = rc.java("Prefs.java")
+    assert real in src.methods and invented not in src.methods
+    assert not src.writes(invented), "the clause fires only where the word is absent entirely"
+    assert tags(audit_of(f"`Prefs.{invented}`, `Prefs.java~740-742`")) == {"NO SUCH MEMBER"}
+    assert tags(audit_of(f"`Prefs.{real}`, `Prefs.java~740-742`")) == set()
+
+
+@needs_tree
+def test_a_name_the_file_writes_but_does_not_declare_is_refused_rather_than_reported():
+    """The gate that keeps clause 5 worth having. `Menus.pluginsPrefs` is a real FIELD, and
+    brace-walking sees methods only -- so a check that asked `is this a declared method` would
+    invent eleven findings for one true one. `writes` reads the RAW text, comments included,
+    because ij1's javadoc names its own fields and that is evidence enough to stay quiet."""
+    src = rc.java("Menus.java")
+    assert "pluginsPrefs" not in src.methods and src.writes("pluginsPrefs")
+    assert tags(audit_of("`Menus.pluginsPrefs`, `Menus.java~1529-1543`")) == set()
+
+
+@needs_tree
+def test_a_citations_own_java_is_not_read_as_a_member_of_the_next_ones_class():
+    """Gate 6. A TSV row is one physical line, so two citations share a segment and the first
+    one's `<Anchor>.java` sits immediately beside the second -- 23 sites, and clause 5 would
+    have called every one of them an invented member called `java`."""
+    two = "`Menus.java~443-447` and `Menus.java~1529-1543`"
+    cite = rc.citations(corpus=[("build/probe.md", spelled(two))])[0]
+    assert rc._dotted(cite) == []
+    assert tags(audit_of(two)) == set()
 
 
 @needs_tree
@@ -387,6 +430,85 @@ def test_the_population_is_printed_on_every_run_rather_than_implied():
 
 
 @needs_tree
+def test_the_size_of_the_unreached_class_is_derived_and_not_estimated():
+    """#230's first acceptance criterion. The claim count cannot say it -- one citation can
+    carry several claims and most carry none -- so the partition is per citation and every
+    citation is in exactly one part."""
+    import io as _io
+    a = real_audit()
+    parts = len(a["silent"]) + len(a["no_tree"]) + len(a["off_end"])
+    assert parts < len(a["all"]), "some citation must reach an oracle or there is no instrument"
+    assert len(a["silent"]) > len(a["all"]) // 2, "the unreached class is the majority; if that " \
+        "stopped being true the sentence quoting it needs re-reading"
+    buf = _io.StringIO()
+    rc.report(a, out=buf)
+    assert "carry no claim any clause can read" in buf.getvalue()
+
+
+def _cluster_of(pairs: list[tuple[str, int]]) -> dict:
+    """One synthetic (document, class) cluster: `[(method name, the line it is cited at)]`."""
+    verdicts = []
+    for name, at in pairs:
+        cite = rc.Cite("build/probe.md", 1, "ScreenGrabber", [(at, at + 5)], "", 0, 0)
+        verdicts.append(rc.Verdict(cite, "METHOD", f"ScreenGrabber.{name}@{at}", ""))
+    return rc.clusters({"method": verdicts})[0]
+
+
+@needs_tree
+def test_one_alternate_copy_shifts_methods_and_never_reorders_them():
+    """The whole of `--clusters`' oracle, planted on a file whose extents are pinned above, so
+    the assertion is about the RULE and not about today's tree.
+
+    `captureDelayed` is :26 and `captureScreen` is :45. Cite them at :5 and :15 and the deltas
+    are +21 and +30 -- different, but in the file's own order, which is what any single copy
+    with a block inserted above would produce. Cite them the other way round and the deltas are
+    the ones no copy explains: the two methods would have had to swap places.
+    """
+    same = _cluster_of([("captureDelayed", 5), ("captureScreen", 15)])
+    assert same["deltas"] == [21, 30] and same["inversions"] == 0
+    assert "one alternate copy remains possible" in same["verdict"]
+    swapped = _cluster_of([("captureScreen", 5), ("captureDelayed", 15)])
+    assert swapped["inversions"] == 1 and "NOT ONE COPY" in swapped["verdict"]
+
+
+@needs_tree
+def test_a_cluster_whose_delta_never_changes_is_named_as_the_constant_it_is():
+    """The shape #182 and `CITATION_DEBT` both describe in prose. `run` is :14 and
+    `captureDelayed` is :26; cited ten lines early apiece, the deltas are one number."""
+    flat = _cluster_of([("run", 4), ("captureDelayed", 16)])
+    assert flat["deltas"] == [10, 10]
+    assert flat["verdict"] == "ONE COPY, CONSTANT SHIFT of +10"
+
+
+@needs_tree
+def test_the_cluster_reading_refutes_one_copy_where_the_methods_are_out_of_order():
+    """The fourth reading #230 listed, and the answer corrected this module's own prose. `Menus`
+    in `menus.py` keeps the alternate-copy reading -- its deltas run +8, +8, +74, +75, -25 and
+    the methods are in the file's own order. `ImagePlus` in `image_plus.py` loses it: no single
+    copy of a file puts two of its methods the other way round."""
+    by = {(c["path"], c["anchor"]): c for c in rc.clusters(real_audit())}
+    menus = by[("src/pyfiji/ij1/menus.py", "Menus")]
+    assert menus["inversions"] == 0
+    assert [n for n, _ca, _lo in menus["rows"]][:2] == ["addPlugInItem", "addCheckboxItem"]
+    assert menus["deltas"][:2] == [8, 8], "the constant pair the debt's prose quotes"
+    plus = by[("src/pyfiji/ij1/image_plus.py", "ImagePlus")]
+    assert plus["inversions"] > 0 and "NOT ONE COPY" in plus["verdict"]
+
+
+@needs_tree
+def test_the_cluster_report_names_every_disagreement_it_groups():
+    """A reading nobody prints is a reading nobody has. Every `METHOD` disagreement has to
+    appear in exactly one cluster, or the verdict is over a subset and says so nowhere."""
+    import io as _io
+    a = real_audit()
+    grouped = sum(len(c["rows"]) for c in rc.clusters(a))
+    assert grouped == sum(len(v.cite.spans) for v in a["method"])
+    buf = _io.StringIO()
+    rc.print_clusters(a, out=buf)
+    assert "cannot be one alternate copy of the file" in buf.getvalue()
+
+
+@needs_tree
 def test_every_underivable_reading_is_named_with_a_reason():
     """`cause_bounds.UNDERIVABLE`'s habit: a reading this module refuses is recorded rather than
     dropped, so a reason that stops being true stops being invisible."""
@@ -394,7 +516,7 @@ def test_every_underivable_reading_is_named_with_a_reason():
     buf = _io.StringIO()
     rc.print_loose(real_audit(), out=buf)
     text = buf.getvalue()
-    assert len(rc.UNDERIVABLE) == 5
+    assert len(rc.UNDERIVABLE) == 6
     for name, _why in rc.UNDERIVABLE:
         assert name in text
     assert "FALSE GREEN" in text

@@ -125,6 +125,44 @@ red when it falls — and [#217](https://github.com/aseeber/PyFiji/issues/217) i
   `{-1: 19, 0: 12, 1: 1}`;
 * **a single non-zero row** in a function of two citations is probably the coincidence.
 
+The first of those three is a **diagnosis**, and §7 gives it the test it went four tickets without.
+
+## 7. The alternate-copy reading has a test, and it does not always pass
+
+[#230](https://github.com/aseeber/PyFiji/issues/230) asked whether *citations that agree with each
+other and disagree with the tree by a constant* is a detectable pattern. It is, and detecting it
+cost the diagnosis some of its territory.
+
+**One copy of a file shifts a method's lines; it does not reorder the methods.** A block inserted
+above pushes everything below it down and a block deleted pulls it up, but neither swaps two
+methods round. So take the disagreements of one document against one class, sort them by the line
+they *cite*, and ask whether the lines they really are at rise in the same order. Under any single
+alternate copy they must, whatever the deltas do. An inversion is a citation no copy explains.
+
+`python tools/range_citations.py --clusters` runs it. Over the 29 `METHOD` disagreements it finds
+18 (document, class) clusters and **2 fail**:
+
+| where | deltas, in cited order | verdict |
+| --- | --- | --- |
+| `menus.py` / `Menus` | +8, +8, +74, +75, −25 | order preserved — one copy remains possible |
+| `calibration.py` / `Calibration` | −3, −4 | order preserved |
+| `image_plus.py` / `ImagePlus` | −87, −1041, +44, +479, +127, +7 | **2 pairs out of order** |
+| `image_plus.py` / `ImageProcessor` | +179, −1007 | **1 pair out of order** |
+
+So the reading survives where it was first made — the `Menus` pairs #182 and
+[#235](https://github.com/aseeber/PyFiji/issues/235) both quote are in the file's own order — and
+it does not survive where it was later extended to. The `ImagePlus` citations are individually
+wrong, and `range_citations.CITATION_DEBT` said "another copy of the file" of them until #230.
+
+Two things follow for anyone reading a histogram in §5. The order test needs **two disagreements
+against one class in one document**, and only 4 of those 18 clusters have them — the other 14 are
+a single citation, so the test is silent over most of the population it is offered. And a constant
+shift *passing* the test is not proof of an alternate copy: it is the absence of the one piece of
+evidence that would have refuted it.
+
+Every figure in this section moves with the tree and with `CITATION_DEBT`. Read them off
+`--clusters`, which derives all of them, and not off this table.
+
 ## 6. One figure that had already gone stale, found by adding to it
 
 `CLAUDE.md` and `docs/agents/testing-instruments.md` both said *"45 tools take `--check`"*. At the
