@@ -155,9 +155,18 @@ CLAUSE_DEBT = {
     # injectable before any *other* clause could be planted alone: a synthetic fixture trips
     # both whatever it is testing. #199.
     "scijava_index": 0,
-    "settle_and_sweep": 44,
+    # 44 and 18 until [#213](https://github.com/aseeber/PyFiji/issues/213), which is the largest
+    # fall this pin has recorded and the first one taken on a tool that was not being changed for
+    # another reason. Both are `findings()` seams with a tagged clause and a fault-planting test
+    # per tag; `unreset_channel` had to have its complaint list SPLIT out of `check()` first, and
+    # its report generator renamed to `sections()`, because `findings()` was the name of the prose.
+    # The two were chosen over the bigger three because #186, #187 and #209 all turn on what they
+    # say -- and they are the pair this file's own RED_ON_PURPOSE note is about, which is the other
+    # reason: a clause that fires from the environment and a clause that fires from a test are
+    # indistinguishable to this proxy until some test fires it on purpose.
+    "settle_and_sweep": 0,
     "static_writers": 0,
-    "unreset_channel": 18,
+    "unreset_channel": 0,
     "window_census": 17,
     "write_census": 25,
 }

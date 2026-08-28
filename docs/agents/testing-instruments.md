@@ -2,7 +2,7 @@
 
 `docs/agents/measuring.md` is about measuring Fiji. This file is about the other direction: an
 instrument in `tools/` that publishes a committed asset and gates it with `--check` is itself code
-nobody measured, and **57 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, [#220](https://github.com/aseeber/PyFiji/issues/220) the 53rd, [#193](https://github.com/aseeber/PyFiji/issues/193) the 54th (`port_barrier`), [#199](https://github.com/aseeber/PyFiji/issues/199) the 55th (`scijava_index`), [#241](https://github.com/aseeber/PyFiji/issues/241) the 56th (`prose_pins`) and [#235](https://github.com/aseeber/PyFiji/issues/235) the 57th (`range_citations`), and it was stale every time before the ticket that added it noticed -- except at #193, #199, #241 and #235, which each found the written figure matching the derived one, four in a row, and that run is the reason to think the reading is the practice rather than the luck. **`prose_pins` is the instrument for the class of claim those three kept getting right by hand**, which is worth noticing: this sentence is not one of the 47 it checks, because its number sits beside no symbol. It is still no argument for writing the next one down — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
+nobody measured, and **57 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, [#220](https://github.com/aseeber/PyFiji/issues/220) the 53rd, [#193](https://github.com/aseeber/PyFiji/issues/193) the 54th (`port_barrier`), [#199](https://github.com/aseeber/PyFiji/issues/199) the 55th (`scijava_index`), [#241](https://github.com/aseeber/PyFiji/issues/241) the 56th (`prose_pins`) and [#235](https://github.com/aseeber/PyFiji/issues/235) the 57th (`range_citations`), and it was stale every time before the ticket that added it noticed -- except at #193, #199, #241 and #235, which each found the written figure matching the derived one, four in a row, and that run is the reason to think the reading is the practice rather than the luck. **`prose_pins` is the instrument for the class of claim those three kept getting right by hand**, which is worth noticing: this sentence is not one of the claims it checks, because its number sits beside no symbol — and that is why the figure written here was **47** while the tool derived 48, found by #213 running it over an unrelated edit. It is still no argument for writing the next one down — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
 instruments over that population and they ask different questions**, which is the split worth
 knowing before reaching for either:
 
@@ -190,6 +190,36 @@ scoring it. #180 hit this: `settle_and_sweep` and `unreset_channel` each read on
 in a worktree missing their `build/` artifacts than in the real tree, because the clause fired from
 the environment rather than from a test. A module red on purpose is named in `RED_ON_PURPOSE`, and
 when it goes green again *that* is a finding — an exemption nothing revokes outlives its reason.
+
+**Both of those two are at zero now** ([#213](https://github.com/aseeber/PyFiji/issues/213):
+44 + 18 clauses, the largest fall this pin has recorded), and the sentence above is why that pair
+was taken before the bigger three: a clause that fires from the environment and one that fires
+from a test are the same observation to this proxy until some test fires it *on purpose*. Every
+one of the 62 plants takes tracked bytes or a monkeypatched value — `unreset_channel`'s
+`first-run` clause is planted by pointing `FIRST_RUN_DIR` at the **committed** halves rather than
+at `build/cef185` — so neither tool's clause verdict moves with `build/` any more. That is read
+off the tests rather than measured on a tree with `build/` deleted, which is the weaker of the two
+statements and is why it is said this way.
+
+Two things #213 hit that generalise, and neither is about tags:
+
+- **A complaint that is a statement *about* another complaint's rows has to sit under its
+  `else`.** `settle_and_sweep` said both *"the verbatim arm has no row after the chooser"* and
+  *"the arm does not drive a SECOND box after the chooser"*, and an arm with no rows fires both —
+  so neither was plantable alone, and the second was saying nothing the first had not. Moving it
+  under the `else` made the first fireable and cost no coverage. Look for this wherever a guard
+  and a comparison over the same collection are siblings.
+- **Where a tool's committed asset *is* its derivation, a planted derivation fires the
+  re-derivation clause too.** `unreset_channel.table()` is `trajectory()`, so doctoring the
+  trajectory to plant one clause also makes the asset disagree with the halves — two tags, and
+  the test can honestly assert neither. The plant has to hold `table()` at the real derivation;
+  that is what `tests/test_unreset_channel.py:plant_trajectory` is for, and its docstring says so.
+
+And one thing that is about the seam: **`findings()` is the name**, so a tool whose `findings()`
+returns something else has no seam under that name however tidy it looks. `unreset_channel`'s
+returned the report's titled groups, and its eighteen complaints were all still inline in
+`check()` — one of the reasons it sat at 18 for as long as it did. The report generator is
+`sections()` now.
 
 ## Mutation is still a practice, and here are its rules
 
