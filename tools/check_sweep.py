@@ -29,14 +29,27 @@ population rule was a list of files somebody had typed, and it excluded the two 
 written to describe. `check_clauses.RED_ON_PURPOSE` is that shape today, one tool over, and it
 is a list in the sweeper.
 
-Three kinds, and the vocabulary is **closed** — `VOCABULARY` below, checked both ways, so a
-declaration nothing here understands is a finding rather than a comment:
+Two kinds now, and the vocabulary is **closed** — `VOCABULARY` below, checked both ways, so a
+declaration nothing here understands is a finding rather than a comment, and a kind nothing
+declares cannot outlive its last tool:
 
 | kind | what it claims | what the sweep expects |
 | --- | --- | --- |
 | `needs: <what to pass>` | a bare `--check` has nothing to compare against | a non-zero exit, and **no traceback** |
-| `reading: <why>` | a non-zero exit here is a reading, not a gate | red |
 | `slow: <cost and why>` | green, and expensive enough to be opt-in | not run without `--slow`, and said so |
+
+**There was a third, and [#229](https://github.com/aseeber/PyFiji/issues/229) retired it.**
+`reading: <why>` claimed that a tool's non-zero exit was a reading rather than a gate, and it
+expected red. One tool ever declared it — `menutree`, saying its Qt comparison tracked map
+#140's backlog — and #229 ran both arms of that command and measured the premise false: the
+comparison is install-gated, it is green with `--ijpath`, and what the standing red tracked was
+the absent install. With that corrected nothing declares the kind, clause 2 below fires, and
+the rule it enforces is `command_survey.MECHANISM_NAMES`': a word whose last writer has left is
+dropped rather than kept warm. The finding worth carrying forward is the one #228 wrote down
+from the other side and this is the evidence for — **a red that is red whatever the run reads
+carries no bit at all**, and it hid a green here for as long as nothing invoked the command. A
+tool that wants the kind back re-adds it to `VOCABULARY` with this paragraph as the argument it
+has to beat.
 
 An argparse exit 2 and a `ModuleNotFoundError` are not the same statement as *"this check needs
 an install"*, and a sweep cannot tell either of them from a crash — which is the whole of what
@@ -50,10 +63,15 @@ pass)"* and exits 0, and both halves of that are right: nothing it promised brok
 comparison did not happen. [#228](https://github.com/aseeber/PyFiji/issues/228) asked whether
 such a tool should exit non-zero. **It should not, and the exit code is the wrong channel
 anyway** — it carries one bit, and what a reader needs is *which* comparison and *what would
-restore it*. Turning these red would also cost each of them a `reading:` declaration, which
-claims a non-zero exit is a reading rather than a gate; that converts a live gate into a
-standing red, and [#229](https://github.com/aseeber/PyFiji/issues/229) is this repository's
-worked example of what a standing red hides.
+restore it*. Turning these red would also have cost each of them a `reading:` declaration —
+that a non-zero exit is a reading rather than a gate — converting a live gate into a standing
+red, and [#229](https://github.com/aseeber/PyFiji/issues/229) was named here as this
+repository's worked example of what a standing red hides. It resolved as one: `menutree`'s
+standing red hid a `--check --ijpath` that was **green**, over all 115 popups, and nothing could
+see that because nothing had run the command. #229's answer is this section's own answer —
+`menutree` took a second `DECLINES` entry, the declaration went away, and `reading:` went with
+it. Which makes the ruling above stronger than it was when it was an argument: this is the one
+tool that ever took the other road, and the other road is where the false green was.
 
 So the **run** says it, in one line this sweep reads off the child's own output, and the tool
 declares the same tags beside itself:
@@ -83,6 +101,7 @@ neither one class nor the population:
 | `bridge_rows` | the script-row derivation against an install | `--ijpath` |
 | `command_survey` | the ratchet over the rows an install contributes | `--ijpath` |
 | `menutree` | reconciling the inventory against the install | `--ijpath` |
+| `menutree` | PyFiji's built popups against the reference (#229) | `--ijpath` |
 | `mechanism_reach` | re-deriving the calibration | an ij1 tree at `build/ij1src` |
 
 `bridge_rows`, `command_survey` and `menutree` were never named, and `command_survey`'s source
@@ -137,7 +156,12 @@ reads the launch line a file records for itself, and `locks_for` adds the deskto
 list; neither asks which arm. Nine `tools/*.py` hold a lock and seven of those take `--check`.
 Run without any Fiji, **five of the seven are green** — `launch_forms`, `menupopup`,
 `native_filedialog`, `prefs_isolation`, `session_witness`, every one an offline comparison
-against a committed table. One refuses for an install it declares. **And one is red.**
+against a committed table. `qt_origins` refuses for an install it declares. **And the seventh
+was the red one, and is green now**: `menutree`'s comparison turned out to need an install it
+had never been given, so it declines instead of failing
+([#229](https://github.com/aseeber/PyFiji/issues/229)) — which strengthens the ruling rather
+than weakening it, because the one tool this exclusion would have hidden was the one carrying a
+verdict nobody had read.
 
 `launch_forms --check` settles it on the exclusion's own terms: `tests/test_launch_provenance.py`
 already drives it, as a subprocess, and has since it was written. A rule that excludes an
@@ -152,15 +176,24 @@ WHAT THIS CANNOT SEE
 **A `--check` driven with its derivation stubbed.** `tests/test_menu_geometry.py`'s
 `menutree --check` test monkeypatches `tree_for`, `predict`, `pyfiji_popups` and `report_check`
 before asserting `main(["--check"]) == 0`, and says so in its own docstring: it is asserting
-argument handling. That is correct for what it tests and it is **not** evidence the check is
-green — `menutree --check` exits 1. This is a fourth shape beside
-`docs/agents/testing-instruments.md`'s: there, a test asserting a non-zero exit cannot tell one
-clause from another; here, a test asserting a *zero* exit over a stubbed derivation cannot tell
-a green check from an absent one. Running the tool is what closes it, and running the tool is
-all this file does.
+argument handling. That is correct for what it tests and it was **not** evidence the check was
+green — `menutree --check` exited 1 for as long as nothing else invoked it. This is a fourth
+shape beside `docs/agents/testing-instruments.md`'s: there, a test asserting a non-zero exit
+cannot tell one clause from another; here, a test asserting a *zero* exit over a stubbed
+derivation cannot tell a green check from an absent one. Running the tool is what closes it, and
+running the tool is all this file does.
+
+**And the stub was wrong in both directions at once, which is the sharper reading.** This sweep
+ran the command, found the red, and #196 declared it. #229 then ran the *other* arm and found
+the red was a comparison with no install: `--check --ijpath` is green over all 115 popups. So
+the stubbed zero said green where the command said red, and the command said red where the
+subject was right. Neither was a reading of PyFiji. What settled it was running the thing twice
+with different arguments, which no declaration and no stub can substitute for.
 
 **Whether a green `--check` checks anything.** That is `tools/check_clauses.py`'s question and
-this one does not repeat it: 307 of 429 clauses never fire, and every one of those tools is
+this one does not repeat it: 242 of 537 clauses never fire (read 2026-08-28 off that tool,
+which is where a reader should take it from; the pair said 307 of 429 when this was written and
+both halves have moved), and every one of those tools is
 green here. The two instruments are complements — that one asks whether a clause can be told
 from deletion, this one asks whether the command runs at all.
 
@@ -191,9 +224,11 @@ TOOLS = REPO / "tools"
 #: directions: a declaration whose kind is not here is a finding, and a kind nothing declares is
 #: a finding too — `command_survey.MECHANISM_NAMES`' retirement rule, which caught its own last
 #: entry leaving. The value is what `--check` asserts the measured outcome to be.
+#:
+#: `reading: <why>` was the third and #229 retired it; the docstring above carries the argument,
+#: and clause 2 is what made keeping it impossible rather than merely untidy.
 VOCABULARY = {
     "needs": "refused",      # a bare --check has nothing to compare against
-    "reading": "red",        # a non-zero exit is a reading rather than a gate
     "slow": "green",         # green, and opt-in; not run at all without --slow
 }
 
@@ -445,8 +480,8 @@ def findings(rows: list[dict]) -> list[str]:
         bad.append(f"undeclared: {tool} --check is {row['outcome']} (exit {row['exit']}) and "
                    f"declares no BARE_CHECK -- {row['tail']}")
 
-    # 5. a traceback is nobody's declaration. `reading:` claims a verdict, `needs:` claims a
-    #    precondition, and neither of them claims a crash -- so this fires even for a tool that
+    # 5. a traceback is nobody's declaration. `needs:` claims a precondition and `slow:` claims
+    #    a cost, and neither of them claims a crash -- so this fires even for a tool that
     #    declared, which is the one clause no declaration can silence.
     for tool, row in sorted(seen.items()):
         if row["outcome"] in ("threw", "timed-out"):
@@ -592,8 +627,10 @@ def check(quiet: bool = False, slow: bool = False) -> int:
         print()
         print("  WHAT THIS CANNOT SEE, and the first one has a live example:")
         print("    a --check driven with its derivation stubbed. tests/test_menu_geometry.py")
-        print("      asserts menutree --check == 0 with report_check monkeypatched, and says so;")
-        print("      the real command exits 1. A stubbed zero is not a green check.")
+        print("      asserts menutree --check == 0 with report_check monkeypatched, and says so.")
+        print("      It read as green for months while the real command exited 1, and #229 then")
+        print("      measured that red to be an absent install rather than a defect -- so the")
+        print("      stub was wrong about the verdict in BOTH directions, which is the point.")
         print("    whether a green --check checks anything -- tools/check_clauses.py's question.")
         print("    a comparison skipped with no line at all. #228 gave the ones that DO say so a")
         print("      shape this sweep reads, and the census above is derived from the runs; a")
