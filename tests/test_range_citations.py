@@ -39,7 +39,7 @@ needs_tree = pytest.mark.skipif(not rc.TREE.exists(),
 #: The whole point of this module is that this string was unfalsifiable when it shipped.
 CONTROL = ("the arm reaches `captureScreen()`. `image` and `flatten` go to `captureImage()`, "
            "which reads `IJ.getImage()` and constructs no Robot "
-           "(ScreenGrabber.java:15-23, :56-60)")
+           "(ScreenGrabber.java~15-23, ~56-60)")
 
 
 @functools.lru_cache(maxsize=1)
@@ -68,9 +68,35 @@ def _filler() -> list:
     return out
 
 
+def spelled(text: str) -> str:
+    """A citation's colon, written `~` in this file's source — so this file is not its own hit.
+
+    `range_citations` reads every **tracked** file as text, and this file is tracked, so a
+    fixture spelling `Name.java~14-24` the way a document spells it *is* a citation as far as
+    the sweep is concerned. Shipped that way and it cost the ticket: `--check` reported 14
+    findings of which **ten were in this file** and one in the tool, and zero were real
+    defects in the tree. The test asserting *"the real tree fires nothing"* failed because the
+    real tree contained these fixtures.
+
+    Second time this repo has built the same trap. `prose_pins` did it in
+    [#241](https://github.com/aseeber/PyFiji/issues/241) and fixed it with `tick()`;
+    `tools/redaction_sweep.py` spells its search terms in halves *"so this file is not its own
+    first hit"*, and `tools/claim_audit.py` writes its own idiom as `"later tick" + "et"`.
+    Excluding this path from the corpus is the fix all three refuse: exempting the sweep from
+    the sweep hides a defect in the file nobody else checks.
+
+    `CITE` needs `.java:` against a digit, so breaking that one adjacency is enough. The
+    fixtures keep their shape and their assertions are unchanged; only the colon moves to run
+    time. Docstrings that cite *correctly* keep their real colon on purpose — the tool is
+    supposed to read them and pass, and silencing them would be testing the sweep by removing
+    its input.
+    """
+    return text.replace("~", ":")
+
+
 def audit_of(text: str, path: str = "build/probe.md") -> dict:
     """The audit of one synthetic line, with the debt satisfied so only the plant speaks."""
-    a = rc.audit(rc.citations(corpus=[(path, text)]))
+    a = rc.audit(rc.citations(corpus=[(path, spelled(text))]))
     a["method"] = list(a["method"]) + _filler()
     return a
 
@@ -84,7 +110,7 @@ def tags(a: dict | None = None) -> set[str]:
 
 @needs_tree
 def test_the_string_that_cost_a_row_is_caught_by_the_refusal_clause():
-    """#220 wrote *"constructs no Robot (ScreenGrabber.java:15-23, :56-60)"* and dropped
+    """#220 wrote *"constructs no Robot (ScreenGrabber.java~15-23, ~56-60)"* and dropped
     `Capture Image` from the desktop cause on it. `captureImage()` is `:57-87` and constructs one
     at `:78`, so the cited range stops eighteen lines short of the thing being denied.
 
@@ -98,9 +124,9 @@ def test_the_string_that_cost_a_row_is_caught_by_the_refusal_clause():
 def test_the_control_is_caught_by_the_span_it_stopped_short_of_and_not_by_the_other():
     """`:15-23` is inside `run`, which really does construct no `Robot`. The verdict comes from
     `:56-60` alone, so the clause is not passing by accident on a sentence with two spans."""
-    only_run = CONTROL.replace(", :56-60", "")
+    only_run = CONTROL.replace(", ~56-60", "")
     assert tags(audit_of(only_run, "build/replay-220.py")) == set()
-    verdicts = rc.audit(rc.citations(corpus=[("build/replay-220.py", CONTROL)]))["refusal"]
+    verdicts = rc.audit(rc.citations(corpus=[("build/replay-220.py", spelled(CONTROL))]))["refusal"]
     assert len(verdicts) == 1
     assert "captureImage is :57-87" in verdicts[0].detail
     assert "at [78]" in verdicts[0].detail
@@ -118,37 +144,37 @@ def test_the_real_tree_fires_nothing_so_every_clause_below_is_the_planted_fault(
 
 @needs_tree
 def test_a_span_past_the_end_of_the_file_fires_off_the_end():
-    assert tags(audit_of("(`ScreenGrabber.java:900-910`)")) == {"OFF THE END"}
+    assert tags(audit_of("(`ScreenGrabber.java~900-910`)")) == {"OFF THE END"}
 
 
 @needs_tree
 def test_a_span_that_ends_before_it_starts_fires_off_the_end_too():
     """The other half of the cheapest check, and it needs no file at all to be wrong."""
-    assert tags(audit_of("(`ScreenGrabber.java:60-40`)")) == {"OFF THE END"}
+    assert tags(audit_of("(`ScreenGrabber.java~60-40`)")) == {"OFF THE END"}
 
 
 @needs_tree
 def test_a_name_at_a_line_that_does_not_write_it_fires_site():
     """`captureScreen` is called at :21 and declared at :45; :20 is the `else` above the call."""
-    assert tags(audit_of("`ScreenGrabber.java:14-24` (captureScreen at :20)")) == {"SITE"}
+    assert tags(audit_of("`ScreenGrabber.java~14-24` (captureScreen at :20)")) == {"SITE"}
 
 
 @needs_tree
 def test_the_same_claim_on_the_right_line_fires_nothing():
-    assert tags(audit_of("`ScreenGrabber.java:14-24` (captureScreen at :21)")) == set()
+    assert tags(audit_of("`ScreenGrabber.java~14-24` (captureScreen at :21)")) == set()
 
 
 @needs_tree
 def test_a_range_outside_the_method_it_names_fires_method():
     """`captureImage` is :57-87, so a citation of `run`'s lines beside that name disagrees."""
-    assert tags(audit_of("`ScreenGrabber.captureImage`, `ScreenGrabber.java:14-24`")) == {"METHOD"}
+    assert tags(audit_of("`ScreenGrabber.captureImage`, `ScreenGrabber.java~14-24`")) == {"METHOD"}
 
 
 @needs_tree
 def test_a_range_pointing_into_the_method_it_names_fires_nothing():
     """Overlap, not containment -- `:60-70` is a fragment of `captureImage` and the repo cites
     fragments all the time. The strong reading is refused in `UNDERIVABLE` and measured there."""
-    assert tags(audit_of("`ScreenGrabber.captureImage`, `ScreenGrabber.java:60-70`")) == set()
+    assert tags(audit_of("`ScreenGrabber.captureImage`, `ScreenGrabber.java~60-70`")) == set()
 
 
 @needs_tree
@@ -203,7 +229,7 @@ def test_without_the_tree_the_only_finding_is_a_note_and_the_check_still_passes(
 def test_a_tsv_rows_other_column_does_not_lend_its_name_to_this_citation():
     """Gate 1, and it is the difference between an instrument and a to-do list. A TSV row is one
     physical line holding a dozen rulings; without the split, `empty-cells.tsv`'s
-    `IJ.java:1868-1869` collected an `error at :230` belonging to `SimpleCommands`."""
+    `IJ.java~1868-1869` collected an `error at :230` belonging to `SimpleCommands`."""
     joined = ("`ScreenGrabber.java:14-24`\tsomething else entirely\t"
               "`Menus.java:100-200` (captureScreen at :20)")
     assert tags(audit_of(joined)) == set()
@@ -211,7 +237,7 @@ def test_a_tsv_rows_other_column_does_not_lend_its_name_to_this_citation():
 
 @needs_tree
 def test_a_semicolon_ends_a_statement_the_way_a_tab_does():
-    assert tags(audit_of("`ScreenGrabber.java:14-24`; captureScreen at :20")) == set()
+    assert tags(audit_of("`ScreenGrabber.java~14-24`; captureScreen at :20")) == set()
 
 
 @needs_tree
@@ -219,8 +245,8 @@ def test_a_tab_ends_a_statement_where_nothing_else_would():
     """A tab is in `ADJACENT`, so without the split the dotted name in the previous **column**
     reads as sitting immediately beside this citation. The mutation pass found this survivor:
     the TSV test above is also killed by the `at :N` gate, and this one is not."""
-    assert tags(audit_of("`ScreenGrabber.captureImage`\t`ScreenGrabber.java:14-24`")) == set()
-    assert tags(audit_of("`ScreenGrabber.captureImage` `ScreenGrabber.java:14-24`")) == {"METHOD"}
+    assert tags(audit_of("`ScreenGrabber.captureImage`\t`ScreenGrabber.java~14-24`")) == set()
+    assert tags(audit_of("`ScreenGrabber.captureImage` `ScreenGrabber.java~14-24`")) == {"METHOD"}
 
 
 @needs_tree
@@ -235,7 +261,7 @@ def test_a_dotted_name_the_sentence_carries_for_another_claim_is_not_this_citati
 def test_backticks_and_brackets_do_not_break_adjacency():
     """The gate has to admit the idiom it was written for -- the repo writes the name in
     backticks, a comma, then the citation in backticks and brackets."""
-    assert tags(audit_of("(`ScreenGrabber.captureImage`, `ScreenGrabber.java:14-24`)")) \
+    assert tags(audit_of("(`ScreenGrabber.captureImage`, `ScreenGrabber.java~14-24`)")) \
         == {"METHOD"}
 
 
@@ -243,24 +269,24 @@ def test_backticks_and_brackets_do_not_break_adjacency():
 def test_an_english_word_is_not_a_method_even_where_the_shape_fits():
     """Gate 3. The first pass read `dir at :156`, `arm at :2987` and `so at :2956` as claims,
     because the shape is right and only the tree can say the word is not a name."""
-    assert tags(audit_of("`ScreenGrabber.java:14-24` (the arm at :20)")) == set()
+    assert tags(audit_of("`ScreenGrabber.java~14-24` (the arm at :20)")) == set()
 
 
 @needs_tree
 def test_a_span_off_the_end_is_one_finding_and_not_three():
     """Gate 4. A span past the end cannot be inside anything, so letting `METHOD` see it too
     would make one wrong citation look like a cluster."""
-    a = audit_of("`ScreenGrabber.captureImage`, `ScreenGrabber.java:900-910`")
+    a = audit_of("`ScreenGrabber.captureImage`, `ScreenGrabber.java~900-910`")
     assert tags(a) == {"OFF THE END"}
-    raw = rc.audit(rc.citations(corpus=[("build/probe.md",
+    raw = rc.audit(rc.citations(corpus=[("build/probe.md", spelled(
                                          "`ScreenGrabber.captureImage`, "
-                                         "`ScreenGrabber.java:900-910`")]))
+                                         "`ScreenGrabber.java~900-910`"))]))
     assert len(raw["off_end"]) == 1 and not raw["method"] and not raw["site"]
 
 
 @needs_tree
 def test_an_at_claim_never_counts_from_a_citation_that_follows_it():
-    """Gate 5. `Menus.java:100-200` sits between the anchor and the `at :20`, so the claim
+    """Gate 5. `Menus.java~100-200` sits between the anchor and the `at :20`, so the claim
     belongs to `Menus` -- and `Menus` does not write `captureScreen`, so nothing is checked."""
     run_on = "`ScreenGrabber.java:14-24` and `Menus.java:100-200` captureScreen at :20"
     assert tags(audit_of(run_on)) == set()
@@ -345,8 +371,8 @@ def test_the_two_citation_populations_do_not_intersect():
     a bare `# :131` is invisible here, and an anchored range is invisible there."""
     bare = "x = f('Close')  # :131\n"
     assert rc.citations(corpus=[("build/probe.py", bare)]) == []
-    assert rc.CITE.search("`Menus.java:443-447`")
-    assert not lc.CITE.search("`Menus.java:443-447`")
+    assert rc.CITE.search(spelled("`Menus.java~443-447`"))
+    assert not lc.CITE.search(spelled("`Menus.java~443-447`"))
 
 
 @needs_tree
