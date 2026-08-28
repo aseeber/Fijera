@@ -174,6 +174,34 @@ function Test-Preflight {
     return $true
 }
 
+function Invoke-Gh {
+    # `gh` routinely writes informational lines to **stderr** while exiting 0 -- "is already
+    # closed", branch-deletion notices, rate-limit hints. Under `$ErrorActionPreference =
+    # 'Stop'`, redirecting a native command's stderr wraps each line in a `NativeCommandError`
+    # and makes it TERMINATING, so a message that is not even a failure kills the script.
+    #
+    # That is not hypothetical and it was not cheap. A five-iteration batch landed #213 --
+    # worked, gated green, merged, branch deleted -- and then died on
+    # `! Issue #213 ... is already closed`, which `gh` prints because the PR body's
+    # `Resolves #213` had already closed it. Four iterations lost to a line of prose.
+    #
+    # `2>$null` is the trap rather than the cure: measured, the redirect is what raises the
+    # error, and the same call without it survives. Lowering the preference around the call is
+    # what actually works, so every `gh` call that can speak on stderr goes through here.
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$GhArgs)
+
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        $out = & gh @GhArgs 2>&1
+        return [pscustomobject]@{
+            Ok   = ($LASTEXITCODE -eq 0)
+            Text = ($out | Out-String).Trim()
+        }
+    }
+    finally { $ErrorActionPreference = $prev }
+}
+
 function Reset-ToMain {
     # Put the tree back where the next iteration's preflight expects it.
     #
@@ -459,11 +487,11 @@ for ($i = 1; $i -le $Iterations; $i++) {
         if ($failed.Count -gt 0) {
             # main is untouched and the PR is open, so this costs one ticket, not the run.
             Write-Host "RED: $($failed -join ', '). Leaving the PR open for a human." -ForegroundColor Red
-            $pr = gh pr list --repo $Repo --head $branch --json number --jq '.[0].number' 2>$null
+            $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
             if ($pr) {
                 $note = "Ralph did not merge this: $($failed -join ', ') red on this branch. " +
                         "This repo has no CI, so the loop is the gate; see .claude/ralph/README.md."
-                gh pr comment $pr --repo $Repo --body $note | Out-Null
+                Invoke-Gh pr comment $pr --repo $Repo --body $note | Out-Null
                 Write-Host "Commented on PR #$pr; it stays open." -ForegroundColor Yellow
             }
             $consecutiveFailures++
@@ -472,7 +500,7 @@ for ($i = 1; $i -le $Iterations; $i++) {
             continue
         }
 
-        $pr = gh pr list --repo $Repo --head $branch --json number --jq '.[0].number' 2>$null
+        $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
         if (-not $pr) {
             Write-Host "All ratchets green, but no open PR found for '$branch'." -ForegroundColor Red
             $consecutiveFailures++
@@ -486,8 +514,9 @@ for ($i = 1; $i -le $Iterations; $i++) {
         # branch in the tree; the merge itself is a remote operation and does not.
         Write-Host "All ratchets green -- merging PR #$pr." -ForegroundColor Green
         git switch main --quiet
-        gh pr merge $pr --repo $Repo --squash --delete-branch
-        if ($LASTEXITCODE -ne 0) {
+        $merge = Invoke-Gh pr merge $pr --repo $Repo --squash --delete-branch
+        Write-Host "  $($merge.Text)" -ForegroundColor DarkGray
+        if (-not $merge.Ok) {
             Write-Host "Merge of PR #$pr failed -- it stays open." -ForegroundColor Red
             $consecutiveFailures++
             Reset-ToMain -Why "merge failed, iteration $i"
@@ -500,9 +529,12 @@ for ($i = 1; $i -le $Iterations; $i++) {
             # A PR body opening with `Resolves #<n>` means GitHub already closed it on merge,
             # so this is a fallback and must not claim credit it has not earned -- read the
             # state back rather than announcing an outcome.
-            gh issue close $ticket --repo $Repo --comment "Landed in PR #$pr." 2>$null | Out-Null
-            gh issue edit $ticket --repo $Repo --remove-assignee '@me' 2>$null | Out-Null
-            $state = gh issue view $ticket --repo $Repo --json state --jq '.state' 2>$null
+            # None of these three is allowed to end the run. The issue is very often closed
+            # already -- a PR body opening with `Resolves #<n>` closes it on merge -- and `gh`
+            # says so on stderr, which used to be fatal.
+            Invoke-Gh issue close $ticket --repo $Repo --comment "Landed in PR #$pr." | Out-Null
+            Invoke-Gh issue edit $ticket --repo $Repo --remove-assignee '@me' | Out-Null
+            $state = (Invoke-Gh issue view $ticket --repo $Repo --json state --jq '.state').Text
             Write-Host "Issue #$ticket is $state, claim released." -ForegroundColor Green
         }
         else {

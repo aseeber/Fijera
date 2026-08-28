@@ -44,7 +44,12 @@ foreach ($issue in $issues) {
     # Fetching the JSON and filtering here has no quoting surface at all.
     $blockers = @()
     try {
-        $raw = gh api --paginate "repos/$Repo/issues/$($issue.number)/dependencies/blocked_by" 2>$null
+        # No `2>$null`: on a native command that redirect turns stderr into a terminating
+        # NativeCommandError, which is how a whole batch run died in ralph.ps1. The preference
+        # is lowered instead, and the catch below still handles a genuine failure.
+        $ErrorActionPreference = 'Continue'
+        $raw = & gh api --paginate "repos/$Repo/issues/$($issue.number)/dependencies/blocked_by"
+        $ErrorActionPreference = 'Stop'
         if ($raw) { $blockers = @($raw | ConvertFrom-Json) }
     }
     catch {
