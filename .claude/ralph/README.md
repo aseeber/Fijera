@@ -20,6 +20,7 @@ chosen by the agent, with hard feedback loops before anything lands.**
 | `ralph.ps1` | the loop: preflight, frontier, agent, sentinel, ratchets, merge. |
 | `deny_desktop.py` | PreToolUse hook. Refuses desktop and destructive commands. |
 | `settings.ralph.json` | allowlist + the PreToolUse hook wiring. |
+| `watch.ps1` | the heartbeat, run as its own process so it can print while the loop blocks. |
 | `known-red.txt` | the seven tests red on `main` ([#201](https://github.com/aseeber/PyFiji/issues/201)), and the gate's baseline. |
 | `state/`, `logs/` | gitignored. Progress log, composed prompts, iteration transcripts. |
 
@@ -212,8 +213,17 @@ first version of this loop therefore printed one line and then went silent for *
 the #228 run, with no log at the path it had just named -- indistinguishable from a hang and
 from a completed run.
 
-The agent now runs as a background job so the loop can report on it every `-ProgressSeconds`
-(default 60), reading what it is doing off its own child processes:
+**The agent runs in the loop's own thread, plainly, and the *watcher* is what moved.** Putting
+the agent in a `Start-Job` was tried and reverted: both batch runs after it failed inside two
+minutes with the agent reporting the repo was not there, once confined to the user profile and
+once with `gh` refused as well. Every mechanism that could be measured came back correct --
+the job runspace had the right `$PWD`, the right process directory, a child `.cmd` printing
+the right `%CD%`, and all eleven arguments intact. The job changed the agent's environment in
+some way this harness cannot observe, and the answer to a mechanism whose failure cannot be
+explained is not another patch on top of it.
+
+So `watch.ps1` runs as a separate console-sharing process and prints every `-ProgressSeconds`
+(default 60), reading what the agent is doing off its child processes:
 
 ```
   [00:41:12] working -- mutate228.py, pytest

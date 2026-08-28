@@ -66,6 +66,9 @@ param(
     # #228 run -- and looks equally like a hang and a completed run.
     [int]$ProgressSeconds = 60,
 
+    # Turn the heartbeat process off entirely, for a console where a second writer is noise.
+    [switch]$SkipProgress,
+
     [string]$Repo = 'aseeber/PyFiji'
 )
 
@@ -169,41 +172,6 @@ function Test-Preflight {
     }
 
     return $true
-}
-
-function Resolve-ClaudeCommand {
-    # Prefer the `.cmd` shim over the `.ps1` one. A background job is a fresh powershell
-    # process and does NOT inherit this process's `-ExecutionPolicy Bypass`, so a `.ps1`
-    # shim can be refused inside the job while working perfectly outside it. The `.cmd`
-    # has no such gate.
-    foreach ($name in @('claude.cmd', 'claude.exe')) {
-        $c = Get-Command $name -ErrorAction SilentlyContinue
-        if ($c) { return $c.Source }
-    }
-    $c = Get-Command claude -ErrorAction SilentlyContinue
-    if ($c) { return $c.Source }
-    return $null
-}
-
-function Show-AgentProgress {
-    # What the agent is doing, read off its own child processes -- the only signal available,
-    # because `-p` is print mode and emits nothing until it is completely finished.
-    param([datetime]$Started)
-
-    $elapsed = (Get-Date) - $Started
-    $busy = @()
-    try {
-        $busy = @(Get-CimInstance Win32_Process -Filter "Name='python.exe'" -ErrorAction Stop |
-            ForEach-Object {
-                $cl = $_.CommandLine
-                if ($cl -match '-m\s+pytest') { 'pytest' }
-                elseif ($cl -match '([\w./\\-]+\.py)\s*$|([\w./\\-]+\.py)\s') { $matches[0].Trim() -replace '.*[\\/]', '' }
-            } | Where-Object { $_ } | Select-Object -Unique -First 3)
-    }
-    catch { }
-
-    $what = if ($busy.Count) { $busy -join ', ' } else { 'reading / editing' }
-    Write-Host ("  [{0:hh\:mm\:ss}] working -- {1}" -f $elapsed, $what) -ForegroundColor DarkGray
 }
 
 function Reset-ToMain {
@@ -393,60 +361,55 @@ for ($i = 1; $i -le $Iterations; $i++) {
     # `-Encoding` in Windows PowerShell 5.1 and defaults to UTF-16LE, which is why the logs
     # it wrote could not be grepped.
     $settings = Join-Path $ralph 'settings.ralph.json'
-    $claudeExe = Resolve-ClaudeCommand
-    if (-not $claudeExe) {
+    if (-not (Get-Command claude -ErrorAction SilentlyContinue)) {
         Write-Host "Cannot find the claude CLI on PATH." -ForegroundColor Red
+        Write-Host "Install it with: npm install -g @anthropic-ai/claude-code" -ForegroundColor Red
         exit 2
     }
 
-    $claudeArgs = @('-p', '--model', $Model, '--effort', $Effort,
-                    '--permission-mode', $PermissionMode, '--settings', $settings,
-                    '--add-dir', $root)
-
+    # THE AGENT RUNS IN THIS THREAD, PLAINLY, AND THAT IS A DECISION WITH A HISTORY.
+    #
+    # #252 moved it into a `Start-Job` so the main thread could print a heartbeat. Both batch
+    # runs after that failed inside two minutes with the agent reporting that the repo was not
+    # there -- once in `C:\Users\Andrew\Documents`, once with `gh` refused at the permission
+    # layer as well. #253 added `Set-Location`, `--add-dir` and a guard, and it happened again.
+    #
+    # Every mechanism I could measure came back correct: a job runspace with `Set-Location`
+    # reports the right `$PWD`, the right `[Environment]::CurrentDirectory`, and a child `.cmd`
+    # that prints the right `%CD%`; `-ArgumentList` delivers all eleven arguments intact. The
+    # guard was worthless -- it tested an ABSOLUTE path, which resolves from anywhere.
+    #
+    # So the job changed the agent's environment in some way this harness cannot observe, and
+    # the honest response to a mechanism whose failure cannot be explained is not another patch
+    # on top of it. The direct pipeline landed #235 and #228 without trouble. It is what runs.
+    # The *watcher* is what moved off the main thread instead -- see watch.ps1.
     $started = Get-Date
-    # `Set-Location $workDir` is load-bearing, and its absence is what the first batch run hit.
-    #
-    # `Start-Job` opens a FRESH runspace, and a fresh runspace's working directory is the
-    # user's profile -- NOT the caller's. The direct pipeline this replaced inherited the
-    # loop's `Set-Location $root` for free; the job does not. So the agent launched in
-    # `C:\Users\Andrew\Documents`, its sandbox confined it there, and it correctly reported
-    # that the repo did not exist rather than doing anything. Two minutes, nothing touched.
-    #
-    # `--add-dir` belts the same braces from the other side: even if the working directory
-    # were wrong again, the checkout is explicitly on the allowed list. And the guard below
-    # fails loudly inside the job rather than letting a misdirected agent spend an iteration
-    # discovering it -- an empty directory is exactly the shape that produces a confident
-    # report about nothing.
-    $job = Start-Job -ScriptBlock {
-        param($workDir, $promptPath, $exe, $exeArgs)
-        Set-Location $workDir
-        if (-not (Test-Path (Join-Path $workDir 'CLAUDE.md'))) {
-            throw "job runspace is in '$(Get-Location)' and CLAUDE.md is not there -- refusing to start the agent"
-        }
-        Get-Content $promptPath -Raw | & $exe @exeArgs 2>&1
-    } -ArgumentList $root, $promptFile, $claudeExe, $claudeArgs
-
-    while ($job.State -eq 'Running') {
-        Start-Sleep -Seconds $ProgressSeconds
-        if ($job.State -eq 'Running') { Show-AgentProgress -Started $started }
+    $watcher = $null
+    if (-not $SkipProgress) {
+        $watcher = Start-Process powershell -NoNewWindow -PassThru -ArgumentList @(
+            '-NoProfile', '-ExecutionPolicy', 'Bypass',
+            '-File', (Join-Path $ralph 'watch.ps1'),
+            '-IntervalSeconds', $ProgressSeconds,
+            '-Started', $started.ToString('o')
+        )
     }
 
-    # A job that failed to start produces no output at all, which the sentinel check would
-    # otherwise report as the blandest possible "No sentinel found" -- true, useless, and
-    # indistinguishable from an agent that ran and said nothing. Say which it was.
-    if ($job.State -eq 'Failed') {
-        $reason = $job.ChildJobs[0].JobStateInfo.Reason
-        $why = if ($reason) { $reason.Message } else { 'no reason recorded' }
-        Write-Host "AGENT JOB FAILED TO START: $why" -ForegroundColor Red
-        Remove-Job $job -Force
-        $consecutiveFailures++
-        Reset-ToMain -Why "agent job failed, iteration $i"
-        if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
-        continue
+    # Invoked exactly as the runs that worked invoked it: the bare name, resolved by PowerShell,
+    # with the flags written out. #252 changed TWO things at once -- the background job *and*
+    # `claude.cmd` in place of the bare name -- and the failure could be either, so both go back.
+    # `--add-dir` is the one addition, and it only widens what the agent may reach.
+    try {
+        $output = Get-Content $promptFile -Raw -Encoding utf8 |
+            claude -p --model $Model --effort $Effort `
+                --permission-mode $PermissionMode --settings $settings `
+                --add-dir $root 2>&1
+    }
+    finally {
+        # `finally`, because a Ctrl+C during a two-hour iteration would otherwise leave a
+        # heartbeat process printing into a console nobody is driving any more.
+        if ($watcher -and -not $watcher.HasExited) { $watcher.Kill() }
     }
 
-    $output = Receive-Job $job
-    Remove-Job $job -Force
     $text = ($output | Out-String)
     Write-Utf8NoBom -Path $log -Text $text
     Write-Host ("  agent finished in {0:hh\:mm\:ss}" -f ((Get-Date) - $started)) -ForegroundColor DarkGray
