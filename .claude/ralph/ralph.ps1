@@ -202,6 +202,25 @@ function Invoke-Gh {
     finally { $ErrorActionPreference = $prev }
 }
 
+function Release-Claim {
+    # A failed iteration must hand its ticket back, or the ticket is stranded: assigned, no PR,
+    # and therefore invisible to the frontier query for good. #225 sat that way after its agent
+    # ended a turn waiting on the slow ratchets -- open, claimed, and unreachable by every
+    # subsequent iteration, with its work in a stash nobody was looking for.
+    #
+    # The number comes from the branch, because a failed iteration has no sentinel to read it
+    # from. The convention is `aseeber/<slug>-<issue>`.
+    param([string]$Branch)
+
+    if ($Branch -notmatch '-(\d+)$') {
+        Write-Host "  no ticket number in branch '$Branch' -- claim not released" -ForegroundColor Yellow
+        return
+    }
+    $ticket = $matches[1]
+    Invoke-Gh issue edit $ticket --repo $Repo --remove-assignee '@me' | Out-Null
+    Write-Host "  released the claim on #$ticket so the frontier can offer it again" -ForegroundColor Yellow
+}
+
 function Reset-ToMain {
     # Put the tree back where the next iteration's preflight expects it.
     #
@@ -548,7 +567,9 @@ for ($i = 1; $i -le $Iterations; $i++) {
     }
 
     Write-Host "No sentinel found in the agent's output. Treating as a failed iteration." -ForegroundColor Red
-    Write-Host "See $log" -ForegroundColor Red
+    Write-Host "See $log -- the usual cause is a turn that ended waiting on the slow ratchets." -ForegroundColor Red
+    $failedBranch = (git rev-parse --abbrev-ref HEAD).Trim()
+    if ($failedBranch -ne 'main') { Release-Claim -Branch $failedBranch }
     $consecutiveFailures++
     Reset-ToMain -Why "no sentinel, iteration $i"
     if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }

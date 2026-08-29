@@ -128,6 +128,19 @@ They ask different questions and none subsumes another. `check_sweep` asks wheth
 tell each clause from being deleted; `redaction_sweep` greps every tracked file for
 absolute user paths and account names.
 
+**Run them to completion inside this turn. There is no next turn.** You are invoked with
+`-p`: the session ends when you stop producing output, and *nothing re-invokes you*. If you
+background the slow ones and end your turn saying you have set a waiter and will report when
+they land, that report never happens — you emit no sentinel, the loop reads the iteration as
+failed, and your work is stashed rather than committed.
+
+That is not hypothetical. [#225](https://github.com/aseeber/PyFiji/issues/225) was **finished**
+— both defects fixed, `macro_fork --check` green, 65 tests passing, the branch cut — and ended
+its turn waiting on `check_clauses` and the full suite. 1,088 lines across eight files went to
+a stash, the ticket stayed claimed with no PR, and the next two hours bought nothing. **Block
+on the slow ratchets.** They cost about sixteen minutes together; ending the turn early costs
+the whole iteration.
+
 **Seven tests are red on a clean `main` and they are not yours.** They belong to
 [#201](https://github.com/aseeber/PyFiji/issues/201) — two geometry references taken by
 driving a real Fiji menu, stale since #170 found the install had grown four rows, and
