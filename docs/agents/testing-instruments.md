@@ -309,6 +309,42 @@ So when a tool carries a `CLAIMS`-style table, two things:
   ratchet then reports the number's *return* rather than its movement, and it says which line it
   came back on. Same rule as deleting a census rather than emptying it, one level out.
 
+### A worked example that teaches you to discount evidence outlives one that teaches a finding
+
+[#217](https://github.com/aseeber/PyFiji/issues/217) paid off `line_citations.DRIFT_DEBT` and the
+sharpest thing it found was not in the debt. `docs/wayfinder/the-drifting-citation.md` §5 had
+carried, since #182, a worked example of *how to discount a row of the weak oracle's report*:
+`menus.add_item {8: 3}` is a collision on `add(`, not a slip. It was still the advice #217's own
+issue body gave. Every citation in `menus.add_item` was eight to twelve lines early.
+
+**Two kinds of worked example, and they do not decay at the same rate.** One says *here is a
+defect and here is how I found it* — a reader who accepts it goes and looks, and looking is what
+refutes it if it is wrong. The other says *here is a thing that looks like a defect and is not* —
+a reader who accepts it **stops looking**, and nothing downstream will ever contradict them. The
+second kind is load bearing in a way the first is not, and it is the one to re-take first.
+
+Two operational rules fall out, and neither is specific to citations:
+
+* **Re-take the discounting examples on a schedule, not the confirming ones.** They are the
+  sentences with no natural refuter. This sits beside #218's *date an absence before crediting a
+  ruling with it* and #238's *date a timing before you trust the exemption it buys*: all three are
+  a claim that something is **not** a problem, held up by nothing that can go red.
+* **A reading held in prose across several tickets wants deriving.** §5's three shapes had been a
+  skill applied by hand to a histogram since #182; #217 turned them into `shape_of`. The
+  derivation did not itself find the defect — it refused the label. Where the prose said
+  *coincidence*, the classifier put `add_item` in the bucket that means **nobody has read this**,
+  and that is what sent somebody to `Menus.java`. A derivation's first payment is usually not an
+  answer but a withheld one, and the cost here was a twenty-line function against a skill four
+  tickets had spent re-acquiring. *A reading nobody can re-derive is not a finding, it is a
+  memory.*
+
+The mechanism underneath is worth naming too, because it is not about examples at all.
+`add_item`'s histogram was `{0: 1, 8: 3, None: 2}` and the `0` was the collision — a weak oracle's
+false positive that lands **home** rather than elsewhere. Every warning in §5 is about a collision
+inventing a disagreement. This one hid one, and the reading built to be sceptical of the three
+agreeing rows had no scepticism left over for the one row that agreed. **When an instrument is
+loose, ask what its looseness does in the agreeing direction too.**
+
 ## The standing check: `tools/check_clauses.py`
 
 Run it per tool while you work, and let `--check` gate the population:

@@ -335,10 +335,10 @@ def is_tool(name):
 
 
 def install(text, macros_menu=None):
-    """`MacroInstaller.install()`, `MacroInstaller.java:70-208` — the menu half.
+    """`MacroInstaller.install()`, `MacroInstaller.java:70-209` — the menu half.
 
     Returns `(rows, n_macros)`: the `MenuItem`s added, and ij1's `count`, which is
-    `nMacros` (`:163`) and feeds the startup line.
+    `nMacros` (`:165`) and feeds the startup line.
 
     ij1's loop, once the token walk has yielded a name:
 
@@ -359,12 +359,12 @@ def install(text, macros_menu=None):
     `installPopupMenu` is [#72](https://github.com/aseeber/PyFiji/issues/72)'s, and
     `"… Tool Selected"` is a tool callback with no row by construction.
 
-    `resetMenu` (`:210-224`) runs **before the first row and once**, trimming the submenu
+    `resetMenu` (`:212-223`) runs **before the first row and once**, trimming the submenu
     back to `MACROS_MENU_COMMANDS`; here that is a no-op on a freshly built tree and the
     whole mechanism when a second file is installed over a first, which is what
     `Plugins ▸ Macros ▸ Install...` does.
 
-    The `nMacros==0 && toolCount==0` fallback (`:195-208`) adds one row named after the
+    The `nMacros==0 && toolCount==0` fallback (`:191-206`) adds one row named after the
     *file* — reachable only for a file declaring nothing, and left out with its reason:
     it needs `fileName`, which `installFile` sets and this signature does not carry.
     """
@@ -373,74 +373,74 @@ def install(text, macros_menu=None):
     rows = []
     count = 0
     menu_reset = False
-    # `:90-91` — `if (pgm.hasVars() && pgm.macroCount()>0 && pgm.getGlobals()==null)
+    # `:91-92` — `if (pgm.hasVars() && pgm.macroCount()>0 && pgm.getGlobals()==null)
     # new Interpreter().saveGlobals(pgm)`, which is what fills `Program.menus` by
     # *evaluating* the file's `newMenu(...)` calls. PyFiji scans for them instead; the
     # divergence is `menu_declarations`', and it is read once here rather than per name so
     # the guard order below stays ij1's.
     declarations = menu_declarations(text)
-    for name in macro_names(text):                                   # :94-100
+    for name in macro_names(text):                                   # :94-101
         if not is_tool(name) and "Tool Options" not in name:
             count += 1                                               # :103-104
         menus.macro_names().append(name)                              # :106
         if is_tool(name):
-            # `:110-111` — `tools.add(name)`, then `Toolbar.addMacroTool` at `:165-181`.
+            # `:109-110` — `tools.add(name)`, then `Toolbar.addMacroTool` at `:166-183`.
             # The toolbar's custom slots are not on map #64; a tool declares no menu row.
             continue
-        if name.startswith("AutoRun"):                               # :112
-            # `:113-125` — `new MacroRunner(...)` runs it, on this thread or another.
+        if name.startswith("AutoRun"):                               # :111
+            # `:112-124` — `new MacroRunner(...)` runs it, on this thread or another.
             # PyFiji has no interpreter, so nothing runs; `count--` still happens,
             # because it is what keeps `AutoRun` out of `nMacros`.
             count -= 1                                               # :124
             continue
-        if name == "Popup Menu":                                     # :126
-            # `:127` — `installPopupMenu(name, pgm)`. Counted above and never a row in
+        if name == "Popup Menu":                                     # :125
+            # `:126` — `installPopupMenu(name, pgm)`. Counted above and never a row in
             # `Plugins ▸ Macros`, which is ij1's behaviour and not an omission here: the
             # rows it adds go to `Menus.getPopupMenu()` instead.
-            install_popup_menu(name, declarations)                   # :127
+            install_popup_menu(name, declarations)                   # :126
             continue
-        if name.endswith("Tool Selected"):                           # :128
+        if name.endswith("Tool Selected"):                           # :127
             continue
         if macros_menu is None:
             continue                                                 # :128, the null guard
         if not menu_reset:
-            reset_menu(macros_menu)                                  # :132, :152
+            reset_menu(macros_menu)                                  # :133, :156
             menu_reset = True
-        add_shortcut(name)                                           # :130
-        pos = name.find(">")                                         # :131
-        if name.startswith("<") and pos > 1:                         # :132
-            rows.append(_add_to_sub_menu(macros_menu, name, pos))    # :134-156
-            count += 1                                               # :151, a new submenu
+        add_shortcut(name)                                           # :129
+        pos = name.find(">")                                         # :130
+        if name.startswith("<") and pos > 1:                         # :131-132
+            rows.append(_add_to_sub_menu(macros_menu, name, pos))    # :134-154
+            count += 1                                               # :152, a new submenu
         else:
             rows.append(macros_menu.add(menus.MenuItem(name)))       # :157
-    return rows, count                                               # :163
+    return rows, count                                               # :165
 
 
 def _add_to_sub_menu(macros_menu, name, pos):
-    """`install()`'s `inSubMenu` arm, `MacroInstaller.java:134-156`.
+    """`install()`'s `inSubMenu` arm, `MacroInstaller.java:134-154`.
 
     `<Parent>Child` puts `Child` under a submenu called `Parent`, created on first use and
     found afterwards by `Menu.getName()` — **not** by its label, and the two differ here
-    because `setName` and `setLabel` are separate calls (`:139-140`, `:150-152`). Fiji's
+    because `setName` and `setLabel` are separate calls (`:139-140`, `:147-148`). Fiji's
     own file declares none of these, so the arm is transcribed and unexercised by the
     measurement; the fixture is where it can be driven.
 
     The `count++` for a newly created submenu is the caller's, because it is the one line
     in this arm that changes `nMacros`.
     """
-    parent_str = name[1:pos].strip()                                 # :137
-    child_str = name[pos + 1:].strip()                               # :138
-    item = menus.MenuItem(child_str, action_command=name)            # :139-141
-    for existing in macros_menu.items:                               # :142-146
+    parent_str = name[1:pos].strip()                                 # :136
+    child_str = name[pos + 1:].strip()                               # :137
+    item = menus.MenuItem(child_str, action_command=name)            # :138-140
+    for existing in macros_menu.items:                               # :141-145
         if isinstance(existing, menus.Menu) and existing.label == parent_str:
-            return existing.add(item)                                 # :156
-    sub_menu = menus.Menu(parent_str)                                 # :148-149
-    macros_menu.add(sub_menu)                                         # :153
-    return sub_menu.add(item)                                         # :156
+            return existing.add(item)                                 # :154
+    sub_menu = menus.Menu(parent_str)                                 # :147-148
+    macros_menu.add(sub_menu)                                         # :151
+    return sub_menu.add(item)                                         # :154
 
 
 def reset_menu(macros_menu):
-    """`MacroInstaller.resetMenu`, `MacroInstaller.java:210-224` — trim to the props rows.
+    """`MacroInstaller.resetMenu`, `MacroInstaller.java:212-222` — trim to the props rows.
 
         int itemCount = macrosMenu.getItemCount();
         int baseCount = isPluginsMacrosMenu ? MACROS_MENU_COMMANDS : Editor.MACROS_MENU_ITEMS;
@@ -458,7 +458,7 @@ def reset_menu(macros_menu):
 
 
 def add_shortcut(name):
-    """`MacroInstaller.addShortcut`, `MacroInstaller.java:355-401` — the bracket, again.
+    """`MacroInstaller.addShortcut`, `MacroInstaller.java:336-382` — the bracket, again.
 
     A macro's accelerator is written into its **name** — `"Save As JPEG... [j]"` — and
     unlike `addPluginItem` (`Menus.java:529-537`) **this method does not strip it**. That
@@ -468,50 +468,50 @@ def add_shortcut(name):
 
     ij1's rules, in order:
 
-    * no `[` at all, or `]` no further than one past it → no shortcut (`:357-361`)
-    * a shortcut longer than one character is upper-cased (`:364-365`)
+    * no `[` at all, or `]` no further than one past it → no shortcut (`:338-343`)
+    * a shortcut longer than one character is upper-cased (`:346-347`)
     * longer than 3, or longer than 1 and not starting `F`, `N` or `&` → rejected
-      (`:366-367`), so `F1`-`F12`, the numeric keypad and `&`-doubled digits are the only
+      (`:348-349`), so `F1`-`F12`, the numeric keypad and `&`-doubled digits are the only
       multi-character forms
-    * **a one-character shortcut goes in a SEPARATE table** (`:371-378`) —
+    * **a one-character shortcut goes in a SEPARATE table** (`:362-368`) —
       `Menus.getMacroShortcuts()`, *"to avoid conflicts with ImageJ menu shortcuts"*. The
       consequence is that `[j]` on a macro and `Ctrl+J` on
       `Plugins ▸ Macros ▸ Interactive Interpreter...` coexist, and the measurement shows
       both.
     * anything else goes in `Menus.getShortcuts()` and **loses to an existing entry**
-      (`:387-394`), collecting into `shortcutsInUse` for a dialog rather than overwriting.
+      (`:373-382`), collecting into `shortcutsInUse` for a dialog rather than overwriting.
 
     Both tables store `commandPrefix + name`, i.e. `^` then the label including the
     bracket.
     """
     index1 = name.find("[")
     if index1 == -1:
-        return                                                       # :357-359
+        return                                                       # :339-340
     index2 = name.rfind("]")
     if index2 <= index1 + 1:
-        return                                                       # :360-362
-    shortcut = name[index1 + 1:index2]                               # :363
+        return                                                       # :342-343
+    shortcut = name[index1 + 1:index2]                               # :344
     length = len(shortcut)
     if length > 1:
-        shortcut = shortcut.upper()                                  # :364-365
+        shortcut = shortcut.upper()                                  # :346-347
     if length > 3 or (length > 1 and shortcut[0] not in "FN&"):
-        return                                                       # :366-367
-    both_num_keys = shortcut.startswith("&")                         # :368
-    if both_num_keys:                                                # :369-372
+        return                                                       # :348-349
+    both_num_keys = shortcut.startswith("&")                         # :350
+    if both_num_keys:                                                # :351-354
         shortcut = shortcut.replace("&", "")
         length = len(shortcut)
-    code = menus.shortcut_code(shortcut)                             # :374
+    code = menus.shortcut_code(shortcut)                             # :355
     if code == 0:
-        return                                                       # :375-376
-    # `:377-378` — `if (nShortcuts==0) removeShortcuts()`, which drops every `^`-prefixed
+        return                                                       # :356-357
+    # `:358-359` — `if (nShortcuts==0) removeShortcuts()`, which drops every `^`-prefixed
     # entry a previous macro set left behind. Nothing here installs twice yet; when
     # `Plugins ▸ Macros ▸ Install...` does, this is the line that makes it a replacement.
-    if length == 1 or shortcut in ("N+", "N-"):                      # :381
-        menus.macro_shortcuts()[code] = COMMAND_PREFIX + name        # :382-384
+    if length == 1 or shortcut in ("N+", "N-"):                      # :362
+        menus.macro_shortcuts()[code] = COMMAND_PREFIX + name        # :363-364
         if not both_num_keys:
-            return                                                   # :385-386
-    if both_num_keys:                                                # :388-391
+            return                                                   # :366-367
+    if both_num_keys:                                                # :369-372
         code = menus.shortcut_code("N" + shortcut)
-    if menus.shortcuts().get(code) is not None:                      # :393-399
+    if menus.shortcuts().get(code) is not None:                      # :373-380
         return                        # `shortcutsInUse`; the existing entry wins
-    menus.shortcuts()[code] = COMMAND_PREFIX + name                  # :400
+    menus.shortcuts()[code] = COMMAND_PREFIX + name                  # :381

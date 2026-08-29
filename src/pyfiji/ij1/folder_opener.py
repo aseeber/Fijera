@@ -430,7 +430,7 @@ class FolderOpener:
 
     # -- the dialog ---------------------------------------------------------
     def show_dialog(self):
-        """showDialog, FolderOpener.java:551-641. Eleven `add*` calls, in this order.
+        """showDialog, FolderOpener.java:552-642. Eleven `add*` calls, in this order.
 
         **The order is the contract**, not a stylistic choice: `GenericDialog`'s five
         queues are positional, so `getNextString` reads Dir, Filter and Count in the
@@ -451,10 +451,10 @@ class FolderOpener:
         Returns `False` on cancel, as ij1 does.
         """
         options = macro.get_options()
-        if options is not None:                              # :552-561
+        if options is not None:                              # :554-563
             # The compatibility rewrites, for macros recorded by an older ImageJ.
             # Applied to the *stored* options so every later `getNext*` sees them,
-            # which is what `Macro.setOptions` does at `:561`.
+            # which is what `Macro.setOptions` does at `:563`.
             rewritten = options
             for old, new in (("open=", "dir="), ("file=", "filter="),
                              ("starting=", "start="), ("number=", "count="),
@@ -463,18 +463,18 @@ class FolderOpener:
             if rewritten != options:
                 macro.set_options(rewritten.strip())
                 options = macro.get_options()
-            if "convert_to_rgb" in options:                  # :562-563
+            if "convert_to_rgb" in options:                  # :564-565
                 self.bit_depth = 24
 
-        count_str = "---"                                    # :565
-        if not self.directory_set and options is None:       # :566-567
+        count_str = "---"                                    # :567
+        if not self.directory_set and options is None:       # :568-569
             self.directory = prefs.get(prefs.IMPORT_SEQUENCE_DIR)
-        if self.directory is not None and options is None:   # :568
+        if self.directory is not None and options is None:   # :570
             # `!IJ.isMacro()`. PyFiji has no `Interpreter`, so "under a macro" is
             # exactly "this thread has options" — the same test the constructor of
             # every `GenericDialog` makes.
-            names = trim_file_list(_listing(self.directory))  # :570-572
-            count_str = str(len(names)) if names is not None else "---"  # :573
+            names = trim_file_list(_listing(self.directory))  # :571-573
+            count_str = str(len(names)) if names is not None else "---"  # :574
 
         gd = GenericDialog("Import Image Sequence")           # :576
         gd.set_insets(5, 0, 0)                                # :577
@@ -490,49 +490,49 @@ class FolderOpener:
         gd.add_numeric_field("Start:", self.start, 0, 6, "")   # :585
         gd.add_string_field("Count:", count_str, 6)            # :586
         gd.add_numeric_field("Step:", self.step, 0, 6, "")     # :587
-        # `:588-601` wires TextListeners onto five of the fields so the Count field
+        # `:588-600` wires TextListeners onto five of the fields so the Count field
         # updates live as the directory or filter is typed. NOT TRANSCRIBED: it needs
         # `textValueChanged`, which relists the directory on every keystroke, and the
         # count it maintains is only read by the import. Named rather than absent
         # because a teammate typing a path and seeing `---` stay put is looking for it.
-        gd.add_numeric_field("Scale:", self.scale, 0, 6, "%")  # :602
-        gd.add_checkbox("Sort names numerically", self.sort_file_names)   # :603
-        gd.add_checkbox("Use virtual stack", self.open_as_virtual_stack)  # :604
-        gd.add_checkbox("Open as separate images", False)      # :605
-        gd.add_help(HELP_URL)                                  # :606
-        gd.show_dialog()                                       # :607
-        if gd.was_canceled:                                    # :608-609
+        gd.add_numeric_field("Scale:", self.scale, 0, 6, "%")  # :601
+        gd.add_checkbox("Sort names numerically", self.sort_file_names)   # :602
+        gd.add_checkbox("Use virtual stack", self.open_as_virtual_stack)  # :603
+        gd.add_checkbox("Open as separate images", False)      # :604
+        gd.add_help(HELP_URL)                                  # :605
+        gd.show_dialog()                                       # :606
+        if gd.was_canceled:                                    # :607-608
             return False
 
-        self.directory = gd.get_next_string()                  # :610
-        index = gd.get_next_choice_index()                     # :612
-        self.bit_depth = type_to_bit_depth(TYPES[index])       # :613
-        self.filter = gd.get_next_string()                     # :614
-        if self.legacy_regex is not None:                      # :615-616
+        self.directory = gd.get_next_string()                  # :609
+        index = gd.get_next_choice_index()                     # :611
+        self.bit_depth = type_to_bit_depth(TYPES[index])       # :612
+        self.filter = gd.get_next_string()                     # :613
+        if self.legacy_regex is not None:                      # :614-615
             self.filter = "(" + self.legacy_regex + ")"
-        self.start = int(gd.get_next_number())                 # :618
-        count_str = gd.get_next_string()                       # :619
-        count = _parse_double(count_str)                       # :620
-        if not _is_nan(count):                                 # :621-622
+        self.start = int(gd.get_next_number())                 # :617
+        count_str = gd.get_next_string()                       # :618
+        count = _parse_double(count_str)                       # :619
+        if not _is_nan(count):                                 # :620-621
             self.n_files = int(count)
-        self.step = int(gd.get_next_number())                  # :623
-        if self.step < 1:                                      # :624-625
+        self.step = int(gd.get_next_number())                  # :622
+        if self.step < 1:                                      # :623-624
             self.step = 1
-        self.scale = gd.get_next_number()                      # :626
-        if self.scale < 5.0:                                   # :627
+        self.scale = gd.get_next_number()                      # :625
+        if self.scale < 5.0:                                   # :626
             self.scale = 5.0
-        if self.scale > 100.0:                                 # :628
+        if self.scale > 100.0:                                 # :627
             self.scale = 100.0
-        self.sort_file_names = gd.get_next_boolean()            # :629
-        if not self.sort_file_names:                            # :630-631
+        self.sort_file_names = gd.get_next_boolean()            # :628
+        if not self.sort_file_names:                            # :629-630
             self.sort_by_meta_data = False
-        self.open_as_virtual_stack = gd.get_next_boolean()      # :632
-        if self.open_as_virtual_stack:                          # :633-634
+        self.open_as_virtual_stack = gd.get_next_boolean()      # :631
+        if self.open_as_virtual_stack:                          # :632-633
             self.scale = 100.0
-        self.open_as_separate_images = gd.get_next_boolean()    # :635
-        if self.open_as_separate_images:                        # :636-637
+        self.open_as_separate_images = gd.get_next_boolean()    # :634
+        if self.open_as_separate_images:                        # :635-636
             self.open_as_virtual_stack = True
-        if macro.get_options() is None:                         # :638-641
+        if macro.get_options() is None:                         # :637-640
             global _static_sort_file_names, _static_open_as_virtual_stack
             _static_sort_file_names = self.sort_file_names
             if not self.open_as_separate_images:

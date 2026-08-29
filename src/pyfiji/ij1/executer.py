@@ -486,7 +486,7 @@ LADDER_GAPS = {
     #: whole body. PyFiji opens named formats through `opener`; what is missing is ij1's
     #: dispatch-on-anything entry point.
     "recent": "IJ.open for an arbitrary path",
-    #: `Editor.openExample` (`Editor.java:1226-1262`) — it fetches the script from
+    #: `Editor.openExample` (`Editor.java:959-994`) — it fetches the script from
     #: `wsr.imagej.net` and opens an `Editor` on it, running it when
     #: `Prefs.autoRunExamples`. Two gaps and the editor is the nearer one.
     "example": "script editor",
@@ -676,7 +676,7 @@ def is_recent_path(cmd):
 
 
 def is_example(cmd):
-    """`Editor.openExample`'s own guard, `Editor.java:1226-1232`.
+    """`Editor.openExample`'s own guard, `Editor.java:960-966`.
 
         boolean isJava = name.endsWith(".java"); ... isMacro = name.endsWith(".ijm");
         if (!(isMacro||isJava||isJavaScript||isBeanShell||isPython)) return false;
@@ -698,7 +698,7 @@ def is_example(cmd):
     shape `CONTEXT.md`'s twelfth caution is about, and the mutant that deleted it survived,
     which is how it was found.
     """
-    return cmd.endswith((".ijm", ".java", ".js", ".bsh", ".py"))  # :1227-1232
+    return cmd.endswith((".ijm", ".java", ".js", ".bsh", ".py"))  # :960-966
 
 
 class NotBuilt:

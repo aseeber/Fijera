@@ -1127,7 +1127,7 @@ def open(path=None):                                      # noqa: A001 — ij1's
 
 
 def convert_gray_jpeg_to_8_bits(imp):
-    """Opener.convertGrayJpegTo8Bits, Opener.java:782-788 — the whole method.
+    """Opener.convertGrayJpegTo8Bits, Opener.java:786-790 — the whole method.
 
         ImageProcessor ip = imp.getProcessor();
         if (!Prefs.openGrayscaleJpegsAsRGB && ip.getBitDepth()==24 && ip.isGrayscale()) {
@@ -1153,20 +1153,20 @@ def convert_gray_jpeg_to_8_bits(imp):
     ramp, which the JDK does not produce. Written as the three-conjunct guard rather than
     as the rule that happens to agree with it.
 
-    `IJ.showStatus` at `:785` is transcribed: it is one of the four seams `executer`
+    `IJ.showStatus` at `:789` is transcribed: it is one of the four seams `executer`
     marshals, and the string is ij1's.
     """
     from pyfiji.ij1 import color_processor, prefs
     from pyfiji.ij1.image_converter import ImageConverter
 
-    if prefs.get(prefs.OPEN_GRAYSCALE_JPEGS_AS_RGB):        # :784
+    if prefs.get(prefs.OPEN_GRAYSCALE_JPEGS_AS_RGB):        # :788
         return
-    if imp.bit_depth() != 24:                               # :784
+    if imp.bit_depth() != 24:                               # :788
         return
-    if not color_processor.is_grayscale(imp.plane()):       # :784
+    if not color_processor.is_grayscale(imp.plane()):       # :788
         return
-    IJ.show_status("Converting to 8-bit grayscale")         # :785
-    ImageConverter(imp).convert_to_gray8()                  # :786
+    IJ.show_status("Converting to 8-bit grayscale")         # :789
+    ImageConverter(imp).convert_to_gray8()                  # :790
 
 
 def open_jpeg_or_gif(directory, name):

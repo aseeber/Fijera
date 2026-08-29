@@ -950,7 +950,7 @@ class GenericDialog:
         `addNumericField("Start:", …, 0, 6, "")` is 52. One specimen of each would
         not have separated the two rules; this dialog has both, four rows apart.
 
-        **`gridwidth` depends on the column count** (`:300`): `columns <= 8` gives 1
+        **`gridwidth` depends on the column count** (`:302`): `columns <= 8` gives 1
         and anything wider gives `REMAINDER`, which is ij1's own javadoc warning that
         such a field "must be the last item of a row". `Filter:` at 10 columns and
         `Dir:` at 60 are both `REMAINDER`; `Count:` at 6 is not.
@@ -962,18 +962,18 @@ class GenericDialog:
         field, not on the one the Import dialog's hint points at. `ui/` installs it;
         see that module for the drop rule.
         """
-        text = label.replace("_", " ") if "_" in label else label    # :268-269
+        text = label.replace("_", " ") if "_" in label else label    # :268-270
         field_label = self._make_label(text)
-        self._gridy += 1                                            # :277
+        self._gridy += 1                                            # :278
         row_insets = (self._insets(5, 0, 5, 0) if not self.string_field  # :279-282
                       else self._insets(0, 0, 5, 0))
         self.cells.append(Cell(
             "Label", gridx=0, gridy=self._gridy, gridwidth=1, anchor=EAST,
             insets=row_insets, text=field_label))
         tf = Cell("TextField", gridx=RELATIVE, gridy=self._gridy,
-                  gridwidth=1 if columns <= 8 else REMAINDER,        # :300
+                  gridwidth=1 if columns <= 8 else REMAINDER,        # :302
                   anchor=WEST,
-                  # `c.insets.left = 0` (`:301`) — the *field* loses the row's left
+                  # `c.insets.left = 0` (`:303`) — the *field* loses the row's left
                   # inset while the label keeps it. Invisible in this dialog, whose
                   # custom-inset rows all have left 0 anyway on the field side, and
                   # load-bearing the moment a caller sets a left inset on a string row.
@@ -982,7 +982,7 @@ class GenericDialog:
                   # `java.awt.TextComponent`'s constructor stores `""` for a null
                   # argument, and `getNextString` reads the field. So the cell — which
                   # is PyFiji's field object — carries `""` where the *stored default*
-                  # below carries the `None` ij1 keeps (`:305`). Two slots, two values,
+                  # below carries the `None` ij1 keeps (`:307`). Two slots, two values,
                   # because ij1 has two. Reached by `add_file_field(label, None)`, which
                   # is what a SciJava `File` parameter with no default ports to;
                   # measured as `macro` rows `m5`/`m6`, both `""`.
@@ -990,7 +990,7 @@ class GenericDialog:
                   columns=columns, drop_target=True)                 # :308-309
         self.cells.append(tf)
         self.string_field.append(tf)
-        self.default_strings.append(default_text)                    # :305
+        self.default_strings.append(default_text)                    # :307
         self._save_label(tf, label)
         return tf
 

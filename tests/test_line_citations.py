@@ -15,7 +15,10 @@ Two halves are tested, and the split is `docs/agents/testing-instruments.md`'s:
   escaping, and an anchor taken from prose thirty lines below the first paragraph. Each cost a
   handful of invented disagreements, and one of them (the anchor) hid a real one.
 
-The ticket's own deliverable is the last test: `menus.py`'s citations, all of them, agreeing.
+Each ticket's own deliverable is at the foot: #182's is `menus.py`'s citations, all of them,
+agreeing, and [#217](https://github.com/aseeber/PyFiji/issues/217)'s is the same question asked of
+the eleven functions it corrected -- through the WEAK oracle, because the strong one reaches a small
+minority of what those functions claim, which is the finding that ticket is really about.
 """
 from __future__ import annotations
 
@@ -33,7 +36,25 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 
 #: What each debted function is pinned at, read off the module so a test cannot disagree with the
 #: ratchet it is exercising -- #180's lesson, and #181 had to fix two tests that had typed one.
+#: **Empty since #217**, which paid all eight entries off. That is what `PLANTED` below is for:
+#: an empty population makes a clause unfireable at the same moment it makes it uninteresting,
+#: and the clause is still the thing standing between a future debt and a silent one.
 PINNED = {key: count for key, (count, _) in lc.DRIFT_DEBT.items()}
+
+#: A debt for the three `DRIFT_DEBT` clauses to be fired against, so they stay testable while the
+#: real dict is empty. Its keys are real functions with real citations, because `_cite` builds a
+#: `Cite` from the key and a key naming nothing would test the clause against a fiction.
+PLANTED = {"folder_opener.show_dialog": 4, "url_opener.open_sample": 1}
+
+
+@pytest.fixture
+def planted(monkeypatch):
+    """`lc.DRIFT_DEBT` holding `PLANTED`, with a reason per entry as the real dict carries."""
+    monkeypatch.setattr(lc, "DRIFT_DEBT",
+                        {key: (n, "planted by tests/test_line_citations.py")
+                         for key, n in PLANTED.items()})
+    return PLANTED
+
 
 needs_tree = pytest.mark.skipif(not lc.TREE.exists(),
                                 reason="the vendored ij1 source tree is the only oracle")
@@ -83,24 +104,34 @@ def test_the_real_tree_fires_nothing_so_every_clause_below_is_the_planted_fault(
     assert lc.main(["--check"]) == 0
 
 
-def test_a_citation_outside_every_debted_function_fires_drift_and_nothing_else():
-    assert tags(_audit({**PINNED, "menus.add_menu_bar": 1})) == {"DRIFT"}
+def test_a_citation_outside_every_debted_function_fires_drift_and_nothing_else(planted):
+    assert tags(_audit({**planted, "menus.add_menu_bar": 1})) == {"DRIFT"}
 
 
-def test_a_debted_function_gaining_one_citation_fires_debt_grew():
+def test_a_debted_function_gaining_one_citation_fires_debt_grew(planted):
     key = "folder_opener.show_dialog"
-    assert tags(_audit({**PINNED, key: PINNED[key] + 1})) == {"DEBT GREW"}
+    assert tags(_audit({**planted, key: planted[key] + 1})) == {"DEBT GREW"}
 
 
-def test_a_debted_function_losing_one_fires_debt_paid_because_an_unread_pin_is_not_a_debt():
+def test_a_debted_function_losing_one_fires_debt_paid_because_an_unread_pin_is_not_a_debt(planted):
     key = "folder_opener.show_dialog"
-    assert PINNED[key] > 1, "this test needs a debt that can fall without reaching zero"
-    assert tags(_audit({**PINNED, key: PINNED[key] - 1})) == {"DEBT PAID"}
+    assert planted[key] > 1, "this test needs a debt that can fall without reaching zero"
+    assert tags(_audit({**planted, key: planted[key] - 1})) == {"DEBT PAID"}
 
 
-def test_a_debted_function_that_agrees_entirely_fires_dead_debt_entry_rather_than_passing():
+def test_a_debted_function_that_agrees_entirely_fires_dead_debt_entry_rather_than_passing(planted):
     key = "url_opener.open_sample"
-    assert tags(_audit({k: v for k, v in PINNED.items() if k != key})) == {"DEAD DEBT ENTRY"}
+    assert tags(_audit({k: v for k, v in planted.items() if k != key})) == {"DEAD DEBT ENTRY"}
+
+
+def test_no_function_is_both_corrected_and_debted():
+    """#217's second criterion, stated so that it survives the next debt rather than forbidding
+    one. A function corrected **in full** cannot still owe a pin: if one appears in both, either
+    the correction was partial -- the half-converted state this debt exists to prevent -- or the
+    pin was not paid in the same commit. `PINNED` stays read off the module rather than typed,
+    which is what keeps this an assertion about the tool and not about this file."""
+    assert set(lc.CORRECTED) & set(lc.DRIFT_DEBT) == set()
+    assert set(PLANTED) <= set(lc.CORRECTED), "plant against functions somebody has judged"
 
 
 def test_an_anchor_the_tree_has_not_got_fires_unknown_anchor():
@@ -278,7 +309,82 @@ def test_the_weaker_name_oracle_is_a_report_and_says_where_it_cannot_answer():
                                       "Menus.java", 1, 1, 1, [], set())) is None
 
 
+def test_the_three_shapes_are_told_apart_by_how_the_landings_move_not_by_how_big_they_are():
+    """§5's reading, derived (#217). Each fixture is the shape's own mechanism written out:
+    a copy of the file moves every citation by the same amount, counting forward from the
+    previous comment slips one line at a time, and a collision on `get(` moves one row alone."""
+    def shape(*landings):
+        return lc.shape_of(list(enumerate(landings)))
+
+    assert shape(None, 0, 0) is None
+    assert shape(-19, -19, None) == "CONSTANT"
+    assert shape(-19, -19, 0) == "MIXED", "one agreeing citation refutes the copy and is not "\
+                                          "itself a reading -- go and look, which is what "\
+                                          "`menus.add_item` cost from #182 to #217"
+    assert shape(0, 1, 2) == "RUN"
+    assert shape(-1, -1, 0, 0, -1) == "RUN", "#182's drift recovers and slips again"
+    assert shape(0, 8, 8, 8) == "MIXED", "counting forward does not jump eight lines"
+    assert shape(0, 0, 36, None) == "LONE"
+    assert shape(1, 3, 2, 0) == "MIXED"
+
+
+@needs_tree
+def test_the_residue_is_partitioned_before_it_is_totalled_so_a_collision_is_not_a_defect():
+    """#217's third criterion. The weak oracle's total mixes real slips with collisions, and a
+    reader who quotes it has counted them together. Every function it lands elsewhere gets a
+    shape, the shapes account for the total exactly, and the report prints the split."""
+    import io as _io
+    a = audit()
+    per = lc.shift_shapes(a)
+    assert set(per) == set(lc.SHAPES)
+    moved = {key for rows in per.values() for key, _ in rows}
+    every = {key for key, rows in lc.landings(a).items() if any(s for _, s in rows)}
+    assert moved == every, "a function that moved and has no shape is a partition that lies"
+    buf = _io.StringIO()
+    lc.print_shifts(a, out=buf)
+    text = buf.getvalue()
+    total = sum(len([s for _, s in rows if s]) for shape in lc.SHAPES for _, rows in per[shape])
+    assert f"{len(moved)} function(s) hold a citation the name oracle lands elsewhere" in text
+    assert f"{total} citation(s) in all" in text
+    for shape in lc.SHAPES:
+        n = sum(len([s for _, s in rows if s]) for _, rows in per[shape])
+        assert f"  {shape}: {len(per[shape])} function(s), {n} citation(s)" in text
+
+
+@needs_tree
+def test_landings_keep_file_order_because_a_histogram_has_thrown_it_away():
+    """The reason `landings` exists rather than the `Counter` `print_shifts` used to build: every
+    shape in §5 is about how a function's citations move relative to each other, and a histogram
+    cannot tell `0, 1, 2` from `2, 1, 0`."""
+    a = audit()
+    rows = lc.landings(a)["menus.add_menu_bar"]
+    assert rows == sorted(rows, key=lambda r: r[0])
+    assert len(rows) > 50, "the widest citation set in the tree, and every one of them lands"
+    assert all(s in (0, None) for _, s in rows), [r for r in rows if r[1] not in (0, None)]
+
+
 # ------------------------------------------------------------------- what the ticket was scoped to
+
+@needs_tree
+def test_every_citation_in_the_functions_217_corrected_lands_where_it_says():
+    """#217's deliverable, and it is the WEAK oracle because the strong one reaches a small
+    minority of the citations these functions carry -- the module docstring has the ratio. Every
+    one of them was judged by hand against the pinned tree; what that buys is that none of them
+    lands elsewhere, which is a property the tool can still re-derive after the reading is
+    forgotten.
+
+    Not a `findings()` clause and deliberately so: #217 left *"widening the oracle"* out of scope,
+    and a gate over the whole tree would fail on the lone collisions `--shifts` reports. Asserted
+    here, where its population is the functions somebody has actually read."""
+    a = audit()
+    rows = lc.landings(a)
+    for key in lc.CORRECTED:
+        assert key in rows, f"{key} is recorded as corrected and holds no citation"
+        elsewhere = [r for r in rows[key] if r[1]]
+        assert elsewhere == [], f"{key} still lands elsewhere: {elsewhere}"
+        drifted = [v for v in a["drift"] if lc._key(v.cite) == key]
+        assert drifted == [], [v.cite.where for v in drifted]
+
 
 @needs_tree
 def test_every_citation_in_menus_py_agrees_with_the_line_it_names():

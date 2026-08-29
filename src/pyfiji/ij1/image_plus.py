@@ -2227,7 +2227,7 @@ class ImagePlus:
         return Duplicator().crop(self)                        # :2550
 
     def crop_options(self, options):
-        """ImagePlus.crop(String), ImagePlus.java:2560-2586 — **a five-way parse.**
+        """ImagePlus.crop(String), ImagePlus.java:2559-2584 — **a five-way parse.**
 
             if (options==null || options.contains("stack"))  return new Duplicator().run(this);
             else if (options.contains("whole")) { save roi; roi=null; crop(); restore; }
@@ -2242,7 +2242,7 @@ class ImagePlus:
 
         * **`null` and `"stack"` both mean `run(imp)`** — the *whole* stack. So the default
           for a method called `crop` is not to crop the slice at all.
-        * **`"whole-slice"` writes the private `roi` field directly** (`:2566-2572`) rather
+        * **`"whole-slice"` writes the private `roi` field directly** (`:2564-2570`) rather
           than calling `deleteRoi()`, and puts it back the same way. That is the only route
           to *"this slice, uncropped"* and it bypasses whatever `deleteRoi` would have done.
         * **`"slice"` is also what a single-image call takes**, because the condition is
@@ -2258,33 +2258,33 @@ class ImagePlus:
         from pyfiji.ij1 import prefs
         from pyfiji.ij1.duplicator import Duplicator, split
 
-        stack_size = self.stack_size()                         # :2561
-        if options is None or "stack" in options:               # :2562-2563
+        stack_size = self.stack_size()                         # :2560
+        if options is None or "stack" in options:               # :2561-2562
             return Duplicator().run(self)
-        if "whole" in options:                                  # :2564-2572
+        if "whole" in options:                                  # :2563-2570
             save_roi = self.roi
             if save_roi is not None:
-                self.roi = None                                # :2567, the field
-            imp2 = self.crop()                                 # :2569
+                self.roi = None                                # :2566, the field
+            imp2 = self.crop()                                 # :2567
             if save_roi is not None:
-                self.roi = save_roi                            # :2571
+                self.roi = save_roi                            # :2569
             return imp2
-        if "slice" in options or stack_size == 1:               # :2573-2574
+        if "slice" in options or stack_size == 1:               # :2571-2572
             return self.crop()
-        rng = split(options, " -")                              # :2576
-        if len(rng) != 2:                                       # :2577-2578
+        rng = split(options, " -")                              # :2574
+        if len(rng) != 2:                                       # :2575-2576
             return self.crop()
-        s1 = prefs.parse_double(rng[0])                         # :2579
-        s2 = prefs.parse_double(rng[1])                         # :2580
-        if math.isnan(s1) or math.isnan(s2):                    # :2581-2582
+        s1 = prefs.parse_double(rng[0])                         # :2577
+        s2 = prefs.parse_double(rng[1])                         # :2578
+        if math.isnan(s1) or math.isnan(s2):                    # :2579-2580
             return self.crop()
-        if s1 < 1:                                              # :2583
+        if s1 < 1:                                              # :2581
             s1 = 1.0
-        if s2 > stack_size:                                     # :2584
+        if s2 > stack_size:                                     # :2582
             s2 = float(stack_size)
-        if s1 > s2:                                             # :2585
+        if s1 > s2:                                             # :2583
             s1, s2 = 1.0, float(stack_size)
-        return Duplicator().run(self, int(s1), int(s2))         # :2586
+        return Duplicator().run(self, int(s1), int(s2))         # :2584
 
     def trim_processor(self):
         """ImagePlus.trimProcessor, ImagePlus.java:995-1004 — **and it is a named absence.**
