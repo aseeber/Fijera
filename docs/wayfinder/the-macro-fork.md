@@ -733,6 +733,12 @@ gates statements this file still reads as reached by the whole method. That is t
 fixed, one level further in, and it is a *reading* rather than a defect with a row behind it: no
 committed cell is known to move.
 
+> **The 23 is two numbers and this paragraph could not see it.** #212 derived the population
+> instead of counting it: 12 are the class's stored field and 11 are a variable that merely shares
+> a name with an entry method's parameter. §18 is the whole account, and the census above is what
+> the split moved. This block is left as it was written, because it is the reading #212 refuted
+> and not a sentence to correct.
+
 Also unchanged: a hand-off's own arg-gate (`via`, 125 sites, #142), still open. The
 declaration-as-self-call edge ([#190](https://github.com/aseeber/PyFiji/issues/190)) was the
 second item here and is closed — §15 — and what it left behind is one site reached by two
@@ -1151,3 +1157,111 @@ is the right answer. `ij.plugin.filter.Filler.setup:38` is the pattern: an `else
 fourteen is a fork-site line. So the shape exists, does no harm here, and would want its own
 ticket if a re-fetched tree gave it one — not a negation but a **stack**, which is a different
 change from this one.
+
+## 18. The limit was 23 and it was two limits (#212)
+
+[#212](https://github.com/aseeber/PyFiji/issues/212) took up §13's *What this leaves open*: 23
+dispatch tests sat in methods that are not guard owners, where the statement walk computed no guard
+at all, so a fork site in one of their branches read as reached by every row of the class. The
+ticket asked for the population to be **derived rather than quoted**, and deriving it is what found
+the defect.
+
+### Only 12 of the 23 are the row's argument
+
+`guard_shapes` reads every line of a class against the **class-wide** pattern — the union of every
+entry method's parameter name with every field the argument is stored in. That is deliberate inside
+a guard owner and it is what makes the census a census of lines. Outside one it cannot tell a scope
+from a spelling, so a helper's own `String arg` parameter counted as a dispatch test on the row's
+argument. `python tools/macro_fork.py --outside` prints all 23 with the ruling on each:
+
+| where | tests | what the name is |
+| --- | --- | --- |
+| `ij.plugin.filter.ImageMath.dialogItemChanged:480-495` | 12 | the **field** `setup` stored at `:45` |
+| `ij.plugin.Colors.getColors:271` | 1 | the loop variable of `for (String arg: moreColors)` |
+| `ij.plugin.Hotkeys.installHotkey:32` | 1 | the row's argument, in an assignment |
+| `ij.plugin.MacroInstaller.installFile:248` | 1 | `installStartupMacros`'s local, in an assignment |
+| `ij.plugin.MacroInstaller.installFromIJJar:294` | 1 | `installFromJar`'s parameter, on a new instance |
+| `ij.plugin.Macro_Runner.runMacroFile:72,74` | 3 | `run`'s **local** `path`, passed in |
+| `ij.plugin.MeasurementsWriter.save:38` | 1 | the row's argument, whole |
+| `ij.plugin.SimpleCommands.showDirectory:224,238` | 2 | the argument with `showdir` struck out, then lower-cased |
+| `ij.plugin.ZProjector.run2:179` | 1 | the row's argument, in a condition that is not only about it |
+
+A **field** is one variable in every method of its class. There is no call site to resolve, so the
+walk reads it wherever it finds it: `reach` now computes `guard_at` in every method and reads a
+non-owner one against `_outside_pattern`, which is the stored field and nothing else. `_GUARD_OWNERS`
+still decides the **call graph** — `calls`, `guarded` and `free` are written for an owner alone, so
+`structural` and `per_arg` are bit-identical and the change can only ever take a *statement* away.
+
+A **parameter** is not, and the eleven that remain are ruled method by method in
+`NAME_SCOPE_RULINGS` rather than left as a count. `--check` goes red both ways: an unruled residue
+method is a reading nobody has done, and a ruling naming a method that has left the residue is a
+ruling about a line nobody can find.
+
+### It moves zero attributions, and that is not the same as decoration
+
+`BASIS_COUNTS` does not move: 452 / 105 / 28 / 125, unchanged, and the asset re-derives
+byte-identically. No fork site in this tree is in `ImageMath.dialogItemChanged` — the seven guarded
+lines hold `gd.getNextNumber()` and `gd.getNextString()`, which are the five readers §3 rules are
+*not* a fork.
+
+The ticket warned about exactly this: *a widening that moves nothing is still worth having; a
+narrowing that moves nothing is not*. What makes this one worth having is the size of the region it
+covers rather than the size of what it moved. `OUTSIDE_SHARE` is derived and pinned:
+
+**222 of the 478 fork sites are in a method that is not a guard owner, carrying 200 of the 585
+decided attributions.** A third of this table sat in a region where no guard was computed, and what
+kept it correct was a fact about where ij1 happens to put its dispatch tests — not a property of the
+walk. `docs/agents/measuring.md`'s rule is *count how many of your specimens exercise the branch,
+and if the answer is zero the branch is decoration*; the branch here has 200 specimens and it is the
+**test** that has none.
+
+### The road not taken, and it is right once and wrong twice
+
+Reading a helper's own parameter as the row's argument is interprocedural, and `PASS_THROUGH_PRICE`
+is what it would buy — **one attribution, over one row, in one class**, and it is a *correct* one.
+`ij.plugin.MeasurementsWriter.run(String path)` calls `save(path)` unchanged from its only call site
+(`:13`), `save:38` tests `if (path.equals(""))`, and the class's single fork site — `new SaveDialog`
+at `:39` — is inside that branch. The class's one row has argument `""`, so `save-dialog@save:39`
+would go `structural` to `arg`: the same claim on better evidence.
+
+What it rests on is already false twice in the same tree, and both cost nothing only because those
+classes hold no fork site:
+
+* `ij.plugin.SimpleCommands.run:56` calls `showDirectory(arg.replace("showdir", ""))` and the callee
+  reassigns the parameter at `:221`, so `arg.equals("image")` at `:224` tests a third value. Under
+  the pass-through reading all 24 of the class's rows would be refused from any site in that branch.
+* `ij.plugin.Colors.getColors:271`'s `arg` is a loop variable of a static varargs helper, and is not
+  the row's argument under any reading at all.
+
+Narrowing is the direction that hides a fork, so the road is priced and not taken — `CTOR_SEED_PRICE`'s
+idiom, `CONTEXT.md`'s hundred-and-forty-fifth caution. **Reaching zero does not make it takeable**,
+which is the one way this pin differs from that one: zero here would mean the single right answer had
+gone too.
+
+### The other half of *a field is one variable*
+
+`ij.plugin.AVI_Reader` stores the row's argument in a field called `path` (`run:303`) and then takes a
+`String path` **parameter** in five other methods — `openVirtual:354`, both `open` overloads,
+`readAVI:558` and `openAndReadHeader:628`. In those five the field is hidden and the name is a third
+variable again, so `_shadows` keeps the walk out of them and `SHADOWED_FIELDS` pins the population at
+5 spans in 1 class. None of the five holds a dispatch test today, which is why the split above reads
+11 and not 16 — but the branch has real inputs, which is the test #233 applied before deleting a
+defence nothing could exercise.
+
+### What §13's residue leaves open now
+
+`GUARD_SHAPES`, after:
+
+```
+tests=299, guards=272, dropped_negated=4, dropped_assignment=8, dropped_argument=1,
+dropped_comment=1, two_tests_and=2, outside_field=12, outside_owner=11, refused_negation=17
+```
+
+`tests` and `guards` move with the twelve the walk now reads; nothing else in the dict does, and
+`refused_negation` staying at 17 says all seven of the new guard lines are nothing but argument
+tests. The six union-span sites #212 also named — `Compiler:219,273`, `ScaleDialog:73,98`,
+`ContrastAdjuster:689,884` — are gone as a class, taken by #225's `_walk_spans`; that half of the
+ticket came free, exactly as it predicted it might.
+
+Still open: the eleven, ruled but unread by the walk, and a hand-off's own arg-gate (`via`, 125
+sites, #142).
