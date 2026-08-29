@@ -53,6 +53,34 @@ of the same caution the header above already carries about the population count.
 zero are the ones built on a tagged `findings()` with a test per tag, and that is a property
 rather than a number: `[t for t, d in CLAUSE_DEBT.items() if d == 0]`.
 
+THE UNIT IS THE PAIR, WHICH IS WHY 21 TOOLS DO NOT GET A SEAM
+-------------------------------------------------------------
+28 `--check` tools held their complaints inline in `main()` with nothing to enumerate, and #214
+ruled which of them are owed a `findings()` seam: **the ones with a `tests/test_<tool>.py` beside
+them, 7 of the 28, and no others.** Not the tool, and not the asset it publishes.
+
+The reason is the question at the top of this file. A clause verdict here is *did this append run
+while the tool's own test module ran?* -- so with no module there is nothing to run, and a seam
+records nothing. That is measured rather than predicted: `NO_TEST_MODULE` holds the two tools that
+have had a seam and no test module since they were written, they hold **7 clauses** between them,
+and those seven have returned **no verdict, ever**. A seam on the other 21 would move them from
+one opaque count into that one.
+
+**The alternative worth naming, because it is the one #214's own body proposed**, is *a tool grows
+a seam iff some other thing reads its asset* -- derivable, greppable, and parallel to #142's move
+of making a ticket a query. It loses on measurement, twice. It selects **25 of the 28**, so it
+eliminates three and is a rubber stamp rather than a filter; and **19 of its 25 have no test
+module**, so most of what it selects still cannot be swept. Its discriminating half never fires
+at all: of 205 committed `docs/wayfinder` assets only **5** are named by no tracked file outside
+`tools/`, and not one of the five belongs to an inline tool -- two of them belong to
+`cell_reproducibility` and `ij_fixture`, which is the same pair again. And it *excludes*
+`fiji_locks`, which publishes no asset and whose `UNMARKED` clause is what makes the lock census
+complete for every AFK session that reads it.
+
+`SEAM_OWED` is therefore named and `NO_TEST_FIRST` counted, and they mean different things: a
+queue, and a residue whose reason is derived per tool rather than judged. A tool that gains a
+test module leaves the count and joins the queue, firing both clauses at once.
+
     python tools/check_clauses.py                    # the census
     python tools/check_clauses.py --check            # the ratchet
     python tools/check_clauses.py --tool macro_fork  # one pair, every clause named
@@ -115,6 +143,14 @@ CLAUSE_DEBT = {
     "check_clauses": 0,
     "check_sweep": 0,
     "empty_cells": 7,
+    # 0 from the first run, and it is the tool #214 converted to show what the ruling costs:
+    # three complaints that were three `print`s and an `int` counter in `main()`, so this proxy
+    # read ZERO clauses here and any one of the three was deletable with all 29 tests green.
+    # `UNMEASURED` had no test at all. The three populations had to become injectable before any
+    # clause could be planted alone -- all three are silent over the real tree, which is the same
+    # shape `scijava_index` and `prose_pins` record, in the other direction: there a synthetic
+    # corpus tripped everything, here the real one trips nothing.
+    "fiji_locks": 0,
     "image_census": 40,
     "interlaunch": 0,
     "join_keys": 0,
@@ -190,9 +226,29 @@ RED_ON_PURPOSE = {
 NO_TEST_MODULE = ("cell_reproducibility", "ij_fixture")
 
 # Tools taking `--check` with no `findings()`/`check()` seam at all -- their complaints are inline
-# in `main()`, so there is nothing here to enumerate. Pinned as a count, because the population is
-# the interesting figure and the names move as tools grow a seam.
-INLINE_CHECK = 28
+# in `main()`, so there is nothing here to enumerate. This was ONE count of 28 until
+# [#214](https://github.com/aseeber/PyFiji/issues/214), and one count cannot say which of the two
+# states a tool is in: *owed a seam* or *not yet reachable at all*. The question that separates
+# them is the one this whole tool is built on -- a clause verdict is `did this append run while
+# `tests/test_<tool>.py` ran?`, so with no test module beside it there is nothing to run and a
+# seam records nothing. `pairs()` says the same thing in code: the unit is the PAIR.
+#
+# So: a tool with a test module and no seam is a queue entry, named. A tool with neither is
+# blocked on the test module, which is the half that is actually owed, and counted.
+#
+# **Measured, not predicted**: `NO_TEST_MODULE` below holds the two tools that have had a seam
+# and no test module since they were written. They hold 7 enumerable clauses between them
+# (`cell_reproducibility` 6, `ij_fixture` 1) and have contributed **zero** clause verdicts, ever.
+# That is exactly what a seam bought without a module, and it is why the other 21 do not get one.
+SEAM_OWED = ("bridge_rows", "claim_audit", "class_census", "command_effects_join",
+             "jdk_decoders", "tracked_size")
+
+# The residue, counted rather than named because the names move as surveys are added and the
+# reason is derived per tool rather than judged: no `tests/test_<tool>.py` exists. A reader can
+# check any one of them with a single `ls`. This is *not* "ruled safe" -- it is "not reachable
+# yet", and a tool that gains a test module leaves this count and appears in SEAM_OWED, which
+# fires both clauses at once.
+NO_TEST_FIRST = 21
 
 
 class Clause:
@@ -376,7 +432,11 @@ def residue() -> dict[str, list[str]]:
         seam.append(path.stem)
         if not (TESTS / f"test_{path.stem}.py").exists():
             no_test.append(path.stem)
-    return {"seam": seam, "no_test_module": no_test, "inline_check": inline}
+    # The inline half, split by the question that decides whether a seam would be observed at
+    # all (#214). Derived per tool, so neither list is a judgement somebody has to re-take.
+    owed = [t for t in inline if (TESTS / f"test_{t}.py").exists()]
+    return {"seam": seam, "no_test_module": no_test, "inline_check": inline,
+            "seam_owed": owed, "no_test_first": [t for t in inline if t not in owed]}
 
 
 def census(tools: list[str] | None = None) -> dict[str, dict]:
@@ -409,9 +469,13 @@ def findings(seen: dict[str, dict] | None = None) -> list[str]:
     if tuple(sorted(got["no_test_module"])) != tuple(sorted(NO_TEST_MODULE)):
         bad.append(f"no-test: tools with a check seam and no test module are "
                    f"{sorted(got['no_test_module'])}, pinned at {sorted(NO_TEST_MODULE)}")
-    if len(got["inline_check"]) != INLINE_CHECK:
-        bad.append(f"inline: {len(got['inline_check'])} --check tools hold their complaints "
-                   f"inline in main(), pinned at {INLINE_CHECK}")
+    if tuple(sorted(got["seam_owed"])) != tuple(sorted(SEAM_OWED)):
+        bad.append(f"owed: --check tools with a test module and their complaints still inline "
+                   f"in main() are {sorted(got['seam_owed'])}, pinned at {sorted(SEAM_OWED)}")
+    if len(got["no_test_first"]) != NO_TEST_FIRST:
+        bad.append(f"no-seam: {len(got['no_test_first'])} --check tools have neither a seam nor "
+                   f"a test module, pinned at {NO_TEST_FIRST} -- a seam alone would not be swept, "
+                   f"so the test module is the half that is owed")
     covered = set(pairs())
     missing = sorted(covered - set(CLAUSE_DEBT))
     spare = sorted(set(CLAUSE_DEBT) - covered)
@@ -471,8 +535,15 @@ def report(seen: dict[str, dict] | None = None) -> str:
     out.append("  NOT SWEPT, and named rather than implied:")
     out.append("    %d --check tools hold their complaints inline in main(), so there is no seam"
                % len(got["inline_check"]))
-    out.append("    %s have a seam and no test_<tool>.py beside it"
-               % ", ".join(got["no_test_module"]))
+    out.append("      %d of those have a test module beside them and are OWED a seam (#214): %s"
+               % (len(got["seam_owed"]), ", ".join(got["seam_owed"]) or "(none)"))
+    out.append("      the other %d have no test module, so a seam would move them onto the row"
+               % len(got["no_test_first"]))
+    out.append("      below rather than into the sweep -- there the test module is the half owed")
+    out.append("    %s have a seam and no test_<tool>.py beside it, so between them their %d"
+               % (", ".join(got["no_test_module"]),
+                  sum(len(clauses(t)) for t in got["no_test_module"])))
+    out.append("      clauses have returned no verdict at all -- what a seam buys without a pair")
     out.append("")
     out.append("  WHAT THIS CANNOT SEE: a clause that fires into a findings() list a test then")
     out.append("    ignores. #180 measured that gap against 32 real mutants and found it empty --")

@@ -180,6 +180,38 @@ This is #147's caution — *an assertion that would pass with the module deleted
 tool rather than a command module, and it is worth saying that a mutation pass is what found it
 both times. Reading the tests would not have.
 
+### 7.1 The same shape was in `--check` itself, and it outlived the section naming it
+
+[#214](https://github.com/aseeber/PyFiji/issues/214) found it there. The pass above gave a positive
+control to `raw_launch_lines`, to the footgun check and to the carry-forward — **and not to the
+three complaints `--check` makes about them**, because those were three `print`s and an `int`
+counter inside `main()` rather than a function anything could call. `tools/check_clauses.py` read
+**zero** clauses in this file for that reason, so each of the three was deletable with all 29 tests
+green, and `UNMEASURED` had no test anywhere at all. The census that every unattended session reads
+before refusing the desktop is complete only because `UNMARKED` fires, and nothing could tell
+whether `UNMARKED` still existed.
+
+The fix is the same fix, one level out: the complaints moved into `findings()`, each opening with
+its own tag, and a test plants a fault only one of them catches. What made that possible is that
+all three populations are **arguments with defaults** — every one of the three is silent over the
+real tree, so a clause here can only fire from a planted population. And a fourth test plants
+through `census`, `raw_launch_lines` and `unmeasured_sessions` themselves and passes nothing,
+because a seam that ignored its own readers would satisfy the other three
+([#218](https://github.com/aseeber/PyFiji/issues/218)'s wiring trap).
+
+A second pass over the split scored **19/19**, and the four it had to kill on the second attempt
+are worth naming because three of them are not in the seam at all. Two were `main()`: replacing
+`bad = findings(rows=rows)` with `bad = []`, and `return 1 if bad else 0` with `return 0`. Both
+survived every test of the seam, because **a seam nothing consults reports nothing** — which is
+precisely the state this file was in before the split, reappearing one layer up. Splitting
+complaints out of `main()` moves the wiring into `main()`, and the wiring needs its own end-to-end
+assertion in both directions. The third was the report, and the fourth was a pin compared by size
+rather than by membership.
+
+The reason to record it here rather than only in `docs/agents/testing-instruments.md`: **§7 above
+is the section about this defect, and the defect was in the function §7 is about.** A pass that
+mutates the derivation and not the check reports the check as unmutated, not as unprotected.
+
 ## 8. Verification
 
 ```
@@ -188,7 +220,9 @@ python tools/prefs_isolation.py --check
 python -m pytest tests/test_fiji_locks.py
 ```
 
-29 tests at ADR 0017's three tiers: **derived** (the census and both ratchets read the repo, so a
+36 tests at ADR 0017's three tiers — 29 until #214 added the seven that plant a fault in the
+check seam, and this figure is a hand count that will go stale; read it off
+`pytest tests/test_fiji_locks.py`. **derived** (the census and both ratchets read the repo, so a
 new `*.js` file with no recorded command line fails on the day it is added), **fixture** (the lock
 against this process's pid and against one that cannot be alive — no Fiji, no desktop), and
 **reference** (the committed table; `--compare` re-takes the six `jjs` cells in four seconds, and

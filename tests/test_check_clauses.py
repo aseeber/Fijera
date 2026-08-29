@@ -141,8 +141,35 @@ def test_the_residue_is_named_rather_than_implied():
     """A sweep that reports a subset owes a count of what it left out -- #170's rule."""
     got = cc.residue()
     assert set(got["no_test_module"]) == set(cc.NO_TEST_MODULE)
-    assert len(got["inline_check"]) == cc.INLINE_CHECK
+    assert set(got["seam_owed"]) == set(cc.SEAM_OWED)
+    assert len(got["no_test_first"]) == cc.NO_TEST_FIRST
     assert not set(got["seam"]) & set(got["inline_check"])
+
+
+def test_the_inline_half_is_split_by_the_question_that_decides_observability():
+    """#214's ruling, asserted as a property rather than as two numbers.
+
+    The split is *does a `tests/test_<tool>.py` exist* and nothing else, because a clause verdict
+    is `did this append run while that module ran`. The two lists must partition the inline half
+    exactly — a tool in neither, or in both, means the query stopped deciding.
+    """
+    got = cc.residue()
+    assert set(got["seam_owed"]) | set(got["no_test_first"]) == set(got["inline_check"])
+    assert not set(got["seam_owed"]) & set(got["no_test_first"])
+    for tool in got["seam_owed"]:
+        assert (cc.TESTS / f"test_{tool}.py").exists()
+    for tool in got["no_test_first"]:
+        assert not (cc.TESTS / f"test_{tool}.py").exists()
+
+
+def test_the_two_tools_with_a_seam_and_no_module_are_what_the_ruling_rests_on():
+    """The measurement that makes "a seam without a pair records nothing" a fact rather than an
+    argument: these two have had a seam since they were written, they hold clauses a reader can
+    enumerate, and none of those clauses has ever produced a verdict — because `pairs()` cannot
+    reach them. That is the state #214 declined to move 21 more tools into."""
+    assert set(cc.NO_TEST_MODULE) & set(cc.residue()["no_test_module"]) == set(cc.NO_TEST_MODULE)
+    assert sum(len(cc.clauses(t)) for t in cc.NO_TEST_MODULE) > 0
+    assert not set(cc.NO_TEST_MODULE) & set(cc.pairs())
 
 
 # ---------------------------------------------------------------- one clause per finding
@@ -152,11 +179,44 @@ def test_the_no_test_clause_fires_alone(monkeypatch):
     assert tags(cc.findings(one())) == {"no-test"}
 
 
-def test_the_inline_clause_fires_alone(monkeypatch):
-    monkeypatch.setattr(cc, "INLINE_CHECK", cc.INLINE_CHECK + 1)
+def test_the_owed_clause_fires_alone_when_the_queue_moves(monkeypatch):
+    """Named rather than counted, so the finding says *which* tool is owed a seam — a count
+    would report the same thing whether one was converted or a new one appeared."""
+    monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED + ("no_such_tool",))
     fired = cc.findings(one())
-    assert tags(fired) == {"inline"}
-    assert str(cc.INLINE_CHECK) in fired[0], "the finding must name the pin it moved from"
+    assert tags(fired) == {"owed"}
+    assert "no_such_tool" in fired[0], "the finding must name the pin it moved from"
+
+
+def test_the_no_seam_clause_fires_alone_when_the_residue_moves(monkeypatch):
+    """The other half of #214's pin, and it is a different fact: these tools are not ruled safe,
+    they are blocked on the test module that would make a seam observable at all."""
+    monkeypatch.setattr(cc, "NO_TEST_FIRST", cc.NO_TEST_FIRST + 1)
+    fired = cc.findings(one())
+    assert tags(fired) == {"no-seam"}
+    assert str(cc.NO_TEST_FIRST) in fired[0], "the finding must name the pin it moved from"
+
+
+def test_the_owed_clause_compares_membership_and_not_size(monkeypatch):
+    """A survivor of #214's own mutation pass: `len(a) != len(b)` passes every ratchet test
+    above, because converting one tool and gaining another moves the queue by zero. The pin is
+    named precisely so that this substitution is a finding, so something has to assert it."""
+    swapped = cc.SEAM_OWED[:-1] + ("no_such_tool",)
+    assert len(swapped) == len(cc.SEAM_OWED)
+    monkeypatch.setattr(cc, "SEAM_OWED", swapped)
+    assert tags(cc.findings(one())) == {"owed"}
+
+
+def test_the_owed_and_no_seam_clauses_are_two_pins_and_not_one(monkeypatch):
+    """They read the same population through one predicate, so a test asserting a non-zero exit
+    would be satisfied by either — #157's finding, arriving in the clause that replaced a count
+    precisely because one number could not tell the two states apart."""
+    assert tags(cc.findings(one())) == set()
+    monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED + ("no_such_tool",))
+    assert tags(cc.findings(one())) == {"owed"}
+    monkeypatch.setattr(cc, "SEAM_OWED", cc.SEAM_OWED[:-1])
+    monkeypatch.setattr(cc, "NO_TEST_FIRST", cc.NO_TEST_FIRST - 1)
+    assert tags(cc.findings(one())) == {"no-seam"}
 
 
 def test_the_unpinned_clause_fires_when_a_swept_tool_has_no_debt(monkeypatch):
@@ -225,6 +285,17 @@ def test_the_report_names_both_things_the_proxy_cannot_see():
     assert "32 agreements out of 32" in text
     assert "DERIVATION" in text
     assert "GUARANTEED" in text
+
+
+def test_the_report_prices_a_seam_without_a_pair_in_clauses_rather_than_in_words():
+    """#214's ruling rests on one figure — how many enumerable clauses have returned no verdict
+    because their tool has no test module — so the report has to carry it, not just assert it.
+    A survivor of the mutation pass had the report print `0` there with everything else green."""
+    text = cc.report(one("macro_fork", never=cc.CLAUSE_DEBT["macro_fork"]))
+    priced = sum(len(cc.clauses(t)) for t in cc.NO_TEST_MODULE)
+    assert priced > 0
+    assert f"their {priced}" in text, "the report must price the seam-without-a-pair case"
+    assert "OWED a seam" in text
 
 
 def test_the_sweep_reproduces_a_real_pairs_pinned_count():
