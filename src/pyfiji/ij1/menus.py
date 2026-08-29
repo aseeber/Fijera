@@ -861,7 +861,7 @@ def example_commands() -> set[str]:
 
     PyFiji's own accessor, and **not** on the click path: `executer.is_example` asks the five
     extensions and nothing else, because that is all `Editor.openExample` asks
-    (`Editor.java:1227-1232`). A membership check there looked like an improvement and made
+    (`Editor.java:960-966`). A membership check there looked like an improvement and made
     the extension test dead; mutation testing found it and it is gone.
 
     What is left is a *test* seam — the 85 filenames, read off the tree so they cannot drift
@@ -1271,7 +1271,7 @@ def add_separator(menu):
 
 
 def add_item(menu, label, shortcut=0, shift=False):
-    """`Menus.addItem`, `Menus.java:415-441` — the one place a row is created.
+    """`Menus.addItem`, `Menus.java:425-448` — the one place a row is created.
 
         if (shortcut==0) item = new MenuItem(label);
         else {
@@ -1287,7 +1287,7 @@ def add_item(menu, label, shortcut=0, shift=False):
     same +200 `convertShortcutToCode` produces at `:1587` and `addPluginItem` unpacks at
     `:542`. So the offset survives the round trip and the table has one key space.
 
-    **`if (menu==null) return` (`:416`) is reachable and is transcribed.** It is not
+    **`if (menu==null) return` (`:426-427`) is reachable and is transcribed.** It is not
     defensive padding: `installPlugins` routes a `plugin<NN>` row by a character code
     into `shortcutsMenu` or `utilitiesMenu`, and those fields are `null` unless the props
     file declared the submenu — so a `plugin00=h,…` line against an `IJ_Props.txt` with
@@ -1307,18 +1307,18 @@ def add_item(menu, label, shortcut=0, shift=False):
     `Plugins`' own props rows; `addOrdered` asks `addPluginSeparatorIfNeeded` for its start
     instead, which both adds the separator and reports where the sorted region begins.
     """
-    if menu is None:                                                 # :416
+    if menu is None:                                                 # :426-427
         return None
-    item = MenuItem(label, shortcut, shift)                          # :417-427
+    item = MenuItem(label, shortcut, shift)                          # :428-438
     if shortcut != 0:
-        _shortcuts[shortcut + (200 if shift else 0)] = label         # :422, :425
-    if _add_sorted:                                                  # :432
+        _shortcuts[shortcut + (200 if shift else 0)] = label         # :434, :437
+    if _add_sorted:                                                  # :440
         if menu is _plugins_menu:
-            add_item_sorted(menu, item, _user_plugins_index)         # :433-434
+            add_item_sorted(menu, item, _user_plugins_index)         # :441-442
         else:
-            add_ordered(menu, item)                                  # :436
+            add_ordered(menu, item)                                  # :444
     else:
-        menu.add(item)                                               # :438
+        menu.add(item)                                               # :446
     return item
 
 

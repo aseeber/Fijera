@@ -90,7 +90,11 @@ method's own extent was cited `95-283`: the signature is 96 and `return error;` 
 start was wrong, and the file's own convention (`addSubMenu` is cited `467-489` with its brace at
 490) says the end stands.
 
-## 4. The residue, and why it is a debt rather than a partial pass
+## 4. The residue, and why it was a debt rather than a partial pass
+
+> **Paid off by [#217](https://github.com/aseeber/PyFiji/issues/217).** `DRIFT_DEBT` is empty and
+> the table below is what it held. §4.1 is what paying it measured; §5 is corrected there rather
+> than here, because the reading it names was wrong and the table is not.
 
 The oracle sees **13** disagreements in six other files, and every one is real:
 
@@ -113,19 +117,121 @@ half-converted, and a reader could no longer tell which convention a comment fol
 `line_citations.DRIFT_DEBT` names each function and pins its count instead — red when it grows,
 red when it falls — and [#217](https://github.com/aseeber/PyFiji/issues/217) is the residue.
 
+## 4.1 What paying it measured: eleven functions, four shapes, and one oracle short
+
+#217 corrected **151 sites in eleven functions** — the eight debted, two siblings `install`'s
+docstring cites (#182's `addSubMenu` precedent: half a file agreeing is worse than none of it),
+and `menus.add_item`, which §5 sent it to. `python tools/line_citations.py` derives the rest.
+
+Four more sites are outside those eleven and outside this tool: `executer.is_example`'s guard is
+cited by name from `menus.py` and twice from `tests/test_menus.py`, in the **qualified** form only
+`range_citations` reads, and its `CITATION_DEBT` had `Editor.openExample@1226-1262` pinned with a
+reason naming #217. Both debts are paid in the one commit, and the moral is in that module's
+docstring: *the overlap between two instruments is where the confirmation is; the union is where
+the work is.*
+
+**The first finding is about the debt's own shape and it does not flatter the ticket.** Those
+eleven functions carry **197** citations; the literal oracle reaches **22**. The other 175 are
+docstring ranges and inline comments, judged one at a time against the pinned tree, and *nothing
+in this repository can check one of them* — not before the correction and not after. So the
+debt's pin was never a measure of the work, only of the part that could be seen: the four
+`folder_opener.show_dialog` disagreements it counted were 4 of the 50 citations that function
+carries. **A pinned count of the checkable part is not a pinned count of the claim.**
+
+**The second is that the eight had four different shapes**, and `line_citations.CORRECTED` records
+one per function because the shape is the part a later reader can re-derive:
+
+| shape | functions | what it means |
+| --- | --- | --- |
+| a **run**, slipping one line at a time | `folder_opener.show_dialog`, `macro_installer.install`, `image_plus.crop_options`, `url_opener.open_sample` | #182's drift again, and it recovers as often as it accumulates |
+| a **constant** offset over the whole function | `macro_installer.add_shortcut` (−19, over 15 citations), `opener.convert_gray_jpeg_to_8_bits` (+4), `executer.is_example` (−267) | read against another copy — but see below |
+| **no run at all** | `generic_dialog.add_string_field` | four separate slips of one and two lines in one method whose own extent was right |
+| **both directions at once** | `url_opener.open_sample` | seven citations one line late, two prose citations one line **early**, and a two-citation island between them that was right. No single copy explains that |
+
+`folder_opener.show_dialog`'s boundary is the one to carry away. Its head reads two lines early and
+its tail one line late, and the pivot is the comment naming the **untranscribed** `:588-600`
+TextListener block — whose range had swallowed the `Scale:` field on line 601. Every citation after
+it inherited exactly the one line that comment took. **The place a transcription skips ij1 is where
+its citations start drifting**, because the skipped block is the one span nobody re-counts.
+
+And the constant shapes are weaker than they look. `add_shortcut` has 15 citations agreeing on −19
+and that is a reading worth having. `is_example` has **two adjacent citations** agreeing on −267,
+which is one hand-written pair and no evidence at all — §7's order test cannot run on it either.
+Both are corrected to the pinned tree regardless, which is what the tree being the only oracle
+means; the difference is what you are entitled to say afterwards.
+
+**What is left.** The weak oracle's residue fell from *50 functions and 113 citations* to **41 and
+64**, and every one of the eleven corrected functions left the list entirely — which is the only
+after-the-fact check any of those 151 sites has, and `tests/test_line_citations.py` asserts it
+rather than this paragraph. Of what remains, **29 functions are LONE**: one row apiece, and §5 says
+why that is closer to nothing than to a finding. The candidates worth a ticket are the CONSTANT
+and RUN entries and the six MIXED ones. Every figure in this section moves with the tree — read
+them off `python tools/line_citations.py --shifts`, which derives all of them, and not off here.
+
 ## 5. The weaker oracle, and how to read it
 
 `nearest_landing` asks for a call rather than a value. It is a **report and never a gate**: `get(`,
-`add(` and `size(` are everywhere, so a lone citation can land on a coincidence forty lines away —
-`menus.add_item {8: 3}` is exactly that. Read the per-function histogram:
+`add(` and `size(` are everywhere, so a lone citation can land on a coincidence forty lines away.
+`python tools/line_citations.py --shifts` prints the per-function histogram and, since
+[#217](https://github.com/aseeber/PyFiji/issues/217), the partition below — because a total that
+adds real slips to collisions is a number nobody can act on, and this section had been telling
+readers to do that partition in their heads since #182.
 
-* **a constant shift** over a function is a transcription taken against another copy of the file,
-  and the shift is its size — `macro_installer.add_shortcut` reads `{-19: 1, -18: 1}`;
-* **0, then 1, then 2** is counting forward — `folder_opener.show_dialog` reads
-  `{-1: 19, 0: 12, 1: 1}`;
-* **a single non-zero row** in a function of two citations is probably the coincidence.
+`shape_of` is that reading, derived. **Each name is a description and not a conclusion**, which is
+the correction #217 made here:
 
-The first of those three is a **diagnosis**, and §7 gives it the test it went four tickets without.
+* **CONSTANT** — two or more citations land elsewhere, all at the same offset, and none lands at 0.
+  It *suggests* another copy of the file and it does not establish one: §7 measured that passing
+  its order test is only the absence of the evidence that would refute it, and a constant shift of
+  **one** is indistinguishable from a single slip. Read the size before you say "copy".
+* **RUN** — two or more land elsewhere and no two consecutive answered landings differ by more
+  than one line. That is the mechanism and not a threshold: counting forward from the previous
+  comment slips one line at a time, so `0, 1, 2` and a block of `−1` that recovers to `0` and
+  slips again are both this. `folder_opener.show_dialog` read `{-1: 19, 0: 12, 1: 1}`.
+* **LONE** — exactly one citation in the whole function lands elsewhere. The weakest evidence of
+  anything, and most of today's residue is this.
+* **MIXED** — none of the three fits. Nobody has read it, and that is the honest answer rather
+  than the nearest label.
+
+The first of those is a **diagnosis**, and §7 gives it the test it went four tickets without.
+
+**The partition is bounded by how few citations the weak oracle can answer, and `add_shortcut` is
+the demonstration.** Its whole function is a flat −19 against the pinned tree — that is the hand
+reading over all 15 of its citations, and it is right. But `nearest_landing` answered on **two** of
+them and read `{-19: 1, -18: 1}`, because one of the two cited a range one line short of the lines
+it names. Two values one apart is `RUN`, not `CONSTANT`. So the classifier disagreed with the truth
+on the clearest alternate-copy case in the tree, and it disagreed for the honest reason: it was
+shown two rows out of fifteen. **Read the shape as a question to ask, never as an answer** — the
+answer is in `Menus.java`, and §4.1's whole point is that reaching it is hand work.
+
+### 5.1 This section's own worked example was wrong from the day it was written
+
+Until #217, the paragraph above read *"a lone citation can land on a coincidence forty lines away —
+`menus.add_item {8: 3}` is exactly that."* It is not. Every citation in `menus.add_item` that
+counts into `Menus.addItem` is **eight to twelve lines early**, and the four in the same docstring
+that name *other* methods of the same file — `:1587`, `:542`, `:782`, `:800` — are exactly right.
+So the drift is real, it is confined to one method, and the confinement **refutes the alternate
+copy at the same time**: no single copy puts `addItem` ten lines earlier while leaving
+`convertShortcutToCode` and `installJarPlugin` where the pinned tree has them.
+
+Three things follow, and the third is the one that generalises past this file.
+
+**The `0` was the collision, not the `8`s.** `add_item`'s histogram was `{0: 1, 8: 3, None: 2}`,
+and the `0` is `# :417-427` landing on `new MenuItem(path)` at `:418` — inside
+`addOpenRecentSubMenu`, a different method. That one row is what made the three agreeing `8`s look
+like noise, because a constant shift with a `0` in it is refuted (see CONSTANT above) and there
+was nothing left to call it.
+
+**A collision that lands at 0 is the expensive kind.** Every warning in this section is about a
+collision landing *elsewhere* and inventing a disagreement. This one landed *home* and hid one —
+the same asymmetry §2's anchor gate found, and the same conclusion: **imprecision fails in both
+directions, and the direction that hides a defect is the one you will not notice.**
+
+**An example offered to teach you to discount evidence is the one to re-take first.** It is load
+bearing in a way a worked example of a real finding is not: a reader who accepts it stops looking,
+and nothing downstream will ever contradict them. This one survived from #182 into #217's own
+issue body — *"a lone citation can land on a coincidence forty lines away (`menus.add_item` reads
+`{8: 3}` and is one)"* — and was still the ticket's advice on the day it was taken.
 
 ## 7. The alternate-copy reading has a test, and it does not always pass
 

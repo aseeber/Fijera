@@ -4749,6 +4749,24 @@ function and pins its count, red when it grows and red when it falls, and the re
 count on it is a different object from an unfinished job: the count is re-derived every run, so it
 cannot quietly stop being owed.
 
+[#217](https://github.com/aseeber/PyFiji/issues/217)'s addendum — **paying a debt like this one is
+mostly a hand reading, and the honest version says which part was.** `DRIFT_DEBT` is empty: eleven
+functions corrected in full, 151 sites. But those eleven carry **197** citations and the literal
+oracle reaches **22** of them, so ~89% of the corrections are docstring ranges and inline comments
+that nothing here can check and nothing here will notice going stale. What can be re-derived is
+recorded instead of the reading: `line_citations.CORRECTED` names each function and the *shape* its
+drift had, and `shape_of` turns §5's four-ticket-old reading of the weak oracle's histogram into a
+partition anybody can re-run. **A reading nobody can re-derive is not a finding, it is a memory.**
+
+The reading also cost §5 its own worked example. `menus.add_item {8: 3}` had been offered since
+#182, and in #217's own issue body, as the case where a lone histogram row is *a collision on
+`add(`, not a slip* — and every one
+of its citations into `Menus.addItem` is eight to twelve lines early, while the four in the same
+docstring that name **other** methods of the same file are exactly right. The `0` in its histogram,
+the reading that refuted a constant shift, was itself the collision. So: **an example offered to
+teach you to discount evidence is the one to re-take first**, and a citation that agrees is only
+evidence if you have checked *what* it agrees with.
+
 `docs/wayfinder/the-drifting-citation.md` is the working, and
 `docs/agents/measuring.md`'s *Claims about ij1's shape* now carries the exception beside #152's rule.
 

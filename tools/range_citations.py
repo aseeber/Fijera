@@ -235,11 +235,19 @@ and is not this tool's business."* This module is that business, over every trac
 than one package. `tests/test_range_citations.py` asserts the disjointness rather than asserting
 it in prose only.
 
-They agree where they overlap in subject, which is the first independent confirmation either has
-had: `line_citations.DRIFT_DEBT` carries `executer.is_example` as *"#217: `Editor.openExample` is
-nowhere near the cited range"*, and this module's `METHOD` clause reaches the same citation from
-the other side -- `Editor.openExample` is `:959-994` and `src/pyfiji/ij1/executer.py` cites
+They agreed where they overlapped in subject, which was the first independent confirmation either
+had: `line_citations.DRIFT_DEBT` carried `executer.is_example` as *"#217: `Editor.openExample` is
+nowhere near the cited range"*, and this module's `METHOD` clause reached the same citation from
+the other side -- `Editor.openExample` is `:959-994` and `src/pyfiji/ij1/executer.py` cited
 `Editor.java:1226-1262`.
+
+**[#217](https://github.com/aseeber/PyFiji/issues/217) paid both off in one commit, and finding
+the second one is what widened it.** Correcting `is_example`'s bare citation left three OTHER
+files citing the same guard at `Editor.java:1227-1232` -- `menus.py` and two docstrings in
+`tests/test_menus.py` -- and none of the three was a finding in either tool: the bare form is not
+this module's business and the qualified form is not `line_citations`'. Two instruments, four
+sites, and the one site both of them could see is the one that got corrected first.
+**The overlap is where the confirmation is; the union is where the work is.**
 """
 from __future__ import annotations
 
@@ -763,9 +771,6 @@ CITATION_DEBT: dict[str, tuple[int, str]] = {
         (1, "#235: `calibrated` is :322-324; :326 is `getFunction`'s javadoc, four lines late"),
     "Calibration.setUnit@106-111":
         (1, "#235: `setUnit` is :103-105; :106-111 is `setXUnit`, which merely calls it at :109"),
-    "Editor.openExample@1226-1262":
-        (1, "#235: `openExample` is :959-994, 267 lines from the cited start. `line_citations`' "
-            "DRIFT_DEBT reaches the same citation from the other side, as #217"),
     "IJ.altKeyDown@1078-1080":
         (1, "#235: `altKeyDown` is :1084-1086; :1078-1080 is `controlKeyDown`, the method above"),
     "IJ.getDir@1865-1913":
