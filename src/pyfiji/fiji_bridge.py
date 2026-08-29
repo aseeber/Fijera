@@ -34,11 +34,19 @@ being wrong. So:
     replace this. That is what makes it reference data rather than a stand-in.
 
 `tools/bridge_rows.py --check --ijpath <install>` is what keeps the claim honest, and it
-is a stronger check than the usual one: 53 of the 54 script rows name a **file**, and the
-file's own location in the install implies the row's menu path, so those 53 are compared
-against the install's own directories rather than against the table itself. That is the
+is a stronger check than the usual one: all 54 script rows name a **file**, and the
+file's own location in the install implies the row's menu path, so all 54 are compared
+against the install's own files rather than against the table itself. That is the
 one instrument that can see the state #71 named as the interesting one — the table and
 PyFiji agreeing with each other while both disagree with the install.
+
+> **53 until [#238](https://github.com/aseeber/PyFiji/issues/238)**, and the 54th was
+> `Image ▸ Adjust ▸ Manual Threshold...` inside `jars/imagej-legacy-1.2.0.jar`, held out by a
+> trade priced at 1323 ms to sweep the install's jars. That price was `zipfile`'s and not the
+> question's: testing each jar's raw bytes for `scripts/` before opening any of them answers
+> it over both class-path jar roots in about 240 ms, so the exemption is gone and with it the
+> `OUT_OF_REACH` list, the *"one row the derivation cannot see"* line, and the 53 in the name
+> of the test that checked it.
 
 WHY THERE IS A TABLE AT ALL, WHICH IS AN ORDER PROBLEM AND NOT A NAME PROBLEM
 ============================================================================
@@ -47,9 +55,18 @@ to transcribe and, measured in the charting session, nothing to derive either"*.
 that is wrong and the half that is right is right for a different reason.
 
 **54 of the 103 are derivable, name and path both.** They are the `script:` rows, and a
-sweep of the install finds every one of their files: 38 under `plugins/<Dir>/`, 15 under
-`plugins/Scripts/<menu path>/`, and one inside a jar at `scripts/<menu path>/`. See
+sweep of the install finds every one of their files: 37 under `plugins/<Dir>/`, 15 under
+`plugins/Scripts/<menu path>/`, and **two** inside a jar at `scripts/<menu path>/`. See
 `tools/bridge_rows.DERIVATION` for the rule, which is exact on all 54.
+
+> **That split read 38 / 15 / 1 until [#238](https://github.com/aseeber/PyFiji/issues/238),
+> and it was a classification error rather than a count error** — the total was always
+> right. `plugins/Correct_3D_Drift-1.0.6.jar` sits under `plugins/`, so it was counted as a
+> `plugins/<Dir>/` file; the *file* it contributes lives inside the archive at
+> `scripts/Plugins/Registration/Correct_3D_drift.py`, and its menu path comes from the jar's
+> own `scripts/` prefix rather than from the directory the jar happens to be in. Counting by
+> where the jar lives instead of where the file lives is what made the jar root look like it
+> held exactly one file, which is what made a one-row exemption look cheap.
 
 **The remaining 49 are not derivable, and the sweep that says so is bigger than the
 charting session's.** Those rows' entries are `command:<a SciJava class>` with no file

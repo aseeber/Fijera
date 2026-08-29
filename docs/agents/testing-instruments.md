@@ -248,6 +248,43 @@ Two things generalise:
   accepts, which is where a scan's defects live. The one genuinely equivalent mutant is recorded
   beside the code with its reason, per #157's rule.
 
+### A recorded timing is not a measurement, and the half of a trade that can be checked is not the timing
+
+A derivation that skips part of its input on a **measured trade** carries two very different claims
+in one paragraph, and only one of them rots. *"Sweeping all 576 jars costs 1323 ms against 13 ms for
+the two directory roots, and buys exactly one further row"* — the row is an answer and it stayed
+true; the milliseconds are a fact about a disk on a day, and when
+[#238](https://github.com/aseeber/PyFiji/issues/238) re-took them the same sweep over the same jars
+priced at about **770 ms**. Not because the tree moved — that 576 is `rglob`'s 579 less `retro/`'s
+three, the same install — so the gap is a cold cache, a busier machine, another disk, and it is
+**not recoverable**. Which is the point: nobody could tell whether the exemption was still paying
+for itself, and it was not. The pre-test the repo had already measured twice elsewhere answered the
+same question in about 240 ms.
+
+Three things generalise, and the first is the one that costs:
+
+* **An exemption justified by a timing has no oracle and therefore no expiry.** Every other claim
+  here goes red when it stops being true. A recorded duration goes quietly wrong, and the thing it
+  is holding out of reach — here, one row of 106 — stays out of reach on its authority. Where a
+  trade gates coverage, give the measurement a **flag** that re-takes it (`--jar-sweep`), so the
+  paragraph is reproducible rather than remembered.
+* **Split the trade and check the half that can be checked.** The timings cannot be asserted; that
+  the fast reader and the slow reader **name the same answer** can be, jar for jar and member for
+  member, and that is what makes a pre-test safe rather than merely quick. `--jar-sweep`'s exit code
+  is that comparison and nothing else.
+* **A pre-test is licensed by an asymmetry, so name the asymmetry, not the speed.** A zip stores
+  every member name literally, so a substring test over a jar's bytes can produce a false positive
+  and *cannot* produce a false negative — the false positive costs one zip open and a false negative
+  would silently drop a row. Which means the needle must never be narrowed independently of the
+  prefix the reader anchors: both are one constant, and the test that guards it **moves the
+  constant** rather than reading the source for it, because a source-text assertion cannot tell a
+  literal from a constant when the two are equal.
+
+The mutation pass is where the corpus gap showed: `fh.read(4096)` instead of `fh.read()` survived
+the whole subset, because every real jar on this install answers within its first few kilobytes.
+That is the *narrowing the corpus holds no near miss for* shape from the section above, and the fix
+was again one planted fixture — a jar with 64 KB of stored padding ahead of its `scripts/` member.
+
 ### A `CLAIMS` pin covers one docstring, and every other docstring in the file looks the same
 
 The rule `caution_numbers` established is *the pin is the phrase, not the number*: a claim naming a
