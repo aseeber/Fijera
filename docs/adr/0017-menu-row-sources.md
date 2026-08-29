@@ -274,6 +274,15 @@ against this ADR's *"60 index files, 23 plugin entries"*. The route is deader th
 > from the install's directories and all 52 command rows from its index — against 53 of 106
 > before.
 >
+> **106 of 106 since [#238](https://github.com/aseeber/PyFiji/issues/238), and this ADR's own
+> #76 addendum is why.** That addendum measured a `bytes.find` pre-test against `zipfile` for
+> `plugins.config` — 85 ms against 800 ms on an identical answer — and `scijava_index` applied
+> it to the annotation index. #238 is the third application: `derive`'s jar root now reads both
+> class-path jar roots for **about 240 ms** instead of the 1323 ms that had kept
+> `Image ▸ Adjust ▸ Manual Threshold...` out of reach, so the script half reads 54 of 54. The
+> pre-test has one live false positive on this install — `plugins/bigwarp_fiji-7.0.7.jar` holds
+> a directory member named `bigwarp/scripts/` — and it costs the zip open that disproves it.
+>
 > **There is no whitespace normalisation, and *"all 52 match once runs of whitespace are
 > collapsed"* is the sentence that hid the real finding.** The nine rows that needed collapsing
 > were an artifact of the measurement's own `path.replace(">", " > ")` applied to a flat
