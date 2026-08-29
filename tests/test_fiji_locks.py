@@ -105,6 +105,84 @@ def test_the_raw_launch_ratchet_says_yes_to_the_form_that_does_not_work():
     assert not fl.is_raw_launch_line("`ImageJ-win64.exe` is the launcher on this desktop")
 
 
+# ---------------------------------------------------------------------------------------
+# the check seam: one planted fault per clause, asserting the TAG and not the exit code (#214)
+# ---------------------------------------------------------------------------------------
+
+def tags(bad: list[str]) -> set[str]:
+    """The tag of every clause that fired, so a test names the clause and not the count.
+
+    `--check` returned an `int` before #214 and three tests asserted the three conditions
+    separately over the real tree, where all three are silent — so a test could only ever see
+    "0 findings", which is also what a deleted clause reports. This is the finer grain.
+    """
+    return {line.split(":", 1)[0] for line in bad}
+
+
+def test_the_unmarked_clause_fires_alone_on_a_planted_census():
+    """The load-bearing one: an instrument with no recorded command line is the case that makes
+    the whole census incomplete, and an incomplete census is what the AFK loop's desktop refusal
+    would be reading."""
+    fired = fl.findings(rows={("unmarked",): ["tools/planted_reference.js"]}, raw=[], unmeasured=[])
+    assert tags(fired) == {"UNMARKED"}
+    assert "tools/planted_reference.js" in fired[0], "the complaint must name the instrument"
+
+
+def test_the_raw_launch_clause_fires_alone_on_a_planted_finding():
+    """Planted as a *finding* rather than as a line, because `raw_launch_lines()` sweeps
+    `tools/*` and `docs/agents/*.md` — not `tests/` — and a fixture that spelled the command
+    would be pinning the corpus boundary rather than the clause."""
+    fired = fl.findings(rows={}, raw=["tools/planted.js:3: a copyable launch"], unmeasured=[])
+    assert tags(fired) == {"RAW LAUNCH"}
+    assert "tools/planted.js:3" in fired[0]
+
+
+def test_the_unmeasured_clause_fires_alone_on_a_planted_session_instrument():
+    """The clause with no test at all before #214: nothing anywhere asserted that a session
+    instrument nobody has run without a Fiji is reported."""
+    fired = fl.findings(rows={}, raw=[], unmeasured=["tools/planted_reference.js"])
+    assert tags(fired) == {"UNMEASURED"}
+    assert "session_witness.py --sweep" in fired[0], "the complaint must name the way to pay it"
+
+
+def test_the_seam_reads_its_own_three_populations_when_it_is_given_none(monkeypatch):
+    """#218's wiring trap, which the three tests above cannot catch between them.
+
+    A clause plantable only through an injected argument leaves the *call that fetches the real
+    population* untestable at the same moment: `findings()` could ignore `census()`,
+    `raw_launch_lines()` and `unmeasured_sessions()` entirely and every injected test would still
+    pass. So this one plants through the readers and passes nothing.
+    """
+    monkeypatch.setattr(fl, "census", lambda: {("unmarked",): ["tools/planted_reference.js"]})
+    monkeypatch.setattr(fl, "raw_launch_lines", lambda: ["tools/planted.js:3: a copyable launch"])
+    monkeypatch.setattr(fl, "unmeasured_sessions", lambda: ["tools/planted_reference.js"])
+    assert tags(fl.findings()) == {"UNMARKED", "RAW LAUNCH", "UNMEASURED"}
+
+
+def test_the_real_tree_fires_no_clause_and_that_is_what_check_reports():
+    """The green the ratchet actually asserts, in one statement rather than three."""
+    assert fl.findings() == []
+
+
+def test_check_exits_non_zero_on_a_planted_finding_and_prints_it(monkeypatch, capsys):
+    """The two survivors of #214's mutation pass, and they are the ones that matter.
+
+    Splitting the complaints into a seam leaves `main()` holding the wiring — it has to *call*
+    `findings()`, print what comes back, and turn a non-empty list into a non-zero exit. Both
+    `bad = []` and `return 0` survived every test of the seam itself, because a seam nothing
+    consults is a seam that reports nothing, which is exactly the state this file was in before
+    the split. So this asserts the wiring end to end, in both directions.
+    """
+    monkeypatch.setattr(fl, "raw_launch_lines", lambda: ["tools/planted.js:3: a copyable launch"])
+    assert fl.main(["--check"]) == 1
+    assert "RAW LAUNCH: tools/planted.js:3" in capsys.readouterr().out
+
+
+def test_check_exits_zero_over_the_real_tree_so_the_test_above_is_not_asserting_a_constant():
+    """The other direction. Without it, a `main` that always returned 1 would pass."""
+    assert fl.main(["--check"]) == 0
+
+
 def test_the_launcher_puts_both_options_before_any_separator():
     """Asserted off `launch()`'s own argv, because this is the one line the measurement bought.
 
