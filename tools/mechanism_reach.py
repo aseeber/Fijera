@@ -1282,6 +1282,12 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
         findings.append(f"the `class` reading now rules something out: "
                         f"{ {m: n for m, n in by_reading['class'].items() if n} } -- the ruling "
                         f"that there is no transitive half rests on it ruling out nothing")
+    #: Both of these `{}` defaults are CLAIMS, and `join_keys.MISSES` holds the reason and the
+    #: pin (#227). A missing `partial` empties `worse`; a missing `guarded` answers 0 for every
+    #: mechanism so nothing is ever `<=` it and `worse` is empty for the second reason. Either
+    #: way the clause below goes quiet and the run reads as though the comparison HELD. Unlike
+    #: the `class` reading three lines up, whose empty default makes its clause fire, these two
+    #: are caught today only by the re-derivation clause further down -- a different subject.
     worse = {m for m, n in by_reading.get("partial", {}).items()
              if n <= by_reading.get("guarded", {}).get(m, 0)}
     if worse:

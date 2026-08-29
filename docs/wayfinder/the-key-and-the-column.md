@@ -238,3 +238,119 @@ exactly that answer where the key cannot be judged for free, rather than for a g
 wrongly is a false green rather than a wrong cell — and the ticket's subject is *"a tool builds a
 lookup"*. Widening it is a separate reading with a separate population, and it is not smuggled in
 under a pin that says `tools/`.
+
+## 10. The read side: a join that misses writes a default, and a default can be a claim (#227)
+
+Everything above is the **build** side — whether the dict lost a row. §5 already says that is not
+the whole of it: #165's three visibly wrong rows were wrong because the lookup found *nothing at
+all*, and no uniqueness check can see a miss.
+[#227](https://github.com/aseeber/PyFiji/issues/227) took the read side, and it is three shapes.
+Derived over `tools/` by `join_keys.reads()`, and pinned in `READS`:
+
+| shape | reads | a miss becomes |
+| --- | --- | --- |
+| `d[k]` | 92 | a `KeyError` — the safe spelling, and the ratio is why it is worth counting |
+| `d.get(k)` | 25 | `None`, and a branch |
+| `d.get(k, <default>)` | 12 over 11 groups | a **value**, and a value printed or written is a claim |
+
+### The ticket's own table and the ticket's own query were not the same population
+
+#227's method sentence puts a dict *"passed as a parameter"* outside its lower bound. Its table
+then lists three sites in `tools/menupopup.py` as three of its eight defaults — which are reached
+exactly that way: `sizes` is built in `drive_fiji_dropdowns` and handed to three siblings. The
+table was read by eye and the count by query, and they overlapped on four of eight. So `reads()`
+follows a lossily-built dict **one hop**, through a call argument into the callee's parameter.
+
+One hop is the tree's depth rather than a limit picked to make a number work, and that is
+measured, not asserted: of the 11 lossy dicts handed to a call their module does not define,
+**all 11 go to `len`, `set` or `sorted`** and none to a user-defined function. `escapes()` derives
+that residue and `READS` pins it, so a second hop arriving tomorrow is a finding.
+
+The ticket's opening figure was 181/21/8 over 19 tools, a grep. Derived it is 92/25/12 over 22 —
+**smaller on the safe shape and bigger on both dangerous ones**, which is the opposite direction
+from §2's 88-against-23 and worth saying plainly: this tree's `d[k]` reads were over-counted and
+its `.get`s under-counted. No relaxation of the derivation reproduces 181 (name-only matching
+gives 108, counting writes as reads 101, both together 117), so the grep was reading something
+wider than *"a dict a lossy build produced"*, and that residue is not accounted for here.
+
+### The unit is the site, not the pair — and the measurement is what decides it
+
+§2's trade is recorded again one column over. A miss is a property of the **pair** of tables, and
+§9 declined the pair because the site names one iterable while the keys come from somewhere else.
+That is true of the general read: **23 of the 37 `.get`s key on a local**, and finding where it
+came from is dataflow. It is not true of the ones that can lie:
+
+* **six** of the twelve defaults key on a **literal**, where "the set difference in both
+  directions" degenerates to one membership question — cheaper than a difference and strictly
+  stronger, because it names the row rather than counting a gap;
+* **two** join two committed tables, and both differences are free;
+* **four** have no committed table on the joined side at all — which is the `run`/`line` answer
+  `KEYED` was already giving for the same builds.
+
+So `MISSES` is a column on `KEYED` and not a second table beside it. It inherits each default's
+joined side from the build's own group, and `test_every_reads_build_resolves_to_a_keyed_group`
+asserts that inheritance is total — **all 129 reads**. A second table of pairs would have been a
+second answer to the same question, which is what §5 is about.
+
+### Which defaults are claims: six of twelve, and `fires` is not the same as safe
+
+`MISS_KINDS` is closed, the way `empty_cells.SUBS` is closed and for the same reason — it is what
+stops a verdict becoming free text. It borrows `empty_cells`' line, *absent rather than empty*,
+for a lookup instead of a cell:
+
+* **`fires`** (5) — the miss cannot be silent, because a clause in the same seam complains. Each
+  entry names *which* clause, per #237: a miss caught by the assertion next door is caught, and
+  crediting the site for it is how an oracle ends up pointed one subject over.
+* **`named`** (1) — the default is a distinct value carried into the output *as* a miss.
+* **`claim`** (6) — the default is indistinguishable from a measured answer.
+
+The `named` one is the one to read twice. `pane_tier`'s
+`iface_of.get(r["label"], "(not in the inventory)")` cannot mislead a reader about any row it
+touches, and if the join broke *entirely* the pane would print a full column of the string and
+stay green, because nothing was watching the **rate**. It misses **2 of 424** and both are the
+harness's own controls (`<no command>`, `<unrecognised command>`), so the pair is pinned.
+
+And three of the five `fires` verdicts hold only by luck of a neighbouring value.
+`window_census`'s two read `first.get((label, "1"), {}).get("moved", "")`, which fires at :308
+because `alive not in ""` is true — that is, because `CONTAMINATION[1]` is a **non-empty string**.
+Empty the ruling's own term and the same miss goes silent. §4's second bullet, one layer along:
+the site is not safe, it is unexercised in the direction that would hurt.
+
+### One removed, five named, and why the split is not laziness
+
+`zproject_survey.check`'s `by_digest.get(d, "?")` was **removed**. A `"?"` never equals a filename,
+so a plane `slice-reference.tsv` does not hold lowered the printed `agree` by exactly as much as a
+plane it names *differently*, and *"names N/17 slices identically (cross-check, neither reference
+judging the other)"* read as two references disagreeing when the truth was that the join found
+nothing. It reads `.get(d)` now and counts the `None`s apart.
+
+**It missed 0 of 17 the day it was removed**, which is the whole reason it had to be found by
+reading: the default had never once been taken, so no run could have gone wrong and shown it.
+Unexercised rather than safe — §4's distinction, again. `REMOVED` keeps the measurement after the
+fix, exactly as `NOT_A_KEY` keeps a collision's after its site is re-keyed, and `revived:` fires if
+somebody writes that default back.
+
+The other five claims are **named and pinned rather than fixed**, and the reason is the same for
+all of them: three are in the drop-down sweep, which holds the `desktop` lock, and two are in
+`mechanism_reach`, where the fix is a new clause in *that* tool's seam and therefore a plant in
+*that* tool's test module. What naming buys is not nothing — it is the difference between a claim
+no ratchet can see and a claim `--check` goes red about — but it is not the fix, and the two
+`mechanism_reach` sites are a real follow-up ticket: a missing `partial` or `guarded` empties
+`worse` and the clause at :1288 goes quiet, reading as though the comparison *held*.
+
+### `tests/` and `src/` stay out, and now for a measured reason
+
+§9's last paragraph declined them as *"a separate reading with a separate population"*. #227 took
+that reading. `tests/` holds **303** of these reads and **301 of them are `d[k]`** — whose miss is
+a `KeyError`, which in a test is the assertion failing, i.e. working. Two are `d.get(k)` and
+**zero are `d.get(k, <default>)`**: the dangerous shape has an empty population there, so there is
+nothing for `MISSES` to rule. `src/pyfiji/ij1/` holds **none of any shape**, because nothing there
+reads a committed table. Both are asserted, so the ruling's own basis fails if it stops being true.
+
+There is a second reason and it is worth naming, because it would have been the *wrong* reason on
+its own: widening the corpus to `tests/` would put `tests/test_join_keys.py`'s own planted
+fixtures into it. That is `PROMPT.md`'s self-sweep trap, which caught `prose_pins` and
+`range_citations` in consecutive tickets. It does not bite here — this scanner walks the **AST**,
+so a `.get(k, {})` spelled inside the `PLANTED_READS` string literal is a `Constant` and not a
+call — and the property is structural rather than an exemption: the fixtures *cannot* be their own
+hit even if the corpus widens. But a measurement declined it first.

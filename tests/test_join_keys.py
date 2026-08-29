@@ -31,6 +31,7 @@ and **wrong for all 36 of its collisions**. So the tests assert the two halves s
 """
 from __future__ import annotations
 
+import collections
 import pathlib
 import sys
 
@@ -485,11 +486,322 @@ def test_a_ruled_out_keys_agreement_moving_fires_its_own_clause(monkeypatch):
     assert tags() == {"ruled-agrees"}
 
 
+# ------------------------------------------------------------------- the read side (#227)
+
+# Fed to `_scan_reads` as SOURCE TEXT, exactly as `PLANTED` is fed to `_scan`, and that is what
+# keeps this module out of its own corpus. `join_keys` walks the AST, so a `.get(k, {})` spelled
+# inside a string literal here is a `Constant` and not a call -- which is why
+# `test_the_ruling_that_tests_do_not_join_the_population` can scan `tests/` including this file
+# and still measure zero. The property is structural, not an exemption: widen the corpus to
+# `tests/` tomorrow and these fixtures STILL cannot be their own hit.
+PLANTED_READS = '''
+def builds_and_reads(rows):
+    by = {r["label"]: r for r in rows}
+    raises = by["a"]
+    branch = by.get("b")
+    claim = by.get("c", {})
+    return raises, branch, claim
+
+
+def hands_it_on(rows):
+    by = {r["label"]: r for r in rows}
+    return takes_a_parameter(by, 1)
+
+
+def takes_a_parameter(sizes, index):
+    return sizes.get("d", (0, 0))
+
+
+def hands_it_to_a_builtin(rows):
+    by = {r["label"]: r for r in rows}
+    return len(by)
+
+
+def hands_it_past_the_named_parameters(rows):
+    by = {r["label"]: r for r in rows}
+    return takes_star_args(1, by)
+
+
+def takes_star_args(first, *rest):
+    return rest
+
+
+def a_counters_reads_are_not_joins(rows):
+    out = {}
+    for r in rows:
+        out[r["label"]] = out.get(r["label"], 0) + 1
+    return out.get("e", 0)
+
+
+def an_unrelated_dict(rows):
+    other = dict(zip("ab", rows))
+    return other.get("f", "not a join")
+'''
+
+
+def test_the_three_read_shapes_are_read_and_only_from_a_lossy_build():
+    """A miss raises, branches or becomes a value -- and the two near-shapes are not read.
+
+    The counter is excluded for the reason `_accumulates` exists (its reads are not joins), and
+    `an_unrelated_dict` is not keyed on a column at all, so neither reaches the population.
+    """
+    read, escaped = jk._scan_reads(PLANTED_READS, "planted")
+    assert [(r.func, r.kind, r.key, r.default, r.hop) for r in read] == [
+        ("builds_and_reads", "index", "'a'", "", ""),
+        ("builds_and_reads", "branch", "'b'", "", ""),
+        ("builds_and_reads", "default", "'c'", "{}", ""),
+        ("takes_a_parameter", "default", "'d'", "(0, 0)", "hands_it_on"),
+    ]
+    # the residue the one hop declines to follow, named rather than swallowed
+    assert [(e[1], e[2]) for e in escaped] == [("len", "by")]
+
+
+def test_an_argument_past_the_callees_named_parameters_binds_nothing():
+    """`takes_star_args(1, by)` puts `by` in `*rest`, which this analysis does not follow.
+
+    The `pos < len(names)` bound. Planted because the real tree holds no near miss for it -- the
+    first mutation pass flipped it to `<=` and nothing could tell, which is
+    `docs/agents/testing-instruments.md`'s *narrowing the corpus holds no near miss for*. With the
+    `<=`, `names[pos]` is an IndexError on this fixture, so the bound is now load-bearing.
+    """
+    read, escaped = jk._scan_reads(PLANTED_READS, "planted")
+    assert [r for r in read if r.func == "takes_star_args"] == []
+    # and it is not silently dropped either: a call this module DOES define is not a residue
+    assert "takes_star_args" not in {e[1] for e in escaped}
+
+
+def test_the_one_hop_is_what_recovers_the_three_defaults_the_ticket_listed():
+    """#227's own table and #227's own query disagreed, and the hop is the disagreement.
+
+    Its method sentence puts a dict *"passed as a parameter"* outside its lower bound; its table
+    then lists `menupopup`'s three `(0, 0)` sites, which are reached only that way. Without the
+    hop the derived population is 10 defaults and the ticket's is 8, overlapping on four.
+    """
+    hopped = [r for r in jk.reads() if r.hop and r.kind == "default"]
+    assert {(r.tool, r.func, r.hop) for r in hopped} == {
+        ("menupopup", "_drive_third_branch", "drive_fiji_dropdowns"),
+        ("menupopup", "_drive_clamps", "drive_fiji_dropdowns"),
+        ("menupopup", "_drive_below_boundary", "drive_fiji_dropdowns"),
+    }
+    # and one hop is the tree's DEPTH, not a limit chosen to make a number work: every argument
+    # the hop declines to follow goes to a builtin, so no second hop is being skipped.
+    assert {e[1] for e in jk.escapes()} == {"len", "set", "sorted"}
+
+
+def test_every_reads_build_resolves_to_a_keyed_group():
+    """The joined side is inherited from #192's table, so it cannot drift from it.
+
+    This is the whole argument for `MISSES` being a column on `KEYED` rather than a second table
+    of pairs: if any read's build were unresolved, its ruling would have to name a table itself,
+    and a second answer to the same question is what #165 was.
+    """
+    resolved = {k.group for k in jk.KEYED}
+    assert [r for r in jk.reads() if r.build not in resolved] == []
+
+
+def test_the_pair_is_derivable_for_only_two_of_the_defaults_which_is_the_ruling():
+    """Six key on a literal, where a set difference degenerates to naming one row.
+
+    Over the twelve #227 found -- so `REMOVED` is counted in, because the ruling was taken on
+    the population as it stood and a fix must not be able to move the evidence for it.
+    """
+    kinds = collections.Counter(m.probe.partition(":")[0] for m in jk.MISSES + jk.REMOVED)
+    assert kinds == {"row": 6, "": 4, "pair": 2}
+    assert collections.Counter(m.kind for m in jk.MISSES + jk.REMOVED) == {
+        "claim": 6, "fires": 5, "named": 1}
+    # and the one `pair:` that stays measures the direction a lookup can miss
+    named = next(m for m in jk.MISSES if m.kind == "named")
+    assert (named.tool, named.func) == ("command_survey", "pane_tier")
+    assert (named.misses, named.of) == (2, 424)
+
+
+def test_a_literal_key_can_be_missing_and_the_row_filter_is_what_makes_it_missing():
+    """The `1` arm of a `row:` probe, and the filter that produces it -- one row does both.
+
+    Every `row:` probe in `MISSES` hits today, so the "this literal is absent" branch has no
+    specimen in the tree and the first mutation pass survived `return 0, 1` outright. It also
+    survived ignoring the site's own row filter, for the same reason: no membership question
+    turned on it.
+
+    `('<no command>', '1')` is the specimen for both at once. It is a row of
+    `window-census.order.tsv` and it is a `CONTROL`, so the site's `driven` filter drops it: the
+    key is **present in the file and absent from the join**, which is exactly the state a filter
+    exists to create and exactly what `join_keys` measures uniqueness under (§3's third term).
+    """
+    keyed = next(k for k in jk.KEYED
+                 if k.spec == "asset:window-census.order.tsv|driven")
+    probe = jk.Miss("planted", "f", "d", "k", "{}", "claim",
+                    "row:label=<no command>,pass=1", 1, 1, "planted")
+    assert jk.miss_measure(probe, keyed) == (1, 1)
+
+    unfiltered = jk.Keyed(keyed.tool, keyed.func, keyed.cols, keyed.source, keyed.where,
+                          "asset:window-census.order.tsv")
+    assert jk.miss_measure(probe, unfiltered) == (0, 1)
+
+    # and the control: the row the ruling actually names is there under the filter
+    live = next(m for m in jk.MISSES if m.name == "first")
+    assert jk.miss_measure(live, keyed) == (0, 1)
+
+
+def test_the_default_that_names_itself_is_silent_about_the_rate():
+    """`(not in the inventory)` is honest per row and says nothing about how often it is taken.
+
+    Both misses are the harness's own controls, which is why the pin is 2 and not 0: a pin of 0
+    would be wrong, and a pin of "some" would be the silence this clause exists to end.
+    """
+    ij1 = [r for r in cs.leaves() if cs.kind_of(r) in cs.IJ1_KINDS]
+    labels = {r["label"] for r in ij1}
+    effects = jk.read_asset(jk.WAYFINDER / "command-effects.tsv")
+    missing = sorted({r["label"] for r in effects if r["label"] not in labels})
+    assert missing == ["<no command>", "<unrecognised command>"]
+
+
+def test_the_ruling_that_tests_do_not_join_the_population():
+    """Measured, not assumed: the dangerous shape has an EMPTY population in `tests/`.
+
+    #227 asks whether `tests/` joins the corpus. It does not, and the first reason is the
+    measurement rather than the convenience: `tests/` holds hundreds of these reads and every one
+    of them is `d[k]`, whose miss is a KeyError -- which in a test is the assertion failing, i.e.
+    working. Zero defaults, so there is nothing there for `MISSES` to rule.
+    """
+    read = []
+    for path in sorted((jk.ROOT / "tests").glob("*.py")):
+        read += jk._scan_reads(path.read_text(encoding="utf-8"), path.stem)[0]
+    assert read, "the scan found nothing at all, so the zero below would be vacuous"
+    assert [r for r in read if r.kind == "default"] == []
+    assert sum(1 for r in read if r.kind == "index") > 200
+
+
+def test_src_holds_no_lossy_build_at_all():
+    """The other half of the corpus question, and it is emptier still."""
+    read = []
+    for path in sorted((jk.ROOT / "src" / "pyfiji" / "ij1").glob("*.py")):
+        read += jk._scan_reads(path.read_text(encoding="utf-8"), path.stem)[0]
+    assert read == []
+
+
+# --------------------------------------------------------- one per clause, on the read side
+
+@pytest.fixture()
+def derived_read_pins(monkeypatch):
+    """Pin `READS` at what an injected read list holds, so the count clause is quiet.
+
+    Quiet, not silenced, for the reason `derived_pins` gives: a planted read moves four of the
+    eight counts at once, and a five-tag verdict cannot say which clause caught the fault.
+    `test_the_read_population_pin_fires_in_both_directions` holds it on its own.
+    """
+    def pin(read):
+        monkeypatch.setitem(jk.READS, "reads", len(read))
+        for kind, name in (("index", "index"), ("branch", "branch"), ("default", "default")):
+            monkeypatch.setitem(jk.READS, name, sum(1 for r in read if r.kind == kind))
+        monkeypatch.setitem(jk.READS, "defaults", len(jk.defaults(read)))
+        monkeypatch.setitem(jk.READS, "files", len({r.tool for r in read}))
+        monkeypatch.setitem(jk.READS, "hops", sum(1 for r in read if r.hop))
+    return pin
+
+
+def _read(kind="default", tool="planted", func="f", name="by", key="'k'", default="{}"):
+    build = (tool, func, ("label",), "rows", "")
+    return jk.Read(tool, func, name, key, default, kind, 1, build, "")
+
+
+def _like(miss, **fields):
+    """A copy of a `Miss` with one field moved -- the shape the COLLIDES tests use."""
+    got = {s: getattr(miss, s) for s in jk.Miss.__slots__}
+    got.update(fields)
+    why = got.pop("why")
+    return jk.Miss(*[got[s] for s in jk.Miss.__slots__ if s != "why"], why)
+
+
+def test_the_read_population_pin_fires_in_both_directions(monkeypatch):
+    """Offsets off the DERIVATION, never off the pin -- #223 and #220's fix, applied here."""
+    live = len(jk.reads())
+    for planted in (live - 1, live + 1):
+        monkeypatch.setitem(jk.READS, "reads", planted)
+        assert tags() == {"read-population"}, planted
+
+
+def test_a_default_nobody_ruled_fires_its_own_clause(derived_read_pins):
+    read = jk.reads() + [_read()]
+    derived_read_pins(read)
+    assert {f.split(":", 1)[0] for f in jk.findings(read=read)} == {"unnamed-default"}
+
+
+def test_a_ruling_with_no_default_left_fires_its_own_clause(monkeypatch):
+    spare = jk.Miss("planted", "f", "by", "'k'", "{}", "claim", "", None, None, "planted")
+    monkeypatch.setattr(jk, "MISSES", jk.MISSES + (spare,))
+    assert tags() == {"stale-default"}
+
+
+def test_a_verdict_outside_the_closed_vocabulary_fires_its_own_clause(monkeypatch):
+    """`empty_cells.SUBS`' move: a closed list is what stops a verdict becoming free text."""
+    monkeypatch.setattr(jk, "MISSES",
+                        (_like(jk.MISSES[0], kind="harmless"),) + jk.MISSES[1:])
+    assert tags() == {"miss-kind"}
+
+
+def test_a_ruling_that_pins_nothing_and_a_ruling_that_pins_too_much_both_fire(monkeypatch):
+    """Both arms of the shape clause: a probe owes two figures and an empty probe owes none."""
+    probed = next(m for m in jk.MISSES if m.probe)
+    rest = tuple(m for m in jk.MISSES if m is not probed)
+    monkeypatch.setattr(jk, "MISSES", rest + (_like(probed, probe=""),))
+    assert tags() == {"miss-shape"}
+
+    bare = next(m for m in jk.MISSES if not m.probe)
+    rest = tuple(m for m in jk.MISSES if m is not bare)
+    monkeypatch.setattr(jk, "MISSES", rest + (_like(bare, misses=0, of=1),))
+    assert tags() == {"miss-shape"}
+
+
+def test_a_ruling_with_no_reason_is_a_label_and_fires(monkeypatch):
+    rest = jk.MISSES[1:]
+    monkeypatch.setattr(jk, "MISSES", rest + (_like(jk.MISSES[0], why=""),))
+    assert tags() == {"miss-shape"}
+
+
+def test_a_measured_miss_moving_fires_its_own_clause(monkeypatch):
+    """The half a count cannot hold: `pane_tier` misses 2 of 424 and both are its own controls.
+
+    Moved downward on purpose. A pin that only failed upward would call a join that started
+    finding EVERYTHING green, and #192's whole finding is that a reading which stops being true
+    is a finding in either direction.
+    """
+    named = next(m for m in jk.MISSES if m.kind == "named")
+    rest = tuple(m for m in jk.MISSES if m is not named)
+    monkeypatch.setattr(jk, "MISSES", rest + (_like(named, misses=1),))
+    assert tags() == {"miss-moved"}
+
+
+def test_a_removed_default_coming_back_fires_its_own_clause(monkeypatch):
+    """`NOT_A_KEY`'s shape one column over: fixing a site must not delete the reading.
+
+    Planted by pointing `REMOVED` at a default that IS in the tree, which is exactly the state
+    the clause is for -- somebody re-wrote a default #227 measured and took out.
+    """
+    live = jk.MISSES[0]
+    monkeypatch.setattr(jk, "REMOVED", (_like(live, probe="", misses=None, of=None),))
+    assert tags() == {"revived"}
+
+
+def test_the_removed_defaults_pair_is_still_measured_after_the_fix(monkeypatch):
+    """The measurement outlives the site, so re-writing it does not mean re-taking the reading."""
+    gone = jk.REMOVED[0]
+    assert (gone.tool, gone.func, gone.kind) == ("zproject_survey", "check", "claim")
+    assert (gone.misses, gone.of) == (0, 17)
+    monkeypatch.setattr(jk, "REMOVED", (_like(gone, misses=3),))
+    assert tags() == {"miss-moved"}
+
+
 def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
     assert "91 sites in 30 file(s), 66 groups" in out
+    # the read side, and the three shapes with the count that makes each one interesting
+    assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
+    assert "129 read(s) in 22 tool(s); 3 reached one hop" in out
+    assert "2 of 424" in out                              # the rate the named default hid
+    assert "REMOVED, and pinned so the reading outlives the fix" in out
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
