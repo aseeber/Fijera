@@ -1265,3 +1265,226 @@ ticket came free, exactly as it predicted it might.
 
 Still open: the eleven, ruled but unread by the walk, and a hand-off's own arg-gate (`via`, 125
 sites, #142).
+## 19. The guard model is recursive, and three causes in series (#226)
+
+[#226](https://github.com/aseeber/PyFiji/issues/226) asked one question — *is the guard model
+recursive, or is `_GUARD_OWNERS` simply the wrong shape?* — and the answer is the first.
+`_GUARD_OWNERS` names the methods a chain on **the row's** argument can live in, and it is the right
+answer to that question. What the walk had no second question for is ij1's **other** kind of
+dispatcher: a method that dispatches on a string of its own, handed to it as a literal by some other
+method of the class. `ij.plugin.frame.RoiManager.runCommand(String cmd)` is `run(String arg)`'s exact
+shape, and `setOverlay:2913` calls it with `"show all"`.
+
+So a dispatcher is now **any method that tests its own first `String` parameter**
+(`_dispatch_methods`), and a literal at a call site gates its branches exactly as the row's argument
+gates `run`'s. That is the reading `arg_reach` already computed one level up, applied one level down.
+
+### The population, and it reproduces the ticket member for member
+
+**10 edges over 5** of the 155 row-backing classes (`dispatch_literals()`, `DISPATCH_LITERALS`).
+The ticket's own figure, and the membership agrees as well as the total — which is worth checking
+rather than assuming, because [#227](https://github.com/aseeber/PyFiji/issues/227) found a ticket
+whose total agreed with its own table while the members did not.
+
+The ten split 8 / 2 and **the two halves move reach in opposite directions**, which is the fact a
+bare count hides and the reason `owner` is pinned beside `edges`:
+
+| | where the literal lands | what the rule does |
+| --- | --- | --- |
+| **8** | a method `_GUARD_OWNERS` does not hold — `RoiManager.runCommand` ×4, `Recorder.record` ×2, `RoiManager.multiMeasure`, `Compiler.open` | **narrows**: the walk followed every branch's helper |
+| **2** | `run` itself — `Commands.closeImage:144` `run("Close")`, `Selection.invert:677` `run("all")` | **widens**: `edges()` already held a guard owner to its *free* edges, so the branch the literal names was missing |
+
+Narrowing is the direction that hides a fork, so the rule fires only where the literal is
+**spelled**. `RoiManager.runCommand:2341`'s `open(Opener.makeFullPath(name))` passes an expression
+and keeps every edge it had.
+
+### The alternative the ticket asked to be priced, and it buys nothing
+
+*"Whether `_GUARD_OWNERS` is a **set of names** at all, or whether any method with a `String`
+parameter it tests is an owner."* Measured rather than argued, by widening `_GUARD_OWNERS` to every
+dispatcher the tree holds — **29 names against 3**:
+
+| | shipped | merged |
+| --- | --- | --- |
+| `GUARD_SHAPES.tests` / `.guards` | 299 / 272 | **306 / 277** |
+| `GUARD_SHAPES.dropped_assignment` | 8 | **10** |
+| `GUARD_SHAPES.outside_owner` | 11 | **4** |
+| `GUARD_SHAPES.refused_negation` | 17 | **19** |
+| `OUTSIDE_SHARE` | 222 / 200 | **205 / 172** |
+| `ctor_seed_price()` | 0 | 0 |
+| the asset | — | **byte-identical** |
+
+**It does not do the gating**, which is the load-bearing half. With `_GUARD_OWNERS` widened, `reach`
+reads a dispatcher against `dispatch_names`' pattern — built from `run`/`setup`'s parameters and the
+stored field, *not* from the dispatcher's own — so `_arg_test` returns `None` for `runCommand`,
+every one of its lines is unguarded, and every call is a free edge exactly as before. The gating
+comes from `_dispatch_methods` either way, because the two ask about **different variables**.
+
+What it does do is move five of `GUARD_SHAPES`' ten figures and cut `outside_owner` from 11 to 4 —
+retiring **seven** of the eleven `NAME_SCOPE_RULINGS`, each of which is a reading somebody did of a
+particular method's scope (§18). Every one of #179's four shape decisions was taken on those
+populations. So the merge costs readings, moves no cell, and leaves the ticket's own number where it
+already is. `_GUARD_OWNERS` keeps its shape.
+
+### Three causes, in series on one path — and the ticket predicted they were independent
+
+`CTOR_SEED_PRICE` was 14 before #225 and 11 after it. Getting it to 0 took three fixes, and the
+finding is that they are not three independent contributions to one number. They are three links in
+a single chain:
+
+```
+RoiManager()  -:102->  showWindow
+              -:132->  add("Center", scrollPane)      <- (b) java.awt.Container.add, not this class's
+              -:352->  addRoi  -:424-> updateShowAll  -:2026-> setOverlay
+              -:2913-> runCommand("show all")         <- (a) every branch a free edge
+                       -> delete, open, saveOne, saveMultiple, multiMeasure, removePositions
+```
+
+Priced one at a time, over the fork-site methods the constructor's closure reaches:
+
+| fixes in force | fork-site methods reached |
+| --- | --- |
+| none (the committed reading) | **6** |
+| the collision alone | 6 |
+| the guard closing alone | 6 |
+| the dispatcher literal alone | **2** |
+| dispatcher literal **+** guard closing | **0** |
+
+**The collision measures zero in every pair.** Two other paths out of `showWindow` — `addButton` and
+`addPopupMenu` — reach the same place, so cutting the first link alone moves nothing. By
+`CONTEXT.md`'s hundred-and-forty-fourth caution that is a *latent cause*, not a discharge, and it is
+taken on its own evidence rather than on this number.
+
+**The literal alone leaves 2 rather than the ticket's predicted 0**, and reading why is what found
+the third cause. `saveOne` and `saveMultiple` arrive through `runCommand(String cmd, String name)`'s
+`else if (cmd.equals("save"))` branch, which is **braced** — and `_guard_walk` was losing a braced
+guard on the branch body's second line. That is the same masking shape as
+`ij.plugin.Compiler.open` in §17, one level up: each of the pair measures zero without the other.
+
+### A guard closed at the wrong depth, and it is one word
+
+`_guard_walk` closes a guard when the brace depth falls back to `guard_depth`, and it set
+`guard_depth` to the depth the **line** is entered with. On `} else if (cond) {` — the commonest
+branch shape in ij1 — the leading `}` closes the previous link and the trailing `{` opens this one,
+so `line.count("{") - line.count("}")` is zero, `after == depth`, and the guard was cleared on the
+body's **second** line. The first survived only because `opened` is true on the branch line itself.
+
+`_line_depth` already computes the depth the line's own statement sits at, and the chain bookkeeping
+has used it since #225; the guard did not. `RoiManager.runCommand:2287-2291` is the specimen:
+
+```java
+} else if (cmd.equals("show all with labels")) {
+    labelsCheckbox.setState(true);      // guarded by `equals:show all with labels`
+    showAll(LABELS);                    // gated by NOTHING
+    showAllCheckbox.setState(true);     // gated by nothing
+```
+
+**71 lines over 11 of the 155 classes, and zero attributions** (`braced_else_guards()`,
+`BRACED_ELSE_GUARDS`). That is §18's shape exactly, and the same argument for taking it: a lost
+guard reads as an unguarded line, so the region was **widening** and could not hide a fork. What it
+could do, and did, is stop the recursive guard from resolving a braced dispatch chain. The two
+readings are `GUARD_CLOSINGS`, kept so a test can restore the old one.
+
+It surfaced in two other censuses at once, both correctly:
+
+* **`OVERLAP` 2 → 10.** The eight arrivals are `ij.plugin.filter.Analyzer.resetCounter`, called from
+  `setup:104` under `} else if (arg.equals("clear")) {` and from `reset:305` under nothing. Its
+  guarded call is the *new* reading, so the method is now known to be reached both ways rather than
+  only one. `structural` is still the true answer, so the per-arg entry is redundant rather than
+  wrong — `Printer.print`'s position exactly. This is the one commit where this dict growing is not
+  the defect its own docstring warns about, and the check that says so is that **no attribution
+  moved**.
+* **`TERMINAL_ELSE.calling_out` 4 → 5.** `ij.plugin.filter.Transformer.run:56` is a braced
+  `} else {` whose call is on the body's second line, so the census reported a region that calls
+  nothing where ij1 writes `rotateOverlay(-90)` into it. The negation is sound: `:47`'s
+  `arg.equals("right")` under `:44`'s `right || left` makes the `else` exactly
+  `Rotate 90 Degrees Left`. The region *count* did not move, which is what says no new negation was
+  invented.
+
+### The collision, measured before the rule was chosen — and it was two populations
+
+The ticket's fourth criterion was to measure the inherited-name collision *before* choosing a rule
+for it, and measuring is what found that the obvious oracle covers two different defects.
+
+`_self_calls` matches a **name** and nothing else, so `add("Center", scrollPane)` at
+`RoiManager.showWindow:132` — `java.awt.Container.add(String, Component)` — read as a call to this
+class's `add`. Arity does not discriminate it: two of the three declared overloads take two
+arguments, as the call does. The cheapest sound oracle is the argument's *type* where it is a
+literal, because a string literal's type is spelled rather than inferred: if no declared overload
+can accept a `String` first, Java is not calling this class's method.
+
+By that oracle the population is **3 edges over 2 classes** — and reading them by eye, which is the
+point of measuring first, shows the third is not a collision at all.
+`ij.plugin.frame.ContrastAdjuster:1081` is:
+
+```java
+Recorder.recordString("setMinAndMax("+ResultsTable.d2s(min,2)+", "+ …);
+```
+
+The name is **inside a string literal**. `_SELF_CALL` refuses a preceding word character or a dot,
+and a quote is neither. That is a different defect with a different fix, and it is **seven times
+larger**: **21 edges over 8 classes** (`in_string_calls()`, `IN_STRING_CALLS`), most of them `run`,
+written by `ij.plugin.BatchProcessor.itemStateChanged` (7) and
+`ij.plugin.frame.ColorThresholder.generateMacro` (8), both assembling macro source as text.
+
+So there are two rules and two pins:
+
+* `_self_calls` masks string literals. A name in a string is not a call at all, so no reading of the
+  callee's parameters is involved and no class has to be confirmed by eye.
+* `_inherited_call` refuses a literal-first call no declared overload can accept, and declines to
+  fire on a `_STRING_COMPATIBLE` or varargs first parameter — those are widening conversions and the
+  rule would be guessing. With the string rule in front of it, what is left is **2 edges over 1
+  class**, both `RoiManager.showWindow`'s.
+
+`NAME_COLLISIONS` growing is the direction to read, because this rule *removes* an edge.
+
+### The seed is taken, and the pin is kept
+
+#191 declined the constructor seed and wrote that reaching zero would make it takeable. It reached
+zero, so it is taken: `reach`'s default seed is `entry_methods(lines) | constructor_seed(lines)`.
+The framework instantiates a plugin and *then* calls `run(arg)` — `IJ.runPlugIn` does
+`newInstance()` before the cast at `IJ.java:216,244` — so the constructor is executed
+unconditionally for every row of every class, not only for the twelve `no_entry_classes` names.
+`no_entry_classes` keeps the framework-signature reading, which is what it is a census of.
+
+Across all 155 classes the seed adds **87** method names to the summed structural closure (781 →
+868) and moves **no attribution at all**. That is the whole argument for taking it: none of the 87
+holds a fork site any row can reach.
+
+`ctor_seed_price()` is **not** retired with the decision. Retiring a pin because the road was taken
+is caution 145 read from the other side — a decision is only as durable as the number it was taken
+on, and that is as true afterwards as before. It now compares the two seed *readings* rather than
+the shipped one against a counterfactual, so it stays 0, stays derivable, and goes red on exactly
+the event the argument turns on: ij1 growing an edge from a constructor to a fork site. The clause's
+fault-planting test inverted with it — while the seed was out, the interesting direction was the
+price falling to zero; now it is the price coming back up.
+
+### What the twelve rows claim afterwards
+
+**Nothing moved, and that is the answer to the ticket's fourth question rather than a failure to
+reach it.** The asset is byte-identical: `BASIS_COUNTS` is unchanged at
+`structural=452, arg=105, class-level=28, via=125`, and every one of `ROI Manager...`'s 18 sites is
+`class-level` before and after.
+
+The ticket expected `no fork site` — *the row shows a window* — and that verdict is **not** taken,
+because it is not what the tool now knows. `class-level` says *this class holds sites and nothing
+here decides whether this row reaches them*; `no fork site` is a positive claim that it reaches
+none. Those twelve rows have no framework entry method, so the only path the walk can see is the
+constructor's, and a `RoiManager` whose window a user then clicks reaches every button handler by a
+route no static walk of this class follows. Reading the closure as exhaustive is what would license
+the stronger verdict, and it is not exhaustive. #191's *"`needs a reading` is the resting state for
+these four"* still holds; what changed is that the bound is now honest rather than accidentally
+correct.
+
+### What is left open
+
+* The **eleven** of §18, ruled in `NAME_SCOPE_RULINGS` and still unread by the walk.
+* A hand-off's own arg-gate (`via`, 125 sites, #142).
+* `_dispatch_methods` is keyed on a **name**, with parameter names unioned across a dispatcher's
+  overloads. Every dispatcher in this tree spells its parameter the same way in each overload
+  (`runCommand` is `cmd` in all three), so the union is exact here; a tree that spelled two
+  overloads differently would widen the test pattern, find more guards, and narrow the reach out of
+  that dispatcher. `DISPATCH_LITERALS` is what would show it arriving.
+* The recursive guard resolves a literal **one call deep at each site**, recursively through the
+  closure. It cannot resolve a literal assigned to a local and then passed, which is the
+  interprocedural reading §18 priced and declined for the row's own argument.

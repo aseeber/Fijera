@@ -576,6 +576,75 @@ not there. A `git clone` carries this file; it carries none of them.
   alternation cannot change an answer, because `re` backtracks out of a short alternative when the
   tail fails — so the comment saying the order stopped `arg` shadowing `argument` was wrong.
 
+### Staging a mutation pass cheapest-first is not the subset #41 warns about
+
+[#226](https://github.com/aseeber/PyFiji/issues/226). `tests/test_macro_fork.py` takes six and a
+half minutes, and twenty-five mutants against it is over two hours — long enough that the honest
+choices look like *run a subset and say so* or *do not run one*. There is a third, and it costs
+nothing in accuracy:
+
+**Stage the verdict cheapest-first, and let only a mutant that survives every stage — the whole
+module included — be reported as a survivor.**
+
+    --check          11 s     killed 18 of 25
+    the fixture tests 1 s     the pure-fixture selection, no ij1 tree
+    the whole module  6m40s    only for a mutant still alive after both
+
+The rule this preserves is the one that matters: a mutant is scored `SURVIVED` only by the full
+suite, so the staging can **cost time and never overstate protection**. It is the opposite of a
+subset score, where a mutant survives whenever its only witness lives outside the selection. The
+run went from an estimated 2h45m to about 25 minutes with the same verdicts.
+
+Two things make it work and both are worth copying:
+
+* **Order the stages by what they cost, not by what they cover.** `--check` re-derives the whole
+  asset and diffs it against the committed digest, so it is the broadest oracle in the tool *and*
+  the cheapest thing to run — 11 seconds against 400. A pass that ran the tests first would have
+  spent an hour discovering the same 18 kills.
+* **Report which stage killed each mutant.** `KILLED by --check` and `KILLED by module` are
+  different facts: the second says the digest could not see it and a test could, which is where a
+  clause is doing work no ratchet does. #214's finding — that two of four first-pass survivors were
+  in `main()` rather than in the seam — is the kind of thing only the attribution shows.
+
+The standing rule is unchanged where the suite is affordable: prefer the whole suite. This is what
+to do when it is not, and it is strictly better than naming a subset.
+
+### A pattern written for one question is not thereby right for the question you are asking it
+
+[#226](https://github.com/aseeber/PyFiji/issues/226) needed a class's own simple name and reached
+for `_CLASS_DECL`, which was already in the file, already derived, already about class declarations.
+It is built for `_superclass`, so it requires an `extends` clause:
+
+```python
+_CLASS_DECL = re.compile(r"^\s*(?:public\s+|final\s+|abstract\s+)*class\s+(?P<name>\w+)"
+                         r"(?:\s*<[^>]*>)?\s+extends\s+(?P<super>[\w.]+)")
+```
+
+For every row-backing class declaring no superclass it returned `None`, `constructor_seed` was
+silently empty, and the new seed simply did not apply to most of the tree. **Nothing went red**,
+because a missing seed is a *narrowing*: the closure got smaller, no attribution moved, the asset
+stayed byte-identical and `--check` stayed green. The figures measured in that state — a summed
+structural closure of 864 — were self-consistent and wrong.
+
+What caught it was one line in a test:
+
+```python
+assert mfk._own_class(lines) == path.stem, klass    # over all 155, not over the one
+```
+
+That is the whole lesson, and it is `measuring.md`'s *prefer measuring to reading* applied to a
+helper rather than to a subject: **a reused derivation owes a check against the population you are
+reusing it on, not against the case that made you reach for it.** Both defects #226 found in its own
+work were found this way, and the second is smaller and sharper — the same test then caught
+`_CLASS_NAME` matching a javadoc line, `class to install macros in menus …`, and returning the class
+name `to`. Neither would have been visible from `ij.plugin.frame.RoiManager`, which is the one class
+the ticket was about and which happens to have both an `extends` clause and no such comment.
+
+The hundred-and-forty-eighth caution is the neighbour from the bound side and the
+hundred-and-forty-ninth records this one; what is specific to instruments is that the reused part
+was **already ratcheted**. `_CLASS_DECL` has a passing clause, a test and a pinned population. None
+of that says anything about whether it answers *your* question.
+
 ### An honest label on one row is not a measurement of how many rows are wearing it
 
 [#227](https://github.com/aseeber/PyFiji/issues/227). `command_survey.pane_tier` reads
