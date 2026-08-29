@@ -1984,6 +1984,17 @@ count, which `command_effects_join.join_env` then renders as `a: X | b: Y` for f
 joined env table is already the differ for launch-level facts. **Ask of every witness whether it
 records a value or a change in one.**
 
+**But the count has an escape the delta does not: measure what could move the thing before
+building the witness that would watch it.** #219 asked which rows can change `ij.Prefs.props` and
+the answer is none -- three writes in the pinned tree, all three `IJ_Props.txt` arriving through
+`Properties.load`, and no call site of the one method holding them sits behind a row. So `props`
+stays a count, pays a citation instead of a digest, and the emptiness is ten `props-*` clauses in
+`tools/interlaunch.py` (`--props` prints the list). The derivation had to be a **list with a
+ruling per member** rather than a count, because the same tree holds 49 other writes of an
+identifier spelled `props` and six of them are bare `props.put` lines inside package `ij` itself
+-- every one of the six `System.getProperties()`, which is what a grep tuned until it looked right
+would have called the field.
+
 **The answer to a channel you cannot reset is not a reset.** There are two ways to make one
 harmless. **Closed at the writer**: nothing the walk drives can write it -- which is what
 `Prefs.savePreferences()` having two call sites in the whole tree, and both of their rows being
