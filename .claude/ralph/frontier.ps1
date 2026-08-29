@@ -19,6 +19,15 @@ $ErrorActionPreference = 'Stop'
 # agent that answers its own grilling questions has broken the ticket.
 $Hitl = @('wayfinder:grilling', 'wayfinder:prototype')
 
+# ...unless the human has said otherwise on that ticket. `agent-decides` is a standing,
+# per-ticket delegation: the loop may take the decision, and PROMPT.md section 3 says what
+# it owes in exchange -- the alternatives it rejected, and the fact that would overturn it.
+#
+# It is a label rather than a switch on this script on purpose. A switch is invisible the
+# morning after; a label is on the ticket, is in `gh issue list`, and can be taken back one
+# ticket at a time. The delegation is a fact about the ticket, not about the run.
+$Override = 'agent-decides'
+
 # Not takeable by this loop for other reasons.
 $Excluded = @('needs-desktop', 'needs-info', 'wontfix', 'wayfinder:map')
 
@@ -32,9 +41,16 @@ foreach ($issue in $issues) {
 
     $labels = @($issue.labels | ForEach-Object { $_.name })
 
+    $delegated = $labels -contains $Override
+
     $skip = $false
-    foreach ($bad in ($Hitl + $Excluded)) {
+    foreach ($bad in $Excluded) {
         if ($labels -contains $bad) { $skip = $true }
+    }
+    if (-not $delegated) {
+        foreach ($bad in $Hitl) {
+            if ($labels -contains $bad) { $skip = $true }
+        }
     }
     if ($skip) { continue }
 
@@ -61,9 +77,10 @@ foreach ($issue in $issues) {
     if ($open_blockers -gt 0) { continue }
 
     $eligible += [pscustomobject]@{
-        number = $issue.number
-        title  = $issue.title
-        labels = $labels
+        number    = $issue.number
+        title     = $issue.title
+        labels    = $labels
+        delegated = $delegated
     }
 }
 
@@ -72,6 +89,9 @@ if ($Json) {
 }
 else {
     foreach ($e in $eligible) {
-        "#$($e.number)  $($e.title)"
+        # The marker is not decoration: an iteration that takes a delegated ticket owes a
+        # different deliverable, and the reader of this list should be able to see which.
+        $mark = if ($e.delegated) { '  [agent-decides]' } else { '' }
+        "#$($e.number)  $($e.title)$mark"
     }
 }

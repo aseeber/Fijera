@@ -115,11 +115,34 @@ immediately on `COMPLETE`.
 
 A ticket becomes takeable by being open, labelled `ready-for-agent`, unassigned, unblocked, and
 not a HITL type. So the ways to feed the loop are: label new tickets `ready-for-agent`, close
-whatever is blocking the blocked ones, or drive the HITL tickets yourself and let what they
-unblock fall through.
+whatever is blocking the blocked ones, drive the HITL tickets yourself and let what they unblock
+fall through -- or delegate the HITL decision, below.
 
 Size the run to the frontier -- `-Iterations` is a ceiling, not a target, and the loop stops on
 its own when the set empties. Expect roughly an hour an iteration, most of it verification.
+
+### Delegating a decision: `agent-decides`
+
+`wayfinder:grilling` means the ticket resolves by argument with a human, and the frontier
+filters it out. `agent-decides`, on that ticket, is the human saying *rule without me*.
+
+It is a label and not a flag on `ralph.ps1`, which is the only interesting design choice here.
+A flag would delegate every grilling ticket in the run and leave no trace afterwards; a label is
+per ticket, is visible in `gh issue list`, survives the run, and can be taken back one ticket at
+a time. **The delegation is a fact about the ticket, not about the night.**
+
+What the loop owes in exchange is in `PROMPT.md` section 4a: it must rule rather than survey,
+name the strongest alternative it rejected, and state **what would overturn the ruling** and
+where that would be read. The label stays on after the ticket closes, so
+
+    gh issue list --repo aseeber/PyFiji --label agent-decides --state closed
+
+is the review queue for everything decided while nobody was watching. Read it when you are back.
+These are the PRs to look at first, because they are the ones where the merge gate checked that
+the work is *sound* and could not check that the ruling is *right*.
+
+The delegation does not extend to the desktop. A delegated ticket that turns out to need a Fiji
+launch still gets the section 3 refusal, and the hook still enforces it.
 
 ## Maintenance
 
