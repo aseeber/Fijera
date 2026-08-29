@@ -275,7 +275,9 @@ Two citations of ordinal 82 are invisible to `CITATION`, and both are real citat
 
 *(Neither hidden form is spelled out here, and the fourth is written with a placeholder ordinal, for
 §3's reason: a page about a citation form that contains one makes itself a citation. The two sites
-are named instead — go and read them.)*
+are named instead — go and read them. The placeholders stay after
+[#215](https://github.com/aseeber/PyFiji/issues/215), for a weaker reason: the forms are counted
+now, so an example here would cost a printed total rather than a hidden one.)*
 
 Both were re-pointed by hand here; the pattern was **not** widened, because widening moves counts in
 `CITED_GAPS` and `CLAIMS` and that is #215's ticket. The direction this fails in is the bad one: a
@@ -290,6 +292,29 @@ dangling ordinal**, so what a widening moves is `CLAIMS`, not `CITED_GAPS`: ordi
 And the largest form fails for a different reason than #215's does — `CITATION` wants whitespace
 immediately before the word and `**` is not whitespace, so the markers have to be *peeled* rather
 than joined. One character class does not close all three.
+
+### That 25 was stale 83 minutes after it was written, and nothing could have said so
+
+#215 closed all three forms. `caution_numbers._GAP` is the one expression that admits a wrap, a
+join and a peel, and `caution_numbers.gap_form` says which of the four a site used; run against the
+tree at `514d0dc` it returns **8 / 6 / 11** — the split above, site for site. That reproduction is
+the only reason the paragraph above and the census now shipping can be called the same reading, and
+it is worth more than the number: a hand count with no oracle can only be confirmed by re-deriving
+it at the commit it was taken on.
+
+Which is what turned it up. **The paragraph above was already wrong when the session that wrote it
+ended.** `d15a989` — the very next commit, 83 minutes later — italicised an ordinal at the end of a
+line in `CONTEXT.md` and left the word alone at the start of the next, and the population was 26.
+The sentence measuring the hidden citations was invalidated by a commit in its own session, and
+**nothing in the tree could tell**, because the census that would have caught it was the census that
+could not see the form. That is the hundred-and-first's shape at its sharpest: a count in prose is
+unfalsifiable by construction, and a count *of an invisible population* is unfalsifiable twice over.
+
+The live figure is not written here. `python tools/caution_numbers.py` prints the split and lists
+every site, which is what a count is supposed to look like in this repository. And the prediction in
+#215's own body — that widening would move `CLAIMS` — did not hold: all 26 name an ordinal
+`CONTEXT.md` defines exactly once, so `dangling` and `ambiguous` stayed at 0 and only the printed
+totals grew. The pins were never what was at risk; the completeness of the oracle was.
 
 ### The split is 12 / 5 / 3, and no rule produces it
 

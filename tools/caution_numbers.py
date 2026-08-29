@@ -96,12 +96,13 @@ which neither mentions. Both ordinals resolve now, so nothing but reading the se
 separated them, which is the whole argument for reading all 46 rather than substituting by rule.
 
 **And the 18 was the tool's reach rather than the population, which is worth knowing before
-trusting any of these totals.** #184 read 20: `tools/samples_survey.py:281` puts the two words
+trusting any of these totals.** #184 read 20: `tools/samples_survey.py:288` puts the two words
 either side of a `#:` continuation and `tools/write_census.py:410` hyphenates the join, so neither
-is a citation to `CITATION` and both are one to a reader.
-[#215](https://github.com/aseeber/PyFiji/issues/215) owns the widening and the four other sites it
-will move; the two were re-pointed by hand. A census that cannot see a citation form reports it as
-*absent*, which is the direction that does not announce itself.
+was a citation to `CITATION` and both are one to a reader. Both were re-pointed by hand and the
+pattern was left alone, because widening it was
+[#215](https://github.com/aseeber/PyFiji/issues/215)'s ticket; #215 widened it and the next section
+is what that cost. A census that cannot see a citation form reports it as *absent*, which is the
+direction that does not announce itself.
 
 **And all five line numbers the census carried for those targets were wrong, four by drift and one
 because it never pointed at the caution.** Four were four to six lines out, which is what a
@@ -160,6 +161,47 @@ is not where the risk is.
 the forty-first put an ordinal on a number a tag already names, so a citation read off that tag now
 resolves instead of dangling. It buys 37 citations that resolve correctly for one that would resolve
 wrongly if anybody wrote it, which is the right trade and still a trade.
+
+THE GAP HELD THREE MORE FORMS, AND THE HAND COUNT OF THEM WAS STALE IN 83 MINUTES
+================================================================================
+Those four forms are ways of spelling the **ordinal**. `CITATION` also demanded whitespace
+immediately before the word `caution`, and three ways of writing that gap were therefore invisible:
+a line break that a comment or a blockquote continues, an emphasis marker wrapped round the
+ordinal, and a hyphen where the join should be a space. #215's own body names one of the three,
+gives a table of four sites, and says *"the change is one character class"*. It is three forms, and
+one character class closes none of them on its own: a hyphen is a **join**, a wrap has to admit the
+**marker** the next line carries, and the emphasis markers have to be **peeled**. `_GAP` is the one
+expression that does all three and `gap_form` says which each site used; the live split is in the
+report, because it moves whenever somebody writes a sentence and this file may not carry a count
+that does.
+
+**The historical readings, which is what a count in prose may be** — the past cannot drift, so
+these are dated rather than pinned. At `514d0dc` a hand scan in
+`docs/wayfinder/the-numbers-and-their-readers.md` read **25 hidden citations over three forms: 8
+continuation, 6 hyphenated, 11 emphasis**. `gap_form` reproduces that split exactly when the walk
+is run against that tree, which is the only reason the classification here can be called the same
+one. At `d15a989` — **the next commit, 83 minutes later, in the same session** — it was 26: that
+commit wrote an italicised ordinal at the end of a line in `CONTEXT.md` and a lone `caution` at the
+start of the next, adding a site to the very population the sentence beside it had just measured.
+So the hand count was wrong before the session that wrote it ended, and **nothing could tell** —
+which is this file's own subject arriving one level in. The census that would have caught it was
+the census that could not see the form.
+
+**#215's spec was short the same way #159's was, and for the same reason.** It names `#` and `>`.
+The tree also continues a line with `#:`, with `//` — two of the tools that cite `CONTEXT.md` are
+`.js` and the walk has no suffix filter, so it reads them — and with a bullet's `*`. A
+hand-written specification for the thing that replaces a hand count goes stale on the same clock as
+the hand count; the ticket is no more at fault for it than #159 was.
+
+**And the widening is bounded, because the other direction invents citations.** `\\s+` crosses a
+blank line, so an ordinal ending one paragraph and a `caution` opening the next would read as a
+citation. `_WRAP` admits exactly one newline. Nothing in the tree crossed a paragraph that way
+under the old pattern either — measured, 0 sites — so the bound moved no count in the direction
+that matters and closes the one thing a wider gap could have paid for its 26 with.
+
+Nothing in `CLAIMS` moved: all 26 name an ordinal `CONTEXT.md` defines exactly once, so `dangling`
+and `ambiguous` stayed at 0 and only the printed totals grew. That is the outcome the ticket
+predicted in one direction and not the other — it expected the pins to move.
 
 **The plural is why the conjoined form was invisible, and it is invisible in both directions.** A
 pattern that requires a word boundary after `caution` misses every one of them outright — this
@@ -289,10 +331,60 @@ def parse_ordinals(phrase: str) -> list[int]:
 #: vocabulary, which is what keeps ordinary prose out.
 _ANY_WORD = "|".join(sorted(_VOCABULARY, key=len, reverse=True))
 _JOIN = r"[\s\-‑–,]"                        # the separators `parse_ordinal` also splits on
-CITATION = re.compile(rf"\b((?:{_ANY_WORD})(?:{_JOIN}(?:{_ANY_WORD})){{0,7}})\s+cautions?\b", re.I)
 
-#: `CONTEXT.md's 31st caution` — two sites, and both resolve.
-CITATION_DIGITS = re.compile(r"\b(\d{1,3})(?:st|nd|rd|th)\s+cautions?\b", re.I)
+#: Whitespace that is not a line break, so a gap can be bounded to **one** newline.
+_H = r"[^\S\n]"
+
+#: What may sit between the ordinal and the word on the same line: horizontal whitespace, the
+#: emphasis and code-span markers a document wraps an ordinal in, and the hyphen that makes the
+#: two words one token.
+_SEP = rf"(?:{_H}|[*_`\-‑–])"
+
+#: What a continued line carries at its head — a Python comment, this repo's `#:` attribute
+#: comment, a JavaScript comment (two of the tools that cite `CONTEXT.md` are `.js` and the walk
+#: reads them), a blockquote, a bullet. Optional: an ordinary wrapped line carries nothing.
+_MARKER = r"(?:\#:?|//|>|\*)"
+
+#: Exactly one line break and the marker that continues it. One, on purpose: `\s+` crosses a blank
+#: line, and an ordinal at the end of one paragraph followed by `caution` at the start of the next
+#: is two sentences, not a citation. Nothing in the tree crossed a paragraph this way when #215
+#: measured, so bounding it moved no count and closed the direction that would invent citations.
+_WRAP = rf"\n{_H}*{_MARKER}?"
+
+#: The whole gap: same-line separators with at most one wrap inside, and never empty.
+_GAP = rf"(?:{_SEP}+(?:{_WRAP}{_SEP}*)?|{_WRAP}{_SEP}*)"
+
+CITATION = re.compile(
+    rf"\b((?:{_ANY_WORD})(?:{_JOIN}(?:{_ANY_WORD})){{0,7}})(?P<gap>{_GAP})cautions?\b", re.I)
+
+#: `CONTEXT.md's 31st caution` — two sites, and both resolve. Same gap: #215 measured 0 digit
+#: citations in any of the three forms and widened this anyway, because a reader who writes one
+#: tomorrow should not have to discover that the two patterns diverged.
+CITATION_DIGITS = re.compile(rf"\b(\d{{1,3}})(?:st|nd|rd|th)(?P<gap>{_GAP})cautions?\b", re.I)
+
+#: The four forms in the order `gap_form` decides them, and the report prints the split.
+GAP_FORMS = ("plain", "continuation", "emphasis", "hyphenated")
+
+
+def gap_form(gap: str) -> str:
+    """Which of the four ways a citation reached the word `caution`. `"plain"` is whitespace.
+
+    The other three were invisible to this tool until #215, and the order here is the one that
+    reproduces the reading `docs/wayfinder/the-numbers-and-their-readers.md` took by hand at
+    `514d0dc`: a wrap whose next line carries a comment, a blockquote or a bullet is a
+    **continuation** even though the emphasis markers may also be present, and a wrap with no
+    marker after it is the emphasis form finishing a line. The marker has to be **after** the
+    newline for this to be a continuation — `*ordinal*` at the end of a line is emphasis that
+    happens to wrap, and the tree holds two of those.
+    """
+    if re.fullmatch(r"\s+", gap):
+        return "plain"
+    if re.search(rf"\n{_H}*{_MARKER}", gap):
+        return "continuation"
+    if re.search(r"[\-‑–]", gap):
+        return "hyphenated"
+    return "emphasis"
+
 
 #: `caution #88` — the *ticket* that produced a caution, not an ordinal. Counted, named, never
 #: resolved; see the docstring's namespace section.
@@ -417,7 +509,8 @@ class Citation:
     path: str
     line: int
     verbatim: str
-    form: str                                        # "words" or "digits"
+    form: str                                        # "words", "conjoined" or "digits"
+    gap: str = "plain"                               # how it reached the word — see `gap_form`
 
     def where(self) -> str:
         return f"{self.path}:{self.line}"
@@ -458,6 +551,24 @@ class Audit:
     @property
     def next_ordinal(self) -> int:
         return self.span[1] + 1
+
+    @property
+    def by_gap(self) -> dict[str, list[Citation]]:
+        """Citations grouped by how they reach the word `caution`, in `GAP_FORMS` order.
+
+        Three of the four keys were empty by construction until #215 — not because nothing
+        wrote them, but because `CITATION` wanted whitespace immediately before the word and
+        a hyphen, an emphasis marker and a comment marker are not whitespace.
+        """
+        out: dict[str, list[Citation]] = {f: [] for f in GAP_FORMS}
+        for c in self.citations:
+            out.setdefault(c.gap, []).append(c)
+        return out
+
+    @property
+    def once_hidden(self) -> list[Citation]:
+        """Every citation in one of the three forms this census could not see before #215."""
+        return [c for c in self.citations if c.gap != "plain"]
 
     @property
     def unresolvable(self) -> dict[int, list[Citation]]:
@@ -576,10 +687,12 @@ def audit(paths: list[str] | None = None) -> Audit:
             if is_context and line in definition_lines:
                 continue                              # the heading is the definition, not a reader
             form = "words" if len(ordinals) == 1 else "conjoined"
+            gap = gap_form(m.group("gap"))
             for ordinal in ordinals:
-                cites.append(Citation(ordinal, rel, line, m.group(1), form))
+                cites.append(Citation(ordinal, rel, line, m.group(1), form, gap))
         for m in CITATION_DIGITS.finditer(text):
-            cites.append(Citation(int(m.group(1)), rel, line_of(m.start()), m.group(0), "digits"))
+            cites.append(Citation(int(m.group(1)), rel, line_of(m.start()), m.group(0), "digits",
+                                  gap_form(m.group("gap"))))
         for m in CITATION_TICKET.finditer(text):
             ticket_form.append((rel, line_of(m.start()), m.group(0)))
 
@@ -639,6 +752,9 @@ def report(a: Audit) -> str:
         f"{sum(1 for c in a.citations if c.form == 'conjoined')} sharing the word `caution` with "
         f"another ordinal.",
         f"  {len(a.ticket_form)} name a ticket instead (`caution #N`) and are not resolved here.",
+        f"  {len(a.once_hidden)} reach the word across something other than whitespace and were "
+        f"invisible to this census until #215 — "
+        + ", ".join(f"{len(a.by_gap[f])} {f}" for f in GAP_FORMS if f != "plain") + ".",
     ]
     if a.undecodable:
         out.append(f"  {len(a.undecodable)} tracked file(s) would not decode as UTF-8 and were "
@@ -675,6 +791,15 @@ def report(a: Audit) -> str:
                 out.append(f"        {' ':10s}  a ticket tag names {ordinal} at "
                            f"{', '.join(':%d' % w for w in where)}, which is the other identifier "
                            f"space and not this one")
+
+    if a.once_hidden:
+        out.append("")
+        out.append("Citations that do not reach the word `caution` across whitespace. Every one is "
+                   "a reader, and")
+        out.append("none of them was in this census before #215 — a form the walk cannot see is "
+                   "reported as absent:")
+        for c in sorted(a.once_hidden, key=lambda c: (c.gap, c.path, c.line)):
+            out.append(f"  {c.gap:12s}  {c.where()}  ->  the {c.ordinal} caution")
 
     if a.unresolvable:
         out.append("")
