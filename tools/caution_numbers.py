@@ -147,20 +147,60 @@ ordinal in digits — `CONTEXT.md's 31st caution`, in `tools/jdk_decoders.py` an
 writes. And one uses no ordinal at all: `docs/wayfinder/smfret-calls.md:453`'s *"caution #88 raised
 and #90 sharpened"*, which names the **ticket** that produced the caution.
 
-That last one is the file's own early convention read back out: an unnumbered caution carries a
-bare parenthesised ticket number, and `tag_lines` derives the population. **20 numbers carry a
-`(#N)` tag and 14 of the 20 are also a defined ordinal, and in not one of the 14 does the tag mean
-the caution the ordinal means.** So the two identifier spaces are not merely adjacent, they overlap
-on fourteen numbers and disagree on every one — which is why `caution #N` is counted and named and
-never resolved here, and why #183 read by hand the 45 citations carried by the thirteen numbers that
+That last one is the file's own early convention read back out: an unnumbered caution carried a
+bare parenthesised ticket number, and `tag_lines` derives the population. Read at `d15a989`, which
+is the last commit before the convention was retired: **20 numbers carried a tag over 35 sites, and
+14 of the 20 were also a defined ordinal, and in not one of the 14 did the tag mean the caution the
+ordinal means.** So the two identifier spaces were not merely adjacent; they overlapped on fourteen
+numbers and disagreed on every one — which is why `caution #N` is counted and named and never
+resolved here, and why #183 read by hand the 45 citations carried by the thirteen numbers that
 collided *before* it started. Every one meant the numbered caution. `CONTEXT.md`'s
 hundred-and-thirty-sixth: only a hole tells you a reference came out of the wrong space, and a hole
 is not where the risk is.
 
-**The fourteenth collision is #183's own doing, and it is recorded rather than tidied.** Numbering
-the forty-first put an ordinal on a number a tag already names, so a citation read off that tag now
-resolves instead of dangling. It buys 37 citations that resolve correctly for one that would resolve
-wrongly if anybody wrote it, which is the right trade and still a trade.
+**The fourteenth collision was #183's own doing, and it was recorded rather than tidied.**
+Numbering the forty-first put an ordinal on a number a tag already named, so a citation read off
+that tag would have resolved instead of dangling. It bought 37 citations that resolve correctly for
+one that would have resolved wrongly if anybody wrote it, which is the right trade and still a
+trade.
+
+THE HAZARD WAS THE NOTATION AND NOT THE RANGE, SO #218 SPENT THE NOTATION
+========================================================================
+[#218](https://github.com/aseeber/PyFiji/issues/218) converted all 35 tags to the link form the
+rest of the file already used, so `tag_lines` returns nothing and a `BARE TAG` finding holds it
+there. Three readings decided it, and each of them is what makes the argument in the other
+direction — *the population is closed, so leave it and rely on the ruling* — lose.
+
+**The ruling has no measured effect, because the convention stopped before it was written.** The
+last number to gain a tag did so on 2026-08-06 and the hundred-and-thirty-sixth caution was written
+on 2026-08-23, seventeen days later; not one tag was added in between or after. So *"nothing has
+gone wrong since #183"* is not evidence about #183 at all. A ruling credited with a behaviour that
+predates it is the shape a ruling has when nothing is checking it.
+
+**The check option was unbuildable in the tag's notation and is trivial in the link's, and that is
+the whole trade.** A number read out of the wrong space *resolves* — there is no observation to
+gate on, which is why option 2 in the ticket had nothing to offer. A link states the same fact
+twice, as displayed text and as a target, so `LINK DISAGREES` can read one against the other, and
+`LINK OFF TARGET` keeps a link from leaving that reading's reach. The hazard is not removed; it is
+moved into a space that has an oracle. 242 links in `CONTEXT.md` were measured before the
+conversion and every one of them agreed with its own target, so the new clauses start at zero over
+a population 277 wide.
+
+**Sharing the range costs nothing once the notation is unambiguous, and the numbers say so
+loudly.** Of the 147 numbers `CONTEXT.md` linked before the conversion, 87 are also a defined
+ordinal — six times the collision count that made the tag dangerous — and not one of the 87 is a
+hazard, because the notation decides which space a reader is in. The hundred-and-thirty-sixth
+caution says a shared range is only visible where it leaves a hole; the sharper form is that a
+shared *range* is harmless and a shared *shape* is not.
+
+What was spent for it: the 20-and-14 measurement is historical now rather than live, dated above
+and reproducible at `d15a989`; #183's test that asserted the two spaces disagree at all fourteen
+collisions retires with it; and 32 lines of `CONTEXT.md` grew by the length of a URL apiece, one of
+them to 231 characters, because nothing was re-wrapped. Not re-wrapping was the second decision and
+it is the smaller one: a reflow moves every line of twenty paragraphs, which buys a tidier source
+and costs the property that makes this diff reviewable — fold every `[#N](issues/N)` in both texts
+back to its number and they are **byte-identical**, which is a stronger statement than the word
+sequence the ticket asked for.
 
 THE GAP HELD THREE MORE FORMS, AND THE HAND COUNT OF THEM WAS STALE IN 83 MINUTES
 ================================================================================
@@ -405,27 +445,47 @@ CITATION_TICKET = re.compile(r"cautions?\s+#(\d{1,4})\b", re.I)
 #: [#183](https://github.com/aseeber/PyFiji/issues/183) found that three of them — 39, 40, 41 — were
 #: cautions whose author had numbered them in *prose*, in the same commit, and never in the heading,
 #: so they are defined now and gone from this dict. The other two, 26 and 27, were never those
-#: ordinals: the paragraphs their 9 citations meant carry a `(#26)` and a `(#27)` **ticket** tag,
-#: and they are the hundred-and-thirty-fourth and hundred-and-thirty-fifth cautions now. A gap here
-#: is therefore a dead number and stays one, and `tag_lines` derives the tag's position rather than
+#: ordinals: the paragraphs their 9 citations meant carried a **ticket** tag on 26 and on 27, and
+#: they are the hundred-and-thirty-fourth and hundred-and-thirty-fifth cautions now. A gap here
+#: is therefore a dead number and stays one, and `ticket_links` derives the position rather than
 #: this dict recording it — every one of the five line numbers it used to carry had gone stale, four
-#: of them by four to six lines and one by 964.
+#: of them by four to six lines and one by 964. (`tag_lines` derived it until #218 emptied that
+#: population; the report reads the link on the same number now, which is a wider set — 17 is a gap
+#: no tag ever named and there is a link on it.)
 KNOWN_GAPS = {
-    17: "never authored; nothing cites it and no tag names it",
-    18: "never authored; nothing cites it, though `(#18)` tags a caution",
-    23: "never authored; nothing cites it, though `(#23)` tags a caution",
-    24: "never authored; nothing cites it, though `(#24)` tags a caution",
-    25: "never authored; nothing cites it, though `(#25)` tags a caution",
-    26: "never authored; the 7 citations that read its `(#26)` tag as an ordinal name the "
+    17: "never authored; nothing cites it, and it was the one gap no tag named before #218",
+    18: "never authored; nothing cites it, though a tag named ticket 18 here before #218",
+    23: "never authored; nothing cites it, though a tag named ticket 23 here before #218",
+    24: "never authored; nothing cites it, though a tag named ticket 24 here before #218",
+    25: "never authored; nothing cites it, though a tag named ticket 25 here before #218",
+    26: "never authored; the 7 citations that read the ticket tag on 26 as an ordinal name the "
         "hundred-and-thirty-fourth now, which is the caution they meant (#183)",
-    27: "never authored; the 2 citations that read its `(#27)` tag as an ordinal name the "
+    27: "never authored; the 2 citations that read the ticket tag on 27 as an ordinal name the "
         "hundred-and-thirty-fifth now (#183)",
 }
 
-#: A bare `(#N)` in `CONTEXT.md`, which is the file's early convention for **the ticket a caution
+#: A bare `(#N)` in `CONTEXT.md`, which was the file's early convention for **the ticket a caution
 #: came out of** — never the caution's own number. Not a markdown link: `[#26](…)` is a reference
 #: like any other and is not a tag.
+#:
+#: The population is **empty** since [#218](https://github.com/aseeber/PyFiji/issues/218), and the
+#: pattern stays because the emptiness is the ratchet — `BARE TAG` in `findings()`. Same shape as
+#: the two deleted censuses above: what is gone is the *admission*, not the detector.
 TICKET_TAG = re.compile(r"\((#\d+(?:,\s*#\d+)*)\)")
+
+#: The form that replaced it, and the one the rest of the file already used: a markdown link whose
+#: text is the number and whose target is that issue. `[^)]*` crosses a newline on purpose — nine
+#: links in the tree wrap their URL onto the next line, and a walk that cannot see a form reports
+#: it as absent (`docs/agents/measuring.md`).
+TICKET_LINK = re.compile(r"\[#(\d+)\]\((?P<target>[^)]*)\)")
+
+#: What a ticket link is allowed to point at, matched **whole**. Measured over `CONTEXT.md`'s 242
+#: links before #218 converted the tags: every one is exactly this, and none disagreed with its own
+#: text. So the clause that reads `[#N]` against its target has a floor under it — a link that
+#: pointed somewhere else would otherwise be a link the disagreement check silently skips. Whole
+#: rather than anywhere-inside, because `…/issues/41/comments` and another repository's issue 41
+#: both contain this and are both a decision somebody has to make rather than a match.
+ISSUE_URL = re.compile(r"https://github\.com/aseeber/PyFiji/issues/(\d+)")
 
 #: Every live population figure this file's docstring states, pinned to an expression over the
 #: audit. `class_census.CLAIMS`' shape, and it is here because of the caution this tool serves:
@@ -479,16 +539,13 @@ CLAIMS: dict[str, dict] = {
     "ambiguous": {"value": 0, "of": lambda a: sum(len(cs) for cs in a.ambiguous.values()),
                   "in_prose": "**0 citations resolve to two different cautions each**",
                    "says": "citations of an ordinal defined twice"},
-    "tag_numbers": {"value": 20, "of": lambda a: len(tag_lines()),
-                    "in_prose": "20 numbers carry a `(#N)` tag",
-                   "says": "numbers named by a bare ticket tag in CONTEXT.md, the other "
-                           "identifier space over the same range"},
-    "tag_collisions": {"value": 14,
-                       "of": lambda a: len(set(tag_lines()) & set(a.by_ordinal)),
-                       "in_prose": "14 of the 20 are also a defined ordinal",
-                   "says": "tagged numbers that are also a defined ordinal, where a citation read "
-                           "off the tag resolves to the wrong caution in silence"},
 }
+# There is no `tag_numbers` or `tag_collisions` here, and their absence is two ratchets rather
+# than a gap. #218 emptied the population both pinned — 20 numbers over 35 sites, 14 of them a
+# defined ordinal — so a pin on either would be a pin on a constant zero, which is what a
+# `findings()` clause is for. `BARE TAG` and `LINK DISAGREES` carry it now, and the reading the
+# two pins held is historical: dated in the docstring, never re-derived. See the docstring's
+# namespace section, and `test_the_tag_namespace_is_gone_and_the_link_form_is_checked`.
 
 
 @dataclasses.dataclass(frozen=True)
@@ -516,6 +573,26 @@ class Citation:
         return f"{self.path}:{self.line}"
 
 
+@dataclasses.dataclass(frozen=True)
+class Link:
+    """One `[#N](…)` in `CONTEXT.md`: the number it displays and what it actually points at."""
+    named: int                                       # the number between the brackets
+    target: str                                      # the URL, with any wrap folded out
+    line: int
+
+    @property
+    def points_at(self) -> int | None:
+        """The issue the target names, or `None` when the target is not one of this repo's."""
+        m = ISSUE_URL.fullmatch(self.target)
+        return int(m.group(1)) if m else None
+
+    def agrees(self) -> bool:
+        return self.points_at == self.named
+
+    def where(self) -> str:
+        return f"CONTEXT.md:{self.line}"
+
+
 @dataclasses.dataclass
 class Audit:
     definitions: list[Definition]
@@ -525,6 +602,8 @@ class Audit:
     unparsed: collections.Counter                    # `<words> caution` that is not an ordinal
     files_read: int
     undecodable: list[str]
+    tags: dict[int, list[int]] = dataclasses.field(default_factory=dict)
+    links: list[Link] = dataclasses.field(default_factory=list)
 
     @property
     def by_ordinal(self) -> dict[int, list[Definition]]:
@@ -581,6 +660,24 @@ class Audit:
         return dict(sorted(out.items()))
 
     @property
+    def linked(self) -> dict[int, list[Link]]:
+        """Ticket links by the number they display, so the gap block can point at one."""
+        out: dict[int, list[Link]] = collections.defaultdict(list)
+        for link in self.links:
+            out[link.named].append(link)
+        return dict(sorted(out.items()))
+
+    @property
+    def disagreeing(self) -> list[Link]:
+        """Links whose text and target name different issues — the hazard #218 traded up to."""
+        return [link for link in self.links if link.points_at is not None and not link.agrees()]
+
+    @property
+    def off_target(self) -> list[Link]:
+        """Links pointing somewhere other than this repo's issues, which `disagreeing` cannot read."""
+        return [link for link in self.links if link.points_at is None]
+
+    @property
     def ambiguous(self) -> dict[int, list[Citation]]:
         """Citations whose ordinal this file defines more than once."""
         dupes = set(self.duplicates)
@@ -615,19 +712,23 @@ def definitions(text: str | None = None) -> tuple[list[Definition], list[tuple[i
 
 
 def tag_lines(text: str | None = None) -> dict[int, list[int]]:
-    """Every bare `(#N)` tag in `CONTEXT.md`, by the number it names.
+    """Every bare `(#N)` tag in `CONTEXT.md`, by the number it names. **Empty since #218.**
 
-    **Two identifier spaces share this file's numbers, and this is the other one.** Seventeen
-    numbers are tagged here; **eleven of them are also a defined ordinal, and in not one of the
-    eleven do the tag and the ordinal mean the same caution** — `(#88)` sits on *the precision
-    regime can change between two lines of one loop body* while the eighty-eighth caution is about
-    an error budget being per sample. So a tag is a ticket, measured over eleven counterexamples
-    rather than asserted; and the thirteen ordinals that collide with a tag carry 45 citations,
-    every one of which #183 read and every one of which means the numbered caution.
+    Two identifier spaces shared this file's numbers and this was the other one: a bare
+    parenthesised hash naming the **ticket** a caution came out of. The reading, taken at
+    `d15a989` and never re-derived because the past does not move: 20 numbers over 35 sites, and
+    14 of the 20 were also a defined ordinal — `(#88)` sat on *the precision regime can change
+    between two lines of one loop body* while the eighty-eighth caution is about an error budget
+    being per sample, and the two spaces named a different caution at every number where they met.
+    [#218](https://github.com/aseeber/PyFiji/issues/218) converted all 35 to the link form, so this
+    returns nothing and `findings()` fails if it ever does not.
 
-    That is the shape of the hazard the hundred-and-thirty-sixth caution states: nine citations
-    read a tag as an ordinal, and the only reason anybody found out is that those five numbers
-    happened to be **undefined**. Had they collided, the wrong reference would have resolved.
+    **This docstring is why the emptiness had to be a clause rather than a pin.** It said
+    *seventeen* and *eleven* from the commit that wrote it — `d15a989`, the same commit that wrote
+    the hundred-and-thirty-sixth caution — while the file held 20 and 14, and nothing could see it:
+    `CLAIMS` is asserted against the **module** docstring, so a figure in a function's docstring in
+    the same file sits outside every reader the tool has. A pinning rule that names one docstring
+    is a rule with a blind spot the size of the rest of the file.
     """
     if text is None:
         text = CONTEXT.read_text(encoding="utf-8")
@@ -637,6 +738,39 @@ def tag_lines(text: str | None = None) -> dict[int, list[int]]:
             for named in re.findall(r"#(\d+)", m.group(1)):
                 out[int(named)].append(number)
     return dict(sorted(out.items()))
+
+
+def _fold_wrap(raw: str) -> str:
+    """A link target with a wrap folded out: the whitespace, and the marker a continued line carries.
+
+    Nine links in this tree break the URL across a line, and three of the nine put a comment marker
+    at the head of the continuation. Folding is what lets `ISSUE_URL` be matched **whole**: without
+    it the anchor would have to be loosened instead, and a loosened anchor accepts the two targets
+    that are supposed to be a decision. `_MARKER` is shared with the citation reader so the two
+    cannot drift on what continues a line.
+    """
+    return re.sub(rf"\s+(?:{_MARKER}\s*)?", "", raw)
+
+
+def ticket_links(text: str | None = None) -> list[Link]:
+    """Every `[#N](…)` in `CONTEXT.md`, with what it points at, in document order.
+
+    The form that replaced the tag, and the one the file already used 242 times before #218 added
+    35 more. It carries its own oracle where the tag carried none: the number a reader sees and the
+    issue the link opens are two statements of one fact, so they can disagree, so a check can say
+    when they do. That is the whole trade #218 made — the hazard is not removed, it is moved into a
+    space that has an oracle.
+    """
+    if text is None:
+        text = CONTEXT.read_text(encoding="utf-8")
+    out: list[Link] = []
+    starts = [0]
+    for line in text.splitlines(keepends=True):
+        starts.append(starts[-1] + len(line))
+    for m in TICKET_LINK.finditer(text):
+        line = sum(1 for s in starts if s <= m.start())
+        out.append(Link(int(m.group(1)), _fold_wrap(m.group("target")), line))
+    return out
 
 
 def _tracked() -> list[str]:
@@ -696,7 +830,8 @@ def audit(paths: list[str] | None = None) -> Audit:
         for m in CITATION_TICKET.finditer(text):
             ticket_form.append((rel, line_of(m.start()), m.group(0)))
 
-    return Audit(defs, rejected, cites, ticket_form, unparsed, read, undecodable)
+    return Audit(defs, rejected, cites, ticket_form, unparsed, read, undecodable,
+                 tag_lines(), ticket_links())
 
 
 def findings(a: Audit) -> list[str]:
@@ -723,6 +858,22 @@ def findings(a: Audit) -> list[str]:
                    f"{' ...' if len(cs) > 4 else ''}. There is no census to admit it into — #183 "
                    f"paid off the last 46, and nine of them meant a caution the ordinal never "
                    f"named. Read the sentence, not the number.")
+    for ordinal, lines in sorted(a.tags.items()):
+        out.append(f"BARE TAG: `CONTEXT.md` names ticket {ordinal} as a bare parenthesised number "
+                   f"at {', '.join(':%d' % line for line in lines)}, which is the notation the "
+                   f"caution numbering uses. #218 converted the last 35 of these to the link form "
+                   f"precisely so a reader could not take one for an ordinal; write "
+                   f"[#{ordinal}](https://github.com/aseeber/PyFiji/issues/{ordinal}) instead.")
+    for link in a.disagreeing:
+        out.append(f"LINK DISAGREES: {link.where()} shows #{link.named} and opens issue "
+                   f"{link.points_at}. One of the two is a typo and the rendered page shows the "
+                   f"one that is not checked anywhere else.")
+    for link in a.off_target:
+        out.append(f"LINK OFF TARGET: {link.where()} shows #{link.named} and points at "
+                   f"`{link.target}`, which is not one of this repo's issues — so the "
+                   f"text-against-target reading cannot be taken for it. Every one of the 242 "
+                   f"links here before #218 was an issue URL; widen this deliberately or fix the "
+                   f"link.")
     forward = [c for c in a.citations if c.ordinal > a.span[1]]
     if forward:
         out.append(f"FORWARD CITATION: {len(forward)} site(s) cite an ordinal above the highest "
@@ -752,6 +903,11 @@ def report(a: Audit) -> str:
         f"{sum(1 for c in a.citations if c.form == 'conjoined')} sharing the word `caution` with "
         f"another ordinal.",
         f"  {len(a.ticket_form)} name a ticket instead (`caution #N`) and are not resolved here.",
+        f"  The other identifier space over the same range: {len(a.links)} ticket link(s) in "
+        f"CONTEXT.md on {len(a.linked)} number(s), {len(set(a.linked) & set(a.by_ordinal))} of "
+        f"which are also a defined ordinal — and none of that is a hazard, because the notation "
+        f"says which space. {sum(len(v) for v in a.tags.values())} bare tag(s) remain, which is "
+        f"the count #218 emptied and the count `findings()` holds at zero.",
         f"  {len(a.once_hidden)} reach the word across something other than whitespace and were "
         f"invisible to this census until #215 — "
         + ", ".join(f"{len(a.by_gap[f])} {f}" for f in GAP_FORMS if f != "plain") + ".",
@@ -777,20 +933,20 @@ def report(a: Audit) -> str:
                        f"{ordinal} before moving either, because each one meant one of the two")
 
     if a.gaps:
-        tags = tag_lines()
+        linked = a.linked
         out.append("")
-        out.append("Ordinals in the span that nothing defines — dead numbers, and the tag beside "
-                   "one is a ticket:")
+        out.append("Ordinals in the span that nothing defines — dead numbers, and a link on the "
+                   "same number is a ticket:")
         for ordinal in a.gaps:
             cited = len(a.unresolvable.get(ordinal, []))
             mark = f"cited {cited}x" if cited else "uncited"
             why = KNOWN_GAPS.get(ordinal, "NOT IN THE CENSUS")
             out.append(f"  {ordinal:4d}  {mark:10s}  {why}")
-            where = tags.get(ordinal)
+            where = linked.get(ordinal)
             if where:
-                out.append(f"        {' ':10s}  a ticket tag names {ordinal} at "
-                           f"{', '.join(':%d' % w for w in where)}, which is the other identifier "
-                           f"space and not this one")
+                out.append(f"        {' ':10s}  a ticket link names {ordinal} at "
+                           f"{', '.join(':%d' % link.line for link in where)}, which is the other "
+                           f"identifier space and says so in its own notation")
 
     if a.once_hidden:
         out.append("")

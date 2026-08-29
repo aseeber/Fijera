@@ -487,3 +487,124 @@ tag used to dangle and be caught; it now resolves, to the folder scan's order ra
 mutation harness the tagged paragraph is about. It buys 37 citations that resolve correctly against
 one that would resolve wrongly if anybody ever wrote it — the right trade, and a trade. Recorded in
 the caution and in `tag_lines`' own docstring rather than tidied away.
+
+## 12. The tag namespace (#218): the notation was the defect, and the ruling had never been tested
+
+[#218](https://github.com/aseeber/PyFiji/issues/218) was left by #183 as a decision rather than a
+task: 20 numbers carried a bare parenthesised ticket tag, 14 of them were also a defined caution
+ordinal, and a citation written off one of those 14 **resolves** — to the wrong caution, with
+nothing able to say so. The nine #183 repaired were caught only because their five numbers happened
+to be undefined. Three ways were on the table: convert the tags to links, keep them and add a
+check, or keep them and rely on the ruling in the hundred-and-thirty-sixth caution.
+
+**The answer is convert, and it is not the obvious argument that decides it.** The obvious one —
+*option 1 removes a defect class rather than documenting it* — is true and weak, because the class
+had stopped producing instances. What decides it is that conversion **exchanges an uncheckable
+hazard for a checkable one**. Option 2 had nothing to offer in the tag's notation: a number read
+out of the wrong space produces a reference that resolves, so there is no observation to gate on.
+In the link's notation the same fact is stated twice — as the text a reader sees and as the issue
+the URL opens — so a check reads one against the other. That is what a repair looks like when the
+defect is a *shape*: you do not add a rule, you make the two shapes differ and then check the
+difference.
+
+### The three readings, and the one that surprised
+
+| reading | value | how |
+| --- | --- | --- |
+| tags in `CONTEXT.md` | 20 numbers over 35 sites, on 32 lines | `caution_numbers.tag_lines()` at `4c23e33` |
+| of those, also a defined ordinal | 14 | the same, against `by_ordinal` |
+| last number to gain a tag | **2026-08-06** | first commit whose `CONTEXT.md` holds it, over all 165 |
+| the ruling that governs them written | 2026-08-23 | `git log -S` on the caution's heading |
+| links already in `CONTEXT.md` | 242, on 147 numbers | `caution_numbers.ticket_links()` |
+| of those numbers, also a defined ordinal | 87 | six times the collision count, and harmless |
+| links whose text and target disagree | **0** of 242 | the clause starts green over 277 after the conversion |
+
+**The surprise is the third row.** The convention did not stop because #183 ruled on it — it
+stopped seventeen days *before* #183 ruled on it, and not one tag has been written since. So the
+strongest-sounding argument for leaving things alone, *nothing has gone wrong since the ruling*,
+turns out to be a statement about a habit that ended on its own, credited to a sentence that was
+written afterwards. Generalise it: **before crediting a ruling with an absence, date the absence.**
+A ruling nothing checks and nothing has tested is indistinguishable from a ruling that does not
+work, and the way to tell them apart is a timestamp rather than an argument.
+
+The seventh row is the reason the trade is not merely a swap. It also says the collisions were
+never the danger: 87 numbers are simultaneously a link in this file and a caution ordinal, six
+times the fourteen that made the tag dangerous, and not one of the 87 is a hazard.
+
+### What the conversion actually did, and the property that made the diff reviewable
+
+The substitution replaces the **number inside a tag** with a link to its issue, and nothing else —
+not the parentheses, not the separators, not a line break. Nothing was re-wrapped, so no line in
+`CONTEXT.md` moves and no derived position in the census changes. That buys a check stronger than
+the word-sequence comparison the ticket asked for: fold every `[#N](issues/N)` in both texts back
+to its bare number and the two files are **byte-identical**. `build/convert218.py` asserts exactly
+that before it writes, and the reading is reproducible against the commit pair by re-running the
+same fold.
+
+The cost is 32 long lines, one of them 231 characters against the file's previous maximum of 155.
+That is the second decision and it went the other way from the ticket's expectation, which
+anticipated about twenty paragraphs re-wrapped. Re-wrapping is worth having and it is worth having
+in **its own commit**: a diff that both re-flows twenty paragraphs and rewrites a notation cannot
+be reviewed for either.
+
+### What retired, and why retiring beats emptying
+
+`tag_numbers` and `tag_collisions` — the two `CLAIMS` pins — and
+`test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with`, whose own failure message
+had specified this exact ending: *"if that was deliberate the hazard is gone and this test should
+go with it… do not just delete the assertion."* Same rule as `KNOWN_DUPLICATES` and `CITED_GAPS`
+two sections up, one level out: a pin on a population that no longer exists is a pin at a constant
+zero, which is what a `findings()` clause is for. `findings()` is **6 clauses to 9, all 9 firing**,
+`check_clauses`' debt for this tool still 0.
+
+And the `BARE TAG` clause went out through the population it was built for: run against the tree
+before the substitution it reported all 20 numbers by name, which is the same going-out witness
+`CITED_GAPS`' dead-entry clause gave when it fired five times as the re-pointing landed.
+
+### Found while retiring them: a stale figure no pin could reach
+
+`tag_lines`' own docstring said **seventeen** numbers tagged and **eleven** collisions. Measured at
+`d15a989`, the commit that wrote that sentence, the file held **20 and 14** — so it was wrong on
+arrival, and it stayed wrong for six days without anything noticing. The two `CLAIMS` pins covering
+the same two figures were correct in the same commit.
+
+The reason is worth carrying to every `CLAIMS`-style table in this repo:
+`test_every_figure_this_tool_writes_down_is_its_own_output` asserts each pin's phrase against
+`module.__doc__`, and a **function's** docstring in the same file is not in that string. §7's rule
+— *the pin is the phrase, not the number* — has a companion: **the pin is the phrase in the
+docstring the test actually reads**, and every other docstring in the file is unpinned prose that
+looks exactly as authoritative.
+
+### The mutation pass, and the two survivors that were both wiring rather than logic
+
+19 hand-authored mutants over the link reader and the three new clauses (`build/mutate218.py`,
+takes indices, has `--verify`), scored against `tests/test_caution_numbers.py` alone at ~15 s a
+run. First pass **17 killed, 2 survived**, and neither survivor was in a clause:
+
+* **`[#N]` losing its `#`.** `[41](…)` would then be read as a ticket link. Nothing in the corpus
+  is a bracketed bare number, so the narrowing was individually deletable with the module green —
+  #219's shape exactly, and the fix is one planted near miss.
+* **`audit()` passing `{}` instead of the tag reading.** The population is empty either way, so
+  nothing observed it: the *wiring* between the derivation and the clause was untested, which an
+  empty-by-design population makes invisible in a way an empty clause does not. The fix plants a
+  fake reader and asserts the audit carries what it said. Worth generalising — **when you empty a
+  population on purpose, the call that fetches it becomes untestable at the same moment the clause
+  that reads it becomes untestable, and only the clause is obvious.**
+
+Second pass is 19 of 19.
+
+### Residue, measured and not fixed
+
+`ticket_links` reads one file. Tree-wide there are **1954** `[#N](…)` links over 304 files, and
+they are in the same state `CONTEXT.md`'s were: **0** text-against-target disagreements. Nine of
+them wrap the URL onto the next line behind a comment marker or an indent, which is the form a
+narrower pattern would silently miss — the reader here already admits it, and
+`test_the_link_reader_sees_a_url_that_wrapped_onto_the_next_line` plants one, because none of the
+nine is in this tool's corpus. Widening the clause to the tree is a separate ticket: the check is
+the same three lines, and the argument that has to be made first is whether a `[#N]` outside
+`CONTEXT.md` is always this repo's issue.
+
+The eight `caution #N` sites are untouched and are still counted and never resolved, which is what
+#183 ruled and what the *not in scope* section of #218 asked for. They are the only bare-number
+form left in the tree that names a ticket, and they carry their own tell: the number comes **after**
+the word, where every citation of an ordinal puts it before.
