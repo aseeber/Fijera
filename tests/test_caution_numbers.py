@@ -51,6 +51,33 @@ import caution_numbers as cnum                                    # noqa: E402
 REPO = pathlib.Path(__file__).resolve().parent.parent
 
 
+def spelled(text: str) -> str:
+    """The word `caution`, written `~aution` in this file's source — so a fixture is not a citation.
+
+    `caution_numbers` reads every **tracked** file, and this file is tracked, so a fixture that
+    spells a citation the way a document spells it *is* one as far as the walk is concerned.
+    That is priced rather than forbidden here, and the price is in `CLAIMS`' own comment: the
+    citation totals are deliberately not pinned, because a tool, its test and its findings doc all
+    quote the forms as examples and the walk cannot tell a sentence about the notation from a
+    sentence using it. So a fixture citing a **defined** ordinal costs nothing.
+
+    [#215](https://github.com/aseeber/PyFiji/issues/215) is the ticket where that stops being true.
+    Its whole subject is *how many* citations reach the word across something other than whitespace,
+    and a fixture below spelling one of those three forms would be counted in the answer — the file
+    would be evidence for its own measurement. `tests/test_prose_pins.py` has `tick()`,
+    `tests/test_range_citations.py` and `tests/test_line_citations.py` have `spelled()`, and
+    `tools/redaction_sweep.py` spells its search terms in halves *"so this file is not its own first
+    hit"*. Excluding this path from `_tracked()` is the fix all of them refuse: exempting the sweep
+    from the sweep hides a defect in the file nobody else checks.
+
+    Only the `c` moves, and only at run time: every fixture keeps its shape and every assertion is
+    unchanged, because what the reader is handed is identical either way. **Docstrings here keep
+    their real spelling on purpose** — the ones that cite are citations, the tool is supposed to
+    read them and pass, and silencing them would be testing the sweep by removing its input.
+    """
+    return text.replace("~aution", "caution")
+
+
 @pytest.fixture(scope="module")
 def audit() -> cnum.Audit:
     return cnum.audit()
@@ -216,6 +243,171 @@ def test_the_conjoined_citation_yields_two_ordinals_and_the_plural_is_why_it_hid
     assert sorted(c.ordinal for c in conjoined) == [12, 42]
 
 
+#: One fixture per way of reaching the word, with the `c` deferred by `spelled`. Every marker the
+#: tree actually uses is here — a bare `#`, this repo's `#:`, a JavaScript `//` (two of the tools
+#: that cite `CONTEXT.md` are `.js`), a blockquote's `>` and a bullet's `*` — because #215's body
+#: names two of the five and the other three are what made its table of four a table of eight.
+GAP_FIXTURES = [
+    ("plain",        "the twelfth ~aution says so", 12),
+    ("plain",        "the twelfth\n~aution says so", 12),        # a wrap with nothing continuing it
+    ("continuation", "    # the twelfth\n    # ~aution says so", 12),
+    ("continuation", "#: the twelfth\n#: ~aution says so", 12),
+    ("continuation", "// the twelfth\n// ~aution says so", 12),
+    ("continuation", "> the twelfth\n> ~aution says so", 12),
+    ("continuation", "* the twelfth\n* ~aution says so", 12),
+    ("continuation", "    # the twelfth**\n    # ~aution says so", 12),   # both, and the wrap wins
+    ("emphasis",     "the **twelfth** ~aution says so", 12),
+    ("emphasis",     "the *twelfth*\n~aution says so", 12),      # emphasis finishing a line
+    ("emphasis",     "the `twelfth` ~aution says so", 12),
+    ("hyphenated",   "the twelfth-~aution shape", 12),
+    ("hyphenated",   "the hundred-and-thirty-second-~aution shape", 132),
+]
+
+
+@pytest.mark.parametrize("form,fixture,ordinal", GAP_FIXTURES,
+                         ids=[f"{f}-{i}" for i, (f, _t, _o) in enumerate(GAP_FIXTURES)])
+def test_the_gap_reads_every_form_the_census_could_not_see(form: str, fixture: str, ordinal: int):
+    """Three of these four forms were absent from the census until #215, and none was rare.
+
+    The failure direction is the quiet one. A citation the pattern cannot match is not reported as
+    unreadable, it is reported as *not there* — so the renumber oracle reads complete while it is
+    short, and the count in a findings doc that says how short goes stale with nothing to catch it.
+    """
+    m = cnum.CITATION.search(spelled(fixture))
+    assert m, f"the {form} form is invisible again"
+    assert cnum.parse_ordinals(m.group(1)) == [ordinal]
+    assert cnum.gap_form(m.group("gap")) == form
+
+
+@pytest.mark.parametrize("form,fixture", [
+    ("plain", "CONTEXT.md's 31st ~aution"),
+    ("continuation", "    # CONTEXT.md's 31st\n    # ~aution"),
+    ("emphasis", "CONTEXT.md's **31st** ~aution"),
+    ("hyphenated", "CONTEXT.md's 31st-~aution shape"),
+])
+def test_the_digit_form_has_the_same_gap_as_the_word_form(form: str, fixture: str):
+    """`CITATION_DIGITS` had the identical hole and **0 sites in it**, so this is the forward half.
+
+    #215 measured no digit citation in any of the three forms and widened the pattern anyway. The
+    reason is that the two patterns diverging is a defect nobody would find: the next person to
+    hyphenate a digit citation would not get a finding, they would get a silence, and the census
+    would be short by one with a green check beside it.
+    """
+    m = cnum.CITATION_DIGITS.search(spelled(fixture))
+    assert m and m.group(1) == "31"
+    assert cnum.gap_form(m.group("gap")) == form
+
+
+@pytest.mark.parametrize("fixture", [
+    "the twelfth\n\n~aution is a different paragraph",
+    "    # the twelfth\n    #\n    # ~aution is a different paragraph",
+    "the twelfth.\n~aution: a new sentence that opens with the word",
+    "the twelfth\ndoes something here, so\n~aution is two lines away",
+])
+def test_a_paragraph_boundary_is_not_a_gap(fixture: str):
+    """The direction a widening pays for its findings with: inventing citations.
+
+    `\\s+` crosses a blank line, so the first fixture matched **before** #215 as well — nothing in
+    the tree was written that way, which is why nobody knew. `_WRAP` admits exactly one newline, so
+    an ordinal ending one paragraph and a `~aution` opening the next is two sentences again. The
+    third fixture is the one a reader would write, and the full stop is what separates it; the
+    fourth is the same boundary without any punctuation at all.
+    """
+    assert not cnum.CITATION.search(spelled(fixture)), (
+        "a gap that swallows a paragraph turns two sentences into a citation, and a wrong pointer "
+        "is quieter than a missing one")
+
+
+def test_the_gap_may_not_be_empty():
+    """The mutation pass's one survivor, and the tree could never have been its witness.
+
+    Relaxing `_SEP+` to `_SEP*` lets the gap match nothing at all, so an ordinal typed hard up
+    against the word resolves — ordinal 1 from `one`, ordinal 12 from `twelfth`. Measured over
+    `git ls-files`, that mutant gains **0 matches** — nobody has written the typo — which is
+    exactly why the suite stayed green with it live and why the fixture has to make the claim
+    the tree cannot. #159's own note has the other half of this: a surviving mutant can mean the
+    line does nothing *or* that nothing checks it, and only reading it tells you which.
+
+    **This docstring's first draft spelled the example out and the ratchet caught it**, which is
+    the sharpest case of the hazard `spelled()` exists for: the example was a citation of an
+    ordinal `CONTEXT.md` does not define, so a paragraph about an invisible citation form landed
+    a *dangling* one. Ordinals are named in digits above for that reason.
+    """
+    assert not cnum.CITATION.search(spelled("one~aution")), "an empty gap is not a citation"
+    assert not cnum.CITATION.search(spelled("the twelfth~aution"))
+    assert not cnum.CITATION_DIGITS.search(spelled("CONTEXT.md's 31st~aution"))
+    assert cnum.CITATION.search(spelled("the twelfth ~aution")), "and the control still matches"
+
+
+def test_the_widening_lost_nothing_the_old_pattern_could_see(audit: cnum.Audit):
+    """The bound on `_WRAP` narrows as well as widens, so the narrowing is measured over the tree.
+
+    #215's whole argument is that an unseen citation reads as absent. A widening that quietly drops
+    one while gaining twenty-six would be the same defect wearing the ticket's own clothes, so the
+    pre-#215 pattern is rebuilt here **from the module's own vocabulary** — it cannot drift from
+    `CITATION` — and every match it finds has to still be found at the same offset.
+    """
+    before = re.compile(
+        rf"\b((?:{cnum._ANY_WORD})(?:{cnum._JOIN}(?:{cnum._ANY_WORD})){{0,7}})\s+cautions?\b",
+        re.I)
+    before_digits = re.compile(r"\b(\d{1,3})(?:st|nd|rd|th)\s+cautions?\b", re.I)
+    checked = 0
+    for rel in cnum._tracked():
+        try:
+            text = (REPO / rel).read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        checked += 1
+        for old, new in ((before, cnum.CITATION), (before_digits, cnum.CITATION_DIGITS)):
+            now = {m.start() for m in new.finditer(text)}
+            for m in old.finditer(text):
+                assert m.start() in now, (
+                    f"{rel}:{text[:m.start()].count(chr(10)) + 1} was a citation before #215 and "
+                    f"is not one now: {m.group(0)!r}")
+    assert checked == audit.files_read
+
+
+def test_every_citation_the_census_could_not_see_is_a_live_reader(audit: cnum.Audit):
+    """26 arrived at once and **none of them moved a pin**, which is not what the ticket expected.
+
+    #215 predicted that widening would move `CLAIMS` and named `dangling` — a form the census
+    cannot see could perfectly well be citing a dead ordinal, and that is the shape of the nine
+    citations #183 paid off. Measured, every one of them names an ordinal `CONTEXT.md` defines
+    exactly once, so the pins held and only the printed totals grew. Asserted here rather than
+    stated, because *it happened to be true this time* is worth nothing next time.
+    """
+    hidden = audit.once_hidden
+    assert hidden, "no citation reaches the word across anything but whitespace — has `_GAP` gone?"
+    assert sum(len(cs) for cs in audit.by_gap.values()) == len(audit.citations)
+    dead = [c.where() for c in hidden if c.ordinal in audit.unresolvable]
+    twice = [c.where() for c in hidden if c.ordinal in audit.ambiguous]
+    assert not dead and not twice, (
+        f"a citation this census could not see before #215 does not resolve: {dead + twice}. It "
+        f"was a defect for as long as the form was invisible and nobody could have known")
+
+
+def test_the_report_names_every_site_the_hand_reads_had_to_find(audit: cnum.Audit):
+    """The six sites two tickets found by tripping over them, now derived instead.
+
+    Four are #215's own table and two are the pair
+    [#184](https://github.com/aseeber/PyFiji/issues/184) re-pointed by hand while leaving the
+    pattern alone. Every one of them had to be discovered by a
+    human noticing a sentence; the assertion is that the report now contains them without anybody
+    reading a file, which is the difference between a census and a recollection.
+    """
+    text = cnum.report(audit)
+    for c in audit.once_hidden:
+        assert c.where() in text, f"{c.where()} is in the census and not in the report"
+    found = {c.path for c in audit.once_hidden}
+    for named in ("docs/wayfinder/slice-readers.md", "src/pyfiji/ij1/image_plus.py",
+                  "tools/new_image_survey.py", "tools/run_order_tiers.py",
+                  "tools/samples_survey.py", "tools/write_census.py"):
+        assert named in found, (
+            f"{named} carried a citation #215 or #184 found by hand and the census no longer sees "
+            f"it. If the sentence was rewritten, say so here; if the pattern narrowed, that is the "
+            f"defect #215 exists to stop")
+
+
 def test_the_definition_reader_is_line_anchored_and_reads_a_blockquote():
     """The numbering note's own corrections are quoted, and a correction can define a caution.
 
@@ -223,11 +415,12 @@ def test_the_definition_reader_is_line_anchored_and_reads_a_blockquote():
     every reference in this file's prose — *"the sixteenth caution says"* — would otherwise be read
     as a definition.
     """
-    text = ("**Ninth: a definition.**\n"
-            "> **The tenth caution: quoted, and still a definition.**\n"
-            "The eleventh caution says something, which is a reference and not a heading.\n"
-            "**One hundred and twelfth: the spaced frame.**\n"
-            "**So the habit is: not an ordinal at all.**\n")
+    text = spelled(
+        "**Ninth: a definition.**\n"
+        "> **The tenth ~aution: quoted, and still a definition.**\n"
+        "The eleventh ~aution says something, which is a reference and not a heading.\n"
+        "**One hundred and twelfth: the spaced frame.**\n"
+        "**So the habit is: not an ordinal at all.**\n")
     defs, rejected = cnum.definitions(text)
     assert [d.ordinal for d in defs] == [9, 10, 112]
     assert [phrase for _line, phrase in rejected] == ["So the habit is"]
@@ -354,9 +547,17 @@ def test_every_heading_the_tool_declines_is_counted_and_none_of_them_is_an_ordin
 
 def test_every_phrase_the_citation_reader_declines_is_counted_and_is_not_a_citation(
         audit: cnum.Audit):
+    """`and` joined the set in [#215](https://github.com/aseeber/PyFiji/issues/215), and was read.
+
+    Widening the gap lets an article or a joiner reach the word across an emphasis marker, so
+    `docs/wayfinder/the-numbers-and-their-readers.md`'s own sentence about the hidden forms —
+    which names the word in italics — now matches the shape and parses to nothing. It is the same
+    class as the `the` and the `one` already here: a bare vocabulary word standing next to the
+    word, counted as noise rather than dropped.
+    """
     for phrase in audit.unparsed:
         assert cnum.parse_ordinals(phrase) == [], f"`{phrase}` resolves and was counted as noise"
-    assert set(audit.unparsed) <= {"the", "one", "and the"}, (
+    assert set(audit.unparsed) <= {"the", "one", "and", "and the"}, (
         f"a new shape of unresolvable phrase: {sorted(set(audit.unparsed))} — read it before "
         f"widening this set, because a phrase counted as noise is a reader nobody sees")
 
