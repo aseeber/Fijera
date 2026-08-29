@@ -37,6 +37,20 @@ Plus the two per-row attributes a comparison of paths cannot see — the acceler
 checkbox state — and `PARTITION`, which is ADR 0018 §5's *"every leaf is built, refuses by
 name, or is silent"* over the whole tree rather than over one submenu.
 
+**AND ONE OF THOSE TWO WAS VACUOUS FOR 106 OF THE 1077 LEAVES**
+([#237](https://github.com/aseeber/PyFiji/issues/237)). The rows `pyfiji.fiji_bridge`
+installs reach PyFiji's bar out of `src/pyfiji/fiji_bridge_rows.tsv`, which
+`tools/bridge_rows.py` generates **wholly** from the same `command-inventory.tsv` that
+`reference_leaves` reads — so for those rows *"every label PyFiji shows exists in Fiji's menu
+bar"* was the reference agreeing with itself, and the same chain closed the registry
+assertion over the same 106 labels. Relabelling one bridge row in the inventory and
+regenerating the way the repo mandates left this pane green, at exit 0, with PyFiji's bar
+drawing and `Executer` registering a label no Fiji menu anywhere has. `install_bridge_paths`
+is the second opinion — the install's own annotation index and script tree, neither of which
+any edit to a committed file can move — and like the ratchet above it needs `--ijpath` and
+says so out loud when it has not got one. `CONTEXT.md`'s hundred-and-fourteenth caution, in a
+live gate rather than in a test.
+
 The `tier` pane adds a third kind of assertion, and it is aimed at the *reference*
 rather than at PyFiji: an effect reference that gets the split wrong is worse than no
 reference, because every command ticket's scope is a query against it. So the pane
@@ -192,15 +206,25 @@ GATED_WITHOUT_AN_INSTALL = (
 )
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
-#: decline, as `<tag>: <what is not compared, and what would restore it>`. Two, because they
-#: are two comparisons and not one omission: a **shut gate** softens the per-row assertion for
-#: the rows above, and the install's whole contribution is not ratcheted at all. The comment
+#: decline, as `<tag>: <what is not compared, and what would restore it>`. Three, because they
+#: are three comparisons and not one omission: a **shut gate** softens the per-row assertion for
+#: the rows above, the install's whole contribution is not ratcheted at all, and the bridge's own
+#: rows have no second opinion. The comment
 #: below the second one had already written #228's argument -- *a check that silently softened
 #: when the flag was absent would be soft on every CI run* -- and answered it the way #228
 #: settled: say so out loud rather than fail. All this adds is a shape a sweep can read.
+#:
+#: **The third arrived as a false green rather than as an omission** ([#237](https://github.com/aseeber/PyFiji/issues/237)),
+#: which is why it is worth saying that a decline and a hole are the same line here for
+#: different reasons. `bridge:` was not a comparison somebody declined to make; it was one this
+#: pane believed it was making, over 106 rows, against a reference generated from the file those
+#: rows come out of. Bare, there is no second opinion to be had and the honest report is a
+#: decline. With `--ijpath` there is, and it is asserted.
 DECLINES = (
     "gated: the accelerator of every row a Fiji-side mechanism EDITS -- pass --ijpath",
     "missing: the ratchet over the rows an install contributes -- pass --ijpath",
+    "bridge: the rows fiji_bridge installs, against the install's own scripts and index"
+    " -- pass --ijpath",
 )
 
 #: The classes in `ij1/executer.py` that answer a click by **refusing**, named here
@@ -1129,6 +1153,93 @@ def newer_than_the_measurement():
     return _DRIFT
 
 
+def bridge_leaf_paths():
+    """Every menu path `pyfiji.fiji_bridge.install` puts a row at, from the table it installs.
+
+    The **subject** of the comparison below, not its reference — this says which of PyFiji's
+    rows are the bridge's, and nothing about whether they are right. Reading it out of the
+    same table the bridge installs from is what makes that safe: a row the table gained is a
+    row this set gains, so it enters the comparison rather than escaping it. The direction
+    that could escape is a row the table *lost*, which PyFiji then does not draw either and
+    which `report_converse`'s ratchet is over.
+
+    Separators and submenu titles are dropped: `install` adds those through `add_separator`
+    and `Menu`, and neither is a leaf on either side.
+    """
+    on_path()
+    from pyfiji import fiji_bridge
+    return {r["parent"] + " > " + r["label"] for r in fiji_bridge.rows()
+            if r["kind"] == "item"}
+
+
+def install_bridge_paths(ijpath):
+    """Every menu path the **install itself** declares for a row of the bridge's two kinds.
+
+    [#237](https://github.com/aseeber/PyFiji/issues/237)'s finding is that this pane's two
+    sharpest assertions were vacuous for these rows, and the mechanism is a chain rather than
+    a mistake: `reference_leaves()` reads `command-inventory.tsv`, and PyFiji's side reaches
+    the same bytes — `MainWindow` → `fiji_bridge.install` →
+    `src/pyfiji/fiji_bridge_rows.tsv`, which `tools/bridge_rows.py` generates **wholly** from
+    that inventory and holds byte-identical to it under its own `--check`. So *"every label
+    PyFiji shows exists in Fiji's menu bar"* was, for these rows, the inventory agreeing with
+    itself. Relabelling one bridge row in the inventory and regenerating the way the repo
+    mandates left PyFiji's bar drawing a label no Fiji menu anywhere has, with this pane
+    green and exit 0.
+
+    The second opinion is the install, and it was already built and already written down —
+    which is the part worth noticing, because the hole was not that the oracle was missing:
+
+      the 52 `command:` rows   `scijava_index.menu_paths` reads
+                               `META-INF/json/org.scijava.plugin.Plugin` out of the class-path
+                               jars ([#199](https://github.com/aseeber/PyFiji/issues/199))
+      the 54 `script:` rows    `bridge_rows.derive` walks `plugins/Scripts`, `plugins/<Dir>`
+                               and `{jars,plugins}/*.jar!/scripts/`
+                               ([#238](https://github.com/aseeber/PyFiji/issues/238))
+
+    Neither reads a committed file, so neither can be moved by an edit to one, which is the
+    whole property. Both were already ratcheted by `tools/bridge_rows.py --check --ijpath`
+    against the *table*; nothing had ever asked them about the rows PyFiji **draws**, and
+    those are two different subjects for exactly the reason `install` skips a row whose
+    parent submenu this install has not got.
+
+    The returned paths are in the inventory's spelling: `scijava_index.DISAMBIGUATED` is the
+    three rows where ij1's measured label carries a trailing space the annotation cannot,
+    because `Menus.getCommands()` is one `Hashtable` keyed by exact menu text. That table is
+    measured and pinned there rather than re-derived here — a general `rstrip` would accept
+    a trailing space anywhere, which is the looseness those three rows exist to refuse.
+    """
+    sys.path.insert(0, str(ROOT / "tools"))
+    import bridge_rows
+    import scijava_index
+    declared = set(bridge_rows.derive(ijpath))
+    declared |= set(scijava_index.menu_paths(ijpath).values())
+    return {scijava_index.DISAMBIGUATED.get(p, p) for p in declared}
+
+
+def bridge_closure(ours, commands, bridge, declared):
+    """`(rows, labels)` — the bridge rows PyFiji draws or registers that `declared` has not.
+
+    A free function with both references passed in, rather than four lines inside the pane,
+    because the defect this closes is *the comparison, not the value*: a planted `declared`
+    is how a test says **which** perturbation the pane can now see, and a fault only this
+    clause catches is what `docs/agents/testing-instruments.md` asks of a new clause. The
+    pane supplies `install_bridge_paths(_IJPATH)`; `tests/test_menus.py` supplies a set with
+    one path taken out of it.
+
+    Two halves, because the pane makes two assertions over these rows and the bridge feeds
+    both from one table line: `install` adds the `MenuItem` **and** writes
+    `menus.get_commands()[label]`, so 106 of the 1077 leaves and the same 106 of the 917
+    registrations were closed by the one chain. A path answers *where*, a label answers
+    *what the registry will run* — and a bridge row that registered without drawing is
+    invisible to the first and not to the second.
+    """
+    rows = [r for r in ours if r["path"] in bridge and r["path"] not in declared]
+    heard = {p.rsplit(" > ", 1)[-1] for p in declared}
+    ours_labels = {p.rsplit(" > ", 1)[-1] for p in bridge}
+    labels = sorted(l for l in commands if l in ours_labels and l not in heard)
+    return rows, labels
+
+
 def pyfiji_rows():
     """`(leaves, commands)` — the rows every pane but the converse one is over.
 
@@ -1969,6 +2080,37 @@ def pane_pyfiji(report):
     else:
         report.ok("every row PyFiji shows sits where Fiji shows it")
 
+    # **Both assertions above are vacuous for the bridge's rows, and were for eleven
+    # tickets** ([#237](https://github.com/aseeber/PyFiji/issues/237)). `ref_paths` and
+    # `ref_labels` come from `command-inventory.tsv`; those rows reach PyFiji's bar out of
+    # `fiji_bridge_rows.tsv`, which is generated from that same inventory. Two sides, one
+    # file — `CONTEXT.md`'s hundred-and-fourteenth caution, in a live ratchet rather than in
+    # a test. `install_bridge_paths` is the second opinion and it needs the install; without
+    # one there is none to be had, and the shape #228 settled for that is a decline and not
+    # a soft pass.
+    bridge = bridge_leaf_paths()
+    drawn = [r for r in ours if r["path"] in bridge]
+    if not _IJPATH:
+        report.note()
+        report.note(f"DECLINED bridge: the {len(bridge)} rows `fiji_bridge_rows.tsv` "
+                    f"installs ({len(drawn)} of them on this bar) reach it from a table "
+                    f"generated out of the reference they were just compared against; "
+                    f"NOT asserted without --ijpath")
+    else:
+        declared = install_bridge_paths(_IJPATH)
+        closed_rows, closed_labels = bridge_closure(ours, commands, bridge, declared)
+        if closed_rows or closed_labels:
+            report.fail(f"{len(closed_rows)} bridge row(s) and {len(closed_labels)} bridge "
+                        f"registration(s) the install itself does not declare")
+            table([(r["path"], "drawn, and no script or index entry names it")
+                   for r in closed_rows], [60, 46])
+            table([(l, "registered, and no script or index entry names it")
+                   for l in closed_labels], [60, 46])
+        else:
+            report.ok(f"every one of the {len(drawn)} rows the bridge installs is at a path "
+                      f"the install's own scripts or annotation index declares, and so is "
+                      f"every label it registers")
+
     # **Fiji's own command table holds two labels its menu does not**, and PyFiji
     # transcribes both since #68: `Menus.java:275-277` puts `Lena (68K)` and
     # `Bridge (174K)` in `pluginsTable` with no row — sample images ij1 removed from the
@@ -2115,6 +2257,20 @@ NOT_MEASURED = "(not measured)"
 #: sizes the queue rather than raising.
 SPECIMEN_DEPENDENT = "specimen-dependent"
 
+#: Every value the `tier` half of a backlog group key may hold: ADR 0014's two measured tiers
+#: and the two absences above. The *closed* half of the key — the submenu half is whatever
+#: PyFiji's tree spells, which is what the pane above grades, and there is no vocabulary to
+#: hold it to.
+#:
+#: **Named by [#237](https://github.com/aseeber/PyFiji/issues/237), to replace an assertion
+#: that could not fail.** `report_backlog` used to assert that the groups partition the
+#: backlog, which is an identity of `backlog_groups`' loop and not a reading of anything:
+#: rewriting every `tier` in `command-effects.tsv` to a value this tool has never seen leaves
+#: the partition bit-for-bit the same size. This is what that perturbation moves — the group
+#: keys stop being spellable — so it is the claim the old one only looked like.
+#: `TIER_SHORT` is checked against it rather than repeating it.
+TIERS = ("invariant", SPECIMEN_DEPENDENT, NOT_MEASURED, NO_REFERENCE_ROW)
+
 #: The inventory column values a backlog row falls back to when `command-inventory.tsv` has no
 #: leaf at the row's path. **Nothing on this tree reaches it**, and that is the state
 #: [#165](https://github.com/aseeber/PyFiji/issues/165) left it in: the eight `<roipopup>` rows
@@ -2257,20 +2413,36 @@ def report_backlog(report, ours, commands):
     print(f"  {len(rows)} rows in {len(groups)} groups, one submenu at one measured tier")
     table([(counted.get(b, 0), b) for b in BACKLOG], [6, 24])
 
-    # **The assertion, and it is the same shape as `report_partition`'s** (`:1288`): the groups
-    # must partition the backlog exactly. Not a tautology, because the two sides are built by
-    # different walks — the rows come from `classify_row` over PyFiji's tree and the keys from
-    # the reference's `tier` column — so a label the reference spells differently would drop a
-    # row from every group while leaving it in the backlog.
-    grouped = sum(len(g["rows"]) for g in groups.values())
-    keyed = {r["path"] for r in rows}
-    from_groups = {r["path"] for g in groups.values() for r in g["rows"]}
-    if grouped == len(rows) and keyed == from_groups:
-        report.ok(f"the {len(groups)} groups partition all {len(rows)} backlog rows: every one "
-                  f"has exactly one submenu and one measured tier")
+    # **What stood here was an identity of `backlog_groups`' loop, and the comment above it
+    # denied that in as many words** ([#237](https://github.com/aseeber/PyFiji/issues/237)).
+    # It asserted `sum(len(g["rows"])) == len(rows)` and that the two path sets agree, over a
+    # `groups` built from the very `rows` list on the line above: that function appends every
+    # member to exactly one bucket and drops none, so both are properties of its shape and
+    # neither is a reading of any file. Proved rather than argued — rewriting every `tier` in
+    # `command-effects.tsv` to a value this tool has never seen left the partition
+    # bit-for-bit the same size, deleting every data row of that file left it green, and 2000
+    # randomised row lists produced red=0. Its `FAIL` branch was unreachable.
+    #
+    # The comment claimed the two sides *"are built by different walks"*. They are not: by the
+    # time `backlog_groups` runs, `tier` is a plain field `backlog_rows` set. **A comment that
+    # explicitly denies a tautology is what keeps it alive through review** — the same thing
+    # [#197](https://github.com/aseeber/PyFiji/issues/197) found in `test_zproject.py`'s
+    # docstring, and `CONTEXT.md`'s hundred-and-fourteenth caution one level out.
+    #
+    # What a group key *can* be wrong about is its vocabulary, and that is a claim about the
+    # reference rather than about this loop: `tier` is `command-effects.tsv`'s own column
+    # wherever the join lands, so a value outside `TIERS` is a reference this tool cannot read
+    # and a blank submenu is a path with no parent. Both go red under the drift perturbation
+    # the identity above could not see.
+    keyed = sorted({tier for _submenu, tier in groups})
+    unknown = [k for k in groups if k[1] not in TIERS or not k[0]]
+    if unknown:
+        report.fail(f"{len(unknown)} group key(s) this tool cannot spell: a tier outside "
+                    f"ADR 0014's {len(TIERS)} or a submenu with no name")
+        table([(group_key(k), "tiers: " + ", ".join(TIERS)) for k in unknown], [46, 60])
     else:
-        report.fail(f"{grouped} rows across the groups for a backlog of {len(rows)}",
-                    f"{len(keyed ^ from_groups)} row(s) in one and not the other")
+        report.ok(f"every one of the {len(groups)} group keys is a named submenu at one of "
+                  f"ADR 0014's {len(TIERS)} tier values, and {len(keyed)} of them occur")
 
     # **The join onto the third surface is total, asserted rather than left to fall back**
     # ([#165](https://github.com/aseeber/PyFiji/issues/165)). `popup_at_path()` is keyed on
@@ -2370,6 +2542,11 @@ TICKET_SUBMENU = "submenu"
 #: three of at once (`ij.plugin.Commands` does). Spelled out they overflow any sane column
 #: width and a truncated `(not meas+invariant+specimen-` hides the third one entirely — which
 #: is the same failure mode as a capped list reading like a complete one.
+#:
+#: Keyed on `TIERS`' members and asserted to cover them
+#: ([#237](https://github.com/aseeber/PyFiji/issues/237)), because two spellings of one
+#: vocabulary is the drift `ticket_name` would take as a `KeyError` and `report_backlog`
+#: would not take at all.
 TIER_SHORT = {"invariant": "inv", SPECIMEN_DEPENDENT: "spec",
               NOT_MEASURED: "unmeasured", NO_REFERENCE_ROW: "no-ref"}
 

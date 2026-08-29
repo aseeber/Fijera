@@ -4139,6 +4139,26 @@ Four things generalise.
   vendored `IJ_Props.txt` through `addSubMenu`'s own loop — ever compared PyFiji to Fiji.
   Losing 41 vacuous comparisons and keeping 12 real ones reads as a regression in every
   count anybody would print.
+  **CENSUSED BY [#237](https://github.com/aseeber/PyFiji/issues/237), and the worst instance
+  was not a test but a live ratchet.** Four modalities over the whole tree raised 9
+  candidates and perturbation confirmed 3. `command_survey.py --pane pyfiji --check --ijpath`
+  had been green over **106 of its 1077 leaves** and the same 106 of its 917 registrations,
+  because the subject reaches the reference's own bytes through a generator:
+  `command-inventory.tsv` → `bridge_rows.py` → `fiji_bridge_rows.tsv` → `fiji_bridge.install`
+  → `MainWindow`. Relabelling one bridge row in the inventory and regenerating the way the
+  repo mandates left the pane at **exit 0** with PyFiji's bar drawing and `Executer`
+  registering a label no Fiji menu anywhere has. Three things it settles.
+  **(a) The general form is a decline that never declared itself** — a `DECLINED` line says
+  *this run could have compared and did not*, and a closed comparison says nothing because it
+  believes it did; the fix is the `DECLINES` entry plus the real comparison, not a new kind of
+  check. **(b) Generating an asset from a reference is what makes the generator trustworthy
+  and what closes the loop, and those are one fact** — ask it of a generator before adding a
+  check that reads its output. **(c) The second opinion was already built and pointed one
+  subject over**: `scijava_index.menu_paths` and `bridge_rows.derive` were ratcheted against
+  the *table* and had never been asked about the rows PyFiji **draws**, which differ because
+  `install` skips a row whose parent submenu is absent. And the standing form of the census is
+  a **positive control**, not a declaration ratchet — `docs/agents/testing-instruments.md`
+  has the decidability argument and `docs/wayfinder/tree-closed.md` the whole account.
 * **The class is not the predicate, and one predicate has one home.** `command_survey.is_built`
   asks the class and *then* the module's `BUILT_LABELS`, which is #141's finding; the second
   rung is the one that answers for one of these twelve — `URL...`, because `url_opener`

@@ -251,3 +251,127 @@ which this document repeated the account of the five `jars/` rows. It called the
 `addExtraPlugins`"*, which is not how. The number that disproved it — `Menus.jarFiles size` =
 100 — was in `command-inventory-env.tsv` while this was being written. `CONTEXT.md`'s
 forty-ninth caution.
+
+## Correction from #237: §1's three assertions ran one way, and for 106 rows they ran no way
+
+[#237](https://github.com/aseeber/PyFiji/issues/237) is the census
+[#197](https://github.com/aseeber/PyFiji/issues/197) asked for — *are the 62 it fixed the only
+ones?* — over the whole tree, by four modalities: by fixture, by artifact, by assertion text, by
+instrument. **9 candidates, 3 confirmed, 6 refuted**, and every one of the nine was settled by
+perturbing one side and watching the assertion rather than by reading the code.
+
+The one that matters is not a test. It is §1's own three assertions, the ones this document opens
+by calling *"the asymmetry that was chosen and is right"*.
+
+### The chain, and why nothing could see it
+
+`reference_leaves()` reads `command-inventory.tsv`. PyFiji's side reaches the same bytes:
+
+    MainWindow → fiji_bridge.install → src/pyfiji/fiji_bridge_rows.tsv
+                                     ← tools/bridge_rows.py, wholly from command-inventory.tsv
+
+`bridge_rows.py --check` holds that table byte-identical to what the inventory implies, which is
+what makes the generator trustworthy and is also exactly what closes the loop. So for the **106
+leaves** the bridge installs, *"every label PyFiji shows exists in Fiji's menu bar"* was the
+inventory agreeing with itself, and the registry assertion over the same 106 labels was closed by
+the same chain — one table line writes both the `MenuItem` and the `menus.get_commands()` entry.
+
+**Proved, twice, with the disk actually edited and restored.** Relabel
+`Edit ▸ Options ▸ Task Monitor Bar...` to `...BarZZ...` in the inventory, regenerate the way the
+repo mandates, run `--pane pyfiji --check --ijpath`: **exit 0**, twelve green assertions, PyFiji's
+bar drawing and `Executer` registering a label no Fiji menu anywhere has. Move the same row into
+`Plugins ▸ Utilities` — where the bridge already has a contiguous block, so no parent and no
+separator moves and the generator's own count ratchet has nothing to refuse — and it is **exit 0**
+again with *"ok every row PyFiji shows sits where Fiji shows it"*. The control locates the seam:
+the same perturbation on a transcribed row (`Process ▸ Sharpen`) goes red.
+
+A first attempt at the move perturbation is worth recording, because it does **not** reproduce and
+the reason is a real guard. Moving the row to `Help ▸` empties its block, `bridge_rows`' count
+ratchet refuses to regenerate (*"rows: 142 against 143, separators: 23 against 24"*), the stale
+table keeps drawing the row where it was, and `misplaced` fires. **A closed comparison can be
+masked by a neighbouring ratchet that refuses the edit**, so a perturbation that comes back red is
+not yet evidence the comparison is open — check which assertion went red and why.
+
+### The second opinion existed, was written down, and nothing had asked it
+
+This is the part worth carrying. The hole was not a missing oracle:
+
+| the bridge's | oracle | ticket |
+| --- | --- | --- |
+| 52 `command:` rows | `scijava_index.menu_paths` — `META-INF/json/org.scijava.plugin.Plugin` in the class-path jars | [#199](https://github.com/aseeber/PyFiji/issues/199) |
+| 54 `script:` rows | `bridge_rows.derive` — `plugins/Scripts`, `plugins/<Dir>`, `{jars,plugins}/*.jar!/scripts/` | [#238](https://github.com/aseeber/PyFiji/issues/238) |
+
+Both were already ratcheted by `bridge_rows --check --ijpath` against the **table**. Nobody had
+asked them about the rows PyFiji **draws**, and those are two different subjects for a reason
+`install` states in its own body: a row whose parent submenu this install has not got is skipped.
+`command_survey.install_bridge_paths` joins the two readers, maps the three
+`scijava_index.DISAMBIGUATED` rows into the inventory's spelling, and the pane asserts
+`bridge_closure` over them. On the team's install: **106 of 106**, at exit 0, and the relabel
+perturbation is now the only red assertion in the run.
+
+Without `--ijpath` there is no second opinion to be had, so it declines rather than softening —
+`DECLINED bridge:`, the shape [#228](https://github.com/aseeber/PyFiji/issues/228) settled, joined
+by `check_sweep`'s `undeclined:`/`unprintable:` pair. **Which is the general form of this whole
+finding: a comparison closed over its own derivation is a decline that never declared itself.**
+
+### The second and third, and the one that is somebody else's
+
+**`tests/test_cache_samples.py:141` — 6 of 36.** The autouse `_fiji_rows` fixture writes
+`open-samples-menu.tsv`'s own `entry` cell into `menus.get_commands()` and the expected side
+re-reads the same column. Exhaustive per-row mutation: 36 runs, 30 fail, **6 pass**, and the six
+are the install-supplied rows. [#236](https://github.com/aseeber/PyFiji/issues/236) repairs it at
+the layer #197 found — `MainWindow` already builds all 62 — and #237 does not touch it.
+
+**`command_survey.report_backlog`'s partition identity, and a comment that denied it.**
+`sum(len(g["rows"])) == len(rows)` over a `groups` built from that same `rows` list one line
+above: `backlog_groups` appends every member to exactly one bucket and drops none, so both halves
+are properties of the loop. Its `FAIL` branch was unreachable — rewriting every `tier` in
+`command-effects.tsv` to a value the tool has never seen leaves the partition bit-for-bit the same
+size, deleting every data row of that file leaves it green, and 2000 randomised row lists produce
+red=0. The comment above it said the two sides *"are built by different walks"*; by the time
+`backlog_groups` runs, `tier` is a plain field `backlog_rows` set. **A comment that explicitly
+denies a tautology is what keeps it alive through review** — the same thing #197 found in
+`test_zproject.py`'s docstring, and it was mirrored verbatim in `tests/test_menus.py`.
+
+What replaces it is the claim the identity only looked like: `command_survey.TIERS` is ADR 0014's
+tier vocabulary named once, and a group key must be a named submenu at one of its four values.
+Under the drift perturbation the retired identity is green and **41 of the 71 keys** are named as
+unspellable. Under the *emptied* reference both are green — and that one is caught four ways in
+`pane_tier`, one pane up, which is where it always was. So the identity was never what protected
+anything.
+
+### The six refuted, so nobody re-raises them
+
+`test_bridge_rows.py:330-349` and `:353-394` — the committed table is a materialised seam and a
+hand-edit **is** caught. `test_qt_origins.py:122` — 0 of 609, the rule is re-derived from each
+row's recorded inputs and never from `rule_x`/`rule_y`. `test_menu_geometry.py:3221` — 0 of 24,
+and the latent hole is closed four lines below at `:3225`. `samples_survey.py` and
+`url_open_survey.py`'s digest panes — all 37 individually falsifiable by perturbation.
+
+### The open question: this stays a census, and what goes standing is the control
+
+#237 asked whether a standing check is possible. **It is not, in the shape proposed, and the
+reason is a property of the predicate rather than of the effort.**
+[#192](https://github.com/aseeber/PyFiji/issues/192)'s `tools/join_keys.py` was the model — walk
+the AST, find every assertion, refuse to pass until somebody declares what each side's ultimate
+source is. `join_keys` works because *"is this column a key in that table under this row filter"*
+is **decidable from the table**: a wrong declaration goes red. *"What is this side's ultimate
+source"* is a whole-program provenance question across a generator, a committed file and a GUI
+boot, and nothing can check the declaration. A ratchet of 77 unverifiable rulings is green the
+moment the 77 exist — [#212](https://github.com/aseeber/PyFiji/issues/212)'s residue with only one
+of its two directions, and #214's *a count is honest only where every member of it is owed the
+same thing* has nothing to say about a list where no member is owed anything checkable.
+
+The census's own arithmetic is the argument against reading, too. The mechanical pass raised **77
+hits needing hand reading**; the hand reading raised **9 candidates**; perturbation confirmed
+**3**. Three of the six refuted looked stronger than the three that survived, and #197's method
+note says the same thing one ticket earlier: seven claims to independent refuters, **six came
+back refuted**, and *"what settled each was a perturbation, not a re-read"*. A declaration ratchet
+asks 77 sites for exactly the reading that was wrong two times in three.
+
+**What goes standing instead is the positive control on the comparison you already care about**,
+and it is decidable, cheap, and already this repo's idiom in three places before this ticket:
+`test_bridge_rows.py`'s two hand-edit cases, and
+`test_the_comparison_fails_on_a_dropped_row_an_invented_one_and_a_swap` — *"the check that the
+check fires"*. #237 adds three more. The oracle is the exit code of the perturbed run, which is
+the one thing in this whole area that cannot be argued with.
