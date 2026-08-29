@@ -140,7 +140,44 @@ WHAT THIS SCAN CANNOT SEE, NAMED RATHER THAN LEFT TO BE DISCOVERED
   reader meets it here rather than believing the census is the whole of the write side.
 * **Which arg reaches the write, where the dispatch is not a chain.** A class whose `run(String
   arg)` tests `arg.equals("x")` and calls a method gives the write a label; otherwise every label
-  of the class carries it, which over-counts the exposure and never under-counts it.
+  of the class carries it, which over-counts the exposure and never under-counts it — **and that
+  second half is now a property rather than a coincidence, which is what #233 changed.** It is
+  true when a *wrong* attribution can only be the empty one, and it was not: an attribution comes
+  from looking the enclosing method's name up in the dispatch map, and both readings of that
+  sentence used to answer with things that are not method names at all. See below.
+
+THE SAFE DIRECTION WAS A COINCIDENCE, AND IT HAD THREE CHANNELS RATHER THAN ONE
+--------------------------------------------------------------------------------
+[#233](https://github.com/aseeber/PyFiji/issues/233) asked whether `_METHOD` matching `if (` and
+`for (` lines as methods costs anything, given that all eleven writes it mis-reads come out with
+`arg=''` and fall back to *every label of the class carries this write*. The answer is that the
+direction is what mattered and the direction was not guaranteed. An attribution is
+`dispatch[_enclosing(...)]`, so a *wrong* name that happens to be a key attributes the write to
+one label and drops the rest — which under-counts, in the one direction the bullet above says
+this scan never fails in. Three channels, all three now closed, and **not one committed cell,
+column or verdict moved**: the census is row-for-row what it was, and `PINS` did not move.
+
+1. **The enclosing method.** `_METHOD` reads 2779 matches over the reference's classes, 793 of
+   them with a name of two characters or fewer, and **938 that are not a method opening at all**.
+   The reason a keyword blacklist cannot fix it is the shape rather than the list: its leading
+   `(?:public|…|\\w)` eats the keyword's first character, so `if (` arrives as the name `f`,
+   `switch (` as `witch` and `while (` as `hile`, and **927 of the 938 would survive
+   `macro_fork._NOT_A_METHOD` as written**. `_enclosing` walks braces instead. `regex_reading()`.
+2. **The collision, and the tree holds one.** `NewPlugin.java:71` is `else if (…) {`, from which
+   `_METHOD` reads the name `if` — and `NewPlugin`'s dispatch map held exactly one key, also `if`,
+   because `_DISPATCH` crossed a line to find an identifier and a `(`. Nothing was mis-attributed
+   only because no write sits in that branch. 150 of the raw map's 192 entries over these classes
+   name no method the class declares; `dispatch_map` drops them, so the collision can no longer be
+   formed rather than merely not being formed today. `dispatch_split()`.
+3. **One method, two args.** `{method: arg}` let the last `arg.equals` win, so a method reached
+   from two labels kept one of them. `ij.plugin.Binary`'s `doIterations` (`open`, `close`) and
+   `ij.plugin.Zoom`'s `waitUntilActivated` are the two sites; neither class holds a write, so this
+   too was inert. The map carries a set now, and `DISPATCH_KEYS` pins the two.
+
+**And `_method_start` walks raw braces**, counting the ones inside comments and string literals
+too. 15 of the reference's 154 classes have such a brace and **none of them moves a write site's
+window**, so #223's shadow reading is unaffected — `raw_brace_sites()` is that zero, asserted, so
+a `SHADOWED` pin that moved because a comment gained a brace could not read as a source change.
 
 WHAT THE REFERENCE SHOULD DO, AND IT IS NOT A COLUMN
 -----------------------------------------------------
@@ -334,7 +371,43 @@ SPEC_B = {"w": 96, "h": 64, "n": 16, "dmin": 60000, "dmax": 65535}
 #: same name (`_LOCAL`, `SHADOWED`). Both were among the eleven this census called `unmeasured`,
 #: so a sixth of that population was an artefact of the scan rather than a gap in the evidence.
 #: The pins move DOWN here, which is the direction a census is least likely to notice.
-PINS = {"changing": 26, "outliving": 11, "covered": 2, "residue": 1, "identity": 85}
+#:
+#: **`writes` joined them in [#233](https://github.com/aseeber/PyFiji/issues/233), and it joined
+#: them because it was the one figure with no oracle.** #223 moved `changing` and `outliving`
+#: down by two and corrected both in ADR 0014's table in the same commit -- and left the row
+#: *above* them, `checkbox writes to a static boolean`, reading 113 when the scan derives 111.
+#: The two shadowed sites came out of that total as well. Nothing could see it: the total was
+#: printed by `report()` and pinned nowhere, so the ADR was the only place it was written down
+#: and the ADR is prose. See `adr_figures`.
+PINS = {"writes": 111, "changing": 26, "outliving": 11, "covered": 2, "residue": 1,
+        "identity": 85}
+
+#: **What `_METHOD` read, pinned so the reading it replaced stays refutable** (#233). Every value
+#: is `regex_reading()`'s; the two the ticket measured are `matches` and `short`, and the two that
+#: decided the fix are `unfiltered` -- a keyword list cannot catch a fragment of a keyword -- and
+#: `collisions`, the single site in the reference's classes where a bogus name is also a dispatch
+#: key. That site is `NewPlugin.java:71`, and it carries no write, so the module's
+#: *never-under-counts* claim was true by coincidence for as long as it stood.
+REGEX_READING = {"matches": 2779, "short": 793, "bogus": 938, "nested": 69, "unfiltered": 927,
+                 "moved": 29, "collisions": 1}
+
+#: What `dispatch_map`'s two narrowings cost, and both are zero against the committed census.
+#: `ghost` is 150 of 192 raw entries: nearly four fifths of what `_DISPATCH` reads over these
+#: classes names no method they declare. `collapsed` is the other channel -- one method reached
+#: from two args -- and it is pinned rather than only fixed, because a third entry appearing in a
+#: class that *does* hold a write would be a live under-count.
+DISPATCH_KEYS = {"declared": 42, "ghost": 150,
+                 "collapsed": ("Binary.doIterations", "Zoom.waitUntilActivated")}
+
+#: ADR 0014's figures table, by the phrase each row opens with. The ADR is where these five
+#: numbers are quoted for a reader who never runs the tool, which is what made #223's stale 113
+#: invisible -- so the table is read back and compared rather than maintained by hand.
+ADR = ROOT / "docs" / "adr" / "0014-evidence-tiers.md"
+ADR_FIGURES = (("checkbox writes to a", "writes"),
+               ("of those, the **identity**", "identity"),
+               ("writes that change something", "changing"),
+               ("writes that outlive the row that made them", "outliving"),
+               ("covered by the natural experiment", "covered"))
 
 _FIELD = re.compile(
     r"^[ \t]*(?:public|protected|private)?[ \t]*static[ \t]+(?:final[ \t]+)?"
@@ -342,10 +415,46 @@ _FIELD = re.compile(
 _BOOL = re.compile(r"(\w+(?:\.\w+)?)\s*=\s*gd\.getNextBoolean\(\)")
 _SETCALL = re.compile(r"(\w+)\.(set[A-Z]\w*)\s*\(\s*gd\.getNextBoolean\(\)\s*\)")
 _SETTER = re.compile(r"static\s+\w+\s+(set[A-Z]\w*)\s*\([^)]*\)\s*\{([^}]*)\}")
+
+#: **The superseded reading of *which method is this line in*, kept because its refutation is a
+#: measurement** ([#233](https://github.com/aseeber/PyFiji/issues/233)). `_enclosing` used to
+#: return the last match of this before the write; it now walks braces, and this pattern is here
+#: only so `regex_reading()` can re-derive what that cost. Do not point anything at it again --
+#: `REGEX_READING` says why in six numbers, and the sharp one is `unfiltered`.
 _METHOD = re.compile(r"^[ \t]{1,2}(?:public|protected|private|void|static|\w)[\w \t<>\[\],$]*?"
                      r"([A-Za-z_$]\w*)[ \t]*\([^;{)]*\)[ \t]*\{", re.M)
+
+#: `arg.equals("x")` and the name of what the arm calls. **The captured name is now required to be
+#: a method the class declares** (#233): 150 of this pattern's 192 entries over the reference's
+#: classes name neither a declared method nor anything else -- `Animator`'s `e <- 'next'`,
+#: `Clipboard`'s `y <- 'copy'` -- because `[^;{]*` will cross most of a line to reach an
+#: identifier and a `(`. They were inert only because no `_enclosing` answer could equal them,
+#: which was a property of the *other* regex rather than of this one. See `dispatch_split`.
 _DISPATCH = re.compile(r'arg\.equals\("([^"]+)"\)[^;{]*\{?\s*([A-Za-z_$]\w*)\s*\(')
 _ASSIGNED = re.compile(r"(\w+)\s*=")
+
+#: A comment or a string/char literal, so a `{` inside one cannot move the brace walk. Leftmost
+#: alternation is what makes the order right rather than lucky: at a `"` the string arm is tried
+#: first, so `"http://x"` is a literal and not the start of a comment, and at a `/` the comment
+#: arms are tried first, so `// "unclosed` is a comment and not an unterminated string.
+_LITERAL = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.S)
+
+#: A method header, read **backwards from its opening brace** rather than forwards from a line
+#: start. The `$` anchor is the whole of the precision: the name has to be followed by a parameter
+#: list, an optional `throws`, and then the `{` itself.
+_HEADER = re.compile(r"([A-Za-z_$]\w*)[ \t]*\([^;{}]*\)[ \t\r\n]*(?:throws[\w ,.\r\n\t]*)?$")
+
+#: A name no method may have. **Depth is what really refuses these** -- a control statement's
+#: brace is at depth 3 or deeper inside a method, and `method_openings` only asks about depth 2 --
+#: so this is the second lock and not the first. It is worth having because the first one is a
+#: brace count, and a construct the mask does not know about would move it by exactly one.
+#:
+#: A keyword list works *here* and could not have been bolted onto `_METHOD`, which is the whole
+#: of `REGEX_READING["unfiltered"]`: reading backwards from the brace, `else if (x) {` offers the
+#: name `if`, intact and refusable. Reading forwards from a line start, `_METHOD`'s leading `\\w`
+#: has already eaten the `i` and offers `f`.
+_NOT_A_METHOD = frozenset({"if", "for", "while", "switch", "catch", "return", "new", "else", "do",
+                           "synchronized", "try"})
 
 #: A newline, so a count of them can be written inside an f-string chain without escaping.
 _NL = chr(10)
@@ -622,13 +731,263 @@ def _shadowed(body: str, field: str, pos: int) -> bool:
 SHADOWED = ("Thresholder.java:183", "Thresholder.java:184")
 
 
-def _enclosing(body: str, pos: int) -> str | None:
+def _blank(body: str) -> str:
+    """Comments and literals replaced by spaces, **every offset preserved**.
+
+    Length-preserving is load-bearing: the walk's answers are character offsets into the real
+    body, and `_site_offset` counts newlines in it. Newlines are kept for the same reason.
+    """
+    return _LITERAL.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), body)
+
+
+def method_openings(body: str) -> tuple:
+    """`((offset of the `{`, name or None), ...)` for every **depth 1 -> 2** brace in the class.
+
+    Depth 1 is the class body, so a depth-2 `{` is a method's, a constructor's, a `static {`
+    block's, or a field initialiser's -- and `_HEADER` returns a name only for the ones shaped
+    like a declaration, `_NOT_A_METHOD` refusing the shapes that survive it. A method of a
+    *nested* class opens at depth 3 and is deliberately not one of these: `_method_start` already
+    answers the outer method for such a site, so the two readings agree by construction rather
+    than by coincidence. `REGEX_READING["nested"]` counts them -- `ZProjector`'s `RayFunction`
+    implementations and `ScaleBar`'s inner configuration class are most of them.
+    """
+    return tuple((offset, name) for offset, depth, name in _braces(body) if depth == 2)
+
+
+def _header_name(src: str, i: int) -> str | None:
+    """The declared name whose body opens at `src[i]`, or `None` if that `{` is not one.
+
+    **The 400 characters are a bound and not a filter**, and widening them is an equivalent
+    mutant: `$` already requires the match to end at the brace, so a longer left context can only
+    offer starts that fail. A first draft also cut `head` back to the previous `;`, `{` or `}`,
+    which reads like the load-bearing half for the same reason and is not one -- #233's mutation
+    pass could construct no input it changed, and a defence nothing can exercise is one nobody can
+    tell from a deletion, so it went and `$` says it alone.
+    """
+    head = src[max(0, i - 400):i]
+    match = _HEADER.search(head)
+    name = match.group(1) if match else None
+    return None if name in _NOT_A_METHOD else name
+
+
+def _braces(body: str) -> tuple:
+    """`((offset, depth, declared name or None), ...)` for every `{` outside a literal."""
+    src = _blank(body)
+    out = []
+    depth = 0
+    for i, ch in enumerate(src):
+        if ch == "{":
+            depth += 1
+            out.append((i, depth, _header_name(src, i)))
+        elif ch == "}":
+            depth -= 1
+    return tuple(out)
+
+
+def _openings(simple: str) -> tuple:
+    """`method_openings` per class, memoised -- the walk is a character loop over the whole file."""
+    memo = _CACHE.setdefault("openings", {})
+    if simple not in memo:
+        memo[simple] = method_openings(sources()[simple])
+    return memo[simple]
+
+
+def declared_methods(simple: str) -> frozenset:
+    """Every name `method_openings` reads off a depth-2 declaration in `simple`."""
+    return frozenset(name for _, name in _openings(simple) if name)
+
+
+def _enclosing(simple: str, pos: int) -> str | None:
+    """The method containing `pos`, by the brace walk rather than by `_METHOD`.
+
+    **This is the fix [#233](https://github.com/aseeber/PyFiji/issues/233) landed**, and the
+    reason is not that the old reading was untidy. `_enclosing`'s answer is looked up in the
+    dispatch map, so a bogus name that *collides* with a key attributes the write to one label
+    when every label of the class carries it -- an **under-count**, in the one direction this
+    module's docstring says it never fails in. The tree holds the collision: `NewPlugin.java:71`
+    is `else if (...) {`, from which `_METHOD` reads the name `if`, and `NewPlugin`'s dispatch map
+    held exactly one key, `if`. Nothing was mis-attributed because no write sits in that branch,
+    so the safety was a coincidence and not a property. `regex_reading()` re-derives all of it.
+    """
     found = None
-    for match in _METHOD.finditer(body):
-        if match.start() >= pos:
+    for start, name in _openings(simple):
+        if start >= pos:
             break
-        found = match.group(1)
+        found = name
     return found
+
+
+def dispatch_map(simple: str, body: str) -> dict:
+    """`{method: frozenset(args)}` -- which of the class's own methods each `arg` value calls.
+
+    Two narrowings over the raw `_DISPATCH.findall`, both of them #233's and both zero-diff over
+    the committed census, which is exactly why they are worth stating rather than assuming:
+
+    1. **The method has to be one the class declares.** Otherwise the map carries 150 keys that
+       are fragments of the line the pattern crossed to find an identifier. They were harmless
+       only because the *other* regex could not return them.
+    2. **A method reached from two args keeps both.** `{method: arg}` let the last one win, so
+       `ij.plugin.Binary`'s `doIterations` -- called from `open` and from `close` -- would have
+       attributed a write in it to one of the two rows and dropped the other. That is an
+       under-count, and `COLLAPSED` pins the two sites it could happen at.
+    """
+    declared = declared_methods(simple)
+    out: dict = collections.defaultdict(set)
+    for arg, method in _DISPATCH.findall(body):
+        if method in declared:
+            out[method].add(arg)
+    return {method: frozenset(args) for method, args in out.items()}
+
+
+def _carriers(mine: list, args: frozenset) -> list:
+    """The labels an attributed write is carried by: every row whose own arg reaches the method.
+
+    `in` and not `==`, which is `dispatch_map`'s second narrowing arriving at the place it
+    matters. A method two labels dispatch to is carried by both, and picking one of them would
+    under-count the exposure -- silently, in the direction this module's docstring says it never
+    fails in. No write in the reference sits in such a method today; `DISPATCH_KEYS["collapsed"]`
+    names the two places one could.
+    """
+    return [row for row in mine if row[2] in args]
+
+
+def regex_reading() -> dict:
+    """What `_METHOD` reads over the reference's classes, beside what the brace walk reads.
+
+    The refutation, derived rather than told -- `SPELLED`'s idiom applied to a *reading* instead
+    of to a wording. Six numbers, and each answers one of #233's questions:
+
+    * `matches`/`short` reproduce the ticket's own measurement, so this function is checkable
+      against the issue that asked for it;
+    * `bogus` is the honest denominator: a match whose `{` is not a depth-2 opening at all, and
+      `nested` is the part of it that is a real declaration one class deeper -- `ZProjector`'s
+      `RayFunction` implementations, `ScaleBar`'s inner configuration class. Those are the ones
+      the walk drops on purpose, since `_method_start` answers the outer method for such a site;
+      the rest are keyword fragments;
+    * `unfiltered` is the one that decides where the fix goes. `macro_fork` runs the same kind of
+      regex behind `_NOT_A_METHOD`, and a reader will reach for that list first. It cannot work
+      here: `_METHOD`'s leading `(?:...|\\w)` **eats the keyword's first character**, so `if (`
+      arrives as the name `f`, `switch (` as `witch`, `while (` as `hile`. The keyword never
+      arrives intact, so no keyword list can refuse it, and the shape has to change instead;
+    * `moved` is how many of the census's writes the two readings disagree about;
+    * `collisions` is the under-count channel: a bogus name that is also a dispatch key.
+    """
+    if "regex" in _CACHE:
+        return _CACHE["regex"]
+    text = sources()
+    got = {"matches": 0, "short": 0, "bogus": 0, "nested": 0, "unfiltered": 0,
+           "moved": 0, "collisions": 0}
+    keywords = frozenset({"if", "for", "while", "switch", "catch", "return", "new", "else", "do"})
+    for klass in sorted(labels_by_class()):
+        simple = klass.rsplit(".", 1)[-1]
+        body = text.get(simple)
+        if body is None:
+            continue
+        real = {offset for offset, _ in _openings(simple)}
+        # `> 2` rather than `>= 2` is the honest spelling and not a narrowing: the loop below
+        # already skips every depth-2 opening as `real`, so the two read the same. #233's
+        # mutation pass records it as equivalent rather than leaving it to be re-found.
+        deep = {offset for offset, depth, name in _braces(body) if depth > 2 and name}
+        dispatch = dispatch_map(simple, body)
+        raw = {method for _arg, method in _DISPATCH.findall(body)}
+        for match in _METHOD.finditer(body):
+            got["matches"] += 1
+            got["short"] += len(match.group(1)) <= 2
+            if (match.end() - 1) in real:
+                continue
+            got["bogus"] += 1
+            got["unfiltered"] += match.group(1) not in keywords
+            got["nested"] += (match.end() - 1) in deep
+            # The channel, and it is the raw map that matters: a bogus name colliding with a key
+            # the *declared-method* filter would have dropped is still an under-count for anyone
+            # who reverts either half of this fix.
+            got["collisions"] += match.group(1) in raw or match.group(1) in dispatch
+    for write in checkbox_writes():
+        simple = write["klass"].rsplit(".", 1)[-1]
+        body = text[simple]
+        pos = _site_offset(body, write) + 1
+        old = None
+        for match in _METHOD.finditer(body):
+            if match.start() >= pos:
+                break
+            old = match.group(1)
+        got["moved"] += old != _enclosing(simple, pos)
+    _CACHE["regex"] = got
+    return got
+
+
+def dispatch_split() -> dict:
+    """`{"declared": n, "ghost": n, "collapsed": (...)}` over the reference's classes.
+
+    `ghost` is what `dispatch_map`'s first narrowing drops and `collapsed` is what its second
+    keeps. Both are pinned because both are currently inert, and an inert channel nobody counts
+    is the state #233 was filed to end.
+    """
+    text = sources()
+    declared = ghost = 0
+    collapsed = []
+    for klass in sorted(labels_by_class()):
+        simple = klass.rsplit(".", 1)[-1]
+        body = text.get(simple)
+        if body is None:
+            continue
+        names = declared_methods(simple)
+        for _arg, method in _DISPATCH.findall(body):
+            if method in names:
+                declared += 1
+            else:
+                ghost += 1
+        for method, args in sorted(dispatch_map(simple, body).items()):
+            if len(args) > 1:
+                collapsed.append("%s.%s" % (simple, method))
+    return {"declared": declared, "ghost": ghost, "collapsed": tuple(sorted(collapsed))}
+
+
+def raw_brace_sites() -> list:
+    """Write sites where `_method_start`'s **raw** brace walk disagrees with a masked one.
+
+    `_method_start` counts every `{` in the file, including the ones inside a string literal or a
+    comment, and #223's shadow window is cut with it. Over the reference's classes 15 of 154 have
+    literal braces that move the walk -- and **none of them moves a write site's window**, which
+    is why the raw walk is still what `_shadowed` uses. This is that zero, asserted: a `SHADOWED`
+    pin that changed because a comment gained a brace would otherwise read as a source change.
+    """
+    out = []
+    for write in checkbox_writes():
+        simple = write["klass"].rsplit(".", 1)[-1]
+        body = sources()[simple]
+        pos = _site_offset(body, write) + 1
+        masked = max([offset for offset, _ in _openings(simple) if offset < pos] or [0])
+        if _method_start(body, pos) != masked:
+            out.append(write["site"])
+    return out
+
+
+def adr_figures(path: pathlib.Path | None = None) -> dict:
+    """`{key: number}` read back out of ADR 0014's table, or `{}` if the table is gone.
+
+    A row is `| <phrase ...> | <integer> |`, so the reading is the markup and not a line number.
+    A phrase `ADR_FIGURES` names but the file no longer carries is left out of the dict, which is
+    what makes a *missing* row a finding rather than a silent pass.
+
+    `None` rather than `ADR` as the default, so the path is resolved when this is **called**: a
+    default argument binds at definition and a test pointing `ADR` at a bent table would have
+    been read past silently -- which is the same shape of defect as the stale figure itself.
+    """
+    path = ADR if path is None else path
+    if not path.exists():
+        return {}
+    out = {}
+    for line in io.open(path, encoding="utf-8", errors="replace").read().split("\n"):
+        if not line.startswith("|") or not line.rstrip().endswith("|"):
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) != 2 or not cells[1].isdigit():
+            continue
+        for phrase, key in ADR_FIGURES:
+            if cells[0].startswith(phrase):
+                out[key] = int(cells[1])
+    return out
 
 
 def labels_by_class(table: list | None = None) -> dict:
@@ -657,7 +1016,7 @@ def checkbox_writes(table: list | None = None) -> list:
         body = text.get(simple)
         if body is None:
             continue
-        dispatch = {method: arg for arg, method in _DISPATCH.findall(body)}
+        dispatch = dispatch_map(simple, body)
         sites = []
         for match in _SETCALL.finditer(body):
             owner, setter = match.group(1), match.group(2)
@@ -677,9 +1036,10 @@ def checkbox_writes(table: list | None = None) -> list:
                 continue
             sites.append((owner, field, match.start()))
         for owner, field, pos in sorted(set(sites)):
-            method = _enclosing(body, pos)
-            arg = dispatch.get(method)
-            writers = [w for w in mine if w[2] == arg] if arg is not None else []
+            method = _enclosing(simple, pos)
+            args = dispatch.get(method) or frozenset()
+            arg = "+".join(sorted(args)) if args else None
+            writers = _carriers(mine, args) if args else []
             out.append({
                 "klass": klass,
                 "owner": owner,
@@ -932,6 +1292,20 @@ def report() -> str:
             out.append("      %-24s %-34s %-26s +%d rows"
                        % (e["writer"][:23], e["target"], e["site"], int(e["rows_after"])))
         out.append("")
+    reading = regex_reading()
+    split = dispatch_split()
+    out.append("THE ATTRIBUTION, and #233's three closed channels: the superseded regex reading "
+               "of")
+    out.append("which method a line is in makes %d matches over these classes, %d of them not a "
+               "method" % (reading["matches"], reading["bogus"]))
+    out.append("at all and %d beyond what a keyword list could refuse; the two readings disagree "
+               "about" % reading["unfiltered"])
+    out.append("%d of the %d writes, and %d bogus name is also a dispatch key. Of the raw dispatch "
+               "map's" % (reading["moved"], n["writes"], reading["collisions"]))
+    out.append("%d entries, %d name no method their class declares. Reached from more than one "
+               "arg:" % (split["declared"] + split["ghost"], split["ghost"]))
+    out.append("  %s" % (", ".join(split["collapsed"]) or "none"))
+    out.append("")
     out.append("A write absent from this census is not certified harmless: the scan is one level "
                "deep,")
     out.append("checkbox-only, and blind to Fiji's jars. HAND_WRITES names the writes with no "
@@ -959,7 +1333,8 @@ def findings(entries: list | None = None) -> list:
     """Every complaint, tagged before the first colon so a test can address one clause.
 
     The tags are `asset`, `measured`, `model`, `arm`, `flat`, `boundary`, `resume`, `residue`,
-    `tail`, `refuted`, `vocabulary`, `dead`, `spelled`, `hand-write` and `pin`.
+    `tail`, `refuted`, `vocabulary`, `dead`, `spelled`, `hand-write`, `bound`, `shadow`,
+    `authored`, `prefs`, `regex`, `dispatch`, `window`, `adr` and `pin`.
     """
     entries = committed() if entries is None else entries
     bad = []
@@ -1106,7 +1481,33 @@ def findings(entries: list | None = None) -> list:
             bad.append(f"prefs: {entry['writer']!r} is said to record {entry['target']} in its "
                        f"own cell, and that cell carries no prefs term")
 
+    # -- #233's clauses ---------------------------------------------------------------------
+    reading = regex_reading()
+    if reading != REGEX_READING:
+        bad.append(f"regex: the superseded _METHOD reading measures {reading} and REGEX_READING "
+                   f"pins {REGEX_READING}. The refutation is a measurement, so a reading that "
+                   f"moved is a finding rather than a re-pin.")
+
+    split = dispatch_split()
+    if split != DISPATCH_KEYS:
+        bad.append(f"dispatch: dispatch_map's split is {split} and DISPATCH_KEYS pins "
+                   f"{DISPATCH_KEYS}. A ghost key nobody counts is inert only for as long as no "
+                   f"enclosing-method answer can equal it.")
+
+    raw = raw_brace_sites()
+    if raw:
+        bad.append(f"window: {raw} sit behind a brace inside a comment or a literal, so "
+                   f"_method_start's raw walk and a masked one disagree about which method holds "
+                   f"them -- and #223's shadow window is cut with the raw one.")
+
     live = counts(fresh)
+    figures = adr_figures()
+    for _phrase, key in ADR_FIGURES:
+        if figures.get(key) != live.get(key):
+            bad.append(f"adr: ADR 0014's table says {key} is {figures.get(key)!r} and the scan "
+                       f"derives {live.get(key)!r}. #223 corrected two rows of that table and "
+                       f"left the total above them, which is how this one went stale.")
+
     for name, want in sorted(PINS.items()):
         if live.get(name) != want:
             bad.append(f"pin: {name} is {live.get(name)!r} and PINS says {want!r}")

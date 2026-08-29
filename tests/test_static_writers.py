@@ -614,3 +614,264 @@ def test_every_verdict_and_every_holds_value_is_claimed_by_some_write(entries):
     assert {e["verdict"] for e in entries} == set(sw.VERDICTS)
     assert {e["holds"] for e in entries} <= set(sw.HOLDS)
     assert "unmeasured" not in {e["verdict"] for e in entries}
+
+
+# ------------------------------------------------------------------ #233's clauses
+# The attribution's three channels. Each pair is a plant for the clause and a direct reading of
+# the derivation under it, because a pin nothing derives is a number and not a measurement.
+
+def test_the_brace_walk_reads_the_eleven_writes_the_regex_lost():
+    """The finding, as the ticket's own table.
+
+    Eleven of the twenty-six changing writes sat behind an `if (` line that `_METHOD` matched as a
+    method, so `_enclosing` answered `f` or nothing where the brace walk answers a real name. The
+    table is asserted rather than the count, because the count is what the old reading got wrong
+    and a count can agree for the wrong eleven.
+    """
+    got = {}
+    for write in sw.changing():
+        simple = write["klass"].rsplit(".", 1)[-1]
+        body = sw.sources()[simple]
+        old = None
+        for match in sw._METHOD.finditer(body):
+            if match.start() >= sw._site_offset(body, write) + 1:
+                break
+            old = match.group(1)
+        if old != write["method"]:
+            got[write["target"]] = (old, write["method"])
+    assert got == {
+        "Distribution.autoBinning": ("f", "run"),
+        "FFTMath.doInverse": (None, "showDialog"),
+        "HyperStackConverter.splitRGB": ("f", "convertStackToHS"),
+        "ImageCalculator.createWindow": ("f", "run"),
+        "Resizer.averageWhenDownsizing": ("f", "run"),
+        "Resizer.constrain": ("f", "run"),
+        "RoiManager.measureAll": ("f", "multiMeasure"),
+        "RoiManager.onePerSlice": ("f", "multiMeasure"),
+        "Scaler.averageWhenDownsizing": ("f", "showDialog"),
+        "Scaler.newWindow": ("f", "showDialog"),
+        "Scaler.processStack": ("f", "showDialog"),
+    }
+
+
+def test_a_keyword_list_could_not_have_fixed_the_regex():
+    """Why the shape had to change and `macro_fork._NOT_A_METHOD` could not be borrowed.
+
+    `_METHOD`'s leading alternation ends in a bare `\\w`, which eats the keyword's FIRST
+    character -- so the name it captures is a fragment that no list of keywords contains. This is
+    the whole argument for `REGEX_READING["unfiltered"]`, and it is asserted on a planted body so
+    it cannot be read as a property of one file in the tree.
+    """
+    planted = "class F {\n\tif (a) {\n\t}\n\tswitch (b) {\n\t}\n\twhile (c) {\n\t}\n}\n"
+    assert [m.group(1) for m in sw._METHOD.finditer(planted)] == ["f", "witch", "hile"]
+    assert not {"f", "witch", "hile"} & sw._NOT_A_METHOD, "no keyword list contains a fragment"
+    # Reading BACKWARDS from the brace offers each keyword intact, so the same list works here.
+    # `_NOT_A_METHOD` is the second lock -- depth is the first, and these three are only at depth
+    # 2 because the plant puts them where no real class puts them.
+    assert [name for _offset, name in sw.method_openings(planted)] == [None, None, None]
+    assert all(sw._header_name(planted, offset) is None
+               for offset, _name in sw.method_openings(planted))
+
+
+def test_the_collision_the_under_count_needs_is_in_the_tree_and_carries_no_write():
+    """The channel, and the reason the safe direction was a coincidence.
+
+    `NewPlugin.java:71` is an `else if` line, from which `_METHOD` reads the name `if`, and the
+    raw dispatch map for that class holds exactly one key -- also `if`, because `_DISPATCH`
+    crossed the line to reach an identifier. Had a write sat in that branch it would have been
+    attributed to one label instead of to all nine, which under-counts. Both halves are asserted:
+    that the collision is real, and that the fix removes it from both sides.
+    """
+    body = sw.sources()["NewPlugin"]
+    pos = body.find("else if (type==TEMPLATE")
+    assert pos > 0
+    old = [m.group(1) for m in sw._METHOD.finditer(body) if m.start() <= pos][-1]
+    raw = {method for _arg, method in sw._DISPATCH.findall(body)}
+    assert old == "if" and old in raw, "the collision, as the tree holds it"
+    assert sw._enclosing("NewPlugin", pos) == "run", "the walk answers the real method"
+    assert sw.dispatch_map("NewPlugin", body) == {}, "and the key it collided with is dropped"
+    assert not any(w["klass"].endswith("NewPlugin") for w in sw.checkbox_writes()), \
+        "which is why nothing was mis-attributed: the branch holds no write"
+
+
+def test_a_method_reached_from_two_args_keeps_both():
+    """The third channel. `{method: arg}` let the last `arg.equals` win, so a write in a method
+    two labels reach would have been carried by one of them."""
+    for simple, method, args in (("Binary", "doIterations", {"open", "close"}),
+                                 ("Zoom", "waitUntilActivated", {"100%", "in", "out"})):
+        got = sw.dispatch_map(simple, sw.sources()[simple])
+        assert got[method] == frozenset(args), simple
+    assert sw.dispatch_split()["collapsed"] == sw.DISPATCH_KEYS["collapsed"]
+
+
+def test_a_superseded_reading_that_moved_is_a_finding(monkeypatch):
+    """The `regex` clause. The refutation is a measurement, so it is held the way `SPELLED` holds
+    a corrected wording: pinned, and red when it moves either way."""
+    monkeypatch.setattr(sw, "REGEX_READING", dict(sw.REGEX_READING, bogus=0))
+    assert tags() == {"regex"}
+
+
+def test_a_dispatch_split_the_pin_does_not_name_is_a_finding(monkeypatch):
+    """The `dispatch` clause. 150 of 192 raw entries name no method their class declares, and an
+    inert channel nobody counts is the state this ticket was filed to end."""
+    monkeypatch.setattr(sw, "DISPATCH_KEYS", dict(sw.DISPATCH_KEYS, ghost=0))
+    assert tags() == {"dispatch"}
+
+
+def test_a_write_site_behind_a_literal_brace_is_a_finding(monkeypatch):
+    """The `window` clause, planted at its producer -- the derivation has its own test below."""
+    monkeypatch.setattr(sw, "raw_brace_sites", lambda: ["Thresholder.java:183"])
+    assert tags() == {"window"}
+
+
+def test_the_raw_brace_walk_and_the_masked_one_agree_at_every_write_site():
+    """And the derivation, both directions.
+
+    `_method_start` counts braces inside comments and string literals too, and #223's shadow
+    window is cut with it. The zero is the finding -- but a zero from a check that never
+    discriminates is worthless, so the other half asserts that masking really does move the walk
+    somewhere in these same classes.
+    """
+    assert sw.raw_brace_sites() == []
+    moved = [simple for simple in sorted({k.rsplit(".", 1)[-1] for k in sw.labels_by_class()})
+             if simple in sw.sources()
+             and [o for o, _ in sw.method_openings(sw.sources()[simple])]
+             != [o for o, _ in sw.method_openings(sw._blank(sw.sources()[simple]))]]
+    assert moved == [], "masking is idempotent, so a masked body walks the same way"
+    disturbed = [simple for simple in sorted({k.rsplit(".", 1)[-1] for k in sw.labels_by_class()})
+                 if simple in sw.sources()
+                 and sw._blank(sw.sources()[simple]) != sw.sources()[simple]
+                 and len(sw.method_openings(sw.sources()[simple]))
+                 != _raw_openings(sw.sources()[simple])]
+    assert len(disturbed) == 15, disturbed
+
+
+def _raw_openings(body: str) -> int:
+    """How many depth-2 braces an UNMASKED walk of `body` finds -- the reading `_method_start` is."""
+    depth = found = 0
+    for ch in body:
+        if ch == "{":
+            depth += 1
+            found += depth == 2
+        elif ch == "}":
+            depth -= 1
+    return found
+
+
+def test_the_walk_refuses_a_brace_inside_a_literal_and_keeps_every_offset():
+    """`_blank` is length-preserving because the walk's answers are offsets into the real body."""
+    planted = ('class F {\n\tvoid a() {\n\t\tString s = "}{";  // }{\n\t}\n\tvoid b() {\n\t}\n}\n')
+    assert len(sw._blank(planted)) == len(planted)
+    assert sw._blank(planted).count("\n") == planted.count("\n")
+    assert [name for _offset, name in sw.method_openings(planted)] == ["a", "b"]
+    for offset, name in sw.method_openings(planted):
+        assert planted[offset] == "{", name
+
+
+def test_an_adr_figure_that_no_longer_matches_the_scan_is_a_finding(monkeypatch, tmp_path):
+    """The `adr` clause, and the defect it was built on.
+
+    #223 moved `changing` and `outliving` down by two, corrected both rows of ADR 0014's table,
+    and left the total above them reading 113 where the scan derives 111 -- because that total was
+    pinned nowhere and the ADR was the only place it was written down.
+    """
+    bent = tmp_path / "adr.md"
+    bent.write_text("| writes that change something | 999 |\n", encoding="utf-8")
+    monkeypatch.setattr(sw, "ADR", bent)
+    assert tags() == {"adr"}
+    # Five findings, not one: the bent table carries a wrong `changing` and has lost the other
+    # four rows outright, and a row the ADR stops carrying has to be as loud as a row that moved.
+    assert len([f for f in sw.findings() if f.startswith("adr:")]) == len(sw.ADR_FIGURES)
+
+
+def test_the_adr_table_is_the_scans_five_figures_and_the_total_is_pinned_now():
+    """Every row of the table read back, and `writes` in `PINS` so the next one cannot go stale
+    the way this one did."""
+    live = sw.counts()
+    assert sw.adr_figures() == {key: live[key] for _phrase, key in sw.ADR_FIGURES}
+    assert set(sw.ADR_FIGURES) and "writes" in sw.PINS
+    assert sw.PINS["writes"] == live["writes"] == len(sw.checkbox_writes())
+
+
+def test_the_name_is_the_one_adjacent_to_the_brace_and_not_the_first_on_the_line():
+    """`_HEADER`'s `$` anchor, which is the whole of the read's precision now that the cut is
+    gone. Two declarations on one line is legal Java and discriminates the two readings: an
+    unanchored search returns the first name it meets and the walk needs the last."""
+    planted = "class F {\n\tvoid a() {}  void b() {\n\t}\n}\n"
+    assert [name for _offset, name in sw.method_openings(planted)] == ["a", "b"]
+    assert sw._header_name("void a() {}  void b() ", len("void a() {}  void b() ")) == "b"
+
+
+def test_a_site_at_a_methods_own_brace_is_not_yet_inside_it():
+    """`_enclosing`'s boundary. The opening brace is the method's first character and a position
+    AT it is still in whatever came before -- which matters because `_site_offset` lands on a line
+    start, and a one-line method would otherwise claim the line that opens it."""
+    openings = [o for o, name in sw._openings("Options") if name]
+    assert len(openings) > 2
+    at, previous = openings[2], sw._enclosing("Options", openings[1] + 1)
+    assert sw._enclosing("Options", at) == previous
+    assert sw._enclosing("Options", at + 1) != previous
+
+
+def test_the_raw_brace_check_fires_when_the_two_walks_really_disagree(monkeypatch):
+    """The other direction of `raw_brace_sites`, whose live answer is an empty list. A check that
+    reports nothing because it compares nothing is the false green this repo is built against."""
+    assert sw.raw_brace_sites() == []
+    monkeypatch.setattr(sw, "_method_start", lambda body, pos: 0)
+    assert len(sw.raw_brace_sites()) == len(sw.checkbox_writes())
+
+
+def test_the_adr_reading_skips_a_row_whose_figure_is_not_a_number(tmp_path):
+    """And it skips it rather than throwing: a table row that stops being a number is a `None`
+    the `adr` clause reports, not a traceback that takes `--check` down with it."""
+    bent = tmp_path / "adr.md"
+    bent.write_text("| writes that change something | many |\n"
+                    "| covered by the natural experiment | 2 |\n", encoding="utf-8")
+    assert sw.adr_figures(bent) == {"covered": 2}
+
+
+def test_the_adr_reading_reads_the_path_it_is_given(tmp_path):
+    """The argument is honoured, so the clause's plant is a real read of a real file."""
+    bent = tmp_path / "adr.md"
+    bent.write_text("| writes that change something | 7 |\n", encoding="utf-8")
+    assert sw.adr_figures(bent) == {"changing": 7}
+    assert sw.adr_figures(tmp_path / "absent.md") == {}
+
+
+def test_a_write_in_a_method_two_labels_dispatch_to_is_carried_by_both():
+    """`_carriers`, and the third channel arriving where it would have cost something.
+
+    `ij.plugin.Binary`'s `doIterations` is reached from `open` and from `close`. No write sits in
+    it, so this is asserted on the function rather than on the census -- the census is where it
+    would show up, and the point is that it has nowhere to show up today.
+    """
+    mine = [(1, "Open", "open"), (2, "Close", "close"), (3, "Fill", "fill")]
+    assert sw._carriers(mine, frozenset({"open", "close"})) == mine[:2]
+    assert sw._carriers(mine, frozenset({"open"})) == mine[:1]
+    assert sw.dispatch_map("Binary", sw.sources()["Binary"])["doIterations"] \
+        == frozenset({"open", "close"})
+
+
+def test_a_nested_classs_method_is_not_an_opening_and_the_outer_one_answers():
+    """Depth, and why the walk agrees with `_method_start` by construction: both answer the
+    innermost *class-level* method, so a site inside an inner class attributes to the outer one
+    rather than to a method the dispatch chain never names."""
+    planted = ("class F {\n\tvoid outer() {\n\t}\n\tstatic class Inner {\n"
+               "\t\tpublic void run() {\n\t\t}\n\t}\n}\n")
+    assert [name for _offset, name in sw.method_openings(planted)] == ["outer", None]
+    deep = [(depth, name) for _o, depth, name in sw._braces(planted) if name == "run"]
+    assert deep == [(3, "run")], "the inner run() is seen, and seen as one class deeper"
+    # `ZProjector`'s `RayFunction` implementations are this shape, and they are most of `nested`.
+    assert 0 < sw.REGEX_READING["nested"] < sw.REGEX_READING["bogus"]
+
+
+def test_the_committed_census_did_not_move_when_the_attribution_was_fixed(entries):
+    """The ticket asked for the asset diff and the answer is none.
+
+    All three channels were inert over this tree, so not one cell, column or verdict moved -- and
+    the change is worth having anyway, because the alternative was a scan whose one safe
+    direction was an accident of which identifiers happen to appear in `ij.plugin`.
+    """
+    assert [tuple(e[c] for c in sw.COLUMNS) for e in entries] == \
+           [tuple(str(e[c]) for c in sw.COLUMNS) for e in sw.build()]
+    assert {e["arg"] for e in entries} == {"-", "conv", "io", "options", "set", "setup"}

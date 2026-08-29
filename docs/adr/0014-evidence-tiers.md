@@ -1645,7 +1645,7 @@ is a scan of *named* files. Three narrowings, each a count:
 
 | | |
 | --- | --- |
-| checkbox writes to a `static boolean`, over 38 row classes | 113 |
+| checkbox writes to a `static boolean`, over 38 row classes | 111 |
 | of those, the **identity** — the target already defaults to false | 85 |
 | writes that change something | 26 |
 | writes that outlive the row that made them | 11 |
@@ -1658,6 +1658,16 @@ carries one `putstatic` in `<clinit>` and no `getstatic` at all. Both had been a
 census called `unmeasured`, so a sixth of that population was an artefact of the scan rather than a
 gap in the evidence — and a census is least likely to notice a count that falls. `static_writers`
 now runs a shadow check and pins the two sites it removes.
+
+**Three of those numbers moved, and this table carried the third wrong for two tickets.** #223
+corrected the two rows it had moved and left the row *above* them reading `113`: the two shadowed
+sites come out of the total as well, so the top row has been `111` since that commit. Nothing could
+see it. The other four figures were pinned in `static_writers.PINS`; the total was printed by
+`report()` and pinned nowhere, so this table was the only place it was written down and this table
+is prose. [#233](https://github.com/aseeber/PyFiji/issues/233) corrected it, added `writes` to
+`PINS`, and made the table itself the oracle: `adr_figures()` reads all five rows back out of this
+file and `findings()`'s `adr` clause compares them to the scan, so the next figure to move here
+cannot move quietly.
 
 A `getNextBoolean` under macro options reads `false` for every box (`GenericDialog.java:1340-1354`),
 and every other `GenericDialog` reader returns the widget's own text — so **checkbox-only is an
