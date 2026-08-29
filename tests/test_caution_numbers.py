@@ -31,10 +31,17 @@ at a planted duplicate instead of at the tree.
 applies: the dangling-citation list is empty because 46 citations were paid off, so
 `test_a_citation_of_a_dead_ordinal_is_a_finding_with_nothing_to_admit_it` plants a citation of a
 dead ordinal rather than trusting an empty list. It also left a *positive* measurement to hold —
-that a bare ticket tag never names the caution its number would — and
-`test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with` asserts it over all fourteen
-numbers where the two identifier spaces meet, because the caution written on that measurement is
-worth exactly what still checks it.
+that a bare ticket tag never names the caution its number would — asserted over all fourteen
+numbers where the two identifier spaces met.
+
+**[#218](https://github.com/aseeber/PyFiji/issues/218) took the third, and it is the one that took
+a test with it.** Converting all 35 tags to the link form empties the population that measurement
+was taken over, so `test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with` retires
+rather than going quiet, along with the two pins it read. What replaces it is not one assertion but
+three, because the conversion moved the hazard rather than removing it: the tag notation is held
+empty (`test_the_tag_namespace_is_gone_and_the_link_form_is_checked`), and the link notation states
+its number twice, so the two statements are read against each other over all 277 of them. A number
+that resolves to the wrong thing is silent; a link that opens the wrong issue is not.
 """
 from __future__ import annotations
 
@@ -579,11 +586,14 @@ def test_the_files_that_will_not_decode_are_reported_rather_than_dropped(audit: 
 def test_the_ticket_form_is_counted_and_never_resolved(audit: cnum.Audit):
     """`cautions #88` names the ticket that produced a caution, which is the other namespace.
 
-    It is one site, and it is the file's own early convention read back out: an unnumbered caution
-    carries a bare parenthesised ticket number, and 14 of the 20 numbers tagged that way are also a
-    defined ordinal. Resolving it would mean deciding which namespace the writer meant, so the tool
-    counts it and stops. `test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with`
-    holds the measurement that says which namespace it is not.
+    It is the file's own early convention read back out: an unnumbered caution *carried* a bare
+    parenthesised ticket number, and 14 of the 20 numbers tagged that way were also a defined
+    ordinal. Resolving it would mean deciding which namespace the writer meant, so the tool counts
+    it and stops — and that is unchanged by
+    [#218](https://github.com/aseeber/PyFiji/issues/218), which emptied the tag notation and left
+    this one alone. The eight sites spell the ticket *after* the word, where the numbering's own
+    citations spell the ordinal before it, so the shape decides the space here without a link
+    having to.
     """
     assert audit.ticket_form
     for path, _line, verbatim in audit.ticket_form:
@@ -592,35 +602,174 @@ def test_the_ticket_form_is_counted_and_never_resolved(audit: cnum.Audit):
     assert "name a ticket instead" in cnum.report(audit)
 
 
-def test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with(audit: cnum.Audit):
-    """The measurement the hundred-and-thirty-sixth caution rests on, asserted so it cannot rot.
+def tag(*numbers: int) -> str:
+    """A bare ticket tag, assembled at run time so this file cannot become its own fixture.
 
-    Nine citations read a bare tag as an ordinal, and the *only* reason anybody found out is that
-    the five numbers involved happened to be undefined. Fourteen tagged numbers **are** defined, and
-    for every one of them a citation read off the tag would resolve — to the wrong caution, in
-    silence. What makes that a measurement rather than a worry is this: for each of the fourteen,
-    the tag sits outside the paragraph the same-numbered caution occupies, so the two spaces name
-    different cautions everywhere they meet.
+    `tag_lines` reads one named file — `CONTEXT.md` — so a tag spelled here is invisible to it
+    today, and that is exactly the reason to defer the spelling rather than the reason not to.
+    `prose_pins` and `range_citations` were both green until the commit that put their test file
+    inside `git ls-files`, and a sweep's corpus is a decision somebody can widen later. Same move
+    as `spelled()` above: what the reader is handed is identical either way.
     """
-    tags = cnum.tag_lines()
-    assert tags, (
-        "no bare ticket tag is left in CONTEXT.md. If that was deliberate the hazard is gone and "
-        "this test should go with it, along with `tag_numbers`, `tag_collisions` and the "
-        "measurement the hundred-and-thirty-sixth caution states — which becomes a historical "
-        "reading rather than a live one. Do not just delete the assertion")
-    lines = (REPO / "CONTEXT.md").read_text(encoding="utf-8").split("\n")
-    collisions = sorted(set(tags) & set(audit.by_ordinal))
-    assert len(collisions) == cnum.CLAIMS["tag_collisions"]["value"]
-    for ordinal in collisions:
-        for definition in audit.by_ordinal[ordinal]:
-            end = definition.line
-            while end < len(lines) and lines[end - 1].strip():
-                end += 1
-            inside = [t for t in tags[ordinal] if definition.line <= t < end]
-            assert not inside, (
-                f"a tag names {ordinal} at {inside} inside the paragraph defining the "
-                f"{ordinal} caution, so the two spaces agree there — #183 measured "
-                f"that they never do, and the caution is written on that")
-    assert not set(tags) & set(audit.unresolvable), (
-        "a tagged number is cited and undefined again, which is the shape of the nine citations "
-        "#183 paid off")
+    inner = ", ".join("#" + str(n) for n in numbers)
+    return "(" + inner + ")"
+
+
+def link(named: int, target: int | str | None = None) -> str:
+    """A ticket link, assembled the same way and for the same reason.
+
+    `target=None` means *agrees with its own text*, which is what all 277 of `CONTEXT.md`'s do.
+    """
+    if target is None:
+        target = named
+    url = (target if isinstance(target, str)
+           else "https://github.com/aseeber/PyFiji/issues/%d" % target)
+    return "[" + "#" + str(named) + "](" + url + ")"
+
+
+def test_the_tag_namespace_is_gone_and_the_link_form_is_checked(audit: cnum.Audit):
+    """[#218](https://github.com/aseeber/PyFiji/issues/218) spent the notation to buy an oracle.
+
+    This replaces `test_a_tag_is_a_ticket_and_never_the_ordinal_it_shares_a_number_with`, which
+    asserted that the two identifier spaces named a different caution at all fourteen numbers where
+    they met. That measurement is **historical** now — 20 numbers over 35 sites, 14 of them a
+    defined ordinal, read at `d15a989` — because #218 converted every tag to the link form and
+    there is nothing left to measure it over. The retirement is deliberate: the old test's own
+    failure message said to retire it with `tag_numbers` and `tag_collisions` rather than delete
+    the assertion, and all three went in one commit.
+
+    What holds the file in the new state is not a pin but two clauses, and the direction that
+    matters is the one an empty list cannot tell you: `tag_lines` is empty *because the job is
+    done*, which reads identically to empty because `TICKET_TAG` broke. So the derivation is fired
+    at a planted tag as well as at the tree.
+    """
+    assert not audit.tags, (
+        f"a bare ticket tag is back in CONTEXT.md at {audit.tags} — #218 emptied that notation so "
+        f"a reader could not take one for a caution ordinal, and there is no census to admit one")
+    assert cnum.tag_lines("nothing tagged here at all\n") == {}
+
+    planted = "**And a claim that came out of two tickets %s.** Some prose.\n" % tag(41, 90)
+    assert cnum.tag_lines(planted) == {41: [1], 90: [1]}, (
+        "the tag reader stopped seeing a tag, which is how this clause goes quiet without failing")
+    problems = cnum.findings(_planted(audit, tags=cnum.tag_lines(planted)))
+    assert any("BARE TAG" in p and "ticket 41" in p for p in problems)
+    assert any("BARE TAG" in p and "ticket 90" in p for p in problems)
+
+
+def test_every_link_in_context_agrees_with_the_issue_it_opens(audit: cnum.Audit):
+    """The oracle the conversion bought, over the population it now has to cover.
+
+    A tag stated the ticket's number once and could only be *read* wrongly. A link states it twice
+    — as the text a reader sees and as the URL the page opens — so the two can disagree and a check
+    can say when they do. #218 hand-wrote 35 of these, which is 35 chances to transpose a digit,
+    and this is what makes that safe rather than hopeful.
+    """
+    assert len(audit.links) > 250, (
+        f"only {len(audit.links)} ticket links found — has TICKET_LINK stopped matching?")
+    assert not audit.disagreeing, (
+        f"a link shows one number and opens another: "
+        f"{[(x.where(), x.named, x.points_at) for x in audit.disagreeing]}")
+    assert not audit.off_target, (
+        f"a ticket link points outside this repo's issues: "
+        f"{[(x.where(), x.target) for x in audit.off_target]}")
+
+
+def test_a_link_that_disagrees_with_its_own_target_is_a_finding(audit: cnum.Audit):
+    """Fired at a planted transposition, because the tree holds none — that is the point of it."""
+    bad = cnum.Link(41, "https://github.com/aseeber/PyFiji/issues/14", 9999)
+    problems = cnum.findings(_planted(audit, links=audit.links + [bad]))
+    assert any("LINK DISAGREES" in p and "#41" in p and "14" in p for p in problems)
+
+    read = cnum.ticket_links("a claim %s and its issue.\n" % link(41, 14))
+    assert [(x.named, x.points_at) for x in read] == [(41, 14)], (
+        "the reader has to recover both numbers, or the comparison has nothing to compare")
+
+
+def test_a_link_out_of_the_issue_space_is_a_finding_rather_than_a_link_nobody_reads(
+        audit: cnum.Audit):
+    """The floor under the clause above: a target it cannot parse must be loud, not skipped.
+
+    `disagreeing` compares two numbers, so a link whose target holds no issue number is a link it
+    silently passes. Measured before the conversion: all 242 of `CONTEXT.md`'s links were this
+    repo's issue URLs, so the reading has no exception to carry and a new one is a decision.
+    """
+    elsewhere = cnum.ticket_links("see %s\n" % link(41, "https://example.invalid/41"))
+    assert [x.points_at for x in elsewhere] == [None]
+    problems = cnum.findings(_planted(audit, links=audit.links + elsewhere))
+    assert any("LINK OFF TARGET" in p and "#41" in p for p in problems)
+    assert not any("LINK DISAGREES" in p for p in problems), (
+        "an unparseable target must not also be reported as a disagreement; it is the other clause")
+
+
+def test_the_link_reader_sees_a_url_that_wrapped_onto_the_next_line():
+    """Nine links in this tree wrap their URL, and a form the walk cannot see is reported absent.
+
+    None of the nine is in `CONTEXT.md`, so this is a form the corpus does not currently hold —
+    which is why it is planted. #215 is the precedent this file already carries: three citation
+    forms were reported as *absent* for months because the pattern demanded whitespace, and the
+    census that would have caught it was the census that could not see it.
+    """
+    wrapped = "a claim [" + "#166" + "](\n  https://github.com/aseeber/PyFiji/issues/166)\n"
+    read = cnum.ticket_links(wrapped)
+    assert [(x.named, x.points_at, x.line) for x in read] == [(166, 166, 1)]
+    assert read[0].agrees()
+
+    marked = "  #: see [" + "#113" + "](\n    #: https://github.com/aseeber/PyFiji/issues/113)\n"
+    assert [x.points_at for x in cnum.ticket_links(marked)] == [113], (
+        "three of the nine wrapped links put a comment marker on the continuation")
+
+
+def test_the_line_a_link_is_reported_on_is_the_line_it_starts_on():
+    """One assertion, because an off-by-one here sends a reader to the wrong paragraph.
+
+    The first link starts at offset 0 of the text and the second at offset 0 of a line, which are
+    the two positions a `<=`-against-`<` slip reads differently; a link in mid-line reads the same
+    either way and would have hidden it.
+    """
+    text = link(9) + " opens it.\n\nmid-line " + link(10) + " here.\n" + link(11) + " again.\n"
+    assert [(x.named, x.line) for x in cnum.ticket_links(text)] == [(9, 1), (10, 3), (11, 4)]
+
+
+def test_a_target_that_is_not_this_repos_issue_is_a_decision_and_not_a_match():
+    """The near misses the corpus holds none of, planted as one fixture rather than five tests.
+
+    #219's rule: a scan is a pile of narrowings and the corpus decides which of them anything can
+    see. `CONTEXT.md` holds 277 links and every one is the plain form, so `ISSUE_URL`'s whole-match
+    and `_fold_wrap`'s marker are both individually deletable against the tree with the module
+    green. These are the near misses that make them load-bearing.
+    """
+    plain = "https://github.com/aseeber/PyFiji/issues/41"
+    corpus = {
+        "trailing space inside the parens": (plain + "  ", 41),
+        "another repository's issue 41": ("https://github.com/torvalds/linux/issues/41", None),
+        "a sub-resource of the issue": (plain + "/comments", None),
+        "an anchor onto one comment": (plain + "#issuecomment-1", None),
+        "a pull request of the same number": (
+            "https://github.com/aseeber/PyFiji/pull/41", None),
+        "http rather than https": ("http://github.com/aseeber/PyFiji/issues/41", None),
+    }
+    for why, (target, expected) in corpus.items():
+        read = cnum.ticket_links("see " + link(41, target) + "\n")
+        assert len(read) == 1, why
+        assert read[0].points_at == expected, why
+
+    ordinary = "[" + "41" + "](" + plain + ") is a link whose text is a number, not a ticket"
+    assert cnum.ticket_links(ordinary + "\n") == [], (
+        "the `#` is what makes a link a ticket link; without it this reader would count every "
+        "numbered link label in the file and the population would move for a reason that is not "
+        "a ticket")
+
+
+def test_the_audit_carries_the_tag_reading_rather_than_re_deriving_it(
+        monkeypatch: pytest.MonkeyPatch):
+    """The wiring between `tag_lines` and `findings()`, which an empty tree cannot exercise.
+
+    `audit.tags` is empty and `tag_lines()` returns empty, so replacing the call with a literal
+    `{}` changes nothing anything observes — a mutation survivor of exactly the shape #180 calls
+    guaranteed, arriving through the *wiring* rather than through a clause. The plant is a fake
+    reader, so the assertion is that the audit carries whatever the reader said.
+    """
+    monkeypatch.setattr(cnum, "tag_lines", lambda text=None: {41: [7], 90: [7, 9]})
+    a = cnum.audit(paths=["CONTEXT.md"])
+    assert a.tags == {41: [7], 90: [7, 9]}
+    assert any("BARE TAG" in p and "ticket 90" in p and ":7, :9" in p for p in cnum.findings(a))

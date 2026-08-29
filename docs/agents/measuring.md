@@ -1893,14 +1893,23 @@ Three rulings travel with it, the first two from
   it: wherever something here is identified by a number a human assigns — an ADR, a caution, a
   `# :NNN` line citation — the check worth writing is *does every use resolve to exactly one
   definition*.
-- **A bare `(#N)` beside a caution in `CONTEXT.md` is the *ticket* it came out of, never the
-  caution's own number.** The two identifier spaces share the same range and, measured over the 14
-  numbers where they meet, name a different caution at every one; no ordinal in the file was granted
-  by the same-numbered ticket either. Nine citations read a tag as an ordinal and were caught only
-  because those numbers happened to be undefined. So: cite a caution by the ordinal in its
-  **heading**, never by a number in a parenthesis, and if you write a caution about a number, do not
-  spell an example in the notation you are warning about — `tag_lines` counts it. `CONTEXT.md`'s
-  hundred-and-thirty-sixth caution.
+- **A number beside a caution in `CONTEXT.md` is the *ticket* it came out of, never the caution's
+  own number — and since [#218](https://github.com/aseeber/PyFiji/issues/218) it says so in its own
+  notation.** The two identifier spaces share the same range and, measured over the 14 numbers
+  where they met as bare parenthesised tags, named a different caution at every one; no ordinal in
+  the file was granted by the same-numbered ticket either. Nine citations read a tag as an ordinal
+  and were caught only because those numbers happened to be undefined — the silent case is the one
+  where they are not. #218 converted all 35 tags to markdown links, which is why the hazard is now
+  a **check** rather than a rule to remember: a tag stated the ticket once and could only be read
+  wrongly, while a link states it twice — the text and the target — so `caution_numbers --check`
+  fails on a link that opens an issue other than the one it names, and on any bare tag coming back.
+  So: cite a caution by the ordinal in its **heading**; name a ticket with a link; and if you write
+  a caution about a notation, do not spell an example in it — the sweep counts your example.
+  `CONTEXT.md`'s hundred-and-thirty-sixth caution.
+- **Generalise the shape rather than the case.** Two identifier spaces over one range are only
+  dangerous where they share a *shape*, and the fix that removes a defect class is usually to make
+  the two shapes differ, not to write down which is which. The tell that you have the wrong repair:
+  the rule you are about to add has no observation attached, so nothing can ever report it broken.
 
 And the pinning rule this tool sharpened, which applies to any `CLAIMS`-style table:
 **pin the figures whose movement is a finding, and print the rest.** Pinning the citation totals
