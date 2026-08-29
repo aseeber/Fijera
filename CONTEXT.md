@@ -5200,6 +5200,28 @@ their tier was a *miss*: a popup item's label is not its command's label, so the
 nothing at all. No uniqueness check would ever have said so.
 `docs/wayfinder/the-key-and-the-column.md`.
 
+**Addendum ([#227](https://github.com/aseeber/PyFiji/issues/227)): the miss was measured, and the
+answer is that a default which *names itself* is honest about every row it touches and silent
+about how often it is taken.** The read side of every lossy build in `tools/` is 129 reads in
+three shapes — `d[k]` (92, a miss raises, the safe spelling), `d.get(k)` (25, a miss becomes a
+branch) and `d.get(k, <default>)` (12 over 11 groups, a miss becomes a **value**, and a value
+printed or written is a claim). Six of the twelve defaults #227 found were claims. The one ruled
+`named` is the one to read twice: `pane_tier`'s
+`iface_of.get(r["label"], "(not in the inventory)")` cannot mislead a reader about any single
+row — it says exactly what happened — and if the join broke *entirely* the pane would print a
+full column of it and stay green, because nothing was watching the **rate**. It misses 2 of 424
+and both are the harness's own controls, so `join_keys.MISSES` pins the pair. *An honest label on
+one row is not a measurement of how many rows are wearing it.*
+
+Two more things the same reading settled. **The unit is the site, not the pair**: #192 declined
+the pair because the keys "come from somewhere else entirely", which is true of the general read
+(23 of the 37 `.get`s key on a local) and false of the ones that can lie — six of the twelve
+defaults key on a *literal*, where a set difference degenerates to one membership question that
+names the row instead of counting a gap. And **`fires` is not the same as safe**: three of the
+five defaults whose miss makes a clause complain do so only because some *other* value in the
+comparison happens to be a non-empty string. Empty `window_census.CONTAMINATION`'s own term and
+the same miss goes silent — the hundred-and-forty-sixth caution's second bullet, one layer along.
+
 **One hundred and forty-seventh: a findings document lends its measured asset's authority to
 the prose beside it, and a ticket written from the prose inherits the error without inheriting
 the doubt.**
