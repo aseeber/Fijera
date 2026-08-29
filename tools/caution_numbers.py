@@ -20,11 +20,11 @@ on**:
 
     **The eighty-sixth caution: ...        23 definitions, ordinals 69-91, lowercase
     **Ninety-third: ...                    61 definitions, ordinals 9-68 / 92-99
-    **One hundred and third: ...           50 definitions, ordinals 100-149, spaced not hyphenated
+    **One hundred and third: ...           51 definitions, ordinals 100-150, spaced not hyphenated
 
-That is 134 headings over 134 distinct ordinals, spanning 9 to 149.
+That is 135 headings over 135 distinct ordinals, spanning 9 to 150.
 
-A parser written to the ticket's letter reports 84 of the 134 definitions, spans 9 to 99, and cannot
+A parser written to the ticket's letter reports 84 of the 135 definitions, spans 9 to 99, and cannot
 see the hundredth caution onward — including the two written the week the ticket was read. **That
 is this note's own defect one turn further out**: a hand count goes stale, and so does a
 hand-written *spec* for the thing that replaces it. The ticket is not at fault for it; the third
@@ -506,18 +506,18 @@ ISSUE_URL = re.compile(r"https://github\.com/aseeber/PyFiji/issues/(\d+)")
 #: A historical figure is never pinned. *"#142 read 73 and #147 read 80"* names a session and a
 #: reading, and the past does not move.
 CLAIMS: dict[str, dict] = {
-    "definitions": {"value": 134, "of": lambda a: len(a.definitions),
-                    "in_prose": "84 of the 134 definitions",
+    "definitions": {"value": 135, "of": lambda a: len(a.definitions),
+                    "in_prose": "84 of the 135 definitions",
                    "says": "caution headings in CONTEXT.md"},
     "two_frame": {"value": 84,
                   "of": lambda a: sum(1 for d in a.definitions if " " not in d.spelling),
-                  "in_prose": "84 of the 134 definitions",
+                  "in_prose": "84 of the 135 definitions",
                    "says": "definitions whose ordinal is spelled without a space, which is what a "
                            "parser written to #159's two-frame letter can see"},
-    "distinct": {"value": 134, "of": lambda a: len(a.by_ordinal),
-                 "in_prose": "134 headings over 134 distinct ordinals",
+    "distinct": {"value": 135, "of": lambda a: len(a.by_ordinal),
+                 "in_prose": "135 headings over 135 distinct ordinals",
                    "says": "distinct ordinals they define"},
-    "highest": {"value": 149, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 149",
+    "highest": {"value": 150, "of": lambda a: a.span[1], "in_prose": "spanning 9 to 150",
                    "says": "the highest ordinal defined"},
     "frame_the_caution": {"value": 23,
                           "of": lambda a: sum(1 for d in a.definitions if d.spelling.islower()),
@@ -529,9 +529,9 @@ CLAIMS: dict[str, dict] = {
                                        if not d.spelling.islower() and " " not in d.spelling),
                    "in_prose": "61 definitions, ordinals 9-68",
                    "says": "definitions in the bare capitalised `**Nth:` frame"},
-    "frame_spelled": {"value": 50,
+    "frame_spelled": {"value": 51,
                       "of": lambda a: sum(1 for d in a.definitions if " " in d.spelling),
-                      "in_prose": "50 definitions, ordinals 100-149",
+                      "in_prose": "51 definitions, ordinals 100-150",
                    "says": "definitions in the spaced `**One hundred and Nth:` frame"},
     "dangling": {"value": 0, "of": lambda a: sum(len(cs) for cs in a.unresolvable.values()),
                  "in_prose": "**0 citations name an ordinal this file defines nowhere**",

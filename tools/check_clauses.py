@@ -138,6 +138,11 @@ CLAUSE_DEBT = {
     # 0 from the first run, and it took one added test to get there: `check_clauses
     # --tool cause_bounds` named the `newimage` clause's absent-row branch as a
     # GUARANTEED survivor before any test reached it (#220).
+    # 0 from the first run, and the seam was built before the clauses were: all seven of
+    # `bullet_citations`' tags have a fixture that plants a fault only that tag catches, and
+    # the two-directional debt pair is plantable because `findings()` takes its `debt` as an
+    # argument -- its one live entry is a file no test may write to (#216).
+    "bullet_citations": 0,
     "cause_bounds": 0,
     "caution_numbers": 0,
     "check_clauses": 0,

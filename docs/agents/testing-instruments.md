@@ -2,7 +2,7 @@
 
 `docs/agents/measuring.md` is about measuring Fiji. This file is about the other direction: an
 instrument in `tools/` that publishes a committed asset and gates it with `--check` is itself code
-nobody measured, and **57 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, [#220](https://github.com/aseeber/PyFiji/issues/220) the 53rd, [#193](https://github.com/aseeber/PyFiji/issues/193) the 54th (`port_barrier`), [#199](https://github.com/aseeber/PyFiji/issues/199) the 55th (`scijava_index`), [#241](https://github.com/aseeber/PyFiji/issues/241) the 56th (`prose_pins`) and [#235](https://github.com/aseeber/PyFiji/issues/235) the 57th (`range_citations`), and it was stale every time before the ticket that added it noticed -- except at #193, #199, #241 and #235, which each found the written figure matching the derived one, four in a row, and that run is the reason to think the reading is the practice rather than the luck. **`prose_pins` is the instrument for the class of claim those three kept getting right by hand**, which is worth noticing: this sentence is not one of the claims it checks, because its number sits beside no symbol — and that is why the figure written here was **47** while the tool derived 48, found by #213 running it over an unrelated edit. It is still no argument for writing the next one down — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
+nobody measured, and **58 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, [#220](https://github.com/aseeber/PyFiji/issues/220) the 53rd, [#193](https://github.com/aseeber/PyFiji/issues/193) the 54th (`port_barrier`), [#199](https://github.com/aseeber/PyFiji/issues/199) the 55th (`scijava_index`), [#241](https://github.com/aseeber/PyFiji/issues/241) the 56th (`prose_pins`), [#235](https://github.com/aseeber/PyFiji/issues/235) the 57th (`range_citations`) and [#216](https://github.com/aseeber/PyFiji/issues/216) the 58th (`bullet_citations`), and it was stale every time before the ticket that added it noticed -- except at #193, #199, #241, #235 and #216, which each found the written figure matching the derived one, five in a row, and that run is the reason to think the reading is the practice rather than the luck. **`prose_pins` is the instrument for the class of claim those three kept getting right by hand**, which is worth noticing: this sentence is not one of the claims it checks, because its number sits beside no symbol — and that is why the figure written here was **47** while the tool derived 48, found by #213 running it over an unrelated edit. It is still no argument for writing the next one down — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
 instruments over that population and they ask different questions**, which is the split worth
 knowing before reaching for either:
 
@@ -703,6 +703,41 @@ that **all 11 go to `len`, `set` or `sorted`**. One hop is therefore the tree's 
 hop arriving tomorrow fails a pin instead of being silently skipped. *When you bound an analysis,
 derive the residue the bound excludes — otherwise the bound and a bug look identical.*
 
+### Cite the position and quote the thing, because an index is not an identifier
+
+[#216](https://github.com/aseeber/PyFiji/issues/216) ruled on a citation form this repository
+uses nineteen times: naming a list item by where it sits. **The ruling is that the form is
+allowed and the ordinal may not be the whole of the claim** — the citing sentence has to carry,
+within reach, a quotation or code span the item itself contains. Then the position is
+navigation and the quotation is the claim, and `tools/bullet_citations.py --check` reads the
+two against each other.
+
+The reason it is a rule and not a ban is that the obvious alternative — *never cite a position,
+always name the thing* — has nowhere to point when an item leads with a sentence rather than a
+symbol, and inventing an anchor for it is a second unchecked pointer. The reason it is a rule
+at all is that **an ordinal into a list resolves after the list moves**. A checker that
+verifies the position exists would have caught none of #181's five broken citations, because
+after the insertion a fourth item existed.
+
+Two things generalise past bullets:
+
+* **Distinguish an index from an identifier before you trust a number that looks like both.**
+  `CONTEXT.md`'s caution ordinals and a list position are the same shape of reference and the
+  opposite hazard: `caution_numbers --next` is `max + 1` and nothing is ever renumbered, so a
+  caution ordinal *names* and inserting one moves nothing. A position *indexes*, and inserting
+  above it moves every reference below. One of the two needs a checker over its citations and
+  the other needs a checker over its own numbering, which is why the two instruments exist and
+  why neither one covers the other's population.
+* **A tool that sweeps for a spelling cannot spell it while explaining itself, and a docstring
+  cannot defer to run time the way a fixture can.** `tests/test_prose_pins.py` joins its
+  backtick in `tick()` and `redaction_sweep` writes its terms in halves; neither move is open
+  to English prose. What is open is the **inverse word order** — write `bullet 3`, never the
+  other way round — which carries the same information and cannot match. `bullet_citations`
+  had ten hits in its own file on the first run and `range_citations` shipped with fourteen of
+  which not one was a real defect; this is the cheap fix both wanted. Keep one worked example
+  in the real word order and make it a **true** citation, so the sweep is *right* about it
+  rather than skipping it.
+
 ## What a ticket owes
 
 - Adding a `check()` clause? Give it a tag and a test that plants a fault only it catches, then
@@ -717,6 +752,10 @@ derive the residue the bound excludes — otherwise the bound and a bug look ide
   derives the population from the AST, so a new join fails the ratchet until somebody says which
   table it keys over. [#192](https://github.com/aseeber/PyFiji/issues/192) found 88 of them where
   the ticket had costed 23, and two keying on a column that is not a key.
+- Naming a **list item by its position** — a caution's, a `§N`'s, a `` `module.SYMBOL` ``'s?
+  Quote something the item says in the same sentence, or name the item and drop the ordinal.
+  `python tools/bullet_citations.py --check` resolves the three in-tree targets and reads the
+  quotation against the item the ordinal lands on (#216).
 - Adding a tool, or changing what a `--check` needs to run? `python tools/check_sweep.py --check`,
   and if your tool cannot answer a bare one, `BARE_CHECK` beside it saying which of the three
   kinds it is. An undeclared refusal and a crash are the same exit code to a sweep.
