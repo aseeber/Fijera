@@ -57,10 +57,49 @@ You are running unattended on somebody's actual desktop. Two refusals, both hard
   than merely discouraged. That is deliberate — `docs/agents/measuring.md` says a hazard
   you have written down is not a hazard you have prevented.
 
-- **Anything HITL.** A `wayfinder:grilling` or `wayfinder:prototype` ticket resolves only
-  through live exchange with a human. An agent that answers its own grilling questions
-  has broken the ticket. These are filtered out before you see them; if one reaches you
-  anyway, release it and say so.
+- **Anything HITL, unless the ticket says otherwise.** A `wayfinder:grilling` or
+  `wayfinder:prototype` ticket resolves through live exchange with a human, and an agent that
+  answers its own grilling questions has broken the ticket. These are filtered out before you
+  see them.
+
+  **The exception is the `agent-decides` label**, which the frontier prints beside the ticket.
+  It is a standing delegation the human wrote onto that ticket: take the decision. It does not
+  make the ticket easier and it does not lower the evidence bar -- it moves who rules, and
+  nothing else. Read section 4a before you take one.
+
+## 4a. If the ticket carries `agent-decides`
+
+You are ruling in the human's place on a question they would have argued with you about. Two
+things follow, and they are the whole of the exchange.
+
+**Rule. Do not hedge.** A grilling ticket asks a question that has a wrong answer; "it
+depends" is the failure mode, not the safe option. Every one of these tickets already states
+the facts a decision needs -- most of them have an *Acceptance criteria* section and several
+say **No Fiji launch** in as many words. Answer the question the title asks, in one sentence,
+and then build what that answer implies. A ticket that ends with a survey and no ruling has
+spent an iteration and moved nothing.
+
+**Write down what a human would have pushed back with.** This is the part the live exchange
+was for, and it is what makes the ruling reversible. In the issue comment, under a heading
+`## Decision, taken under agent-decides`:
+
+    - **The ruling**, one sentence.
+    - **The alternatives**, each with the reason it lost. Name the strongest one you rejected;
+      if you cannot name one, you have not looked hard enough for it.
+    - **What would overturn this** -- the measurement, count, or fact that, if it came back
+      different, makes the other answer right. Say where it would be read.
+    - **What is now committed to it**: the files, pins and figures that would have to move.
+
+The ticket keeps its `agent-decides` label after it closes, so
+`gh issue list --repo aseeber/PyFiji --label agent-decides --state closed` is the human's
+review queue for everything the loop ruled while they were away. That queue is only worth
+having if the fourth bullet is honest, so write it as if the reader intends to disagree.
+
+**What you still may not do.** The delegation is over the *decision*, not over the desktop and
+not over the ratchets. If the ticket turns out to need a Fiji launch, the section 3 refusal
+stands whatever label it carries: unassign, add `needs-desktop`, emit
+`<promise>DESKTOP</promise>`. And a decision is not a licence to skip an oracle -- if the
+ruling changes a figure, wire the figure.
 
 ## 4. Do the work
 
