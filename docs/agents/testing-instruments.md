@@ -219,6 +219,35 @@ the old reading was kept correct by where ij1 happens to put its tests rather th
 `measuring.md`'s *if no specimen exercises the branch it is decoration* is about the branch, and a
 branch with 200 specimens and no failing one is a different finding from a branch with none.
 
+### A narrowing the corpus holds no near miss for is deletable, and one planted tree kills them all
+
+A scan over a fixed corpus is a pile of narrowings — a lookbehind, a word boundary, a line anchor,
+a required paren — and **the corpus decides which of them anything can see**. Where the real tree
+happens to contain no near miss for a narrowing, that narrowing is individually deletable with the
+whole module green, and neither `--check` nor `check_clauses` can say so: the clause still fires,
+the count still lands, the asset still matches. Only a mutation pass finds it, and it finds it as a
+*run* rather than as one case.
+
+[#219](https://github.com/aseeber/PyFiji/issues/219) is the worked measurement. 17 hand-authored
+mutants over `interlaunch.py`'s four new scans, first pass **10 killed and 7 survived**, and
+**five of the seven were the same shape** — the write pattern's `(?<![.\w$])`, the qualified
+escape's trailing `\b`, the static-import scan's `^\s*`, the loader scan's `\(`, and a guard
+compared by `==` rather than containment. Every one is load-bearing on some tree; none is
+load-bearing on 1.54p, because ij1 contains no `myprops.clear()`, no `Prefs.propsTable`, no
+commented-out import and no guard quoted in a comment.
+
+The fix is **one fixture, not five**: a `planted_tree()` helper writing a three-file corpus where
+each line is one near miss, and one test asserting all four scans over it. Second pass is 16 of 17.
+Two things generalise:
+
+* **Write the fixture as a corpus, not as a case.** The narrowings share a subject, so they share a
+  plant; five separate monkeypatched regexes would have cost five tests and tested the patterns
+  rather than the scans.
+* **The survivor list is the design review.** Seven survivors read as "the tests are thin"; sorting
+  them found that six of the seven were about *what the scan refuses* and only one about what it
+  accepts, which is where a scan's defects live. The one genuinely equivalent mutant is recorded
+  beside the code with its reason, per #157's rule.
+
 ## The standing check: `tools/check_clauses.py`
 
 Run it per tool while you work, and let `--check` gate the population:
