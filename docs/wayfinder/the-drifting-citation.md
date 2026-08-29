@@ -279,3 +279,74 @@ sentences now name the census that partitions them (`check_clauses`' `CLAUSE_DEB
 two were one pin called `INLINE_CHECK` until [#214](https://github.com/aseeber/PyFiji/issues/214)
 split it, for a reason this section is about: a count over a population whose members are owed
 different things cannot go stale in a way anybody notices.
+
+## 8. The other index into a moving thing: a position in a list, and what checking it needs
+
+[#216](https://github.com/aseeber/PyFiji/issues/216) asked the same question about a different
+index. A bare `# :NNN` names a line in a file this repo does not write; a phrase like
+*`ROW_DECLARATIONS`, bullet 4* names a position in a list this repo edits every week. Both
+resolve after the target moves, and neither goes red.
+
+**The measurement.** `tools/bullet_citations.py` derives the population over `git ls-files`
+with `caution_numbers`' wrap-tolerant gap between the two words, so the one site that puts them
+either side of a `#:` continuation is not invisible the way #215's two were. #216's body listed
+**12** sites by hand; the derived population on the day it was resolved was **19** over 14
+files, and the difference is not a disagreement — seven of them were written after the ticket
+was. **Derive the query, quote the answer as a figure, and the ticket's own list becomes a
+cross-check rather than the population** (`docs/agents/testing-instruments.md`'s #227 rule,
+which is what caught this one: the ticket's list and the ticket's query are two populations).
+
+**Three of the nineteen were already wrong, and no two the same way.**
+
+* `CONTEXT.md`'s citation of the hundred-and-fourteenth caution at `:4281` said **first** and
+  its own next clause states what that caution's **second** item says. One character wrong, in
+  the caution about comparisons that cannot fail, in a file with an instrument over its numbers
+  that has nothing to say about positions inside them.
+* `docs/wayfinder/smfret-calls.md:157` counted inside a `§3` of a document whose sections have
+  never been numbered. It resolved to nothing at all and had since it was written.
+* `docs/wayfinder/the-key-and-the-column.md:316` counted inside `§4`, which is a **table**. The
+  position was real, the list was not.
+
+Nothing in this repository could see any of the three. Six more carried no evidence of what
+they meant, and the remaining ten were correct — which is the ratio worth keeping: a form that
+is right two times in three and cannot be told apart from the third.
+
+### 8.1 A count-the-items check is the obvious instrument and it is worthless
+
+#216's body says so and it is right, which is why this is worth writing down rather than
+discovering twice. [#181](https://github.com/aseeber/PyFiji/issues/181) inserted a fourth entry
+into `executer.ROW_DECLARATIONS` and broke five citations of its **bullet 4**; a checker that
+verifies the position exists would have passed every one of them, because after the insertion
+a fourth entry existed. §4's *"a dangling pointer is loud; a wrong one is not"* is the same
+sentence one subject over.
+
+**What works is the anchor.** Require the citing sentence to carry, within reach, a quotation
+or code span the item itself contains, and the ordinal stops being the claim: the quotation is,
+and the position is only how you get there. Then an insertion moves the item, the quotation
+goes with it, and the check reads the two against each other. It is `line_citations`' own
+argument — *the oracle is inside the claim* — and it needed no new idea, only a second subject.
+
+Priced on this tree: the anchor takes the checked population from **2 sites to 9**, and every
+one of the three defects above is inside the region it covers. The residue is a ticket body
+(no offline oracle, ever) or a sentence naming no target, and both are counted rather than
+dropped.
+
+### 8.2 The word order is the trap, and it caught this tool in its own docstring
+
+A tool whose corpus is `git ls-files` reads its own source, so it cannot explain the pattern it
+hunts by writing the pattern. `tools/range_citations.py` shipped with exactly that defect —
+fourteen findings, one of them its own docstring and three of them sites its worked examples
+had added to debts the ticket had already pinned. This one had **ten** in its own file on the
+first run: `§7`'s items cited inside a `.py` that has no numbered sections, and a worked example
+of the wrong form quoted as prose.
+
+`tests/test_prose_pins.py` defers the backtick to run time and `redaction_sweep` spells its
+search terms in halves. Neither move is available to a **docstring**, which is static text that
+has to read as English. What is available is the inverse order: this repository now writes
+**`bullet 3`** and never the other way round wherever a document is explaining the rule rather
+than using it. Same information, cannot match, and it reads better in a table.
+
+The one worked example kept in the tool's own word order is a *true* citation — it quotes
+`browser_launcher.py`'s live one — so it is checked exactly like the original rather than
+exempted from the check. **That is the property to want from a worked example**: not that the
+sweep skips it, but that the sweep is right about it.

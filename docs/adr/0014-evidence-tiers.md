@@ -259,8 +259,8 @@ this record's terms move.
   `tools/claim_audit.py` can only catch a gap naming something already built, not a gap
   naming a branch that is never taken.
 
-  What survives of the second bullet is its *shape*: which row goes first is decided by the
-  rows' dialogs. `MaximumFinder` really is the only one of the four whose `showDialog`
+  What survives of the *which row a mechanism first serves* bullet is its **shape**: which row
+  goes first is decided by the rows' dialogs. `MaximumFinder` really is the only one of the four whose `showDialog`
   returns `flags` directly rather than `IJ.setupDialog(imp, flags)` (`:154`), so it is still
   the only one a click can run with a **stack** in front. Full detail in
   [`non-blocking-dialogs.md`](../wayfinder/non-blocking-dialogs.md).

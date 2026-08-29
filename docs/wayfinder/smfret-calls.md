@@ -154,7 +154,9 @@ accident.
 > `fillOval` are built — `image_processor.fill_color`, `fill_rect` and `fill_oval`, the last
 > composing `oval_mask`, `wand` and `polygon_filler` exactly as ij1 does. So of the eight
 > methods that cell names, six are now here and the two left are `putPixel` and `getValue`,
-> which stage 3 reads the traces with (§3's second bullet is about the pair). `setLineWidth`
+> which stage 3 reads the traces with (the `ImageProcessor` row above is where the eight are
+> named; the §3 this line used to point into has never been a numbered section of this
+> document). `setLineWidth`
 > is **not** built and will not be: `:1210-1213` clamps the width up to 1 and only `lineTo`
 > and `drawDot` read it, so the plugin's `setLineWidth(0)` before each fill does nothing at
 > all.
