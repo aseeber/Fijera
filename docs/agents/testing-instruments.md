@@ -345,6 +345,72 @@ inventing a disagreement. This one hid one, and the reading built to be sceptica
 agreeing rows had no scepticism left over for the one row that agreed. **When an instrument is
 loose, ask what its looseness does in the agreeing direction too.**
 
+### A comparison closed over its own derivation is a decline that never declared itself
+
+`CONTEXT.md`'s hundred-and-fourteenth caution says *a comparison whose two sides come from one
+file is not a comparison*. [#197](https://github.com/aseeber/PyFiji/issues/197) found 62 of them
+in tests and [#237](https://github.com/aseeber/PyFiji/issues/237) censused the rest of the tree.
+The sharpest of the three it confirmed is **not a test**: `command_survey.py --pane pyfiji
+--check --ijpath` had been green over 106 of its 1077 leaves for eleven tickets, because the
+subject reaches the reference's own bytes through a generator —
+`command-inventory.tsv` → `bridge_rows.py` → `fiji_bridge_rows.tsv` → `fiji_bridge.install` →
+`MainWindow`. Relabelling one row in the inventory and regenerating left the pane at exit 0 with
+PyFiji drawing a label no Fiji menu has.
+
+Three things generalise, and the first is the framing that makes the other two follow.
+
+* **It is the same failure #228 named, arriving from the other side.** A `DECLINED` line says
+  *this run could have made a comparison and did not, and here is what would restore it*. A
+  closed comparison says nothing, because it believes it made one. So the fix is not a new kind
+  of check: it is a `DECLINES` entry for the arm where no second side exists, plus the real
+  comparison for the arm where one does. `check_sweep`'s `undeclined:`/`unprintable:` pair then
+  polices it, and the exit code stops carrying two different meanings.
+* **Generating an asset from a reference is what makes the generator trustworthy and what closes
+  the loop, and those are the same fact.** `bridge_rows --check` holds its table byte-identical to
+  what the inventory implies — correct, and the reason the pane's two sides could never disagree.
+  **Wherever a committed artifact is derived from another committed artifact, every downstream
+  comparison against the second one is vacuous for the derived rows.** Ask it of a generator
+  before adding a check that reads its output.
+* **The second opinion is usually already built.** Both readers #237 wired in existed and were
+  already ratcheted — against the *table*, by `bridge_rows --check --ijpath`. Nothing had asked
+  them about the rows the application **draws**, which is a different subject, because `install`
+  skips a row whose parent submenu is absent. *An oracle that exists and is pointed at the
+  neighbouring subject reads exactly like an oracle that is missing.*
+
+**A perturbation that comes back red is not yet evidence the comparison is open.** The first
+attempt at #237's second proof moved the row to a submenu with no other bridge rows; the
+generator's own count ratchet refused to regenerate, the stale table kept drawing the row where it
+was, and a *different* assertion fired. Read which one went red before crediting it.
+
+### The declaration ratchet, and where it stops being decidable
+
+The open question #237 was raised to settle is whether the census could become standing in
+[#192](https://github.com/aseeber/PyFiji/issues/192)'s shape — walk the AST, find every assertion,
+refuse to pass until somebody declares what each side's ultimate source is. **The ruling is no,
+and the line is decidability rather than cost.**
+
+`join_keys` works because *"is this column a key in that table under this row filter"* is
+answerable **from the table**: a wrong declaration goes red on its own. *"What is this side's
+ultimate source"* is whole-program provenance across a generator, a committed file and a GUI
+boot, and nothing can check the declaration — so a ratchet of 77 rulings is green the moment the
+77 exist. That is #212's residue with only one of its two directions, and it is the failure #214
+named one level out: a count is honest only where every member is owed the same thing, and here
+no member is owed anything checkable.
+
+The arithmetic says the same. The mechanical pass raised **77 hits** needing hand reading, which
+raised **9 candidates**, of which perturbation confirmed **3** — and three of the six refuted
+looked stronger than the three that survived. #197 had already measured the same rate one ticket
+earlier: seven claims to independent refuters, **six refuted**, and *"what settled each was a
+perturbation, not a re-read"*. **Before proposing a declaration ratchet, ask what makes a
+declaration wrong, and whether anything but a human can notice.**
+
+What goes standing instead is the **positive control**, one per comparison you care about: plant
+the fault, assert the run goes red, and assert *which* clause went red. Its oracle is an exit code.
+The idiom predates the ruling in three places — `tests/test_bridge_rows.py`'s two hand-edit cases
+and `test_the_comparison_fails_on_a_dropped_row_an_invented_one_and_a_swap`, whose docstring is
+the sentence to reuse: *"a comparison whose green tick has never been earned is `measuring.md`'s
+filter-that-became-a-silence"*.
+
 ## The standing check: `tools/check_clauses.py`
 
 Run it per tool while you work, and let `--check` gate the population:
