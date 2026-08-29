@@ -136,11 +136,30 @@ implies completeness it does not have is `CONTEXT.md`'s hundred-and-thirty-secon
 and this file is downstream of the ticket that wrote it.
 
 The reach of a site is decided per **statement** since #179, and what is left of the bound it
-used to carry is three sites — `structural_overlap()`, and every one of them is named in
-`OVERLAP`'s own comment. What is *not* fixed is one level in: the guard walk runs inside the
-methods where ij1 dispatches (`_GUARD_OWNERS`), and 23 dispatch tests sit outside them, where a
-statement in a guarded branch still reads as reached by the whole method. `GUARD_SHAPES` counts
-them and `report()` prints both, because a limit nobody reads is the same as no limit.
+used to carry is **one** site — `structural_overlap()`, named in `OVERLAP`'s own comment, and not
+a defect: `ij.plugin.filter.Printer.print` really is called both ways. What is *not* fixed is one
+level in: the guard walk runs inside the methods where ij1 dispatches (`_GUARD_OWNERS`), and 23
+dispatch tests sit outside them, where a statement in a guarded branch still reads as reached by
+the whole method. `GUARD_SHAPES` counts them and `report()` prints both, because a limit nobody
+reads is the same as no limit.
+
+A DISPATCH CHAIN'S LAST BRANCH IS GUARDED BY WHAT THE OTHERS SPENT
+==================================================================
+[#225](https://github.com/aseeber/PyFiji/issues/225). `else` is a guard and this file could not
+spell it: `ij.plugin.Compiler.run` tests `edit` and `options` and falls to a bare `else`, and
+`ij.plugin.filter.Filler.setup` runs five branches out and ends the same way. `_NEGATION` is the
+third guard shape — one prefix, because De Morgan makes the complement of a `||` guard a negation
+of the whole thing rather than a second combinator — and `terminal_else_regions()` names all 12
+places it fires. It is the **only** reading here that takes reach away rather than adding it, so
+its refusals are counted too: `_sole_test` will not spend a link that tests something besides the
+argument, since negating a guard that admits too many refuses too many and a refused row loses a
+site ij1 gives it.
+
+The same ticket stopped the walk reading a name's overloads as one span (`_walk_spans` against
+`_methods`), and the two are one commit because each masked the other: `Compiler.open` was reached
+without a guard down both paths, so removing either alone moved nothing at all. `SPAN_UNION` is
+what the collapse would cost if it came back and `CONTEXT.md`'s hundred-and-forty-fourth caution
+is what the pair is a specimen of.
 
 WHY `showDialog` IS NOT AN ENTRY POINT, AND WHAT THAT COST
 ==========================================================
@@ -167,7 +186,8 @@ admits. **35 attributions over 7 sites in 5 classes went away and 8 changed basi
 `structural` to `arg`** — the second kind being the half a partition of rows cannot see, which is
 what `BASIS_COUNTS` is for. Two rows changed verdict, both from `one arm of two` to
 `no fork site`, which is the *stronger* answer: `Rotate 90 Degrees Right` and `Left` reach no
-fork at all, so their invariant cells are unconditional. `SETUP_DIALOG_ROWS` is **76**.
+fork at all, so their invariant cells are unconditional. `SETUP_DIALOG_ROWS` is **75** — 76 until
+#225 read `Filler.setup`'s terminal `else` and `Label` joined them.
 
 The other half of that ticket is why it is one ticket. `pattern.search(line)` kept the **first**
 literal of a guard, so `arg.equals("fliph") || arg.equals("flipv")` read as `equals:fliph` alone.
@@ -323,7 +343,7 @@ VERDICTS = (
 )
 
 #: SHA-256 of the committed asset, so `--check` is offline. Regenerate with `--write`.
-DIGEST = "98f005f16f80df482cd406013de83be972f3c05a3197451a16ec2115a802b0ab"
+DIGEST = "8cd2e8d4fc5dacb25f70588bd45b3d9f12f12447d3d8c1c7bf467dbbe7f58aa7"
 
 #: The site counts this tree produced, per family. Pinned so a re-fetched or bumped ij1 tree
 #: that has grown a caller fails loudly instead of widening the table in silence — which is
@@ -350,32 +370,65 @@ SITE_COUNTS = {
 #: from `structural` to `arg`, which is the same site on stronger evidence, and `Edit...` lost it
 #: outright, which is the site it never reached. 537 edges went with them and 535 changed nothing,
 #: because a spurious edge only shows up where it lands on a fork site.
-BASIS_COUNTS = {"structural": 459, "arg": 103, "class-level": 28, "via": 125}
+#: **459/103 until #225 gave the terminal `else` of a dispatch chain a guard and stopped the walk
+#: reading a name's overloads as one span.** Seven attributions moved, over two classes, and the
+#: two halves are not symmetric — which is the finding, because the ticket predicted they would
+#: be. The terminal `else` alone moves **five**, all of them `ij.plugin.filter.Filler.setup:53`;
+#: the overload collapse alone moves **zero**; together they move seven, because the last two are
+#: `ij.plugin.Compiler.open:219`, which is reached by *both* defects and so is masked by either.
+BASIS_COUNTS = {"structural": 452, "arg": 105, "class-level": 28, "via": 125}
 
 #: Where a site's method is reached both unconditionally and under a guard, pinned. See
 #: `structural_overlap()`. It was **94 attributions over 24 sites in 9 classes** before #164 fixed
 #: the structural seed, 24 over 12 in 5 before #179 read guards per statement, three sites before
-#: #190 stopped reading a declaration as a call, and it is now **two** — small enough to name,
-#: which is the point: every one is explained, and each remaining one is a *different* open
-#: defect rather than this one's residue.
+#: #190 stopped reading a declaration as a call, two after it, and it is now **one** — which is
+#: where the shrinking stops, because what is left is not a defect:
 #:
 #: * `ij.plugin.filter.Printer.print` is genuinely called both ways — unguarded from
 #:   `run(ImageProcessor)` (`:31`), which is the framework's own signature, and again from
 #:   `setup`'s `equals:setup` branch (`:65`). `structural` is the true answer and the per-arg
 #:   entry is redundant rather than wrong.
-#: * `ij.plugin.Compiler.open` is **the `else` of an argument dispatch chain**, and it is
-#:   [#225](https://github.com/aseeber/PyFiji/issues/225) rather than
-#:   [#190](https://github.com/aseeber/PyFiji/issues/190). `run(String arg)` tests `edit` and
-#:   `options` and then falls to a bare `else` that calls `compileAndRun(arg)` (`:40`), which
-#:   calls `open` (`:52`). No `arg.equals` gates either line, so both read as reached by every row
-#:   — while the branch is in truth guarded by the *negation* of the two literals above it.
-#:   `Compiler.showDialog`, which this comment used to name beside it, is gone: that one **was**
-#:   #190, and `_self_calls` removed it.
 #:
-#: `Concatenator`'s entry, which this comment named before that, is gone too: its guard came from
-#: `macro = !arg.equals("")`, a negated test on an assignment, and `_guard_tests` now reads
-#: neither shape as a branch condition.
-OVERLAP = {"attributions": 4, "sites": 2, "classes": 2}
+#: **Every entry this comment used to carry beside it has been explained and removed, and the
+#: last two went together.** `ij.plugin.Compiler.open` was reached without a guard by two
+#: different paths — the terminal `else` of the argument chain (`run:36` falls to
+#: `compileAndRun(arg)` at `:40`, which calls `open` at `:52`) and the overload collapse
+#: (`edit()`'s body sat inside `run`'s union span and calls `open` at `:45`). Removing either
+#: alone left the other, so each measured zero here and this dict did not move; removing both is
+#: [#225](https://github.com/aseeber/PyFiji/issues/225). `Compiler.showDialog` was #190's
+#: declaration edge, and `Concatenator`'s entry was a negated test on an assignment, which
+#: `_guard_tests` stopped reading as a branch condition.
+#:
+#: A **growing** entry is the finding to read: it means a gated site went back to being
+#: structural for the whole class.
+OVERLAP = {"attributions": 2, "sites": 1, "classes": 1}
+
+#: The terminal `else` of an argument dispatch chain, pinned. See `terminal_else_regions()`, which
+#: names every one. [#225](https://github.com/aseeber/PyFiji/issues/225) asked for this population
+#: derived rather than listed, so a re-fetched tree that grows one is a finding rather than a
+#: silent widening — and the direction matters more here than anywhere else in this file, because
+#: a negation **takes reach away** and a wrong one hides a fork.
+#:
+#: `calling_out` is 4 of the 12, and it is why this is not the ticket's own figure of nine regions
+#: over six classes: that probe modelled the `else` as an **edge** in the call graph and counted
+#: only the regions that call a method of the class. Eight of these reach a fork site *directly*,
+#: on the statement `_basis` has read since #179 — `ij.plugin.filter.Filler.setup:52`, whose body
+#: is one `return IJ.setupDialog(imp, …)` and no call at all, is the specimen, and is why the
+#: terminal `else` alone moves five attributions where that probe measured none.
+TERMINAL_ELSE = {"regions": 12, "calling_out": 4, "classes": 11}
+
+#: What `_methods`' union of a name's overloads *would* cost the walk, pinned. See
+#: `span_union_price()`. [#225](https://github.com/aseeber/PyFiji/issues/225) stopped the walk
+#: reading it, and this is the road back, held the way #191 holds `CTOR_SEED_PRICE`: a decision is
+#: only as durable as the number it was taken on. It grows when a re-fetched tree adds an overload
+#: with another method between its occurrences — `ij.plugin.Compiler` is exactly that shape,
+#: `run(String arg)` at `:31` and a second top-level class's `run()` at `:318`.
+#:
+#: `swallowings` 544 and `methods` 376 are one population counted two ways, and the pair is a
+#: correction: `_methods`' docstring quoted #190's *"544 whole methods"*, and 544 is the number of
+#: `(union span, method it swallows)` **pairs** — 376 distinct methods, some of them inside two or
+#: three unions at once. `lines` reproduces that probe's 11 814 exactly.
+SPAN_UNION = {"swallowings": 544, "methods": 376, "classes": 28, "lines": 11814}
 
 #: What the guard reader read and what it refused, over the row-backing classes, pinned. See
 #: `guard_shapes()`. Every decision `_guard_tests` documents is a decision about a shape, and this
@@ -384,10 +437,18 @@ OVERLAP = {"attributions": 4, "sites": 2, "classes": 2}
 #:
 #: `outside_owner` is #179's own residue and the one figure here that is not about a decision: 23
 #: dispatch tests sit in methods that are not guard owners, where this walk computes no guard at
-#: all, so a statement in one of their branches still reads as reached by the whole method.
+#: all, so a statement in one of their branches still reads as reached by the whole method. It did
+#: **not** move when #225 stopped the walk collapsing overloads, which is worth saying because it
+#: could have: a helper swallowed by a union `run` span read as inside a guard owner and now reads
+#: as its own non-owner method. None of the 544 swallowings holds a dispatch test.
+#:
+#: `refused_negation` is #225's, and it counts a *looseness* rather than a drop — see
+#: `guard_shapes()`. 17 of the 265 guards are conditions holding a dispatch test **and** something
+#: else, so a terminal `else` below one of them leaves its literal admitted rather than negating
+#: it. `ij.plugin.filter.Filler.setup:49` is the specimen and the reason the reading exists.
 GUARD_SHAPES = {"tests": 287, "guards": 265, "dropped_negated": 4, "dropped_assignment": 8,
                 "dropped_argument": 1, "dropped_comment": 1, "two_tests_and": 2,
-                "outside_owner": 23}
+                "outside_owner": 23, "refused_negation": 17}
 
 #: The row-backing classes the framework reaches with **no entry method at all**, pinned. See
 #: `no_entry_classes()`. Made visible by [#164](https://github.com/aseeber/PyFiji/issues/164),
@@ -408,11 +469,11 @@ NO_ENTRY = {"classes": 12, "rows": 12, "supers": 2, "with_a_site": 4}
 #:
 #: The constructor **is** the framework's unconditional call for those twelve, so seeding the
 #: structural closure there would be right if the closure were sound. It is not: the whole price
-#: falls on one row, `ROI Manager...`, whose 14 `class-level` attributions would become
-#: `structural` claims — `delete`, `open`, `saveOne`, `saveMultiple`, `multiMeasure`,
-#: `multiCrop`, `removePositions` and `scale`, every one of them a button handler that a click on
-#: the menu row does not run. The tool would read as *more* resolved (`class-level` 28 to 14) and
-#: be less correct, which is the one direction this table exists to refuse.
+#: falls on one row, `ROI Manager...`, whose `class-level` attributions would become `structural`
+#: claims — `delete`, `open`, `saveOne`, `saveMultiple`, `multiMeasure` and `removePositions`,
+#: every one of them a button handler that a click on the menu row does not run. The tool would
+#: read as *more* resolved and be less correct, which is the one direction this table exists to
+#: refuse.
 #:
 #: **The cause is one edge and it is measured**: `RoiManager.runCommand(String cmd)` is a second
 #: dispatcher with `run(String arg)`'s exact shape, `setOverlay:2913` calls it with the literal
@@ -422,7 +483,14 @@ NO_ENTRY = {"classes": 12, "rows": 12, "supers": 2, "with_a_site": 4}
 #: `showWindow:132` (`add("Center", scrollPane)` is `Container.add`, not this class's `add`) takes
 #: it to 8 — that is, moves nothing. So when this pin reaches zero the seed is takeable, and until
 #: then it is not: [#226](https://github.com/aseeber/PyFiji/issues/226).
-CTOR_SEED_PRICE = {"attributions": 14, "rows": 1, "classes": 1}
+#:
+#: **14 until #225, and the sentence above is why the pin is worth having.** That ticket undid the
+#: overload collapse for its own reasons and this fell out with it: the reach went to exactly the
+#: 6 fork-site methods #191 predicted, and the price to 11 attributions — `multiCrop:1352,1353`
+#: and `scale:2411` are the three that left, all three of them false. So a road not taken got
+#: cheaper by three without anybody costing it again, which is the whole argument for pinning a
+#: counterfactual and is `CONTEXT.md`'s hundred-and-forty-fifth caution paying for itself once.
+CTOR_SEED_PRICE = {"attributions": 11, "rows": 1, "classes": 1}
 
 COLUMNS = (
     "label", "paths", "klass", "arg", "outcome", "tier",
@@ -634,6 +702,100 @@ def _guard_tests(line: str, pattern: re.Pattern | None) -> tuple[str, ...]:
                  if not _negated(line[:m.start()]))
 
 
+#: A line that **opens a branch**, with the closing brace of the branch before it allowed in
+#: front: `if (`, `} else if (`, `else {`, and a bare `else` with its body on the next line are
+#: all of ij1's spellings. `else if` is told from `else` by the tail, because the chain reader in
+#: `reach` needs the difference — an `else if` continues a chain and a plain `else` terminates it.
+#:
+#: Anchored at the start of the line, which is exact for ij1's formatting and deliberately narrow:
+#: a branch this does not recognise leaves the chain reader with nothing to negate, so the else
+#: reads as ungated and the site stays `structural` — the reading this file had before #225 and
+#: the direction that cannot hide a fork.
+_BRANCH = re.compile(r"^\s*(?:\}\s*)*(?P<head>else\s+if|else|if)\b\s*(?P<tail>.*)$")
+
+
+def _branch_opener(line: str) -> str | None:
+    """`"if"`, `"else if"`, `"else"`, or `None` for a line that opens no branch.
+
+    `else if` is normalised to two words however ij1 spaced it, and an `if` that is a **word
+    inside** something else cannot reach here because the match is anchored. The one shape that
+    needs care is `else` followed by an `if` on the *next* line, which Java allows and this tree
+    does not use: it would read as a terminal `else` and negate the chain one branch early, which
+    widens the else's guard rather than narrowing it. `terminal_else_regions()` is the census that
+    would show it arriving.
+    """
+    m = _BRANCH.match(line)
+    if not m:
+        return None
+    head = m.group("head")
+    return "else if" if head.startswith("else") and head != "else" else head
+
+
+#: What may be left of a branch condition once its argument tests are struck out, for the
+#: condition to still be **only** a statement about the argument: the grouping parentheses and
+#: Java's `or`. Anything else — a conjunct, a comparison, a call — means the branch can be false
+#: for reasons that say nothing about the argument.
+_ONLY_ARG = frozenset("()| \t")
+
+
+def _sole_test(line: str, pattern: re.Pattern | None) -> bool:
+    """Whether `line`'s branch condition is **nothing but** tests on the row's argument.
+
+    Asked of a dispatch chain's links and of nothing else, because it is the one place where
+    `_guard_tests`' union-for-a-conjunction reading flips direction. That reading is stated as
+    safe on the ground that *"a guard admitting too few drops a site"* — true while a guard is
+    read positively, and **false under the negation** a terminal `else` needs: negating a guard
+    that admits too many refuses too many, and the site is dropped from a row that reaches it.
+
+    `ij.plugin.filter.Filler.setup:49` is the specimen and it cost this reading a rewrite.
+    `} else if (roi!=null && roi.getType()==Roi.POINT && arg.equals("fill")) {` yields
+    `equals:fill` like any other link, so a chain that spends it puts `fill` in the negation and
+    `Fill` stops reaching `:53` — which ij1 runs for exactly that row, whenever the selection is
+    not a point. The link is refused instead: its literal stays admitted by the `else`, which is
+    the widening direction and the one that cannot hide a fork.
+
+    A condition that wraps across lines has no closing parenthesis here and is refused for the
+    same reason. A disjunction of non-argument terms (`if (foo || arg.equals("x"))`) is refused
+    too, although negating it would be sound — `terminal_else_regions()` counts the refusals so
+    the looseness is a number rather than a shrug.
+    """
+    if pattern is None:
+        return False
+    m = _BRANCH.match(line)
+    if not m or not m.group("tail").startswith("("):
+        return False
+    tail = m.group("tail")
+    depth = 0
+    for i, ch in enumerate(tail):
+        depth += (ch == "(") - (ch == ")")
+        if depth == 0:
+            condition = tail[1:i]
+            break
+    else:
+        return False
+    residue = pattern.sub("", condition)
+    return bool(condition) and set(residue) <= _ONLY_ARG
+
+
+def _line_depth(line: str, depth: int) -> int:
+    """The brace depth a line's own statement sits at, which is not the depth it is entered with.
+
+    `} else {` is entered at the depth of the `if`'s **body** and its `else` belongs to the `if`:
+    without this, a chain whose branches are braced never matches its own terminal `else` and
+    #225's negation fires only on ij1's unbraced chains. Only the braces *before* the first other
+    character count, so a line that closes a block and opens an unrelated one is read at the depth
+    it closes to.
+    """
+    closing = 0
+    for ch in line:
+        if ch.isspace():
+            continue
+        if ch != "}":
+            break
+        closing += 1
+    return depth - closing
+
+
 def _statement_stem(line: str, at: int) -> str:
     """The statement context to the left of a test at `at`, with prefix negation stripped.
 
@@ -666,6 +828,20 @@ def _is_condition(line: str, at: int) -> bool:
 #: separator because no test literal in the tree contains it — `tests/test_macro_fork.py` is where
 #: that is measured rather than assumed.
 _ALTERNATIVE = "||"
+
+#: How a **terminal `else`** of an argument dispatch chain is spelled, and the third guard shape in
+#: this file. [#225](https://github.com/aseeber/PyFiji/issues/225) asked whether the negation is a
+#: new shape or whether `_admits` grows a sense of the chain, and the answer is that it is one
+#: prefix, because De Morgan makes it one: the else of `if (arg.equals("edit")) … else if
+#: (arg.equals("options")) … else …` admits every argument that **no** literal above it admits,
+#: which is `not(` the `||` guard those literals already spell `)`. So the negation wraps a whole
+#: guard rather than sitting on each alternative, `_guard_tests` is untouched, and `_admits` grows
+#: one line rather than a second combinator.
+#:
+#: Unambiguous by construction: a guard always begins with one of `_ARG_TEST_TAIL`'s four kinds,
+#: so no un-negated guard can begin with this prefix, and no *literal* can either — a literal is
+#: never the head of the string. `tests/test_macro_fork.py` plants the round trip.
+_NEGATION = "not:"
 
 #: A call to a method of *this* class: a bare name followed by `(`, not preceded by a `.`.
 #: Deliberately loose **inside a method body** — an over-wide edge there makes an arg's reach
@@ -800,35 +976,48 @@ def _method_spans(lines: list[str]) -> list[tuple[str, str, int, int]]:
 
 
 def _methods(lines: list[str]) -> dict[str, tuple[int, int]]:
-    """`name -> (first line, last line)` for every method whose body opens on its own line.
+    """`name -> (first line, last line)`, a name's overloads **unioned** into one span.
 
-    Overloads collapse onto one name, widening that name's body to the union — which again
-    errs towards a larger reach. A method whose signature wraps across lines is missed and its
-    sites then attribute to the enclosing name, so `_enclosing` and this agree by construction:
-    both anchor on `_SIGNATURE`.
+    This is the *name-level* answer and it is no longer the walk's unit: `_walk_spans` below is,
+    since [#225](https://github.com/aseeber/PyFiji/issues/225). What is left here is the closure's
+    vocabulary — `calls`, `guarded`, `structural` and `per_arg` are all keyed on a name, because
+    `_enclosing` names a site's method and nothing else, so a per-signature *answer* would have no
+    site to attach to. The union of the spans is what stopped being read.
 
-    **What the union costs is now measured rather than assumed**, because
-    [#190](https://github.com/aseeber/PyFiji/issues/190) was asked to price not doing it before
-    taking a cheaper fix. Over the 155 row-backing classes the unions swallow **544** whole methods
-    of some other name in **28** classes and gain **11 814** lines over their own bodies — and a
-    walk keyed on one span per *signature* instead lands on the identical table: `structural` 459,
-    `arg` 103, the same two rows moved, and `guard_at` identical at 800, because a guard closes on
-    brace depth before a union span leaves the method that set it. So the collapse is 59
-    method-memberships of extra reach against 50 for the declaration edge alone, and **not one of
-    the extra nine reaches a fork site**.
+    **What the union cost is `span_union_price()`**, which is the census #225 turned from a
+    sentence into a reading: 544 whole methods of some other name swallowed in 28 classes, 11 814
+    lines of excess span. [#190](https://github.com/aseeber/PyFiji/issues/190) priced *stopping*
+    it at nothing — `structural` 459 and `arg` 103 either way — and that measurement was right and
+    was not the whole story, because the collapse is half of a pair whose other half was masking
+    it. Both are `ij.plugin.Compiler.open`; see `_walk_spans` and `reach`.
 
-    It is load-bearing in two places, both of them asserted rather than argued: `entry_methods`
-    relies on one matching overload making the whole name an entry point
-    (`ij.plugin.filter.ScaleDialog` declares `setup(String, ImagePlus)` and a helper `setup()`),
-    and `reach`'s one-writer-per-line note for `guard_at` is a fact about these unions overlapping.
-    Undoing it is [#225](https://github.com/aseeber/PyFiji/issues/225), where it is half of a pair
-    that cannot be measured one at a time.
+    A method whose signature wraps across lines is missed and its sites then attribute to the
+    enclosing name, so `_enclosing` and this agree by construction: both anchor on `_SIGNATURE`.
     """
     spans: dict[str, tuple[int, int]] = {}
     for name, _, lo, hi in _method_spans(lines):
         was_lo, was_hi = spans.get(name, (lo, hi))
         spans[name] = (min(was_lo, lo), max(was_hi, hi))
     return spans
+
+
+def _walk_spans(lines: list[str]) -> list[tuple[str, int, int]]:
+    """`(name, first line, last line)` per method **occurrence** — what `reach` walks, since #225.
+
+    One line of code and the whole of the second defect in
+    [#225](https://github.com/aseeber/PyFiji/issues/225). Walking `_methods`' union instead put
+    every method declared *between* two overloads inside the first one's body:
+    `ij.plugin.Compiler` declares `run(String arg)` at `:31` and — in a second top-level class in
+    the same file — `run()` at `:318`, so the union was `:31-322` and `edit()`'s own call to
+    `open` at `:45` was read as a call from `run`, under whatever guard state `run`'s dispatch
+    chain had left live. `span_union_price()` is how big that is across the tree.
+
+    Kept as its own function rather than inlined **so it can be put back**: the two defects #225
+    removed masked each other, each measuring zero alone, and the only way a test can still say so
+    is to restore one at a time. `tests/test_macro_fork.py` swaps this and `_branch_opener` for
+    their pre-#225 readings and asserts the site goes back to `structural` under either.
+    """
+    return [(name, lo, hi) for name, _, lo, hi in _method_spans(lines)]
 
 
 def _first_string_param(params: str) -> str | None:
@@ -862,13 +1051,17 @@ def _param_types(params: str) -> tuple[str, ...]:
 def entry_methods(lines: list[str]) -> frozenset[str]:
     """The method **names** in `lines` that the framework calls with none of the row's logic between.
 
-    One matching overload makes the name an entry point, because `_methods` collapses overloads
-    onto one span. That is a widening — `ij.plugin.filter.ScaleDialog` declares both
-    `setup(String, ImagePlus)` and a helper `setup()`, and the union span puts the helper's body
-    inside the structural set — and widening is the direction that cannot hide a fork. The
-    opposite case is measured and handled by construction: `ij.plugin.frame.ContrastAdjuster`
-    declares `setup()` and `setup(ImagePlus)`, *neither* the framework's, so `setup` is not an
-    entry point there at all.
+    One matching overload makes the whole **name** an entry point. The reason used to be that
+    `_methods` collapsed overloads onto one span, and since
+    [#225](https://github.com/aseeber/PyFiji/issues/225) it is not — `_walk_spans` walks each
+    signature's own body — but the answer is the same, because everything downstream is keyed on
+    a name: `_enclosing` gives a site its method's *name*, `reach` closes over names, and
+    `_method_basis` asks whether a name is in the structural set. `ij.plugin.filter.ScaleDialog`
+    declares both `setup(String, ImagePlus)` and a helper `setup()`, and the helper is inside the
+    structural set either way. That is a widening, and widening is the direction that cannot hide
+    a fork. The opposite case is measured and handled by construction:
+    `ij.plugin.frame.ContrastAdjuster` declares `setup()` and `setup(ImagePlus)`, *neither* the
+    framework's, so `setup` is not an entry point there at all.
 
     **The constructor is deliberately not in this set, and #191 priced the alternative rather
     than arguing it.** Twelve row-backing classes declare no entry method at all — see
@@ -923,6 +1116,67 @@ def dispatch_names(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
                 if m and m.group("field") in fields:
                     stored.add(m.group("field"))
     return dict(params), stored
+
+
+def _guard_walk(lines: list[str], lo: int, hi: int,
+                pattern: re.Pattern | None) -> typing.Iterator[tuple[int, str | None, str | None]]:
+    """Per line of one method occurrence: `(index, the guard live on it, a negation opened here)`.
+
+    The state machine, extracted so that the walk and the census that reports it cannot disagree —
+    `reach` reads the guard, `terminal_else_regions` reads the third element, and a census that
+    re-derived the chain would be a second reading of the same lines, which is what
+    `docs/agents/measuring.md` calls a count with nothing asserting it.
+
+    Two states, and the chain is the one [#225](https://github.com/aseeber/PyFiji/issues/225)
+    added. `guard` is the branch condition live at the current line and closes on brace depth,
+    unchanged since #179. `chain` is the literals the dispatch chain at `chain_depth` has already
+    **spent**, so that a terminal `else` can be guarded by their negation instead of by nothing —
+    which is what `ij.plugin.Compiler.run:36` needed and no guard in this file could spell.
+
+    A branch at the chain's own depth that is not a link breaks the chain, so a later `else` has
+    nothing to negate. That is the tightened reading the ticket was told to take, and it is the
+    difference between these regions and its first probe's, which let an `else` inherit any test
+    above it in the method and attributed nineteen of its twenty moved cells to
+    `ij.plugin.filter.ImageMath:464` — an `else` on `if (gd!=null && gd.wasCanceled())`, which has
+    nothing to do with the argument.
+
+    The index is 0-based into `lines`, matching `reach`'s own convention; the signature line is
+    not walked.
+    """
+    guard: str | None = None
+    guard_depth = 0
+    depth = 0
+    chain: list[str] = []
+    chain_depth = 0
+    for k in range(lo, min(hi, len(lines))):
+        line = lines[k]
+        here = _line_depth(line, depth)
+        opens = _branch_opener(line)
+        test = _guard_tests(line, pattern)
+        opened = bool(test)
+        negation: str | None = None
+        if test:
+            # Only a link that is *nothing but* argument tests is spent into the chain. The
+            # positive guard on this line is unaffected and stays the union it has been since
+            # #179; what a refused link costs is that its literal is still admitted by the
+            # terminal `else`, which is wider and cannot hide a fork. `_sole_test`.
+            spend = list(test) if _sole_test(line, pattern) else []
+            if opens == "else if" and chain and chain_depth == here:
+                chain = chain + spend
+            else:
+                chain, chain_depth = spend, here
+            guard, guard_depth = _ALTERNATIVE.join(test), depth
+        elif opens == "else" and chain and chain_depth == here:
+            negation = _NEGATION + _ALTERNATIVE.join(chain)
+            guard, guard_depth = negation, depth
+            chain, opened = [], True
+        elif opens is not None and chain_depth == here:
+            chain = []
+        yield k, guard, negation
+        after = depth + line.count("{") - line.count("}")
+        if guard is not None and after <= guard_depth and not opened:
+            guard = None
+        depth = after
 
 
 class Reach(typing.NamedTuple):
@@ -982,9 +1236,18 @@ def reach(
     reaches the method — `Transformer.setup:22` is inside `setup`, which the framework calls for
     every row of the class, and inside `if (arg.equals("fliph") || arg.equals("flipv"))`, which
     two of its four rows fail.
+
+    **What the walk's unit is, is `_walk_spans`, and it is one span per signature since
+    [#225](https://github.com/aseeber/PyFiji/issues/225).** The vocabulary above is unchanged —
+    `calls`, `guarded`, `structural` and `per_arg` are still keyed on a **name**, because
+    `_enclosing` gives a site its method's name and nothing finer — but a method declared between
+    two overloads is no longer walked as part of the first one's body. The guard itself is
+    `_guard_walk`, which is also where the chain lives: a terminal `else` is guarded by the
+    negation of the literals its chain already spent, so `Compiler.run:36` is a guard now rather
+    than a hole.
     """
-    spans = _methods(lines)
-    names = set(spans)
+    occurrences = _walk_spans(lines)
+    names = {name for name, _, _ in occurrences}
     entries = entry_methods(lines) if entries is None else frozenset(entries)
     params, stored = dispatch_names(lines)
     # One pattern per guard owner, from that method's own parameter plus any field the argument is
@@ -992,38 +1255,26 @@ def reach(
     # `guarded`/`free` are only written for an owner in `_GUARD_OWNERS`.
     tests = {owner: _arg_test(params.get(owner, set()) | stored)
              for owner in _GUARD_OWNERS & names}
-    calls: dict[str, set[str]] = {name: set() for name in spans}
+    calls: dict[str, set[str]] = {name: set() for name in names}
     guarded: dict[str, set[str]] = collections.defaultdict(set)
     free: set[str] = set()
     guard_at: dict[int, str] = {}
 
-    for owner, (lo, hi) in spans.items():
-        pattern = tests.get(owner)
-        guard: str | None = None
-        guard_depth = 0
-        depth = 0
-        for k in range(lo, min(hi, len(lines))):
-            line = lines[k]
-            test = _guard_tests(line, pattern)
-            if test:
-                guard = _ALTERNATIVE.join(test)
-                guard_depth = depth
-            called = (_self_calls(line) & names) - {owner}
+    for owner, lo, hi in occurrences:
+        for k, guard, _ in _guard_walk(lines, lo, hi, tests.get(owner)):
+            called = (_self_calls(lines[k]) & names) - {owner}
             calls[owner] |= called
             if called and owner in _GUARD_OWNERS:
                 (guarded[guard] if guard is not None else free).__ior__(called)
             if guard is not None and owner in _GUARD_OWNERS:
-                # One writer per line in this tree: two guard owners' spans can overlap, because
-                # `_methods` unions a name's overloads and a third method can sit between them, but
-                # no line is then live under a guard in both. `tests/test_macro_fork.py` measures
-                # that over the whole tree rather than this branching on it — a collision handler
-                # no specimen exercises is decoration, and `docs/agents/measuring.md` says to
-                # delete it.
+                # One writer per line, and since #225 by construction rather than by measurement:
+                # `_walk_spans` yields one span per signature and `_method_spans` resumes after the
+                # brace that closes each, so no two spans overlap at all. It was a measured fact
+                # about the union before that — two guard owners' spans could overlap where a name's
+                # overloads had a third method between them — and `tests/test_macro_fork.py` still
+                # checks it over the whole tree, because a fact that became free is worth knowing
+                # if it stops being.
                 guard_at[k + 1] = guard
-            after = depth + line.count("{") - line.count("}")
-            if guard is not None and after <= guard_depth and not test:
-                guard = None
-            depth = after
 
     # A guard owner's own edges are split, so the closure must not walk the guarded ones out of
     # it — the first draft seeded `close` with `run` and followed `calls["run"]`, which holds
@@ -1157,7 +1408,14 @@ def _admits(guard: str, arg: str) -> bool:
     A guard may hold several alternatives joined by `_ALTERNATIVE`, and then **any** of them
     admitting is enough — see `_guard_tests` for why that is the reading even where the line
     spells `&&`.
+
+    A guard under `_NEGATION` is the terminal `else` of a dispatch chain and admits exactly the
+    arguments the rest of it refuses (#225). It is the one guard in this file whose sense is
+    **all**, not **any**, and it gets there by negating the any rather than by a second
+    combinator: `not(a || b)` is `!a && !b`.
     """
+    if guard.startswith(_NEGATION):
+        return not _admits(guard[len(_NEGATION):], arg)
     return any(_admits_one(one, arg) for one in guard.split(_ALTERNATIVE))
 
 
@@ -1240,20 +1498,28 @@ def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
     some *other* method — `ij.plugin.filter.ImageMath.dialogItemChanged:485` is the worked case,
     three literals on one line — gates statements this file still reads as reached by the whole
     method. Same shape as the defect #179 fixed, one level further in.
+
+    `refused_negation` is [#225](https://github.com/aseeber/PyFiji/issues/225)'s, and it counts a
+    *looseness* rather than a drop: a branch condition holding a dispatch test **and** something
+    else is still a guard, and is refused only as a link a terminal `else` may negate
+    (`_sole_test`). Every refusal leaves its literal admitted by that `else`, so this figure is
+    the size of the widening the negation deliberately keeps.
+
+    Like every other figure here it is taken with the **class-wide** pattern rather than the
+    owner's own, which is what makes this a census of lines: a condition testing one entry
+    method's parameter and another's would read as pure here and be refused by the walk. No line
+    in this tree does that — `tests/test_macro_fork.py` measures the two readings against each
+    other over all 265 guard lines and finds zero disagreements — and saying which reading a
+    number is taken under is cheaper than discovering later that two numbers were never the same
+    question.
     """
     counts: dict[str, int] = dict.fromkeys(
         ("tests", "guards", "dropped_negated", "dropped_assignment", "dropped_argument",
-         "dropped_comment", "two_tests_and", "outside_owner"), 0)
-    classes = sorted({r["klass"] for r in _read_tsv(EFFECTS) if r["klass"] != "-"})
-    for klass in classes:
-        path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
-        if not path.exists():
-            continue
-        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+         "dropped_comment", "two_tests_and", "outside_owner", "refused_negation"), 0)
+    for klass, lines in _row_backing(tree):
         params, stored = dispatch_names(lines)
-        spans = _methods(lines)
         owner_of: dict[int, str] = {}
-        for owner, (lo, hi) in spans.items():
+        for owner, lo, hi in _walk_spans(lines):
             for k in range(lo, min(hi, len(lines))):
                 owner_of.setdefault(k, owner)
         every = _arg_test(set().union(*params.values(), stored) if params or stored else set())
@@ -1282,6 +1548,8 @@ def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
             counts["dropped_negated"] += len(found) - len(live)
             if live:
                 counts["guards"] += 1
+                if not _sole_test(line, every):
+                    counts["refused_negation"] += 1
             if len(live) > 1 and "&&" in line:
                 counts["two_tests_and"] += 1
     return counts
@@ -1339,6 +1607,109 @@ def structural_overlap(tree: pathlib.Path = TREE) -> tuple[int, int, int, dict[s
                 classes.add(row["klass"])
                 families[family] += 1
     return attributions, len(keys), len(classes), dict(families)
+
+
+class ElseRegion(typing.NamedTuple):
+    """One terminal `else` of an argument dispatch chain, and what the negation over it says."""
+
+    klass: str
+    method: str
+    #: The line the `else` is on, 1-based.
+    at: int
+    #: The guard `_guard_walk` opened here, `_NEGATION` and all.
+    negates: str
+    #: The methods of this class the region calls, which is how it reaches a fork site indirectly.
+    calls: tuple[str, ...]
+
+
+def _row_backing(tree: pathlib.Path) -> list[tuple[str, list[str]]]:
+    """The row-backing classes whose source is in `tree`, each with its lines. One reading of
+    `command-effects.tsv`'s `klass` column, shared by the three censuses that walk it."""
+    out = []
+    for klass in sorted({r["klass"] for r in _read_tsv(EFFECTS) if r["klass"] != "-"}):
+        path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
+        if path.exists():
+            out.append((klass, path.read_text(encoding="utf-8", errors="replace").splitlines()))
+    return out
+
+
+def terminal_else_regions(tree: pathlib.Path = TREE) -> list[ElseRegion]:
+    """Every terminal `else` the negation guard fires on, over the row-backing classes.
+
+    The population [#225](https://github.com/aseeber/PyFiji/issues/225) was told to derive rather
+    than list, so a re-fetched tree that grows one is a `--check` finding rather than a silent
+    widening. It is read straight off `_guard_walk`, which is the walk itself — the alternative
+    was a second reading of the same lines, and two readings of one thing is how the two disagree.
+
+    **It is not the ticket's nine.** That figure came from a probe that modelled the terminal
+    `else` as an **edge** in the call graph and counted the regions that call out; this counts the
+    regions a **guard** is now live over, which is #179's mechanism and reaches a site directly as
+    well as through a call. Four of these twelve call out, and the eight that do not are exactly
+    what the edge reading could not see — `ij.plugin.filter.Filler.setup:52` among them, whose
+    body is `return IJ.setupDialog(imp, …)` and no call at all.
+    """
+    out: list[ElseRegion] = []
+    for klass, lines in _row_backing(tree):
+        params, stored = dispatch_names(lines)
+        names = {name for name, _, _ in _walk_spans(lines)}
+        tests = {owner: _arg_test(params.get(owner, set()) | stored)
+                 for owner in _GUARD_OWNERS & names}
+        for owner, lo, hi in _walk_spans(lines):
+            pattern = tests.get(owner)
+            if pattern is None:
+                continue
+            current: int | None = None
+            for k, guard, negation in _guard_walk(lines, lo, hi, pattern):
+                if negation is not None:
+                    out.append(ElseRegion(klass, owner, k + 1, negation, ()))
+                    current = len(out) - 1
+                elif current is not None and guard != out[current].negates:
+                    current = None
+                if current is None:
+                    continue
+                called = (_self_calls(lines[k]) & names) - {owner}
+                if called:
+                    out[current] = out[current]._replace(
+                        calls=tuple(sorted(set(out[current].calls) | called)))
+    return out
+
+
+def span_union_price(tree: pathlib.Path = TREE) -> dict[str, int]:
+    """What `_methods`' union of a name's overloads would cost the walk, if the walk still read it.
+
+    The counterfactual [#225](https://github.com/aseeber/PyFiji/issues/225) removed, kept as a
+    reading for the same reason #191's `CTOR_SEED_PRICE` is one: a road not taken is only as
+    durable as the number it was measured on, and this is the road *back*. It grows when a
+    re-fetched tree adds an overload with a method between its occurrences, which is the shape
+    `ij.plugin.Compiler` is — `run(String arg)` at `:31` and a second top-level class's `run()`
+    at `:318`, with everything between them swallowed.
+
+    **`swallowings` is 544 and `methods` is 376, and the difference is the correction.**
+    `_methods`' docstring said *"the unions swallow 544 whole methods of some other name"* from
+    #190's probe, and 544 is the number of `(union span, method it swallows)` **pairs**: 376
+    distinct methods, some of them inside two or three unions at once. `lines` is 11 814, counted
+    inclusively, and that figure is reproduced exactly.
+    """
+    out = dict.fromkeys(("swallowings", "methods", "classes", "lines"), 0)
+    classes: set[str] = set()
+    for klass, lines in _row_backing(tree):
+        occurrences = _method_spans(lines)
+        union = _methods(lines)
+        for name, _, lo, hi in occurrences:
+            inside = sum(1 for other, (ulo, uhi) in union.items()
+                         if other != name and ulo < lo and hi < uhi)
+            out["swallowings"] += inside
+            out["methods"] += bool(inside)
+            if inside:
+                classes.add(klass)
+        for name, (ulo, uhi) in union.items():
+            own: set[int] = set()
+            for other, _, lo, hi in occurrences:
+                if other == name:
+                    own |= set(range(lo, hi + 1))
+            out["lines"] += len(set(range(ulo, uhi + 1)) - own)
+    out["classes"] = len(classes)
+    return out
 
 
 #: A class declaration naming a superclass, for the one question `no_entry_classes` asks of it:
@@ -1754,6 +2125,24 @@ def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
         out.append(f"  THE LIMIT: {shapes['outside_owner']} dispatch tests are in methods that "
                    f"are not guard owners,")
         out.append("  where no guard is computed at all — the same shape #179 fixed, one level in.")
+        regions = terminal_else_regions()
+        got = (len(regions), sum(1 for r in regions if r.calls), len({r.klass for r in regions}))
+        pin = (TERMINAL_ELSE["regions"], TERMINAL_ELSE["calling_out"], TERMINAL_ELSE["classes"])
+        flag = "" if got == pin else f"  <-- pinned {pin}"
+        out.append(f"  the terminal `else` of a chain, guarded by the negation since #225: "
+                   f"{got[0]} regions,")
+        out.append(f"               {got[1]} calling out, over {got[2]} classes{flag}. "
+                   f"`--else` names them.")
+        out.append("  THE ONE THAT TAKES REACH AWAY: every other reading in this file widens when")
+        out.append("  it is wrong. A negation narrows, so a wrong one hides a fork rather than")
+        out.append(f"  inventing one, and {shapes['refused_negation']} guards are refused as links "
+                   f"to keep it wide.")
+        price = span_union_price()
+        flag = "" if price == SPAN_UNION else f"  <-- pinned {SPAN_UNION}"
+        out.append(f"  the collapse this walk stopped reading (#225): {price['swallowings']} "
+                   f"swallowings of {price['methods']} methods")
+        out.append(f"               in {price['classes']} classes, {price['lines']} lines of "
+                   f"excess span{flag}")
 
     setup = [r for r in rows if "setup-dialog" in r["families"].split("+")]
     tiers = collections.Counter(r["tier"] or "(not measured)" for r in setup)
@@ -1805,6 +2194,30 @@ def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
             pin = SITE_COUNTS[name]
             flag = "" if n == pin else f"  <-- pinned {pin}"
             out.append(f"  {name:20s} {n:4d}{flag}")
+    return "\n".join(out)
+
+
+def report_else(regions: list[ElseRegion]) -> str:
+    """The terminal-`else` regions, one per line, with the negation spelled out.
+
+    Printed rather than summarised because this is the one guard in the file that **removes**
+    reach: `TERMINAL_ELSE` says how many there are and a count cannot be read against the java,
+    while `not:equals:clear||equals:draw||equals:label||equals:outside` beside
+    `Filler.setup:52` can. A ruling on a new region is a reading of five lines of ij1, and this
+    is what makes those five lines findable.
+    """
+    out = [f"terminal `else` of an argument dispatch chain: {len(regions)} regions, "
+           f"{sum(1 for r in regions if r.calls)} calling out, "
+           f"over {len({r.klass for r in regions})} classes", ""]
+    for r in sorted(regions):
+        calls = f"  calls {' '.join(r.calls)}" if r.calls else ""
+        out.append(f"  {r.klass}.{r.method}:{r.at}")
+        out.append(f"      admits every argument but {r.negates[len(_NEGATION):]}{calls}")
+    out.append("")
+    out.append("A region admits an argument its chain never spent, which is why a link holding a")
+    out.append("test AND something else is refused rather than negated (`_sole_test`): negating a")
+    out.append("guard that admits too many refuses too many, and a refused row loses a site it")
+    out.append("reaches. `ij.plugin.filter.Filler.setup:49` is the specimen.")
     return "\n".join(out)
 
 
@@ -1965,6 +2378,22 @@ def check(argv_quiet: bool = False) -> int:
                 f"CTOR_SEED_PRICE pins {CTOR_SEED_PRICE} — read what moved. Reaching zero is the "
                 f"signal that the seed is takeable (#226); growing means another class has a "
                 f"dispatcher this walk cannot see")
+        regions = terminal_else_regions()
+        got = {"regions": len(regions), "calling_out": sum(1 for r in regions if r.calls),
+               "classes": len({r.klass for r in regions})}
+        if got != TERMINAL_ELSE:
+            findings.append(
+                f"terminal `else` regions of a dispatch chain: {got}, TERMINAL_ELSE pins "
+                f"{TERMINAL_ELSE} — every one of these carries a guard that **removes** reach, so "
+                f"a new one is the one shape in this file that can hide a fork. Read it against "
+                f"the java before re-pinning: `python tools/macro_fork.py --else` names them")
+        price = span_union_price()
+        if price != SPAN_UNION:
+            findings.append(
+                f"the overload collapse would now cost {price}, SPAN_UNION pins {SPAN_UNION} — "
+                f"this is the road #225 did not take, pinned so the reason cannot expire in "
+                f"silence. Reaching zero means the tree no longer declares a method between two "
+                f"overloads and the union would be free; growing means the walk avoids more")
         shapes = guard_shapes()
         if shapes != GUARD_SHAPES:
             findings.append(
@@ -1993,6 +2422,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--rows", action="store_true", help="the per-row table")
     ap.add_argument("--sites", action="store_true", help="the fork-site catalogue")
+    ap.add_argument("--else", dest="terminal_else", action="store_true",
+                    help="the terminal-`else` regions, with what each one negates")
     ap.add_argument("--check", action="store_true", help="shape, digest, and re-derive")
     ap.add_argument("--write", action="store_true", help="re-derive from build/ij1src")
     args = ap.parse_args(argv)
@@ -2015,6 +2446,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"no source tree at {TREE}; see docs/agents/measuring.md §2")
             return 1
         print(report_sites(scan_sites()))
+        return 0
+    if args.terminal_else:
+        if not TREE.exists():
+            print(f"no source tree at {TREE}; see docs/agents/measuring.md §2")
+            return 1
+        print(report_else(terminal_else_regions()))
         return 0
     if args.rows:
         print(report_rows(load()))

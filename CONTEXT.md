@@ -5028,18 +5028,27 @@ its *converse* does not hold.
 
 `tools/macro_fork.py` charged `ij.plugin.Compiler.open`'s `open-dialog` site to every row of the
 class. Two separate defects put it there: the terminal `else` of an argument dispatch chain, which
-is guarded by the negation of the literals above it and no guard in that file can spell a negation,
-and the collapse of a name's overloads onto one span, which walks `edit()`'s body as if it were
-`run`'s. Measured one at a time, **each moves nothing at all** — `structural` 459, `arg` 103, the
-overlap unchanged, for either fix alone. Together they move two attributions and leave the overlap
-holding only the entry that is genuinely called both ways. A programme that prices a defect by what
-removing it moves would have ruled each of these two harmless, in turn, on a correct measurement.
+is guarded by the negation of the literals above it and no guard in that file could spell a
+negation, and the collapse of a name's overloads onto one span, which walks `edit()`'s body as if
+it were `run`'s. Neither fix alone empties the overlap; both together do, and the site is the last
+thing in it that is not genuinely called both ways. A programme that prices a defect by what
+removing it moves would have ruled each of these harmless, in turn, on a correct measurement.
 
 So the reading to distrust is a *zero*, not a number. When a fix measures nothing, that is a
 question — is anything else reaching the same site? — and not a discharge. The cheap check
 is the one that found this: name what the site is reached **by**, path by path, rather than
-asking what the table does when one path goes away. `docs/wayfinder/the-macro-fork.md` §15,
-[#225](https://github.com/aseeber/PyFiji/issues/225).
+asking what the table does when one path goes away.
+
+**[#225](https://github.com/aseeber/PyFiji/issues/225) landed the pair and corrected this
+caution's own arithmetic, in the direction that weakens it.** The claim that *each* moves nothing
+was measured with a probe, and the probe modelled the terminal `else` as an **edge in the call
+graph** — so eight of its twelve regions, the ones reaching a fork site directly rather than
+through a call, were invisible to it. That half moves five attributions alone. The **collapse**
+moves zero alone, exactly as stated, so the caution keeps its specimen and gets a sharper
+statement: it takes only **one** defect of a masking pair to score zero for the pair to be
+discharged, and a pair is the smallest case rather than the shape of the rule. A counterfactual
+measured by a probe is a claim about the probe until the fix lands and reproduces it.
+`docs/wayfinder/the-macro-fork.md` §15 and §17.
 
 **One hundred and forty-fifth: a decision *not* to change something is only as durable as the
 number it was taken on, so pin the counterfactual.**
