@@ -30,7 +30,8 @@ the difference is worth stating so nobody reads it as settled:
 So the honest summary is that #96's rasteriser question is now **one case smaller**,
 not answered.
 
-> **RE-POINTED (#121).** The first bullet is right, #96 measured how right, and the oval
+> **RE-POINTED (#121).** The first bullet — *"`OvalRoi.getMask` is not this"* — is right,
+> #96 measured how right, and the oval
 > half is now built — [`oval_mask.py`](oval_mask.py), byte-identical across 153 boxes to
 > `(y-cy)²/(h/2)² + (x-cx)²/(w/2)² <= 1` at `cx=(w-1)/2`, `cy=(h-1)/2`. It is **not** a
 > second rasteriser: it is a per-pixel predicate, and its whole risk is that centre.

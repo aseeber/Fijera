@@ -313,8 +313,12 @@ harness's own controls (`<no command>`, `<unrecognised command>`), so the pair i
 And three of the five `fires` verdicts hold only by luck of a neighbouring value.
 `window_census`'s two read `first.get((label, "1"), {}).get("moved", "")`, which fires at :308
 because `alive not in ""` is true — that is, because `CONTAMINATION[1]` is a **non-empty string**.
-Empty the ruling's own term and the same miss goes silent. §4's second bullet, one layer along:
-the site is not safe, it is unexercised in the direction that would hurt.
+Empty the ruling's own term and the same miss goes silent. §4's `by_label` column, one layer
+along: the site is not safe, it is unexercised in the direction that would hurt. (It named §4's
+second item by position until [#216](https://github.com/aseeber/PyFiji/issues/216); §4 is a
+table and has never held a bulleted list at all, so the ordinal was counting inside something
+that is not there. Quoting the old spelling here would put it back — `bullet_citations` reads
+this file.)
 
 ### One removed, five named, and why the split is not laziness
 

@@ -102,8 +102,9 @@ is the shared window.
 
 The `reset` arm disposes every showing unregistered window before every pass. Ten disposals, **none
 stalled**, no dialog raised, and the census returns to `none` every time — so the mechanical answer
-to the ticket's third bullet is yes, and `closeEverything` could be extended to reach these windows
-even though `getAllNonImageWindows()` never lists them.
+to the ticket's third bullet — *"whether `reset()` can close a Script Editor it did not open"* — is
+yes, and `closeEverything` could be extended to reach these windows even though
+`getAllNonImageWindows()` never lists them.
 
 It must not be, and one row says why:
 

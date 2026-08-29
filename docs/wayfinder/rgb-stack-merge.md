@@ -390,7 +390,8 @@ ways rather than by its kill count:
   a merged image's display range comes from. It is not — that comes off the channel-1 LUT,
   which `set_channel_lut` writes — and the surviving mutant is what said so.
 * **One refusal reclassified.** The `gray=` rename's test landed on `flatten`, which is how
-  §12's third bullet came to be written: the refusal did not move, what it costs did.
+  §12's third bullet — *"the fourth rename reaches the `flatten` refusal"* — came to be
+  written: the refusal did not move, what it costs did.
 
 ## 15. Verification
 

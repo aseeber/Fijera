@@ -84,7 +84,8 @@ MOVES_IN_ORDER = ("Text Window", "Startup Macros...", "Control Panel...", "Macro
 MOVES_TWICE_IN_ORDER = ("Control Panel...",)
 
 #: `NewPlugin`'s name per argument, out of `ij/plugin/NewPlugin.java:27-63`. The nine rows this
-#: class backs are the join that settles #172's last bullet, and `text+dialog` is deliberately
+#: class backs are the join that settles #172's last bullet — *"the residue three of these
+#: discharges share"* — and `text+dialog` is deliberately
 #: absent: it is the one row whose name comes from a *dialog* rather than from a source constant
 #: (`showDialog` at `:66-68`, whose string field defaults to `Untitled`), so deriving its input
 #: from the committed cell would be a check reading its own answer.

@@ -4223,17 +4223,18 @@ Three things generalise, and the first is the one that cost the time.
   as a check that passed.** ADR 0018 §72 established that *"not one duplicate disagrees on its
   table entry"* — true by construction, since the entry **is** the lookup under the label. The
   pair that can disagree is the label and the action command, and **22 of the 32** duplicated
-  labels do. This is the hundred-and-fourteenth caution's second bullet moved from the file to
-  the key: there, both sides of a comparison came from one file; here, both sides come from one
-  lookup.
+  labels do. This is the hundred-and-fourteenth caution's second bullet — *"a comparison whose
+  two sides come from one file is not a comparison"* — moved from the file to the key: there
+  both sides came from one file; here both sides come from one lookup.
 * **A set keyed differently from the rows it is derived from needs the guard inside the
   derivation.** The scope floor is a set of *labels* built by asking each *row* whether ij1
   backs it, so a row must not vote on a label it is not about — without that, four
   `Help ▸ Examples` rows evict `Plugins ▸ New ▸ Plugin` and its siblings from the backlog, which
   is four rows of real work removed by rows that are not about them. The formula had been
   spelled out inline in two test modules, so the guard would have had to be got right twice;
-  it is `command_survey.scope_floor()` now. One predicate, one home — the hundred-and-fourteenth
-  caution's third bullet, arriving for the third time.
+  it is `command_survey.scope_floor()` now — the hundred-and-fourteenth caution's third bullet,
+  *"the class is not the predicate, and one predicate has one home"*, arriving for the third
+  time.
 
 `docs/agents/measuring.md`'s *What a row sends is not what it is called*, ADR 0018's #169
 addendum, `docs/wayfinder/command-effects.md`'s *Four premises the run moved*.
@@ -4277,10 +4278,12 @@ Three things generalise, and the third is what it actually cost.
   table and PyFiji's tree agreed with each other while both disagreed with the install, which
   is the exact third state `tools/bridge_rows.py` exists to catch. **#199 closed this one**:
   `tools/scijava_index.py` reads the index, `install_drift.py` has it as a third mechanism, and
-  the licence to stop looking is now a `--check`. This is the
-  hundred-and-fourteenth caution's first bullet at one remove: there a comparison's two sides
-  came from one file, here both sides are blind in the same way and the agreement is the
-  symptom.
+  the licence to stop looking is now a `--check`. This is the hundred-and-fourteenth caution's
+  second bullet — *"a comparison whose two sides come from one file is not a comparison"* — at
+  one remove: there a comparison's two sides came from one file, here both sides are blind in
+  the same way and the agreement is the symptom. (It said **first** until
+  [#216](https://github.com/aseeber/PyFiji/issues/216), which is the defect that ticket was
+  raised about, sitting in the caution that ticket's instrument now checks four citations of.)
 
 `docs/agents/measuring.md`'s *A sweep that asserts an absence owes a count of what it read*,
 ADR 0017's #170 correction, `tools/install_drift.py`'s *what this cannot see*.
@@ -5223,7 +5226,8 @@ defaults key on a *literal*, where a set difference degenerates to one membershi
 names the row instead of counting a gap. And **`fires` is not the same as safe**: three of the
 five defaults whose miss makes a clause complain do so only because some *other* value in the
 comparison happens to be a non-empty string. Empty `window_census.CONTAMINATION`'s own term and
-the same miss goes silent — the hundred-and-forty-sixth caution's second bullet, one layer along.
+the same miss goes silent — the hundred-and-forty-sixth caution's second bullet, *"Unexercised,
+not safe — wrong the first day the branch runs"*, one layer along.
 
 **One hundred and forty-seventh: a findings document lends its measured asset's authority to
 the prose beside it, and a ticket written from the prose inherits the error without inheriting
@@ -5338,3 +5342,42 @@ caution is the neighbour: a part that derives correctly for the question it was 
 thereby correct for the question you are asking it.
 
 `docs/wayfinder/the-macro-fork.md` §19, `docs/agents/testing-instruments.md`.
+
+**One hundred and fiftieth: an ordinal is an identifier when nothing renumbers and an index when
+something does, and the two look identical in prose — so the question to ask of any numbered
+reference is which of those the number is.**
+[#216](https://github.com/aseeber/PyFiji/issues/216). This file's own caution numbers and a
+citation to a list position are the same sentence shape. They have opposite hazards, and the
+difference is entirely in what the target does when somebody adds to it.
+
+* A caution ordinal **names**. `caution_numbers --next` is `max + 1` and never fills a hole, so
+  writing a new caution moves no existing number and no citation of one. What can go wrong is a
+  duplicate, a gap or a citation of neither, and `tools/caution_numbers.py` is the instrument for
+  exactly those three.
+* A list position **indexes**. Inserting an item above one retargets every reference below it,
+  the reference still resolves, and the resolution is now wrong.
+  [#181](https://github.com/aseeber/PyFiji/issues/181) did this to five sentences at once by
+  adding a fourth entry to `executer.ROW_DECLARATIONS`; they were found by a grep run on a hunch.
+
+**The obvious check is worthless and the ticket said so before it was built.** Verifying that the
+Nth item exists would have passed all five of #181's, because after the insertion a fourth item
+existed. What works is requiring the citing sentence to quote something the item itself says:
+the ordinal becomes navigation and the quotation becomes the claim, which is `line_citations`'
+*the oracle is inside the claim* on a second subject. `tools/bullet_citations.py` resolves a
+caution, a `§N` and a `` `module.SYMBOL` `` and reads the quotation against the item the ordinal
+lands on; the rule and its price are in `docs/agents/testing-instruments.md`.
+
+Derived over `git ls-files`, the tree held 19 of these where the ticket had listed 12 by hand,
+and **three were already wrong in three different ways** — one off by one inside this very file
+(the hundred-and-fourteenth caution, cited as its first item while the same clause states its
+second), one counting inside a `§3` of a document whose sections have never been numbered, and
+one counting inside a `§4` that is a table. The anchor takes the checked population from 2 to 9.
+
+**And the one entry in `bullet_citations.RULED` is the file that tells the agent to apply the
+rule.** `.claude/ralph/PROMPT.md` carries an unanchored one, correct today, and the harness
+refuses at the permission layer to let the loop edit its own prompt — the same mechanism as the
+desktop refusal, working as intended. It is named and pinned rather than routed around, because
+excluding a path from a sweep is the one exemption `tools/redaction_sweep.py` forbids.
+
+`docs/wayfinder/the-drifting-citation.md` §8, `docs/agents/testing-instruments.md`'s *Cite the
+position and quote the thing*.
