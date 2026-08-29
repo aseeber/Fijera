@@ -569,7 +569,7 @@ it" is a claim that has now been wrong twice. A menu popup answers messages: alo
 the `MN_GETHMENU` that recovers its `HMENU`, **`MN_SELECTITEM` and `MN_OPENHIERARCHY`**
 open a submenu, cross-process, and that is how
 `docs/wayfinder/menupopup-submenu-338x343.png` — Fiji's own popup and its own submenu,
-placed by Windows — exists (#23). It is categorically unlike the `keybd_event`,
+placed by Windows — exists ([#23](https://github.com/aseeber/PyFiji/issues/23)). It is categorically unlike the `keybd_event`,
 `WM_SYSCOMMAND`/`SC_KEYMENU` and `java.awt.Robot` attempts that all failed here,
 because a message goes to one named window rather than to whatever holds the
 foreground, so nothing has to be taken from an always-on-top browser; and it cannot
@@ -580,7 +580,7 @@ too, for a different reason than `tools/capture.py` has: a `#32768` reports its 
 before it has painted, and until then `GetWindowDC` gives an all-zero surface that looks
 exactly like the black a composited window returns.
 
-**And there is a rung between those two, which is to ask a person (#25).** Where a
+**And there is a rung between those two, which is to ask a person ([#25](https://github.com/aseeber/PyFiji/issues/25)).** Where a
 top-level drop-down sits against its menu-bar item could not be had by any message, and
 the reason is in AWT rather than in the technique: `AwtMenu::AddItem` passes the peer
 pointer as `lpNewItem` under `MF_OWNERDRAW`, so a Fiji menu item's label is never a
@@ -594,7 +594,7 @@ the screen made one click reach two branches of the rule and confirm three unrel
 constants on the way.
 
 **And when the real application will not show a surface, consider asking it for a bigger
-one (#24).** What Windows does with a popup taller than the monitor looked like a probe
+one ([#24](https://github.com/aseeber/PyFiji/issues/24)).** What Windows does with a popup taller than the monitor looked like a probe
 question, because nothing Fiji *ships* overflows a 1440-tall screen — its longest menu is
 `File ▸ Import` at 53 rows and 1384 px. But `tools/menupopup_fiji.js` already builds the
 submenu it measures, so asking it for 70 rows instead of 5 overflowed any monitor here and
@@ -604,7 +604,7 @@ cannot be made to show this", after finding a message that works and after askin
 application is asked to build costs nothing and stays at rung 1. Worth trying before a
 probe of our own, because the answer is then the real renderer's on the real request.
 
-**And sometimes the data carries its own record, which outranks every rung above (#28).**
+**And sometimes the data carries its own record, which outranks every rung above ([#28](https://github.com/aseeber/PyFiji/issues/28)).**
 Whether a pure-Python reader recovers the team's PGM pixels was going to be settled by Fiji
 against Python, with no way to break a tie. `zstack_index.csv`, sitting unopened in the same
 folder, holds the **acquisition tool's own** `mean` and `max` for each of the 68 files — a
@@ -615,7 +615,7 @@ indices, embedded checksums and provenance files are written by whatever produce
 which makes them independent in the one way a reference most needs to be.
 
 **And when two instruments disagree, the one that is not the subject is the one that can be
-wrong (#108).** A drop-down of Fiji's landed 62 px from where the rule said, and the rule was
+wrong ([#108](https://github.com/aseeber/PyFiji/issues/108)).** A drop-down of Fiji's landed 62 px from where the rule said, and the rule was
 kept for four tickets because an owner-draw probe of ours agreed with it in seven cases. That
 reasoning has the ladder upside down: the probe is rung 2 and Fiji is rung 1, so seven probe
 readings are not a majority over one reading of the real application — they are evidence about
@@ -631,7 +631,7 @@ prints and asserted where it is checked, or the next session reads `WRONG` and r
 settled question.
 
 **And "PyFiji cannot reach this arm" is two different claims that want two different
-answers (#104).** `CONTEXT.md`'s twelfth caution is about a guard nothing can ever write —
+answers ([#104](https://github.com/aseeber/PyFiji/issues/104)).** `CONTEXT.md`'s twelfth caution is about a guard nothing can ever write —
 `ImageCanvas.disablePopupMenu`, whose only writer in all of ij1 is a macro function — and a
 guard like that is named rather than built, because it cannot change an answer. It reads as
 covering a second case that it does not: an arm whose *inputs* are perfectly expressible and
@@ -644,7 +644,7 @@ leads nowhere. The test is mechanical: can the arm be reached through the functi
 arguments? If yes, build and assert it; if no, name it.
 
 **And the command's own file may contain none of the arithmetic that decides its answer
-(#86).** `ImageCalculator.java` is 349 lines of option-string parsing, a create-or-in-place
+([#86](https://github.com/aseeber/PyFiji/issues/86)).** `ImageCalculator.java` is 349 lines of option-string parsing, a create-or-in-place
 decision and a type promotion; its last act is `ip1.copyBits(ip2, 0, 0, mode)`, which is
 **one call and four implementations**, each of which converts its source *differently*
 before any arithmetic happens. Transcribing the class top to bottom and treating `copyBits`
@@ -662,7 +662,7 @@ change"*, which is true of the processor's **own** pixels and false of a *source
 8-bit Image Calculator result is a function of where someone left Brightness/Contrast on the
 other image, and no argument of the command mentions it.
 
-**And a class's *static initialiser* is part of what naming it costs (#89).** The
+**And a class's *static initialiser* is part of what naming it costs ([#89](https://github.com/aseeber/PyFiji/issues/89)).** The
 mechanical test for whether a measurement needs a running Fiji is *"grep the method's
 transitive calls for `Prefs`, `WindowManager` and `ImageJ`"*, and it is about the method.
 Resolving `ij.io.Opener` under `jjs` loads this machine's `IJ_Prefs.txt` before any method
@@ -677,7 +677,7 @@ And **extend the grep to the static initialiser of every class the script names*
 to the method under test. The general form: a field initialiser and a loaded default can
 disagree, and which one is in force is a property of the *session*, not of the code.
 
-**And a constant no code reads is a constant no test defends (#87).** #89 transcribed
+**And a constant no code reads is a constant no test defends ([#87](https://github.com/aseeber/PyFiji/issues/87)).** #89 transcribed
 `PlugInFilter.NO_CHANGES` as `0x20` — the bit's *position in the list* rather than its
 value, which is 128 — and wrote a test asserting the wrong sum. Nothing failed, because the
 only consumer of a setup flag is `PlugInFilterRunner` and that row is waiting on exactly
@@ -689,7 +689,7 @@ reaches this yet" as a reason to be more careful with the value, not less**: a c
 the one kind of transcription a reference cannot check, since nothing observable depends on
 it until the mechanism that reads it exists.
 
-**And a NaN's payload can be the compiler's choice, not the platform's (#87).** #89 found
+**And a NaN's payload can be the compiler's choice, not the platform's ([#87](https://github.com/aseeber/PyFiji/issues/87)).** #89 found
 that `0.0/0.0` gives x86's sign-set `0xffc00000` rather than a specified pattern, so a
 reference row depending on it measures the CPU. One level down: *which* of two NaNs survives
 `a + b` is the JLS's one open question about float arithmetic, and on x86 the answer is
@@ -703,7 +703,7 @@ row's own data, never by a list of row numbers**: *"the output carries more than
 payload"* covers a specimen added next year, keeps the other columns at full strength, and
 prints its own count.
 
-**And the precision regime can change between two lines of one loop body (#88).**
+**And the precision regime can change between two lines of one loop body ([#88](https://github.com/aseeber/PyFiji/issues/88)).**
 `ArrayUtil.getVariance` accumulates `total += values[i]` and `total2 += values[i]*values[i]`
 into two `double`s in the same loop — but `values` is a `float[]`, so the first is a widening
 and the second is a **float32 multiply** that only then widens. At 1e7 that makes each
@@ -715,7 +715,7 @@ orders of magnitude. So **read the type of every subexpression, not just the acc
 unstable, transcribe the instability rather than improving it.
 
 **And Java answers where Python raises, so the degenerate input is a value and not a crash
-(#107).** `MaximumFinder.make8bit:846` is `factor = 253/(globalMax-minValue)`, and on a uniform
+([#107](https://github.com/aseeber/PyFiji/issues/107)).** `MaximumFinder.make8bit:846` is `factor = 253/(globalMax-minValue)`, and on a uniform
 image that denominator is **0**. Java's double division gives `Infinity`; the next line's
 `0.0 * Infinity` gives NaN; and `Math.round(NaN)` gives **0**, because the JDK specifies
 `Math.round(double)` as a `(long)` cast of `floor(d+0.5)` and a narrowing cast sends NaN to
@@ -729,7 +729,7 @@ reaches it may be the one nobody thinks about**: `flat8` exists to test an *inve
 branch, and it was the only input that touched this arithmetic at all. Its 16 rows were the
 first thing `--compare` failed on.
 
-**And a public static can consume the object you handed it (#88, #90).**
+**And a public static can consume the object you handed it ([#88](https://github.com/aseeber/PyFiji/issues/88), [#90](https://github.com/aseeber/PyFiji/issues/90)).**
 `Filters3D.filter(stack, ...)` on an RGB stack reaches `ChannelSplitter.splitRGB(stack,
 false)`, whose `inc = keepSource?1:0` keeps the read index at 1 and calls `deleteSlice(1)`
 once per slice — so a call that looks like a pure function returns a new stack and leaves the
@@ -738,7 +738,7 @@ ask what it does to its arguments and not only what it returns; and give a refer
 for the **input's state after the call**, on every row rather than only on the rows where it
 is expected to move, so the difference is a measurement instead of an expectation.
 
-**The second instance is sharper, because the object then lies about it (#90).**
+**The second instance is sharper, because the object then lies about it ([#90](https://github.com/aseeber/PyFiji/issues/90)).**
 `RGBStackMerge.mergeChannels(images, false)` — smFRETanalyzer's own call — deletes slice 1
 of every source's stack once per plane, and `ImagePlus.getStackSize()` answers **1** rather
 than 0 afterwards, because `if (slices<=0) slices = 1` (`ImagePlus.java:1243`). Measured: a
@@ -750,7 +750,7 @@ concluded nothing had happened. And `CompositeConverter.makeComposite` is the sa
 "does this static consume its argument" can be a property of the *input* rather than of the
 method.
 
-**And the second instance of #28's maintenance-comment rule is a `FIXME` (#88).**
+**And the second instance of #28's maintenance-comment rule is a `FIXME` ([#88](https://github.com/aseeber/PyFiji/issues/88)).**
 `Filters3D`'s own `FIXME` asks two questions — whether the x/y radius should be 0.5, and how
 edge slices are handled — and both were answerable by measuring the class rather than by
 reasoning about it: 0.5 builds a 27-cell kernel with **one** cell set (so it is the identity,
@@ -758,7 +758,7 @@ and so is 0.9), and edge voxels get a **smaller divisor** rather than padded sam
 source's own FIXME is a list of the questions its author could not settle, which makes it the
 cheapest place to point an instrument.
 
-**And two tests of one palette are not two spellings of one test (#90).**
+**And two tests of one palette are not two spellings of one test ([#90](https://github.com/aseeber/PyFiji/issues/90)).**
 `ImageProcessor.isColorLut` (`:328-347`) and `isInvertedLut` (`:299-319`) read the same 256
 entries and answer different questions, and `RGBStackMerge.mergeHyperstacks` asks only the
 first. So an **inverting** grey ramp is "not a colour LUT", the merge recolours that channel
@@ -769,7 +769,7 @@ the same data, find out which one the call site asks before assuming they agree;
 per-item decision reads a whole-collection scan, the specimen that changes the answer is a
 *different* item from the one whose answer changed.
 
-**The third instance answers a second question: which *way* does it consume (#91).**
+**The third instance answers a second question: which *way* does it consume ([#91](https://github.com/aseeber/PyFiji/issues/91)).**
 `Concatenator` has two concatenation paths and they get rid of their sources differently.
 `createHypervol` empties every source's stack (`:218`) and calls `hide()` (`:187`);
 `concatenateHyperstacks` deletes nothing at all — `keep` decides only whether each processor
@@ -781,7 +781,7 @@ caller gets is decided by `images[0]` alone (`:120`). So the question is not onl
 static consumes its argument but **how**, and a reference column that recorded "still 3
 slices" would have called the second path harmless while it was handing out aliases.
 
-**And a line that reads as bookkeeping can be a pixel edit (#91).**
+**And a line that reads as bookkeeping can be a pixel edit ([#91](https://github.com/aseeber/PyFiji/issues/91)).**
 `Concatenator.createHypervol`'s `:199` is `imp.getProcessor().setMinAndMax(min, max)`. On
 three of ij1's four processors that stores a display window. On a `ColorProcessor` it builds a
 256-entry table and applies it in place, and `applyTable` writes
@@ -794,7 +794,7 @@ promises metadata, check what it does on every pixel type before believing it; a
 transcription's one caller cannot distinguish two implementations, say so at the line, because
 the second caller arrives without warning.
 
-**And check what a refusal actually protects before writing it (#91).**
+**And check what a refusal actually protects before writing it ([#91](https://github.com/aseeber/PyFiji/issues/91)).**
 `Concatenator` registers itself as an `ItemListener` on its dialog's Choices (`:372-380`) and
 `itemStateChanged` disables and rewrites them; PyFiji's `GenericDialog` exposes no widget
 objects, so a first draft refused the arm by name. Reading the loop that *consumes* those
@@ -807,7 +807,7 @@ coverage of everything behind it; this is the same rule from the other side — 
 cannot build may not be load-bearing, and the way to find out is to read its readers.
 
 **And several true facts can add up to a false conclusion, which is how a HITL launch outlives
-its reason (#108).** Four tickets held that only a person's finger could open a drop-down on
+its reason ([#108](https://github.com/aseeber/PyFiji/issues/108)).** Four tickets held that only a person's finger could open a drop-down on
 Fiji's native menu bar, and four separate documents said so: AWT's items carry no string in the
 `HMENU` so `SC_KEYMENU` has no mnemonic to match, `WM_NCLBUTTONDOWN`/`HTMENU` and `SC_MOUSEMENU`
 return instantly, and the `MN_*` family addresses a window that does not exist until the menu is
@@ -820,7 +820,7 @@ one being asked. The habit: when a conclusion is "impossible", check that the ev
 the conclusion's own verb. And the cost is not only the launches — a HITL step gets scheduled
 around, so #108 sat open for three days with three-quarters of it already done.
 
-**And a placement sweep must never identify its subject by where the subject landed (#108).**
+**And a placement sweep must never identify its subject by where the subject landed ([#108](https://github.com/aseeber/PyFiji/issues/108)).**
 Which drop-down is on screen was first taken from the popup's rect, and that is circular: the
 rect is the measurement. Two passes were thrown away for it, and neither failed loudly — both
 returned real drop-downs of Fiji's, plausibly sized, each filed under a *neighbour's* name, in a
@@ -857,7 +857,7 @@ one of them. Neither is a measurement that can be re-run for confirmation, and e
 to say so at the point it is written down.
 
 **One hundred and thirty-fourth: a value measured twice can still be measured once, if both
-specimens were the same kind of thing (#26).** `POPUP_WIDTH_PAD` stood at 36 through four tickets on
+specimens were the same kind of thing ([#26](https://github.com/aseeber/PyFiji/issues/26)).** `POPUP_WIDTH_PAD` stood at 36 through four tickets on
 two measurements — Fiji's own popup and an owner-draw probe — and both popups happened to
 contain a **separator**, which is the thing the pad turns out to depend on. The sample was
 one kind of specimen measured twice rather than two kinds measured once, and nothing about
@@ -871,7 +871,7 @@ observed. A number's provenance has to travel with it, because in a table of mea
 one computed row is invisible.
 
 **One hundred and thirty-fifth: nothing executes a comment, so a plausible API name in one is never
-checked (#27).** `Ij1MenuStyle` explained a real Qt behaviour by naming a
+checked ([#27](https://github.com/aseeber/PyFiji/issues/27)).** `Ij1MenuStyle` explained a real Qt behaviour by naming a
 `SH_Menu_CollapseSeparators` style hint that does not exist; the test suite repeated it, an issue
 was written on it, and the wrong mechanism survived two tickets because every claim *around* it was
 true and tested. The behaviour is `QMenu::separatorsCollapsible`, a widget property, which a style
@@ -882,7 +882,7 @@ assertion), and prefer citing the source that *implements* a behaviour over the 
 looks like it should control it. Its sibling is the same fact about assets: the evidence
 that settled #27 was already committed, captured by #25 for a different question — so
 before reaching for a new measurement, look at what the tree already holds. **That sibling
-now has a second instance and is the stronger of the two (#22).** The check-mark glyph was
+now has a second instance and is the stronger of the two ([#22](https://github.com/aseeber/PyFiji/issues/22)).** The check-mark glyph was
 carried for two tickets as the one thing "not measured", and all 21 of its pixels were in
 the popup capture ADR 0006 was written from — the same file whose separator etch, emboss
 and check *gutter* were all read off and asserted. One row of it was simply never looked
@@ -890,7 +890,7 @@ at. So the habit is not only "look before measuring" but **look at the asset you
 cite, in full**: a reference gets mined for the question that motivated it and then filed,
 and what it answers next is not indexed anywhere.
 
-**And a comment can be right and still not run, which is worse (#28).** `Opener.java:30-34`
+**And a comment can be right and still not run, which is worse ([#28](https://github.com/aseeber/PyFiji/issues/28)).** `Opener.java:30-34`
 declares twenty file-type constants and a parallel `types` array of **nineteen** names, with
 `// don't forget to also update 'types'` on the same line. Somebody forgot. `"avi"` is
 missing, so every name from `AVI` upward is off by one — `getFileFormat` reports an `.avi` as
@@ -903,7 +903,7 @@ documentation: "don't forget to also update X" is written by someone who expects
 behind, and checking whether it has costs one `len()`.
 
 **And a fixture that cannot separate two candidate rules will pass under the wrong one
-(#29).** An opened 16-bit stack's display range is slice 1's extent
+([#29](https://github.com/aseeber/PyFiji/issues/29)).** An opened 16-bit stack's display range is slice 1's extent
 (`Opener.openTiffStack`, `Opener.java:905-911`). `FileOpener.openStack` has a *different*
 rule for a contiguous stack — slice 1's extent, falling back to the **whole stack's** when
 slice 1 is uniform (`FileOpener.java:301-303`) — and reading that method is how the wrong
@@ -922,7 +922,7 @@ two specimens were the same kind of thing, here the one specimen could not disti
 two hypotheses.
 
 **And a reference that records a value *after* a transformation cannot test the
-transformation (#29).** Fiji's reference stores the display range each conversion actually
+transformation ([#29](https://github.com/aseeber/PyFiji/issues/29)).** Fiji's reference stores the display range each conversion actually
 scaled by — which is the range **after** `ShortProcessor.setMinAndMax`'s `Math.round`. Pinning
 a test to that column and comparing pixels asserts the arithmetic beautifully and asks PyFiji
 to round *nothing*: a mutation deleting the rounding survived a suite that compared 23 plane
@@ -931,7 +931,7 @@ against the reference's bytes, not to feed the reference's own numbers back in. 
 reference column is derived, note which side of the derivation it sits on, and keep at least
 one test that starts upstream of it.
 
-**And a ticket carries the assumptions of the session that wrote it (#18, #22, #27).** All
+**And a ticket carries the assumptions of the session that wrote it ([#18](https://github.com/aseeber/PyFiji/issues/18), [#22](https://github.com/aseeber/PyFiji/issues/22), [#27](https://github.com/aseeber/PyFiji/issues/27)).** All
 three of these tickets stated their own mechanism, and each was wrong in a way that no
 amount of care *inside* the plan would have caught. #27 named a `SH_Menu_CollapseSeparators` style
 hint that does not exist, so its written plan would have failed outright. #22 offered three
@@ -1393,7 +1393,7 @@ selects on, the comment is describing an inheritance that ought to exist. Siblin
 hundred-and-thirty-fifth caution — nothing executes a comment — with the twist that here the
 comment was accurate about intent and wrong about mechanism.
 
-**And the mutation *harness* can be the thing that is wrong (#41).** Two rounds over the
+**And the mutation *harness* can be the thing that is wrong ([#41](https://github.com/aseeber/PyFiji/issues/41)).** Two rounds over the
 same 34 mutations both scored 27/34 and disagreed about **six** of them — which is the tell,
 because adding tests between rounds can only turn survivors into kills, never the reverse.
 The harness was running a five-file subset with `-x`, and both halves of that were deciding
@@ -1407,7 +1407,7 @@ state** — `IJ.logs`, macro options, preferences, a module-level static a dialo
 subset is not a smaller version of the suite, it is a different fixture.
 
 **And killing a mutation harness leaves the mutation in the tree — repair *all* of them,
-not the one the failure points at (#41).** An external kill does not run the `finally` that
+not the one the failure points at ([#41](https://github.com/aseeber/PyFiji/issues/41)).** An external kill does not run the `finally` that
 restores the file, so the next test failure looks like a genuine defect in code that was
 correct ten minutes ago. It happened twice in one session. First `directory` had lost its
 trailing separator and a brand-new test failed, which read exactly like a bug in the test.
@@ -1471,7 +1471,7 @@ method this size it is a *list of what the reference does not yet discriminate*,
 that list down beats reporting a number.
 
 **And the "become observable when an absence is built" category is only honest if the absence
-is named (#107).** Two of #85's survivors were filed that way, both naming the watershed;
+is named ([#107](https://github.com/aseeber/PyFiji/issues/107)).** Two of #85's survivors were filed that way, both naming the watershed;
 #107 built it and killed both. That is the category earning its keep — but it is also the
 category most available for hiding an untested line behind a plausible sentence, so the rule
 is the narrow one: **an inert mutant is tolerable only when the reason it is inert names
@@ -2472,7 +2472,7 @@ is arithmetic rather than a search.**
 `submenu_origin` — two branch combinations with no specimen and two comparisons no reading pinned —
 and expected a synthetic probe to be the only way at them. Every one of the three was a fact about
 where Fiji's frame **sat**: `park_frame` moves it by whole pixels, a submenu's origin follows its
-parent exactly (#110), so *which park puts which submenu in which arm* is solvable. Six parks in
+parent exactly ([#110](https://github.com/aseeber/PyFiji/issues/110)), so *which park puts which submenu in which arm* is solvable. Six parks in
 one launch closed all three, and the rule needed no change.
 
 What makes it a caution and not a trick is the order of operations. **Model first, against the
@@ -4810,9 +4810,9 @@ nothing for a month while `--check` reported them as citations of nothing rather
 cautions missing a word. Numbering them moved no citation at all.
 
 **Nine of them read a ticket number as an ordinal, and that is the general case.** This file's early
-convention tags a caution with the ticket it came out of — a bare parenthesised hash and number,
+convention tagged a caution with the ticket it came out of — a bare parenthesised hash and number,
 sometimes two or three of them at once, which is the first tell that it cannot be an ordinal. **Read
-off `tag_lines`: 20 numbers are tagged that way, 13 of the 20 are also a defined ordinal, and in not
+off `tag_lines`: 20 numbers were tagged that way, 13 of the 20 are also a defined ordinal, and in not
 one of the 13 do the tag and the ordinal mean the same caution.** So the two identifier spaces
 overlap on thirteen numbers and agree on none of them, which is not an inference but thirteen
 counterexamples — and `git log` adds a different kind by showing that no ordinal in the file was
@@ -4845,6 +4845,38 @@ scan's order rather than to the mutation harness the tag's paragraph is about. T
 trade, because it buys 37 citations that resolve correctly against one that would resolve wrongly if
 anybody ever wrote it, but it is a trade and not a free repair: the loud case was converted into a
 silent one on purpose, and this sentence is the only thing that will say so.
+
+**And the repair was to spend the notation, not to keep the ruling: a shared range is harmless and
+a shared shape is not.** [#218](https://github.com/aseeber/PyFiji/issues/218). Every one of the 35
+tags is a markdown link to its issue now, `tools/caution_numbers.py` fails on a bare one, and the
+paragraphs above are a historical reading rather than a live measurement. Three readings decided it
+against the option of leaving them and relying on this caution. **This ruling has no measured
+effect**, because the convention had already stopped: the last number to gain a tag did so on
+2026-08-06 and this caution was written on 2026-08-23, so *"nothing has gone wrong since"* is not
+evidence about the ruling — it is seventeen days of a habit that had ended before anybody wrote it
+down, credited to the writing. **The check that could not exist in the one notation is trivial in
+the other**, and that is the trade rather than a bonus: a number read out of the wrong space
+*resolves*, so there is no observation to gate on, while a link states its number twice — as the
+text a reader sees and as the issue it opens — so the two can be read against each other, and every
+link in this file now is. The hazard is not removed. It is moved somewhere an instrument can stand.
+**And the collisions were never the danger.** Of the 147 numbers this file linked before the
+conversion, 87 are also a defined ordinal — six times the fourteen that made a tag dangerous — and
+not one of the 87 is a hazard, because the notation says which space a reader is in.
+
+**What it cost, so the next person can weigh it rather than inherit it.** The twenty-and-fourteen
+measurement is historical; the test that asserted the two spaces disagree at every collision
+retires with it, deliberately, because a measurement whose population is gone is not a measurement
+that has gone quiet. And 32 lines here grew by the length of a URL apiece rather than being
+re-wrapped, one of them to 231 characters: fold every link back to its bare number and this file is
+byte-for-byte what it was, which is a stronger claim than the unchanged wording that was asked for
+and the only reason a diff touching twenty paragraphs of prose is reviewable at all. Re-wrapping is
+still available to anybody who would rather have short lines than that property.
+
+**And the rule two paragraphs up binds this one twice over now.** The numbers here are not spelled
+in the notation they describe, for the reason given there — and for a second reason since #218,
+which is that `--check` reads this file for a bare tag and for a link that opens an issue other
+than the one it names. A page that spelled either defect out would be the first finding of the
+check that exists to describe it.
 
 Two smaller rulings the repair had to make, recorded so the next author does not re-derive them.
 **An ordinal is granted on demand**, which is why two paragraphs out of forty in that early prose

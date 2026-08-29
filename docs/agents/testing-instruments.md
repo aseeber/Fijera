@@ -248,6 +248,30 @@ Two things generalise:
   accepts, which is where a scan's defects live. The one genuinely equivalent mutant is recorded
   beside the code with its reason, per #157's rule.
 
+### A `CLAIMS` pin covers one docstring, and every other docstring in the file looks the same
+
+The rule `caution_numbers` established is *the pin is the phrase, not the number*: a claim naming a
+value inside its own sentence carries its own oracle, so the test asserts the sentence and not
+`str(value) in docstring`. Sound, and it has a blind spot with a name —
+`test_every_figure_this_tool_writes_down_is_its_own_output` reads `module.__doc__`, and **a
+function's docstring in the same module is not in that string**.
+
+[#218](https://github.com/aseeber/PyFiji/issues/218) found what that costs. `tag_lines`' own
+docstring stated the population it derives as *seventeen numbers, eleven of them a defined ordinal*
+and the file held **20 and 14** on the day the sentence was written — wrong on arrival, invisible
+for six days, in the same commit that pinned the same two figures correctly a hundred lines above.
+Nothing was wrong with the pinning rule; the sentence was simply outside every reader the tool had.
+
+So when a tool carries a `CLAIMS`-style table, two things:
+
+* **Figures belong in the pinned docstring.** If a function's docstring wants to state one, state it
+  as a *dated* reading — a historical value cannot rot, which is the same exemption `CLAIMS`' own
+  comment already grants *"#142 read 73 and #147 read 80"*.
+* **A pin at a constant zero is a `findings()` clause wearing a pin's clothes.** When the population
+  a pin measures is emptied on purpose, retire the pin and let a clause hold the emptiness — the
+  ratchet then reports the number's *return* rather than its movement, and it says which line it
+  came back on. Same rule as deleting a census rather than emptying it, one level out.
+
 ## The standing check: `tools/check_clauses.py`
 
 Run it per tool while you work, and let `--check` gate the population:
