@@ -14,6 +14,8 @@ rows of the effect reference.
     python tools/macro_fork.py              # the report: families, the census, the 78
     python tools/macro_fork.py --rows       # the per-row table
     python tools/macro_fork.py --sites      # the fork-site catalogue, with methods
+    python tools/macro_fork.py --else       # the terminal-`else` regions and what each negates
+    python tools/macro_fork.py --outside    # the dispatch tests outside a guard owner, ruled
     python tools/macro_fork.py --check      # digest + shape, and re-derive where the tree is
     python tools/macro_fork.py --write      # re-derive from build/ij1src
 
@@ -137,11 +139,42 @@ and this file is downstream of the ticket that wrote it.
 
 The reach of a site is decided per **statement** since #179, and what is left of the bound it
 used to carry is **one** site — `structural_overlap()`, named in `OVERLAP`'s own comment, and not
-a defect: `ij.plugin.filter.Printer.print` really is called both ways. What is *not* fixed is one
-level in: the guard walk runs inside the methods where ij1 dispatches (`_GUARD_OWNERS`), and 23
-dispatch tests sit outside them, where a statement in a guarded branch still reads as reached by
-the whole method. `GUARD_SHAPES` counts them and `report()` prints both, because a limit nobody
-reads is the same as no limit.
+a defect: `ij.plugin.filter.Printer.print` really is called both ways.
+
+THE LIMIT WAS 23 AND IT WAS TWO LIMITS
+=======================================
+[#212](https://github.com/aseeber/PyFiji/issues/212). #179 left a residue and reported it as one
+number: 23 dispatch tests sat outside the methods where ij1 dispatches, where the walk computed no
+guard at all. **Only 12 of the 23 are the row's argument.** `guard_shapes` reads every line of a
+class against the **class-wide** pattern — the union of every entry method's parameter name with
+every field the argument is stored in — so a helper's own `String arg` parameter counted as a
+dispatch test, and so did `ij.plugin.Colors.getColors:271`'s `for (String arg: moreColors)` loop
+variable. A number that names a limit was measuring something looser than the limit.
+
+The split decides the fix. A **field** is one variable in every method of its class, so the walk
+reads it wherever it finds it and there is no call to resolve: `guard_at` is now written in every
+method, against `_outside_pattern`, and all 12 of `ij.plugin.filter.ImageMath.dialogItemChanged`'s
+tests are guards. **It moves zero attributions**, because no fork site is in that method — and the
+population it closes is not decoration: `OUTSIDE_SHARE` is **222 of the 478 fork sites and 200 of
+the 585 non-`via` attributions**, so a third of this table stands on the fact that nobody has yet
+written a dispatch test over one of them.
+
+A **parameter** is not, and the eleven that remain are ruled one by one in `NAME_SCOPE_RULINGS`
+rather than left as a count. Reading them would mean reading a helper's parameter as the row's
+argument, which is interprocedural, and `PASS_THROUGH_PRICE` is what it would buy: **one
+attribution, and a correct one** — `ij.plugin.MeasurementsWriter.run(String path)` calls
+`save(path)` unchanged and `save:39`'s `SaveDialog` is inside `if (path.equals(""))` — against two
+readings the same tree already makes false. `ij.plugin.SimpleCommands.run:56` calls
+`showDirectory(arg.replace("showdir", ""))` and the callee reassigns the parameter at `:221`, so
+`arg.equals("image")` at `:224` is a test on a third value and would refuse all 24 of the class's
+rows from any site in the branch. Narrowing is the direction that hides a fork, so the road is
+priced and not taken. `--outside` names all 23 and `report()` prints both halves, because a limit
+nobody reads is the same as no limit — and a limit that is two limits is worse, since the number
+covers for whichever half nobody looked at.
+
+`_shadows` is the other half of *a field is one variable*: `ij.plugin.AVI_Reader` stores the
+argument in a field called `path` and then takes a `String path` parameter in five other methods,
+where the name is a different variable again. `SHADOWED_FIELDS` is that population.
 
 A DISPATCH CHAIN'S LAST BRANCH IS GUARDED BY WHAT THE OTHERS SPENT
 ==================================================================
@@ -435,20 +468,89 @@ SPAN_UNION = {"swallowings": 544, "methods": 376, "classes": 28, "lines": 11814}
 #: is the population each was taken on — a `union for a disjunction` that is exact because two
 #: lines parenthesise their pair expires the day a third line does not.
 #:
-#: `outside_owner` is #179's own residue and the one figure here that is not about a decision: 23
-#: dispatch tests sit in methods that are not guard owners, where this walk computes no guard at
-#: all, so a statement in one of their branches still reads as reached by the whole method. It did
-#: **not** move when #225 stopped the walk collapsing overloads, which is worth saying because it
-#: could have: a helper swallowed by a union `run` span read as inside a guard owner and now reads
-#: as its own non-owner method. None of the 544 swallowings holds a dispatch test.
+#: `outside_owner` was #179's own residue, reported as one number — 23 — and as *the limit*. It is
+#: **11**, and [#212](https://github.com/aseeber/PyFiji/issues/212) is the ticket that found out
+#: why: the census applies the class-wide pattern to every line of the class, so it counted a
+#: helper's own `String arg` parameter and even a `for (String arg: moreColors)` loop variable as a
+#: test on the row's argument. **12 of the 23 were the class's stored field** — all of
+#: `ij.plugin.filter.ImageMath.dialogItemChanged:480-495` — and the walk reads those now, which is
+#: `outside_field`. The other 11 are ruled one by one in `NAME_SCOPE_RULINGS`, and the road that
+#: would read them is priced in `PASS_THROUGH_PRICE`.
+#:
+#: The pair moves `tests` 287 -> 299 and `guards` 265 -> 272 with it, because a line the walk reads
+#: is a line this census counts. **`outside_owner` did not move when #225 stopped the walk
+#: collapsing overloads**, which is still worth saying because it could have: a helper swallowed by
+#: a union `run` span read as inside a guard owner and now reads as its own non-owner method. None
+#: of the 544 swallowings holds a dispatch test.
 #:
 #: `refused_negation` is #225's, and it counts a *looseness* rather than a drop — see
-#: `guard_shapes()`. 17 of the 265 guards are conditions holding a dispatch test **and** something
+#: `guard_shapes()`. 17 of the 272 guards are conditions holding a dispatch test **and** something
 #: else, so a terminal `else` below one of them leaves its literal admitted rather than negating
-#: it. `ij.plugin.filter.Filler.setup:49` is the specimen and the reason the reading exists.
-GUARD_SHAPES = {"tests": 287, "guards": 265, "dropped_negated": 4, "dropped_assignment": 8,
+#: it. `ij.plugin.filter.Filler.setup:49` is the specimen and the reason the reading exists. It did
+#: not move with #212: all seven of `dialogItemChanged`'s new guards are nothing but argument tests.
+GUARD_SHAPES = {"tests": 299, "guards": 272, "dropped_negated": 4, "dropped_assignment": 8,
                 "dropped_argument": 1, "dropped_comment": 1, "two_tests_and": 2,
-                "outside_owner": 23, "refused_negation": 17}
+                "outside_field": 12, "outside_owner": 11, "refused_negation": 17}
+
+#: Why each method in `outside_owner`'s residue tests a variable that is not the row's argument,
+#: keyed `Class.method`. See `outside_owner_tests()`, which derives the population, and
+#: `PASS_THROUGH_PRICE`, which prices reading them anyway.
+#:
+#: A ruling per **method** and not per class, because the question is about one scope. `--check`
+#: goes red both ways: a residue method with no entry here is a reading nobody has done, and an
+#: entry naming a method no longer in the residue is a ruling about a line that has moved.
+NAME_SCOPE_RULINGS = {
+    "ij.plugin.Colors.getColors":
+        "`arg` is the loop variable of `for (String arg: moreColors)` in a static varargs helper "
+        "(:270), so it is not the row's argument under any reading; the class's one row has no "
+        "fork site either way",
+    "ij.plugin.Hotkeys.installHotkey":
+        "`arg` IS the row's argument — `run:19` passes it unchanged and there is no other call — "
+        "but :32 is `boolean byName = arg.equals(\"install2\");`, an assignment, which "
+        "`_guard_tests` refuses inside a guard owner too, so it gates nothing wherever it is read",
+    "ij.plugin.MacroInstaller.installFile":
+        "`path` is this helper's parameter and the class's only call passes a local of "
+        "`installStartupMacros` (:568), not the row's argument; :248 is an assignment besides",
+    "ij.plugin.MacroInstaller.installFromIJJar":
+        "called on a fresh instance from `installFromJar:275`, so the parameter is that method's "
+        "and not the row's; :294's condition is joined with `|| installMacros` and so is not a "
+        "statement about the argument either way",
+    "ij.plugin.Macro_Runner.runMacroFile":
+        "the first parameter is spelled `name` exactly as `run`'s is, and `run` passes a LOCAL "
+        "`path` into it (:39, :61) while `runMacroFromIJJar:221` passes its own; :74 is the "
+        "`_CONDITION_CONTEXT` specimen this file already names",
+    "ij.plugin.MeasurementsWriter.save":
+        "the one place a helper's parameter really is the row's argument, unchanged, from the "
+        "class's single call (`run:13`) — and reading it is the whole of `PASS_THROUGH_PRICE`",
+    "ij.plugin.SimpleCommands.showDirectory":
+        "`run:56` calls `showDirectory(arg.replace(\"showdir\", \"\"))` and the callee reassigns "
+        "the parameter at :221, so the name holds a third value; reading `equals:image` here "
+        "would refuse all 24 of the class's rows",
+    "ij.plugin.ZProjector.run2":
+        "`arg` is the row's argument, passed unchanged from `run:137`, but :179's condition is "
+        "`arg.equals(\"\") && projImage!=null`, so it is not a statement about the argument alone",
+}
+
+#: How much of this table is a site in a method that is not a guard owner, pinned. See
+#: `outside_owner_share()`. **222 of the 478 sites and 200 of the 585 non-`via` attributions**, and
+#: that is the argument for #212's change being worth taking while it moves nothing: the region the
+#: walk did not cover is a third of the answer, and what kept it correct was that no dispatch test
+#: happened to land in it. Read against `sum(SITE_COUNTS.values())` and `BASIS_COUNTS`, both pinned
+#: above, so the fractions are two derived numbers rather than a sentence.
+OUTSIDE_SHARE = {"sites": 222, "attributions": 200}
+
+#: What reading a helper's own parameter as the row's argument would move, pinned. See
+#: `pass_through_price()`. One attribution, and it is a **correct** one, against two false
+#: narrowings the tree already holds — which is why the road is priced rather than taken.
+#: Reaching zero does not make it takeable; it means the one right answer has gone too.
+PASS_THROUGH_PRICE = {"attributions": 1, "rows": 1, "classes": 1}
+
+#: Where a method declares its own copy of the field the argument was stored in, pinned. See
+#: `shadowed_fields()`. Five spans of `ij.plugin.AVI_Reader`, which is what makes `_shadows` a
+#: branch this tree exercises rather than a defence nobody can reach — the test #233 applied
+#: before deleting one. Growing means another class has the shape and a guard there would have
+#: been read off the wrong variable.
+SHADOWED_FIELDS = {"spans": 5, "classes": 1}
 
 #: The row-backing classes the framework reaches with **no entry method at all**, pinned. See
 #: `no_entry_classes()`. Made visible by [#164](https://github.com/aseeber/PyFiji/issues/164),
@@ -923,7 +1025,25 @@ _FRAMEWORK_SIGNATURES: frozenset[tuple[str, tuple[str, ...]]] = frozenset({
 #: Matched by name, deliberately: a guard is a fact about the *body*, so an overload that is not
 #: the framework's still dispatches on a field the framework's overload stored. Being wrong here
 #: widens a guard's reach, and `edges` below only ever *narrows* with it.
+#:
+#: Since [#212](https://github.com/aseeber/PyFiji/issues/212) this set decides the **call graph**
+#: only. The statement-level guard is computed in every method, and what a method outside this set
+#: is read against is `_outside_pattern` — the stored field and nothing else, because a field is
+#: one variable in every method of its class and a parameter is not.
 _GUARD_OWNERS = frozenset({"run", "setup", "showDialog"})
+
+#: How `reach` reads a method that is **not** a guard owner, for the statement-level guard.
+#:
+#: * `"field"` — the shipped reading since #212: only a `String` field the plugin argument was
+#:   stored into, and only where that method does not shadow it (`_shadows`). A field is the same
+#:   variable wherever it is read, so there is no call to resolve and nothing to get wrong.
+#: * `"name"` — the counterfactual: the class-wide pattern, every entry method's parameter name as
+#:   well. That is the reading `guard_shapes`' own `outside_owner` census implied before #212 split
+#:   it, and `pass_through_price()` is what it would move. It is **not** taken; see
+#:   `NAME_SCOPE_RULINGS`.
+#: * `"none"` — the pre-#212 reading, no guard outside an owner at all. Kept so a test can restore
+#:   it, the way `_walk_spans` is kept for the collapse #225 removed.
+OUTSIDE_READINGS = ("field", "name", "none")
 
 
 def _class_name(path: pathlib.Path) -> str:
@@ -1118,6 +1238,54 @@ def dispatch_names(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
     return dict(params), stored
 
 
+#: A local or parameter of type `String` declared inside a method body, including the loop variable
+#: of an enhanced `for`. Spliced with a field's name by `_shadows` to ask whether that method reads
+#: the field at all. `final` is allowed in front because Java allows it on both.
+_SHADOW_DECL = r"\bString\s+%s\s*[=;:,)]"
+
+
+def _shadows(lines: list[str], lo: int, hi: int, field: str) -> bool:
+    """Whether the method occurrence `lo..hi` declares its own `field`, hiding the class's.
+
+    The one narrowing this file does that has nothing to do with a guard: `ij.plugin.AVI_Reader`
+    stores the row's argument in a field called `path` (`run:303`) and then declares
+    `String path` as a **parameter** of five other methods — `openVirtual:354`, two `open`
+    overloads at `:364` and `:377`, `readAVI:558` and `openAndReadHeader:628`. In those five the
+    name is a different variable, so a test on it says nothing about the row, and reading one as a
+    guard would refuse rows from a site ij1 admits them to. `SHADOWED_FIELDS` is the population and
+    it is 5 spans in 1 class, so this is a branch the tree exercises rather than a defence nobody
+    can reach — which is the test #233 applied before deleting one.
+
+    Declarations only, and a plain assignment (`path = sd.getDirectory()+file`) is deliberately
+    **not** one: assigning to the field is still the field.
+
+    The parameter list is read off the signature line rather than passed in, so this answers for
+    whatever span the walk is on — including the union span a test restores to check #225's
+    collapse, which has a signature at its first line and no parameter list of its own.
+    """
+    pattern = re.compile(_SHADOW_DECL % re.escape(field))
+    signature = _signature(lines[lo - 1]) if 0 < lo <= len(lines) else None
+    if signature and re.search(r"\bString\s+" + re.escape(field) + r"\b", signature.group("args")):
+        return True
+    return any(pattern.search(lines[k]) for k in range(lo, min(hi, len(lines))))
+
+
+def _outside_pattern(lines: list[str], lo: int, hi: int, stored: set[str], reading: str,
+                     every: re.Pattern | None) -> re.Pattern | None:
+    """The dispatch-test pattern for a method occurrence that is not a guard owner.
+
+    One function so the walk, the census and the counterfactual cannot disagree about what
+    *outside a guard owner* means — the three read the same rule with a different `reading`, which
+    is `OUTSIDE_READINGS`. `every` is the class-wide pattern, passed in rather than rebuilt so the
+    caller that already has it pays for it once.
+    """
+    if reading == "none":
+        return None
+    if reading == "name":
+        return every
+    return _arg_test({f for f in stored if not _shadows(lines, lo, hi, f)})
+
+
 def _guard_walk(lines: list[str], lo: int, hi: int,
                 pattern: re.Pattern | None) -> typing.Iterator[tuple[int, str | None, str | None]]:
     """Per line of one method occurrence: `(index, the guard live on it, a negation opened here)`.
@@ -1192,8 +1360,10 @@ class Reach(typing.NamedTuple):
     #: The methods no test on the row's argument gates, closed over self-calls from the framework's
     #: own entry points.
     structural: set[str]
-    #: `line number -> the guard active on that line`, for lines inside a guard owner. A line
-    #: absent from this map is gated by nothing, which is what makes a site in an entry method
+    #: `line number -> the guard active on that line`, over **every** method since
+    #: [#212](https://github.com/aseeber/PyFiji/issues/212) — a guard owner read against its own
+    #: parameter and any stored field, anything else against the stored field alone. A line absent
+    #: from this map is gated by nothing, which is what makes a site in an entry method
     #: `structural` rather than merely un-analysed.
     guard_at: dict[int, str]
 
@@ -1205,7 +1375,7 @@ _NO_REACH = Reach({}, set(), {})
 
 
 def reach(
-    lines: list[str], entries: frozenset[str] | None = None
+    lines: list[str], entries: frozenset[str] | None = None, outside: str = "field"
 ) -> Reach:
     """`arg literal -> the methods that literal can reach`, the methods every arg reaches, and
     the guard active at each line.
@@ -1245,28 +1415,40 @@ def reach(
     `_guard_walk`, which is also where the chain lives: a terminal `else` is guarded by the
     negation of the literals its chain already spent, so `Compiler.run:36` is a guard now rather
     than a hole.
+
+    **Where the walk runs is every method, and what it reads outside a guard owner is `outside`**
+    ([#212](https://github.com/aseeber/PyFiji/issues/212)). The default is the stored field, which
+    is the same variable in every method of the class and so needs no call resolved; the other two
+    readings are the counterfactual and the pre-#212 hole, both in `OUTSIDE_READINGS`. Only
+    `guard_at` widens: `calls`, `guarded` and `free` are still written for a guard owner alone, so
+    the call graph and the structural closure are bit-identical to what they were and this
+    parameter can only ever take a **statement** away.
     """
     occurrences = _walk_spans(lines)
     names = {name for name, _, _ in occurrences}
     entries = entry_methods(lines) if entries is None else frozenset(entries)
     params, stored = dispatch_names(lines)
     # One pattern per guard owner, from that method's own parameter plus any field the argument is
-    # stored in. Other methods get none: the loop below already discarded their guards, since
-    # `guarded`/`free` are only written for an owner in `_GUARD_OWNERS`.
+    # stored in. Every other method reads `_outside_pattern`, which is the stored field alone —
+    # another method's *parameter* name is another variable, and #212's ruling on the eleven places
+    # this tree spells one is `NAME_SCOPE_RULINGS`.
     tests = {owner: _arg_test(params.get(owner, set()) | stored)
              for owner in _GUARD_OWNERS & names}
+    every = _arg_test(set().union(*params.values(), stored) if (params or stored) else set())
     calls: dict[str, set[str]] = {name: set() for name in names}
     guarded: dict[str, set[str]] = collections.defaultdict(set)
     free: set[str] = set()
     guard_at: dict[int, str] = {}
 
     for owner, lo, hi in occurrences:
-        for k, guard, _ in _guard_walk(lines, lo, hi, tests.get(owner)):
+        pattern = (tests.get(owner) if owner in _GUARD_OWNERS
+                   else _outside_pattern(lines, lo, hi, stored, outside, every))
+        for k, guard, _ in _guard_walk(lines, lo, hi, pattern):
             called = (_self_calls(lines[k]) & names) - {owner}
             calls[owner] |= called
             if called and owner in _GUARD_OWNERS:
                 (guarded[guard] if guard is not None else free).__ior__(called)
-            if guard is not None and owner in _GUARD_OWNERS:
+            if guard is not None:
                 # One writer per line, and since #225 by construction rather than by measurement:
                 # `_walk_spans` yields one span per signature and `_method_spans` resumes after the
                 # brace that closes each, so no two spans overlap at all. It was a measured fact
@@ -1484,6 +1666,110 @@ def _basis(arg: str, method: str, line: int, r: "Reach") -> str:
     return "arg" if basis == "structural" else basis
 
 
+class OutsideTest(typing.NamedTuple):
+    """One line outside a guard owner holding at least one dispatch test, and what it is."""
+
+    klass: str
+    method: str
+    #: The line, 1-based.
+    at: int
+    #: `kind:literal` per match on the line, in source order.
+    tests: tuple[str, ...]
+    #: Whether the statement walk reads them — true exactly for an unshadowed stored field.
+    read: bool
+    #: Why not, for a line the walk does not read. `""` when it does.
+    why: str
+
+
+#: What a line outside a guard owner is, when the walk does not read it. Two reasons and they are
+#: different findings: a **name** is a variable this method declares or receives that is merely
+#: spelled like some entry method's parameter, and a **shadow** is the class's own stored field
+#: hidden by a local declaration of the same name. `NAME_SCOPE_RULINGS` rules the first per method;
+#: `SHADOWED_FIELDS` is the population of the second.
+#:
+#: `_WHY_SHADOW` is the reason no line in this tree gives today: `SHADOWED_FIELDS` names five spans
+#: of `ij.plugin.AVI_Reader` that would give it the moment ij1 wrote a test on `path` in one of
+#: them, and a planted fixture in `tests/test_macro_fork.py` is what keeps the reading checked
+#: until then. That is not the same as a defence nothing can exercise — `_shadows` itself decides
+#: five real spans; what has never happened is one of them also holding a test.
+_WHY_NAME = "a name spelled like an entry method's parameter, in another scope"
+_WHY_SHADOW = "the stored field is shadowed by this method's own declaration"
+
+
+def _outside_reading(
+    lines: list[str], stored: set[str], every: re.Pattern
+) -> typing.Iterator[tuple[int, str, re.Pattern | None, list, list]]:
+    """`(index, method, the pattern the walk reads there, its matches, every match)` per line
+    outside a guard owner that holds at least one class-wide dispatch test.
+
+    The single reading behind `guard_shapes`' two outside keys and behind `outside_owner_tests`,
+    for the reason `_guard_walk` is the single reading behind `reach` and `terminal_else_regions`:
+    a census that re-derived the split would be a second reading of the same lines, and two
+    readings of one thing is how the two disagree.
+
+    A line inside no method span at all — a field initialiser, say — comes back with the method
+    named `"?"` and no pattern, which is the honest answer: there is no branch there to guard.
+    """
+    covered: dict[int, tuple[str, int, int]] = {}
+    for name, lo, hi in _walk_spans(lines):
+        for k in range(lo, min(hi, len(lines))):
+            covered.setdefault(k, (name, lo, hi))
+    for k, line in enumerate(lines):
+        found = list(every.finditer(line))
+        if not found:
+            continue
+        name, lo, hi = covered.get(k, ("?", 0, 0))
+        if name in _GUARD_OWNERS:
+            continue
+        pattern = _outside_pattern(lines, lo, hi, stored, "field", every) if lo else None
+        yield k, name, pattern, (list(pattern.finditer(line)) if pattern else []), found
+
+
+def outside_owner_tests(tree: pathlib.Path = TREE) -> list[OutsideTest]:
+    """Every dispatch test outside a guard owner, over the row-backing classes, with its ruling.
+
+    [#212](https://github.com/aseeber/PyFiji/issues/212)'s population, **derived rather than
+    quoted** — and deriving it is what split it. #179 left one number, 23, and reported it as *the
+    limit*: dispatch tests in methods where no guard is computed. It was two populations and the
+    census could not tell them apart, because `guard_shapes` applies the **class-wide** pattern —
+    the union of every entry method's parameter name with every stored field — to every line of
+    the class, so a helper's own `String arg` parameter counted as a test on the row's argument.
+
+    * **12 are the class's stored field**, all of them `ij.plugin.filter.ImageMath`'s
+      `dialogItemChanged` (`:480-495`), which reads the field `setup` stored at `:45`. A field is
+      one variable in every method of its class, so the walk reads them now and `read` is true.
+    * **11 are a different variable that shares a name**, over seven methods in seven classes, and
+      `NAME_SCOPE_RULINGS` rules each. The purest is `ij.plugin.Colors.getColors:271`, where `arg`
+      is the loop variable of `for (String arg: moreColors)` inside a static varargs helper.
+
+    Printed by `--outside` and summarised by `report()`, because a limit nobody reads is the same
+    as no limit — and a limit that turns out to be two limits is worse, since the number covers
+    for whichever half nobody looked at.
+    """
+    out: list[OutsideTest] = []
+    for klass, lines in _row_backing(tree):
+        params, stored = dispatch_names(lines)
+        every = _arg_test(set().union(*params.values(), stored) if (params or stored) else set())
+        if every is None:
+            continue
+        for k, name, _, read, found in _outside_reading(lines, stored, every):
+            spell = tuple(f"{m.group('kind')}:{m.group('lit')}" for m in found)
+            if read:
+                out.append(OutsideTest(klass, name, k + 1, spell, True, ""))
+                continue
+            why = _WHY_SHADOW if any(_shadows_here(lines, k, f) for f in stored) else _WHY_NAME
+            out.append(OutsideTest(klass, name, k + 1, spell, False, why))
+    return out
+
+
+def _shadows_here(lines: list[str], index: int, field: str) -> bool:
+    """Whether the method occurrence containing `lines[index]` shadows `field`. See `_shadows`."""
+    for name, lo, hi in _walk_spans(lines):
+        if lo <= index + 1 <= hi:
+            return _shadows(lines, lo, hi, field)
+    return False
+
+
 def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
     """What the guard reader read, and what it refused to read, over the row-backing classes.
 
@@ -1493,11 +1779,14 @@ def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
     for a disjunction` is exact because the tree's two `&&` lines parenthesise their pair, and
     that sentence expires the day a third one appears.
 
-    `outside_owner` is this ticket's own residue and the reason it is counted here. The statement
-    walk runs inside `_GUARD_OWNERS`, where ij1 dispatches; a test on the stored argument inside
-    some *other* method — `ij.plugin.filter.ImageMath.dialogItemChanged:485` is the worked case,
-    three literals on one line — gates statements this file still reads as reached by the whole
-    method. Same shape as the defect #179 fixed, one level further in.
+    `outside_field` and `outside_owner` are the two halves of what #179 left as one number and
+    called *the limit*, split by [#212](https://github.com/aseeber/PyFiji/issues/212). It was 23;
+    **12 of the 23 were the class's own stored field** and the walk reads those now
+    (`outside_field`), and the other **11 are a variable that merely shares a name** with some
+    entry method's parameter (`outside_owner`), because this census applies the class-wide pattern
+    to every line and cannot see a scope. `outside_owner_tests()` names all 23 and
+    `NAME_SCOPE_RULINGS` rules the residue method by method; `outside_owner` growing is a dispatch
+    test the walk still cannot read, and it owes a ruling rather than a re-pin.
 
     `refused_negation` is [#225](https://github.com/aseeber/PyFiji/issues/225)'s, and it counts a
     *looseness* rather than a drop: a branch condition holding a dispatch test **and** something
@@ -1505,17 +1794,20 @@ def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
     (`_sole_test`). Every refusal leaves its literal admitted by that `else`, so this figure is
     the size of the widening the negation deliberately keeps.
 
-    Like every other figure here it is taken with the **class-wide** pattern rather than the
-    owner's own, which is what makes this a census of lines: a condition testing one entry
+    **Inside a guard owner** every figure here is taken with the **class-wide** pattern rather
+    than the owner's own, which is what makes this a census of lines: a condition testing one entry
     method's parameter and another's would read as pure here and be refused by the walk. No line
     in this tree does that — `tests/test_macro_fork.py` measures the two readings against each
-    other over all 265 guard lines and finds zero disagreements — and saying which reading a
+    other over all 272 guard lines and finds zero disagreements — and saying which reading a
     number is taken under is cheaper than discovering later that two numbers were never the same
-    question.
+    question. **Outside one** it cannot be, and #212 is why: the class-wide pattern is exactly what
+    cannot tell a field from a parameter that shares its name, so those lines are counted with
+    `_outside_reading`'s own pattern, which is the walk's.
     """
     counts: dict[str, int] = dict.fromkeys(
         ("tests", "guards", "dropped_negated", "dropped_assignment", "dropped_argument",
-         "dropped_comment", "two_tests_and", "outside_owner", "refused_negation"), 0)
+         "dropped_comment", "two_tests_and", "outside_field", "outside_owner",
+         "refused_negation"), 0)
     for klass, lines in _row_backing(tree):
         params, stored = dispatch_names(lines)
         owner_of: dict[int, str] = {}
@@ -1525,19 +1817,31 @@ def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
         every = _arg_test(set().union(*params.values(), stored) if params or stored else set())
         if every is None:
             continue
+        outside = {k: (pattern, read, found)
+                   for k, _, pattern, read, found in _outside_reading(lines, stored, every)}
         for k, line in enumerate(lines):
+            pattern = every
             found = list(every.finditer(line))
             if not found:
                 continue
             if owner_of.get(k) not in _GUARD_OWNERS:
-                counts["outside_owner"] += len(found)
-                continue
+                mine, read, _ = outside[k]
+                counts["outside_field"] += len(read)
+                counts["outside_owner"] += len(found) - len(read)
+                if not read:
+                    continue
+                # The walk reads these, so the census counts them like an owner's — with the
+                # pattern the walk uses, which is the field alone. A line holding one test on the
+                # field and one on a same-named local would charge the second to `outside_owner`
+                # and the first to everything below, which is the only honest split available to a
+                # per-line census. No line in this tree is that shape.
+                pattern, found = mine, read
             if _LINE_COMMENT.match(line):
                 counts["tests"] += len(found)
                 counts["dropped_comment"] += len(found)
                 continue
             counts["tests"] += len(found)
-            live = _guard_tests(line, every)
+            live = _guard_tests(line, pattern)
             if not _is_condition(line, found[0].start()):
                 # Not a condition at all, so no test on the line is one. An argument and an
                 # assignment are told apart only to say which it was; the counts are what make the
@@ -1548,7 +1852,7 @@ def guard_shapes(tree: pathlib.Path = TREE) -> dict[str, int]:
             counts["dropped_negated"] += len(found) - len(live)
             if live:
                 counts["guards"] += 1
-                if not _sole_test(line, every):
+                if not _sole_test(line, pattern):
                     counts["refused_negation"] += 1
             if len(live) > 1 and "&&" in line:
                 counts["two_tests_and"] += 1
@@ -1654,8 +1958,13 @@ def terminal_else_regions(tree: pathlib.Path = TREE) -> list[ElseRegion]:
         names = {name for name, _, _ in _walk_spans(lines)}
         tests = {owner: _arg_test(params.get(owner, set()) | stored)
                  for owner in _GUARD_OWNERS & names}
+        every = _arg_test(set().union(*params.values(), stored) if (params or stored) else set())
         for owner, lo, hi in _walk_spans(lines):
-            pattern = tests.get(owner)
+            # Every method, since #212, and read exactly as `reach` reads it: a census that
+            # covered fewer methods than the walk would under-report the one guard here that
+            # **removes** reach, which is the direction that hides a fork.
+            pattern = (tests.get(owner) if owner in _GUARD_OWNERS
+                       else _outside_pattern(lines, lo, hi, stored, "field", every))
             if pattern is None:
                 continue
             current: int | None = None
@@ -1848,6 +2157,127 @@ def ctor_seed_price(effects: pathlib.Path = EFFECTS,
             rows.add(row["label"])
             classes.add(klass)
     return {"attributions": attributions, "rows": len(rows), "classes": len(classes)}
+
+
+def pass_through_price(effects: pathlib.Path = EFFECTS,
+                       tree: pathlib.Path = TREE) -> dict[str, int]:
+    """`{attributions, rows, classes}` that would move if a helper's own parameter were read.
+
+    The counterfactual [#212](https://github.com/aseeber/PyFiji/issues/212) declined, kept for the
+    reason `CTOR_SEED_PRICE` and `SPAN_UNION` are: a road not taken is only as durable as the
+    number it was measured on. The road is `OUTSIDE_READINGS`' `"name"` — read every method
+    against the class-wide pattern, which is the reading `outside_owner`'s own census implied
+    before #212 split it.
+
+    **It is one attribution, and it is right**, which is what makes the decision a decision:
+    `ij.plugin.MeasurementsWriter.run(String path)` calls `save(path)` unchanged from its only
+    call site (`:13`), `save:38` tests `if (path.equals(""))`, and the class's one fork site —
+    `new SaveDialog` at `:39` — is inside that branch. The class's one row has argument `""`, so
+    the site goes `structural` to `arg`: the same claim on better evidence.
+
+    **What it rests on is wrong twice over in the same tree**, and neither costs anything today
+    only because the classes have no fork site:
+    `ij.plugin.SimpleCommands.run:56` calls `showDirectory(arg.replace("showdir", ""))` and the
+    callee reassigns the parameter at `:221`, so `arg.equals("image")` at `:224` is a test on a
+    third value and would refuse all 24 of the class's rows; and
+    `ij.plugin.Colors.getColors:271`'s `arg` is the loop variable of `for (String arg: moreColors)`
+    in a static varargs helper, which is not the row's argument under any reading at all.
+
+    So the price of the road is one correct reclassification against two false narrowings that are
+    one committed fork site away from mattering, and a narrowing is the direction that hides a
+    fork. Reaching zero does not make it takeable — that would only mean the one right answer had
+    gone too. `NAME_SCOPE_RULINGS` is where the ruling per method lives.
+    """
+    sites = scan_sites(tree)
+    by_class: dict[str, list[tuple[str, int, str]]] = collections.defaultdict(list)
+    for family, entries in sites.items():
+        for klass, line, method in entries:
+            by_class[klass].append((family, line, method))
+
+    now: dict[str, Reach] = {}
+    wider: dict[str, Reach] = {}
+    for klass in by_class:
+        path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
+        if not path.exists():
+            now[klass] = wider[klass] = _NO_REACH
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        now[klass] = reach(lines)
+        wider[klass] = reach(lines, outside="name")
+
+    attributions = 0
+    rows: set[str] = set()
+    classes: set[str] = set()
+    for row in _read_tsv(effects):
+        klass, arg = row["klass"], row["arg"]
+        for family, line, method in by_class.get(klass, ()):
+            if _basis(arg, method, line, now[klass]) == _basis(arg, method, line, wider[klass]):
+                continue
+            attributions += 1
+            rows.add(row["label"])
+            classes.add(klass)
+    return {"attributions": attributions, "rows": len(rows), "classes": len(classes)}
+
+
+def outside_owner_share(effects: pathlib.Path = EFFECTS,
+                        tree: pathlib.Path = TREE) -> dict[str, int]:
+    """`{sites, attributions}` whose enclosing method is **not** a guard owner.
+
+    The size of the region the statement walk did not cover before
+    [#212](https://github.com/aseeber/PyFiji/issues/212), and the reason a change that moves zero
+    attributions is not decoration. A third of this table sits in a method where no guard was
+    computed at all; nothing is mis-attributed there only because no one of those sites happens to
+    be under a dispatch test, and one commit to ij1 is all that separates the two states.
+
+    Read against `sum(SITE_COUNTS.values())` and against `BASIS_COUNTS` without `via` — a `via:`
+    attribution comes from the hand-off join and has no basis, so it has no enclosing method here.
+    """
+    sites = scan_sites(tree)
+    by_class: dict[str, list[tuple[str, int, str]]] = collections.defaultdict(list)
+    n_sites = 0
+    for family, entries in sites.items():
+        for klass, line, method in entries:
+            by_class[klass].append((family, line, method))
+            n_sites += method not in _GUARD_OWNERS
+
+    reaches: dict[str, Reach] = {}
+    for klass in by_class:
+        path = tree / (klass[len("ij."):].replace(".", "/") + ".java")
+        reaches[klass] = (reach(path.read_text(encoding="utf-8", errors="replace").splitlines())
+                          if path.exists() else _NO_REACH)
+
+    attributions = 0
+    for row in _read_tsv(effects):
+        klass, arg = row["klass"], row["arg"]
+        for family, line, method in by_class.get(klass, ()):
+            if method not in _GUARD_OWNERS and _basis(arg, method, line, reaches[klass]):
+                attributions += 1
+    return {"sites": n_sites, "attributions": attributions}
+
+
+def shadowed_fields(tree: pathlib.Path = TREE) -> dict[str, int]:
+    """`{spans, classes}` where a method declares its own copy of the field the argument is in.
+
+    The population `_shadows` was decided on. Every one is `ij.plugin.AVI_Reader`: it stores the
+    row's argument in a field called `path` and then takes a `String path` **parameter** in five
+    other methods, so reading the field's pattern in those five would test a different variable
+    and refuse rows from a site ij1 admits them to.
+
+    A guard owner's own `setup(String arg, ImagePlus imp)` shadows the field it is about to
+    assign — ten of the row-backing classes do — and is deliberately **not** counted: the walk
+    reads a guard owner against its own parameter anyway, and there the two names hold the same
+    value. What this counts is the case where the walk would otherwise have nothing but the field.
+    """
+    spans, classes = 0, set()
+    for klass, lines in _row_backing(tree):
+        _, stored = dispatch_names(lines)
+        for name, lo, hi in _walk_spans(lines):
+            if name in _GUARD_OWNERS:
+                continue
+            if any(_shadows(lines, lo, hi, field) for field in stored):
+                spans += 1
+                classes.add(klass)
+    return {"spans": spans, "classes": len(classes)}
 
 
 def build(
@@ -2107,9 +2537,9 @@ def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
         out.append(f"  {name:14s} {basis[name]:5d} sites{flag}")
     out.append("  `structural` is decided per STATEMENT since #179: a site in a gated branch of a")
     out.append("  method the framework does call belongs to that branch's rows, not to the class.")
-    out.append("  What is left is a method reached both ways, and a guard walk that runs only")
-    out.append("  where ij1 dispatches. Neither can be read off the asset, so both are printed")
-    out.append("  here from the tree or nowhere.")
+    out.append("  What is left is a method reached both ways, and eleven dispatch tests on a")
+    out.append("  variable that is not the row's argument. Neither can be read off the asset, so")
+    out.append("  both are printed here from the tree or nowhere.")
     if sites is not None:
         attributions, keys, klasses, fams = structural_overlap()
         pin = (OVERLAP["attributions"], OVERLAP["sites"], OVERLAP["classes"])
@@ -2122,9 +2552,30 @@ def report(rows: list[dict[str, str]], sites: dict | None = None) -> str:
         out.append("  the guard reader, by line: " + ", ".join(
             f"{k}={v}" for k, v in shapes.items())
             + (f"  <-- pinned {GUARD_SHAPES}" if bad else ""))
-        out.append(f"  THE LIMIT: {shapes['outside_owner']} dispatch tests are in methods that "
-                   f"are not guard owners,")
-        out.append("  where no guard is computed at all — the same shape #179 fixed, one level in.")
+        out.append(f"  THE LIMIT, AND IT WAS TWO: {shapes['outside_field']} dispatch tests outside "
+                   f"a guard owner are the class's")
+        out.append("  own stored field and the statement walk reads them since #212; "
+                   f"{shapes['outside_owner']} are a variable")
+        out.append("  that merely shares a name with an entry method's parameter, and stay out. "
+                   "`--outside`")
+        out.append("  names all of them with the ruling on each.")
+        share = outside_owner_share()
+        flag = "" if share == OUTSIDE_SHARE else f"  <-- pinned {OUTSIDE_SHARE}"
+        out.append(f"  and the region that widening covers is not small: {share['sites']} of "
+                   f"{sum(SITE_COUNTS.values())} sites and")
+        out.append(f"  {share['attributions']} of "
+                   f"{sum(v for k, v in BASIS_COUNTS.items() if k != 'via')} attributions are in "
+                   f"a method that is not a guard owner{flag}")
+        price = pass_through_price()
+        flag = "" if price == PASS_THROUGH_PRICE else f"  <-- pinned {PASS_THROUGH_PRICE}"
+        out.append(f"  reading those {shapes['outside_owner']} anyway would move "
+                   f"{price['attributions']} attribution(s) over {price['rows']} row(s) in "
+                   f"{price['classes']} class(es){flag},")
+        out.append("  and it would be right once and wrong twice — see `pass_through_price`.")
+        shadow = shadowed_fields()
+        flag = "" if shadow == SHADOWED_FIELDS else f"  <-- pinned {SHADOWED_FIELDS}"
+        out.append(f"  the field the walk must NOT read: {shadow['spans']} non-owner spans in "
+                   f"{shadow['classes']} class declare their own{flag}")
         regions = terminal_else_regions()
         got = (len(regions), sum(1 for r in regions if r.calls), len({r.klass for r in regions}))
         pin = (TERMINAL_ELSE["regions"], TERMINAL_ELSE["calling_out"], TERMINAL_ELSE["classes"])
@@ -2218,6 +2669,46 @@ def report_else(regions: list[ElseRegion]) -> str:
     out.append("test AND something else is refused rather than negated (`_sole_test`): negating a")
     out.append("guard that admits too many refuses too many, and a refused row loses a site it")
     out.append("reaches. `ij.plugin.filter.Filler.setup:49` is the specimen.")
+    return "\n".join(out)
+
+
+def report_outside(tests: list[OutsideTest]) -> str:
+    """Every dispatch test outside a guard owner, one per line, with its ruling.
+
+    Printed rather than summarised for the reason `report_else` is: the number this replaces was
+    **23** and it was two populations, and no count could have said so. A reader who can see
+    `ij.plugin.Colors.getColors:271` beside `equals:None` can see in one line that `arg` there is a
+    loop variable; a reader given 23 cannot.
+    """
+    read = [t for t in tests if t.read]
+    residue = [t for t in tests if not t.read]
+    out = [f"dispatch tests outside a guard owner: "
+           f"{sum(len(t.tests) for t in read) + sum(len(t.tests) for t in residue)} tests on "
+           f"{len(tests)} lines", ""]
+    out.append(f"READ by the statement walk since #212 — the class's own stored field, which is "
+               f"one variable")
+    out.append(f"in every method of the class: {sum(len(t.tests) for t in read)} tests on "
+               f"{len(read)} lines")
+    for t in sorted(read):
+        out.append(f"  {t.klass}.{t.method}:{t.at}   {' '.join(t.tests)}")
+    out.append("")
+    out.append(f"NOT READ: {sum(len(t.tests) for t in residue)} tests on {len(residue)} lines, "
+               f"over {len({(t.klass, t.method) for t in residue})} methods")
+    for key in sorted({f"{t.klass}.{t.method}" for t in residue}):
+        out.append(f"  {key}")
+        for t in sorted(residue):
+            if f"{t.klass}.{t.method}" == key:
+                out.append(f"      :{t.at}  {' '.join(t.tests)}")
+        ruling = NAME_SCOPE_RULINGS.get(key)
+        out.append(f"      -> {ruling if ruling else 'UNRULED — read it against the java'}")
+    out.append("")
+    out.append("Reading these would be reading a helper's own parameter as the row's argument, "
+               "which is")
+    out.append("interprocedural and gets two of these wrong in this tree. `pass_through_price()` "
+               "is what")
+    out.append("it would move: one attribution, and a correct one, against two false narrowings "
+               "that")
+    out.append("cost nothing today only because their classes hold no fork site.")
     return "\n".join(out)
 
 
@@ -2401,6 +2892,40 @@ def check(argv_quiet: bool = False) -> int:
                 f"reading in `_guard_tests` was decided on one of these populations, so read the "
                 f"lines that moved before re-pinning. `two_tests_and` growing means a line may "
                 f"want admits-ALL, which is the one direction that can hide a fork")
+        outside = outside_owner_tests()
+        residue = {f"{t.klass}.{t.method}" for t in outside if not t.read}
+        for key in sorted(residue - set(NAME_SCOPE_RULINGS)):
+            findings.append(
+                f"{key} holds a dispatch test the statement walk does not read and "
+                f"NAME_SCOPE_RULINGS has no ruling for it — read the java and say which variable "
+                f"it is, the way #212 ruled the other {len(NAME_SCOPE_RULINGS)}. An unruled "
+                f"residue entry is the half of `outside_owner` that used to be a bare count")
+        for key in sorted(set(NAME_SCOPE_RULINGS) - residue):
+            findings.append(
+                f"NAME_SCOPE_RULINGS rules {key}, which is no longer in `outside_owner`'s "
+                f"residue — either the walk reads it now or the line has moved, and a ruling "
+                f"about a line nobody can find is what #212 replaced")
+        price = pass_through_price()
+        if price != PASS_THROUGH_PRICE:
+            findings.append(
+                f"reading a helper's own parameter as the row's argument would now move {price}, "
+                f"PASS_THROUGH_PRICE pins {PASS_THROUGH_PRICE} — the road #212 declined, priced "
+                f"so the reason cannot expire in silence. Reaching zero does NOT make it "
+                f"takeable: the one attribution it moves is the correct one")
+        share = outside_owner_share()
+        if share != OUTSIDE_SHARE:
+            findings.append(
+                f"sites in a method that is not a guard owner: {share}, OUTSIDE_SHARE pins "
+                f"{OUTSIDE_SHARE} — this is the size of the region #212's walk widened into, and "
+                f"the reason a change that moved no attribution was worth taking. Growing means "
+                f"more of the table rests on the statement walk reading the right variable there")
+        shadow = shadowed_fields()
+        if shadow != SHADOWED_FIELDS:
+            findings.append(
+                f"methods declaring their own copy of the stored field: {shadow}, "
+                f"SHADOWED_FIELDS pins {SHADOWED_FIELDS} — `_shadows` keeps the statement walk "
+                f"off those, and a new one is a method where a guard would otherwise have been "
+                f"read off the wrong variable")
         fresh = render(build())
         if fresh != text:
             findings.append("re-deriving from build/ij1src does not reproduce the asset")
@@ -2424,6 +2949,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--sites", action="store_true", help="the fork-site catalogue")
     ap.add_argument("--else", dest="terminal_else", action="store_true",
                     help="the terminal-`else` regions, with what each one negates")
+    ap.add_argument("--outside", action="store_true",
+                    help="the dispatch tests outside a guard owner, with the ruling on each")
     ap.add_argument("--check", action="store_true", help="shape, digest, and re-derive")
     ap.add_argument("--write", action="store_true", help="re-derive from build/ij1src")
     args = ap.parse_args(argv)
@@ -2452,6 +2979,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"no source tree at {TREE}; see docs/agents/measuring.md §2")
             return 1
         print(report_else(terminal_else_regions()))
+        return 0
+    if args.outside:
+        if not TREE.exists():
+            print(f"no source tree at {TREE}; see docs/agents/measuring.md §2")
+            return 1
+        print(report_outside(outside_owner_tests()))
         return 0
     if args.rows:
         print(report_rows(load()))

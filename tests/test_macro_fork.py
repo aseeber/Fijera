@@ -66,9 +66,14 @@ AT_RISK = 7
 #: guard reader's four decisions were taken on. `--check` owns the assertion; this is the copy that
 #: makes `test_the_four_shapes_that_are_not_a_branch_condition_yield_no_guard` a statement about
 #: ij1 rather than about three planted lines.
-GUARD_SHAPES = {"tests": 287, "guards": 265, "dropped_negated": 4, "dropped_assignment": 8,
+#: **287/265 and one `outside_owner` of 23 until
+#: [#212](https://github.com/aseeber/PyFiji/issues/212)**, which found the 23 was two populations:
+#: 12 tests on the class's own **stored field**, which the statement walk reads now, and 11 on a
+#: variable that merely shares a name with an entry method's parameter, which it does not. `tests`
+#: and `guards` move with the twelve; nothing else in the dict does.
+GUARD_SHAPES = {"tests": 299, "guards": 272, "dropped_negated": 4, "dropped_assignment": 8,
                 "dropped_argument": 1, "dropped_comment": 1, "two_tests_and": 2,
-                "outside_owner": 23, "refused_negation": 17}
+                "outside_field": 12, "outside_owner": 11, "refused_negation": 17}
 
 #: The verdicts, pinned. `arms coincide` is legitimately zero: the only `coincide` family is
 #: `preview-checkbox`, and every row that has one also builds an ordinary checkbox, so no row
@@ -501,10 +506,17 @@ def test_no_line_is_guarded_by_two_owners_at_once():
         # read off `_guard_walk`, so this is a second reading and not a restatement. Its union
         # must be exactly what `reach` returned for the whole class.
         union: dict[int, str] = {}
+        every = mfk._arg_test(set().union(*params.values(), stored)
+                              if (params or stored) else set())
         for owner, lo, hi in occurrences:
-            if owner not in mfk._GUARD_OWNERS:
+            # Every span since #212, and a non-owner is read against the stored field alone —
+            # `_outside_pattern`. A `None` pattern yields no guard on any line, so skipping it and
+            # walking it are the same answer.
+            pattern = (mfk._arg_test(params.get(owner, set()) | stored)
+                       if owner in mfk._GUARD_OWNERS
+                       else mfk._outside_pattern(lines, lo, hi, stored, "field", every))
+            if pattern is None:
                 continue
-            pattern = mfk._arg_test(params.get(owner, set()) | stored)
             guard, guard_depth, depth = None, 0, 0
             chain, chain_depth = [], 0
             for k in range(lo, min(hi, len(lines))):
@@ -605,11 +617,18 @@ def test_the_census_and_the_walk_ask_the_same_question_of_a_conditions_purity():
     That difference is what makes the census a census of **lines**, and it is harmless only while
     the two agree — a condition testing one entry method's parameter and another's would read as
     pure for the census and be refused by the walk, and `refused_negation` would then be a count
-    of something nobody computes. Measured over all 265 guard lines in the row-backing classes:
-    zero disagreements. Asserted rather than remembered, because that is a fact about ij1's
-    habits and a re-fetched tree can change it.
+    of something nobody computes. Measured over all 265 guard lines inside a guard owner: zero
+    disagreements. Asserted rather than remembered, because that is a fact about ij1's habits and
+    a re-fetched tree can change it.
+
+    **The claim is now only about the lines inside a guard owner**, which is
+    [#212](https://github.com/aseeber/PyFiji/issues/212)'s doing and is the point: the class-wide
+    pattern is exactly what cannot tell a stored field from a parameter that shares its name, so
+    outside an owner the census reads the walk's own pattern and there is nothing to disagree.
+    Both halves are counted here and their sum is `guards`, so a line moving from one reading to
+    the other cannot go unnoticed.
     """
-    disagree, checked = [], 0
+    disagree, checked, outside = [], 0, 0
     for klass, lines in mfk._row_backing(mfk.TREE):
         params, stored = mfk.dispatch_names(lines)
         every = mfk._arg_test(set().union(*params.values(), stored) if params or stored else set())
@@ -619,16 +638,25 @@ def test_the_census_and_the_walk_ask_the_same_question_of_a_conditions_purity():
         for owner, lo, hi in mfk._walk_spans(lines):
             for k in range(lo, min(hi, len(lines))):
                 owner_of.setdefault(k, owner)
+        read_with = {k: pattern
+                     for k, _, pattern, read, _ in mfk._outside_reading(lines, stored, every)
+                     if read}
         for k, line in enumerate(lines):
             owner = owner_of.get(k)
-            if owner not in mfk._GUARD_OWNERS or not mfk._guard_tests(line, every):
+            if owner not in mfk._GUARD_OWNERS:
+                outside += bool(k in read_with and mfk._guard_tests(line, read_with[k]))
+                continue
+            if not mfk._guard_tests(line, every):
                 continue
             checked += 1
             own = mfk._arg_test(params.get(owner, set()) | stored)
             if mfk._sole_test(line, every) != mfk._sole_test(line, own):
                 disagree.append((klass, k + 1, line.strip()))
-    assert checked == mfk.GUARD_SHAPES["guards"], (
-        f"this walks the same lines `guard_shapes` counts as guards; it saw {checked}")
+    assert (checked, outside) == (265, 7), (
+        f"the census counts {checked} guard lines with the class-wide pattern and {outside} with "
+        f"the walk's own; only the first half is what this test compares two readings of")
+    assert checked + outside == mfk.GUARD_SHAPES["guards"], (
+        f"this walks the same lines `guard_shapes` counts as guards; it saw {checked + outside}")
     assert not disagree, disagree[:5]
 
 
@@ -1815,3 +1843,376 @@ def test_the_empty_body_reading_answers_false_when_there_is_a_body():
 
     full = ["void run(String arg) {", "    IJ.log(arg);", "}"]
     assert mfk._empty_body(full, 1, 3) is False
+
+
+# --------------------------- 4. the limit that was two limits (#212)
+#: A class that takes the row's argument in `setup`, stores it in a field, and dispatches on the
+#: field in a method the framework calls unconditionally but whose guards this file does not own.
+#: `ij.plugin.filter.ImageMath` is this shape and holds twelve of the tree's dispatch tests there.
+#: Both bases a non-owner method can carry are here, because the narrowing lands on each
+#: differently: `prepare` is reached from `setup` with no test between, so it is `structural`;
+#: `dialogItemChanged` is called by the framework and by nothing in the class, so it is
+#: `class-level` — which is what `ij.plugin.filter.ImageMath`'s own is.
+_STORED_FIELD_DISPATCH = [
+    "public class Planted implements ExtendedPlugInFilter {",              # 1
+    "    private String arg;",                                             # 2
+    "    public int setup(String arg, ImagePlus imp) {",                   # 3
+    "        this.arg = arg;",                                             # 4
+    "        prepare();",                                                  # 5
+    "        return flags;",                                               # 6
+    "    }",                                                               # 7
+    "    private void prepare() {",                                        # 8
+    '        if (arg.equals("add")) {',                                    # 9
+    '            gd.addCheckbox("only add", true);',                       # 10 <- guarded by add
+    '        } else if (arg.equals("mul")) {',                             # 11
+    '            gd.addCheckbox("only mul", true);',                       # 12 <- guarded by mul
+    "        }",                                                           # 13
+    '        gd.addCheckbox("always", true);',                             # 14 <- gated by nothing
+    "    }",                                                               # 15
+    "    public boolean dialogItemChanged(GenericDialog gd, AWTEvent e) {",  # 16
+    '        if (arg.equals("gamma"))',                                    # 17
+    '            gd.addCheckbox("only gamma", true);',                     # 18 <- guarded by gamma
+    "        return true;",                                                # 19
+    "    }",                                                               # 20
+    "}",                                                                   # 21
+]
+
+
+def test_a_fork_site_in_a_guarded_branch_of_a_non_owner_method_belongs_to_that_branch():
+    """#212, planted, in **both** directions — which is the acceptance criterion, because this
+    change narrows and a narrowing that is wrong hides a fork rather than inventing one.
+
+    Neither `prepare` nor `dialogItemChanged` is in `_GUARD_OWNERS` and neither becomes one: that
+    set decides the **call graph**, where a name the framework does not call must not have its
+    edges split. What #212 widened is the statement walk, and what it reads there is the
+    **field** — `setup` stored the argument at `:4`, and a field is one variable in every method
+    of the class, so there is no call site to resolve and nothing to get wrong.
+    """
+    r = mfk.reach(_STORED_FIELD_DISPATCH)
+    assert mfk.dispatch_names(_STORED_FIELD_DISPATCH) == ({"setup": {"arg"}}, {"arg"})
+    assert r.guard_at == {9: "equals:add", 10: "equals:add",
+                          11: "equals:mul", 12: "equals:mul",
+                          17: "equals:gamma", 18: "equals:gamma"}, (
+        "the guard covers its own branch and stops at the brace that closes it, exactly as it "
+        "does inside a guard owner")
+
+    # The narrowing direction, on both bases: a row the guard refuses no longer reaches the
+    # statement, even though it reaches the method.
+    assert mfk._basis("mul", "prepare", 10, r) == ""
+    assert mfk._basis("add", "prepare", 12, r) == ""
+    assert mfk._basis("add", "dialogItemChanged", 18, r) == ""
+    # …and the direction that says the change has not simply deleted the region: a row the guard
+    # ADMITS still reaches it, on the stronger `arg` basis where the method was `structural`, and
+    # on the unchanged `class-level` where the method was only ever a bound.
+    assert mfk._basis("add", "prepare", 10, r) == "arg"
+    assert mfk._basis("mul", "prepare", 12, r) == "arg"
+    assert mfk._basis("gamma", "dialogItemChanged", 18, r) == "class-level"
+    for arg in ("add", "mul", "gamma"):
+        assert mfk._basis(arg, "prepare", 14, r) == "structural", (
+            "a statement no test on the argument gates is still reached by every row the class "
+            "backs — the widening half must survive the narrowing one")
+
+    # And the call graph is untouched, which is the whole reason `_GUARD_OWNERS` still exists.
+    was = mfk.reach(_STORED_FIELD_DISPATCH, outside="none")
+    assert (r.structural, r.per_arg) == (was.structural, was.per_arg)
+    assert "prepare" in r.structural and "dialogItemChanged" not in r.structural
+
+
+def test_the_pre_212_reading_puts_the_hole_back():
+    """`OUTSIDE_READINGS` keeps the old reading so a test can restore it, the way `_walk_spans`
+    keeps #225's collapse. A change nothing can tell from a deletion is not a change.
+    """
+    was = mfk.reach(_STORED_FIELD_DISPATCH, outside="none")
+    assert was.guard_at == {}, "before #212 no guard was computed outside a guard owner at all"
+    for arg in ("add", "mul", "gamma"):
+        assert mfk._basis(arg, "prepare", 10, was) == "structural", (
+            "which is the defect: a site in `add`'s branch read as reached by every row of the "
+            "class, including those whose argument the branch refuses")
+        assert mfk._basis(arg, "dialogItemChanged", 18, was) == "class-level", (
+            "and on the other basis the same hole is a bound that says nothing, where the "
+            "argument decides it")
+
+
+def test_a_parameter_that_merely_shares_a_name_is_not_the_rows_argument():
+    """The other eleven, and why the walk stays out of them.
+
+    `run`'s parameter is called `arg`; so is the helper's, and they are different variables. The
+    class-wide pattern `guard_shapes` reads with cannot tell them apart, which is how one number
+    covered two populations for three tickets.
+    """
+    lines = [
+        "public void run(String arg) {",                              # 1
+        '    if (arg.startsWith("showdir"))',                         # 2
+        '        helper(arg.replace("showdir", ""));',                # 3
+        "}",                                                          # 4
+        "private void helper(String arg) {",                          # 5
+        '    if (arg.equals("image")) {',                             # 6
+        '        gd.addCheckbox("planted", true);',                   # 7
+        "    }",                                                      # 8
+        "}",                                                          # 9
+    ]
+    r = mfk.reach(lines)
+    assert mfk.dispatch_names(lines) == ({"run": {"arg"}}, set()), "no field, so nothing to read"
+    assert 6 not in r.guard_at and 7 not in r.guard_at
+    assert mfk._basis("showdirImage", "helper", 7, r) == "arg", (
+        "the row still reaches the site through `run`'s own branch, on the method-level answer — "
+        "which is what makes reading line 6 a NARROWING and the direction that can hide a fork")
+
+    # The counterfactual, and it is wrong here: `helper`'s `arg` is the row's argument with
+    # `showdir` struck out, so `equals:image` refuses the very row ij1 sends into the branch.
+    wider = mfk.reach(lines, outside="name")
+    assert wider.guard_at[7] == "equals:image"
+    assert mfk._basis("showdirImage", "helper", 7, wider) == "", (
+        "which is `ij.plugin.SimpleCommands.showDirectory`, and the callee reassigns the "
+        "parameter at :221 besides, so the name holds a third value again")
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_twenty_three_were_two_populations_and_the_split_is_derived():
+    """#179 reported one number and called it *the limit*. It was 12 + 11.
+
+    Derived rather than quoted, which is the acceptance criterion and is also what found the
+    defect: a count cannot say that twelve of its members are a field and eleven are somebody
+    else's parameter.
+    """
+    tests = mfk.outside_owner_tests()
+    read = [t for t in tests if t.read]
+    residue = [t for t in tests if not t.read]
+    assert sum(len(t.tests) for t in read) == mfk.GUARD_SHAPES["outside_field"] == 12
+    assert sum(len(t.tests) for t in residue) == mfk.GUARD_SHAPES["outside_owner"] == 11
+    assert sum(len(t.tests) for t in tests) == 23, "which is the number #179 left"
+
+    assert {(t.klass, t.method) for t in read} == {
+        ("ij.plugin.filter.ImageMath", "dialogItemChanged")}, (
+        "every one of the twelve is the one method that dispatches on a stored field outside an "
+        "entry point — `ImageMath` takes the argument in `setup` and reads it at :480-495")
+    assert {t.at for t in read} == {480, 485, 487, 489, 491, 493, 495}
+
+    # And the walk really does read them: the guard is live on the branch lines of that method.
+    lines = (mfk.TREE / "plugin/filter/ImageMath.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()
+    guard_at = mfk.reach(lines).guard_at
+    assert guard_at[485] == mfk._ALTERNATIVE.join(("equals:add", "equals:sub", "equals:set"))
+    assert guard_at[489] == mfk._ALTERNATIVE.join(("equals:and", "equals:or", "equals:xor"))
+
+    # The purest of the eleven, and the one no reading of any kind could want.
+    colors = [t for t in residue if t.klass == "ij.plugin.Colors"]
+    assert [(t.method, t.at, t.tests) for t in colors] == [("getColors", 271, ("equals:None",))]
+    assert (mfk.TREE / "plugin/Colors.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()[269].strip() == (
+        "for (String arg: moreColors) {"), (
+        "`arg` there is a loop variable of a static varargs helper, so it is not the row's "
+        "argument under any reading at all")
+    assert {t.why for t in residue} == {mfk._WHY_NAME}
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_every_residue_method_is_ruled_and_every_ruling_names_a_residue_method():
+    """A count is what #212 replaced, so the residue owes a reading per method rather than a total.
+
+    Both directions, because both are `--check` clauses: an unruled entry is a reading nobody has
+    done, and a ruling naming a method that has left the residue is a ruling about a line nobody
+    can find.
+    """
+    residue = {f"{t.klass}.{t.method}" for t in mfk.outside_owner_tests() if not t.read}
+    assert residue == set(mfk.NAME_SCOPE_RULINGS)
+    assert len(residue) == 8, "eleven tests over eight methods in seven classes"
+    assert len({key.rsplit(".", 1)[0] for key in residue}) == 7
+    assert all(len(text.strip()) > 60 for text in mfk.NAME_SCOPE_RULINGS.values()), (
+        "a ruling that does not say which variable it is, is the count again")
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_price_of_reading_a_helpers_parameter_is_right_once_and_wrong_twice():
+    """The road #212 declined, priced — `CTOR_SEED_PRICE`'s idiom, caution 145.
+
+    The number alone would say *one attribution, take it*. What makes it a decision is that the
+    one it moves is **correct** and the reading it rests on is already false twice in the same
+    tree, at no cost only because those two classes hold no fork site. So this asserts which
+    attribution moves, and that reaching zero is not the signal to take the road.
+    """
+    assert mfk.pass_through_price() == mfk.PASS_THROUGH_PRICE == {
+        "attributions": 1, "rows": 1, "classes": 1}
+
+    lines = (mfk.TREE / "plugin/MeasurementsWriter.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()
+    assert lines[12].strip() == "save(path);", "run's only call, and it passes the argument whole"
+    assert lines[37].strip() == 'if (path.equals("")) {'
+    now, wider = mfk.reach(lines), mfk.reach(lines, outside="name")
+    assert mfk._basis("", "save", 39, now) == "structural"
+    assert mfk._basis("", "save", 39, wider) == "arg", (
+        "the same claim on better evidence — which is why the price is a decision and not an "
+        "argument")
+    assert [r["label"] for r in mfk.load()
+            if r["klass"] == "ij.plugin.MeasurementsWriter"] == ["Results..."]
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_region_the_walk_widened_into_is_a_third_of_the_table():
+    """Why a change that moves no attribution is not decoration.
+
+    `docs/agents/measuring.md`: count how many specimens exercise the branch, and if the answer is
+    zero the branch is decoration. The branch here is *a fork site under a dispatch test in a
+    non-owner method* and the tree has none — but the region it lives in carries 200 of the 585
+    decided attributions, so what kept the old reading correct was a fact about where ij1 puts its
+    tests and not a property of the walk.
+    """
+    share = mfk.outside_owner_share()
+    assert share == mfk.OUTSIDE_SHARE == {"sites": 222, "attributions": 200}
+    assert share["sites"] * 2 < sum(mfk.SITE_COUNTS.values())
+    decided = sum(v for k, v in mfk.BASIS_COUNTS.items() if k != "via")
+    assert 0.3 < share["attributions"] / decided < 0.4
+
+
+def test_the_stored_field_is_not_read_where_a_method_declares_its_own():
+    """`_shadows`, planted — and `SHADOWED_FIELDS` is what says the branch has real inputs.
+
+    `ij.plugin.AVI_Reader` stores the row's argument in a field called `path` and then takes a
+    `String path` **parameter** in five other methods. Reading the field's pattern there would
+    test a different variable and refuse rows from a site ij1 admits them to, which is the
+    narrowing direction. No line in this tree is both shadowed and a test, so `_WHY_SHADOW` has no
+    witness in the tree and gets one here.
+    """
+    lines = [
+        "public class Planted implements PlugIn {",                   # 1
+        "    private String path;",                                   # 2
+        "    public void run(String path) {",                         # 3
+        "        this.path = path;",                                  # 4
+        '        readIt("other.avi");',                               # 5
+        "    }",                                                      # 6
+        "    private void readIt(String path) {",                     # 7
+        '        if (path.equals("other.avi")) {',                    # 8
+        '            gd.addCheckbox("planted", true);',               # 9
+        "        }",                                                  # 10
+        "    }",                                                      # 11
+        "}",                                                          # 12
+    ]
+    assert mfk.dispatch_names(lines) == ({"run": {"path"}}, {"path"})
+    assert mfk._shadows(lines, 7, 11, "path") is True
+    assert mfk._shadows(lines, 3, 6, "path") is True, (
+        "a guard owner's own parameter shadows the field it is about to assign, and holds the "
+        "same value; the walk reads that method against its parameter anyway")
+    r = mfk.reach(lines)
+    assert 8 not in r.guard_at, (
+        "the field is not visible in `readIt`, so there is no guard there to compute")
+    assert mfk._basis("something-else", "readIt", 9, r) == "structural", (
+        "and the row keeps the site, which is the widening direction and the safe one")
+
+    # A local declaration hides the field just as a parameter does.
+    local = lines[:6] + ["    private void readIt() {",
+                         '        String path = "other.avi";',
+                         '        if (path.equals("other.avi")) {',
+                         '            gd.addCheckbox("planted", true);',
+                         "        }",
+                         "    }", "}"]
+    assert mfk._shadows(local, 7, 12, "path") is True
+    assert mfk.reach(local).guard_at == {}
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_shadowed_population_is_avi_reader_and_is_derived():
+    """Five spans in one class, and a guard owner's own `setup(String arg, …)` is not one."""
+    assert mfk.shadowed_fields() == mfk.SHADOWED_FIELDS == {"spans": 5, "classes": 1}
+    lines = (mfk.TREE / "plugin/AVI_Reader.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()
+    _, stored = mfk.dispatch_names(lines)
+    assert stored == {"path"}
+    shadowed = sorted(name for name, lo, hi in mfk._walk_spans(lines)
+                      if name not in mfk._GUARD_OWNERS and mfk._shadows(lines, lo, hi, "path"))
+    assert shadowed == ["open", "open", "openAndReadHeader", "openVirtual", "readAVI"]
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_a_residue_method_with_no_ruling():
+    """Clause: an unruled entry in `outside_owner`'s residue. Fired at a planted fault."""
+    original = dict(mfk.NAME_SCOPE_RULINGS)
+    try:
+        mfk.NAME_SCOPE_RULINGS = {k: v for k, v in original.items()
+                                  if k != "ij.plugin.Colors.getColors"}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            assert mfk.check() == 1
+        assert "NAME_SCOPE_RULINGS has no ruling for it" in printed.getvalue()
+        assert "ij.plugin.Colors.getColors" in printed.getvalue()
+    finally:
+        mfk.NAME_SCOPE_RULINGS = original
+    assert mfk.check(argv_quiet=True) == 0
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_a_ruling_for_a_method_that_has_left_the_residue():
+    """Clause: the other direction, which is the one a paid-off residue would trip."""
+    original = dict(mfk.NAME_SCOPE_RULINGS)
+    try:
+        mfk.NAME_SCOPE_RULINGS = original | {"ij.plugin.Gone.helper": "a ruling about nothing"}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            assert mfk.check() == 1
+        assert "is no longer in `outside_owner`'s residue" in printed.getvalue()
+    finally:
+        mfk.NAME_SCOPE_RULINGS = original
+    assert mfk.check(argv_quiet=True) == 0
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_the_pass_through_price_moving():
+    """Clause: the declined road's price, so the reason cannot expire in silence — caution 145."""
+    original = dict(mfk.PASS_THROUGH_PRICE)
+    try:
+        mfk.PASS_THROUGH_PRICE = original | {"attributions": 0}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            assert mfk.check() == 1
+        assert "PASS_THROUGH_PRICE pins" in printed.getvalue()
+        assert "Reaching zero does NOT make it takeable" in printed.getvalue()
+    finally:
+        mfk.PASS_THROUGH_PRICE = original
+    assert mfk.check(argv_quiet=True) == 0
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_the_non_owner_share_moving():
+    """Clause: the size of the region the statement walk covers outside a guard owner."""
+    original = dict(mfk.OUTSIDE_SHARE)
+    try:
+        mfk.OUTSIDE_SHARE = original | {"attributions": original["attributions"] + 1}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            assert mfk.check() == 1
+        assert "OUTSIDE_SHARE pins" in printed.getvalue()
+    finally:
+        mfk.OUTSIDE_SHARE = original
+    assert mfk.check(argv_quiet=True) == 0
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_check_reports_a_new_method_shadowing_the_stored_field():
+    """Clause: `_shadows`' population, which is where a guard would be read off the wrong
+    variable if the walk stopped keeping out of it."""
+    original = dict(mfk.SHADOWED_FIELDS)
+    try:
+        mfk.SHADOWED_FIELDS = original | {"spans": original["spans"] + 1}
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            assert mfk.check() == 1
+        assert "SHADOWED_FIELDS pins" in printed.getvalue()
+    finally:
+        mfk.SHADOWED_FIELDS = original
+    assert mfk.check(argv_quiet=True) == 0
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_outside_report_names_all_twenty_three_with_the_ruling_beside_each():
+    """`--outside`, which is the half of #212 a pin cannot carry.
+
+    The number this replaces was 23 and it was two populations; no count could have said so, and
+    a reader who can see `Colors.getColors:271` beside `equals:None` can see it in one line.
+    """
+    text = mfk.report_outside(mfk.outside_owner_tests())
+    assert "23 tests on 17 lines" in text
+    assert "ij.plugin.filter.ImageMath.dialogItemChanged:485   equals:add equals:sub equals:set" \
+        in text
+    for key, ruling in mfk.NAME_SCOPE_RULINGS.items():
+        assert key in text and ruling in text
+    assert "UNRULED" not in text
+    assert mfk.main(["--outside"]) == 0

@@ -185,6 +185,40 @@ prose for two tickets. Restoring the union lands on 802 exactly, and
 where that stopped being a sentence and became an assertion — it walks all four models and pins
 each. Extract before you fix, and prefer one more small function over one more paragraph.
 
+### A pinned count of a limit can be a count of something looser than the limit
+
+A pin is a ratchet on the number, not on the reading behind it, and the reading is where a census
+of *what a tool cannot do* goes wrong. If the census is cheaper than the tool — and it usually is,
+because that is why it is a census — the population it names can be strictly bigger than the one
+the tool is actually blind to, and nothing about a stable number says so.
+
+[#212](https://github.com/aseeber/PyFiji/issues/212) is the worked case.
+`macro_fork.GUARD_SHAPES["outside_owner"]` had said **23** for three tickets: dispatch tests in
+methods where the statement walk computed no guard. It was measured, pinned, printed in the report
+under `THE LIMIT`, and quoted in two documents and a ticket body. The census reads every line
+against a **class-wide** pattern, so it could not tell a class's stored field from a helper's own
+parameter that happened to share its name — and **12 of the 23 were the field and 11 were another
+variable**, one of them a `for (String arg: moreColors)` loop variable in a static helper. Half the
+limit was closable in a dozen lines and the other half was never the same defect.
+
+Two rules fall out of it, and both cost about an hour:
+
+* **Derive the population as a list before you pin its size.** A count cannot say that its members
+  are two different things; a list with a `(class, method, line, what)` per member says it on
+  sight. `outside_owner_tests()` and `--outside` are that list, and building it *is* what found the
+  split — nobody re-read the 23, the report printed them next to each other.
+* **A residue owes a ruling per member, and `--check` should go red in both directions.** An entry
+  with no ruling is a reading nobody has done; a ruling naming a member that has left the residue is
+  a ruling about a line nobody can find. `NAME_SCOPE_RULINGS` plus its two clauses is the shape, and
+  it is the same move `check_sweep`'s `dead-kind` makes for a retired vocabulary word.
+
+And the corollary for the change itself: when the fix moves **no** committed cell, the thing to pin
+is not the movement but the **size of the region the fix covers**. `OUTSIDE_SHARE` derives 222 of
+478 sites and 200 of 585 attributions in the widened region, which is what tells a later reader that
+the old reading was kept correct by where ij1 happens to put its tests rather than by the walk.
+`measuring.md`'s *if no specimen exercises the branch it is decoration* is about the branch, and a
+branch with 200 specimens and no failing one is a different finding from a branch with none.
+
 ## The standing check: `tools/check_clauses.py`
 
 Run it per tool while you work, and let `--check` gate the population:
