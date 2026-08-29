@@ -51,6 +51,88 @@ the main checkout and lands each PR itself before starting the next iteration â€
 which also avoids the conflict that is otherwise guaranteed, since several documents here
 carry a running total that every ticket adjusts.
 
+## Setting it up on a machine
+
+The harness in this directory is the whole loop, but it needs three things that live outside
+the repo. Every one of them cost an hour or more the first time, so they are written down
+rather than rediscovered.
+
+**1. The CLI, installed for your account.**
+
+```powershell
+npm install -g @anthropic-ai/claude-code
+claude --version
+```
+
+Then **close that terminal and open a new one.** A shell holds the environment it was launched
+with, so a window opened before the install will report `'claude' is not recognized` no matter
+how correct the PATH is -- and the same applies to an editor's integrated terminal that has
+been running since before the install.
+
+**2. Authentication, which is per-machine and interactive.**
+
+```powershell
+claude auth login
+claude auth status
+```
+
+You want `"loggedIn": true`. This cannot be done headlessly or by an agent: it is a browser
+flow. `claude setup-token` mints a long-lived token if you want unattended runs to survive
+without one.
+
+**3. Permission to run a `.ps1` at all.** Windows blocks scripts by default, and npm installs
+the CLI *as* a script -- so this gates `claude` itself, not just `ralph.ps1`:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+```
+
+`-Scope Process` lasts only for that window. For something permanent and still safe,
+`-Scope CurrentUser -ExecutionPolicy RemoteSigned` trusts local scripts and still blocks
+downloaded ones. Or skip the policy entirely and launch from `cmd`, which uses the `.cmd` shim:
+
+```
+powershell -ExecutionPolicy Bypass -File .\.claude\ralph\ralph.ps1 -Iterations 5
+```
+
+### The rule that has cost the most
+
+**Merging a harness change on GitHub does not change this machine.** `ralph.ps1` is read off
+disk at launch, so a run started after a merge but before a `git pull` executes the *old*
+loop. That produced a failure identical to the one just fixed, with no indication that the fix
+was absent. Preflight self-heals the repo each iteration -- but only *after* the on-disk
+`ralph.ps1` has already been loaded.
+
+```powershell
+git switch main; git pull --ff-only
+```
+
+## When there is new work
+
+`frontier.ps1` is the whole answer to "is there anything to run?". It prints the takeable set;
+an empty result means the loop has nothing to do and `-Iterations` of any size will exit
+immediately on `COMPLETE`.
+
+A ticket becomes takeable by being open, labelled `ready-for-agent`, unassigned, unblocked, and
+not a HITL type. So the ways to feed the loop are: label new tickets `ready-for-agent`, close
+whatever is blocking the blocked ones, or drive the HITL tickets yourself and let what they
+unblock fall through.
+
+Size the run to the frontier -- `-Iterations` is a ceiling, not a target, and the loop stops on
+its own when the set empties. Expect roughly an hour an iteration, most of it verification.
+
+## Maintenance
+
+Two recorded numbers in here go stale by design, and both say so in place:
+
+- **`known-red.txt`** lists the tests red on a clean `main`. When
+  [#201](https://github.com/aseeber/PyFiji/issues/201) is finally re-driven at the console its
+  seven go green -- and the gate will then **block on the baseline being stale**, which is the
+  intended behaviour and not a bug. Refresh it with
+  `.venv\Scripts\python.exe -m pytest -q -rf` and commit the new list.
+- **`deny_desktop.py`'s tool lists** are derived from `fiji_locks.py --census`. If the census
+  grows an instrument, add it here and re-run `--self-test`.
+
 ## Before the first run: the permission decision
 
 `settings.ralph.json` carries an **allowlist**: the venv Python, `git`, `gh`, and the
