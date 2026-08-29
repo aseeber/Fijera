@@ -431,9 +431,38 @@ DECLINES = (
 #: and tests, which is the ratio the band should expect to keep seeing while the map's
 #: remaining rows are built.
 #:
+#: **RE-MEASURED at 24_775_267 by [#226](https://github.com/aseeber/PyFiji/issues/226)**, with the
+#: attribution the band asks for. The figure was last set at `673c5aa`, whose tree was 23_583_370;
+#: **58 commits** later the staged index is 24_775_267, so **+1_191_897 (+5.1%)**. Per commit,
+#: largest first — `git ls-tree -r -l <rev>` summed, the tense a past tree allows:
+#:
+#:    +84_912  this     #226, the recursive guard model: 4 derivations, 4 pins, §19, a caution
+#:    +69_230  7ce4831  the boundary that sealed a gap which was open
+#:    +67_004  f1dacec  #227, six of twelve defaults were claims
+#:    +66_438  db63a20  #212, the limit that was two limits
+#:    +64_183  b54559a  the whitespace rule that was the measurement's own replace
+#:    +64_183  a8d1e6a  a merge of main into the SciJava index branch
+#:    +59_920  8dd41ed  two of four tables measure a different thing
+#:    +59_710  2ac2d75  the range citation with no oracle
+#:   +656_375  the remaining fifty-two commits, none over 56 KB
+#:
+#: **This band has no shape at all, and that is the finding.** #175's was structural — four of its
+#: top five were one kind of ticket and three consecutive ones were over half the growth. #224's was
+#: narrower but still nameable: every one of its top eight committed a purpose-built reference no
+#: query can re-derive. Here the largest single commit is **7%** and the top five are **30%**, over
+#: **58** commits rather than twenty-one. There is no concentration to argue about, so the question
+#: those two bands raised — *is this committed form the right one* — has no subject this time.
+#:
+#: What is new is a **kind** rather than a concentration: twelve of the 58 are the Ralph loop's own
+#: harness and prompt, +70_983 between them (**6%**). That is the first growth in this repo's
+#: history that is neither a measurement nor an instrument for taking one, and it is the population
+#: to watch — an operational harness has no natural ceiling, where a census does. It is small enough
+#: now to be worth noting rather than acting on; a band where it is a third would be a different
+#: argument.
+#:
 #: What is NOT in this figure: `hel1.tif` and `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` are untracked on
 #: purpose and always have been.
-TRACKED_BYTES = 23_581_428
+TRACKED_BYTES = 24_775_267
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

@@ -5158,7 +5158,10 @@ Written as a comment, that reason expires in silence: the day the closure is fix
 to zero and the comment still says *no*. So the number is a pin — `CTOR_SEED_PRICE`, from
 `ctor_seed_price()` — and `--check` fails **in both directions**, growth and zero alike. Zero is
 the interesting one, because nothing else in this repo would ever say *the change you declined is
-now free*. [#226](https://github.com/aseeber/PyFiji/issues/226) is the ticket that will trip it.
+now free*. [#226](https://github.com/aseeber/PyFiji/issues/226) tripped it: the price reached zero, the
+seed was taken, and the pin was **re-pointed rather than retired** — it now compares the two seed
+readings, so it still goes red on the event the argument turns on. A pin retired because its road was
+taken is this caution read from the other side.
 
 The general shape is that this repository already pins what it *did* — `BASIS_COUNTS`, `OVERLAP`,
 `SITE_COUNTS`, `GUARD_SHAPES` are all ratchets on a change that landed — and pins nothing about
@@ -5288,3 +5291,50 @@ hundred-and-first is about a *number in prose* being unfalsifiable and says make
 something. This one is about a number that already **is** the output of something and is still
 wrong, because the something answers a neighbouring question. Deriving it is what makes it
 dangerous rather than what makes it safe.
+**One hundred and forty-ninth: when a ticket names the cause and prices it alone, the residue after
+fixing it is a measurement and not a rounding error — read what is left before crediting the
+fix.**
+[#226](https://github.com/aseeber/PyFiji/issues/226). The ticket had done the costing properly. It
+named three candidate causes of `CTOR_SEED_PRICE`, priced each one alone against
+`ctor_seed_price()`, and concluded that cutting `RoiManager.runCommand`'s outgoing edges was
+*"necessary and sufficient on its own"* — the other two measured zero. That table was right about
+the two zeros and wrong about the word *sufficient*: the honest fix takes the constructor's reach
+from **6 fork-site methods to 2**, not to 0. The difference is that the ticket's probe **deleted**
+the dispatcher's edges, and the fix **gates** them, and the two are only the same where the gate can
+be computed.
+
+The residue was two names, `saveOne` and `saveMultiple`, and reading them found a third defect that
+nothing in the repo knew about: `_guard_walk` closed a guard at the depth the *line* was entered
+with, so on `} else if (cond) {` — where the leading `}` and the trailing `{` cancel — the guard was
+cleared on the branch body's **second** line. 71 lines over 11 of the 155 row-backing classes, in a
+walk three tickets had already read closely. It was invisible because a lost guard reads as an
+*unguarded* line, which is the widening direction: it invents reach rather than hiding it, so no
+verdict was ever wrong and no ratchet could go red. It surfaced only because something finally
+needed those lines to be guarded.
+
+The pair is then the hundred-and-forty-fourth caution's shape one level up: the dispatcher gate and
+the guard closing each leave the constructor reaching a fork site without the other, and neither
+alone gets the price to zero. What is new here is not the masking — it is **where the second defect
+was found**. Not by a sweep, not by a census, but by asking why a number that was supposed to be 0
+was 2.
+
+So the rule is about the arithmetic of a fix rather than about any one instrument:
+
+* **A cause priced alone is priced against the tree's other defects still in place.** The ticket's
+  *sufficient* was measured with a blunt cut standing in for the real change, and a stand-in that
+  over-removes will always look sufficient.
+* **Take the number the fix actually produces and subtract the number it was supposed to produce.**
+  If the remainder is not zero, it has a cause, and that cause is a thing nobody has named.
+* **The remainder is smallest exactly when it is most tempting to round.** Two of six looks like
+  noise beside four of six; it was a tree-wide defect in the guard walk.
+
+The same ticket found a second one the same way and it is worth recording beside this, because the
+mechanism is identical: `constructor_seed` read the class's name with `_CLASS_DECL`, a pattern built
+for `_superclass` that requires an `extends` clause. For every class declaring no superclass it
+returned `None`, the seed was silently empty, and — a missing seed being a *narrowing* — nothing
+went red. What caught it was a test that asserted the name against `path.stem` over all 155
+row-backing classes rather than over the one class the ticket was about. The hundred-and-forty-eighth
+caution is the neighbour: a part that derives correctly for the question it was written for is not
+thereby correct for the question you are asking it.
+
+`docs/wayfinder/the-macro-fork.md` §19, `docs/agents/testing-instruments.md`.

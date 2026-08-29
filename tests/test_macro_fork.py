@@ -530,10 +530,13 @@ def test_no_line_is_guarded_by_two_owners_at_once():
                         chain = chain + spend
                     else:
                         chain, chain_depth = spend, here
-                    guard, guard_depth = mfk._ALTERNATIVE.join(test), depth
+                    # `here`, not `depth`, since #226 — a guard closes at the depth its own branch
+                    # keyword sits at. On `} else if (cond) {` the two differ by one and the guard
+                    # used to vanish on the body's second line.
+                    guard, guard_depth = mfk._ALTERNATIVE.join(test), here
                 elif opens == "else" and chain and chain_depth == here:
                     guard = mfk._NEGATION + mfk._ALTERNATIVE.join(chain)
-                    guard_depth, chain, opened = depth, [], True
+                    guard_depth, chain, opened = here, [], True
                 elif opens is not None and chain_depth == here:
                     chain = []
                 if guard is not None:
@@ -810,37 +813,60 @@ def test_every_declaration_edge_in_the_tree_is_the_line_s_own_name():
         f"the declared one is no longer equivalent: {everywhere[:5]}")
     # And the closures those edges used to widen, so the price comparison has a baseline that
     # cannot drift: 862 before #190's fix, 812 after it, 786 after #225 took the union span and
-    # the terminal `else` together, over the same 155 classes.
+    # the terminal `else` together, and **868 since
+    # [#226](https://github.com/aseeber/PyFiji/issues/226)** took the constructor seed, over the
+    # same 155 classes.
     #
-    # **#190's counterfactual is now checkable and it was right.** It priced the per-signature
-    # walk at 802 and this commit is where that stops being prose: taking the terminal `else`
-    # back out, so the per-signature walk is the only change, puts this figure at exactly 802.
-    # Restoring the union span alone puts it at 807. Neither restoration reproduces 812 and both
-    # together do, which is the same masking shape as `BASIS_COUNTS` one level down in the closure.
-    def summed():
+    # **The two halves of #226 move this figure in opposite directions and both are measured
+    # here.** With the seed still out, the guard-closing fix takes it 786 -> 781: more lines carry
+    # a guard, so fewer edges are free and the structural set *shrinks*. The constructor seed then
+    # takes 781 -> 868, because the ctor and everything it reaches join the closure for all 155
+    # classes rather than the twelve with no entry method. That the second is +87 while
+    # `CTOR_SEED_PRICE` is 0 is the whole point of the ticket: none of the 87 holds a fork site
+    # any row can reach, which is what makes the seed sound to take.
+    #
+    # **#190's counterfactual is still checkable and still right.** Taking the terminal `else`
+    # back out, so the per-signature walk is the only change, puts this at 885; restoring the
+    # union span alone puts it at 939. Neither restoration alone reproduces the 945 both together
+    # give, which is the same masking shape as `BASIS_COUNTS` one level down in the closure — and
+    # it is asserted under the *shipped* seed, so all four figures are one comparison.
+    def summed(**kw):
         return sum(len(mfk.reach(
             (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).read_text(
-                encoding="utf-8", errors="replace").splitlines()).structural)
+                encoding="utf-8", errors="replace").splitlines(), **kw).structural)
             for k in klasses
             if (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).exists())
 
-    assert summed() == 786, (
-        f"summed |structural| is {summed()}, and the price comparison above rests on 786. "
-        f"Re-read `_methods` and `_walk_spans` before repinning it")
+    assert summed() == 868, (
+        f"summed |structural| is {summed()}, and the price comparison above rests on 868. "
+        f"Re-read `_methods`, `_walk_spans` and `constructor_seed` before repinning it")
+    assert summed(closing="entered") == 884, (
+        "the pre-#226 guard closing, under the shipped seed: a guard that vanishes on a braced "
+        "branch body's second line leaves 16 more methods free across the tree")
+    seedless = sum(len(mfk.reach(
+        (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).read_text(
+            encoding="utf-8", errors="replace").splitlines(), mfk.entry_methods(
+                (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).read_text(
+                    encoding="utf-8", errors="replace").splitlines())).structural)
+        for k in klasses
+        if (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).exists())
+    assert seedless == 781, (
+        f"with the constructor seed out and the guard fix in, this is {seedless} and not 781 — "
+        f"the two halves of #226 are separable and this is the half that shrinks the closure")
     was_spans, was_else = mfk._walk_spans, mfk._branch_opener
     union = lambda ls: [(n, lo, hi) for n, (lo, hi) in mfk._methods(ls).items()]  # noqa: E731
     try:
         mfk._branch_opener = lambda line: None
-        assert summed() == 802, "#190 priced the per-signature walk alone at 802; taking the "\
-                                "terminal `else` back out must land on it exactly, or that "\
-                                "price was never checked against anything"
+        assert summed() == 885, "#190 priced the per-signature walk alone; taking the terminal "\
+                                "`else` back out must land on this exactly, or that price was "\
+                                "never checked against anything"
         mfk._walk_spans = union
-        assert summed() == 812, "with both defects restored this is the committed pre-#225 figure"
+        assert summed() == 945, "with both defects restored this is the pre-#225 shape"
         mfk._branch_opener = was_else
-        assert summed() == 807, "the terminal `else` alone, which #190 never priced"
+        assert summed() == 939, "the terminal `else` alone, which #190 never priced"
     finally:
         mfk._walk_spans, mfk._branch_opener = was_spans, was_else
-    assert summed() == 786, "the restore, checked rather than assumed"
+    assert summed() == 868, "the restore, checked rather than assumed"
     assert (edges, len(classes)) == (537, 29), (
         f"the declaration-edge census moved: {edges} edges over {len(classes)} classes. "
         f"It is not a ratchet on the fix -- `_self_calls` already removes all of them -- but on "
@@ -949,7 +975,18 @@ def test_the_compiler_site_is_the_real_specimen_and_the_overlap_clause_fires():
     assert mfk._basis("options", "open", 219, r) == "", (
         "`options` is spent by the chain, so the terminal `else` refuses it and the row does not "
         "reach the dialog at all")
-    assert mfk.structural_overlap()[:3] == (2, 1, 1)
+    # 2/1/1 until [#226](https://github.com/aseeber/PyFiji/issues/226), which is the one commit
+    # where this dict growing is not the defect its own docstring warns about. The eight arrivals
+    # are `ij.plugin.filter.Analyzer.resetCounter`, called from `setup:104` under
+    # `} else if (arg.equals("clear")) {` and from `reset:305` under nothing. The guarded call is
+    # the new reading — `:102`'s braceless `if (IJ.macroRunning())` used to close the branch guard,
+    # so `:104` read as free and the method was structural *only*. Both readings are true, so
+    # `structural` still wins in `_basis` and the asset is byte-identical.
+    assert mfk.structural_overlap()[:3] == (10, 3, 2)
+    both = {(k, m) for k, m, _ in [("ij.plugin.filter.Printer", "print", 73),
+                                   ("ij.plugin.filter.Analyzer", "resetCounter", 943),
+                                   ("ij.plugin.filter.Analyzer", "resetCounter", 946)]}
+    assert len(both) == 2, "two classes, and the second one is what #226 added"
 
     original = dict(mfk.OVERLAP)
     try:
@@ -978,9 +1015,18 @@ def test_the_two_populations_the_pair_acts_on_are_derived_and_their_clauses_fire
     assert {"regions": len(regions),
             "calling_out": sum(1 for r in regions if r.calls),
             "classes": len({r.klass for r in regions})} == mfk.TERMINAL_ELSE == {
-        "regions": 12, "calling_out": 4, "classes": 11}
+        "regions": 12, "calling_out": 5, "classes": 11}
     named = {f"{r.klass}.{r.method}:{r.at}": r.negates for r in regions}
     assert named["ij.plugin.Compiler.run:36"] == "not:equals:edit||equals:options"
+    # `calling_out` was 4 until [#226](https://github.com/aseeber/PyFiji/issues/226) fixed the
+    # depth a guard closes at. `Transformer.run:56` is a braced `} else {` whose call is on the
+    # body's SECOND line, so the region used to end before reaching it and the census reported a
+    # region that calls nothing. The region count did not move with it, which is what says no new
+    # negation was invented — only that an existing one now covers the lines it always governed.
+    calls = {f"{r.klass}.{r.method}:{r.at}": r.calls for r in regions}
+    assert calls["ij.plugin.filter.Transformer.run:56"] == ("rotateOverlay",), (
+        "`:58`'s rotateOverlay(-90) is inside the `else` of `:47`'s `arg.equals(\"right\")`, so "
+        "under `:44`'s `right || left` it belongs to `Rotate 90 Degrees Left` and to no other row")
     assert named["ij.plugin.filter.Filler.setup:52"] == (
         "not:equals:clear||equals:draw||equals:label||equals:outside"), (
         "`fill` is missing from this on purpose: `:49` tests it behind two non-argument "
@@ -1643,15 +1689,20 @@ def test_the_inherited_run_is_read_from_the_tree_rather_than_asserted():
         "the emptiness is one line of source, and this is the line")
 
 
-def test_the_constructor_seed_is_declined_because_of_the_closure_and_not_the_seed():
-    """#191's first decision, planted: the shape that makes seeding at the constructor wrong.
+def test_the_constructor_seed_is_taken_because_the_closure_resolves_the_literal():
+    """#191's first decision, reversed by [#226](https://github.com/aseeber/PyFiji/issues/226).
 
     `Gui`'s constructor is the framework's unconditional call, so seeding the closure there is
-    right in principle. What it costs is the closure: `showWindow` calls `runCommand("show all")`
-    with a **literal**, and `runCommand` is a second dispatcher with `run(String arg)`'s exact
-    shape that `_GUARD_OWNERS` does not hold — so no guard is computed inside it and every
-    branch's helper is a free edge. The checkbox in `delete` is then charged to a row that clicks
-    a menu item and gets a window.
+    right in principle. What it used to cost is the closure: `showWindow` calls
+    `runCommand("show all")` with a **literal**, and `runCommand` is a second dispatcher with
+    `run(String arg)`'s exact shape that `_GUARD_OWNERS` does not hold — so no guard was computed
+    inside it and every branch's helper was a free edge. The checkbox in `delete` was then charged
+    to a row that clicks a menu item and gets a window.
+
+    The guard model is recursive now: `_dispatch_methods` finds `runCommand`, and the literal at
+    the call site gates its branches exactly as the row's argument gates `run`'s. So the seed is
+    taken, and this fixture asserts **both** arms — the branch the literal names is reached, the
+    one it does not is not, and a call passing a variable still reaches everything.
 
     `ij.plugin.frame.RoiManager` is this specimen at scale and `ctor_seed_price` is its size.
     """
@@ -1666,7 +1717,11 @@ def test_the_constructor_seed_is_declined_because_of_the_closure_and_not_the_see
         "    public boolean runCommand(String cmd) {",
         "        if (cmd.equals(\"show all\")) {",
         "            showAll();",
+        # Two statements in this branch on purpose: the guard-closing defect bites on a braced
+        # branch body's SECOND line, so a one-line body cannot exercise it and the pair below
+        # would read as one cause rather than two. `RoiManager.runCommand` is braced like this.
         "        } else if (cmd.equals(\"delete\")) {",
+        "            IJ.log(\"deleting\");",
         "            delete();",
         "        }",
         "        return true;",
@@ -1678,78 +1733,112 @@ def test_the_constructor_seed_is_declined_because_of_the_closure_and_not_the_see
         "    }",
         "}",
     ]
-    site = 19
-    bare = mfk.reach(lines)
-    assert bare.structural == set(), "no framework entry method, so nothing is structural today"
-    assert mfk._basis("", "delete", site, bare) == "class-level"
+    site, showall_site = 20, 18
+    r = mfk.reach(lines)
+    assert mfk.constructor_seed(lines) == frozenset({"Gui"}), "the seed is the class's own name"
+    assert {"Gui", "showWindow", "runCommand", "showAll"} <= r.structural, (
+        "the arm the literal names IS reached, which is the half of this that must not be lost: "
+        "gating a dispatcher is a narrowing and a narrowing is what hides a fork")
+    assert mfk._basis("", "showAll", showall_site, r) == "structural"
+    assert "delete" not in r.structural, (
+        "and the arm it does not name is not: `runCommand(\"show all\")` cannot reach the "
+        "`equals:delete` branch, so the checkbox in `delete` is charged to nobody")
+    assert mfk._basis("", "delete", site, r) == "class-level", (
+        "`class-level` and not `structural` — the tool declines to claim the row reaches it, "
+        "which is the bound this table publishes rather than the claim #191 declined")
 
-    seeded = mfk.reach(lines, frozenset({"Gui"}))
-    assert {"Gui", "showWindow", "runCommand", "delete", "showAll"} <= seeded.structural
-    assert mfk._basis("", "delete", site, seeded) == "structural", (
-        "which is the false claim #191 declined: the literal at the call site says only "
-        "`show all`, so a row cannot reach `delete` at all")
-    assert seeded.guard_at == {}, (
-        "and the cause is one line: `runCommand` is not in `_GUARD_OWNERS`, so its two branches "
-        "are not read as guards and both helpers are free edges")
+    # The pre-#226 reading, restored one flag at a time, so each cause is a fault only its own
+    # fix catches. `GUARD_CLOSINGS`' second entry alone puts the false claim straight back.
+    stale = mfk.reach(lines, closing="entered")
+    assert mfk._basis("", "delete", site, stale) == "structural", (
+        "with the guard closing at the depth the line is entered with, `} else if (…) {` loses "
+        "its guard on the body's second line and both branches are free edges again")
+
+    # And the other direction for the literal rule: a call passing a **variable** resolves nothing
+    # and must keep every edge, because narrowing on an argument nobody can read hides a fork.
+    variable = [ln.replace('runCommand("show all");', "runCommand(cmd);")
+                if 'runCommand("show all")' in ln else ln for ln in lines]
+    variable[4] = "    void showWindow(String cmd) {"
+    loose = mfk.reach(variable)
+    assert {"showAll", "delete"} <= loose.structural, (
+        "no literal at the call site, so no branch can be excluded and both helpers stay reached")
 
 
 @pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
 def test_the_price_of_the_constructor_seed_is_pinned_so_the_reason_can_expire():
     """#191 declined a change on a number, so the number is a ratchet — caution 145.
 
-    The whole price falls on one row. Asserting *which* row and *which* methods is the half a
-    count cannot carry: every one of them is a button handler, so a reader can see that the change
-    would make the table look more resolved and be less correct.
+    **14 until [#225](https://github.com/aseeber/PyFiji/issues/225), 11 until
+    [#226](https://github.com/aseeber/PyFiji/issues/226), and 0 now**, which is the value #191
+    named as the one that would make the seed takeable. The seed is taken; the pin is kept, and it
+    now compares the two seed *readings* rather than the shipped one against a counterfactual, so
+    it still goes red on the event the argument turns on.
 
-    **14 until [#225](https://github.com/aseeber/PyFiji/issues/225), and this is the pin paying
-    for itself.** That ticket stopped the walk collapsing a name's overloads for its own reasons,
-    and the constructor's reach fell out with it: `multiCrop` and `scale` left, taking the reach
-    to exactly the six fork-site methods the comment beside `CTOR_SEED_PRICE` predicted and the
-    price to 11. Nobody re-costed the declined change; the ratchet did it, which is the whole of
-    `CONTEXT.md`'s hundred-and-forty-fifth caution.
+    **The three causes were in series on one path, and that is the finding — the ticket predicted
+    they were independent.** `RoiManager()` calls `showWindow:102`, which calls
+    `add("Center", scrollPane):132` — `java.awt.Container.add`, not this class's — which reaches
+    `addRoi:352`, `updateShowAll:424`, `setOverlay:2026` and `runCommand("show all"):2913`. This
+    asserts each cause's contribution separately, because a fix measured only in combination is a
+    fix nobody can attribute:
+
+    * the **collision** moves 0 in every one of the four pairs, which by `CONTEXT.md`'s
+      hundred-and-forty-fourth caution is a latent cause and not a discharge — two other paths out
+      of `showWindow` reach the same place;
+    * the **literal** alone takes 6 to 2;
+    * the **guard closing** alone takes 6 to 6, and *with* the literal takes 2 to 0, because
+      `runCommand`'s branches are braced and the two leftovers arrive through branch bodies that
+      read as unguarded.
+
+    That last pair is `ij.plugin.Compiler.open`'s shape one level up: each measures zero without
+    the other and neither alone is enough.
     """
     price = mfk.ctor_seed_price()
-    assert price == mfk.CTOR_SEED_PRICE == {"attributions": 11, "rows": 1, "classes": 1}
+    assert price == mfk.CTOR_SEED_PRICE == {"attributions": 0, "rows": 0, "classes": 0}
     moved = [r["label"] for r in mfk.load() if r["klass"] == "ij.plugin.frame.RoiManager"]
     assert moved == ["ROI Manager..."], moved
 
     lines = (mfk.TREE / "plugin/frame/RoiManager.java").read_text(
         encoding="utf-8", errors="replace").splitlines()
-    entries = mfk.entry_methods(lines)
-    assert entries == frozenset()
-    seeded = mfk.reach(lines, frozenset({"RoiManager"}))
-    handlers = {"delete", "open", "saveOne", "saveMultiple", "multiMeasure", "removePositions"}
-    assert handlers <= seeded.structural
-    assert {"multiCrop", "scale"}.isdisjoint(seeded.structural), (
-        "the two the per-signature walk took away, both of them false claims")
-
-    occurrences = mfk._walk_spans(lines)
-    names = {n for n, _, _ in occurrences}
-    edges = {n: set() for n in names}
-    for owner, lo, hi in occurrences:
-        for k in range(lo, min(hi, len(lines))):
-            edges[owner] |= (mfk._self_calls(lines[k]) & names) - {owner}
-
-    def from_ctor(cut: frozenset[str]) -> set[str]:
-        seen, stack = {"RoiManager"}, ["RoiManager"]
-        while stack:
-            here = stack.pop()
-            for nxt in edges[here] if here not in cut else ():
-                if nxt not in seen:
-                    seen.add(nxt)
-                    stack.append(nxt)
-        return seen
-
+    assert mfk.entry_methods(lines) == frozenset(), "no framework signature; the ctor is the path"
+    assert mfk.constructor_seed(lines) == frozenset({"RoiManager"})
     holds = {method for entries in mfk.scan_sites().values()
              for klass, _, method in entries if klass == "ij.plugin.frame.RoiManager"}
+    handlers = {"delete", "open", "saveOne", "saveMultiple", "multiMeasure", "removePositions"}
     assert handlers <= holds and "runCommand" not in holds
-    assert holds & from_ctor(frozenset()) == handlers
-    assert holds & from_ctor(frozenset({"runCommand"})) == set(), (
-        "one edge carries all of it: cutting `runCommand`'s outgoing edges takes the "
-        "constructor's reach to 0 fork-site methods. #191 predicted that undoing the overload "
-        "collapse would take it to 6 instead, and #225 did undo it, so `handlers` is that 6 and "
-        "the prediction is checked rather than quoted. Dropping the inherited-name collision at "
-        "`showWindow:132` still moves nothing at all (#226)")
+
+    def ctor_reaches(*, guard: bool, literal: bool, collision: bool) -> set[str]:
+        """The fork-site methods the constructor's closure reaches, with each fix on or off."""
+        real_dispatch, real_inherited = mfk._dispatch_methods, mfk._inherited_call
+        try:
+            if not literal:
+                mfk._dispatch_methods = lambda ls: {}
+            if not collision:
+                mfk._inherited_call = lambda n, lit, ov: False
+            found = mfk.reach(lines, mfk.constructor_seed(lines),
+                              closing="statement" if guard else "entered")
+        finally:
+            mfk._dispatch_methods, mfk._inherited_call = real_dispatch, real_inherited
+        return holds & found.structural
+
+    assert ctor_reaches(guard=True, literal=True, collision=True) == set(), (
+        "all three, and the constructor reaches no fork site at all — which is what makes the "
+        "seed sound to take and `CTOR_SEED_PRICE` zero")
+    assert ctor_reaches(guard=False, literal=False, collision=False) == handlers, (
+        "none of the three, which is the pre-#226 reading and #225's committed 6")
+    assert ctor_reaches(guard=False, literal=False, collision=True) == handlers, (
+        "the collision alone moves NOTHING, exactly as the ticket predicted — two other paths "
+        "out of `showWindow` reach `runCommand`, so its zero is a latent cause and not a "
+        "discharge (caution 144)")
+    assert ctor_reaches(guard=True, literal=False, collision=True) == handlers, (
+        "and the guard closing alone moves nothing either: without the recursive guard there is "
+        "no branch inside `runCommand` for a tighter guard to gate")
+    assert ctor_reaches(guard=False, literal=True, collision=True) == {"saveOne", "saveMultiple"}, (
+        "the literal alone takes 6 to 2 and NOT to the 0 the ticket predicted: the two that "
+        "survive arrive through `runCommand(String cmd, String name)`'s braced `save` branch, "
+        "which the pre-#226 guard closing reads as unguarded")
+    assert ctor_reaches(guard=True, literal=True, collision=False) == set(), (
+        "and the collision is not needed for the zero, which is why it is taken on its own "
+        "evidence — a sound oracle over a pinned population — rather than on this number")
 
 
 @pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
@@ -1791,14 +1880,19 @@ def test_check_reports_an_inherited_run_that_has_stopped_being_empty():
 
 @pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
 def test_check_reports_the_constructor_seeds_price_reaching_zero():
-    """The counterfactual pin, fired in the direction that matters — caution 145.
+    """The pin, fired in the direction that matters — caution 145.
 
-    The interesting failure is the price falling to **zero**, because that is the signal that the
-    seed is takeable and nothing else in the repo would say so. Planted that way round on purpose.
+    **The interesting direction inverted with [#226](https://github.com/aseeber/PyFiji/issues/226).**
+    While the seed was out, the signal worth catching was the price falling to *zero*, because that
+    is what made the seed takeable. It fell, the seed was taken, and the signal worth catching is
+    now the price coming back **up**: the shipped reading charges a row for whatever the
+    constructor reaches, so a non-zero price is the tool claiming a click runs code it does not.
+    Planted that way round on purpose, and this is the same clause pointed the other way rather
+    than a new one.
     """
     original = dict(mfk.CTOR_SEED_PRICE)
     try:
-        mfk.CTOR_SEED_PRICE = {"attributions": 0, "rows": 0, "classes": 0}
+        mfk.CTOR_SEED_PRICE = {"attributions": 3, "rows": 1, "classes": 1}
         printed = io.StringIO()
         with contextlib.redirect_stdout(printed):
             assert mfk.check() == 1
@@ -1891,10 +1985,22 @@ def test_a_fork_site_in_a_guarded_branch_of_a_non_owner_method_belongs_to_that_b
     r = mfk.reach(_STORED_FIELD_DISPATCH)
     assert mfk.dispatch_names(_STORED_FIELD_DISPATCH) == ({"setup": {"arg"}}, {"arg"})
     assert r.guard_at == {9: "equals:add", 10: "equals:add",
-                          11: "equals:mul", 12: "equals:mul",
+                          11: "equals:mul", 12: "equals:mul", 13: "equals:mul",
                           17: "equals:gamma", 18: "equals:gamma"}, (
         "the guard covers its own branch and stops at the brace that closes it, exactly as it "
         "does inside a guard owner")
+    # `:13` is that closing brace and it joined this dict in
+    # [#226](https://github.com/aseeber/PyFiji/issues/226). A plain `if`'s closing brace has always
+    # carried its guard — the walk clears the guard *after* yielding the line — and `} else if`
+    # now does too, which is the consistency the fix buys.
+    #
+    # **This fixture does not exercise the live end of that defect and it is worth saying so.**
+    # `mul`'s branch body is one line, and the guard used to vanish on a braced body's *second*
+    # line, so the only cell #226 moved here is a `}` no site can sit on. The live end is planted
+    # in `test_a_braced_branch_keeps_its_guard_past_the_first_statement`.
+    stale = mfk.reach(_STORED_FIELD_DISPATCH, closing="entered")
+    assert set(stale.guard_at) == set(r.guard_at) - {13}, (
+        "one line of difference, and it is the closing brace")
 
     # The narrowing direction, on both bases: a row the guard refuses no longer reaches the
     # statement, even though it reaches the method.
@@ -2216,3 +2322,277 @@ def test_the_outside_report_names_all_twenty_three_with_the_ruling_beside_each()
         assert key in text and ruling in text
     assert "UNRULED" not in text
     assert mfk.main(["--outside"]) == 0
+
+
+def test_a_braced_branch_keeps_its_guard_past_the_first_statement():
+    """#226's guard-closing fix, planted in **both** directions.
+
+    `} else if (cond) {` closes the previous link and opens its own on one line, so the net brace
+    delta is zero. Closing a guard at the depth the *line* is entered with therefore cleared it on
+    the branch body's **second** statement — the first survived only because the branch line sets
+    `opened`. The fix reads the depth the branch keyword itself sits at, which `_line_depth`
+    already computes and the chain bookkeeping has used since #225.
+
+    A lost guard reads as an unguarded line, so the defect **widens**: it cannot hide a fork, it
+    invents reach. Both arms are asserted, because a fix that merely deleted the region would pass
+    the first and fail the second.
+    """
+    lines = [
+        "public class Planted implements PlugIn {",               # 1
+        "    public void run(String arg) {",                      # 2
+        '        if (arg.equals("one")) {',                       # 3
+        "            first();",                                   # 4
+        "            second();",                                  # 5
+        '        } else if (arg.equals("two")) {',                # 6
+        "            third();",                                   # 7
+        "            fourth();",                                  # 8
+        "        }",                                              # 9
+        "    }",                                                  # 10
+        "    void first() {",                                     # 11
+        "    }",                                                  # 12
+        "    void second() {",                                    # 13
+        "    }",                                                  # 14
+        "    void third() {",                                     # 15
+        "    }",                                                  # 16
+        "    void fourth() {",                                    # 17
+        '        gd.addCheckbox("only two", true);',              # 18
+        "    }",                                                  # 19
+        "}",                                                      # 20
+    ]
+    r = mfk.reach(lines)
+    assert r.guard_at == {3: "equals:one", 4: "equals:one", 5: "equals:one",
+                          6: "equals:two", 7: "equals:two", 8: "equals:two",
+                          9: "equals:two"}, (
+        "every line of each branch body carries its own guard, and the leading `if` and the "
+        "`} else if` are read the same way — which is the whole of the fix")
+    assert r.per_arg["equals:two"] == {"third", "fourth"}, (
+        "and the call graph agrees: `fourth` is `two`'s and nobody else's")
+    assert r.structural == {"run"}, "neither branch's helper is free"
+
+    stale = mfk.reach(lines, closing="entered")
+    assert 8 not in stale.guard_at, (
+        "the defect: `fourth()` on the braced branch body's second line reads as gated by nothing")
+    assert "fourth" in stale.structural, (
+        "which is what it costs — a helper of ONE branch read as reached by every row of the "
+        "class, and `_basis` then calls the site `structural`")
+    assert mfk._basis("one", "fourth", 18, stale) == "structural"
+    assert mfk._basis("one", "fourth", 18, r) == "", (
+        "against the fix, where `one` provably does not reach `two`'s helper")
+
+    # The other direction, so the fix is not simply a wider guard: the FIRST branch's statements
+    # stay `one`'s, and an unbraced link still covers exactly its own single statement.
+    assert mfk._basis("two", "second", 13, r) == ""
+    unbraced = [
+        "public class Planted implements PlugIn {",
+        "    public void run(String arg) {",
+        '        if (arg.equals("one"))',
+        "            first();",
+        "        second();",
+        "    }",
+        "    void first() {",
+        "    }",
+        "    void second() {",
+        "    }",
+        "}",
+    ]
+    assert mfk.reach(unbraced).guard_at == {3: "equals:one", 4: "equals:one"}, (
+        "an unbraced link governs its one statement and stops, exactly as before — `:5` is "
+        "outside the branch and must stay unguarded")
+    assert mfk.reach(unbraced).structural == {"run", "second"}
+
+
+def test_a_name_inside_a_string_literal_is_not_a_call():
+    """#226's smallest rule and its largest population, planted in both directions.
+
+    `_SELF_CALL` refuses a preceding word character or a dot, and a quote is neither, so
+    `Recorder.recordString("run(\\"Invert\\");")` read as an edge to this class's `run`. 21 edges
+    over 8 of the 155 row-backing classes. A spurious edge widens, so refusing it narrows — and
+    it narrows exactly where Java would not compile a call, which is what makes it an oracle.
+    """
+    quoted = '        Recorder.recordString("run(\\"Invert\\");");'
+    assert mfk._self_calls(quoted) == set(), "the name is inside the literal, so it is text"
+    assert mfk._self_calls('        run("Invert");') == {"run"}, (
+        "and the same spelling outside a literal is still a call, which is the other direction")
+    assert mfk._self_calls('        log("x"); run("Invert");') == {"log", "run"}, (
+        "a literal earlier on the line does not swallow a real call after it")
+
+    # `_literal_calls` needs the mask too, and the fixture for it is NOT the line above: a Java
+    # string escapes its inner quotes, so `run(\"Invert\")` puts a backslash where `_LITERAL_CALL`
+    # wants a quote and the pattern never matches it under either reading. The shape that DOES
+    # match is the tree's own -- `ij.plugin.frame.ContrastAdjuster:1081`, where the name is
+    # followed immediately by the literal's own closing quote. A mutation pass is what said so:
+    # the first fixture here left the mask unexercised and the mutant survived.
+    spliced = '        Recorder.recordString("setMinAndMax("+d2s(min)+", "+x);'
+    assert [m.group("name") for m in mfk._LITERAL_CALL.finditer(spliced)] == ["setMinAndMax"], (
+        "the pattern does match it, which is what makes the mask load-bearing rather than decor")
+    assert mfk._literal_calls(spliced) == {}, (
+        "and the mask refuses it, so `dispatch_literals()` cannot count a literal nobody passes")
+    assert mfk._literal_calls('        runCommand("show all");') == {
+        "runCommand": frozenset({"show all"})}, "while a real one still yields its literal"
+
+    lines = [
+        "public class Planted implements PlugIn {",
+        "    public void run(String arg) {",
+        '        Recorder.recordString("helper();");',
+        "    }",
+        "    void helper() {",
+        '        gd.addCheckbox("x", true);',
+        "    }",
+        "}",
+    ]
+    assert "helper" not in mfk.reach(lines).structural, (
+        "a helper named only inside a string is not reached, so its checkbox is charged to nobody")
+    live = [ln.replace('Recorder.recordString("helper();");', "helper();") for ln in lines]
+    assert "helper" in mfk.reach(live).structural, "and the real call still reaches it"
+
+
+def test_an_inherited_name_is_refused_only_where_no_overload_can_take_the_literal():
+    """#226's collision rule, planted in both directions — and the direction matters more here
+    than anywhere else in this file, because refusing a real self-call **narrows** reach.
+
+    `RoiManager.showWindow:132`'s `add("Center", scrollPane)` is `java.awt.Container.add(String,
+    Component)`; the class declares `add(boolean, boolean)`, `add(Roi, int)` and
+    `add(ImagePlus, Roi, int)`. Arity does not discriminate it — two of the three take two
+    arguments, as the call does. A string literal's type is spelled rather than inferred, so if no
+    declared overload can accept one first, Java is not calling this class's method.
+    """
+    overloads = {"add": [("boolean", "boolean"), ("Roi", "int"), ("ImagePlus", "Roi", "int")]}
+    assert mfk._inherited_call("add", True, overloads) is True
+    assert mfk._inherited_call("add", False, overloads) is False, (
+        "no literal, no ruling — the rule fires only where the argument's type is spelled")
+    assert mfk._inherited_call("add", True, {"add": [("String", "Component")]}) is False, (
+        "a declared overload that CAN take it, so the call is this class's own and survives")
+    assert mfk._inherited_call("add", True, {"add": [("Object",)]}) is False, (
+        "a widening conversion counts: `Object` accepts a String and the rule declines to fire")
+    assert mfk._inherited_call("add", True, {"add": [("String...",)]}) is False, "varargs likewise"
+    assert mfk._inherited_call("add", True, {"add": [()]}) is True, (
+        "a no-argument overload cannot accept a literal either, so it does not save the name")
+    assert mfk._inherited_call("add", True, {}) is False, (
+        "a name this class does not declare at all was never a self-call, so there is nothing "
+        "to refuse")
+
+    lines = [
+        "public class Planted extends PlugInFrame {",
+        "    public Planted() {",
+        '        add("Center", panel);',
+        "    }",
+        "    void add(Roi roi, int n) {",
+        '        gd.addCheckbox("x", true);',
+        "    }",
+        "}",
+    ]
+    assert "add" not in mfk.reach(lines).structural, (
+        "the inherited call is not an edge, so the constructor does not reach this class's `add`")
+    kept = [ln.replace('add("Center", panel);', "add(roi, 1);") for ln in lines]
+    assert "add" in mfk.reach(kept).structural, (
+        "and a real self-call to the declared overload survives, which is the direction a wrong "
+        "rule would break silently")
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_three_populations_the_recursive_guard_acts_on_are_derived():
+    """#226's four pins, each read off the tree and each with its clause fired.
+
+    Derived rather than listed, which is what makes a re-fetched ij1 tree that grows one of them a
+    finding instead of a silent widening. The membership is asserted and not only the totals: #227
+    found a ticket whose total agreed with its own table while the members did not.
+    """
+    literals = mfk.dispatch_literals()
+    assert {"edges": len(literals), "classes": len({e.klass for e in literals}),
+            "owner": sum(e.owner for e in literals)} == mfk.DISPATCH_LITERALS == {
+        "edges": 10, "classes": 5, "owner": 2}
+    named = {f"{e.klass}.{e.caller}:{e.at}": (e.callee, e.literal) for e in literals}
+    assert named["ij.plugin.frame.RoiManager.setOverlay:2913"] == ("runCommand", "show all"), (
+        "the load-bearing one, and the whole reason the constructor seed was refused")
+    assert {k for k, (callee, _) in named.items() if callee == "run"} == {
+        "ij.plugin.Commands.closeImage:144", "ij.plugin.Selection.invert:677"}, (
+        "the two that enter a guard owner, where the rule WIDENS: `edges()` already held a guard "
+        "owner to its free edges, so the branch the literal names was missing")
+
+    collisions = mfk.name_collisions()
+    assert {"edges": len(collisions),
+            "classes": len({c[0] for c in collisions})} == mfk.NAME_COLLISIONS == {
+        "edges": 2, "classes": 1}
+    assert [(m, n) for _, m, n, _ in collisions] == [("showWindow", 132), ("showWindow", 149)], (
+        "both of `RoiManager.showWindow`'s `java.awt.Container.add` calls, and nothing else — "
+        "`ContrastAdjuster:1081` left this population when `_self_calls` stopped reading a name "
+        "inside a string literal, which is what measuring before ruling found")
+
+    in_string = mfk.in_string_calls()
+    assert {"edges": len(in_string),
+            "classes": len({c[0] for c in in_string})} == mfk.IN_STRING_CALLS == {
+        "edges": 21, "classes": 8}
+    assert ("ij.plugin.frame.ContrastAdjuster", "recordSetMinAndMax", 1081, "setMinAndMax") \
+        in in_string, "the one the collision oracle would have caught for the wrong reason"
+
+    assert mfk.braced_else_guards() == mfk.BRACED_ELSE_GUARDS == {"lines": 71, "classes": 11}
+
+    for name, key, bump in (("DISPATCH_LITERALS", "edges", 1), ("NAME_COLLISIONS", "edges", 1),
+                            ("IN_STRING_CALLS", "edges", 1), ("BRACED_ELSE_GUARDS", "lines", 1)):
+        original = dict(getattr(mfk, name))
+        try:
+            setattr(mfk, name, original | {key: original[key] + bump})
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                assert mfk.check() == 1
+            assert f"{name} pins" in printed.getvalue()
+        finally:
+            setattr(mfk, name, original)
+    assert mfk.check(argv_quiet=True) == 0
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_files_own_class_is_the_name_the_constructor_seed_uses():
+    """`constructor_seed` reads the first class declaration; the seed is only sound while that is
+    the file's own public class. Measured over all 155 rather than assumed."""
+    checked = 0
+    for klass in sorted({r["klass"] for r in mfk._read_tsv(mfk.EFFECTS) if r["klass"] != "-"}):
+        path = mfk.TREE / (klass[len("ij."):].replace(".", "/") + ".java")
+        if not path.exists():
+            continue
+        lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+        assert mfk._own_class(lines) == path.stem, klass
+        checked += 1
+    assert checked == 155
+    # `ij.plugin.Compiler` is the shape that would break it: a second top-level class further down
+    # the same file, declaring its own constructor under its own name.
+    compiler = (mfk.TREE / "plugin" / "Compiler.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()
+    assert mfk._own_class(compiler) == "Compiler"
+    assert mfk.constructor_seed(compiler) <= {"Compiler"}
+    # The seed names a method the class DECLARES, and a class with no constructor seeds nothing.
+    # `reach` intersects the seed with its own spans anyway, so this is belt and braces — which is
+    # exactly why it needs an assertion of its own: a mutation pass scored it as unreachable until
+    # this line existed.
+    assert mfk.constructor_seed([
+        "public class Planted implements PlugIn {",
+        "    public void run(String arg) {",
+        "    }",
+        "}",
+    ]) == frozenset(), "no constructor declared, so there is no unconditional path to seed"
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_seed_price_contrasts_the_two_readings_rather_than_one_with_itself():
+    """The positive control `CTOR_SEED_PRICE` needs now that it rests at zero.
+
+    A pin at 0 is only worth having while something can tell *0 because the readings agree* from
+    *0 because the function compares a reading with itself*. The second is the vacuous-clause
+    failure this repo calls a false green, and `--check` cannot see it: both spellings exit 0.
+
+    So the control seeds a method that demonstrably **does** hold fork sites and asserts the price
+    moves. `delete` holds `RoiManager:562`'s `YesNoCancelDialog`, and seeding there is a lie about
+    ij1 — which is the point: a function that contrasts two readings must report a difference when
+    it is handed one.
+    """
+    real = mfk.constructor_seed
+    try:
+        mfk.constructor_seed = lambda lines: frozenset({"delete"}) & set(mfk._methods(lines))
+        forced = mfk.ctor_seed_price()
+    finally:
+        mfk.constructor_seed = real
+    assert forced["attributions"] > 0 and forced["classes"] > 0, (
+        f"seeding a method that holds fork sites moved {forced}, so `ctor_seed_price` is not "
+        f"contrasting the seedless reading against the seeded one at all")
+    assert mfk.ctor_seed_price() == mfk.CTOR_SEED_PRICE == {
+        "attributions": 0, "rows": 0, "classes": 0}, "and the real seed still costs nothing"

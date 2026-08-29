@@ -240,6 +240,57 @@ their invariant cell is unconditional rather than one arm of two. Three kept the
 basis corrected `structural` to `arg`, four were already `refused` and one already `not measured`.
 The `setup-dialog` figures did not move at all: 78 of 90, 14 invariant, 7 at risk, all four
 unchanged, because every one of those 24 sites is in a method the framework really does call.
+THE GUARD MODEL IS RECURSIVE, AND THREE CAUSES IN SERIES
+=========================================================
+[#226](https://github.com/aseeber/PyFiji/issues/226). `_GUARD_OWNERS` is not the wrong shape — it
+names the methods a chain on **the row's** argument can live in, and that is the right answer to
+that question. What the walk had no second question for is ij1's other kind of dispatcher: a method
+that dispatches on a string of its own, handed to it as a **literal** by another method of the
+class. `RoiManager.runCommand(String cmd)` is `run(String arg)`'s exact shape and `setOverlay:2913`
+calls it with `"show all"`, so every branch's helper was a free edge and the constructor read as
+reaching `delete`, `open`, `saveOne`, `saveMultiple`, `multiMeasure` and `removePositions`.
+
+So a dispatcher is any method that tests its own first `String` parameter (`_dispatch_methods`), and
+a literal at a call site gates its branches as the row's argument gates `run`'s. `DISPATCH_LITERALS`
+is the population: **10 edges over 5 classes**, the ticket's own figure member for member, and it
+splits **8 / 2** with the halves moving reach in opposite directions — 8 into a non-owner
+(`RoiManager.runCommand` x4, `Recorder.record` x2, `RoiManager.multiMeasure`, `Compiler.open`), where
+gating narrows, and 2 into `run` itself, where `edges()` already held a guard owner to its free
+edges and gating widens. A call passing anything but a literal keeps every edge it had.
+
+**Three causes, in series on one path, and the ticket predicted they were independent.** Priced one
+at a time over the fork-site methods the constructor's closure reaches: none of them 6, the
+collision alone 6, the guard closing alone 6, the literal alone **2**, literal + guard closing
+**0**. The collision measures zero in every pair — two other paths out of `showWindow` reach the
+same place — which by the hundred-and-forty-fourth caution is a latent cause and not a discharge.
+And the literal alone leaves **2** rather than the ticket's predicted 0; reading that residue is
+what found the third cause, which is `_guard_walk` closing a guard at the depth the *line* is
+entered with rather than the depth its branch keyword sits at. See `braced_else_guards()`,
+`GUARD_CLOSINGS` and the hundred-and-forty-ninth caution.
+
+`_self_calls` and `_inherited_call` are the other two rules, and measuring their population before
+choosing a rule is what found it was **two** populations: 3 edges over 2 classes by the
+literal-first-argument oracle, of which `ContrastAdjuster:1081` is a name inside
+`Recorder.recordString("setMinAndMax("+…)` and not a call at all. That defect is seven times larger
+— `IN_STRING_CALLS`, 21 edges over 8 classes — and what is left of the real collision is
+`NAME_COLLISIONS`, 2 edges over 1 class, both `RoiManager.showWindow`'s `java.awt.Container.add`.
+
+**The seed is taken and the pin is kept.** `reach`'s default is
+`entry_methods(lines) | constructor_seed(lines)`; the framework instantiates a plugin before it
+calls `run(arg)`, so the constructor is unconditional for every row of every class. It adds 87
+method names to the summed structural closure across the 155 and moves **no attribution** —
+`ctor_seed_price()` is 0 and the asset is byte-identical. The price function now compares the two
+seed *readings* rather than the shipped one against a counterfactual, so it stays derivable and goes
+red on the event the argument turns on. What did **not** move: `BASIS_COUNTS`, `SITE_COUNTS`,
+`GUARD_SHAPES`, `SPAN_UNION`, `NO_ENTRY`, `PASS_THROUGH_PRICE`, `OUTSIDE_SHARE`, `SHADOWED_FIELDS`
+and `DIGEST`. What did: `OVERLAP` 2 -> 10 and `TERMINAL_ELSE.calling_out` 4 -> 5, both of them the
+guard fix showing itself in a second census and both read against the java before re-pinning.
+
+The twelve `NO_ENTRY` rows keep `class-level` and do **not** take the `no fork site` verdict the
+ticket expected. `class-level` says *nothing here decides whether this row reaches these sites*;
+`no fork site` is a positive claim that it reaches none, and the constructor's closure is not
+exhaustive — a user who clicks the window ij1 shows reaches every button handler by a route no
+static walk of this class follows.
 """
 from __future__ import annotations
 
@@ -434,7 +485,18 @@ BASIS_COUNTS = {"structural": 452, "arg": 105, "class-level": 28, "via": 125}
 #:
 #: A **growing** entry is the finding to read: it means a gated site went back to being
 #: structural for the whole class.
-OVERLAP = {"attributions": 2, "sites": 1, "classes": 1}
+#:
+#: **It grew, 2 to 10, and [#226](https://github.com/aseeber/PyFiji/issues/226) is the one case
+#: where growing is not that.** The eight arrivals are `ij.plugin.filter.Analyzer.resetCounter`,
+#: reached from `setup:104` inside `} else if (arg.equals("clear")) {` and from `reset:305`
+#: unguarded. The guarded call is the *new* reading: `:102`'s braceless `if (IJ.macroRunning())`
+#: used to close the branch guard, so `:104` read as free and the method was structural **only**.
+#: Now it is known to be reached both ways, which is what this dict counts. `structural` is still
+#: the true answer — `reset()` really does call it with no test on `arg` — so the per-arg entry is
+#: redundant rather than wrong, exactly as `Printer.print` has been. **No attribution moved and
+#: the asset is byte-identical**, which is the check that the growth is a wider *reading* and not
+#: a lost gate.
+OVERLAP = {"attributions": 10, "sites": 3, "classes": 2}
 
 #: The terminal `else` of an argument dispatch chain, pinned. See `terminal_else_regions()`, which
 #: names every one. [#225](https://github.com/aseeber/PyFiji/issues/225) asked for this population
@@ -448,7 +510,16 @@ OVERLAP = {"attributions": 2, "sites": 1, "classes": 1}
 #: on the statement `_basis` has read since #179 — `ij.plugin.filter.Filler.setup:52`, whose body
 #: is one `return IJ.setupDialog(imp, …)` and no call at all, is the specimen, and is why the
 #: terminal `else` alone moves five attributions where that probe measured none.
-TERMINAL_ELSE = {"regions": 12, "calling_out": 4, "classes": 11}
+#: **`calling_out` is 5 since [#226](https://github.com/aseeber/PyFiji/issues/226)**, and the
+#: arrival is `ij.plugin.filter.Transformer.run:56` — a braced `} else {` whose second body line is
+#: `rotateOverlay(-90)` at `:58`. The region used to end at `:57` because the guard closed on the
+#: body's second line, so the census reported a region that calls nothing where ij1 writes a call
+#: into it. The negation is sound and is the one this file cares about most: `:47`'s
+#: `if (arg.equals("right"))` under `:44`'s `right || left` makes the `else` exactly
+#: `Rotate 90 Degrees Left`, so `rotateOverlay(-90)` belongs to that row and to no other. The
+#: region count did not move, which is the assurance that no *new* negation was invented — only
+#: an existing one now covers the lines it always governed.
+TERMINAL_ELSE = {"regions": 12, "calling_out": 5, "classes": 11}
 
 #: What `_methods`' union of a name's overloads *would* cost the walk, pinned. See
 #: `span_union_price()`. [#225](https://github.com/aseeber/PyFiji/issues/225) stopped the walk
@@ -592,7 +663,52 @@ NO_ENTRY = {"classes": 12, "rows": 12, "supers": 2, "with_a_site": 4}
 #: and `scale:2411` are the three that left, all three of them false. So a road not taken got
 #: cheaper by three without anybody costing it again, which is the whole argument for pinning a
 #: counterfactual and is `CONTEXT.md`'s hundred-and-forty-fifth caution paying for itself once.
-CTOR_SEED_PRICE = {"attributions": 11, "rows": 1, "classes": 1}
+#: **0 since [#226](https://github.com/aseeber/PyFiji/issues/226), which is the ticket that took
+#: the seed.** This no longer prices a road not taken; it prices the *difference between the two
+#: readings*, and `reach`'s default is now the second of them. See `ctor_seed_price()` for why it
+#: is kept rather than retired, and `constructor_seed()` for what shipped.
+#:
+#: **14 until #225, 11 until #226, 0 after it**, and the three causes were in **series on one
+#: path** rather than in parallel — which is the finding, because the ticket predicted the
+#: opposite. `RoiManager()` calls `showWindow:102`, which calls `add("Center", scrollPane):132`
+#: (`java.awt.Container.add`, not this class's), which reaches `addRoi:352`, `updateShowAll:424`,
+#: `setOverlay:2026` and finally `runCommand("show all"):2913`, whose every branch was a free edge.
+#: Cutting the collision alone moves nothing because two other paths out of `showWindow` reach the
+#: same place; gating the dispatcher alone leaves **2** fork-site methods rather than the ticket's
+#: predicted 0, because `runCommand`'s branches are braced and `_guard_walk` was losing a braced
+#: guard on the body's second line. All three, and it is 0.
+CTOR_SEED_PRICE = {"attributions": 0, "rows": 0, "classes": 0}
+
+#: Every string literal handed into a second dispatcher, pinned. See `dispatch_literals()`, which
+#: names all ten. The ticket's own figure, reproduced member for member.
+#:
+#: `owner` is the half that runs the other way and it is why this is one dict rather than two
+#: numbers: 8 of the 10 enter a method `_GUARD_OWNERS` does not hold, where gating **narrows**, and
+#: 2 enter `run` itself, where `edges()` already restricted a guard owner to its free edges and
+#: gating **widens**. A rule whose two halves move reach in opposite directions cannot be checked
+#: by a total, so the split is pinned with it.
+DISPATCH_LITERALS = {"edges": 10, "classes": 5, "owner": 2}
+
+#: Calls `_inherited_call` refuses as not this class's, pinned. See `name_collisions()`. Both are
+#: `ij.plugin.frame.RoiManager.showWindow`'s `add("Center"/"East", …)`. **Growing is the direction
+#: to read**, because this rule takes an edge away and a narrowing is what lets a fork hide: a new
+#: entry is a call somebody must confirm is really inherited before the refusal stands.
+NAME_COLLISIONS = {"edges": 2, "classes": 1}
+
+#: Method names spelled inside a string literal and read as a call before
+#: [#226](https://github.com/aseeber/PyFiji/issues/226), pinned. See `in_string_calls()`. **21 over
+#: 8**, seven times `NAME_COLLISIONS`, and the reason the two are separate pins although one oracle
+#: caught both: a name in a string is not a call at all, so no reading of the callee's parameters
+#: is involved and no class has to be confirmed by eye.
+IN_STRING_CALLS = {"edges": 21, "classes": 8}
+
+#: What `_guard_walk`'s closing-depth fix covers that the pre-#226 reading did not, pinned. See
+#: `braced_else_guards()` and `GUARD_CLOSINGS`. **71 lines over 11 classes and zero attributions**
+#: — #212's shape exactly, and the same argument for taking it: the region was read as unguarded,
+#: which is the widening direction, and nothing was mis-attributed only because no site of this
+#: tree lands on one of the 71. What it *did* cost is the recursive guard, which reads those very
+#: lines.
+BRACED_ELSE_GUARDS = {"lines": 71, "classes": 11}
 
 COLUMNS = (
     "label", "paths", "klass", "arg", "outcome", "tier",
@@ -975,10 +1091,158 @@ def _self_calls(line: str) -> set[str]:
     That leaves the one-liner's own name still reading as a call to itself — the residue this
     predicate does not clear, 258 such declarations in the tree of which 62 hold a call
     (`tools/mechanism_reach.py`'s `ONE_LINERS`), and none of them reaches a fork site.
+
+    **A name inside a string literal is not a call**, which is
+    [#226](https://github.com/aseeber/PyFiji/issues/226)'s smallest rule and its largest
+    population. `_SELF_CALL` refuses a preceding word character or dot, and a quote is neither, so
+    `Recorder.recordString("run(\\"HSB Stack\\");\\n")` read as an edge to this class's `run`. That
+    is **21 edges over 8** of the 155 row-backing classes, `IN_STRING_CALLS` — seven times the
+    inherited-name collision it was found beside, and a different defect: the text is not a call at
+    all, so no reading of the callee's parameter types is involved. `ij.plugin.BatchProcessor`
+    writes seven of them and `ij.plugin.frame.ColorThresholder` eight, both of them assembling
+    macro source as text. A spurious edge **widens**, so this narrows, and it narrows exactly where
+    Java would not compile a call.
     """
     if _signature(line):
         return set()
-    return {m.group("name") for m in _SELF_CALL.finditer(line)}
+    quoted = _string_spans(line)
+    return {m.group("name") for m in _SELF_CALL.finditer(line)
+            if not any(lo < m.start("name") < hi for lo, hi in quoted)}
+
+
+#: A Java string literal, with `\\"` escaped inside it. Used three ways and in one direction each:
+#: `_string_spans` masks a name inside one out of `_self_calls`, `_literal_calls` reads the one a
+#: call passes as its first argument, and `_inherited_call` asks whether any declared overload
+#: could accept that literal at all.
+_STRING_LITERAL = re.compile(r'"(?:[^"\\]|\\.)*"')
+
+
+def _string_spans(line: str) -> list[tuple[int, int]]:
+    """The `(start, end)` of every string literal on `line`, half-open over the quotes."""
+    return [(m.start(), m.end()) for m in _STRING_LITERAL.finditer(line)]
+
+
+#: A call whose **first** argument is a string literal: `runCommand("show all")`. The name is
+#: matched exactly as `_SELF_CALL` matches it, so the two agree about what a call is, and the
+#: literal is the group `dispatch_literals()` carries into the callee as a guard.
+_LITERAL_CALL = re.compile(r'(?<![\w.])(?P<name>[a-z]\w*)\s*\(\s*"(?P<lit>(?:[^"\\]|\\.)*)"')
+
+
+def _literal_calls(line: str) -> dict[str, frozenset[str]]:
+    """`method name -> the string literals it is passed as a first argument on this line`.
+
+    Several literals for one name is possible in principle and does not occur in this tree; where
+    it did, `reach` admits a branch that **any** of them admits, which is the widening reading and
+    so the one that cannot hide a fork.
+
+    A call inside a string literal is excluded on the same terms as `_self_calls`, and it has to
+    be: `ij.plugin.frame.ColorThresholder:664` writes
+    `"  if (filter[i]==\\"stop\\")  run(\\"Invert\\");\\n"`, which spells a literal call to `run`
+    inside a literal.
+    """
+    quoted = _string_spans(line)
+    out: dict[str, set[str]] = collections.defaultdict(set)
+    for m in _LITERAL_CALL.finditer(line):
+        if any(lo < m.start("name") < hi for lo, hi in quoted):
+            continue
+        out[m.group("name")].add(m.group("lit"))
+    return {name: frozenset(lits) for name, lits in out.items()}
+
+
+#: The declared first-parameter types a Java `String` literal can be passed to. `Object` and
+#: `CharSequence` are widening conversions; `Comparable` and `Serializable` are interfaces `String`
+#: implements. None of the four is the first parameter of any overload this rule fires on today —
+#: they are here so the rule refuses to fire rather than guessing, because refusing a real
+#: self-call **narrows** reach and narrowing is the direction that hides a fork.
+_STRING_COMPATIBLE = frozenset({"String", "Object", "CharSequence", "Comparable", "Serializable"})
+
+
+def _inherited_call(name: str, literal: bool, overloads: dict[str, list[tuple[str, ...]]]) -> bool:
+    """Whether `name(<a string literal>, ...)` is a call to something this class does not declare.
+
+    [#226](https://github.com/aseeber/PyFiji/issues/226)'s second rule. `_self_calls` matches a
+    **name** and nothing else, so `add("Center", scrollPane)` in
+    `ij.plugin.frame.RoiManager.showWindow:132` — which is `java.awt.Container.add(String,
+    Component)` — reads as a call to this class's `add`. **Arity does not discriminate it**: two of
+    the three declared overloads take two arguments, as the call does. The argument's *type* does,
+    where it is a literal, because a string literal's type is exactly `String`: if no declared
+    overload can accept one first, Java is not calling this class's method and the edge is not a
+    self-call. That is an oracle rather than a heuristic — it fires only on a literal, and a
+    literal's type is not inferred, it is spelled.
+
+    The population was measured **before** the rule was chosen, which is the ticket's own fourth
+    criterion, and measuring it is what found that it was two populations: three edges over two
+    classes by this oracle, of which `ij.plugin.frame.ContrastAdjuster:1081`'s `setMinAndMax` is a
+    name inside `Recorder.recordString("setMinAndMax("+…)` and not a call at all. `_self_calls`
+    now refuses that one for its own reason, so what is left here is **2 edges over 1 class**,
+    `NAME_COLLISIONS`, and both are `RoiManager.add`.
+
+    A no-argument overload cannot accept a literal either, so it does not save the name; a varargs
+    or `_STRING_COMPATIBLE` first parameter does, and the rule then declines to fire.
+    """
+    if not literal:
+        return False
+    declared = overloads.get(name)
+    if not declared:
+        return False
+    for types in declared:
+        if not types:
+            continue
+        first = types[0]
+        if first in _STRING_COMPATIBLE or first.endswith("..."):
+            return False
+    return True
+
+
+def _overloads(lines: list[str]) -> dict[str, list[tuple[str, ...]]]:
+    """`method name -> the declared parameter types of each of its overloads`.
+
+    Per **occurrence**, so a name declared three times has three entries — which is what
+    `_inherited_call` needs, since one overload accepting a `String` first is enough to make the
+    call this class's own.
+    """
+    out: dict[str, list[tuple[str, ...]]] = collections.defaultdict(list)
+    for name, params, _, _ in _method_spans(lines):
+        out[name].append(_param_types(params))
+    return dict(out)
+
+
+def _node_name(node: "str | tuple[str, str]") -> str:
+    """The method a call-graph node names, whether or not it carries a literal."""
+    return node[0] if isinstance(node, tuple) else node
+
+
+def _without(nodes: set, owner: str) -> set:
+    """`nodes` less every node naming `owner`, so a method's self-recursion is not an edge.
+
+    The plain-name subtraction this replaces could not see `(owner, literal)`, and a dispatcher
+    that calls itself with a literal is a shape ij1 has: `RoiManager.runCommand(ImagePlus, String)`
+    delegates to `runCommand(cmd)` — with a variable there, but the guard is written for the
+    literal case rather than against this tree's luck.
+    """
+    return {n for n in nodes if _node_name(n) != owner}
+
+
+def _edges_on(line: str, names: set[str], overloads: dict[str, list[tuple[str, ...]]],
+              dispatchers: dict[str, set[str]]) -> set[str | tuple[str, str]]:
+    """The call-graph nodes `line` opens, as a name or as `(dispatcher, literal)`.
+
+    One function so the reach walk and every census that reports a population read the same
+    rule — the three refusals `_self_calls`, `_inherited_call` and the literal split are applied
+    here and nowhere else, so a census that re-derived them would be a second reading of the same
+    lines.
+    """
+    lits = _literal_calls(line)
+    out: set[str | tuple[str, str]] = set()
+    for name in _self_calls(line) & names:
+        passed = lits.get(name, frozenset())
+        if _inherited_call(name, bool(passed), overloads):
+            continue
+        if name in dispatchers and passed:
+            out.update((name, one) for one in passed)
+        else:
+            out.add(name)
+    return out
 
 #: What the framework calls unconditionally, keyed on the **signature** and not on the name. A
 #: site in one of these, or in a method reachable from one with no `arg` test in the way, is
@@ -1031,6 +1295,45 @@ _FRAMEWORK_SIGNATURES: frozenset[tuple[str, tuple[str, ...]]] = frozenset({
 #: is read against is `_outside_pattern` — the stored field and nothing else, because a field is
 #: one variable in every method of its class and a parameter is not.
 _GUARD_OWNERS = frozenset({"run", "setup", "showDialog"})
+
+def _dispatch_methods(lines: list[str]) -> dict[str, set[str]]:
+    """`method name -> the names of its own first `String` parameter`, for every method that
+    **tests** that parameter in its own body.
+
+    [#226](https://github.com/aseeber/PyFiji/issues/226)'s first rule, and the answer to its
+    question. `_GUARD_OWNERS` names the methods a chain on **the row's** argument can live in and
+    it is not the wrong shape — it is the answer to a different question. What was missing is that
+    ij1 has a *second* kind of dispatcher: a method that dispatches on a string of its own, which
+    some other method of the class hands it as a **literal**. `ij.plugin.frame.RoiManager`'s
+    `runCommand(String cmd)` is `run(String arg)`'s exact shape, and `setOverlay:2913` calls it
+    with `"show all"`.
+
+    So the guard model **is** recursive, and this is the population it is recursive over: a
+    dispatcher is any method that tests its own first `String` parameter, wherever it is declared
+    and whatever it is called. The literal at a call site then gates the callee's branches exactly
+    as the row's argument gates `run`'s — the reading `arg_reach` already computes one level up.
+
+    Keyed on a **name** with the parameter names unioned across its overloads, because everything
+    downstream of `reach` is keyed on a name and ij1 spells the same dispatcher's parameter the
+    same way in each overload here (`runCommand` is `cmd` in all three). A union widens the test
+    pattern, and a wider pattern finds more guards, which **narrows** the reach out of a
+    dispatcher — so `DISPATCH_LITERALS` pins the population rather than leaving the union to
+    argument.
+    """
+    out: dict[str, set[str]] = collections.defaultdict(set)
+    for name, params, lo, hi in _method_spans(lines):
+        var = _first_string_param(params)
+        if not var:
+            continue
+        pattern = _arg_test({var})
+        for k in range(lo, min(hi, len(lines))):
+            if _LINE_COMMENT.match(lines[k]):
+                continue
+            if _guard_tests(lines[k], pattern):
+                out[name].add(var)
+                break
+    return dict(out)
+
 
 #: How `reach` reads a method that is **not** a guard owner, for the statement-level guard.
 #:
@@ -1196,6 +1499,80 @@ def entry_methods(lines: list[str]) -> frozenset[str]:
                      if (name, _param_types(params)) in _FRAMEWORK_SIGNATURES)
 
 
+#: A class declaration, named only. Deliberately **not** `_CLASS_DECL`, which requires an
+#: `extends` clause because `_superclass` is the only thing that wanted it: reusing it here would
+#: have returned `None` for every class that declares no superclass — most of the tree — and
+#: `constructor_seed` would then be quietly empty for them. That is a *narrowing*, so nothing
+#: would have gone red; `tests/test_macro_fork.py` measures the name against `path.stem` over all
+#: 155 row-backing classes, which is what caught it.
+_CLASS_NAME = re.compile(r"^\s*(?:public\s+|final\s+|abstract\s+)*class\s+(?P<name>\w+)\b")
+
+
+def _own_class(lines: list[str]) -> str | None:
+    """The simple name of the file's own top-level class, or `None`.
+
+    The **first** class declaration, which is the public one the file is named for. A second
+    top-level class further down — `ij.plugin.Compiler` has one — declares its own constructor
+    under its own name, and that name is not this one, so the seed cannot pick it up by accident.
+    `tests/test_macro_fork.py` measures this against `path.stem` over all 155 row-backing classes,
+    because the seed is only sound while the two agree.
+
+    **Block comments are tracked rather than ignored**, and that is not defensive: the word
+    *class* in prose reaches this pattern. `ij.plugin.MacroInstaller:16` is
+    `class to install macros in menus and by the ImageJ class to install macros at startup. */`,
+    a javadoc continuation line, and it yields the class name `to` one line above the real
+    declaration. The whole-tree measurement is what found it — a wrong name makes
+    `constructor_seed` empty, which is a *narrowing*, so nothing else would have gone red.
+    """
+    in_comment = False
+    for line in lines:
+        text = line
+        if in_comment:
+            end = text.find("*/")
+            if end < 0:
+                continue
+            text, in_comment = text[end + 2:], False
+        while True:
+            start = text.find("/*")
+            if start < 0:
+                break
+            end = text.find("*/", start + 2)
+            if end < 0:
+                text, in_comment = text[:start], True
+                break
+            text = text[:start] + " " + text[end + 2:]
+        if _LINE_COMMENT.match(text):
+            continue
+        m = _CLASS_NAME.match(text)
+        if m:
+            return m.group("name")
+    return None
+
+
+def constructor_seed(lines: list[str]) -> frozenset[str]:
+    """The class's own constructor, where it declares one, as a name for the structural seed.
+
+    **The seed [#191](https://github.com/aseeber/PyFiji/issues/191) priced and declined and
+    [#226](https://github.com/aseeber/PyFiji/issues/226) takes.** The framework instantiates a
+    plugin and *then* calls `run(arg)` — `IJ.runPlugIn` does `newInstance()` before the cast at
+    `IJ.java:216,244` — so the constructor is executed unconditionally for every row of every
+    class, not only for the twelve `no_entry_classes` names. It was refused because the closure out
+    of it was unsound, not because the seed was wrong: `RoiManager`'s constructor read as reaching
+    `delete`, `open`, `saveOne`, `saveMultiple`, `multiMeasure` and `removePositions`, every one a
+    button handler a click on the menu row does not run.
+
+    All three causes of that are gone — `_guard_walk`'s braced-`else` guard, `_dispatch_methods`'
+    recursive literal and `_inherited_call`'s collision — and `ctor_seed_price()`, the pin #191
+    left behind, is **0**. The price stays derived rather than retired, because a pin that is
+    checked only until it is acted on is a pin nobody can use afterwards: it now compares the two
+    *readings* rather than the shipped one against a counterfactual, so it goes red exactly when
+    ij1 grows an edge from a constructor to a fork site — which is the event the whole argument
+    turns on.
+    """
+    own = _own_class(lines)
+    return frozenset({own}) & set(_methods(lines)) if own else frozenset()
+
+
 def dispatch_names(lines: list[str]) -> tuple[dict[str, set[str]], set[str]]:
     """What *this* class calls the plugin argument: per entry method, and as a stored-in field.
 
@@ -1286,8 +1663,19 @@ def _outside_pattern(lines: list[str], lo: int, hi: int, stored: set[str], readi
     return _arg_test({f for f in stored if not _shadows(lines, lo, hi, f)})
 
 
-def _guard_walk(lines: list[str], lo: int, hi: int,
-                pattern: re.Pattern | None) -> typing.Iterator[tuple[int, str | None, str | None]]:
+#: Where a guard's closing depth is read, which is `_guard_walk`'s one reading and #226's fix.
+#:
+#: * `"statement"` — the shipped reading: `_line_depth`'s `here`, the depth the branch keyword
+#:   itself sits at, which is what the chain bookkeeping has used since #225.
+#: * `"entered"` — the pre-#226 reading, the depth the *line* is entered with. The two differ only
+#:   where a line closes a block and opens one, which is `} else if (cond) {`. Kept so a test can
+#:   restore it and `braced_else_guards()` can price it, the way `OUTSIDE_READINGS` keeps `"none"`.
+GUARD_CLOSINGS = ("statement", "entered")
+
+
+def _guard_walk(lines: list[str], lo: int, hi: int, pattern: re.Pattern | None,
+                closing: str = "statement",
+                ) -> typing.Iterator[tuple[int, str | None, str | None]]:
     """Per line of one method occurrence: `(index, the guard live on it, a negation opened here)`.
 
     The state machine, extracted so that the walk and the census that reports it cannot disagree —
@@ -1308,6 +1696,25 @@ def _guard_walk(lines: list[str], lo: int, hi: int,
     `ij.plugin.filter.ImageMath:464` — an `else` on `if (gd!=null && gd.wasCanceled())`, which has
     nothing to do with the argument.
 
+    **A guard closes at `here` and not at `depth`, which is
+    [#226](https://github.com/aseeber/PyFiji/issues/226).** The two differ on exactly one shape and
+    it is the commonest branch in ij1: `} else if (cond) {` closes the previous link and opens its
+    own on one line, so `line.count("{") - line.count("}")` is zero and `after == depth`. Setting
+    `guard_depth = depth` therefore cleared the guard on the branch body's **second** line — the
+    first survived only because `opened` is true on the branch line itself. `_line_depth` already
+    computes the depth the line's own statement sits at, and the chain bookkeeping above has used
+    it since #225; the guard did not. `ij.plugin.frame.RoiManager.runCommand:2287-2291` is the
+    specimen: `showAll(LABELS)` at `:2289` read as gated by nothing while sitting inside
+    `else if (cmd.equals("show all with labels"))`.
+
+    A lost guard is the **widening** direction — an unguarded line is reached by every row of the
+    class — so it could not hide a fork, and it moved **no attribution at all** on this tree. What
+    it moved is 71 lines over 11 of the 155 row-backing classes, `BRACED_ELSE_GUARDS`, and the
+    reason it is a fix rather than a tidy-up is that the recursive guard of
+    `dispatch_literals()` reads those very lines: without it `runCommand("show all")` reaches
+    `save`, `saveOne`, `getIndexes` and `setProperties` through branch bodies that read as
+    unguarded, and `ctor_seed_price()` cannot reach zero.
+
     The index is 0-based into `lines`, matching `reach`'s own convention; the signature line is
     not walked.
     """
@@ -1319,6 +1726,7 @@ def _guard_walk(lines: list[str], lo: int, hi: int,
     for k in range(lo, min(hi, len(lines))):
         line = lines[k]
         here = _line_depth(line, depth)
+        closes_at = here if closing == "statement" else depth
         opens = _branch_opener(line)
         test = _guard_tests(line, pattern)
         opened = bool(test)
@@ -1333,10 +1741,10 @@ def _guard_walk(lines: list[str], lo: int, hi: int,
                 chain = chain + spend
             else:
                 chain, chain_depth = spend, here
-            guard, guard_depth = _ALTERNATIVE.join(test), depth
+            guard, guard_depth = _ALTERNATIVE.join(test), closes_at
         elif opens == "else" and chain and chain_depth == here:
             negation = _NEGATION + _ALTERNATIVE.join(chain)
-            guard, guard_depth = negation, depth
+            guard, guard_depth = negation, closes_at
             chain, opened = [], True
         elif opens is not None and chain_depth == here:
             chain = []
@@ -1375,7 +1783,8 @@ _NO_REACH = Reach({}, set(), {})
 
 
 def reach(
-    lines: list[str], entries: frozenset[str] | None = None, outside: str = "field"
+    lines: list[str], entries: frozenset[str] | None = None, outside: str = "field",
+    closing: str = "statement",
 ) -> Reach:
     """`arg literal -> the methods that literal can reach`, the methods every arg reaches, and
     the guard active at each line.
@@ -1426,8 +1835,29 @@ def reach(
     """
     occurrences = _walk_spans(lines)
     names = {name for name, _, _ in occurrences}
-    entries = entry_methods(lines) if entries is None else frozenset(entries)
+    entries = (entry_methods(lines) | constructor_seed(lines)
+               if entries is None else frozenset(entries))
     params, stored = dispatch_names(lines)
+    overloads = _overloads(lines)
+    dispatchers = _dispatch_methods(lines)
+
+    # The second dispatcher's own split, computed against **its** parameter rather than the row's.
+    # A call `D("lit")` then reaches D's unguarded callees plus the callees under a guard that
+    # literal admits, and nothing else — the same reading `guarded`/`free` gives a guard owner one
+    # level up, which is what makes the model recursive. #226.
+    d_free: dict[str, set[str | tuple[str, str]]] = collections.defaultdict(set)
+    d_guarded: dict[str, dict[str, set[str | tuple[str, str]]]] = collections.defaultdict(dict)
+    for owner, lo, hi in occurrences:
+        if owner not in dispatchers:
+            continue
+        for k, guard, _ in _guard_walk(lines, lo, hi, _arg_test(dispatchers[owner]), closing):
+            called = _without(_edges_on(lines[k], names, overloads, dispatchers), owner)
+            if not called:
+                continue
+            if guard is None:
+                d_free[owner] |= called
+            else:
+                d_guarded[owner].setdefault(guard, set()).update(called)
     # One pattern per guard owner, from that method's own parameter plus any field the argument is
     # stored in. Every other method reads `_outside_pattern`, which is the stored field alone —
     # another method's *parameter* name is another variable, and #212's ruling on the eleven places
@@ -1435,16 +1865,16 @@ def reach(
     tests = {owner: _arg_test(params.get(owner, set()) | stored)
              for owner in _GUARD_OWNERS & names}
     every = _arg_test(set().union(*params.values(), stored) if (params or stored) else set())
-    calls: dict[str, set[str]] = {name: set() for name in names}
-    guarded: dict[str, set[str]] = collections.defaultdict(set)
-    free: set[str] = set()
+    calls: dict[str, set[str | tuple[str, str]]] = {name: set() for name in names}
+    guarded: dict[str, set[str | tuple[str, str]]] = collections.defaultdict(set)
+    free: set[str | tuple[str, str]] = set()
     guard_at: dict[int, str] = {}
 
     for owner, lo, hi in occurrences:
         pattern = (tests.get(owner) if owner in _GUARD_OWNERS
                    else _outside_pattern(lines, lo, hi, stored, outside, every))
-        for k, guard, _ in _guard_walk(lines, lo, hi, pattern):
-            called = (_self_calls(lines[k]) & names) - {owner}
+        for k, guard, _ in _guard_walk(lines, lo, hi, pattern, closing):
+            called = _without(_edges_on(lines[k], names, overloads, dispatchers), owner)
             calls[owner] |= called
             if called and owner in _GUARD_OWNERS:
                 (guarded[guard] if guard is not None else free).__ior__(called)
@@ -1469,17 +1899,28 @@ def reach(
     # stays a guard owner, so the closure that reaches it *through* `run`'s
     # `equals:text+dialog` branch still cannot walk out of it into some other branch's helper.
     # Keying on `entries` would have swapped one widening for another.
-    def edges(name: str) -> set[str]:
-        return free & calls[name] if name in _GUARD_OWNERS else calls[name]
+    # A node reached through a literal is expanded by that literal and not by the callee's whole
+    # body: #226's recursive guard. A node reached any other way is expanded as it always was, and
+    # a call passing a variable therefore keeps every edge — narrowing on an argument nobody can
+    # read is the direction that hides a fork, so the rule fires only where the literal is spelled.
+    def edges(node: str | tuple[str, str]) -> set[str | tuple[str, str]]:
+        if isinstance(node, tuple):
+            name, literal = node
+            out = set(d_free.get(name, ()))
+            for guard, callees in d_guarded.get(name, {}).items():
+                if _admits(guard, literal):
+                    out |= callees
+            return out
+        return free & calls[node] if node in _GUARD_OWNERS else calls[node]
 
-    def close(seed: set[str]) -> set[str]:
+    def close(seed: set[str | tuple[str, str]]) -> set[str]:
         seen, stack = set(seed), list(seed)
         while stack:
             for nxt in edges(stack.pop()):
                 if nxt not in seen:
                     seen.add(nxt)
                     stack.append(nxt)
-        return seen
+        return {_node_name(n) for n in seen}
 
     return Reach({lit: close(items) for lit, items in guarded.items()},
                  close(entries & names), guard_at)
@@ -2114,14 +2555,19 @@ def empty_inherited_runs(effects: pathlib.Path = EFFECTS,
 
 def ctor_seed_price(effects: pathlib.Path = EFFECTS,
                     tree: pathlib.Path = TREE) -> dict[str, int]:
-    """`{attributions, rows, classes}` that would move if the **constructor** were an entry point.
+    """`{attributions, rows, classes}` on which the two seed **readings** disagree.
 
-    A counterfactual, and it is here because #191 declined the change *on this number*. The seed
-    itself is one line — `entry_methods(lines) | {the class's own simple name}` — and the
-    constructor is genuinely the framework's unconditional call for the twelve classes
-    `no_entry_classes` names, so what makes the change wrong is not the seed but the closure out
-    of it. `CTOR_SEED_PRICE` records what that closure costs, `--check` holds it, and the day it
-    reaches zero the seed is takeable without an argument.
+    A counterfactual until [#226](https://github.com/aseeber/PyFiji/issues/226), which is the
+    ticket that reached zero and took the seed. It is deliberately **not** retired with it: what it
+    compares is the framework-signature reading against the signature-plus-constructor reading, and
+    that comparison is the same question whichever one ships. `reach`'s default is now the second,
+    so this measures what the shipped reading adds — 0 — and it goes red on exactly the event the
+    whole argument turns on, ij1 growing an edge from a constructor to a fork site.
+
+    Retiring it because the road was taken is the failure mode `CONTEXT.md`'s hundred-and-
+    forty-fifth caution names from the other side: a decision is only as durable as the number it
+    was taken on, and that is as true after the decision as before. Reaching zero was the signal
+    #191 said would make the seed takeable; growing again means a dispatcher this walk cannot see.
 
     Only the class's own sites are counted. A `via:` attribution comes from the hand-off join and
     not from any basis, so it cannot move; and a site whose basis is already `structural` cannot
@@ -2143,7 +2589,7 @@ def ctor_seed_price(effects: pathlib.Path = EFFECTS,
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         entries = entry_methods(lines)
         now[klass] = reach(lines, entries)
-        seeded[klass] = reach(lines, entries | (frozenset({path.stem}) & set(_methods(lines))))
+        seeded[klass] = reach(lines, entries | constructor_seed(lines))
 
     attributions = 0
     rows: set[str] = set()
@@ -2217,6 +2663,156 @@ def pass_through_price(effects: pathlib.Path = EFFECTS,
             rows.add(row["label"])
             classes.add(klass)
     return {"attributions": attributions, "rows": len(rows), "classes": len(classes)}
+
+
+class LiteralEdge(typing.NamedTuple):
+    """One self-call carrying a string literal into a method that dispatches on it."""
+
+    klass: str
+    #: The method the call is written in.
+    caller: str
+    #: The line, 1-based.
+    at: int
+    #: The dispatcher being called.
+    callee: str
+    #: The literal it is handed.
+    literal: str
+    #: Whether the callee is also a `_GUARD_OWNERS` name, which decides the rule's **direction**.
+    owner: bool
+
+
+def dispatch_literals(tree: pathlib.Path = TREE) -> list[LiteralEdge]:
+    """Every literal handed into a second dispatcher, over the row-backing classes.
+
+    [#226](https://github.com/aseeber/PyFiji/issues/226)'s population, derived rather than listed
+    so a re-fetched tree that grows one is a finding. **10 edges over 5 classes**, and the ticket's
+    own figure reproduces member for member — which is worth saying, because #227 found a ticket
+    whose total agreed and whose membership did not.
+
+    **The 10 split 8 / 2 and the two halves run in opposite directions**, which is the fact a bare
+    count hides:
+
+    * **8 into a method that is not a guard owner** — `RoiManager.runCommand` five times,
+      `Recorder.record` twice, `RoiManager.multiMeasure` once, `Compiler.open` once. There the walk
+      followed *every* branch's helper, so gating **narrows**, and narrowing is the direction that
+      hides a fork. It is taken anyway because the literal is spelled: `_admits` is asked the same
+      question about `"show all"` that it is asked about a row's `arg`, and a literal is not
+      inferred.
+    * **2 into `run` itself** — `Commands.closeImage:144` calls `run("Close")` and
+      `Selection.invert:677` calls `run("all")`. There `edges()` already restricted a guard owner
+      to its **free** edges, so the branch the literal names was *missing*, and gating **widens**.
+      Both are corrections toward the same reading and neither moves an attribution on this tree.
+
+    A call passing anything but a literal is untouched, which is why this is a population and not a
+    rule about `runCommand`: `RoiManager.runCommand:2341`'s `open(Opener.makeFullPath(name))` keeps
+    every edge it had.
+    """
+    out: list[LiteralEdge] = []
+    for klass, lines in _row_backing(tree):
+        dispatchers = _dispatch_methods(lines)
+        names = {name for name, _, _ in _walk_spans(lines)}
+        overloads = _overloads(lines)
+        for k, line in enumerate(lines):
+            if _signature(line) or _LINE_COMMENT.match(line):
+                continue
+            for name, literals in _literal_calls(line).items():
+                if name not in dispatchers or name not in names:
+                    continue
+                if _inherited_call(name, True, overloads):
+                    continue
+                caller, _ = _enclosing(lines, k)
+                if caller == name:
+                    continue
+                for literal in sorted(literals):
+                    out.append(LiteralEdge(klass, caller, k + 1, name, literal,
+                                           name in _GUARD_OWNERS))
+    return out
+
+
+def name_collisions(tree: pathlib.Path = TREE) -> list[tuple[str, str, int, str]]:
+    """`(class, method, line, name)` for every call `_inherited_call` refuses.
+
+    [#226](https://github.com/aseeber/PyFiji/issues/226)'s second population, and the ticket asked
+    for it measured **before** the rule was chosen. Measuring is what found it was two populations
+    sharing an oracle: three edges over two classes, of which `ContrastAdjuster:1081` is a name
+    inside a string literal rather than an inherited method, and is refused by `_self_calls` for
+    its own reason now. What this counts is the real collision — **2 edges over 1 class**, both
+    `ij.plugin.frame.RoiManager.showWindow`'s `add(String, Component)`, which is
+    `java.awt.Container`'s and not this class's.
+
+    Growing is the direction to read: this rule **removes** an edge, so a new entry is a self-call
+    somebody has to confirm really is inherited before the narrowing is allowed to stand.
+    """
+    out: list[tuple[str, str, int, str]] = []
+    for klass, lines in _row_backing(tree):
+        names = {name for name, _, _ in _walk_spans(lines)}
+        overloads = _overloads(lines)
+        for k, line in enumerate(lines):
+            if _signature(line) or _LINE_COMMENT.match(line):
+                continue
+            lits = _literal_calls(line)
+            for name in sorted(_self_calls(line) & names):
+                if _inherited_call(name, bool(lits.get(name)), overloads):
+                    method, _ = _enclosing(lines, k)
+                    out.append((klass, method, k + 1, name))
+    return out
+
+
+def in_string_calls(tree: pathlib.Path = TREE) -> list[tuple[str, str, int, str]]:
+    """`(class, method, line, name)` for every method name spelled **inside a string literal**.
+
+    [#226](https://github.com/aseeber/PyFiji/issues/226)'s largest population and smallest rule:
+    **21 edges over 8** of the 155 row-backing classes, seven times the inherited-name collision
+    it was found beside. `ij.plugin.BatchProcessor.itemStateChanged` writes seven of them and
+    `ij.plugin.frame.ColorThresholder.generateMacro` eight, both assembling macro source as text —
+    `Recorder.recordString("run(\\"HSB Stack\\");\\n")` read as an edge to this class's `run`.
+
+    Derived by asking `_self_calls` the same question twice, once with the string spans masked and
+    once without, so this census and the walk cannot disagree about what a call is.
+    """
+    out: list[tuple[str, str, int, str]] = []
+    for klass, lines in _row_backing(tree):
+        names = {name for name, _, _ in _walk_spans(lines)}
+        for k, line in enumerate(lines):
+            if _signature(line) or _LINE_COMMENT.match(line):
+                continue
+            quoted = _string_spans(line)
+            if not quoted:
+                continue
+            hidden = {m.group("name") for m in _SELF_CALL.finditer(line)
+                      if any(lo < m.start("name") < hi for lo, hi in quoted)}
+            for name in sorted(hidden & names):
+                method, _ = _enclosing(lines, k)
+                out.append((klass, method, k + 1, name))
+    return out
+
+
+def braced_else_guards(tree: pathlib.Path = TREE) -> dict[str, int]:
+    """`{lines, classes}` a guard covers under `"statement"` and did not under `"entered"`.
+
+    What [#226](https://github.com/aseeber/PyFiji/issues/226)'s one-word fix to `_guard_walk`
+    moved, priced the way `SPAN_UNION` and `PASS_THROUGH_PRICE` price a reading: by running both
+    and diffing, so the number cannot be a sentence about the past. **71 lines over 11 of the 155
+    row-backing classes**, and **zero attributions** — no site of this tree sits on one of the 71.
+
+    That is the same shape as #212 and it is why the fix is worth taking while it moves nothing:
+    a guard that vanishes on a branch body's second line reads as an unguarded line, so the region
+    was **widening** and could not hide a fork. What it could do, and did, is stop the recursive
+    guard from resolving: `RoiManager.runCommand`'s branches are braced, so without this every one
+    of them read as free and `ctor_seed_price()` could not reach zero.
+
+    `ij.plugin.filter.ImageMath` gains 17 and `ij.plugin.NewPlugin` 16, which are the two classes
+    whose dispatch chains this tree braces most.
+    """
+    lines_gained = 0
+    classes = 0
+    for _, lines in _row_backing(tree):
+        before = len(reach(lines, closing="entered").guard_at)
+        after = len(reach(lines).guard_at)
+        if after != before:
+            classes += 1
+            lines_gained += after - before
+    return {"lines": lines_gained, "classes": classes}
 
 
 def outside_owner_share(effects: pathlib.Path = EFFECTS,
@@ -2865,10 +3461,43 @@ def check(argv_quiet: bool = False) -> int:
         price = ctor_seed_price()
         if price != CTOR_SEED_PRICE:
             findings.append(
-                f"seeding the closure at the constructor would now move {price}, "
-                f"CTOR_SEED_PRICE pins {CTOR_SEED_PRICE} — read what moved. Reaching zero is the "
-                f"signal that the seed is takeable (#226); growing means another class has a "
-                f"dispatcher this walk cannot see")
+                f"the two seed readings now disagree on {price}, CTOR_SEED_PRICE pins "
+                f"{CTOR_SEED_PRICE} — read what moved. #226 took the constructor seed on this "
+                f"reaching zero, so growing means ij1 has an edge from a constructor to a fork "
+                f"site that the recursive guard cannot resolve, and the seed is charging a row "
+                f"for code a click does not run")
+        literals = dispatch_literals()
+        got = {"edges": len(literals), "classes": len({e.klass for e in literals}),
+               "owner": sum(e.owner for e in literals)}
+        if got != DISPATCH_LITERALS:
+            findings.append(
+                f"literals handed into a second dispatcher: {got}, DISPATCH_LITERALS pins "
+                f"{DISPATCH_LITERALS} — the recursive guard fires on each of these, and its two "
+                f"halves move reach in OPPOSITE directions, so read `owner` before the total. A "
+                f"new non-owner edge narrows, which is the direction that hides a fork")
+        collisions = name_collisions()
+        got = {"edges": len(collisions), "classes": len({c[0] for c in collisions})}
+        if got != NAME_COLLISIONS:
+            findings.append(
+                f"calls refused as not this class's: {got}, NAME_COLLISIONS pins "
+                f"{NAME_COLLISIONS} — this rule REMOVES an edge, so a new entry has to be read "
+                f"against the java and confirmed inherited before the narrowing stands: "
+                f"{sorted(f'{k}.{m}:{n} {c}' for k, m, n, c in collisions)}")
+        in_string = in_string_calls()
+        got = {"edges": len(in_string), "classes": len({c[0] for c in in_string})}
+        if got != IN_STRING_CALLS:
+            findings.append(
+                f"method names spelled inside a string literal: {got}, IN_STRING_CALLS pins "
+                f"{IN_STRING_CALLS} — `_self_calls` refuses these, and the population is pinned "
+                f"because it is the largest of #226's three and the one nobody was looking for. "
+                f"Shrinking means ij1 stopped assembling macro source as text somewhere")
+        braced = braced_else_guards()
+        if braced != BRACED_ELSE_GUARDS:
+            findings.append(
+                f"lines a guard covers under `statement` and not under `entered`: {braced}, "
+                f"BRACED_ELSE_GUARDS pins {BRACED_ELSE_GUARDS} — #226's one-word fix to "
+                f"`_guard_walk`, priced by running both readings. It moved no attribution and it "
+                f"is what lets the recursive guard resolve a braced dispatch chain at all")
         regions = terminal_else_regions()
         got = {"regions": len(regions), "calling_out": sum(1 for r in regions if r.calls),
                "classes": len({r.klass for r in regions})}
