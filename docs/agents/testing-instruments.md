@@ -423,6 +423,57 @@ returned the report's titled groups, and its eighteen complaints were all still 
 `check()` — one of the reasons it sat at 18 for as long as it did. The report generator is
 `sections()` now.
 
+### The unit is the pair, so a seam is owed where a test module already sits
+
+[#214](https://github.com/aseeber/PyFiji/issues/214) ruled on the 28 `--check` tools that held
+their complaints inline in `main()` with nothing to enumerate: **a `findings()` seam is owed to
+the ones with a `tests/test_<tool>.py` beside them — 7 of the 28 — and to no others.** Not the
+tool, and not the asset it publishes.
+
+It follows from the question the proxy asks. A clause verdict is *did this append run while the
+tool's own test module ran?*, so with no module there is nothing to run and a seam records
+nothing. That is **measured, not predicted**: `NO_TEST_MODULE` names the two tools that have had
+a seam and no test module since they were written, they hold **7 enumerable clauses** between
+them, and those seven have returned **no verdict, ever**. A seam on the other 21 moves them from
+one opaque count into that one. What those 21 are owed is a test module, and `NO_TEST_FIRST`
+counts them as blocked rather than as ruled safe.
+
+**The alternative to name, because it is the one the ticket itself proposed**, is *a tool grows a
+seam iff some other thing reads its committed asset* — derivable, greppable, and the same move
+#142 made by turning a ticket into a query. It loses on measurement, twice. It selects **25 of
+the 28**, eliminating three, so it is a rubber stamp and not a filter; and **19 of those 25 have
+no test module**, so most of what it selects still cannot be swept. Its discriminating half never
+fires: of **205** committed `docs/wayfinder` assets only **5** are named by no tracked file
+outside `tools/`, and not one of the five belongs to an inline tool — two of them belong to
+`cell_reproducibility` and `ij_fixture`, which is the same pair again. And it *excludes*
+`fiji_locks`, which publishes no asset at all and whose `UNMARKED` clause is what makes the lock
+census complete for every unattended session that reads it before refusing the desktop.
+
+**The generalisable half is about what a single count can say.** `INLINE_CHECK = 28` was not
+wrong; it was *unable to be wrong in an interesting way*, because the two states it merged —
+*owed a seam* and *not reachable yet* — move in opposite directions and a reader watching one
+number cannot tell a conversion from an arrival. Splitting it into a named queue and a counted
+residue costs one derived predicate and makes both transitions loud. Reach for this wherever a
+pin covers a population whose members are in more than one state: **a count is honest only where
+every member of it is owed the same thing.** It sits beside #218's *date an absence before
+crediting a ruling with it* and #238's *date a timing before you trust the exemption it buys* —
+all three are claims that something needs no action, held up by nothing that could go red.
+
+`fiji_locks` is the worked example, and what it cost is the thing to copy: its three complaints
+were three `print`s and an `int` counter, so the proxy read **zero** clauses and any one of the
+three was deletable with all 29 tests green — `UNMEASURED` had no test anywhere. All three are
+silent over the real tree, so `findings()` takes its three populations as arguments and a test
+plants one at a time. **And one test plants through the readers instead**, passing nothing, because
+#218 found that a seam which ignored its own populations would pass every injected test.
+
+**The pass over the split scored 19/19, and two of the four it had to kill twice were in
+`main()`** — `bad = []` and `return 0`. Both survived every test of the seam itself. Splitting
+complaints out of `main()` does not remove wiring from `main()`, it *concentrates* it there: the
+call, the print and the exit code are now the only things standing between a populated
+`findings()` and a green `--check`, and a seam nothing consults reports exactly what no seam at
+all reported. **Whenever you convert one of the six remaining tools, assert `main(["--check"])`
+end to end in both directions** — planted and clean — and not only the seam.
+
 ## Mutation is still a practice, and here are its rules
 
 The proxy covers `check()`. For a tool's derivation — the part that produces the committed cells —

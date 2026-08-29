@@ -517,6 +517,42 @@ def launch(script: pathlib.Path, cwd: pathlib.Path | None = None,
         return done.returncode
 
 
+# ---------------------------------------------------------------------------------------
+# The check seam
+# ---------------------------------------------------------------------------------------
+
+def findings(rows: dict[tuple[str, ...], list[str]] | None = None,
+             raw: list[str] | None = None,
+             unmeasured: list[str] | None = None) -> list[str]:
+    """Every complaint `--check` can make, tagged, so a test can assert *which* one fired.
+
+    Split out of `main()` by [#214](https://github.com/aseeber/PyFiji/issues/214) as the worked
+    example of the seam it ruled owed. Before the split this tool's three complaints were three
+    `print`s and an `int` counter inside `main()`, so `check_clauses` read **zero** clauses here
+    and any one of the three could have been deleted with all 29 tests green -- which matters
+    more for this tool than for most, because `--check`'s `UNMARKED` clause is what makes the
+    lock census complete, and the census is what the AFK loop's desktop refusal reads.
+
+    **All three inputs are injectable, and that is not optional.** Every one of the three is
+    silent over the real tree -- 68 instruments, 0 findings -- so a clause here fires only from a
+    planted population, and a seam whose populations are wired in cannot be planted at all. The
+    default path is exercised too, by monkeypatching the three readers rather than passing them:
+    #218 found that emptying a population on purpose makes the *call that fetches it* untestable
+    at the same moment, so `findings()` ignoring its own readers would have been invisible.
+    """
+    rows = census() if rows is None else rows
+    bad: list[str] = []
+    for rel in rows.get(("unmarked",), []):
+        bad.append(f"UNMARKED: {rel} records no command line, so nothing can tell which lock "
+                   f"it needs")
+    for finding in (raw_launch_lines() if raw is None else raw):
+        bad.append(f"RAW LAUNCH: {finding}")
+    for rel in (unmeasured_sessions() if unmeasured is None else unmeasured):
+        bad.append(f"UNMEASURED: {rel} books a session and nobody has run it without one — "
+                   f"session_witness.py --sweep")
+    return bad
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--census", action="store_true", help="who holds which lock")
@@ -572,17 +608,11 @@ def main(argv=None) -> int:
     if not args.check:
         return 0
 
-    bad = 0
-    for rel in rows[("unmarked",)]:
-        print(f"UNMARKED: {rel} records no command line, so nothing can tell which lock it needs")
-        bad += 1
-    for finding in raw_launch_lines():
-        print(f"RAW LAUNCH: {finding}")
-        bad += 1
-    for rel in unmeasured_sessions():
-        print(f"UNMEASURED: {rel} books a session and nobody has run it without one — "
-              f"session_witness.py --sweep")
-        bad += 1
+    # The complaints themselves live in `findings()` and not here, so something can enumerate
+    # them; `main` prints what the seam returns and counts it (#214).
+    bad = findings(rows=rows)
+    for line in bad:
+        print(line)
     # A stub is reported and is **not** a finding: it is the ordinary residue of a `halt(0)` and
     # it is harmless to every launch this tool makes. It becomes a finding only for somebody who
     # launches Fiji by hand without `--allow-multiple`, which is what `RAW LAUNCH` already counts.
@@ -592,7 +622,7 @@ def main(argv=None) -> int:
     # #162 measured that a running Fiji does not take a launch's arguments.
     for line in other_fiji():
         print(f"fiji: {line}")
-    print(f"{sum(len(v) for v in rows.values())} instruments, {bad} findings")
+    print(f"{sum(len(v) for v in rows.values())} instruments, {len(bad)} findings")
     return 1 if bad else 0
 
 

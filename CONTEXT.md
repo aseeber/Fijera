@@ -4658,6 +4658,16 @@ the debt stops being one.
 including the rules twenty-six untracked mutation harnesses in `build/` had accumulated, two of
 whose cited ancestors are already gone from disk.
 
+A third rule arrived later and it is about the proxy's **population** rather than its accuracy.
+[#214](https://github.com/aseeber/PyFiji/issues/214) had to rule on 28 tools the sweep could not
+reach, held as one pin called `INLINE_CHECK`, and the ruling turned on the fact that the proxy's
+question already names its unit: *did this append run while the tool's own test module ran* is a
+statement about a **pair**, so 21 of the 28, having no test module, could not be observed whatever
+they grew. **A count is honest only where every member of it is owed the same thing.** Those 28
+were in two states that move in opposite directions — owed a seam, and not reachable yet — so one
+number could not tell a conversion from an arrival, and the pin is a named queue plus a counted
+residue now. Ask what the members of a population are each owed before pinning its size.
+
 **One hundred and twenty-seventh: where neither direction is a proof, make the population
 authored rather than derived.** [#181](https://github.com/aseeber/PyFiji/issues/181) had to decide
 how a menu row whose entry names an `ij.` class PyFiji owns stops answering `NotBuilt`. The rule

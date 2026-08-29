@@ -274,5 +274,8 @@ Every figure in this section moves with the tree and with `CITATION_DEBT`. Read 
 `CLAUDE.md` and `docs/agents/testing-instruments.md` both said *"45 tools take `--check`"*. At the
 commit before this one the tree held **46**. Nothing was red, because nothing in this repository
 evaluates to 46 — the same asymmetry #152 measured, in the document that exists to record it. Both
-sentences now name the census that partitions them (`check_clauses`' `CLAUSE_DEBT`, `INLINE_CHECK`
-and `NO_TEST_MODULE`) and say what they said while the tree disagreed.
+sentences now name the census that partitions them (`check_clauses`' `CLAUSE_DEBT`, `SEAM_OWED`,
+`NO_TEST_FIRST` and `NO_TEST_MODULE`) and say what they said while the tree disagreed. The middle
+two were one pin called `INLINE_CHECK` until [#214](https://github.com/aseeber/PyFiji/issues/214)
+split it, for a reason this section is about: a count over a population whose members are owed
+different things cannot go stale in a way anybody notices.
