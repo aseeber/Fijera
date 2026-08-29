@@ -3124,6 +3124,142 @@ def test_the_comparison_fails_on_a_dropped_row_an_invented_one_and_a_swap(app):
     assert gone.missing[0]["kind"] == "separator"
 
 
+def test_a_relabelled_bridge_row_moves_both_sides_of_the_panes_own_comparison():
+    """**TIER 1.** The closure [#237](https://github.com/aseeber/PyFiji/issues/237) found, run.
+
+    `--pane pyfiji` asserts *"every label PyFiji shows exists in Fiji's menu bar"* against
+    `command-inventory.tsv`. For 106 of the 1077 leaves PyFiji's side reaches the same bytes:
+    `MainWindow` → `fiji_bridge.install` → `src/pyfiji/fiji_bridge_rows.tsv`, which
+    `tools/bridge_rows.py` generates **wholly** from that inventory. So an edit to the
+    inventory moves both sides together and no comparison between them can see it — which is
+    what this asserts, in memory, without touching either file.
+
+    The second half is the fix: `bridge_closure` takes the reference as an argument, so a
+    `declared` set that has not moved names the row. That is the seam the pane fills with
+    `install_bridge_paths`, and the reason it is a free function rather than four lines inside
+    the pane.
+    """
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import bridge_rows
+
+    def leaves(inv):
+        return {r["parent"] + " > " + r["label"] for r in bridge_rows.rows(inv)
+                if r["kind"] == "item"}
+
+    clean = bridge_rows.inventory()
+    declared = leaves(clean)
+    subject = "Edit > Options > Task Monitor Bar..."
+    assert subject in declared
+
+    # The relabel. Both columns, because the inventory carries the path and the label.
+    bad_inv = [dict(r) for r in clean]
+    hit = next(r for r in bad_inv if r["path"] == subject)
+    hit["label"] = hit["label"].replace("Bar...", "BarZZ...")
+    hit["path"] = hit["path"].replace("Bar...", "BarZZ...")
+    bad = "Edit > Options > Task Monitor BarZZ..."
+
+    drawn = leaves(bad_inv)
+    reference = {r["path"] for r in bad_inv
+                 if r["kind"] not in command_survey.STRUCTURAL}
+    assert bad in drawn and bad in reference, (
+        "the closure itself: one edit moves the subject and the reference at once, so "
+        "`r['path'] not in ref_paths` cannot be true of it however wrong the row is")
+    assert subject not in drawn and subject not in reference
+
+    ours = [{"path": p} for p in drawn]
+    commands = {p.rsplit(" > ", 1)[-1]: None for p in drawn}
+    rows, labels = command_survey.bridge_closure(ours, commands, drawn, declared)
+    assert [r["path"] for r in rows] == [bad]
+    assert labels == ["Task Monitor BarZZ..."]
+
+    # And the same call against a reference that did move sees nothing — which is what the
+    # pane reported for eleven tickets, and is why the argument is where it is.
+    assert command_survey.bridge_closure(ours, commands, drawn, drawn) == ([], [])
+
+    # **A move fires the path half alone, and that is the measured reason there are two.**
+    # The registry is keyed by label and carries no path, so relabelling fires both halves
+    # and relocating fires neither of the pane's original assertions and only this one.
+    moved_inv = [dict(r) for r in clean]
+    hit = next(r for r in moved_inv if r["path"] == subject)
+    hit["menu"], hit["path"] = "Plugins", "Plugins > Utilities > " + hit["label"]
+    moved = leaves(moved_inv)
+    rows, labels = command_survey.bridge_closure(
+        [{"path": p} for p in moved],
+        {p.rsplit(" > ", 1)[-1]: None for p in moved}, moved, declared)
+    assert [r["path"] for r in rows] == ["Plugins > Utilities > Task Monitor Bar..."]
+    assert labels == []
+
+
+def test_every_row_the_bridge_installs_is_at_a_path_the_install_itself_declares():
+    """**TIER 3.** The second opinion #237 wired in, taken against the real install.
+
+    Two readers, neither of which can be moved by an edit to a committed file:
+    `scijava_index.menu_paths` reads `META-INF/json/org.scijava.plugin.Plugin` out of the
+    class-path jars for the 52 `command:` rows, and `bridge_rows.derive` walks
+    `plugins/Scripts`, `plugins/<Dir>` and `{jars,plugins}/*.jar!/scripts/` for the 54
+    `script:` rows. `bridge_rows --check --ijpath` already held both against the **table**;
+    what had never been asked is whether they name the rows PyFiji **draws**, and those are
+    different subjects because `install` skips a row whose parent submenu is absent.
+
+    The planted half is the ticket's own perturbation with the disk left alone: one relabelled
+    path added to the drawn set, which the install's two readers cannot name.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — the scripts and the index ship inside it")
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import bridge_rows
+
+    bridge = command_survey.bridge_leaf_paths()
+    assert len(bridge) == bridge_rows.EXPECTED["leaves"]
+    declared = command_survey.install_bridge_paths(str(FIJI_APP))
+    assert bridge <= declared, sorted(bridge - declared)
+
+    bad = "Edit > Options > Task Monitor BarZZ..."
+    planted = bridge | {bad}
+    rows, labels = command_survey.bridge_closure(
+        [{"path": p} for p in planted],
+        {p.rsplit(" > ", 1)[-1]: None for p in planted}, planted, declared)
+    assert [r["path"] for r in rows] == [bad]
+    assert labels == ["Task Monitor BarZZ..."]
+
+
+def test_a_group_key_at_a_tier_this_tool_cannot_spell_fails_the_backlog_pane(monkeypatch):
+    """The clause that replaced #237's tautology, planted — and the tautology, run.
+
+    `report_backlog`'s retired assertion was `sum(len(g["rows"])) == len(rows)` over a
+    `groups` built from that same `rows` list, so no input could make it fail. Both directions
+    are asserted here: the retired identity holds on a row list whose tier is nonsense, and
+    the clause that replaced it does not.
+    """
+    rows = [{"path": "Image > Crop", "label": "Crop", "submenu": "Image",
+             "tier": command_survey.NO_REFERENCE_ROW, "bucket": "NotBuilt",
+             "klass": "ij.plugin.Filters", "arg": "", "iface": "PlugIn",
+             "moved_nothing": None}]
+    monkeypatch.setattr(command_survey, "backlog_rows", lambda ours, commands: rows)
+
+    report = command_survey.Report()
+    command_survey.report_backlog(report, [], {})
+    assert report.failures == 0
+
+    rows[0]["tier"] = "zzz-a-tier-nothing-spells"
+    report = command_survey.Report()
+    command_survey.report_backlog(report, [], {})
+    assert report.failures == 1, "the vocabulary clause, alone"
+
+    # The retired identity, over the same doctored rows: green, because it is a property of
+    # `backlog_groups`' loop rather than a reading of the reference.
+    groups = command_survey.backlog_groups(rows)
+    assert sum(len(g["rows"]) for g in groups.values()) == len(rows)
+    assert ({r["path"] for r in rows}
+            == {r["path"] for g in groups.values() for r in g["rows"]})
+
+    # A submenu with no name is the other half of one key being unspellable.
+    rows[0]["tier"], rows[0]["submenu"] = command_survey.NOT_MEASURED, ""
+    report = command_survey.Report()
+    command_survey.report_backlog(report, [], {})
+    assert report.failures == 1
+
+
 def test_without_the_bridge_ij1_keeps_the_accelerator_fiji_takes_away(app):
     """**TIER 1.** The gate on the accelerator `Find Commands...` loses, and the *table*.
 
@@ -3527,12 +3663,21 @@ def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
     `command_survey.backlog_rows`, the same function `--pane backlog` prints. Asserted here as
     well as in the tool because `--check` and the suite fail for different readers.
 
-    **The partition is not a tautology**, and this is the half worth stating: the rows come from
-    `classify_row` walking PyFiji's widget tree and the keys come from `command-effects.tsv`'s
-    `tier` column, so the two sides are built by different walks over different references. A
-    label the effect reference spells differently — a trailing space dropped, say, which ij1 uses
-    to disambiguate nine commands — would tier that row `(no reference row)` and land it in a
-    group of one, which the sum cannot see and the key comparison can.
+    **THE PARAGRAPH THAT STOOD HERE SAID THE PARTITION IS NOT A TAUTOLOGY, AND IT WAS**
+    ([#237](https://github.com/aseeber/PyFiji/issues/237)). It claimed the two sides are built
+    by different walks — the rows from `classify_row` over PyFiji's widget tree, the keys from
+    `command-effects.tsv`'s `tier` column. By the time `backlog_groups` runs, `tier` is a plain
+    field on each row and `groups` is built from the `backlog` list three lines above it, so
+    `sum(len(g["rows"])) == len(backlog)` and the path-set equality are properties of that
+    function's loop. Measured: rewriting every `tier` in the reference to a value nothing spells
+    leaves both green, and so does deleting every data row of it. The tool's copy of the same
+    two lines carried the same denial in the same words, which is what kept both alive through
+    review.
+
+    What survives is what a group key can actually be wrong about — `BACKLOG_GROUPS`, which a
+    respelled tier moves by splitting or emptying a group, and the key's own **vocabulary**,
+    which is the drift perturbation's own signature. `command_survey.TIERS` is that vocabulary,
+    and 41 of the 71 keys fall outside it under the drift.
     """
     rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
     backlog = command_survey.backlog_rows(rows, executer.COMMANDS)
@@ -3567,13 +3712,12 @@ def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
 
     groups = command_survey.backlog_groups(backlog)
     assert len(groups) == BACKLOG_GROUPS
-    assert sum(len(g["rows"]) for g in groups.values()) == len(backlog)
-    assert ({r["path"] for r in backlog}
-            == {r["path"] for g in groups.values() for r in g["rows"]})
-    # Every group key is a real submenu at a real tier — no blanks, which is what
+    # Every group key is a real submenu at a tier this tool can spell — no blanks, which is what
     # `NO_REFERENCE_ROW` and `NOT_MEASURED` exist to prevent. A group keyed on `""` would read
-    # as a submenu called nothing and sort to the top of the queue.
-    assert all(submenu and tier for submenu, tier in groups)
+    # as a submenu called nothing and sort to the top of the queue; a key at a tier outside
+    # `TIERS` is the reference having drifted out from under the join.
+    assert all(submenu and tier in command_survey.TIERS for submenu, tier in groups)
+    assert set(command_survey.TIER_SHORT) == set(command_survey.TIERS)
 
 
 def test_six_rows_carry_an_entry_that_was_read_under_another_rows_label():
