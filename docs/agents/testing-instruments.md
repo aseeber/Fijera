@@ -160,6 +160,31 @@ def tags() -> set[str]:
 assert tags() == {"spare"}          # this clause, alone, and no other
 ```
 
+### Keep the defect's mechanism behind a name, so a test can put it back
+
+A fix that removes a defect removes the evidence that it was one. That is usually fine — the
+planted case stands in for it — but not where the finding **is** what the defect did, and least of
+all where two defects masked each other and the claim is that either alone leaves the answer
+wrong. A planted class cannot say that: it says what the tool does now.
+
+[#225](https://github.com/aseeber/PyFiji/issues/225) is the worked case, and the whole trick is a
+naming decision taken before the fix rather than after it. Its two defects were a span rule and a
+branch reader, and both were extracted to a named module-level function — `_walk_spans` and
+`_branch_opener` — rather than inlined into the walk. The test then restores each with the house
+`try/finally` attribute swap and asserts the site goes back to `structural` under either:
+
+```python
+mfk._walk_spans = lambda ls: [(n, lo, hi) for n, (lo, hi) in mfk._methods(ls).items()]
+assert "helper" in mfk.arg_reach(both)[1], "the collapse alone is still enough"
+```
+
+The same handle then pays twice, because a counterfactual anybody *quoted* becomes one anybody can
+**run**: #190 had priced the per-signature walk at 802 summed `|structural|` and that figure was
+prose for two tickets. Restoring the union lands on 802 exactly, and
+`tests/test_macro_fork.py::test_every_declaration_edge_in_the_tree_is_the_line_s_own_name` is
+where that stopped being a sentence and became an assertion — it walks all four models and pins
+each. Extract before you fix, and prefer one more small function over one more paragraph.
+
 ## The standing check: `tools/check_clauses.py`
 
 Run it per tool while you work, and let `--check` gate the population:

@@ -46,8 +46,15 @@ REPO = pathlib.Path(__file__).resolve().parent.parent
 #: used to be decided by the site's *method* rather than by its line. `Flip Vertically` stays,
 #: which is the other half of that ticket — a guard kept only its first literal, so fixing the
 #: first defect alone would have taken this to 75 and excluded a row ij1 admits.
+#: **75 since [#225](https://github.com/aseeber/PyFiji/issues/225)**, and the row that left is
+#: `Label`. `ij.plugin.filter.Filler.setup`'s five-branch chain ends in a terminal `else` whose
+#: body is the class's only `IJ.setupDialog` call, and that `else` now carries the negation of
+#: the literals above it — so `label`, whose branch returns at `:44`/`:46`, reaches no fork at
+#: all. `Fill` keeps the site and its basis moves `structural` to `arg`, which is the same site
+#: on stronger evidence. This figure has now gone 78 → 76 → 75 and every step was a *narrowing*
+#: the tool could justify line by line.
 SETUP_DIALOG_BOUND = 90
-SETUP_DIALOG_ROWS = 76
+SETUP_DIALOG_ROWS = 75
 
 #: Of the 76, the rows that are invariant **and** ran — the whole population whose evidence the
 #: `DOES_STACKS` question can put in doubt. #144 feared "204 rows move back behind several Fiji
@@ -61,7 +68,7 @@ AT_RISK = 7
 #: ij1 rather than about three planted lines.
 GUARD_SHAPES = {"tests": 287, "guards": 265, "dropped_negated": 4, "dropped_assignment": 8,
                 "dropped_argument": 1, "dropped_comment": 1, "two_tests_and": 2,
-                "outside_owner": 23}
+                "outside_owner": 23, "refused_negation": 17}
 
 #: The verdicts, pinned. `arms coincide` is legitimately zero: the only `coincide` family is
 #: `preview-checkbox`, and every row that has one also builds an ordinary checkbox, so no row
@@ -86,10 +93,15 @@ GUARD_SHAPES = {"tests": 287, "guards": 265, "dropped_negated": 4, "dropped_assi
 #: invariant cells are *unconditional* rather than one arm of two. 35 attributions went away and 8
 #: changed basis for 33 rows, and 31 of the 33 kept their verdict — which is why `BASIS_COUNTS`
 #: exists and why this dict alone cannot be the gate.
+#: **#225 moved one row, in the same direction #179's two went.** `Label` left `one arm of two`
+#: for `no fork site`: `ij.plugin.filter.Filler.setup`'s only `IJ.setupDialog` site is in the
+#: terminal `else` of its dispatch chain, which now carries the negation of the four literals
+#: above it, and `label` is one of them. Seven attributions moved and six of them changed only a
+#: basis — which is again why this dict alone cannot be the gate.
 VERDICT_ROWS = {
-    "one arm of two": 156,
+    "one arm of two": 155,
     "needs a reading": 46,
-    "no fork site": 148,
+    "no fork site": 149,
     "arms coincide": 0,
     "refused": 54,
     "not measured": 20,
@@ -132,11 +144,14 @@ def test_the_per_arm_answer_is_seventy_six_and_the_bound_it_replaces_is_ninety()
     like a measurement of nothing in particular, and 90 alone is the bound #144 was filed to
     replace.
 
-    The fourteen are two different exclusions, and keeping them apart is what says the second one
+    The fifteen are three different exclusions, and keeping them apart is what says each one
     happened. Twelve are `ij.plugin.OverlayCommands`, whose site is in `flatten()` — a **method**
     no other argument reaches. Two are `ij.plugin.filter.Transformer`, whose site is in `setup`,
     which every row of the class reaches, inside a **branch** two of them fail; those two are
-    #179's, and they are the only rows here that are not `invariant`.
+    #179's. One is `ij.plugin.filter.Filler`, whose site is in `setup`'s terminal `else`, and it
+    is #225's: the branch is guarded by nothing a positive test can spell, so the exclusion needed
+    the **negation** of the chain above it. Three shapes, one column, and the third is the only
+    one this file could not express until #225.
     """
     rows = mfk.load()
     reached = [r for r in rows if "setup-dialog" in r["families"].split("+")]
@@ -147,14 +162,24 @@ def test_the_per_arm_answer_is_seventy_six_and_the_bound_it_replaces_is_ninety()
     dropped = [r for r in on_class if r not in reached]
     by_method = [r for r in dropped if r["klass"] == "ij.plugin.OverlayCommands"]
     by_branch = [r for r in dropped if r["klass"] == "ij.plugin.filter.Transformer"]
-    assert len(by_method) + len(by_branch) == len(dropped) == 14, (
-        f"the rows the arg gate excludes are no longer OverlayCommands plus Transformer: "
-        f"{sorted({r['klass'] for r in dropped})}")
+    by_negation = [r for r in dropped if r["klass"] == "ij.plugin.filter.Filler"]
+    assert len(by_method) + len(by_branch) + len(by_negation) == len(dropped) == 15, (
+        f"the rows the arg gate excludes are no longer OverlayCommands plus Transformer plus "
+        f"Filler: {sorted({r['klass'] for r in dropped})}")
     assert len(by_method) == 12 and all(r["tier"] == "invariant" for r in by_method)
     assert {r["label"] for r in by_branch} == {"Rotate 90 Degrees Right", "Rotate 90 Degrees Left"}
-    assert all(r["verdict"] == "no fork site" for r in by_branch), (
+    assert {r["label"] for r in by_negation} == {"Label"}
+    assert all(r["verdict"] == "no fork site" for r in by_branch + by_negation), (
         "a row excluded from the only fork site its class holds reaches no fork at all, which is "
         "a stronger reading of its invariant cell rather than a weaker one")
+    # And the row the negation keeps, which is the direction that matters: `Filler.setup:49`
+    # tests `fill` behind two non-argument conjuncts, so `_sole_test` refuses it as a chain link
+    # and the `else` still admits `fill`. Reading it as a link would drop this row from a line
+    # ij1 runs for it whenever the selection is not a point.
+    fill = next(r for r in rows if r["label"] == "Fill" and r["klass"] == "ij.plugin.filter.Filler")
+    assert "arg:setup-dialog@Filler.setup:53" in fill["sites"], (
+        "negating a guard that admits too many refuses too many, and a refused row loses a site "
+        "it reaches — the one direction in this file that hides a fork")
 
 
 def test_the_population_the_does_stacks_question_can_cost_is_seven_named_rows():
@@ -443,12 +468,17 @@ def test_no_line_is_guarded_by_two_owners_at_once():
     """`Reach.guard_at` is one dict for the whole class, so a line written twice would be decided
     by dict order. It is not written twice, and this measures that rather than branching on it.
 
-    Not vacuous: `_methods` unions a name's overloads, so five of the 155 row-backing classes DO
-    have two guard-owner spans that overlap — `ContrastAdjuster`'s `run` covers 1030 lines and
-    swallows its own `setup`. What does not happen is a line live under a guard in both, and a
-    collision handler no specimen exercises is decoration (`docs/agents/measuring.md`).
+    **It was a measurement and it is now a proof, and both are worth having.** Until
+    [#225](https://github.com/aseeber/PyFiji/issues/225) the walk read `_methods`' union of a
+    name's overloads, and five of the 155 row-backing classes had two guard-owner spans that
+    overlapped — `ContrastAdjuster`'s `run` covers 1030 lines and swallows its own `setup`. No
+    line was live under a guard in both, which is why nothing broke, but nothing said it could
+    not be. `_walk_spans` is one span per signature and `_method_spans` resumes after the brace
+    that closes each, so the spans are pairwise disjoint and a collision is now impossible. The
+    five chances are still counted, because that is the number that says which of the two
+    statements this test is making.
     """
-    overlapping, conflicts, agree = 0, [], 0
+    overlapping, disjoint, conflicts, agree = 0, 0, [], 0
     classes = sorted({r["klass"] for r in mfk.load() if r["klass"] != "-"})
     for klass in classes:
         path = mfk.TREE / (klass[len("ij."):].replace(".", "/") + ".java")
@@ -457,32 +487,55 @@ def test_no_line_is_guarded_by_two_owners_at_once():
         lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
         params, stored = mfk.dispatch_names(lines)
         spans = mfk._methods(lines)
-        owners = sorted((n, spans[n]) for n in (mfk._GUARD_OWNERS & set(spans)))
-        for i, (_, (lo_a, hi_a)) in enumerate(owners):
-            for _, (lo_b, hi_b) in owners[i + 1:]:
+        union_owners = sorted((n, spans[n]) for n in (mfk._GUARD_OWNERS & set(spans)))
+        for i, (_, (lo_a, hi_a)) in enumerate(union_owners):
+            for _, (lo_b, hi_b) in union_owners[i + 1:]:
                 if lo_a <= hi_b and lo_b <= hi_a:
                     overlapping += 1
-        # The walk, per owner, by the same rules `reach` uses. An independent re-derivation: its
-        # union must be exactly what `reach` returned for the whole class.
+        occurrences = mfk._walk_spans(lines)
+        for i, (_, lo_a, hi_a) in enumerate(occurrences):
+            for _, lo_b, hi_b in occurrences[i + 1:]:
+                assert not (lo_a <= hi_b and lo_b <= hi_a), (klass, lo_a, lo_b)
+                disjoint += 1
+        # The walk, per occurrence, by the same rules `reach` uses — re-derived here rather than
+        # read off `_guard_walk`, so this is a second reading and not a restatement. Its union
+        # must be exactly what `reach` returned for the whole class.
         union: dict[int, str] = {}
-        for owner, (lo, hi) in owners:
+        for owner, lo, hi in occurrences:
+            if owner not in mfk._GUARD_OWNERS:
+                continue
             pattern = mfk._arg_test(params.get(owner, set()) | stored)
             guard, guard_depth, depth = None, 0, 0
+            chain, chain_depth = [], 0
             for k in range(lo, min(hi, len(lines))):
+                here = mfk._line_depth(lines[k], depth)
+                opens = mfk._branch_opener(lines[k])
                 test = mfk._guard_tests(lines[k], pattern)
+                opened = bool(test)
                 if test:
+                    spend = list(test) if mfk._sole_test(lines[k], pattern) else []
+                    if opens == "else if" and chain and chain_depth == here:
+                        chain = chain + spend
+                    else:
+                        chain, chain_depth = spend, here
                     guard, guard_depth = mfk._ALTERNATIVE.join(test), depth
+                elif opens == "else" and chain and chain_depth == here:
+                    guard = mfk._NEGATION + mfk._ALTERNATIVE.join(chain)
+                    guard_depth, chain, opened = depth, [], True
+                elif opens is not None and chain_depth == here:
+                    chain = []
                 if guard is not None:
                     if union.get(k + 1, guard) != guard:
                         conflicts.append((klass, k + 1, union[k + 1], guard))
                     union[k + 1] = guard
                 after = depth + lines[k].count("{") - lines[k].count("}")
-                if guard is not None and after <= guard_depth and not test:
+                if guard is not None and after <= guard_depth and not opened:
                     guard = None
                 depth = after
         assert union == mfk.reach(lines).guard_at, klass
         agree += 1
-    assert overlapping == 5, f"the collision this test is about has {overlapping} chances, not 5"
+    assert overlapping == 5, f"the collision this test is about had {overlapping} chances, not 5"
+    assert disjoint > 10_000, "the disjointness is asserted per pair; this says the pairs are there"
     assert not conflicts, conflicts[:5]
     assert agree >= 150
 
@@ -543,6 +596,40 @@ def test_check_reports_the_guard_readers_census_moving():
     finally:
         mfk.GUARD_SHAPES = original
     assert mfk.check(argv_quiet=True) == 0
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_census_and_the_walk_ask_the_same_question_of_a_conditions_purity():
+    """`guard_shapes` reads with the class-wide pattern and `reach` with the owner's own.
+
+    That difference is what makes the census a census of **lines**, and it is harmless only while
+    the two agree — a condition testing one entry method's parameter and another's would read as
+    pure for the census and be refused by the walk, and `refused_negation` would then be a count
+    of something nobody computes. Measured over all 265 guard lines in the row-backing classes:
+    zero disagreements. Asserted rather than remembered, because that is a fact about ij1's
+    habits and a re-fetched tree can change it.
+    """
+    disagree, checked = [], 0
+    for klass, lines in mfk._row_backing(mfk.TREE):
+        params, stored = mfk.dispatch_names(lines)
+        every = mfk._arg_test(set().union(*params.values(), stored) if params or stored else set())
+        if every is None:
+            continue
+        owner_of: dict[int, str] = {}
+        for owner, lo, hi in mfk._walk_spans(lines):
+            for k in range(lo, min(hi, len(lines))):
+                owner_of.setdefault(k, owner)
+        for k, line in enumerate(lines):
+            owner = owner_of.get(k)
+            if owner not in mfk._GUARD_OWNERS or not mfk._guard_tests(line, every):
+                continue
+            checked += 1
+            own = mfk._arg_test(params.get(owner, set()) | stored)
+            if mfk._sole_test(line, every) != mfk._sole_test(line, own):
+                disagree.append((klass, k + 1, line.strip()))
+    assert checked == mfk.GUARD_SHAPES["guards"], (
+        f"this walks the same lines `guard_shapes` counts as guards; it saw {checked}")
+    assert not disagree, disagree[:5]
 
 
 def test_show_dialog_is_an_entry_point_only_at_the_interfaces_own_signature():
@@ -693,18 +780,39 @@ def test_every_declaration_edge_in_the_tree_is_the_line_s_own_name():
     assert not everywhere, (
         f"a signature line outside the row-backing classes holds a second name, so dropping only "
         f"the declared one is no longer equivalent: {everywhere[:5]}")
-    # And the closures those edges used to widen, so `_methods`' own price comparison has a
-    # baseline that cannot drift: 862 before the fix, 812 after, over the same 155 classes. The
-    # two counterfactuals it quotes beside this -- 803 per signature, 802 with both -- are prose
-    # until #225 derives them, and they are prose about a fix this commit did not make.
-    reachable = sum(len(mfk.reach(
-        (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).read_text(
-            encoding="utf-8", errors="replace").splitlines()).structural)
-        for k in klasses
-        if (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).exists())
-    assert reachable == 812, (
-        f"summed |structural| is {reachable}, and `_methods`' docstring prices the overload "
-        f"collapse against 812. Re-read that paragraph before repinning it")
+    # And the closures those edges used to widen, so the price comparison has a baseline that
+    # cannot drift: 862 before #190's fix, 812 after it, 786 after #225 took the union span and
+    # the terminal `else` together, over the same 155 classes.
+    #
+    # **#190's counterfactual is now checkable and it was right.** It priced the per-signature
+    # walk at 802 and this commit is where that stops being prose: taking the terminal `else`
+    # back out, so the per-signature walk is the only change, puts this figure at exactly 802.
+    # Restoring the union span alone puts it at 807. Neither restoration reproduces 812 and both
+    # together do, which is the same masking shape as `BASIS_COUNTS` one level down in the closure.
+    def summed():
+        return sum(len(mfk.reach(
+            (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).read_text(
+                encoding="utf-8", errors="replace").splitlines()).structural)
+            for k in klasses
+            if (mfk.TREE / (k[len("ij."):].replace(".", "/") + ".java")).exists())
+
+    assert summed() == 786, (
+        f"summed |structural| is {summed()}, and the price comparison above rests on 786. "
+        f"Re-read `_methods` and `_walk_spans` before repinning it")
+    was_spans, was_else = mfk._walk_spans, mfk._branch_opener
+    union = lambda ls: [(n, lo, hi) for n, (lo, hi) in mfk._methods(ls).items()]  # noqa: E731
+    try:
+        mfk._branch_opener = lambda line: None
+        assert summed() == 802, "#190 priced the per-signature walk alone at 802; taking the "\
+                                "terminal `else` back out must land on it exactly, or that "\
+                                "price was never checked against anything"
+        mfk._walk_spans = union
+        assert summed() == 812, "with both defects restored this is the committed pre-#225 figure"
+        mfk._branch_opener = was_else
+        assert summed() == 807, "the terminal `else` alone, which #190 never priced"
+    finally:
+        mfk._walk_spans, mfk._branch_opener = was_spans, was_else
+    assert summed() == 786, "the restore, checked rather than assumed"
     assert (edges, len(classes)) == (537, 29), (
         f"the declaration-edge census moved: {edges} edges over {len(classes)} classes. "
         f"It is not a ratchet on the fix -- `_self_calls` already removes all of them -- but on "
@@ -740,17 +848,22 @@ def test_the_pair_that_discriminates_the_declaration_edge():
         "structural and a fix that took this too would be narrowing, which hides a fork")
 
 
-def test_the_two_remaining_overlap_entries_mask_each_other():
-    """Why `OVERLAP` is 2 and not 0, and why the two causes cannot be measured one at a time.
+def test_the_two_defects_that_masked_each_other_are_both_gone_and_either_alone_brings_it_back():
+    """`OVERLAP` is 1, and the two defects that kept it at 2 are asserted by restoring them.
 
-    `structural_overlap` names `ij.plugin.filter.Printer.print`, which is genuinely called both
-    ways, and `ij.plugin.Compiler.open`, which is not. `open` survives on **two** unguarded paths
-    and each is a different open defect: the terminal `else` of an argument chain, which no guard
-    expresses (`run:36` falls through to `compileAndRun`, which calls `open` at `:52`), and the
-    overload collapse, which puts `edit()`'s body — and its own call to `open` at `:45` — inside
-    `run`'s union span. Planted here rather than measured, because the point is the *shape*: with
-    either path alone the answer is still `structural`, so a programme that removes one defect per
-    commit measures zero for both and could rule each harmless.
+    This is the test [#225](https://github.com/aseeber/PyFiji/issues/225) said should stop passing
+    for the right reason, and the right reason is that its subject has been fixed. What it
+    asserted before was the *shape* of the masking against a planted class; what it asserts now is
+    the property whose loss would resurrect it, which needs the pair put back one at a time —
+    `_walk_spans` and `_branch_opener` are named functions rather than inlined so that it can be.
+
+    `ij.plugin.filter.Printer.print` is genuinely called both ways and stays. `Compiler.open` was
+    reached without a guard twice over: the terminal `else` of the argument chain (`run:36` falls
+    to `compileAndRun`, which calls `open` at `:52`) and the overload collapse (`edit()`'s body sat
+    inside `run`'s union span and calls `open` at `:45`). Restoring either alone puts the site back
+    in `structural`, which is why removing either alone moved nothing and why a programme pricing a
+    defect by what its removal moves would have discharged both. `CONTEXT.md`'s
+    hundred-and-forty-fourth caution, asserted rather than recounted.
     """
     helper = ["void helper() {", "    new OpenDialog(msg, dir, name);", "}"]
     chain = ["public void run(String arg) {",
@@ -760,23 +873,155 @@ def test_the_two_remaining_overlap_entries_mask_each_other():
              "        helper();",
              "}"]
     swallowed = ["void edit() {", "    helper();", "}"]
-    tail = ["public void run() {", "    helper();", "}"]
-
+    # A second `run`, so the two occurrences have a body between them and `_methods` unions the
+    # three into one span. It calls nothing the site is behind: this fixture is about the *span*,
+    # and a tail that reached `helper` itself would make the answer true for the wrong reason —
+    # which is what the pre-#225 version of this test did, harmlessly, while both were broken.
+    tail = ["public void run() {", "    other();", "}", "void other() {", "}"]
     both = chain + swallowed + helper + tail
-    assert "helper" in mfk.arg_reach(both)[1], "today's answer, and it is wrong"
-    # the collapse alone: no terminal else, but `edit()` still sits inside `run`'s union span
-    guarded_chain = ["public void run(String arg) {",
-                     "    if (arg.equals(\"edit\"))",
-                     "        edit();",
-                     "}"]
-    assert "helper" in mfk.arg_reach(guarded_chain + swallowed + helper + tail)[1], (
-        "removing the else leaves the collapse, and the collapse alone still says structural")
-    # the else alone: one `run`, so no union span, and `edit` is out of reach of the free set
-    assert "helper" in mfk.arg_reach(chain + swallowed + helper)[1], (
-        "removing the collapse leaves the else, and the else alone still says structural")
-    # neither
-    assert "helper" not in mfk.arg_reach(guarded_chain + swallowed + helper)[1], (
-        "with both gone the helper is reached only under equals:edit, which is the true answer")
+
+    per_arg, structural = mfk.arg_reach(both)
+    assert "helper" not in structural, "the answer #225 landed, and it is the true one"
+    assert per_arg["equals:edit"] >= {"edit", "helper"}, "reached through the guarded branch"
+    assert per_arg[mfk._NEGATION + "equals:edit"] >= {"helper"}, (
+        "and through the terminal `else`, whose guard is the negation of the chain above it")
+
+    was_spans, was_else = mfk._walk_spans, mfk._branch_opener
+    try:
+        mfk._walk_spans = lambda ls: [(n, lo, hi) for n, (lo, hi) in mfk._methods(ls).items()]
+        assert "helper" in mfk.arg_reach(both)[1], (
+            "put the overload collapse back and `edit()`'s body is walked as `run`'s, unguarded, "
+            "so the site is structural again however well the terminal `else` is read")
+        mfk._walk_spans = was_spans
+        mfk._branch_opener = lambda line: None
+        assert "helper" in mfk.arg_reach(both)[1], (
+            "put the terminal `else` back to being ungated and the site is structural again "
+            "however narrowly the spans are walked -- the other half of the same masking")
+    finally:
+        mfk._walk_spans, mfk._branch_opener = was_spans, was_else
+    assert "helper" not in mfk.arg_reach(both)[1], "the restore, checked rather than assumed"
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_compiler_site_is_the_real_specimen_and_the_overlap_clause_fires():
+    """The planted pair above, read off the tree it was found in, and the clause that pins it.
+
+    `check()`'s `OVERLAP` clause had no fault-planting test before #225 — one of the twelve
+    `tools/check_clauses.py` records against this module — which is worth saying plainly: the
+    number this ticket's whole finding is about was asserted by a clause nothing could tell from
+    being deleted.
+    """
+    compiler = (mfk.TREE / "plugin" / "Compiler.java").read_text(
+        encoding="utf-8", errors="replace").splitlines()
+    r = mfk.reach(compiler)
+    assert "open" not in r.structural, "reached under two guards, neither of them nothing"
+    assert r.per_arg["equals:edit"] >= {"edit", "open"}
+    assert r.per_arg[mfk._NEGATION + "equals:edit||equals:options"] >= {"compileAndRun", "open"}
+    assert mfk._basis("edit", "open", 219, r) == "arg"
+    assert mfk._basis("options", "open", 219, r) == "", (
+        "`options` is spent by the chain, so the terminal `else` refuses it and the row does not "
+        "reach the dialog at all")
+    assert mfk.structural_overlap()[:3] == (2, 1, 1)
+
+    original = dict(mfk.OVERLAP)
+    try:
+        mfk.OVERLAP = original | {"attributions": original["attributions"] + 2}
+        assert mfk.check(argv_quiet=True) == 1
+        printed = io.StringIO()
+        with contextlib.redirect_stdout(printed):
+            mfk.check()
+        assert "OVERLAP pins" in printed.getvalue()
+    finally:
+        mfk.OVERLAP = original
+    assert mfk.check(argv_quiet=True) == 0
+
+
+@pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
+def test_the_two_populations_the_pair_acts_on_are_derived_and_their_clauses_fire():
+    """`TERMINAL_ELSE` and `SPAN_UNION`: #225's acceptance asked for readings, not lists.
+
+    The negation is the one guard in this file that **takes reach away**, so a region nobody has
+    ruled on is the single shape here that can hide a fork rather than invent one. `SPAN_UNION` is
+    the other direction — the road back, priced the way #191 prices the constructor seed, so that
+    the day the tree stops declaring a method between two overloads the check says the union
+    would now be free instead of a comment going on saying it is not.
+    """
+    regions = mfk.terminal_else_regions()
+    assert {"regions": len(regions),
+            "calling_out": sum(1 for r in regions if r.calls),
+            "classes": len({r.klass for r in regions})} == mfk.TERMINAL_ELSE == {
+        "regions": 12, "calling_out": 4, "classes": 11}
+    named = {f"{r.klass}.{r.method}:{r.at}": r.negates for r in regions}
+    assert named["ij.plugin.Compiler.run:36"] == "not:equals:edit||equals:options"
+    assert named["ij.plugin.filter.Filler.setup:52"] == (
+        "not:equals:clear||equals:draw||equals:label||equals:outside"), (
+        "`fill` is missing from this on purpose: `:49` tests it behind two non-argument "
+        "conjuncts, so `_sole_test` refuses the link and the `else` goes on admitting it")
+    assert mfk.span_union_price() == mfk.SPAN_UNION == {
+        "swallowings": 544, "methods": 376, "classes": 28, "lines": 11814}
+
+    for name, key, bump in (("TERMINAL_ELSE", "regions", 1), ("SPAN_UNION", "methods", 1)):
+        original = dict(getattr(mfk, name))
+        try:
+            setattr(mfk, name, original | {key: original[key] + bump})
+            assert mfk.check(argv_quiet=True) == 1
+            printed = io.StringIO()
+            with contextlib.redirect_stdout(printed):
+                mfk.check()
+            assert f"{name} pins" in printed.getvalue()
+        finally:
+            setattr(mfk, name, original)
+    assert mfk.check(argv_quiet=True) == 0
+
+
+def test_the_negation_is_a_guard_shape_and_admits_the_complement():
+    """`_NEGATION` round-trips through `_admits`, and it is the one guard whose sense is ALL.
+
+    De Morgan is the whole argument for it being a prefix rather than a second combinator, so it
+    is asserted rather than asserted-about: `not(a || b)` must be `!a && !b` for every argument,
+    and the empty literal — which is how ij1 spells *no argument* — must not be a special case.
+    """
+    guard = mfk._NEGATION + "equals:edit" + mfk._ALTERNATIVE + "equals:options"
+    assert not mfk._admits(guard, "edit") and not mfk._admits(guard, "options")
+    assert mfk._admits(guard, "") and mfk._admits(guard, "editor") and mfk._admits(guard, "x")
+    for arg in ("", "edit", "options", "editor", "opt", "x"):
+        assert mfk._admits(guard, arg) is not mfk._admits(guard[len(mfk._NEGATION):], arg)
+    # no un-negated guard can be read as one: a guard always begins with a test kind
+    assert not mfk._ALTERNATIVE.join(("equals:not", "startsWith:not:")).startswith(mfk._NEGATION)
+    assert mfk._admits("equals:not:x", "not:x"), "a literal may hold the prefix; a head may not"
+
+
+def test_a_chain_link_that_tests_more_than_the_argument_is_not_spent():
+    """Both directions of `_sole_test`, planted, because this is the reading that can narrow.
+
+    The first is the one #225 was told to watch for and the one its own first draft got wrong:
+    a guard read as a chain link when it tests something else as well puts a literal into the
+    negation that the `else` does not in fact exclude, and the row loses a site ij1 gives it.
+    The second is the ordinary case, and without it the refusal could be a refusal of everything.
+    """
+    def chain(link):
+        return ["public void run(String arg) {",
+                "    if (arg.equals(\"a\"))",
+                "        onlyA();",
+                f"    else if ({link})",
+                "        maybeB();",
+                "    else",
+                "        rest();",
+                "}",
+                "void onlyA() {", "}", "void maybeB() {", "}", "void rest() {", "}"]
+
+    loose = mfk.arg_reach(chain("ready && arg.equals(\"b\")"))[0]
+    assert "rest" in loose[mfk._NEGATION + "equals:a"], (
+        "the link is refused, so the `else` negates `a` alone and still admits `b`")
+    assert not any(mfk._NEGATION + "equals:a||equals:b" == g for g in loose), (
+        "spending a link whose condition has a second conjunct drops `b` from a branch it "
+        "reaches whenever that conjunct is false")
+    assert mfk._admits(mfk._NEGATION + "equals:a", "b")
+
+    tight = mfk.arg_reach(chain("arg.equals(\"b\") || arg.equals(\"c\")"))[0]
+    assert "rest" in tight[mfk._NEGATION + "equals:a||equals:b||equals:c"], (
+        "a link that is nothing but argument tests is spent, however many literals it holds")
+    assert not mfk._admits(mfk._NEGATION + "equals:a||equals:b||equals:c", "c")
 
 
 def test_the_signature_gate_agrees_with_the_interface_over_the_whole_tree():
@@ -1236,6 +1481,13 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
     verdict** — so this assertion is the only one in the repo that saw the fix, which is what the
     docstring above means by *counted rather than implied*. The other 535 of the 537 spurious
     edges changed nothing at all, because a spurious edge only shows where it lands on a site.
+
+    And 459/103 until [#225](https://github.com/aseeber/PyFiji/issues/225) gave the terminal
+    `else` of a dispatch chain a guard and stopped the walk reading a name's overloads as one
+    span. Seven attributions, two classes, one row's verdict — and the two halves are **not**
+    symmetric, which is the finding, because the ticket predicted they would be. The `else` alone
+    moves five, all `Filler.setup:53`; the collapse alone moves **zero**; together they move
+    seven, because the last two are `Compiler.open:219` and it is reached by both.
     """
     rows = mfk.load()
     basis = collections.Counter()
@@ -1245,7 +1497,7 @@ def test_the_unresolved_bound_is_counted_rather_than_implied():
                 basis[part.split(":", 1)[0]] += 1
     assert set(basis) <= set(mfk.BASES)
     assert dict(basis) == mfk.BASIS_COUNTS == {
-        "structural": 459, "arg": 103, "class-level": 28, "via": 125}, (
+        "structural": 452, "arg": 105, "class-level": 28, "via": 125}, (
         "a zero in `arg` is how the first draft's closure bug stayed invisible, and 585/81 is "
         "what a dispatch gate hardcoded to the name `arg` produced")
     # `via` is the one basis #164 could not touch, and that is the assertion: a hand-off's own
@@ -1418,11 +1670,18 @@ def test_the_price_of_the_constructor_seed_is_pinned_so_the_reason_can_expire():
     """#191 declined a change on a number, so the number is a ratchet — caution 145.
 
     The whole price falls on one row. Asserting *which* row and *which* methods is the half a
-    count cannot carry: every one of the fourteen is a button handler, so a reader can see that
-    the change would make the table look more resolved and be less correct.
+    count cannot carry: every one of them is a button handler, so a reader can see that the change
+    would make the table look more resolved and be less correct.
+
+    **14 until [#225](https://github.com/aseeber/PyFiji/issues/225), and this is the pin paying
+    for itself.** That ticket stopped the walk collapsing a name's overloads for its own reasons,
+    and the constructor's reach fell out with it: `multiCrop` and `scale` left, taking the reach
+    to exactly the six fork-site methods the comment beside `CTOR_SEED_PRICE` predicted and the
+    price to 11. Nobody re-costed the declined change; the ratchet did it, which is the whole of
+    `CONTEXT.md`'s hundred-and-forty-fifth caution.
     """
     price = mfk.ctor_seed_price()
-    assert price == mfk.CTOR_SEED_PRICE == {"attributions": 14, "rows": 1, "classes": 1}
+    assert price == mfk.CTOR_SEED_PRICE == {"attributions": 11, "rows": 1, "classes": 1}
     moved = [r["label"] for r in mfk.load() if r["klass"] == "ij.plugin.frame.RoiManager"]
     assert moved == ["ROI Manager..."], moved
 
@@ -1431,18 +1690,17 @@ def test_the_price_of_the_constructor_seed_is_pinned_so_the_reason_can_expire():
     entries = mfk.entry_methods(lines)
     assert entries == frozenset()
     seeded = mfk.reach(lines, frozenset({"RoiManager"}))
-    handlers = {"delete", "open", "saveOne", "saveMultiple", "multiMeasure", "multiCrop",
-                "removePositions", "scale"}
+    handlers = {"delete", "open", "saveOne", "saveMultiple", "multiMeasure", "removePositions"}
     assert handlers <= seeded.structural
+    assert {"multiCrop", "scale"}.isdisjoint(seeded.structural), (
+        "the two the per-signature walk took away, both of them false claims")
 
-    spans = mfk._methods(lines)
-    names = set(spans)
-    edges = {}
-    for owner, (lo, hi) in spans.items():
-        out = set()
+    occurrences = mfk._walk_spans(lines)
+    names = {n for n, _, _ in occurrences}
+    edges = {n: set() for n in names}
+    for owner, lo, hi in occurrences:
         for k in range(lo, min(hi, len(lines))):
-            out |= (mfk._self_calls(lines[k]) & names) - {owner}
-        edges[owner] = out
+            edges[owner] |= (mfk._self_calls(lines[k]) & names) - {owner}
 
     def from_ctor(cut: frozenset[str]) -> set[str]:
         seen, stack = {"RoiManager"}, ["RoiManager"]
@@ -1460,9 +1718,10 @@ def test_the_price_of_the_constructor_seed_is_pinned_so_the_reason_can_expire():
     assert holds & from_ctor(frozenset()) == handlers
     assert holds & from_ctor(frozenset({"runCommand"})) == set(), (
         "one edge carries all of it: cutting `runCommand`'s outgoing edges takes the "
-        "constructor's reach from 8 fork-site methods to 0, where undoing the overload collapse "
-        "takes it to 6 and dropping the inherited-name collision at `showWindow:132` takes it "
-        "to 8 -- that is, moves nothing at all (#226)")
+        "constructor's reach to 0 fork-site methods. #191 predicted that undoing the overload "
+        "collapse would take it to 6 instead, and #225 did undo it, so `handlers` is that 6 and "
+        "the prediction is checked rather than quoted. Dropping the inherited-name collision at "
+        "`showWindow:132` still moves nothing at all (#226)")
 
 
 @pytest.mark.skipif(not mfk.TREE.exists(), reason="no ij1 source tree; measuring.md §2")
