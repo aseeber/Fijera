@@ -119,7 +119,11 @@ CLAUSE_DEBT = {
     "interlaunch": 0,
     "join_keys": 0,
     "line_citations": 0,
-    "macro_fork": 12,
+    # 12 until [#225](https://github.com/aseeber/PyFiji/issues/225), which added two clauses
+    # (`TERMINAL_ELSE`, `SPAN_UNION`) with a fault-planting test each and gave `OVERLAP` the one
+    # it had never had. That last is the load-bearing half: the number #225's entire finding is
+    # about was asserted by a clause nothing could tell from being deleted.
+    "macro_fork": 11,
     # 30 until [#193](https://github.com/aseeber/PyFiji/issues/193), which added eight clauses,
     # gave seven of them a test that plants a fault only that one catches, marked the eighth
     # unfireable with its reason, and split `check` into a `findings` seam so a test could read

@@ -1802,14 +1802,22 @@ of the 155 row-backing classes, every one the name its own line declares — and
 
 **And the finding that matters most is about the zero itself.** Two defects then reached
 `ij.plugin.Compiler.open` by different paths — the terminal `else` of an argument chain, and the
-overload collapse. Each removed alone moves nothing: `structural` 459, `arg` 103, the overlap
-unchanged. Both removed together move two attributions and empty the overlap of everything not
-genuinely called both ways. So the one-defect-per-commit discipline this file recommends elsewhere
-is right about **attribution** and cannot be used for **pricing**: measured singly, two masking
-defects each score zero, and a programme that discharges a defect on that basis discharges both.
-When a fix measures nothing, enumerate what still reaches the site path by path before calling it
-harmless. `CONTEXT.md`'s hundred-and-forty-fourth caution; `docs/wayfinder/the-macro-fork.md` §15
-is the working; [#225](https://github.com/aseeber/PyFiji/issues/225) owns the pair.
+overload collapse. Neither removed alone empties the overlap; both together do. So the
+one-defect-per-commit discipline this file recommends elsewhere is right about **attribution** and
+cannot be used for **pricing**: a masking defect scores zero measured singly, and a programme that
+discharges a defect on that basis discharges it. When a fix measures nothing, enumerate what still
+reaches the site path by path before calling it harmless. `CONTEXT.md`'s hundred-and-forty-fourth
+caution; `docs/wayfinder/the-macro-fork.md` §15 is the working.
+
+[#225](https://github.com/aseeber/PyFiji/issues/225) took the pair and **corrected the figures
+above in the direction that weakens its own headline**, which is worth reading before quoting a
+counterfactual anybody measured with a probe rather than with the tool. The sentence *"each
+removed alone moves nothing"* was true of the collapse and false of the terminal `else`, which
+moves five attributions on its own: #190's probe modelled the `else` as an **edge in the call
+graph**, so a region reaching a fork site directly — eight of the twelve — was invisible to it.
+The caution survives on the collapse alone, and is narrower and sharper for it: **it takes only
+one of a masking pair to score zero for the pair to be discharged.** A counterfactual measured by
+a probe is a claim about the probe until the fix lands and reproduces it.
 
 ### Pin the road you did not take (#191)
 
@@ -1841,6 +1849,14 @@ handler that a click on the menu row does not run. So it was declined. Three thi
   would ever have said so. A rejected alternative with a measured price is cheap to hold, and what
   it holds is the reasoning rather than the conclusion. `CONTEXT.md`'s hundred-and-forty-fifth
   caution.
+
+  **It has now paid, and the figures above are #191's rather than today's.**
+  [#225](https://github.com/aseeber/PyFiji/issues/225) stopped the walk collapsing a name's
+  overloads for reasons of its own, and the pin caught the consequence: `CTOR_SEED_PRICE` fell 14
+  to 11, exactly the six fork-site methods #191's own comment had predicted the collapse fix would
+  leave. Nobody re-costed the declined change — the ratchet did, in a commit about something else,
+  which is the whole of what pinning a counterfactual buys and the first time this repo has watched
+  it happen.
 
 **And the caution above got a second specimen without being looked for.** Three candidate causes sat
 on the funnel from `RoiManager`'s constructor to its button handlers, and cutting the most obvious

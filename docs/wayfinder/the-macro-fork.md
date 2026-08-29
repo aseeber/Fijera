@@ -197,12 +197,12 @@ Ten families, each ruled once with a citation rather than per row:
 
 | family | sites | rows | arms |
 | --- | --- | --- | --- |
-| `setup-dialog` | 24 | 76 | differ |
+| `setup-dialog` | 24 | 75 | differ |
 | `checkbox` | 245 | 139 | differ |
 | `checkbox-group` | 8 | 15 | differ |
 | `preview-checkbox` | 14 | 39 | coincide (`addCheckbox(label, false, true)`) |
 | `save-dialog` | 25 | 20 | differ |
-| `open-dialog` | 33 | 27 | differ |
+| `open-dialog` | 33 | 26 | differ |
 | `directory-chooser` | 1 | 0 | differ |
 | `yes-no-cancel` | 11 | 22 | differ |
 | `get-options` | 74 | 88 | **unruled** |
@@ -210,9 +210,9 @@ Ten families, each ruled once with a citation rather than per row:
 
 | verdict | rows |
 | --- | --- |
-| **one arm of two** | **156** |
+| **one arm of two** | **155** |
 | needs a reading | 46 |
-| no fork site | 148 |
+| no fork site | 149 |
 | arms coincide | 0 |
 | refused | 54 |
 | not measured | 20 |
@@ -221,7 +221,8 @@ Ten families, each ruled once with a citation rather than per row:
 **A row that moves from `one arm of two` to `no fork site` has better evidence than before, not
 worse**, and #164 moved six that way — `FFT`, `Select First Lane`, `Plot Lanes`, `Re-plot Lanes`,
 `Reset` and `Label Peaks` — with #179 adding `Rotate 90 Degrees Right` and `Left`, which is the
-only verdict movement that ticket had at all. `no fork site` reads like an absence and is a
+only verdict movement that ticket had at all, and #225 adding `Label`. `no fork site` reads like an
+absence and is a
 *decided* answer: the row
 reaches no fork at all, so its invariant cell proves a click outright instead of one arm of a
 choice. The nine that went to `needs a reading` are the other direction — the tool declining to
@@ -242,8 +243,8 @@ the same zero unexplained is what hid a bug in `arg_reach` for one draft.
 
 | basis | sites | what it means |
 | --- | --- | --- |
-| `structural` | 459 | in a method the framework calls, on a line no test on the argument gates |
-| `arg` | 103 | under a guard that admits this row's argument |
+| `structural` | 452 | in a method the framework calls, on a line no test on the argument gates |
+| `arg` | 105 | under a guard that admits this row's argument |
 | `class-level` | 28 | in the class, reachability unresolved |
 | `via` | 125 | behind one hop of `IJ.runPlugIn`/`run`/`doCommand` |
 
@@ -901,6 +902,14 @@ to `if (gd!=null && gd.wasCanceled())` and has nothing to do with the argument. 
 first reading was mine and it was wrong in the direction that flatters the finding, which is the
 reading to distrust.
 
+**And then it under-counted, which §17 measures.** Two of the four figures in the table above are
+this probe's and are wrong: it modelled the terminal `else` as an **edge** in the call graph, so a
+region whose body reaches a fork site *directly* was invisible to it. The `else` alone moves five
+attributions rather than none, and both together move seven rather than two. The claim that
+survives is the **collapse** row, and it is what `CONTEXT.md`'s hundred-and-forty-fourth caution
+rests on: that defect really does measure exactly zero alone, and would have been discharged on
+that basis.
+
 ## 16. A constructor is already a span, and the closure is what makes it a bad seed (#191)
 
 [#191](https://github.com/aseeber/PyFiji/issues/191): twelve of the 155 row-backing classes
@@ -1016,3 +1025,129 @@ backs **exactly one row**, so a per-method answer uniform across a class's rows 
 information whatever, which is #164's own finding about what a table cannot show. And computing it
 would need the closure to be sound: a `listener` basis derived from this walk would encode
 `runCommand`'s free edges as an answer, and the point of `class-level` is that it does not.
+
+## 17. `else` is a guard, and the two defects that hid each other are gone (#225)
+
+[#225](https://github.com/aseeber/PyFiji/issues/225) is §15's last paragraph taken up. Both halves
+landed in one commit, which the one-defect-per-commit discipline forbids and this pair licenses,
+and the accounting the exception owes is the four-model table below rather than a commit message.
+
+### The negation is one prefix, because De Morgan says it can be
+
+The ticket asked whether the terminal `else` wants a third guard shape or whether `_admits` grows a
+sense of the chain. It is a shape, `_NEGATION`, and it is a **prefix on a whole guard** rather than
+a mark on each alternative:
+
+    not:equals:edit||equals:options
+
+The `else` of `if (arg.equals("edit")) … else if (arg.equals("options")) … else …` admits every
+argument that no literal above it admits, and `!(a || b)` is `!a && !b`. So `_guard_tests` is
+untouched, `_admits` grows one line, and the one guard in this file whose sense is **all** gets
+there by negating an **any**. It is unambiguous by construction: a guard always begins with one of
+the four test kinds, so nothing un-negated can begin with the prefix.
+
+`terminal_else_regions()` names all **12** places it fires, over 11 classes, and `TERMINAL_ELSE`
+pins the count. `python tools/macro_fork.py --else` prints them with the complement spelled out,
+because this is the one reading here that **takes reach away**: everything else in this file widens
+when it is wrong, and a widening cannot hide a fork. A wrong negation can.
+
+### The reading that flatters the finding, found for the second time on the same ticket
+
+§15 records the probe over-counting by letting an `else` inherit any test above it. The tightened
+reading has its own version of the same failure, and `ij.plugin.filter.Filler.setup` is where it
+surfaced:
+
+```java
+// ij/plugin/filter/Filler.java:49-53
+} else if (roi!=null && roi.getType()==Roi.POINT && arg.equals("fill")) {
+        IJ.error("Fill", "Area selection required");
+        return DONE;
+} else
+    return IJ.setupDialog(imp,baseCapabilities+SUPPORTS_MASKING);
+```
+
+`_guard_tests` reads `equals:fill` off `:49` like any other link, and the union-for-a-conjunction
+reading it does that under is documented as safe on the ground that *"a guard admitting too few
+drops a site"*. That is true positively and **false under negation**: spending `fill` into the
+chain puts it in the `else`'s complement, and `Fill` stops reaching `:53` — which ij1 runs for
+exactly that row whenever the selection is not a point. Negating a guard that admits too many
+refuses too many.
+
+So `_sole_test` refuses a link whose condition holds anything besides argument tests, leaving its
+literal admitted by the `else`. **17 of the 265 guards are refused this way** and the figure is in
+`GUARD_SHAPES`, because a looseness with a number is a decision and a looseness without one is a
+shrug. Filler's `else` therefore negates four literals and not five, `Fill` keeps `:53` with its
+basis moved `structural` to `arg`, and `Label` — whose branch returns at `:44` — loses it.
+
+### The four models, re-measured
+
+§15's table has two wrong rows and the correction is the point of this section. Its probe modelled
+the terminal `else` as an **edge in the call graph**, so it could only see a region that calls a
+method of the class. Four of the twelve do. The other eight reach a fork site *directly*, on the
+statement `_basis` has read since #179, and `Filler.setup:52` — body `return IJ.setupDialog(imp, …)`,
+no call at all — is one of them.
+
+| model | `structural` | `arg` | `OVERLAP` | summed \|structural\| |
+| --- | --- | --- | --- | --- |
+| as committed before #225 | 459 | 103 | 4 / 2 sites / 2 classes | 812 |
+| collapse removed, `else` left ungated | 459 | 103 | 4 / 2 / 2 | 802 |
+| `else` guarded, collapse left in | 454 | 104 | 4 / 2 / 2 | 807 |
+| **both** | **452** | **105** | **2 / 1 / 1** | **786** |
+
+**One of the two still measures exactly zero alone, and that is the caution's specimen.** The
+collapse moves nothing on its own — 459/103, `OVERLAP` untouched — and a programme pricing it by
+what its removal moves would discharge it, twice, as #190 nearly did. The `else` moves five, all of
+them `Filler.setup:53`. Together they move seven, and the last two are `Compiler.open:219`, which
+is reached down both paths and so is masked by either. So the hole in one-defect-per-commit is
+narrower than §15 stated and it is still a hole: it takes only **one** of a masking pair to score
+zero for the pair to be discharged.
+
+**#190's own counterfactual is now checked rather than quoted.** It priced the per-signature walk
+at 802 summed `|structural|`, and putting the union back — with the `else` left ungated, so the
+per-signature walk is the only difference — lands on exactly 802.
+`test_every_declaration_edge_in_the_tree_is_the_line_s_own_name` restores each defect in turn and
+asserts all four figures, which is what makes them a measurement rather than a memory.
+
+### What it cost elsewhere, all of it in the direction that says more
+
+* **One row's verdict.** `Label` left `one arm of two` for `no fork site`, which is the *stronger*
+  reading — it reaches no fork at all, so its invariant cell is unconditional. `SETUP_DIALOG_ROWS`
+  is 75, having gone 78 → 76 → 75, and every step was a narrowing justified line by line.
+* **`OVERLAP` is one entry and stops shrinking.** What is left is `Printer.print`, genuinely called
+  both ways. Every other entry this comment ever carried has been explained and removed, and the
+  standard the shrinking was for — *small enough to name* — is now *nothing left to name*.
+* **`CTOR_SEED_PRICE` fell from 14 to 11 without anybody re-costing it.** #191 declined the
+  constructor seed on a measured price and predicted that undoing the overload collapse would take
+  the constructor's reach from 8 fork-site methods to 6. #225 undid it for unrelated reasons and
+  the ratchet caught the consequence: `multiCrop:1352,1353` and `scale:2411` left, all three of
+  them false claims. That is `CONTEXT.md`'s hundred-and-forty-fifth caution paying for itself,
+  which nothing in this repo had yet observed happening.
+* **`GUARD_SHAPES["outside_owner"]` did not move, and it could have.** A helper swallowed by a
+  union `run` span read as being inside a guard owner and now reads as its own non-owner method,
+  so #212's population was at risk of growing by an artefact. None of the 544 swallowings holds a
+  dispatch test, so the 23 is the same 23.
+
+### What is left
+
+`SPAN_UNION` pins the road back — 544 swallowings of 376 methods in 28 classes, 11 814 lines of
+excess span — so the day ij1 stops declaring a method between two overloads the check says the
+union would now be free, instead of a comment going on saying it is not. The 544 is #190's figure
+and the 376 is its correction: 544 counts `(union span, method it swallows)` **pairs**.
+
+Two residues, both measured rather than hypothesised.
+
+`ij.plugin.Projector:569` writes `} else` with its `if` on the *next* line, which `_branch_opener`
+reads as a terminal `else`. It fires on nothing today — no chain is live there — and if it ever did
+it would negate one branch early, which widens the `else`'s guard rather than narrowing it. That is
+the safe direction, which is why it is a note and not a fix.
+
+**A guard is replaced by a branch, never stacked, and a sibling branch that sets no guard of its
+own therefore inherits the previous one's.** That is a narrowing and so the shape worth looking
+for, and it was looked for: 14 `else`/`else if` lines in the row-backing classes carry a live
+guard they did not set, of which 2 sit at the depth of the `if` that set it — and reading all of
+them, **every one is a nested `else` genuinely inside the guarded branch**, so the inherited guard
+is the right answer. `ij.plugin.filter.Filler.setup:38` is the pattern: an `else` inside
+`if (arg.equals("clear"))`, whose `IJ.setupDialog` at `:39` really is `Clear`'s alone. None of the
+fourteen is a fork-site line. So the shape exists, does no harm here, and would want its own
+ticket if a re-fetched tree gave it one — not a negation but a **stack**, which is a different
+change from this one.
