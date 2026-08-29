@@ -17,14 +17,21 @@ So `--check` has two halves and they answer different questions:
   * **`--check`** — the table is what `docs/wayfinder/command-inventory.tsv` measured.
     Reproducible on any checkout, no install needed. Catches a hand-edit.
   * **`--check --ijpath <install>`** — the **derivation**, and the answer to the third
-    state. It now covers **all 106 rows through two readers**, and they are two because the
+    state. It covers **all 106 rows through two readers**, and they are two because the
     entries are two shapes. When the updater adds or removes a script or a plugin, this half
     goes red and the other half stays green.
 
+    **That sentence was true of the readers' scope and false of their coverage until
+    [#238](https://github.com/aseeber/PyFiji/issues/238)**, which is a distinction worth
+    keeping: #199 wrote *"all 106 rows through two readers"* when the run reported 105, the
+    54th script row being out of `derive`'s reach by a measured trade. Two readers addressing
+    all 106 and 106 rows being read are different claims, and only the second is what a green
+    `--check --ijpath` now means.
+
 **54 rows name a file**, and the file's own location in the install implies the row's menu
-path, so those are regenerated from the install's directories by `derive` below and compared
-row for row. **52 name a SciJava class**, and their oracle is the install's own annotation
-index — `tools/scijava_index.py`, which owns that reader.
+path, so those are regenerated from the install's directories **and its class-path jars** by
+`derive` below and compared row for row. **52 name a SciJava class**, and their oracle is the
+install's own annotation index — `tools/scijava_index.py`, which owns that reader.
 
 **This file said there was no second opinion to be had about those 52 anywhere in the
 install, and that was wrong** — [#170](https://github.com/aseeber/PyFiji/issues/170) found it
@@ -112,6 +119,14 @@ ALSO_IJ1 = ("Plugins > wrmtrck > Stack Deflicker",)
 #: scripting language to SciJava.
 SCRIPT_EXTENSIONS = (".py", ".bsh", ".ijm", ".clj", ".js", ".rb", ".java")
 
+#: The prefix a jar carries its scripts under, and **the one string the jar root's two
+#: readers share** — `jar_candidates` searches a jar's raw bytes for it and `jar_scripts`
+#: anchors a member name against it with `startswith`. Written once because a narrowing
+#: applied to only one of them is the pre-test's one fatal failure: a needle stricter than
+#: the prefix is a false *negative*, and a false negative is a row that silently stops
+#: being checked. `tests/test_bridge_rows.py` asserts the two spellings are this constant.
+JAR_SCRIPT_ROOT = "scripts/"
+
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. A bare `--check`
 #: verifies the committed table against `command-inventory.tsv` and stops there; the two halves
@@ -126,7 +141,17 @@ DECLINES = (
 #:
 #:   * `plugins/Scripts/<A>/<B>/<Name>.ext`  ->  `<A> > <B> > <label>`
 #:   * `plugins/<Dir>/<Name>.ext`            ->  `Plugins > <Dir> > <label>`
-#:   * `<jar>!/scripts/<A>/<Name>.ext`       ->  `<A> > <label>`
+#:   * `{jars,plugins}/*.jar!/scripts/<A>/<Name>.ext`  ->  `<A> > <label>`
+#:
+#: **The three roots are 15, 37 and 2 files**, measured 2026-08-29 over the team's install by
+#: [#238](https://github.com/aseeber/PyFiji/issues/238), and the last of those figures is a
+#: correction: `pyfiji/fiji_bridge`'s docstring read *"38 under `plugins/<Dir>/` … and one
+#: inside a jar"*, which counts `plugins/Correct_3D_Drift-1.0.6.jar`'s
+#: `scripts/Plugins/Registration/Correct_3D_drift.py` as a `plugins/<Dir>/` file. It is not
+#: one: the jar sits under `plugins/`, but the *file* is inside the archive and its menu path
+#: comes from the jar's own `scripts/` prefix rather than from the directory the jar is in.
+#: Classifying by where the jar lives instead of where the file lives is the whole reason the
+#: jar root reads two roots and not one.
 #:
 #: with `_` -> space on **every** component and the real extension stripped. Two details
 #: are load-bearing and both differ from `Menus.installMacro`'s rule, which #69
@@ -148,7 +173,7 @@ DECLINES = (
 #: [#199](https://github.com/aseeber/PyFiji/issues/199) as `tools/scijava_index.py`; it is a
 #: different derivation over a different manifest, so it lives there rather than here and
 #: `command_derivation` below is the call site.
-DERIVATION = """plugins/Scripts/<path>, plugins/<path>, <jar>!/scripts/<path>"""
+DERIVATION = """plugins/Scripts/<path>, plugins/<path>, {jars,plugins}/*.jar!/scripts/<path>"""
 
 #: **The `command:` half's derivation**, named beside the `script:` one so the split is legible
 #: from the constants rather than only from the prose: a class's menu path is what its own jar's
@@ -319,16 +344,124 @@ def label_of(basename):
     return stem.replace("_", " ")
 
 
+def class_path_jars(ijpath):
+    """The jars SciJava's own class loader reads resources out of: `jars/` then `plugins/`.
+
+    **`scijava_index.class_path`'s population, borrowed rather than restated.** The two
+    halves of this file's install-side check read two different resources out of the *same*
+    class path — `META-INF/json/org.scijava.plugin.Plugin` for the `command:` rows and
+    `scripts/` for these — so which jars are on it is one fact with one owner, and ADR 0017's
+    #76 addendum is where that population was decided (`ClassLoader.getResources` over both
+    roots, which is why it is neither `rglob` nor `plugins/` alone).
+    """
+    import scijava_index
+
+    return scijava_index.class_path(ijpath)
+
+
+def jar_candidates(ijpath):
+    """The class-path jars whose **raw bytes** contain `JAR_SCRIPT_ROOT`, unconfirmed.
+
+    A zip stores every member's name literally in its local header and again in the central
+    directory, so a jar carrying a member under `scripts/` **must** contain those bytes: the
+    pre-test can produce a false positive and cannot produce a false negative. That asymmetry
+    is the whole licence for it — a false positive costs the zip open that disproves it, and
+    `jar_scripts` is where it is disproved.
+    """
+    needle = JAR_SCRIPT_ROOT.encode("utf-8")
+    out = []
+    for jar in class_path_jars(ijpath):
+        try:
+            with open(jar, "rb") as fh:
+                if needle not in fh.read():
+                    continue
+        except OSError:
+            # **A jar this cannot open is not a candidate, and the other spelling — passing
+            # it forward to `jar_scripts` — is an equivalent mutant rather than a safer
+            # choice.** `zipfile.ZipFile` opens the same path by the same call, so a jar that
+            # raises here raises there too and reaches no row either way; what it would
+            # change is `--jar-sweep`'s arithmetic, where the jar would be counted as a
+            # candidate the confirm disproved, which is what a *false positive* means and
+            # this is not one. Recorded rather than tested, per #157: a mutation pass found
+            # both spellings green (#238's mutant 2), and no portable fixture makes `open`
+            # fail where `ZipFile` would not.
+            continue
+        out.append(jar)
+    return out
+
+
+def jar_scripts(ijpath):
+    """`{jar: [member]}` — the candidates whose archive really carries scripts, confirmed.
+
+    The `startswith` is what turns the pre-test's substring match back into a prefix match,
+    and it is the reason a nested `scripts/` directory is rejected rather than read.
+    """
+    out = {}
+    for jar in jar_candidates(ijpath):
+        try:
+            z = zipfile.ZipFile(jar)
+        except Exception:
+            continue
+        with z:
+            names = [n for n in z.namelist()
+                     if n.startswith(JAR_SCRIPT_ROOT) and not n.endswith("/")]
+        if names:
+            out[jar] = names
+    return out
+
+
 def derive(ijpath):
     """Every script row the install itself implies: `{menu path: script: entry}`.
 
-    Three roots. The jar root is restricted to `plugins/*.jar`, which
-    `Menus.installJarPlugins` already opens, and that is a **measured trade rather than
-    an omission**: sweeping all 576 jars in the install costs 1323 ms against 13 ms for
-    the two directory roots, and buys exactly one further row —
-    `jars/imagej-legacy-1.2.0.jar`'s `Image ▸ Adjust ▸ Manual Threshold...`. ADR 0017
-    budgeted 46 ms for reading the whole tree, so that row stays table-only and is
-    reported by `--check` as the one row the derivation cannot see.
+    Three roots, and the jar root reads **both** class-path jar directories through a
+    `bytes.find` pre-test. That was `plugins/*.jar` alone until
+    [#238](https://github.com/aseeber/PyFiji/issues/238), on a measured trade that no longer
+    holds, and the paragraph it replaces is worth stating so the correction is legible: it
+    said *sweeping all 576 jars costs 1323 ms against 13 ms for the two directory roots, and
+    buys exactly one further row.* The row is right and the price was `zipfile`'s, not the
+    question's.
+
+    **Re-measured 2026-08-29 on the team's install, and reproducible with `--jar-sweep
+    --ijpath`** — which is why these are figures rather than a claim. Each is a best of three
+    on a warm cache over 531 class-path jars totalling 303 MB, and the spread is across four
+    runs of the flag, because a timing is the one number in this repo that cannot have an
+    oracle and a single reading would hide that:
+
+      * reading every candidate's bytes and testing for `JAR_SCRIPT_ROOT` — **227-244 ms**;
+        the `zipfile` opens that confirm the survivors are a further **2 ms**, and the whole
+        walk timed as one is **237-244 ms**.
+      * `zipfile` over the same 531 — **602-618 ms**; over all 579 jars the install holds —
+        **774 ms**.
+      * the shape this replaces, `zipfile` over `plugins/*.jar` alone — **33 ms**.
+
+    So reaching `jars/` costs **about 200 ms more than the 33 ms this walk used to spend**,
+    not the 1310 ms the old paragraph priced it at, and the widened walk is *cheaper* than
+    opening the same two roots' zips at 602-618 ms. ADR 0017 budgeted 46 ms for reading the
+    whole tree; this walk is an instrument rather than a startup path, and `--check --ijpath`
+    is its only caller.
+
+    **The 1323 ms is not recoverable, and the tree is not what changed.** Its *576* is this
+    same install — map #140 reconciles the four jar populations, and 576 is `rglob`'s 579 less
+    `retro/`'s three — so the same naive sweep over the same jars prices at about 770 ms here
+    against the 1323 ms recorded. Whether the gap is a cold cache, a different disk or a
+    machine under load cannot be settled now, which is exactly the argument for a flag that
+    re-takes a measurement over a paragraph that remembers one: a duration is the one figure
+    in this repo that nothing can go red about.
+
+    It is the same trick a third time — ADR 0017's #76 addendum for `plugins.config`, and
+    `scijava_index.index_jars` for the annotation index — and it buys the **54th** script
+    row, `jars/imagej-legacy-1.2.0.jar`'s `Image ▸ Adjust ▸ Manual Threshold...`, so nothing
+    is out of the derivation's reach any more.
+
+    **The trade's own cost is one false positive and it is a real jar, not a hypothetical**:
+    `plugins/bigwarp_fiji-7.0.7.jar` holds a directory member named `bigwarp/scripts/`, whose
+    bytes answer the substring test and whose name fails `jar_scripts`' `startswith`. Three
+    candidates, two carrying, one disproved — and the confirm step over all three is the 2 ms
+    above, so the false positive is inside the rounding of the walk it is a cost of.
+
+    **No menu path is produced by two roots on this install** — 15 + 37 + 2 files give 54
+    distinct paths — so the `found[...] = ...` overwrite below has never had to choose, and
+    `tests/test_bridge_rows.py` measures that rather than assuming it.
     """
     app = pathlib.Path(ijpath)
     found = {}
@@ -354,15 +487,14 @@ def derive(ijpath):
         for f in files:
             take(os.path.relpath(os.path.join(dirpath, f),
                                  plugins_root).replace(os.sep, "/"), False)
-    for jar in sorted(plugins_root.glob("*.jar")):
-        try:
-            z = zipfile.ZipFile(jar)
-        except Exception:
-            continue
-        for n in z.namelist():
-            if n.startswith("scripts/") and not n.endswith("/"):
-                take(n[len("scripts/"):], True)
-        z.close()
+    # `sorted` is for a reproducible walk and **nothing else**, which a mutation pass had to
+    # say out loud (#238's mutant 12 survives and is equivalent): the value `take` writes is
+    # `"script:" + rel`, naming the file's path *inside* the archive and never the archive,
+    # so two jars carrying the same member produce byte-identical entries and the overwrite
+    # is a no-op by construction. The order cannot decide an answer here even in principle.
+    for _jar, names in sorted(jar_scripts(ijpath).items()):
+        for n in names:
+            take(n[len(JAR_SCRIPT_ROOT):], True)
     return found
 
 
@@ -393,6 +525,95 @@ def command_derivation(ijpath, table):
             findings.append("    %s: table %r, the install's own index %r"
                             % (klass, want[klass], declared[klass]))
     return covered, findings
+
+
+def jar_sweep_report(ijpath, repeats=3):
+    """`(lines, ok)` — the jar root's trade, re-taken rather than quoted.
+
+    `derive`'s docstring carries four timings, and a timing is the one kind of number this
+    repo cannot give an oracle: it is a fact about a disk on a day. So it gets the next best
+    thing — the measurement is a flag, and anyone who doubts the paragraph runs it. What this
+    *can* check is the half that is not a timing: the pre-test and the naive `zipfile` sweep
+    must name the same jars, and `ok` is false when they do not.
+
+    Best of `repeats`, because the interesting comparison is between two warm reads and a
+    cold first read would price whichever ran first.
+    """
+    import time
+
+    jars = class_path_jars(ijpath)
+
+    def clock(fn):
+        best, out = None, None
+        for _ in range(repeats):
+            t = time.perf_counter()
+            out = fn()
+            dt = (time.perf_counter() - t) * 1000
+            best = dt if best is None else min(best, dt)
+        return best, out
+
+    def naive():
+        hits = {}
+        for jar in jars:
+            try:
+                z = zipfile.ZipFile(jar)
+            except Exception:
+                continue
+            with z:
+                names = [n for n in z.namelist()
+                         if n.startswith(JAR_SCRIPT_ROOT) and not n.endswith("/")]
+            if names:
+                hits[jar] = names
+        return hits
+
+    def confirm():
+        # the confirm step alone, over candidates already in hand -- **timed directly and
+        # not as `both - pre`**, because each figure is its own minimum over `repeats` and
+        # subtracting two minima taken from different runs can and did print a negative
+        # duration. A derived number that can be negative is not a measurement.
+        out = {}
+        for jar in candidates:
+            try:
+                z = zipfile.ZipFile(jar)
+            except Exception:
+                continue
+            with z:
+                names = [n for n in z.namelist()
+                         if n.startswith(JAR_SCRIPT_ROOT) and not n.endswith("/")]
+            if names:
+                out[jar] = names
+        return out
+
+    pre_ms, candidates = clock(lambda: jar_candidates(ijpath))
+    confirm_ms, _ = clock(confirm)
+    both_ms, carrying = clock(lambda: jar_scripts(ijpath))
+    naive_ms, by_zip = clock(naive)
+    size = sum(j.stat().st_size for j in jars) / 1e6
+
+    ok = sorted(carrying) == sorted(by_zip) and all(
+        carrying[j] == by_zip[j] for j in carrying)
+    lines = [
+        "the jar root's trade, re-measured (best of %d, %d class-path jars over %.0f MB)"
+        % (repeats, len(jars), size),
+        "  bytes pre-test over the class path        %7.1f ms  -> %d candidate(s)"
+        % (pre_ms, len(candidates)),
+        "  the zipfile opens that confirm them       %7.1f ms  -> %d carrying scripts/"
+        % (confirm_ms, len(carrying)),
+        "  both together, timed as one walk          %7.1f ms  -> %d carrying scripts/"
+        % (both_ms, len(carrying)),
+        "  zipfile over the same class path          %7.1f ms  -> %d carrying scripts/"
+        % (naive_ms, len(by_zip)),
+        "  the two readers agree: %s" % ("yes" if ok else "NO"),
+    ]
+    for jar in candidates:
+        lines.append("    %-46s %s" % (
+            os.path.basename(str(jar)),
+            "%d member(s)" % len(carrying[jar]) if jar in carrying
+            else "disproved by the zip open -- a nested scripts/"))
+    if not ok:
+        lines.append("    the pre-test lost a jar the zipfile sweep found: %s"
+                     % sorted(str(j) for j in set(by_zip) - set(carrying)))
+    return lines, ok
 
 
 # ---------------------------------------------------------------------------
@@ -432,7 +653,18 @@ def main(argv=None):
                     help="compare the committed table against the measurement, and "
                          "with --ijpath also against the install's own directories")
     ap.add_argument("--ijpath", help="an install to run the derivation against")
+    ap.add_argument("--jar-sweep", action="store_true",
+                    help="re-take the jar root's trade against --ijpath: the bytes pre-test "
+                         "and the naive zipfile sweep, timed, with their answers compared")
     args = ap.parse_args(argv)
+
+    if args.jar_sweep:
+        if not args.ijpath or not os.path.isdir(args.ijpath or ""):
+            print("--jar-sweep needs an install: pass --ijpath")
+            return 1
+        lines, ok = jar_sweep_report(args.ijpath)
+        print(*lines, sep="\n")
+        return 0 if ok else 1
 
     table = rows()
     got = counts(table)
@@ -488,9 +720,11 @@ def main(argv=None):
     invented = sorted(set(derived) - set(want))
     absent = sorted(set(want) - set(derived))
     wrong = sorted(p for p in set(want) & set(derived) if want[p] != derived[p])
-    # the one row inside `jars/`, excluded by `derive`'s measured trade.
-    OUT_OF_REACH = ["Image > Adjust > Manual Threshold..."]
-    absent = [p for p in absent if p not in OUT_OF_REACH]
+    # **`OUT_OF_REACH` is gone, and it held one row** — `Image ▸ Adjust ▸ Manual Threshold...`,
+    # inside `jars/imagej-legacy-1.2.0.jar`, excluded by a trade whose price was `zipfile`'s
+    # rather than the question's. #238 widened `derive` to reach it, so the filter that used to
+    # drop it from `absent` has nothing left to drop and an exemption nobody can name is worse
+    # than none.
     covered, command_bad = command_derivation(args.ijpath, table)
     if invented or absent or wrong or command_bad:
         print("the table and the install disagree:")
@@ -506,16 +740,21 @@ def main(argv=None):
     # **Both halves, and the coverage said out loud** (#199). This line read *"53 of its 54
     # script rows"* and stopped there, so the 52 `command:` rows were absent from a message
     # that looked complete — which is the shape of the three weeks #170 cost.
-    scripts = len(want) - len(OUT_OF_REACH)
+    #
+    # **The block that named the residue is gone with `OUT_OF_REACH`, and it went because
+    # emptying that list made it unreachable rather than merely empty** (#238). Reaching this
+    # line means the `EXPECTED` comparison above passed, so `script_rows + command_rows`
+    # is `leaves` by arithmetic; `want` is those `script_rows` and a shortfall in `covered`
+    # has already returned 1 through `command_bad`. So `scripts + covered != leaves` could not
+    # be true here. `CONTEXT.md`'s thirty-ninth caution and #156's rule: name a line that
+    # cannot fire rather than leave it looking like a guard.
+    # `tests/test_bridge_rows.py` holds the identity, which is where a third entry shape
+    # would break it.
+    scripts = len(want)
     print("the committed table is command-inventory.tsv's own, %d rows (%d leaves), and "
-          "%d of its %d leaves are the install's own: %d script rows from its directories, "
-          "%d command rows from its annotation index"
+          "all %d of its %d leaves are the install's own: %d script rows from its directories "
+          "and jars, %d command rows from its annotation index"
           % (got["rows"], got["leaves"], scripts + covered, got["leaves"], scripts, covered))
-    if scripts + covered != got["leaves"]:
-        print("  the %d not covered: %s, and %s"
-              % (got["leaves"] - scripts - covered, ", ".join(OUT_OF_REACH),
-                 "the submenu titles and separators the bridge creates"
-                 if got["leaves"] - scripts - covered > len(OUT_OF_REACH) else "nothing else"))
     print(*render_census(census), sep="\n")
     return 0
 

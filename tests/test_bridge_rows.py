@@ -17,10 +17,13 @@ Three tiers, and only the third can see that failure:
     counts, the split, the order, the contiguity. Runs on every checkout.
   * **against the tree PyFiji builds** — every row at the path Fiji has it, every row
     answering a click, the ratchet unmoved. Needs the install; skips and says why.
-  * **against the install's own directories** — the derivation: 53 of the 54 script rows
-    name a file, and the file's location implies the row's menu path. This is the tier
-    that goes red when the updater runs, and the reason `tools/bridge_rows.py --check`
-    takes an `--ijpath`.
+  * **against the install's own files** — the derivation: all 54 script rows name a file,
+    and the file's location implies the row's menu path. This is the tier that goes red
+    when the updater runs, and the reason `tools/bridge_rows.py --check` takes an
+    `--ijpath`. It read *53 of the 54* until
+    [#238](https://github.com/aseeber/PyFiji/issues/238), the 54th living inside a jar in
+    `jars/` behind a trade priced at 1323 ms — which was `zipfile`'s price and not the
+    question's, and a `bytes.find` pre-test answers it over both jar roots in about 240 ms.
 """
 from __future__ import annotations
 
@@ -29,6 +32,7 @@ import csv
 import io
 import pathlib
 import sys
+import zipfile
 
 import pytest
 
@@ -87,6 +91,27 @@ def with_install():
     added = fiji_bridge.install(menus)
     executer.register_menu_rows()
     return added
+
+
+def script_files_by_root():
+    """The install's qualifying script files, split by the root whose rule names them:
+    `plugins/Scripts/`, `plugins/<Dir>/`, and inside a class-path jar under `scripts/`.
+
+    A jar's file belongs to the **jar** root wherever the jar lives, which is the whole
+    point of `test_the_three_roots_are_15_37_and_2_files_not_38_15_and_1`.
+    """
+    def qualifies(base):
+        return base.endswith(bridge_rows.SCRIPT_EXTENSIONS) and "_" in base
+
+    scripts_root = FIJI_APP / "plugins" / "Scripts"
+    under_scripts = [p for p in scripts_root.rglob("*") if p.is_file() and qualifies(p.name)]
+    under_plugins = [p for p in (FIJI_APP / "plugins").rglob("*")
+                     if p.is_file() and qualifies(p.name)
+                     and scripts_root not in p.parents]
+    in_jars = [n[len(bridge_rows.JAR_SCRIPT_ROOT):]
+               for names in bridge_rows.jar_scripts(str(FIJI_APP)).values()
+               for n in names if qualifies(n.rsplit("/", 1)[-1])]
+    return under_scripts, under_plugins, in_jars
 
 
 def needs_install():
@@ -457,13 +482,19 @@ def test_no_install_means_no_bridge_rows(tmp_path):
 # 3. The derivation — the tier that can see the install
 # ===========================================================================
 
-def test_53_of_the_54_script_rows_are_the_installs_own_files():
+def test_all_54_script_rows_are_the_installs_own_files():
     """**The check the ticket asked for**, and the only one that sees the third state.
 
     A `script:` entry is a path, and the file's own location implies the row's menu path
-    from one of three roots. Run forward over the install it reproduces 53 of the 54 rows
-    exactly, invents nothing, and misses only the one row whose file is inside a jar in
-    `jars/` — excluded by a measured trade, 1323 ms against 13 ms for one row.
+    from one of three roots. Run forward over the install it reproduces **all 54** rows
+    exactly and invents nothing.
+
+    **The name of this test carried a 53 until
+    [#238](https://github.com/aseeber/PyFiji/issues/238)**, and the missing row was
+    `Image ▸ Adjust ▸ Manual Threshold...` inside `jars/imagej-legacy-1.2.0.jar`, held out
+    of reach by a trade priced at 1323 ms. The price was `zipfile`'s and not the question's:
+    a `bytes.find` pre-test answers the same question over both class-path jar roots in
+    about 240 ms, so the exemption is gone and so is the number in this name.
     """
     needs_install()
     derived = bridge_rows.derive(str(FIJI_APP))
@@ -471,9 +502,223 @@ def test_53_of_the_54_script_rows_are_the_installs_own_files():
             for r in fiji_bridge.rows() if r["entry"].startswith("script:")}
     assert len(want) == 54
     assert set(derived) - set(want) == set(), "the derivation invents no row"
-    assert set(want) - set(derived) == {"Image > Adjust > Manual Threshold..."}
+    assert set(want) - set(derived) == set(), "and misses none of them"
     for path, entry in derived.items():
         assert want[path] == entry
+
+
+def test_the_three_roots_are_15_37_and_2_files_not_38_15_and_1():
+    """**A correction, and it is a classification error rather than a count error.**
+
+    `pyfiji/fiji_bridge`'s docstring read *"38 under `plugins/<Dir>/`, 15 under
+    `plugins/Scripts/<menu path>/`, and one inside a jar at `scripts/<menu path>/`"* until
+    #238 corrected it; the tuple below is in this helper's order, `Scripts` first. The
+    total was right and the split was not: `plugins/Correct_3D_Drift-1.0.6.jar` sits under
+    `plugins/`, but the *file* it contributes lives inside the archive at
+    `scripts/Plugins/Registration/Correct_3D_drift.py`, and its menu path comes from the
+    jar's own `scripts/` prefix rather than from the directory the jar happens to be in.
+
+    Counting it as a directory file is what made the jar root look like it held exactly one
+    file, which is what made a one-row exemption look cheap.
+    """
+    needs_install()
+    a, b, c = script_files_by_root()
+    assert (len(a), len(b), len(c)) == (15, 37, 2)
+    assert len(a) + len(b) + len(c) == 54 == bridge_rows.EXPECTED["script_rows"]
+    assert sorted(c) == ["Image/Adjust/Manual_Threshold....js",
+                         "Plugins/Registration/Correct_3D_drift.py"]
+
+
+def test_no_menu_path_is_produced_by_two_roots_so_the_overwrite_never_chooses():
+    """`derive` writes `found[path] = entry`, so a path two roots both produce is decided
+    by walk order — the directories, then `jars/`, then `plugins/`.
+
+    **Nothing on this install exercises that**, and it is measured rather than assumed for
+    the same reason `rows()` feeds its separator guard a synthetic inventory: a rule no
+    input reaches is a rule nobody has read. 15 + 37 + 2 qualifying **files** produce 54
+    distinct **paths**, so the last-writer-wins line has never had to choose — and the day
+    it does, the two numbers part company here before a row silently changes its target.
+    """
+    needs_install()
+    a, b, c = script_files_by_root()
+    derived = bridge_rows.derive(str(FIJI_APP))
+    assert len(a) + len(b) + len(c) == len(derived) == 54
+
+
+def test_the_bytes_pre_test_does_not_change_the_answer(tmp_path):
+    """`jar_candidates` tests each class-path jar's bytes for `JAR_SCRIPT_ROOT` before
+    opening any zip, and `jar_scripts` anchors the same string with `startswith`.
+
+    The false positive that gap produces must cost nothing but the zip open that disproves
+    it. **The witness here is planted from the shape the real install actually has**:
+    `plugins/bigwarp_fiji-7.0.7.jar` carries a directory member named `bigwarp/scripts/`,
+    whose bytes answer the substring test and whose name is not a prefix match. The
+    fixture spells the same shape so this reading is checked on a checkout with no install.
+    """
+    app = tmp_path / "Fiji.app"
+    (app / "jars").mkdir(parents=True)
+    (app / "plugins").mkdir(parents=True)
+    with zipfile.ZipFile(app / "jars" / "real-1.0.0.jar", "w") as z:
+        z.writestr(bridge_rows.JAR_SCRIPT_ROOT + "Image/Adjust/Manual_Threshold....js", "//")
+    with zipfile.ZipFile(app / "plugins" / "liar-1.0.0.jar", "w") as z:
+        z.writestr("nested/" + bridge_rows.JAR_SCRIPT_ROOT, b"")
+        z.writestr("nested/" + bridge_rows.JAR_SCRIPT_ROOT + "Not_A_Row.py", "#")
+    with zipfile.ZipFile(app / "plugins" / "quiet-1.0.0.jar", "w") as z:
+        z.writestr("only/classes/Thing.class", b"\xca\xfe\xba\xbe")
+    # **A candidate whose bytes lie past any bounded read.** The pre-test must read the whole
+    # jar: every real jar on this install answers within its first few kilobytes, so a
+    # `fh.read(4096)` is individually deletable with the module green — #238's mutant 1, the
+    # shape `docs/agents/testing-instruments.md` calls *a narrowing the corpus holds no near
+    # miss for*. This member sits behind 64 KB of stored padding, so the bounded read misses
+    # it and drops a row, which is the pre-test's one fatal failure.
+    with zipfile.ZipFile(app / "jars" / "padded-1.0.0.jar", "w") as z:
+        z.writestr("aaa/padding.bin", b"\x00" * 65536, zipfile.ZIP_STORED)
+        z.writestr(bridge_rows.JAR_SCRIPT_ROOT + "Analyze/Late_Row.py", "#")
+    # **A candidate the zip open disproves by failing.** Its bytes carry the needle and it is
+    # not an archive at all, so `jar_scripts` skips it — and skipping is not the same as
+    # recording it with no members, which is #238's mutant 9.
+    (app / "plugins" / "corrupt-1.0.0.jar").write_bytes(
+        b"this is not a zip, but it does say " + bridge_rows.JAR_SCRIPT_ROOT.encode())
+
+    def names(js):
+        return sorted(pathlib.Path(j).name for j in js)
+
+    assert names(bridge_rows.jar_candidates(str(app))) == [
+        "corrupt-1.0.0.jar", "liar-1.0.0.jar", "padded-1.0.0.jar", "real-1.0.0.jar"]
+    assert names(bridge_rows.jar_scripts(str(app))) == [
+        "padded-1.0.0.jar", "real-1.0.0.jar"]
+    assert bridge_rows.derive(str(app)) == {
+        "Image > Adjust > Manual Threshold...":
+            "script:Image/Adjust/Manual_Threshold....js",
+        "Analyze > Late Row": "script:Analyze/Late_Row.py"}
+
+
+def test_all_three_jar_readings_are_the_one_constant(tmp_path, monkeypatch):
+    """**The pre-test's one fatal failure is a false negative, and this is what forbids it.**
+
+    A jar's member names are stored literally in its bytes, so a needle no stricter than the
+    prefix `jar_scripts` anchors cannot miss a jar. Narrow just the needle — `b"/scripts/"`,
+    a zip local-header prefix — and the sweep starts losing rows *silently*, which is the one
+    thing the old one-row exemption at least made visible.
+
+    So this moves `JAR_SCRIPT_ROOT` instead of reading the source for it: three readings
+    depend on it — the needle, the `startswith`, and the slice that strips it — and a literal
+    left behind in any one of them puts the three out of step, which is exactly what a mutant
+    would do. Behavioural, because a source-text assertion cannot tell a literal from a
+    constant when the two happen to be equal.
+    """
+    assert bridge_rows.JAR_SCRIPT_ROOT == "scripts/"
+    monkeypatch.setattr(bridge_rows, "JAR_SCRIPT_ROOT", "elsewhere/")
+    app = tmp_path / "Fiji.app"
+    (app / "jars").mkdir(parents=True)
+    (app / "plugins").mkdir(parents=True)
+    with zipfile.ZipFile(app / "jars" / "moved-1.0.0.jar", "w") as z:
+        z.writestr("elsewhere/Image/Adjust/Manual_Threshold....js", "//")
+    with zipfile.ZipFile(app / "plugins" / "old-1.0.0.jar", "w") as z:
+        z.writestr("scripts/Plugins/Was_A_Row.py", "#")
+
+    assert [pathlib.Path(j).name for j in bridge_rows.jar_scripts(str(app))] \
+        == ["moved-1.0.0.jar"], "a literal in either reader would keep the old jar"
+    assert bridge_rows.derive(str(app)) == {
+        "Image > Adjust > Manual Threshold...":
+            "script:Image/Adjust/Manual_Threshold....js"}, "and the slice strips the new one"
+
+
+def test_the_pre_test_and_the_naive_sweep_name_the_same_jars_on_the_real_install():
+    """The equivalence the trade rests on, taken against the install rather than a fixture.
+
+    `--jar-sweep` is the flag that re-takes it, and its `ok` is this assertion: the two
+    readers must agree jar for jar and member for member. The timings in `derive`'s
+    docstring are facts about a disk on a day and cannot have an oracle; **this** is the
+    half that can, and it is what makes the trade checkable rather than remembered.
+    """
+    needs_install()
+    lines, ok = bridge_rows.jar_sweep_report(str(FIJI_APP), repeats=1)
+    assert ok, "\n".join(lines)
+    assert "the two readers agree: yes" in [ln.strip() for ln in lines]
+    carrying = bridge_rows.jar_scripts(str(FIJI_APP))
+    candidates = bridge_rows.jar_candidates(str(FIJI_APP))
+    assert set(carrying) <= set(candidates), "the confirm never adds a jar the pre-test missed"
+    assert len(candidates) - len(carrying) == 1, "one live false positive, and it costs a zip open"
+
+    # **Every duration it prints is a duration**, which the first draft's was not: the confirm
+    # step was reported as `both - pre`, two independent minima, and it printed -10.3 ms. A
+    # number that can be negative is not a measurement, and nothing but this would have said so.
+    times = [float(ln.split(" ms ")[0].split()[-1]) for ln in lines if " ms " in ln]
+    assert len(times) == 4 and all(t > 0 for t in times), lines
+
+
+def test_the_check_says_106_of_106_out_loud(capsys):
+    """**The coverage sentence is the whole output of this half, so it is asserted.**
+
+    A `--check --ijpath` that compared everything and a `--check --ijpath` that compared
+    three rows are the same exit code; #199 wrote the coverage figure into the line for
+    exactly that reason, and until #238 nothing read the line back. A mutation pass makes
+    the gap plain — `scripts = len(want) - 1` restores the old under-report and every test
+    in this file stayed green.
+    """
+    needs_install()
+    assert bridge_rows.main(["--check", "--ijpath", str(FIJI_APP)]) == 0
+    out = capsys.readouterr().out
+    assert "all 106 of its 106 leaves are the install's own" in out
+    assert "54 script rows from its directories and jars" in out
+    assert "52 command rows from its annotation index" in out
+
+
+def test_the_jar_sweep_reports_a_disagreement_and_exits_nonzero(tmp_path, monkeypatch,
+                                                                capsys):
+    """`--jar-sweep`'s `ok` is the only part of the trade that is not a timing, so it is the
+    only part that can be checked — and a comparison nothing exercises is a comparison
+    hardwired to `True` for all anybody can tell (#238's mutants 17, 18 and 20).
+
+    Two disagreements, because `ok` has two halves and each survives the other's absence:
+    a jar the pre-test loses (the **keys** differ), and a jar whose members the two readers
+    read differently (the keys agree and the **values** do not, which is what a divergence
+    between `jar_scripts`' predicate and the report's own would look like).
+    """
+    app = tmp_path / "Fiji.app"
+    (app / "jars").mkdir(parents=True)
+    (app / "plugins").mkdir(parents=True)
+    with zipfile.ZipFile(app / "jars" / "real-1.0.0.jar", "w") as z:
+        z.writestr(bridge_rows.JAR_SCRIPT_ROOT + "Image/Adjust/Manual_Threshold....js", "//")
+
+    real = bridge_rows.jar_scripts(str(app))
+    lines, ok = bridge_rows.jar_sweep_report(str(app), repeats=1)
+    assert ok, "\n".join(lines)
+
+    # the keys differ: a jar the pre-test half never names
+    monkeypatch.setattr(bridge_rows, "jar_scripts", lambda _p: {})
+    lines, ok = bridge_rows.jar_sweep_report(str(app), repeats=1)
+    assert not ok and "the two readers agree: NO" in [ln.strip() for ln in lines]
+    assert any("lost a jar" in ln for ln in lines)
+    assert bridge_rows.main(["--jar-sweep", "--ijpath", str(app)]) == 1
+    assert "the two readers agree: NO" in capsys.readouterr().out
+
+    # the values differ: the same jars, read to different members
+    monkeypatch.setattr(bridge_rows, "jar_scripts",
+                        lambda _p, _r=real: {j: n + ["scripts/ghost.py"]
+                                             for j, n in _r.items()})
+    lines, ok = bridge_rows.jar_sweep_report(str(app), repeats=1)
+    assert not ok, "same jars, different members, and that is still a disagreement"
+
+
+def test_leaves_is_script_rows_plus_command_rows_which_is_why_there_is_no_residue():
+    """**The identity that made `main`'s residue block unreachable, held where it belongs.**
+
+    That block named the rows `--check --ijpath` could not speak for. With `OUT_OF_REACH`
+    empty it could not fire: every leaf is a `script:` row or a `command:` row, the script
+    half is compared row for row and the command half returns 1 through `command_bad` the
+    moment it covers fewer than 52. So the block went (#238) and the arithmetic it rested on
+    lives here, where a **third** entry shape — the one thing that would make a residue real
+    again — breaks a test instead of quietly re-enabling dead code.
+    """
+    e = bridge_rows.EXPECTED
+    assert e["script_rows"] + e["command_rows"] == e["leaves"]
+    table = bridge_rows.rows()
+    shapes = {r["entry"].split(":", 1)[0] for r in table if r["kind"] == "item"}
+    assert shapes == {"script", "command"}, "a third entry shape would give the residue a member"
+    # the filter itself is gone from `main`, which the prose above it is still free to name
+    assert "OUT_OF_REACH" not in bridge_rows.main.__code__.co_varnames
 
 
 def test_the_derivations_label_rule_is_not_installmacros():

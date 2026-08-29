@@ -529,6 +529,13 @@ objects on 15 — and read with a JSON parser it names **all 52** `command:` row
 `tools/scijava_index.py` is the reader; `install_drift.py` names a direction per row and
 `bridge_rows.py --check --ijpath` now covers 105 of its 106 leaves against 53 before.
 
+> **106 of 106 since [#238](https://github.com/aseeber/PyFiji/issues/238)**, which took the
+> last row by the same trick this section is about. The 106th was
+> `Image ▸ Adjust ▸ Manual Threshold...`, a script inside `jars/imagej-legacy-1.2.0.jar`, and
+> the reason it stayed table-only was a 1323 ms price on sweeping the install's jars with
+> `zipfile`. A `bytes.find` pre-test over the same class path costs about 240 ms, so both
+> halves of the install-side check now speak for every leaf they address.
+
 **And *"all 52 once runs of whitespace are collapsed"* over-reported its own residue.** That
 reading needed nine rows normalised; all nine were the measurement's own
 `replace(">", " > ")` over a flat `menuPath` that **already** writes `" > "`. Under

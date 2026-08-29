@@ -62,8 +62,26 @@ So the derivation is not the source of the rows — it is the instrument that ch
 which is the better job for it and the one thing that can see the state the ticket named as
 interesting: *the table and PyFiji agreeing with each other while both disagree with the
 install.* `tools/bridge_rows.py --check --ijpath <install>` is that check, and it reports
-**53 of the 54** (the 54th lives inside `jars/`, excluded by a measured trade — 1323 ms to
-sweep all 576 jars against 13 ms for the two directory roots, for one row).
+**all 54**.
+
+It reported 53 until [#238](https://github.com/aseeber/PyFiji/issues/238). The 54th lives
+inside `jars/imagej-legacy-1.2.0.jar` and was excluded by a measured trade — *1323 ms to
+sweep all 576 jars against 13 ms for the two directory roots, for one row* — and **the trade
+was real, the price was not the question's.** 1323 ms is what `zipfile` costs, because it
+builds an object per entry of every archive; reading each jar's raw bytes and testing for the
+literal `scripts/` before opening any of them answers the same question over both class-path
+jar roots in **about 240 ms**, of which the confirming zip opens are 2 ms. The same trick had
+already been measured twice on this repo — ADR 0017's #76 addendum for `plugins.config`, and
+`tools/scijava_index.py::index_jars` for the annotation index — so this is its third
+application and the first one to retire an exemption rather than avoid creating one.
+`bridge_rows.py --jar-sweep --ijpath <install>` re-takes the measurement, which is what a
+timing gets instead of an oracle.
+
+The trade's own cost is one false positive, and it is a real jar:
+`plugins/bigwarp_fiji-7.0.7.jar` holds a directory member named `bigwarp/scripts/`, whose
+bytes answer a substring test and whose name is not a prefix match. Three candidates, two
+carrying, one disproved — and the zip opens that confirm all three are 2 ms of the walk, so
+the false positive costs less than the measurement can resolve.
 
 ## Two differences from `Menus.installMacro`, both load-bearing
 
