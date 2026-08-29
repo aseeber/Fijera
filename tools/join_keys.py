@@ -83,9 +83,87 @@ is the strongest, because it keys on an index path it assigns rather than on any
 The rule was written down three times before #165 and applied none of them; the answer is not a
 fifth sentence but a reading that fails.
 
+A UNIQUE KEY IS NOT ENOUGH, BECAUSE A JOIN THAT MISSES WRITES A DEFAULT (#227)
+-----------------------------------------------------------------------------
+Everything above is about the **build** side: whether the dict lost a row. `NOT_A_KEY`'s second
+entry already says that is not the whole of it -- #165's three visibly wrong rows were wrong
+because the lookup *found nothing at all*, and a uniqueness check cannot see a miss.
+[#227](https://github.com/aseeber/PyFiji/issues/227) is the read side, and it is three shapes:
+
+                                                           as #227     after the one
+                                                           found it    removal below
+    d[k]              a miss RAISES                        92          92   -- the safe spelling
+    d.get(k)          a miss becomes a BRANCH              24          25
+    d.get(k, <d>)     a miss becomes a VALUE, and a value  13 / 12     12 / 11
+                      printed or written is a CLAIM        groups      groups
+
+`READS` pins the right-hand column, because that is the tree. The left-hand one is here because a
+ticket's own opening figure is the thing most likely to be quoted later, and #227's was 181/21/8
+over 19 tools -- a *grep*. Derived, it is smaller on the safe shape and bigger on both dangerous
+ones, which is the opposite direction from #192's 88-against-23 and worth saying out loud: this
+tree's `d[k]` reads were over-counted and its `.get`s under-counted. No relaxation of this
+derivation reproduces 181 (name-only matching gives 108, counting writes as reads 101, both 117),
+so the grep was reading something wider than "a dict a lossy build produced" and the residue is
+not accounted for here.
+
+The ruling is that **the unit is the site, not the pair**. #192 declined the pair because "the
+site names one iterable and the keys come from somewhere else entirely", and that is true of the
+*general* read: of the 37 `.get` reads, 23 key on a local whose origin is dataflow. It is not
+true of the ones that can lie. **Six** of the twelve defaults key on a **literal**, where the
+"set difference in both directions" degenerates to one membership question -- cheaper than a
+difference and strictly stronger, because it names the row. **Two** join two committed tables,
+and **four** have no committed table on the joined side at all, which is a `run`/`line` answer
+`KEYED` was already giving.
+So `MISSES` names each default at its identity and inherits its joined side from `KEYED` rather
+than restating it: **every one of the 129 reads' builds resolves to a `KEYED` group**, so there
+is no second table here that can drift from the first, only a second column on it.
+
+ONE HOP, AND THE HOP IS WHERE THE TICKET'S OWN TABLE AND ITS OWN QUERY DISAGREED
+-------------------------------------------------------------------------------
+#227's method sentence says a dict *"passed as a parameter"* is outside its lower bound, and its
+table then lists `menupopup.py:2215, :2254, :2281` as three of its eight defaults -- which are
+reached exactly that way: `sizes` is built in `drive_fiji_dropdowns` and passed to three
+siblings. The table was read by eye and the count by query, and they were not the same
+population. So `reads()` follows a lossily-built dict **one hop**, through a call argument into
+the callee's parameter, which recovers all three.
+
+One hop is not a depth chosen for convenience, it is the tree's actual depth: of the 11 lossy
+dicts handed to a call this module does not define, **all 11 go to `set`, `sorted` or `len`** and
+none to a user-defined function. `escapes()` derives that residue so a second hop arriving
+tomorrow is a finding rather than a silence.
+
+WHICH DEFAULTS ARE CLAIMS: SIX OF TWELVE, AND `fires` IS NOT THE SAME AS SAFE
+----------------------------------------------------------------------------
+`MISS_KINDS` is the closed vocabulary, and it borrows `empty_cells`' line -- *absent rather than
+empty* -- for a lookup instead of a cell:
+
+  * `fires`  the miss cannot be silent, because a clause in the same seam complains about it.
+             Five, and each entry names WHICH clause, per #237: a miss caught by the assertion
+             next door is caught, and crediting the site for it is how an oracle gets pointed
+             one subject over without anybody noticing.
+  * `named`  the default is a distinct value carried into the output *as* a miss, so a reader
+             cannot mistake it for a measurement. One: `(not in the inventory)`.
+  * `claim`  the default is indistinguishable from a measured answer. **Six of the twelve**, and
+             five are still there: `zproject_survey`'s is fixed and moves to `REMOVED`, which
+             keeps its measurement so the reading outlives the site the way `NOT_A_KEY` does.
+
+The five that stay are named rather than fixed, and the reason is the same for all of them: three
+are in `menupopup`, which holds the `desktop` lock, and two are in `mechanism_reach`, where the
+fix is a new clause in *that* tool's seam and therefore a plant in *that* tool's test module.
+Naming plus a pin is what #227's third acceptance criterion asks for, and it buys the thing that
+matters -- a claim nothing could see is now something `--check` goes red about.
+
+The one `named` entry is the one worth reading twice. `pane_tier`'s
+`iface_of.get(r["label"], "(not in the inventory)")` is honest about every row it touches and
+says nothing at all about the **rate**: if the join broke entirely, the pane would print a full
+column of `(not in the inventory)` and stay green. It misses **2 of 424** today and both are the
+harness's own controls (`<no command>`, `<unrecognised command>`), so that pair is pinned. *A
+default that names itself is honest about one row and silent about how often it is taken.*
+
     python tools/join_keys.py                 # the enumeration, one line per group
     python tools/join_keys.py --check         # the ratchet
     python tools/join_keys.py --tool command_survey
+    python tools/join_keys.py --reads         # the read side: the three shapes and the defaults
 """
 from __future__ import annotations
 
@@ -246,6 +324,195 @@ NOT_A_KEY = (
                 "join was wrong about which two tables to join. `backlog_rows` keys on `path` "
                 "now, which is a key over the leaves and not over the file."),
 )
+
+
+# --------------------------------------------------------------------------- the read side (#227)
+
+class Read:
+    """One read of a lossily-built dict, and what a miss at it becomes."""
+
+    __slots__ = ("tool", "func", "name", "key", "default", "kind", "line", "build", "hop")
+
+    def __init__(self, tool, func, name, key, default, kind, line, build, hop):
+        self.tool = tool
+        self.func = func
+        self.name = name
+        self.key = key
+        self.default = default
+        self.kind = kind
+        self.line = line
+        # The build's `Site.group`, so the joined side is INHERITED from `KEYED` rather than
+        # restated in a second table that could drift from the first.
+        self.build = build
+        self.hop = hop
+
+    @property
+    def group(self) -> tuple:
+        """A default's identity. **The key expression is part of it**, because three of
+        `mechanism_reach`'s defaults differ by nothing else -- `by_reading.get("class", {})`,
+        `("partial", {})` and `("guarded", {})` are one line apart on one dict, and two of the
+        three are claims while the first is not."""
+        return (self.tool, self.func, self.name, self.key, self.default)
+
+    def __repr__(self) -> str:
+        return f"<{self.tool}.{self.func}:{self.line} {self.name}.get({self.key})>"
+
+
+# The closed vocabulary for what a miss at a default becomes. Closed, and checked, for the reason
+# `empty_cells.SUBS` is: it is what stops the verdict becoming free text.
+MISS_KINDS = {
+    "fires": "the miss cannot be silent -- a clause in the same seam complains about it, and "
+             "`why` names WHICH one",
+    "named": "the default is a distinct value carried into the output AS a miss, so no reader "
+             "can take it for a measurement",
+    "claim": "the default is indistinguishable from a measured answer: the shape #227 is about",
+}
+
+
+class Miss:
+    """One default, ruled. The joined side is not here -- it comes from `KEYED` via the build.
+
+    `probe` says how the miss is measured, and its three spellings are the three cases the
+    population actually holds:
+
+      ``                          no committed table on the joined side, so there is nothing to
+                                  read without a run. `misses` and `of` must both be None and
+                                  `why` must say what the run would have to be.
+      `row:<col>=<value>,...`     the read keys on a LITERAL, so the question is membership of
+                                  one row, which names the row rather than counting a gap.
+      `pair:<spec>#<cols>`        the read keys on a row of another committed table, so the
+                                  question is a set difference and both sides are on disk.
+    """
+
+    __slots__ = ("tool", "func", "name", "key", "default", "kind", "probe", "misses", "of", "why")
+
+    def __init__(self, tool, func, name, key, default, kind, probe, misses, of, *why):
+        self.tool = tool
+        self.func = func
+        self.name = name
+        self.key = key
+        self.default = default
+        self.kind = kind
+        self.probe = probe
+        self.misses = misses
+        self.of = of
+        self.why = "".join(why)
+
+    @property
+    def group(self) -> tuple:
+        return (self.tool, self.func, self.name, self.key, self.default)
+
+
+MISSES = (
+    Miss("check_sweep", "findings", "seen", "mine", "{}", "fires", "", None, None,
+         "The miss has its own test on the same line: `... not in ('green', None) or mine not ",
+         "in seen`, and :495 prints the outcome as 'absent'. The `None` in that tuple is why ",
+         "the `or` is needed and is not redundant. Not measurable off a committed table -- ",
+         "`KEYED` resolves this build `run`, because a committed table of the sweep's own ",
+         "output is the staleness `check_sweep` exists to prevent (#196). A run measures it."),
+    Miss("command_survey", "pane_tier", "iface_of", "r['label']", "'(not in the inventory)'",
+         "named", "pair:asset:command-effects.tsv#label", 2, 424,
+         "The default names itself, so no row is misread -- and the RATE is what nothing was ",
+         "watching: a join that broke entirely would print a full column of it and stay green. ",
+         "The 2 are the harness's own controls, `<no command>` and `<unrecognised command>`, ",
+         "which have no inventory label by construction. Pinning 2-of-424 is what makes the ",
+         "silence about the rate stop being a silence."),
+    Miss("mechanism_reach", "findings", "by_reading", "'class'", "{}", "fires",
+         "row:reading=class", 0, 1,
+         "`set(by_reading.get('class', {}).values()) != {0}` is TRUE on a miss, because ",
+         "`set()` is not `{0}` -- so the clause at :1282 fires and says the `class` reading ",
+         "rules something out. The empty default is load-bearing in the right direction here, ",
+         "which is exactly what its two neighbours below are not."),
+    Miss("mechanism_reach", "findings", "by_reading", "'partial'", "{}", "claim",
+         "row:reading=partial", 0, 1,
+         "A miss empties `worse`, so the clause at :1288 goes QUIET and the run reads as ",
+         "'the partial reading still rules out more than guarded' when the truth is that the ",
+         "reading is gone. Caught today only by the re-derivation clause at :1297, which is a ",
+         "different subject -- so this pin is the first thing that fails on the claim itself. ",
+         "Note honestly what the pin covers: `mechanism-reach.tsv` is the COMMITTED calibration ",
+         "and the site reads the fresh `calibrate(...)`, so this measures the same question ",
+         "against the same vocabulary and not against the same object."),
+    Miss("mechanism_reach", "findings", "by_reading", "'guarded'", "{}", "claim",
+         "row:reading=guarded", 0, 1,
+         "The other half of :1286's comparison and the same silence: a missing `guarded` makes ",
+         "`guarded.get(m, 0)` answer 0 for every mechanism, so nothing is ever `<=` it and ",
+         "`worse` is empty for the second possible reason. Two defaults, one quiet clause."),
+    Miss("menupopup", "_drive_third_branch", "sizes", "label", "(0, 0)", "claim", "", None, None,
+         "`h = 0` fails `h <= (height - BAND_HEIGHT) // 2`, so the menu is SKIPPED and the ",
+         "function prints 'no menu on this install is tall enough to reach it'. A missing ",
+         "measurement becomes a statement about the install -- `mechanism_reach`'s own words ",
+         "for it are 'a filter in the walk has become a silence in the output'. Not measurable ",
+         "here: `KEYED` resolves this build `line`, the one site in the tree whose key is ",
+         "unique only because the comprehension runs before two `rows.extend` calls, and the ",
+         "rows are a driven Fiji's. Reached one hop, through `drive_fiji_dropdowns`."),
+    Miss("menupopup", "_drive_clamps", "sizes", "BAR_LABELS[index]", "(0, 0)", "claim", "",
+         None, None,
+         "The worst of the three, because the default becomes a CELL rather than a skip: ",
+         "`width = 0` is written straight into `row['unclamped']` as a zero-width interval and ",
+         "recorded. A reader of that row cannot tell a clamp that measured zero from a size ",
+         "the lookup never had."),
+    Miss("menupopup", "_drive_below_boundary", "sizes", "label", "(0, 0)", "claim", "",
+         None, None,
+         "`h = 0` is caught by the guard on the next line (`if not h or off is None: continue`) ",
+         "so no wrong row is written -- the claim is by OMISSION instead: the census comes back ",
+         "shorter and nothing anywhere says a size was missing. A guard that turns a bad cell ",
+         "into an absent row has moved the defect, not removed it."),
+    Miss("native_filedialog", "check", "arms", "'forced-true'", "{}", "fires",
+         "row:case=forced-true", 0, 1,
+         "Fires twice, which is why it is the clearest `fires` in the table: the loop at ",
+         ":427-433 already complains 'the arm table has no forced-true case', and :439's own ",
+         "`{}.get('multi_select')` is None, which is not 'true', so the second complaint lands ",
+         "as well."),
+    Miss("window_census", "findings", "first", "(label, '1')", "{}", "fires",
+         "row:label=Startup Macros...,pass=1", 0, 1,
+         "`live_cell` becomes '' and `alive not in ''` is True, so :308 fires. Worth naming ",
+         "what that rests on: it fires because `CONTAMINATION[1]` is a NON-EMPTY string. Empty ",
+         "the ruling's own term and the same miss goes silent -- #192's distinction between a ",
+         "site that is safe and a site that is unexercised, one layer along."),
+    Miss("window_census", "findings", "clean", "(label, '1')", "{}", "fires",
+         "row:label=Startup Macros...,pass=1", 0, 1,
+         "The `reset` arm's half, firing at :310 on `disposed not in ''` and resting on the ",
+         "same non-emptiness. Note that :314's `alive in dead_cell` is False on a miss and so ",
+         "stays quiet -- one of the three assertions over this pair cannot see it."),
+)
+
+
+# A default this tree ANSWERED with and must not again, and the measurement that says why --
+# `NOT_A_KEY`'s shape one column over. Without it, fixing the site deletes the only evidence that
+# the default was a claim, and the reading has to be re-taken from scratch by whoever writes the
+# next `.get(d, "?")` over the same pair. `CONTEXT.md`'s hundred-and-forty-fifth caution: pin what
+# you changed away from as well as what you declined.
+REMOVED = (
+    Miss("zproject_survey", "check", "by_digest", "d", "'?'", "claim",
+         "pair:asset:zproject-source.tsv#planeMd5", 0, 17,
+         "Removed by #227. `by_digest.get(d, '?')` made a miss into a '?', which never equals a ",
+         "filename -- so a plane `slice-reference.tsv` does not hold lowered the printed `agree` ",
+         "by exactly as much as a plane it names DIFFERENTLY, and 'names N/17 slices ",
+         "identically (cross-check, neither reference judging the other)' read as two ",
+         "references disagreeing when the truth was that the join found nothing. It reads ",
+         "`.get(d)` now and counts the Nones apart, so the miss is named in the same sentence. ",
+         "**It missed 0 of 17 the day it was removed**, which is the whole reason it needed ",
+         "removing by reading: the default had never once been taken, so no run could have gone ",
+         "wrong and shown it. Unexercised rather than safe -- #192's own distinction, and the ",
+         "measurement is kept here because a pair that starts missing tomorrow makes this a ",
+         "live defect again at a line that no longer looks like one."),
+)
+
+
+# Derived by this tool over `tools/*.py`, pinned here (#227). `defaults` is the group count and
+# `default_sites` the site count; they differ because `check_sweep` reads `seen.get(mine, {})` on
+# two lines. `escapes` is the residue the ONE hop does not follow, and every one of them today is
+# a builtin -- so a growth in it is a second hop arriving, which is a finding.
+READS = {
+    "reads": 129,
+    "index": 92,
+    "branch": 25,
+    "default": 12,
+    "defaults": 11,
+    "files": 22,
+    "hops": 3,
+    "escapes": 11,
+}
 
 
 # Pinned by #192, derived by this tool. `sites` is the shape; `groups` is the shape without line
@@ -538,6 +805,217 @@ def accumulators() -> list[Site]:
     return out
 
 
+# --------------------------------------------------------------- the read side, derived (#227)
+
+_FUNC = (ast.FunctionDef, ast.AsyncFunctionDef)
+
+
+def _owners(tree: ast.AST) -> dict[int, ast.AST]:
+    """id(node) -> its INNERMOST enclosing function, or the module.
+
+    Innermost, and by descent rather than by `ast.walk` per scope: walking each function
+    separately visits the nested ones too, so every read inside a closure is counted once for its
+    own function and again for the one around it. The first draft of #227's probe did exactly
+    that and reported 271 reads where there are 129.
+    """
+    out: dict[int, ast.AST] = {id(tree): tree}
+
+    def walk(node, scope):
+        for child in ast.iter_child_nodes(node):
+            out[id(child)] = scope
+            walk(child, child if isinstance(child, _FUNC) else scope)
+
+    walk(tree, tree)
+    return out
+
+
+def _scope_name(scope) -> str:
+    return getattr(scope, "name", "")
+
+
+def _enclosing(node, own, tree) -> list[str]:
+    """The scope names around a node, innermost first, ending at the module's `""`."""
+    out, scope = [], own.get(id(node), tree)
+    while True:
+        out.append(_scope_name(scope))
+        if scope is tree:
+            return out
+        scope = own.get(id(scope), tree)
+
+
+def _named_builds(tree: ast.AST, own, tool: str) -> dict[tuple, tuple]:
+    """{(scope, dict name): the build's `Site.group`}, for builds bound to a name.
+
+    The same two spellings `_scan` reads, and the same `_accumulates` exclusion, because a
+    counter's reads are not joins either.
+    """
+    target = {id(n.value): n.targets[0].id for n in ast.walk(tree)
+              if isinstance(n, ast.Assign) and len(n.targets) == 1
+              and isinstance(n.targets[0], ast.Name)}
+    out: dict[tuple, tuple] = {}
+    for node in ast.walk(tree):
+        scope = _scope_name(own.get(id(node), tree))
+        inner = None
+        if isinstance(node, ast.DictComp):
+            inner = node
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                and node.func.id == "dict" and len(node.args) == 1 and not node.keywords
+                and isinstance(node.args[0], (ast.GeneratorExp, ast.ListComp))):
+            inner = node.args[0]
+        if inner is not None:
+            name = target.get(id(node))
+            for gen in inner.generators:
+                if not isinstance(gen.target, ast.Name):
+                    continue
+                key = inner.key if isinstance(inner, ast.DictComp) else (
+                    inner.elt.elts[0] if isinstance(inner.elt, ast.Tuple)
+                    and len(inner.elt.elts) == 2 else None)
+                cols = _cols_of(key, gen.target.id) if key is not None else None
+                if not cols:
+                    continue
+                where = " and ".join(ast.unparse(i) for g in inner.generators for i in g.ifs)
+                if name:
+                    out[(scope, name)] = (tool, scope, tuple(cols),
+                                          ast.unparse(gen.iter), where)
+                break
+        if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
+            for sub in ast.walk(node):
+                if not (isinstance(sub, ast.Assign) and len(sub.targets) == 1
+                        and isinstance(sub.targets[0], ast.Subscript)):
+                    continue
+                got = _chain(sub.targets[0], node.target.id)
+                if got is None:
+                    continue
+                name, cols = got
+                if _accumulates(sub.value, name):
+                    continue
+                here = _scope_name(own.get(id(sub), tree))
+                out.setdefault((here, name), (tool, here, tuple(cols),
+                                              ast.unparse(node.iter), ""))
+    return out
+
+
+def _hop(tree, own, builds) -> tuple[dict[tuple, tuple], list[tuple]]:
+    """One hop: a lossy dict handed to a call becomes that callee's parameter.
+
+    Returns the hopped bindings and the residue -- arguments whose callee this module does not
+    define, which is where a SECOND hop would be needed. The residue is reported rather than
+    swallowed: today every member of it is a builtin, and that is the evidence that one hop is
+    the tree's depth rather than a limit chosen to make a number work.
+    """
+    funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, _FUNC)}
+    out: dict[tuple, tuple] = {}
+    escaped: list[tuple] = []
+
+    def bound(node, name):
+        for scope in _enclosing(node, own, tree):
+            if (scope, name) in builds:
+                return builds[(scope, name)]
+        return None
+
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        callee = node.func.id if isinstance(node.func, ast.Name) else None
+        handed = [(pos, None, a) for pos, a in enumerate(node.args)
+                  if isinstance(a, ast.Name)]
+        handed += [(None, kw.arg, kw.value) for kw in node.keywords
+                   if kw.arg and isinstance(kw.value, ast.Name)]
+        for pos, kwname, arg in handed:
+            build = bound(node, arg.id)
+            if build is None:
+                continue
+            fn = funcs.get(callee) if callee else None
+            if fn is None:
+                escaped.append((callee or ast.unparse(node.func), arg.id, node.lineno))
+                continue
+            if kwname is not None:
+                out[(fn.name, kwname)] = build
+                continue
+            names = [a.arg for a in fn.args.args]
+            if pos < len(names):
+                out[(fn.name, names[pos])] = build
+    return out, escaped
+
+
+def _scan_reads(src: str, tool: str) -> tuple[list[Read], list[tuple]]:
+    """(reads, escaped arguments) in one module's source, in line order."""
+    tree = ast.parse(src)
+    own = _owners(tree)
+    builds = _named_builds(tree, own, tool)
+    hopped, escaped = _hop(tree, own, builds)
+
+    out: list[Read] = []
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name)
+                and isinstance(node.ctx, ast.Load)):
+            kind, name, key, default = "index", node.value.id, ast.unparse(node.slice), ""
+        elif (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and isinstance(node.func.value, ast.Name) and node.func.attr == "get"
+                and len(node.args) in (1, 2)):
+            kind = "branch" if len(node.args) == 1 else "default"
+            name = node.func.value.id
+            key = ast.unparse(node.args[0])
+            default = "" if len(node.args) == 1 else ast.unparse(node.args[1])
+        else:
+            continue
+        for scope in _enclosing(node, own, tree):
+            if (scope, name) in builds:
+                out.append(Read(tool, scope, name, key, default, kind, node.lineno,
+                                builds[(scope, name)], ""))
+                break
+            if (scope, name) in hopped:
+                out.append(Read(tool, scope, name, key, default, kind, node.lineno,
+                                hopped[(scope, name)], hopped[(scope, name)][1]))
+                break
+    return sorted(out, key=lambda r: r.line), [(tool, *e) for e in escaped]
+
+
+def _read_scan() -> tuple[list[Read], list[tuple]]:
+    """The whole tree's reads and escapes, parsed once.
+
+    Memoised on the tools' contents rather than on nothing, so a test that rewrites a tool still
+    gets a fresh answer. `findings()` asks for both halves and `check()` asks again for the
+    report; without this the tree is parsed four times per run and the test module's twenty
+    `findings()` calls each paid for two more full walks of 57 files.
+    """
+    paths = sorted(TOOLS.glob("*.py"))
+    stamp = tuple((p.name, p.stat().st_mtime_ns, p.stat().st_size) for p in paths)
+    if _read_scan.stamp != stamp:
+        found: list[Read] = []
+        escaped: list[tuple] = []
+        for path in paths:
+            one, two = _scan_reads(path.read_text(encoding="utf-8"), path.stem)
+            found += one
+            escaped += two
+        _read_scan.value = (found, escaped)
+        _read_scan.stamp = stamp
+    return _read_scan.value
+
+
+_read_scan.stamp = None
+_read_scan.value = ([], [])
+
+
+def reads() -> list[Read]:
+    """Every read of a lossily-built dict in `tools/`, derived rather than listed."""
+    return list(_read_scan()[0])
+
+
+def escapes() -> list[tuple]:
+    """(tool, callee, argument, line) the one hop does not follow. All builtins today."""
+    return list(_read_scan()[1])
+
+
+def defaults(read: list[Read] | None = None) -> dict[tuple, list[Read]]:
+    """The `d.get(k, <default>)` reads, joined on identity -- two lines are one group."""
+    out: dict[tuple, list[Read]] = collections.OrderedDict()
+    for one in (reads() if read is None else read):
+        if one.kind == "default":
+            out.setdefault(one.group, []).append(one)
+    return out
+
+
 def groups(found: list[Site] | None = None) -> dict[tuple, list[Site]]:
     """The sites, joined on identity -- two lines building the same join are one group."""
     out: dict[tuple, list[Site]] = collections.OrderedDict()
@@ -700,6 +1178,84 @@ def agreement(spec: str, cols: tuple[str, ...], reads: tuple[str, ...]) -> tuple
     return total, agree
 
 
+def joined_keys(keyed: Keyed, cols: tuple[str, ...]) -> set[tuple]:
+    """The key set the joined side actually holds, under the site's own filter.
+
+    `cols` is a PROJECTION of `keyed.cols`, because a read does not always take the whole key:
+    `mechanism_reach` builds `by_reading[reading][mechanism]` on two columns and reads the first
+    level on one, so the membership question is about `reading` alone.
+    """
+    _, _, where, _ = parse_spec(keyed.spec)
+    keep = FILTERS[where]
+    out: set[tuple] = set()
+    for _name, rows in tables(keyed.spec):
+        for row in rows:
+            if keep(row):
+                out.add(tuple(row.get(c, "") for c in cols))
+    return out
+
+
+def miss_measure(miss: Miss, keyed: Keyed) -> tuple[int, int] | None:
+    """(misses, of) for one default, off committed tables only. `None` where the probe is empty.
+
+    Two probes and two questions. `row:` asks whether ONE named row is on the joined side, so
+    `of` is 1 and `misses` is 0 or 1 -- and a reader learns which row rather than how many.
+    `pair:` asks the set difference in the direction that can hurt: keys the READING side holds
+    that the joined side does not, which is the only direction in which a lookup misses. The
+    other direction is reported by `report()` because it is free and it is not a defect.
+    """
+    kind, _, arg = miss.probe.partition(":")
+    if not kind:
+        return None
+    if kind == "row":
+        pairs = [p.split("=", 1) for p in arg.split(",")]
+        cols = tuple(c for c, _ in pairs)
+        want = tuple(v for _, v in pairs)
+        held = joined_keys(keyed, cols)
+        return (0 if want in held else 1), 1
+    if kind == "pair":
+        spec, _, colspec = arg.partition("#")
+        cols = tuple(c for c in colspec.split(",") if c)
+        _, _, where, _ = parse_spec(spec)
+        keep = FILTERS[where]
+        mine: list[tuple] = []
+        for _name, rows in tables(spec):
+            mine += [tuple(r.get(c, "") for c in cols) for r in rows if keep(r)]
+        held = joined_keys(keyed, keyed.cols)
+        return sum(1 for k in mine if k not in held), len(mine)
+    raise ValueError(f"{miss.probe!r} is not a probe this tool can read")
+
+
+def _keyed_for(miss: Miss, read: list[Read]) -> Keyed | None:
+    """The `KEYED` entry the default's own build resolves to, inherited rather than restated.
+
+    A `REMOVED` entry has no read left to inherit from, so it falls back to matching `KEYED` on
+    the dict's build by function -- which is the one place this file names a joined side twice,
+    and it is unavoidable: the site whose build it was is gone.
+    """
+    by_build = {k.group: k for k in KEYED}
+    for one in read:
+        if one.group == miss.group:
+            return by_build.get(one.build)
+    for one in read:
+        if (one.tool, one.func, one.name) == (miss.tool, miss.func, miss.name):
+            return by_build.get(one.build)
+    return None
+
+
+def miss_rows(read: list[Read] | None = None, table=None) -> list[tuple]:
+    """One row per ruled default: the ruling, its joined side, the miss measured, and whether
+    the site is still in the tree. The deliverable."""
+    read = reads() if read is None else read
+    seen = defaults(read)
+    out = []
+    for miss in (MISSES if table is None else table):
+        keyed = _keyed_for(miss, read)
+        got = miss_measure(miss, keyed) if (keyed and miss.probe) else None
+        out.append((miss, keyed, got, miss.group in seen))
+    return out
+
+
 # --------------------------------------------------------------------------- the join of the two
 
 def resolve(found: list[Site] | None = None) -> dict[str, list]:
@@ -733,10 +1289,11 @@ def enumeration(found: list[Site] | None = None) -> list[tuple]:
     return out
 
 
-def findings(found: list[Site] | None = None) -> list[str]:
+def findings(found: list[Site] | None = None, read: list[Read] | None = None) -> list[str]:
     """Every complaint, tagged, so a test can assert WHICH one fired."""
     bad: list[str] = []
     found = sites() if found is None else found
+    read = reads() if read is None else read
 
     # 1. `command_survey` first, and a hard return, because three specs read its own two
     #    population readers -- so without it every figure below would be a guess and the
@@ -841,6 +1398,84 @@ def findings(found: list[Site] | None = None) -> list[str]:
             bad.append(f"ruled-agrees: {'.'.join(ruled.cols)} over {ruled.spec} now has {agree} "
                        f"of {keys} colliding key(s) agreeing on {ruled.reads}, pinned at "
                        f"{ruled.agree}")
+
+    # 7. the READ side (#227): the three shapes, derived, against their pins. #192 asked whether
+    #    a build lost a row; this asks whether a lookup found none, and no uniqueness check can
+    #    see that.
+    by_build = {k.group: k for k in KEYED}
+    seen_defaults = defaults(read)
+    got_reads = {
+        "reads": len(read),
+        "index": sum(1 for r in read if r.kind == "index"),
+        "branch": sum(1 for r in read if r.kind == "branch"),
+        "default": sum(1 for r in read if r.kind == "default"),
+        "defaults": len(seen_defaults),
+        "files": len({r.tool for r in read}),
+        "hops": sum(1 for r in read if r.hop),
+        "escapes": len(escapes()),
+    }
+    for name in sorted(READS):
+        if got_reads[name] != READS[name]:
+            bad.append(f"read-population: {got_reads[name]} {name}, pinned at {READS[name]} -- "
+                       f"a read that appeared needs ruling and one that vanished needs its "
+                       f"ruling retired")
+
+    # 8. every derived default is ruled, and every ruling still has a default. Both directions,
+    #    because a ruling naming a line nobody can find is a reading nobody can check.
+    ruled_defaults = {m.group: m for m in MISSES}
+    for group, members in seen_defaults.items():
+        if group in ruled_defaults:
+            continue
+        one = members[0]
+        bad.append(f"unnamed-default: {one.tool}.{one.func}:{one.line} answers "
+                   f"{one.default} for a missing {one.key} and MISSES does not say whether that "
+                   f"default is a claim -- rule it or remove it")
+    for miss in MISSES:
+        if miss.group not in seen_defaults:
+            bad.append(f"stale-default: MISSES rules {miss.tool}.{miss.func}'s "
+                       f"{miss.name}.get({miss.key}, {miss.default}) and no such default is in "
+                       f"the tree now -- it was fixed, re-keyed or renamed")
+
+    # 9. the vocabulary is closed, and a ruling that pins nothing says nothing. `empty_cells.SUBS`
+    #    is the same move: a closed list is what stops a verdict becoming free text.
+    for miss in MISSES + REMOVED:
+        if miss.kind not in MISS_KINDS:
+            bad.append(f"miss-kind: {miss.tool}.{miss.func}'s {miss.name}.get({miss.key}) is "
+                       f"ruled {miss.kind!r}, which is not one of {sorted(MISS_KINDS)}")
+        if not miss.why:
+            bad.append(f"miss-shape: {miss.tool}.{miss.func}'s {miss.name}.get({miss.key}) is "
+                       f"ruled {miss.kind!r} with no reason, and a kind with no reason is a "
+                       f"label")
+        elif bool(miss.probe) != (miss.misses is not None and miss.of is not None):
+            bad.append(f"miss-shape: {miss.tool}.{miss.func}'s {miss.name}.get({miss.key}) "
+                       f"has probe {miss.probe!r} and pins {miss.misses}/{miss.of} -- a probe "
+                       f"owes two figures and an empty probe owes none")
+
+    # 10. the measurement itself, in the direction a lookup can miss. #192 pinned BOTH halves of
+    #     an excused collision because a count cannot see a collision turning harmful; the same
+    #     applies here, and harder: `pane_tier`'s default names itself honestly for every row it
+    #     touches and would say nothing at all if the join broke entirely.
+    for miss, keyed, got, present in miss_rows(read):
+        if not present or keyed is None or not miss.probe:
+            continue
+        if got != (miss.misses, miss.of):
+            bad.append(f"miss-moved: {miss.tool}.{miss.func}'s {miss.name}.get({miss.key}) "
+                       f"misses {got[0]} of {got[1]} against {keyed.spec}, pinned at "
+                       f"{miss.misses} of {miss.of} -- {miss.why[:90]}")
+
+    # 11. and the defaults #227 took OUT: the reading outlives the site, so re-writing one does
+    #     not first have to re-take its measurement. Both halves, as `NOT_A_KEY` does: that the
+    #     default is still gone, and that the pair it was wrong about still reads the same.
+    for miss, keyed, got, present in miss_rows(read, REMOVED):
+        if present:
+            bad.append(f"revived: {miss.tool}.{miss.func} answers {miss.default} for a missing "
+                       f"{miss.key} again, and #227 removed exactly that default -- "
+                       f"{miss.why[:110]}")
+            continue
+        if keyed is not None and miss.probe and got != (miss.misses, miss.of):
+            bad.append(f"miss-moved: the pair {miss.tool}.{miss.func} was fixed over now misses "
+                       f"{got[0]} of {got[1]}, pinned at {miss.misses} of {miss.of} -- the "
+                       f"removed default would be a LIVE defect at that rate, not a dormant one")
     return bad
 
 
@@ -889,17 +1524,58 @@ def report(found: list[Site] | None = None, whole: bool = True) -> str:
     return "\n".join(out)
 
 
+def read_report(read: list[Read] | None = None) -> str:
+    """The read side (#227): the three shapes, and every default with its miss measured."""
+    read = reads() if read is None else read
+    out = ["", "  THE READ SIDE (#227): what a miss at each of these becomes", ""]
+    out.append("    %-14s %5s   %s" % ("shape", "reads", "a miss becomes"))
+    for kind, spelling, what in (
+            ("index", "d[k]", "a KeyError, which is the safe spelling"),
+            ("branch", "d.get(k)", "None, and a branch"),
+            ("default", "d.get(k, x)", "a value -- and a value printed or written is a claim")):
+        out.append("    %-14s %5d   %s"
+                   % (spelling, sum(1 for r in read if r.kind == kind), what))
+    out.append("    %d read(s) in %d tool(s); %d reached one hop, through a parameter"
+               % (len(read), len({r.tool for r in read}), sum(1 for r in read if r.hop)))
+    esc = escapes()
+    out.append("    %d lossy dict(s) handed to a call this module does not define: %s"
+               % (len(esc), ", ".join(sorted({e[1] for e in esc})) or "none"))
+    out.append("")
+    out.append("  %-46s %-7s %-30s %s" % ("default", "kind", "joined side", "misses"))
+    for miss, keyed, got, present in miss_rows(read):
+        site = f"{miss.tool}.{miss.func}"
+        out.append("  %-46s %-7s %-30s %s%s"
+                   % (f"{site}: {miss.name}.get({miss.key})"[:46], miss.kind,
+                      (keyed.spec if keyed else "?")[:30],
+                      "-- no committed table" if got is None else f"{got[0]} of {got[1]}",
+                      "" if present else "   <-- NOT IN THE TREE"))
+    kinds = collections.Counter(m.kind for m in MISSES)
+    out.append("")
+    out.append("  %d default(s) ruled: %s"
+               % (len(MISSES), ", ".join(f"{n} {k}" for k, n in sorted(kinds.items()))))
+    for miss, keyed, got, _present in miss_rows(read, REMOVED):
+        out.append("  REMOVED, and pinned so the reading outlives the fix: %s.%s's "
+                   "%s.get(%s, %s) was a %s -- the pair it answered over misses %s"
+                   % (miss.tool, miss.func, miss.name, miss.key, miss.default, miss.kind,
+                      "unmeasurable" if got is None else f"{got[0]} of {got[1]}"))
+    return "\n".join(out)
+
+
 def check(quiet: bool = False) -> int:
     found = sites()
-    bad = findings(found)
+    read = reads()
+    bad = findings(found, read)
     if not quiet:
         print(report(found))
+        print(read_report(read))
         print()
         for line in bad:
             print(f"  FAIL  {line}")
         if not bad:
             print("  ok    every join resolved, every key measured, both halves of the one "
-                  "excused collision still true")
+                  "excused collision still true,")
+            print("        and every default ruled with its miss measured where a table can "
+                  "say")
     return 1 if bad else 0
 
 
@@ -907,8 +1583,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="ratchet on POPULATION and COLLIDES")
     ap.add_argument("--tool", help="one tool's joins, with every line named")
+    ap.add_argument("--reads", action="store_true",
+                    help="the read side (#227): the three shapes and every default ruled")
     args = ap.parse_args(argv)
 
+    if args.reads:
+        print(read_report())
+        return 0
     if args.tool:
         found = [s for s in sites() if s.tool == args.tool]
         if not found:

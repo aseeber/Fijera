@@ -576,6 +576,64 @@ not there. A `git clone` carries this file; it carries none of them.
   alternation cannot change an answer, because `re` backtracks out of a short alternative when the
   tail fails — so the comment saying the order stopped `arg` shadowing `argument` was wrong.
 
+### An honest label on one row is not a measurement of how many rows are wearing it
+
+[#227](https://github.com/aseeber/PyFiji/issues/227). `command_survey.pane_tier` reads
+`iface_of.get(r["label"], "(not in the inventory)")` and prints the result as a row of a grid. The
+default is *honest*: a reader who sees it learns exactly what happened to that row — the label is
+not in the inventory. It is the best-behaved default in the tree and it was still hiding
+something, because **nothing anywhere was watching the rate**. If the join broke entirely, every
+row would take the default, the pane would print a full column of a true sentence, and `--check`
+would stay green.
+
+The generalisation is the useful half, and it is not about defaults:
+
+> A per-row verdict that names its own failure mode is exactly as silent about the *population* of
+> that failure as a verdict that lies. Both are unfalsifiable by reading one row.
+
+So when an instrument answers "no data for this one" — a default, a `(not measured)` tier, an
+`n/a` cell, a `DECLINED` line — ask **how many** and pin it. `pane_tier` misses 2 of 424 and both
+are the harness's own controls, which is a fact worth a pin precisely because it is boring: the
+pin's job is to stop being 2. This sits beside #218's *date an absence* and #238's *date a
+timing* — three shapes of a claim that something needs no action, each previously held up by
+nothing that could go red.
+
+### A default that has never been taken cannot be found by waiting for it to go wrong
+
+The same ticket, and the reason the six claims it found had to be read for rather than observed.
+`zproject_survey` answered `by_digest.get(d, "?")`, and a `"?"` never equals a filename — so a
+plane the joined table did not hold lowered a printed agreement figure by exactly as much as a
+plane it *named differently*, turning a join miss into what read as a disagreement between two
+references. It missed **0 of 17** the day it was removed.
+
+That zero is the point. No run had ever taken the default, so no run could have gone wrong; the
+site was **unexercised, not safe**, which is #192's own distinction about collisions arriving
+again on the read side. Two consequences worth carrying:
+
+- **A count of the harm today cannot rank these sites.** Five of the twelve defaults do fire a
+  clause on a miss — and three of the five fire only because some *other* value in the comparison
+  happens to be a non-empty string. Empty it and the same miss goes silent. "It would be caught"
+  is a claim about a neighbouring assertion, so **name which assertion**, per #237.
+- **Keep the measurement after you delete the site.** `join_keys.REMOVED` holds the pair the fixed
+  default answered over, exactly as `NOT_A_KEY` holds a collision after its site is re-keyed. Fix
+  the line and you delete the only evidence that the default was a claim; the next author writes
+  it back with nothing to trip over, which is what the `revived:` clause is for.
+
+### If your derivation and your hand-read table disagree, the ticket has two populations
+
+#227's method sentence excluded dicts *"passed as a parameter"* from its count, and its table then
+listed three sites that are reached only that way — so its 8 and its query's 8 overlapped on four.
+Neither figure was wrong; they were answers to different questions, and nothing in the ticket said
+so. **Before pinning a ticket's opening figure, re-derive it and check it against the ticket's own
+list of members.** A count that agrees on the total while disagreeing on the membership is
+invisible to every check that reads the total — #238's finding, arriving from the other side.
+
+The fix was one hop of interprocedural flow, and the limit was made measurable rather than
+asserted: of the lossy dicts handed to a call their module does not define, `escapes()` derives
+that **all 11 go to `len`, `set` or `sorted`**. One hop is therefore the tree's depth, and a second
+hop arriving tomorrow fails a pin instead of being silently skipped. *When you bound an analysis,
+derive the residue the bound excludes — otherwise the bound and a bug look identical.*
+
 ## What a ticket owes
 
 - Adding a `check()` clause? Give it a tag and a test that plants a fault only it catches, then
