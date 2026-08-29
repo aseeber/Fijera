@@ -49,7 +49,9 @@ fields are not recorded that way, and both failures are structural rather than u
     `-` at both control rows *by construction*. **A delta cannot witness the baseline it is a
     delta from.** Two launches whose `IJ_Prefs.txt` differed by a value would agree here.
   * **`props` is a count.** `props=378` in both halves; two different property sets of the same
-    size read as identical.
+    size read as identical. [#219](https://github.com/aseeber/PyFiji/issues/219) asked what to do
+    about that and the answer is *nothing to the column* -- see the last section, which is the
+    derivation that earns the word "nothing".
 
 The env table had the same shape one level up: it recorded `196 keys snapshotted at startup` -- a
 count, again. #186 added the digest beside it (`prefsDigest`, `command_effects.js`), and that costs
@@ -167,6 +169,67 @@ records its launch-b pre-value as launch a's crop. **The committed half says `te
 there**, which is one of the three foreign writes `unreset_channel` names: the crop is what launch
 b inherited at *row 1*, and by row 93 a foreign process had replaced it. The ticket's table
 described the carry and labelled it the door row.
+
+THE `props` COLUMN STAYS A SIZE, AND HERE IS WHAT PAID FOR THE WORD "STAYS"
+---------------------------------------------------------------------------
+[#219](https://github.com/aseeber/PyFiji/issues/219) put three options -- a digest beside the
+size, a delta like `prefs`, or leave it and say why -- and made the third conditional on one
+measurement: **which rows can move `ij.Prefs.props` at all?** The population is **empty**, it is
+derived rather than argued, and the chain is four links (`--props` prints all of it):
+
+1. **52 writes of a simple name `props` over the pinned tree, and 3 of them are the field.** The
+   other 49 are somebody else's table, and `PROPS_RULINGS` says whose for each of the 14 files
+   rather than dropping them -- the trap #219 named, and the sharp case is `ij/ImageJ.java`, which
+   writes six bare `props.put` lines *inside package `ij` itself* and still means
+   `System.getProperties()`. The scope column is Java's rule and not a guess: `props` is `static`
+   with default access, so a simple name reaches it from nowhere but `ij/Prefs.java`, and the two
+   spellings that would defeat that -- a qualified `Prefs.props`, a `import static ij.Prefs.` --
+   are scanned for separately and are both empty.
+2. **All 3 writes are `IJ_Props.txt` arriving.** `ij/Prefs.java:208` is the declaration, which runs
+   at class initialisation; `:324` and `:352` are `Properties.load`, inside `Prefs.load` and inside
+   the applet path it delegates to. There is no `put`, no `remove` and no `clear` anywhere.
+3. **`Prefs.load` has three call sites and none of them is behind a row.** `ij/ImageJ.java:160` is
+   the constructor. `ij/ImageJ.java:766` passes `null` for `ij`, and `:324` sits inside
+   `if (ij!=null)`, so that arm reaches no write at all. `ij/IJ.java:424` is `IJ.init()` -- which
+   *is* reachable from `IJ.run`, the harness's own driver -- and its four call sites every one
+   carry `INIT_GUARD`, whose second conjunct the committed env tables falsify outright:
+   `Menus.getCommands().size()` reads 917 in both halves, so the table was built and `init()` was
+   unreachable at row 1 and at row 424.
+4. **No row's class is either file.** `props_rows()` asks `PREFS_WRITERS`' narrowing of the other
+   field and lands on the empty set; 422 of the reference's 424 rows dispatch to an `ij.*` class
+   and the other two are the controls, so the corpus and the population are very nearly the same
+   set.
+
+And the observation agrees with the derivation, which is the part neither half can supply alone:
+the column reads one value, `378`, on every row of both halves. `PROPS_CELL` pins it, so a
+re-drive against a changed `IJ_Props.txt` is a finding rather than a shrug.
+
+**The argument that lost is the digest, and it is not a weak one.** The reference's subject is a
+running *Fiji*, and Fiji is bigger than the tree this derives over: its legacy layer rewrites ij1
+bytecode, its `Executer.CommandListener` demonstrably runs inside every row (the `PREFS_SKIP`
+comment in `command_effects.js` is that measurement), and reflection ignores the access modifier
+the whole scoping proof rests on -- `staticField("ij.Prefs", "props")`, the line that *reads* the
+cell, is itself the proof that a class outside package `ij` can reach the field. One `dstr()` over
+the sorted table would cost a function and catch all of that.
+
+It loses on the order of operations. A digest is a tripwire for a population nobody has measured,
+and the ticket's own answer to an empty population is that the column is honest; adding apparatus
+first and measuring afterwards is how a cell comes to carry a fact nobody can say the meaning of.
+`measuring.md`'s rule -- *no specimen exercises the branch, so it is decoration* -- applies
+straight here, and #212's refinement does not rescue it, because that one distinguishes a branch
+with 200 specimens and no failing one from a branch with **none**, and this is none. What the
+digest wants first is the install-side half: scan `C:/Utility/Fiji.app`'s jars for a class whose
+constant pool holds both `ij/Prefs` and `props`, the way `scijava_index.index_jars` scans for the
+annotation index. If that finds a candidate the digest becomes a measured need; until it does, the
+honest record is the size plus this section. **The delta loses harder**: it names what moved,
+which is worth paying for only where something moves, and it would inherit the baseline defect
+#186 recorded for a channel that has no baseline problem.
+
+So the column keeps its size, `command_effects.js` gains the citation and no cell moves, and the
+ten `props-*` clauses below are what make the emptiness a standing measurement instead of a
+paragraph. That count is checked rather than written down --
+`tests/test_interlaunch.py::test_the_ten_clauses_are_what_three_documents_say_they_are` reads it
+off this file and holds the two documents quoting it to the same number.
 """
 
 from __future__ import annotations
@@ -241,6 +304,83 @@ BASELINE_WITNESS = "prefsDigest(PREFS_BASE)"
 #: `writeSpecimens()`'s skip. The specimens are the variable under test and launch b reused launch
 #: a's files, so the line that makes that safe -- digesting what it found -- is pinned by text.
 SKIP_LINE = "if (new File(p.file).exists()) { p.digest = dfile(new File(p.file)); continue; }"
+
+#: ------------------------------------------------------------------ ij.Prefs.props (#219)
+#: The mutators a `java.util.Properties` changes through. `putAll` and `loadFromXML` fire on
+#: nothing in the pinned tree and are asked anyway: what this derives is an **empty** population,
+#: and a population that is empty because the query was short is a different finding.
+PROPS_MUTATORS = ("put", "putAll", "setProperty", "remove", "clear", "load", "loadFromXML")
+
+#: The one file whose simple name `props` **is** `ij.Prefs.props`. Java resolves a simple name to
+#: a local, a parameter or a field of the enclosing class; a `static` field with default access is
+#: in scope unqualified nowhere else, and there is no inheritance path because nothing extends
+#: `Prefs`. So this is a scoping *proof* rather than a heuristic -- provided both escapes below
+#: stay empty, which is what the `props-escape` clause is for.
+PROPS_HOME = "ij/Prefs.java"
+
+#: Every write to `ij.Prefs.props` in the pinned tree, and what each one is. `:208` is the
+#: declaration, which runs at class initialisation; the other two are `Properties.load` of
+#: `IJ_Props.txt`, one in `Prefs.load` and one in the applet path `Prefs.load` delegates to.
+#: **There is no third**, and that is the whole of this ticket's first half.
+PROPS_WRITES = {"ij/Prefs.java": [208, 324, 352]}
+
+#: One ruling per file that mutates something else spelled `props`, naming what the identifier is
+#: there. [#212](https://github.com/aseeber/PyFiji/issues/212)'s rule: derive the population as a
+#: list with a ruling per member before pinning its size, because a count cannot say that its
+#: members are two different things. 49 of the 52 sites are somebody else's table and this is
+#: where each one says whose. `ij/ImageJ.java` is the sharp one -- a bare `props.put` inside
+#: package `ij` itself, which is the only place the scoping proof has to do any work.
+PROPS_RULINGS = {
+    "ij/ImageJ.java": "System.getProperties(), bound at :279 -- six `props.put` lines writing the "
+                      "JVM's proxy settings, in package `ij` and still not the field",
+    "ij/ImagePlus.java": "the VirtualStack's slice properties, bound at :1989",
+    "ij/gui/Roi.java": "the Roi's own property table, the private field at :122",
+    "ij/gui/RoiProperties.java": "a String, not a Properties at all: `roi.getProperties()` at :416",
+    "ij/io/FileOpener.java": "the TIFF description string's table, bound at :395 and again at :612",
+    "ij/io/RoiDecoder.java": "a String at :227 and :374 and a char[] at :536; none is a Properties",
+    "ij/macro/Functions.java": "three of them and none is ours: the macro `List.*` table (the "
+                               "field at :47), System.getProperties() (:4919), and a Properties "
+                               "parameter (:8284)",
+    "ij/plugin/FITS_Writer.java": "the image's own properties, bound at :226 and :236",
+    "ij/plugin/FileInfoVirtualStack.java": "the description string's table, bound at :119",
+    "ij/plugin/FolderOpener.java": "the VirtualStack's slice properties, bound at :396",
+    "ij/plugin/ImageInfo.java": "a String[], not a Properties: `getPropertiesAsArray()` at :538",
+    "ij/plugin/JavaProperties.java": "System.getProperties(), bound at :184",
+    "ij/plugin/ProxySettings.java": "System.getProperties(), the private field at :14",
+    "ij/plugin/StackWriter.java": "the image's own properties, bound at :132",
+}
+
+#: Every call site of `Prefs.load`, with the ruling that keeps it away from a row. Derived by
+#: `props_loaders()`; the map from site to reason is the authored half, exactly as `PREFS_WRITERS`
+#: above narrows a scan. Only the first two can reach `:324` at all -- `:766` passes `null` for
+#: `ij`, and `:324` is inside `if (ij!=null)`.
+PROPS_LOADERS = {
+    "ij/ImageJ.java:160": "the ImageJ constructor, which finishes before the first row",
+    "ij/ImageJ.java:766": "`batchMode && noGUI`, and it passes null for `ij`, so the branch "
+                          "holding the load is not entered",
+    "ij/IJ.java:424": "IJ.init(), whose four call sites all carry INIT_GUARD",
+}
+
+#: The guard every `IJ.init()` call site carries, pinned by text. `IJ.run` is how the harness
+#: drives a row, and this line is the reason driving one cannot re-enter `Prefs.load`.
+INIT_GUARD = "if (ij==null && Menus.getCommands()==null)"
+
+#: The env row that falsifies `INIT_GUARD` for every row of both halves -- read off the committed
+#: reference rather than argued. A launch that answers a size here had a command table, so the
+#: guard's second conjunct was false at row 1 and at row 424.
+COMMANDS_ROW = "Menus.getCommands().size()"
+
+#: The citation the `props` column costs, asserted present in the harness rather than assumed --
+#: the same move `BASELINE_WITNESS` makes below. A ruling nothing checks is what #219 was raised
+#: about, and a comment saying *why this is a size* is the only thing standing between the next
+#: reader and re-deriving all of it.
+PROPS_WITNESS = "tools/interlaunch.py --props"
+
+#: What the `props` column reads on every row of both halves. Pinned because the derivation says
+#: no row can move it and this is the observation that none did: the two check each other, and
+#: either alone is weaker. It moves on a re-drive against an install with a different
+#: `IJ_Props.txt`, which is a finding and not noise.
+PROPS_CELL = "378"
 
 #: What the machine still holds, measured 2026-08-23 with every launch in the reference long dead.
 #: `samples` is the survival of a channel; `temp` is the survival of one that is not a channel, and
@@ -460,6 +600,162 @@ def prefs_writers() -> dict[str, list[int]]:
         if hits:
             rel = "ij/" + path.relative_to(TREE).as_posix()
             out[rel] = hits
+    return out
+
+
+# ------------------------------------------------------------- ij.Prefs.props (#219)
+#: A simple name `props` being written: through one of the mutators, or by assignment (which is
+#: also how a declaration with an initialiser reads). The lookbehind drops `imp.props` and
+#: `myprops`, and dropping a **qualified** `x.props` is deliberate rather than convenient -- the
+#: qualified spelling of this field is `Prefs.props`, and `props_escapes()` is the scan for it, so
+#: the two together read every form. `=(?!=)` keeps `props ==` and `props !=` out.
+_PROPS_WRITE = re.compile(r"(?<![.\w$])props\s*(?:\.\s*(?:%s)\s*\(|=(?!=))"
+                          % "|".join(PROPS_MUTATORS))
+
+#: The two ways a class that is not `ij/Prefs.java` could name the field despite the scoping
+#: proof: spell it out, or import it. Both scanned over the whole tree, both expected empty.
+_PROPS_QUALIFIED = re.compile(r"\bPrefs\s*\.\s*props\b")
+_PROPS_IMPORT = re.compile(r"^\s*import\s+static\s+ij\s*\.\s*Prefs\s*\.")
+
+
+def _tree_lines(path: pathlib.Path) -> list[str]:
+    return path.read_text(encoding="utf-8", errors="replace").splitlines()
+
+
+def props_sites() -> list[dict[str, object]]:
+    """Every site in the pinned tree that writes a simple name `props`, with whose table it is.
+
+    `scope` is derived, not authored: a site is `ij.Prefs.props` exactly when it is in
+    `PROPS_HOME`, because the field is `static` with default access and a simple name reaches such
+    a field from nowhere else. Everything else is `foreign` and owes a `PROPS_RULINGS` entry --
+    named rather than silently dropped, which is the difference between a derivation and a grep
+    somebody tuned until it returned what they expected.
+    """
+    out: list[dict[str, object]] = []
+    if not TREE.exists():
+        return out
+    for path in sorted(TREE.rglob("*.java")):
+        rel = "ij/" + path.relative_to(TREE).as_posix()
+        for n, line in enumerate(_tree_lines(path), 1):
+            if _PROPS_WRITE.search(line):
+                # equivalent mutant: `PROPS_HOME in rel` reads the same over any tree, because a
+                # path can contain `ij/Prefs.java` only by being it -- every rel ends in the file
+                # name and no directory is called that. Recorded rather than fixtured, since no
+                # input distinguishes them (#157's rule).
+                out.append({"file": rel, "line": n, "text": line.strip(),
+                            "scope": "ij.Prefs.props" if rel == PROPS_HOME else "foreign"})
+    return out
+
+
+def props_writes() -> dict[str, list[int]]:
+    """The `ij.Prefs.props` writes alone, in `prefs_writers()`'s shape."""
+    out: dict[str, list[int]] = {}
+    for site in props_sites():
+        if site["scope"] == "ij.Prefs.props":
+            out.setdefault(str(site["file"]), []).append(int(site["line"]))
+    return out
+
+
+def props_escapes() -> dict[str, list[str]]:
+    """The two spellings that would defeat the scoping proof, wherever they appear.
+
+    A qualified `Prefs.props` outside `PROPS_HOME` reaches the field from any class in package
+    `ij`; a static import reaches it from anywhere. Both are empty in 1.54p, and that emptiness is
+    load-bearing -- without it `props_sites()`' `scope` column would be a guess.
+    """
+    out: dict[str, list[str]] = {"qualified": [], "static-import": []}
+    if not TREE.exists():
+        return out
+    for path in sorted(TREE.rglob("*.java")):
+        rel = "ij/" + path.relative_to(TREE).as_posix()
+        for n, line in enumerate(_tree_lines(path), 1):
+            if rel != PROPS_HOME and _PROPS_QUALIFIED.search(line):
+                out["qualified"].append("%s:%d" % (rel, n))
+            if _PROPS_IMPORT.search(line):
+                out["static-import"].append("%s:%d" % (rel, n))
+    return out
+
+
+def props_loaders() -> list[str]:
+    """Every `Prefs.load(...)` call site in the tree, as `file:line`.
+
+    The two writes at `PROPS_HOME:324` and `:352` are both inside `Prefs.load`, so the reachability
+    question is this list and nothing else: a row that cannot call `Prefs.load` cannot move the
+    table.
+    """
+    out: list[str] = []
+    if not TREE.exists():
+        return out
+    pattern = re.compile(r"\bPrefs\s*\.\s*load\s*\(")
+    for path in sorted(TREE.rglob("*.java")):
+        rel = "ij/" + path.relative_to(TREE).as_posix()
+        for n, line in enumerate(_tree_lines(path), 1):
+            if pattern.search(line):
+                out.append("%s:%d" % (rel, n))
+    return out
+
+
+def init_guards() -> list[tuple[int, bool]]:
+    """Every `init()` call site in `ij/IJ.java`, and whether the line above it is `INIT_GUARD`.
+
+    `IJ.run` is the harness's driver, and `init()` is the only way a *row* gets anywhere near
+    `Prefs.load`. Each call site is guarded; this reads the guard rather than repeating it.
+    """
+    path = TREE / "IJ.java"
+    if not path.exists():
+        return []
+    lines = _tree_lines(path)
+    out: list[tuple[int, bool]] = []
+    for n, line in enumerate(lines, 1):
+        if re.search(r"(?<![.\w])init\s*\(\s*\)\s*;", line):
+            prev = lines[n - 2].strip() if n >= 2 else ""
+            out.append((n, prev == INIT_GUARD))
+    return out
+
+
+def _positive(value: str | None) -> bool:
+    """Whether an env cell reads a count above zero. A missing row and a `0` say the same thing
+    here -- that nothing recorded a command table -- and both have to fire the same clause."""
+    try:
+        return int(str(value).strip()) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+def klass_file(klass: str) -> str:
+    """A row's `klass` column as a path into the pinned tree. `-` for the control rows."""
+    return "" if not klass or klass == "-" else klass.replace(".", "/") + ".java"
+
+
+def props_rows(base: pathlib.Path | None = None) -> list[str]:
+    """The rows whose own class holds a `Prefs.load` call site. Empty, and derived to be.
+
+    This is `PREFS_WRITERS`' narrowing asked of the other field: `prefs_writers()` finds three
+    files and three rows reach them; `props_loaders()` finds two files and **no row's class is
+    either of them**, so the population the ticket asked for is empty before reachability inside a
+    row is even a question.
+    """
+    files = {site.rsplit(":", 1)[0] for site in props_loaders()}
+    out: set[str] = set()
+    for name in ("a", "b"):
+        for row in half(name, base):
+            if klass_file(row["klass"]) in files:
+                out.add(row["label"])
+    return sorted(out)
+
+
+def props_cells(base: pathlib.Path | None = None) -> dict[str, list[str]]:
+    """`{half: the distinct `props` values its rows read}`. The observation half of the answer.
+
+    The derivation says no row can move the table. This says none did, 840 times, and it is the
+    only part of the argument that is a measurement of the running install rather than of its
+    source.
+    """
+    out: dict[str, list[str]] = {}
+    for name in ("a", "b"):
+        seen = {v for row in half(name, base)
+                for v in [fields(row["after_all"]).get("props")] if v is not None}
+        out[name] = sorted(seen)
     return out
 
 
@@ -722,7 +1018,61 @@ def findings() -> list[str]:
         bad.append(f"skip: {HARNESS.name} no longer digests a specimen file it found rather than "
                    f"rebuilding it, so the run directory's reuse is no longer recorded")
 
-    # 7. the machine, where it is here to be asked
+    # 7. `ij.Prefs.props`: the column is a size, and the population that could move it is empty
+    if TREE.exists():
+        if props_writes() != PROPS_WRITES:
+            bad.append(f"props-sites: the tree writes ij.Prefs.props at {props_writes()} and "
+                       f"PROPS_WRITES pins {PROPS_WRITES}; a write outside Prefs.load is a row's "
+                       f"way in and the size column's ruling is void")
+        foreign = {str(s["file"]) for s in props_sites() if s["scope"] == "foreign"}
+        unruled = sorted(foreign - set(PROPS_RULINGS))
+        if unruled:
+            bad.append(f"props-unruled: {unruled} write something spelled `props` and no ruling "
+                       f"says whose table it is; an unruled member is a reading nobody has done")
+        spare = sorted(set(PROPS_RULINGS) - foreign)
+        if spare:
+            bad.append(f"props-spare: PROPS_RULINGS rules {spare}, which write no `props` now; a "
+                       f"ruling about a line nobody can find is worse than none")
+        escapes = {k: v for k, v in props_escapes().items() if v}
+        if escapes:
+            bad.append(f"props-escape: {escapes} -- a class outside {PROPS_HOME} can now name the "
+                       f"field, so `scope` in props_sites() is a guess rather than Java's rule")
+        if props_loaders() != sorted(PROPS_LOADERS):
+            bad.append(f"props-loaders: Prefs.load is called at {props_loaders()} and "
+                       f"PROPS_LOADERS rules {sorted(PROPS_LOADERS)}; an unruled call site is a "
+                       f"path to the two writes")
+        unguarded = [n for n, ok in init_guards() if not ok]
+        if unguarded or not init_guards():
+            bad.append(f"props-guard: IJ.java calls init() at {unguarded or 'nowhere'} without "
+                       f"{INIT_GUARD!r} above it, so IJ.run can re-enter Prefs.load with a live "
+                       f"instance and a row can reach the table")
+        reaching = props_rows()
+        if reaching:
+            bad.append(f"props-row: {reaching} dispatch to a class that calls Prefs.load, so the "
+                       f"population #219 measured empty is not empty and the size column has to "
+                       f"be re-argued from a digest")
+    else:
+        # unfireable: a NOTE, and `hard` keeps it out of the exit code, like the writers clause
+        # above. Every test that reaches findings() runs where the tree is present.
+        bad.append(f"NOTE no ij1 source at {TREE.relative_to(ROOT).as_posix()}; the ij.Prefs.props "
+                   f"population is not derived on this machine")
+    blind = sorted(n for n in ("a", "b") if not _positive(env(n).get(COMMANDS_ROW)))
+    if blind:
+        bad.append(f"props-commands: half(s) {blind} record no {COMMANDS_ROW}, so nothing says "
+                   f"their launches had a command table -- and that is what falsifies INIT_GUARD "
+                   f"for every row")
+    if PROPS_WITNESS not in HARNESS.read_text(encoding="utf-8"):
+        bad.append(f"props-witness: {HARNESS.name} no longer cites {PROPS_WITNESS} beside the "
+                   f"`props` column, so the one line #219 cost is gone and the column is back to "
+                   f"being a size nobody ruled")
+    cells = props_cells()
+    off = {n: v for n, v in cells.items() if v != [PROPS_CELL]}
+    if off:
+        bad.append(f"props-cell: the `props` column reads {off} and the derivation says no row can "
+                   f"move it; either the install's IJ_Props.txt changed under a re-drive or the "
+                   f"derivation is wrong, and the two are told apart by re-running --props")
+
+    # 8. the machine, where it is here to be asked
     if SAMPLES_DIR.is_dir():
         live = probe()
         for key in ("samples_files", "samples_bytes"):
@@ -739,7 +1089,7 @@ def findings() -> list[str]:
                    f"first conjunct is wrong; it still fails `named`, and that is now the only "
                    f"reason it is out")
 
-    # 8. the asset is the derivation
+    # 9. the asset is the derivation
     if ASSET.exists():
         if committed() != table():
             bad.append(f"asset: {ASSET.name} is not what this module derives; re-run --write")
@@ -785,6 +1135,59 @@ def report() -> str:
     out.append("  what the precondition owes each")
     for row in channels():
         out.append("    %-10s %s" % (row["channel"], row["how"]))
+    out.append("")
+    sites = props_sites()
+    out.append("  the `props` column is a size, and the population that could move it (#219)")
+    out.append("    %-14s %d write(s) of a simple name `props`, %d of them ij.Prefs.props, %d "
+               "ruled foreign" % ("the field", len(sites),
+                                  sum(1 for s in sites if s["scope"] == "ij.Prefs.props"),
+                                  sum(1 for s in sites if s["scope"] == "foreign")))
+    out.append("    %-14s %s -- see --props" % ("the rows", props_rows() or "none: no row's class "
+                                                "holds a Prefs.load call site"))
+    out.append("    %-14s %s" % ("what it read", props_cells()))
+    return "\n".join(out)
+
+
+def props_text() -> str:
+    """The `props` column's whole answer, as a list with a ruling per member (#219)."""
+    sites = props_sites()
+    ours = [s for s in sites if s["scope"] == "ij.Prefs.props"]
+    foreign = [s for s in sites if s["scope"] == "foreign"]
+    out = ["== what can move ij.Prefs.props, and therefore the `props` column (#219) =="]
+    if not sites:
+        out.append("  the ij1 source tree is absent, so nothing below is derived here")
+        return "\n".join(out)
+    out.append("")
+    out.append("  the field: %d write(s) of a simple name `props` over the tree, %d of them ours"
+               % (len(sites), len(ours)))
+    for s in ours:
+        out.append("    %-24s %5d  %s" % (s["file"], s["line"], s["text"][:52]))
+    out.append("")
+    out.append("  the %d foreign writes, by file, with what the identifier is there" % len(foreign))
+    for f in sorted({str(s["file"]) for s in foreign}):
+        lines = [int(s["line"]) for s in foreign if s["file"] == f]
+        out.append("    %-36s %s" % (f, ",".join(str(n) for n in lines)))
+        out.append("    %-36s %s" % ("", PROPS_RULINGS.get(f, "UNRULED")))
+    out.append("")
+    esc = props_escapes()
+    out.append("  the two escapes the scoping proof needs empty")
+    for kind in ("qualified", "static-import"):
+        out.append("    %-14s %s" % (kind, esc[kind] or "none"))
+    out.append("")
+    out.append("  reachability: the writes are in Prefs.load, so the call sites are the question")
+    for site in props_loaders():
+        out.append("    %-22s %s" % (site, PROPS_LOADERS.get(site, "UNRULED")))
+    out.append("    %-22s %s" % ("IJ.init() guards",
+                                 "%d of %d call sites carry the guard"
+                                 % (sum(1 for _, ok in init_guards() if ok), len(init_guards()))))
+    out.append("    %-22s %s" % ("the guard's second half",
+                                 "%s = %s in both halves' env tables"
+                                 % (COMMANDS_ROW, env("a").get(COMMANDS_ROW))))
+    out.append("    %-22s %s" % ("rows whose class holds one", props_rows() or "none"))
+    out.append("")
+    out.append("  the observation: what the column actually read")
+    for name, values in sorted(props_cells().items()):
+        out.append("    half %s  %s" % (name, values))
     return "\n".join(out)
 
 
@@ -833,6 +1236,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="the ratchets")
     ap.add_argument("--diff", action="store_true", help="the two preconditions, field by field")
     ap.add_argument("--probe", action="store_true", help="what is still on this machine")
+    ap.add_argument("--props", action="store_true",
+                    help="what can move ij.Prefs.props, site by site (#219)")
     ap.add_argument("--write", action="store_true", help="re-derive the asset")
     args = ap.parse_args(argv)
 
@@ -841,6 +1246,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.probe:
         print(probe_text())
+        return 0
+    if args.props:
+        print(props_text())
         return 0
     if args.write:
         path = write()

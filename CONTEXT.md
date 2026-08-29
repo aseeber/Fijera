@@ -4904,6 +4904,21 @@ to the harness is a digest beside that count, and why it cost nothing to read: `
 renders a disagreement between the halves as `a: X | b: Y`, so the joined env table was already the
 differ for launch-level facts and this fact simply was not one of them.
 
+**The weaker form has an escape the delta does not, and
+[#219](https://github.com/aseeber/PyFiji/issues/219) took it.** A size is only dishonest where
+something can change the table without changing its size, so the answerable question is *which
+rows can* — and over the pinned 1.54p tree the answer is none. `ij.Prefs.props` is written at
+three sites, all three are `IJ_Props.txt` arriving through `Properties.load`, and the one method
+holding them has no call site behind a row: `IJ.init()` is the near miss, since `IJ.run` is the
+harness's own driver, and its guard's second conjunct is falsified by the env table's own
+`Menus.getCommands().size()`. So the column keeps its size and costs one citation rather than a
+digest, and the emptiness is ten `props-*` clauses in `tools/interlaunch.py` instead of a
+sentence. **A witness weaker than its subject is a defect only where the subject can move**, and
+deriving the population that could move it is cheaper than the instrument that would watch it.
+The other 49 writes of an identifier spelled `props` in that tree are why the derivation had to be
+a list with a ruling per member rather than a count: six of them are `props.put` lines inside
+package `ij` itself, and every one of the six means `System.getProperties()`.
+
 The hundred-and-twenty-third caution is the neighbouring shape and the two are worth keeping apart.
 There, a component's failure had no output of its own; here the output exists, is recorded on every
 row of both halves, and still cannot answer the question, because of what it is an output *of*. So

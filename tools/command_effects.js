@@ -1708,6 +1708,16 @@ function snapshot() {
     });
     s["props"] = g(function () {
         // `IJ_Props.txt` is in `Prefs.props`, not `Menus.menus` — measuring.md.
+        //
+        // A SIZE, ON PURPOSE, AND THE DERIVATION IS THE REASON -- #219. A size cannot see a
+        // replacement, so this cell would be the weak shape of the caution #186 wrote if any
+        // row could reach the table. None can, and that is measured rather than assumed:
+        // `ij.Prefs.props` is written at three sites in the whole 1.54p tree, all three are
+        // `IJ_Props.txt` arriving, and the only method holding them -- `Prefs.load` -- has no
+        // call site behind a row. `IJ.init()` is the one that gets close, since `IJ.run` is the
+        // driver below, and its guard's second conjunct is falsified by the env table's own
+        // `Menus.getCommands().size()`. `tools/interlaunch.py --props` is the reader; the 49
+        // other `props` writes in the tree are somebody else's table and it names each one.
         var p = staticField("ij.Prefs", "props");
         return p === null ? "ERR" : p.size();
     });

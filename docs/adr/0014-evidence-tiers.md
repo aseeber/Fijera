@@ -1231,6 +1231,16 @@ to the harness is `prefsDigest`, a digest of the baseline beside that count. The
 the state it changed from*, and `prefs` is the instance — it reports what moved since the snapshot,
 so it reads `-` at both control rows however far apart the two files were.
 
+**The caution's weaker shape — a witness that records a size — has an escape the delta does not,
+and [#219](https://github.com/aseeber/PyFiji/issues/219) took it rather than buying a second
+digest.** `props=378` is blind to a replacement only if something can replace an entry, so the
+answerable question is which rows can, and over the pinned tree none can: `ij.Prefs.props` is
+written at three sites, all three `IJ_Props.txt` arriving through `Properties.load`, and no call
+site of `Prefs.load` sits behind a row. So that column keeps its size and pays a citation instead,
+`interlaunch.py`'s ten `props-*` clauses hold the emptiness, and the rule for the next one is
+**derive the population that could move the thing before building the instrument that would watch
+it** — the digest here would have been apparatus in front of evidence.
+
 ### No third re-take, and one acceptance criterion cannot be met
 
 **No.** The only thing #186 changed in the harness is one env row's text, and no cell reads the env
