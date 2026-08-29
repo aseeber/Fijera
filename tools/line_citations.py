@@ -53,8 +53,25 @@ branch and the rest of the method ran two late. A sequence maintained by countin
 previous comment drifts from the first slip to the end of the function, which is why the check is
 worth more than the corrections: the same drift re-forms the next time a row is inserted.
 
+THE HALF NO ORACLE HERE CAN SEE, AND WHY #217 SAYS SO OUT LOUD
+--------------------------------------------------------------
+[#217](https://github.com/aseeber/PyFiji/issues/217) paid `DRIFT_DEBT` off -- the eight debted
+functions, two siblings they cite, and `menus.add_item`, which the residue reading below found
+rather than the debt. Those eleven functions carry **197** citations between them and the literal
+oracle reaches **22**: the rest are docstring ranges, inline comments and bare citations passing
+no literal ij1 writes, and **nothing in this repository can check one of them.** So the
+corrections divide into a checked handful and a hand reading, and `CORRECTED` records which
+functions had the hand reading and what shape each one's drift was, because the shape is the part
+a later reader can re-derive.
+
+`print_shifts` is the derivable half, and it is a **report and never a gate**. #182 measured why
+the name oracle cannot be one and #217 left that alone; what #217 added is that its total gets
+partitioned by `shape_of` before anyone quotes it, so a collision on `get(` is named rather than
+counted in beside a real slip.
+
     python tools/line_citations.py                  # the census, per file
     python tools/line_citations.py --check          # the ratchet
+    python tools/line_citations.py --shifts         # the weak oracle's residue, by shape
     python tools/line_citations.py --file menus.py  # one file, every disagreement named
 """
 from __future__ import annotations
@@ -328,21 +345,57 @@ def nearest_landing(cite: Cite, reach: int = 40) -> int | None:
 
 # Every function whose citations disagree today, with the count `--check` holds it to. A drift is
 # a wrong claim in the tree, so this is a DEBT and not a licence: #182 fixed `Menus.addMenuBar`,
-# which is what it was scoped to, and left these measured rather than half-corrected -- a
+# which is what it was scoped to, and left the rest measured rather than half-corrected -- a
 # subset-corrected function is worse than an uncorrected one, because a reader can no longer tell
 # which convention a comment follows. The count is what moves: red when it grows, and red when it
 # falls, because an unread pin is how a debt stops being one.
-DRIFT_DEBT = {
-    "folder_opener.show_dialog": (4, "#217: the dialog's rows read one line late"),
-    "macro_installer.install": (3, "#217: an off-by-one run through the AutoRun arms"),
-    "macro_installer.add_shortcut": (1, "#217: the whole function reads against another copy of "
-                                       "the file, not a slip -- its own docstring cites a "
-                                       "declaration line that is not the declaration"),
-    "executer.is_example": (1, "#217: `Editor.openExample` is nowhere near the cited range"),
-    "generic_dialog.add_string_field": (1, "#217: a range one line short of the replace it names"),
-    "image_plus.crop_options": (1, "#217: the option parser reads two lines late"),
-    "opener.convert_gray_jpeg_to_8_bits": (1, "#217: cites the javadoc above the method"),
-    "url_opener.open_sample": (1, "#217: the mid-slice jump reads one line late"),
+#
+# **EMPTY since [#217](https://github.com/aseeber/PyFiji/issues/217)**, which paid off all eight
+# entries -- and empty is the state to be suspicious of, not the state to celebrate: it makes
+# `DRIFT` the only clause the real tree can reach, and the three clauses below it fire on planted
+# debt alone. `tests/test_line_citations.py` plants one for each rather than reading a live entry,
+# so the mechanism stays exercised while nothing owes it anything. A future ticket that measures a
+# drift it cannot correct in the same commit adds its entry back here, with its count and reason.
+DRIFT_DEBT: dict[str, tuple[int, str]] = {}
+
+
+# What #217 corrected, and it is a table of SHAPES rather than of counts, because the shape is
+# what tells the next reader which question to ask. The module docstring above has the ratio these
+# entries are worth reading against: the literal oracle reaches a small minority of the citations
+# these functions carry, and every other one of them is a hand reading no oracle here can see.
+# Kept as prose because that is honest about what it is -- a reading, dated by its ticket -- and
+# `print_shifts` is where the part that IS derivable gets re-derived on every run.
+CORRECTED = {
+    "menus.add_item": "NOT debted, and not a coincidence either: §5 offered its `{8: 3}` as the "
+                      "worked example of a collision on `add(` from #182 to #217, and every one "
+                      "of its citations into `addItem` is eight to twelve lines early. The 0 in "
+                      "the histogram that refuted the constant reading was itself the collision",
+    "folder_opener.show_dialog": "two runs: the head two (then one) lines early, and one line "
+                                 "late from the `Scale:` field to the end -- and the boundary is "
+                                 "the comment naming the untranscribed TextListener block, whose "
+                                 "range had swallowed the `Scale:` line",
+    "macro_installer.install": "one line late through the `AutoRun`, `Popup Menu` and "
+                               "`Tool Selected` arms, correct on either side of them",
+    "macro_installer._add_to_sub_menu": "not debted, and corrected anyway: it is `install`'s own "
+                                        "`inSubMenu` arm extracted, and #182's `addSubMenu` is "
+                                        "the precedent for taking a sibling in the same run",
+    "macro_installer.reset_menu": "one citation, and only because `install`'s docstring names "
+                                  "the same method: correcting one and not the other is the "
+                                  "half-converted state this whole debt exists to prevent",
+    "macro_installer.add_shortcut": "not a slip -- a flat 19 lines past the pinned tree over 15 "
+                                    "citations, docstring included, so the whole function was "
+                                    "read against another copy of the file",
+    "executer.is_example": "a flat 267 lines past `Editor.openExample`, over two citations. The "
+                           "same shape as `add_shortcut` and almost none of the evidence: two "
+                           "adjacent citations agreeing is one hand-written pair, not a copy",
+    "generic_dialog.add_string_field": "no run at all -- four separate slips of one and two lines "
+                                       "in one method, whose own extent was already right",
+    "image_plus.crop_options": "one line early through the `whole` arm, two from `crop()` on",
+    "opener.convert_gray_jpeg_to_8_bits": "a flat four lines early, docstring included: the range "
+                                          "named the javadoc line and the four above it",
+    "url_opener.open_sample": "one late over two runs with a two-citation island between them "
+                              "that was right all along, and two prose citations one line EARLY. "
+                              "No single copy of the file explains both directions",
 }
 
 
@@ -403,18 +456,109 @@ def report(a: dict, out=sys.stdout) -> None:
         print("  %-40s %d%s" % (key, n, "  (debt: %s)" % debt[1] if debt else ""), file=out)
 
 
-def print_shifts(a: dict, out=sys.stdout) -> None:
-    """The weaker name oracle over every citation, as a per-function histogram."""
-    per = collections.defaultdict(collections.Counter)
+def landings(a: dict) -> dict[str, list[tuple[int, int | None]]]:
+    """Every citation's weak-oracle landing, per function, in the order the file writes them.
+
+    `(line, shift)` where `shift` is 0 if the cited range already holds a name the statement
+    calls, None where the oracle cannot answer -- the statement calls nothing, or no shift within
+    reach satisfies it -- and a signed offset otherwise. File order is the load-bearing part:
+    §5's shapes are about how a function's citations move *relative to each other*, and a
+    histogram has thrown that away before you can ask.
+    """
+    per = collections.defaultdict(list)
     for cite in a["all"]:
-        per[_key(cite)][nearest_landing(cite)] += 1
-    moved = {k: h for k, h in per.items() if any(s for s in h if s)}
-    total = sum(v for h in moved.values() for s, v in h.items() if s)
+        per[_key(cite)].append((cite.line, nearest_landing(cite)))
+    return {key: sorted(rows) for key, rows in per.items()}
+
+
+#: The order `shape_of` tries them in, narrowest description first.
+SHAPES = ("CONSTANT", "RUN", "LONE", "MIXED")
+
+
+def shape_of(rows: list[tuple[int, int | None]]) -> str | None:
+    """Which of `docs/wayfinder/the-drifting-citation.md` §5's three shapes these landings are.
+
+    §5 has been a **reading** for four tickets -- something a person did to a histogram -- and
+    [#217](https://github.com/aseeber/PyFiji/issues/217) needed it derived, because its third
+    acceptance criterion is that the residue's coincidences are *named rather than counted into
+    the total*. A total that adds citations of real drift to collisions on `get(` is a number
+    nobody can act on, and the shape is what says which one you are looking at.
+
+    **Each name is a description and not a conclusion**, which is the correction #217 made to §5.
+    `CONSTANT` says every citation that moved moved by the same amount; it does NOT say *another
+    copy of the file*, because §7 measured that a constant shift passing its order test is only
+    the absence of the evidence that would refute it, and a constant shift of ONE is
+    indistinguishable from a single slip. Read the size and then decide.
+
+    None where nothing moved. Otherwise, in order:
+
+    * **CONSTANT** -- two or more land elsewhere, all at the same offset, and *none* lands at 0.
+      A citation that already agrees refutes the reading, because one copy of a file shifts a
+      method's lines and does not leave some of them behind -- and a 0 that turns out to be a
+      collision therefore hides this shape rather than merely diluting it, which is what
+      `menus.add_item` did from #182 to #217 (§5).
+    * **RUN** -- two or more land elsewhere and no two consecutive answered landings differ by
+      more than one line. That is the MECHANISM rather than a threshold: counting forward from
+      the previous comment slips one line at a time, so `0, 1, 2` and a block of `-1` that
+      recovers to `0` and slips again are both this, and `0` next to `8` is not.
+    * **LONE** -- exactly one citation in the whole function lands elsewhere. §5's third shape
+      and the weakest evidence of anything: `get(`, `add(` and `size(` are everywhere, so one
+      row on its own is more likely a collision than a slip.
+    * **MIXED** -- none of the three fits, so nobody has read it and the histogram is the answer.
+
+    **Bounded by how few citations the oracle answers, and `macro_installer.add_shortcut` is the
+    demonstration.** Its whole function was a flat -19 against the pinned tree -- the hand reading
+    over all 15 of its citations, and it was right -- while `nearest_landing` answered on two of
+    them and read `{-19: 1, -18: 1}`, because one cited a range a line short of what it names. Two
+    values one apart is RUN. So this disagreed with the truth on the clearest CONSTANT case in the
+    tree, for the honest reason that it was shown two rows out of fifteen. A shape is a question to
+    ask; the answer is in the java.
+    """
+    moved = [s for _, s in rows if s]
+    if not moved:
+        return None
+    if len(moved) == 1:
+        return "LONE"
+    if len(set(moved)) == 1 and not any(s == 0 for _, s in rows):
+        return "CONSTANT"
+    seq = [s for _, s in rows if s is not None]
+    if all(abs(b - a) <= 1 for a, b in zip(seq, seq[1:])):
+        return "RUN"
+    return "MIXED"
+
+
+def shift_shapes(a: dict) -> dict[str, list[tuple[str, list[tuple[int, int | None]]]]]:
+    """The residue, partitioned by shape, biggest function first within each."""
+    out: dict[str, list] = {shape: [] for shape in SHAPES}
+    for key, rows in landings(a).items():
+        shape = shape_of(rows)
+        if shape:
+            out[shape].append((key, rows))
+    for rows in out.values():
+        rows.sort(key=lambda kv: -len([s for _, s in kv[1] if s]))
+    return out
+
+
+def print_shifts(a: dict, out=sys.stdout) -> None:
+    """The weaker name oracle over every citation, as a per-function histogram and a partition.
+
+    A **report and never a gate**, which is what #182 measured and what #217 left alone: the
+    reading below is precise enough to tell a reader which question to ask and nowhere near
+    precise enough to fail a build on.
+    """
+    per = shift_shapes(a)
+    moved = [kv for shape in SHAPES for kv in per[shape]]
+    total = sum(len([s for _, s in rows if s]) for _, rows in moved)
     print(f"{len(moved)} function(s) hold a citation the name oracle lands elsewhere, "
           f"{total} citation(s) in all", file=out)
-    for key, hist in sorted(moved.items(), key=lambda kv: -sum(v for s, v in kv[1].items() if s)):
-        shown = {s: n for s, n in sorted(hist.items(), key=lambda x: (x[0] is None, x[0]))}
-        print("  %-40s %s" % (key, shown), file=out)
+    for shape in SHAPES:
+        n = sum(len([s for _, s in rows if s]) for _, rows in per[shape])
+        print(f"  {shape}: {len(per[shape])} function(s), {n} citation(s)", file=out)
+    for shape in SHAPES:
+        for key, rows in per[shape]:
+            hist = collections.Counter(s for _, s in rows)
+            shown = {s: n for s, n in sorted(hist.items(), key=lambda x: (x[0] is None, x[0]))}
+            print("  %-9s %-40s %s" % (shape, key, shown), file=out)
 
 
 def main(argv=None) -> int:

@@ -1374,7 +1374,7 @@ def test_every_example_rows_action_is_a_filename_and_never_its_label():
     source rows as file-driven.
 
     Five extensions and no others, because `Editor.openExample` tests exactly those
-    (`Editor.java:1227-1232`) and returns false for anything else — so a row whose action
+    (`Editor.java:960-966`) and returns false for anything else — so a row whose action
     command had a sixth extension would be a silent row rather than an example.
     """
     prefs.reset()
@@ -1846,7 +1846,7 @@ def test_openRecent_asks_the_menu_and_not_the_file_extension(tmp_path):
 
 
 def test_is_example_asks_the_five_extensions_and_nothing_else():
-    """`Editor.openExample`'s guard, `Editor.java:1227-1232`, and **all of it.**
+    """`Editor.openExample`'s guard, `Editor.java:960-966`, and **all of it.**
 
     A membership check against the tree stood here until mutation testing showed it made the
     extension test dead — and it was a divergence besides, since ij1 claims any command

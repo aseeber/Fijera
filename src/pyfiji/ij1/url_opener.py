@@ -362,13 +362,13 @@ def open_sample(url_or_name):
     each one's whole observable is asserted against Fiji's own two cells —
     `tests/test_bat_cochlea_volume.py` for the first and
     `tests/test_open_samples_rows.py` for the other ten. Between them they cover the
-    branches this function has: the mid-stack jump at `:58-60` (two rows), the fi fill at
-    `:52-56` (all eleven), and the gate at `:41-51` (none of the eleven, five of the
+    branches this function has: the mid-stack jump at `:57-59` (two rows), the fi fill at
+    `:52-55` (all eleven), and the gate at `:41-51` (none of the eleven, five of the
     twenty-five refusals).
 
     THE FI FILL IS THE ONLY LINE HERE WITH A LASTING EFFECT
     ------------------------------------------------------
-    `:52-56` is the whole reason a sample's `img.fi` names a URL at all::
+    `:52-55` is the whole reason a sample's `img.fi` names a URL at all::
 
         FileInfo fi = imp.getOriginalFileInfo();
         if (fi!=null && (fi.url==null || fi.url.length()==0)) {
@@ -390,21 +390,21 @@ def open_sample(url_or_name):
 
     NOT TRANSCRIBED, and each one is somebody's ticket rather than a shortcut:
 
-    * **`:37-38`, `convertGrayJpegTo8Bits`** for a `COLOR_RGB` result. **Still not
+    * **`:38-39`, `convertGrayJpegTo8Bits`** for a `COLOR_RGB` result. **Still not
       transcribed here, and #57 is why it is not needed here**: no zipped-TIFF row can be
       RGB, and the eleven JPEG rows reach the *same* call one layer down, inside
       `opener.open_jpeg_or_gif` (`Opener.java:708-709`). Two call sites in ij1, one of them
       unreachable from this path — so a transcription of this line would fire on nothing and
       a reader who saw it missing would look for the collapse in the wrong module.
-    * **`:39`, `WindowManager.checkForDuplicateName = true`**, which makes the *next*
+    * **`:40`, `WindowManager.checkForDuplicateName = true`**, which makes the *next*
       `addWindow` rename a colliding title. PyFiji's `make_unique_name` exists
       (`window_manager.py`) and nothing sets a flag to arm it; the eleven sample titles
       are distinct and the precondition's two windows are `second` and `s.tif`, so no
       measured row can collide. A row opened twice would, and that is a real gap.
-    * **`:57`, `Opener.getLoadRate`**, the *"(2.3MB/sec)"* suffix `show` puts in the
+    * **`:56`, `Opener.getLoadRate`**, the *"(2.3MB/sec)"* suffix `show` puts in the
       status line. It needs a start time this has (`:33`) and a formatter this does not,
       and the status line is not in #43's reference.
-    * **`:58-60`, the `flybrain`/`t1-head` mid-slice jump.** `imp.setSlice(size/2)`
+    * **`:57-59`, the `flybrain`/`t1-head` mid-slice jump.** `imp.setSlice(size/2)`
       for exactly two title prefixes, and `Fly Brain` is one of the eleven — so it is
       transcribed rather than dropped, since the row it changes is in scope.
 
@@ -425,19 +425,19 @@ def open_sample(url_or_name):
     Corrected anyway, because ADR 0005 is about the original's order and not about what a
     test happens to be able to see.
     """
-    url = image_url(url_or_name)                        # :35
-    imp = ImagePlus.from_path_or_url(url)               # :36
+    url = image_url(url_or_name)                        # :34
+    imp = ImagePlus.from_path_or_url(url)               # :35
     if imp is None:
         return
     fi = imp.original_file_info()                       # :41 — BEFORE the gate, as ij1 does
     imp = wrap_composite(url_or_name, imp)              # :42-51
-    if fi is not None and not fi.url:                   # :53
-        fi.url = url                                    # :54
-        imp.file_info = fi                              # :55 — see above
-    imp.show()                                          # :57
-    title = imp.title                                   # :58
-    if title is not None and title.startswith(("flybrain", "t1-head")):   # :59
-        imp.set_slice(imp.stack_size() // 2)            # :60
+    if fi is not None and not fi.url:                   # :52
+        fi.url = url                                    # :53
+        imp.file_info = fi                              # :54 — see above
+    imp.show()                                          # :56
+    title = imp.title                                   # :57
+    if title is not None and title.startswith(("flybrain", "t1-head")):   # :58
+        imp.set_slice(imp.stack_size() // 2)            # :59
     return imp
 
 
