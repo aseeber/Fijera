@@ -201,3 +201,34 @@ the tree names `showMessageWithCancel` any more** — which is checkable, and is
 after either branch and are genuinely absent. So `apply_rgb_stack` is a complete method
 its caller cannot reach — #147's rule that a built arm and a working row are two
 deliverables, showing up as a live example.
+
+## 9. #195: the sentence §6 made false stayed on the page for a ticket
+
+§6 records that `showDialog:122` was not transcribed and that #167 built it. It did not record
+that the **docstring three lines above the new call went on saying the opposite**, and nothing
+in the tree could have said so:
+
+> ~~*"`ip.resetBinaryThreshold()` (`:122`) is a named absence"*~~
+
+That sentence sat at `maximum_finder.py:565` while `:595` — the first statement of the same
+method's body — called `imp.reset_binary_threshold()` under the comment `# :122`, citing the
+very line the docstring called missing. Both were written by #167, in the same commit.
+
+**No ratchet here reads a claim in that direction.** `claim_audit` audits *you said you wait on
+X and X is built*; `MECHANISM_GAPS` counts refusals; `--pane mechanism` ranks what refuses. An
+absence that stops being true simply stops being anything, and the hundred-and-thirteenth
+caution's *"an absence named in a docstring owes either a raise that cites it or a sentence
+saying which arm the code takes instead"* had no oracle for the third case, where the sentence
+is there and has gone false.
+
+[#195](https://github.com/aseeber/PyFiji/issues/195) built one: `tools/silent_arms.py` sweeps
+`src/pyfiji` for a call named absent whose snake form the same module calls live. Sixteen raw
+candidates, **this one defect**, and the other fifteen sorted by three derivations and two
+pinned readings. The ticket's own headline predicate — *does the naming method return normally*
+— came back 146 of 146, which is why the finding is the polarity and not the population.
+
+The sequel worth carrying: **the sweep then fired on the fix.** Striking the old wording keeps
+it readable and keeps it spelling the claim, so the repair looked exactly like the defect until
+the tool learned this tree's correction idiom — a `~~strike~~` carrying a ticket number. That
+gate exists because the fix was applied and the tool re-run, which is now a rule in
+`docs/agents/testing-instruments.md`.

@@ -2,7 +2,7 @@
 
 `docs/agents/measuring.md` is about measuring Fiji. This file is about the other direction: an
 instrument in `tools/` that publishes a committed asset and gates it with `--check` is itself code
-nobody measured, and **58 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, [#220](https://github.com/aseeber/PyFiji/issues/220) the 53rd, [#193](https://github.com/aseeber/PyFiji/issues/193) the 54th (`port_barrier`), [#199](https://github.com/aseeber/PyFiji/issues/199) the 55th (`scijava_index`), [#241](https://github.com/aseeber/PyFiji/issues/241) the 56th (`prose_pins`), [#235](https://github.com/aseeber/PyFiji/issues/235) the 57th (`range_citations`) and [#216](https://github.com/aseeber/PyFiji/issues/216) the 58th (`bullet_citations`), and it was stale every time before the ticket that added it noticed -- except at #193, #199, #241, #235 and #216, which each found the written figure matching the derived one, five in a row, and that run is the reason to think the reading is the practice rather than the luck. **`prose_pins` is the instrument for the class of claim those three kept getting right by hand**, which is worth noticing: this sentence is not one of the claims it checks, because its number sits beside no symbol — and that is why the figure written here was **47** while the tool derived 48, found by #213 running it over an unrelated edit. It is still no argument for writing the next one down — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
+nobody measured, and **59 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, [#220](https://github.com/aseeber/PyFiji/issues/220) the 53rd, [#193](https://github.com/aseeber/PyFiji/issues/193) the 54th (`port_barrier`), [#199](https://github.com/aseeber/PyFiji/issues/199) the 55th (`scijava_index`), [#241](https://github.com/aseeber/PyFiji/issues/241) the 56th (`prose_pins`), [#235](https://github.com/aseeber/PyFiji/issues/235) the 57th (`range_citations`) [#216](https://github.com/aseeber/PyFiji/issues/216) the 58th (`bullet_citations`) and [#195](https://github.com/aseeber/PyFiji/issues/195) the 59th (`silent_arms`), and it was stale every time before the ticket that added it noticed -- except at #193, #199, #241, #235, #216 and #195, which each found the written figure matching the derived one, six in a row, and that run is the reason to think the reading is the practice rather than the luck. **`prose_pins` is the instrument for the class of claim those three kept getting right by hand**, which is worth noticing: this sentence is not one of the claims it checks, because its number sits beside no symbol — and that is why the figure written here was **47** while the tool derived 48, found by #213 running it over an unrelated edit. It is still no argument for writing the next one down — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
 instruments over that population and they ask different questions**, which is the split worth
 knowing before reaching for either:
 
@@ -738,6 +738,64 @@ Two things generalise past bullets:
   in the real word order and make it a **true** citation, so the sweep is *right* about it
   rather than skipping it.
 
+### When the ticket's own discriminator sorts everything into one bin, that is the finding
+
+[#195](https://github.com/aseeber/PyFiji/issues/195) asked how many transcribed rows take one
+arm of an unasked question in silence, and proposed the discriminator itself: *whether the same
+method both names the call in prose and returns normally*. It derives — `silent_arms.arms()`
+derives it, both strictly and weakly — and over the live tree the strict answer is **146 of 146
+run and 0 refuse**. The marker is simply never written on a refusal, because a refusal already
+has its own artefact.
+
+The temptation at that point is to report *"the population is all of them"* and stop, and it is
+the wrong move twice over. **A predicate that partitions a population into itself and the empty
+set has not been shown false; it has been shown to be asking at the wrong unit.** The question
+had to be re-asked one layer down, and the answer that discriminates turned out to be the
+opposite polarity: `claim_audit` asks *you said you wait on X and X is built*; nothing asked
+*you said X is absent and this module calls X*. One live defect, found immediately — a
+docstring that had called `resetBinaryThreshold` a named absence for a whole ticket after #167
+built it.
+
+Two things generalise:
+
+* **Keep the empty measurement and pin it.** `silent_arms` still derives and still reports the
+  refusing population at zero, with a clause that fires if it moves. A measurement that
+  discriminates nothing today is the thing that speaks up when it changes, and deleting it
+  because it is boring is how the next reader has to re-derive it to find out it is still zero.
+  Derive **both** halves where a predicate has a strict and a weak reading: 23 of the 150 sit in
+  a scope that *can* reach a raise, and reporting only that number would have read as though a
+  sixth of the population were covered.
+* **Ask whether any two of your derived units came back identical.** None of `silent_arms`' nine
+  clauses would have found it, and it is not a count error: four sites in `ij1/__init__.py` share
+  one item text, because that file's module index is **column-aligned** — a name at column 4,
+  its description indented under it, no blank line between entries — and the paragraph walk folds
+  the whole table. **A boundary that cannot separate two claims has not lost either of them**, so
+  every count stays right and nothing goes red; what is lost is which call each site is about,
+  which is what every gate downstream reads. Pinned in `COLLIDING_ITEMS` with the shape that
+  beats it and the direction of the error — a too-wide unit makes the gates *more* permissive, so
+  a real defect there is still printed. Precision, not coverage.
+* **A pin at zero owes either a live near miss or a fixture, and say which.** `silent_arms`'
+  `arity` gate rejects nothing over the tree, because an earlier gate reaches its only
+  candidate first. Rather than delete it or leave it unexercised, the near miss is pinned by
+  name in `ARITY_NEAR_MISS` and a test asserts it is still produced **and still taken by the
+  earlier gate** — so the day the earlier gate stops matching, the pin moves and somebody looks.
+  This is #226's vacuous-pin rule with the cheapest honest answer to it.
+
+### A sweep will read the correction as the defect unless it knows the strike
+
+`silent_arms` fired on `maximum_finder.py:565` — correctly. The fix struck the old sentence and
+named the ticket, which is this tree's correction idiom, and **the tool then fired on its own
+fix**, because the struck text still spells the claim. The gate that resolves it (`corrected`:
+the call sits inside a `~~struck~~` span in an item that cites a `#N`) was found by running the
+tool over the repair rather than by designing for it, and `claim_audit.CORRECTED` had been
+reading the same two marks for the same reason all along.
+
+The rule for any new prose sweep: **before you pin your findings at zero, apply your own fix and
+run it again.** A sweep whose green depends on nobody having corrected anything yet is green for
+a reason that expires on the first repair — and the strike is not optional, because deleting the
+sentence instead loses the reading somebody did. A strike with no ticket number is a deletion
+and is deliberately *not* excused: the correction has to say who took it.
+
 ## What a ticket owes
 
 - Adding a `check()` clause? Give it a tag and a test that plants a fault only it catches, then
@@ -756,6 +814,13 @@ Two things generalise past bullets:
   Quote something the item says in the same sentence, or name the item and drop the ordinal.
   `python tools/bullet_citations.py --check` resolves the three in-tree targets and reads the
   quotation against the item the ordinal lands on (#216).
+- Naming an ij1 call as **absent** in a docstring — a `NOT` + ` TRANSCRIBED` item, or the
+  inline *named absence* idiom? The absence owes either a raise that cites it or a sentence
+  saying which arm the code takes instead, and **the sentence has to still be true**.
+  `python tools/silent_arms.py --check` reports any site naming a call the same module makes
+  live, and pins the row exposure — 31 rows sit on a module that names an absence and are
+  declared in no gap table (#195). Correcting one? Strike the old wording and name the ticket;
+  a bare deletion loses the reading and an unstruck rewrite fires the sweep again.
 - Adding a tool, or changing what a `--check` needs to run? `python tools/check_sweep.py --check`,
   and if your tool cannot answer a bare one, `BARE_CHECK` beside it saying which of the three
   kinds it is. An undeclared refusal and a crash are the same exit code to a sweep.
@@ -764,5 +829,12 @@ Two things generalise past bullets:
   naming what would restore the comparison. A green exit and a green exit that compared nothing
   are the same statement otherwise (#228). Both halves, or the sweep fires: a tag no source
   writes is `unprintable:`, and a tag no declaration names is `undeclined:`.
+- Adding a tool? It also owes a `CLAUSE_DEBT` entry, and **`--tool <yours>` will not tell you
+  so.** The per-tool lens reads your clauses; the `unpinned:` clause reads the *population*, and
+  a swept tool with no pin fires it. #195 had `check_clauses --tool silent_arms` green at 10
+  clauses / 10 firing / debt 0 and `check_clauses --check` red, with **eleven**
+  `tests/test_check_clauses.py` failures — every test that plants one fault and asserts only its
+  own tag fired, because `unpinned` fired beside it. A lens narrowed to your subject cannot
+  report a fact about the set your subject just joined.
 - Either way: `python tools/check_clauses.py --check` and `python tools/check_sweep.py --check`
   before the commit.

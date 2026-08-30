@@ -1,0 +1,1004 @@
+"""Named absences: where a docstring says a call is missing and the code runs on anyway.
+
+`CONTEXT.md`'s hundred-and-thirteenth caution ([#167](https://github.com/aseeber/PyFiji/issues/167))
+states the rule this tool is the oracle for, in its own words:
+
+> **A prose absence and a raised refusal are not the same artefact, and only one of them is
+> measured.** The habit that follows: an absence named in a docstring owes either a raise that
+> cites it or a sentence saying which arm the code takes instead. `maximum_finder` had the
+> sentence and the sentence was wrong about its own reason, which is the failure mode a raise
+> does not have.
+
+`Find Maxima...` ran the whole time, silently taking one arm of a question it never asked. It was
+found by a 27-row hand sweep ([#150](https://github.com/aseeber/PyFiji/issues/150)) and by
+nothing else, because a prose absence is not a refusal: `claim_audit` has nothing to audit,
+`executer.MECHANISM_GAPS` has nothing to count, and `command_survey --pane mechanism` ranks only
+what refuses. Three instruments, one blind spot, and it is the same blind spot in all three.
+
+WHAT #195 ASKED, AND WHY THE PREDICATE IT PROPOSED IS THE WRONG ONE
+==================================================================
+
+The ticket proposed a discriminator: *whether the same method both names the call and returns
+normally*. It is derivable -- `arms()` derives it both ways, strictly and weakly, and `findings`
+keeps it, because a measurement that discriminates nothing today is still the thing that would
+speak up if it changed. But it discriminates nothing today, and that is the first finding:
+
+**All 146 named-absence sites are on a path that runs. Not one sits in a scope where every path
+raises.** 23 sit in a scope that *can* reach a raise down some branch, which is why both halves
+are derived: a scope holding a refusal still hands this reader the silent arm, and reporting
+only the weak number would read as though a fifth of the population were covered. The strict
+number is 0 and the marker is simply never written on a refusal -- a refusal already has its own
+artefact, a `NotTranscribed` raise, and the modules that raise do not also narrate in the same
+scope. So *runs rather than raises* partitions the population into itself and the empty set, and
+a population question whose answer is **all of them** has to be asked again at a different unit.
+
+The unit it has to be asked at is one layer down from where the ticket looked, and #195's own
+first draft got this wrong in a way worth recording: it read a `NOT` + `TRANSCRIBED` **heading**
+as the site. But a heading is not an absence, its **items** are: of the 38 block-marker lines,
+**21 are headings** governing 86 items between them, and 17 govern nothing and are one site
+each -- which is the 103. With only the headings recorded, `polygon_filler.py:94`'s
+five-argument `setPolygon` sat outside every window the tool looked through. The `arity` gate
+therefore had no specimen, and **the tool's own gate clause is what said so**. #227's rule,
+arriving unprompted: the unit is the site.
+
+THE UNIT IS THE SITE AND THE DEFECT IS THE INVERSE ONE
+=======================================================
+
+What does discriminate is the polarity `claim_audit` cannot read. That tool asks *you said you
+wait on X, but X is built*; its verbs are `waits`/`refuses`/`wants`, present tense, and the
+hundred-and-thirty-first caution already recorded that it found four copies of one false sentence
+and missed a fifth because *"shows"* is not a verb it reads. **The idiom this tool sweeps for
+is not a verb it reads either.** So the mirror defect has never been checked at all:
+
+    a site names an ij1 call as absent, and the same module CALLS that call, live.
+
+`maximum_finder.py:565` said of `` `ip.resetBinaryThreshold()` (`:122`) `` that it was an
+absence this module had named, while `:595` called `imp.reset_binary_threshold()` under the
+citation `# :122` -- the very line. #195 fixed it. The absence sentence outlived the thing it described, and no ratchet in the tree could
+have said so, because every ratchet here reads claims about what is *missing* from PyFiji and
+this is a claim about what is missing that is no longer true.
+
+That is the gated clause. The rest of the run is a census, because the honest verdicts are
+readings and `stale` is the only one that derives.
+
+FOUR GATES, AND EACH OWES A SPECIMEN
+====================================
+
+The raw join -- *a camel-case call named in the naive window around a marker, whose snake form
+is called live in the same module* -- returns **16** candidates over the tree. **One** was a
+defect. The other fifteen are the tool's derivation, not its exemption list, and `GATED` pins
+how many each gate rejects so a gate that stops rejecting anything goes red:
+
+* **`bounded` (5)** -- the marker's subject is its own bullet item, or its own sentence for an
+  inline marker; not a window of lines. `plugin_filter_runner.py:579` writes the inline idiom
+  about *"the threshold carry at `:214-222`"*, and a four-line window swept up `setRoi` from
+  three lines above, which the marker is not about. A window bounded by lines is bounded on the
+  wrong axis -- #216's finding, arriving on a second subject.
+* **`corrected` (1)** -- the call is inside a `~~struck~~` span in an item that cites a ticket.
+  This tree corrects a sentence by striking it and naming the ticket, so the old wording stays
+  readable and stops being a claim; `claim_audit.CORRECTED` reads the same two marks for the
+  same reason. Without this gate a sweep reports every correction as the defect it corrects --
+  which this one did, **on the very sentence #195 rewrote to fix its own finding**, and that is
+  how the gate was found rather than designed.
+* **`subject` (8)** -- a list item's subject is its **bolded lead**, `* **<the thing>**`, and
+  everything after it is the reason. The reason routinely names calls the item is not about:
+  `plugin_filter_runner.py:138`'s subject is *"Escape polling"* and its body says in as many
+  words that the reads *"are transcribed"*; `duplicator.py:108`'s is `VirtualStack` and
+  `setDisplayRange` is only what `isVirtual()` gates. This is the largest gate and it is the
+  one that turns a per-file grep into a per-claim reading.
+* **`arity` (0)** -- the prose spells the absent overload's parameter list, and Java overloads
+  where Python does not. No live specimen: see `ARITY_NEAR_MISS`. It also **cannot apply where
+  the definition is not local**: `maximum_finder`'s own defect names a method on `ImagePlus`, so
+  the module holds the call and not the `def`, and the arity has nothing to be compared against.
+  That is a bound rather than a hole -- the other three gates read the prose alone and are the
+  reason 15 of 16 are resolved -- but it means the `RULED` residue is where a same-arity overload
+  will keep landing, which is exactly what both entries are.
+
+**`RULED` is the residue, and it is a reading rather than a gate** -- pinned by path with its
+reason, in the two directions `bullet_citations.RULED` uses. Two entries, both the same shape:
+an overload Java distinguishes **by type** at an arity Python cannot see.
+`results_table.py:141` names `addValue(int,double)`, the indexed write that can leave a column
+hole, against a live `add_value` that is the `addValue(String,double)` append -- and the item
+says so itself. They are also why `stale` sitting at zero is not the vacuous pin #226 named:
+the derivation must still PRODUCE both candidates for the debt to balance, so an edit that
+breaks the join reports `debt paid` rather than going quietly green.
+
+WHAT THIS CANNOT SEE, AND SAYS SO ON EVERY RUN
+==============================================
+
+**`exposed` is an upper bound and is printed as one.** A module that names an absence backs rows,
+and `claim_audit.module_rows()` gives them; whether the absent call is on any particular row's
+path is `mechanism_reach`'s question and not this one. #150 measured that a per-class name scan
+is an upper bound and this is the same scan one layer out. The number is still worth a pin,
+because **31 of the 47 rows a named-absence module backs are declared in neither
+`MECHANISM_GAPS` nor `OPEN_SAMPLES_GAPS`** -- and if a gap entry ever lands for one, that is
+progress a ratchet should notice rather than absorb. The 29 modules that name an absence and
+back **no** row are counted separately and gated on nothing: a class reached only through
+another class is `mechanism_reach`'s subject, and pretending this scan can price it would be
+the over-count #195 warned the cheap query would produce.
+
+**Whether the arm sentence is true is a reading and stays one.** #166 ruled that the citation
+derives and the verdict does not. It holds here: the rider-phrase census over the live tree is
+`rather than` 22, `which` 18, `has no` 11 -- a vocabulary too loose to gate on, and gating on it
+would convert a real question into a grep for the word *because*. What derives is that the site
+exists, where it sits, what it names, and whether what it names is still absent.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import collections
+import dataclasses
+import io
+import os
+import pathlib
+import re
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "src"))
+
+#: Both markers are spelled in halves, `claim_audit._DEFER`'s idiom and `redaction_sweep`'s
+#: rule: this file is inside no corpus of its own today, and it must not become its own hit if
+#: somebody widens `tracked()` tomorrow. Excluding a file from a sweep is the one exemption
+#: `redaction_sweep` forbids, so the property wanted is that the file CANNOT be its own hit.
+BLOCK_MARKER = "NOT " + "TRANSCRIBED"
+
+#: The inline form. A module writes it mid-sentence rather than as a heading, and it is the
+#: form #167's own case wore.
+INLINE_MARKER = "named " + "absence"
+
+#: The corpus. `src/pyfiji` and not the whole tree, and this is a domain rather than an
+#: exemption: the marker is a transcription convention, `ij1/__init__.py` defines it, and the
+#: measured distribution is 38 block markers over 29 files **all of them under `ij1/`** with
+#: zero in `tools/` and zero in `tests/`. `DOMAIN` pins that, so prose migrating out of the
+#: transcription tree is visible rather than silently uncounted.
+CORPUS = "src/pyfiji"
+
+#: Where the block marker is allowed to live. A hit outside this is not a violation, it is news:
+#: either the convention has spread or a document has started quoting it as prose.
+DOMAIN = "src/pyfiji/ij1/"
+
+#: A camel-case Java call inside a code span, with the argument list this tool needs for the
+#: `arity` gate. The receiver group is optional and discarded -- `ip.resetBinaryThreshold()` and
+#: `resetBinaryThreshold()` are the same claim.
+NAMED_CALL = re.compile(
+    r"`(?:[A-Za-z_][A-Za-z0-9_]*\.)?"
+    r"([a-z][A-Za-z0-9]*[A-Z][A-Za-z0-9]*)"
+    r"\(([^`)]*)\)")
+
+#: A line that opens a list item, in the two markers this tree writes. Used to bound a block
+#: marker's items; the indent is captured so a continuation line is folded into its own item.
+ITEM_OPEN = re.compile(r"^(\s*)(?:[*-]|\d+\.)\s+")
+
+#: A section underline. Only **14** of the 38 block-marker lines carry one; `_is_heading` reads
+#: a trailing colon with a list under it as the same thing and takes the count to 21, leaving 17
+#: markers that govern nothing and are one site each. The block form has to be recognised rather
+#: than assumed, and recognising only the underline is what left `color_processor.py:30`'s four
+#: bullets outside every site.
+UNDERLINE = re.compile(r"^\s*[=~^-]{3,}\s*$")
+
+#: The **bolded lead** of a list item, which this tree writes as `* **<the thing>**` and which
+#: is the item's subject. Everything after it is the reason, and the reason routinely names
+#: calls the item is not about: `plugin_filter_runner.py:138`'s subject is *"Escape polling"*
+#: and its body says in as many words that the reads *"are transcribed"*.
+ITEM_LEAD = re.compile(r"^\s*(?:[*-]|\d+\.)\s+\*\*(.+?)\*\*", re.S)
+
+#: A struck correction. `claim_audit.CORRECTED` reads the same two marks for the same reason:
+#: this tree corrects a sentence by striking it and naming the ticket, so the old wording stays
+#: readable and stops being a claim. A sweep that cannot see the strike reports every correction
+#: as the defect it corrects -- which this tool did, on the first sentence #195 itself rewrote.
+STRIKE = re.compile(r"~~(.+?)~~", re.S)
+
+#: A ticket number, which a strike must carry to be a correction rather than a deletion. Same
+#: bound as `claim_audit.CORRECTED`'s `#\d{1,4}`.
+TICKET = re.compile(r"#\d{1,4}")
+
+#: The naive window `bounded` exists to replace: a site's own line and the three under it. It
+#: has no other job -- nothing downstream reads it -- and it is pinned here rather than left as
+#: a literal so that what the gate is measured against is a stated quantity.
+WINDOW = 4
+
+#: A floor rather than a target, `prose_pins.CHECKABLE_FLOOR`'s shape and for its reason: a
+#: pattern that silently stops matching leaves every other clause green. #195 derived **146
+#: sites over 41 files** at `009664c` -- 103 block sites and 43 inline -- and the floor is set
+#: above the LARGER of the two parts (103) on purpose: either marker failing alone leaves the
+#: other's count below it, so the clause fires on losing half the population rather than only on
+#: losing nearly all of it. **Not** pinned to 146, which would go red on every docstring added.
+POPULATION_FLOOR = 120
+
+#: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
+#: printed as one -- see the docstring. 31 of the 47 rows a named-absence module backs; the
+#: other 16 are declared. Pinned because the interesting event is it FALLING: a row leaving
+#: this set means somebody wrote the gap down, and that is the only way the blind spot #167
+#: found gets smaller.
+ROW_EXPOSURE = 31
+
+#: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
+#: resting at zero needs a positive control, and a gate is only known to work where something
+#: is still walking into it. If one of these falls to zero the gate has no specimen and the
+#: clause it protects has quietly become an assertion about nothing.
+GATED = {
+    "bounded": 5,
+    "subject": 8,
+    "corrected": 1,
+    "arity": 0,
+}
+
+#: `arity` is the one gate with **no live specimen**, and it is pinned at zero deliberately
+#: rather than deleted. `subject` reaches its only near miss first: `polygon_filler.py:94`
+#: names the five-argument `setPolygon(float[], float[], n, xOffset, yOffset)` against a live
+#: three-argument `set_polygon(x, y, n)`, and would be rejected here if the item's bolded lead
+#: -- *"The float arm of `buildEdgeTable`"* -- did not reject it one gate earlier. A pin at
+#: zero is #226's vacuous pin unless something can still tell the clause from its deletion, so
+#: this one's positive control is a fixture rather than the tree, and the near miss is named
+#: here so a reader knows the gate is one edit of another module away from being live.
+ARITY_NEAR_MISS = "src/pyfiji/ij1/polygon_filler.py:94"
+
+#: Sites whose item text the boundary rules could not separate, pinned by file with the shape
+#: that beats them. `ij1/__init__.py` is a **column-aligned index**: a module name at column 4
+#: and its description indented under it, with no blank line between entries, so a paragraph
+#: walk folds the whole table and four entries carrying the inline idiom come back with one
+#: item between them. It is a third list form beside the bullet and the sentence, and it is
+#: named rather than built because the error runs in the SAFE direction -- a too-wide item makes
+#: `bounded` more permissive, so a real defect there would still be printed. What is lost is
+#: precision, not coverage. Building `_column_entry` is what would fix it, and the pin is what
+#: says whether anybody needs to.
+COLLIDING_ITEMS = {"src/pyfiji/ij1/__init__.py": 4}
+
+#: A candidate the derivation cannot rule on, named with the reading that settles it, in the two
+#: directions `bullet_citations.RULED` uses: growing is a new uncorrected site, shrinking is a
+#: fix whose pin nobody moved.
+RULED: dict[str, tuple[int, str]] = {
+    "src/pyfiji/ij1/plugin_filter_runner.py": (
+        1, "the absence is scoped to `Roi.getMask()` FOR THE POLYGON FAMILY and the live "
+           "`get_mask()` is `oval_mask.get_mask`, serving the oval arm the same item says was "
+           "built; `mask_of` raises `NotTranscribed` for the family the sentence names (#195)"),
+    "src/pyfiji/ij1/results_table.py": (
+        1, "the absence names `addValue(int,double)`, the INDEXED write that can leave a "
+           "column hole, and the live `add_value()` is the `addValue(String,double)` append "
+           "the item says every door here uses -- Java overloads by type and this pair shares "
+           "an arity, so no derivation available to this tool separates them (#195)"),
+}
+
+
+@dataclasses.dataclass(frozen=True)
+class Site:
+    """One site: where the absence is, what it sits inside, and the text it is about."""
+
+    path: str
+    lineno: int
+    marker: str          # "block" | "inline"
+    scope: str           # "module" | "class" | "func"
+    scope_name: str
+    refuses: bool        # does EVERY path out of the enclosing scope raise?
+    reachable: bool      # can ANY path out of it raise?
+    item: str            # the marker's own bullet item or sentence, folded to one line
+
+    @property
+    def where(self) -> str:
+        return f"{self.path}:{self.lineno}"
+
+
+@dataclasses.dataclass(frozen=True)
+class Stale:
+    """An absence naming a call the same module makes live."""
+
+    site: Site
+    call: str            # the camel-case name as the prose spells it
+    snake: str
+    args: int            # arguments the prose gives it
+    live: tuple[int, ...]  # line numbers of the live calls
+    gate: str            # "" when nothing rejected it
+
+
+def tracked(root: pathlib.Path | None = None) -> list[str]:
+    """Every tracked `.py` under `CORPUS`, git's order."""
+    root = ROOT if root is None else root
+    out = subprocess.run(["git", "ls-files", CORPUS], cwd=str(root),
+                         capture_output=True, text=True, check=True).stdout.split("\n")
+    return [p.strip() for p in out if p.strip().endswith(".py")]
+
+
+def corpus(root: pathlib.Path | None = None) -> list[tuple[str, str]]:
+    """`(path, source)` for the whole corpus, decoded as UTF-8."""
+    root = ROOT if root is None else root
+    pairs = []
+    for rel in tracked(root):
+        with io.open(os.path.join(str(root), rel), "r", encoding="utf-8") as fh:
+            pairs.append((rel, fh.read()))
+    return pairs
+
+
+def _scopes(tree: ast.AST) -> list[tuple[str, str, int, int, ast.AST]]:
+    """Every class and function scope as `(kind, dotted name, first line, last line, node)`."""
+    out: list[tuple[str, str, int, int, ast.AST]] = []
+
+    def walk(node, prefix):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                kind = "class" if isinstance(child, ast.ClassDef) else "func"
+                name = prefix + child.name
+                out.append((kind, name, child.lineno,
+                            child.end_lineno or child.lineno, child))
+                walk(child, name + ".")
+
+    walk(tree, "")
+    return out
+
+
+def _reaches_raise(node: ast.AST) -> bool:
+    """Can ANY path out of this scope raise? Nested scopes excluded -- they are their own sites.
+
+    The weak half of the pair. `claim_audit.refusing_functions` is deliberately not reused for
+    either half: that helper wants a body of exactly one `raise` after the docstring, which over
+    these 40 modules matches **nothing** -- 0 of 40, and 0 of the 11 that back rows -- because a
+    module that narrates an absence has too much code around its refusal to qualify. #227's rule
+    about reusing a derivation applies: a helper that is ratcheted, tested and pinned still owes
+    a check against the population you point it at, and reusing this one would have reported
+    every site as silent for a reason that has nothing to do with the site.
+    """
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        if isinstance(child, ast.Raise):
+            return True
+        if _reaches_raise(child):
+            return True
+    return False
+
+
+def _always_raises(body: list[ast.stmt]) -> bool:
+    """Does EVERY path out of this body raise? The strong half.
+
+    This is the predicate the caution's dichotomy actually needs -- *a raise that cites it*
+    means the reader is refused, not that a refusal exists somewhere down a branch they will
+    not take. Both halves are derived and both are pinned, because the pair is the finding: a
+    scope can reach a refusal and still hand this reader the silent arm, and picking one number
+    would hide exactly that.
+    """
+    for st in body:
+        if isinstance(st, ast.Raise):
+            return True
+        if isinstance(st, ast.Return):
+            return False
+        if isinstance(st, ast.If) and st.orelse:
+            if _always_raises(st.body) and _always_raises(st.orelse):
+                return True
+        if isinstance(st, ast.Try):
+            if _always_raises(st.body) and all(_always_raises(h.body) for h in st.handlers):
+                return True
+        if isinstance(st, (ast.With, ast.AsyncWith)) and _always_raises(st.body):
+            return True
+    return False
+
+
+def _fold(lines: list[str]) -> str:
+    """Join wrapped prose to one line, the way `bullet_citations` folds a citation."""
+    return re.sub(r"\s+", " ", " ".join(ln.strip() for ln in lines)).strip()
+
+
+def prose_spans(src: str) -> list[tuple[int, int]]:
+    """Every run of prose, as 0-based `[lo, hi)` line ranges: docstrings and comment blocks.
+
+    Every walk in this module is clipped to one of these. Without it a bullet at the end of a
+    docstring runs past the closing quotes and swallows the `def` under it, which puts a LIVE
+    call inside the item that is supposed to say the call is absent -- a defect that reads as
+    the tool working and is exactly backwards.
+    """
+    out: list[tuple[int, int]] = []
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            body = getattr(node, "body", [])
+            if (body and isinstance(body[0], ast.Expr)
+                    and isinstance(body[0].value, ast.Constant)
+                    and isinstance(body[0].value.value, str)):
+                out.append((body[0].lineno - 1, body[0].end_lineno or body[0].lineno))
+    lines = src.split("\n")
+    run: int | None = None
+    for i, ln in enumerate(lines):
+        if ln.lstrip().startswith("#"):
+            run = i if run is None else run
+        elif run is not None:
+            out.append((run, i))
+            run = None
+    if run is not None:
+        out.append((run, len(lines)))
+    return sorted(out)
+
+
+def _span_of(spans: list[tuple[int, int]], i: int, total: int) -> tuple[int, int]:
+    """The prose run line `i` sits in, or the whole file if it sits in none."""
+    for lo, hi in spans:
+        if lo <= i < hi:
+            return lo, hi
+    return 0, total
+
+
+def _bullet_at(lines: list[str], j: int, limit: int | None = None) -> tuple[int, int] | None:
+    """The extent of the list item opening at line `j`, or `None` if none opens there."""
+    limit = len(lines) if limit is None else limit
+    m = ITEM_OPEN.match(lines[j])
+    if not m:
+        return None
+    indent = len(m.group(1))
+    end = j + 1
+    while end < limit:
+        nx = lines[end]
+        if not nx.strip():
+            # A blank line ends the item only if the list does not continue under it.
+            look = end + 1
+            while look < limit and not lines[look].strip():
+                look += 1
+            m2 = ITEM_OPEN.match(lines[look]) if look < limit else None
+            if m2 and len(m2.group(1)) > indent:
+                end = look
+                continue
+            break
+        m2 = ITEM_OPEN.match(nx)
+        if m2 and len(m2.group(1)) <= indent:
+            break
+        end += 1
+    return j, end
+
+
+def _sentence_of(lines: list[str], idx: int, marker: str,
+                 bounds: tuple[int, int] | None = None) -> str:
+    """The marker's own sentence, from the previous sentence end to the next.
+
+    A window of lines is bounded on the wrong axis, which is how a four-line read attributed
+    `plugin_filter_runner.py:576`'s `setRoi` to a marker three lines below that is about the
+    threshold carry instead. #216 found the same shape from the other side -- a bound on how
+    much text the pattern may see, where what was wanted was a bound on where evidence begins.
+    """
+    lo, hi = (0, len(lines)) if bounds is None else bounds
+    start = idx
+    while start > lo and lines[start - 1].strip():
+        start -= 1
+    end = idx + 1
+    while end < hi and lines[end].strip():
+        end += 1
+    para = _fold(lines[start:end])
+    where = para.find(marker)
+    if where < 0:
+        return para
+    left = max((para.rfind(s, 0, where) for s in (". ", "! ", "? ")), default=-1)
+    right = min((r for r in (para.find(s, where) for s in (". ", "! ", "? ")) if r >= 0),
+                default=-1)
+    return para[left + 2 if left >= 0 else 0: right + 1 if right >= 0 else len(para)].strip()
+
+
+def _is_heading(lines: list[str], idx: int, bounds: tuple[int, int] | None = None) -> bool:
+    """Does this block marker govern items below it, rather than being one sentence?
+
+    Two spellings, both live: an **underline** (14 of the 38) and a **colon** ending the marker
+    line with a list under it -- `color_processor.py:30`'s *"and each is a branch this row does
+    not reach:"*. #195's first draft recognised only the underline, and the four bullets under
+    that colon were therefore not sites; the tool's own `bounded` gate reported the heading and
+    said nothing about the items, which is the failure the gate exists to make visible rather
+    than a case it handles.
+    """
+    limit = len(lines) if bounds is None else bounds[1]
+    line = lines[idx].rstrip()
+    if idx + 1 < limit and UNDERLINE.match(lines[idx + 1]):
+        return True
+    if not line.endswith(":"):
+        return False
+    j = idx + 1
+    while j < limit and not lines[j].strip():
+        j += 1
+    return j < limit and bool(ITEM_OPEN.match(lines[j]))
+
+
+def _block_items(lines: list[str], idx: int,
+                 bounds: tuple[int, int] | None = None) -> list[tuple[int, str]]:
+    """The items a block heading governs, as `(lineno, folded text)`.
+
+    A heading is a marker on one line under an underline, and **the absences are its items,
+    not the heading**. #195's first draft recorded the heading and nothing else, which put
+    `polygon_filler.py:94`'s five-argument `setPolygon` outside every window the tool looked
+    through -- so the `arity` gate had no specimen, and the tool's own gate clause is what said
+    so. The unit is the site (#227), one layer down from where it first looked.
+
+    A heading whose body is prose rather than a list -- `opener.py:92` is the specimen, a
+    semicolon-separated paragraph of seven absences -- yields that paragraph as one item. It
+    is one site because nothing in the text divides it into more.
+    """
+    limit = len(lines) if bounds is None else bounds[1]
+    out: list[tuple[int, str]] = []
+    j = idx + 1
+    if j < limit and UNDERLINE.match(lines[j]):
+        j += 1
+    while j < limit and not lines[j].strip():
+        j += 1
+    first_para: list[str] | None = None
+    para_at = j
+    while j < limit:
+        line = lines[j]
+        span = _bullet_at(lines, j, limit)
+        if span:
+            lo, hi = span
+            out.append((lo + 1, _fold(lines[lo:hi])))
+            j = hi
+            continue
+        if not line.strip():
+            # The heading's FIRST body element is what it governs. `opener.py:92` opens with a
+            # semicolon-separated paragraph of seven absences and then, two paragraphs later,
+            # carries a list introduced as *"Two ij1 defects met on the way and deliberately
+            # not reproduced"* -- a different subject under the same heading. Walking past the
+            # paragraph to reach that list read two non-absences as absences AND dropped the
+            # seven that were there, which is the worst of both and looked like 150 sites.
+            if out or first_para:
+                break
+            j += 1
+            para_at = j
+            continue
+        if not out:
+            if first_para is None:
+                first_para = []
+                para_at = j
+            first_para.append(line)
+        j += 1
+    if out:
+        return out
+    if first_para:
+        return [(para_at + 1, _fold(first_para))]
+    return [(idx + 1, _fold([lines[idx]]))]
+
+
+def sites(pairs: list[tuple[str, str]] | None = None) -> list[Site]:
+    """Every absence the corpus names, with its scope and its subject.
+
+    A block heading contributes one site per item it governs; an inline marker contributes one
+    site, its own sentence. A block heading whose items also carry the inline idiom would be
+    counted twice, so an item that already arrived through its heading is not re-emitted.
+    """
+    pairs = corpus() if pairs is None else pairs
+    out: list[Site] = []
+    for rel, src in pairs:
+        if BLOCK_MARKER not in src and INLINE_MARKER not in src:
+            continue
+        lines = src.split("\n")
+        scopes = _scopes(ast.parse(src))
+        spans = prose_spans(src)
+
+        def bounds(i: int) -> tuple[int, int]:
+            return _span_of(spans, i, len(lines))
+
+        def at(lineno: int) -> tuple[str, str, bool, bool]:
+            best = None
+            for sk, name, lo, hi, node in scopes:
+                if lo <= lineno <= hi and (best is None or lo > best[2]):
+                    best = (sk, name, lo, hi, node)
+            if best is None:
+                return "module", "", False, False
+            is_func = best[0] == "func"
+            body = [s for s in getattr(best[4], "body", [])]
+            return (best[0], best[1],
+                    is_func and _always_raises(body),
+                    is_func and _reaches_raise(best[4]))
+
+        claimed: set[int] = set()
+        for i, line in enumerate(lines):
+            if BLOCK_MARKER not in line:
+                continue
+            b = bounds(i)
+            items = (_block_items(lines, i, b) if _is_heading(lines, i, b)
+                     else [(i + 1, _sentence_of(lines, i, BLOCK_MARKER, b))])
+            for lineno, text in items:
+                claimed.add(lineno)
+                sk, name, refuses, reachable = at(lineno)
+                out.append(Site(path=rel, lineno=lineno, marker="block", scope=sk,
+                                scope_name=name, refuses=refuses, reachable=reachable,
+                                item=text))
+        for i, line in enumerate(lines):
+            if INLINE_MARKER not in line or (i + 1) in claimed:
+                continue
+            b = bounds(i)
+            span = _bullet_at(lines, i, b[1]) or next(
+                (s for j in range(i - 1, max(i - 12, b[0] - 1), -1)
+                 if lines[j].strip() and (s := _bullet_at(lines, j, b[1])) and s[1] > i), None)
+            text = _fold(lines[span[0]:span[1]]) if span else _sentence_of(
+                lines, i, INLINE_MARKER, b)
+            sk, name, refuses, reachable = at(i + 1)
+            out.append(Site(path=rel, lineno=i + 1, marker="inline", scope=sk,
+                            scope_name=name, refuses=refuses, reachable=reachable,
+                            item=text))
+    # Two headings can govern one item -- a block whose last bullet is followed by a second
+    # marker line reaches it from both -- and the same item must not be two sites.
+    seen: set[tuple[str, int, str]] = set()
+    out = [s for s in out if not ((s.path, s.lineno, s.marker) in seen
+                                  or seen.add((s.path, s.lineno, s.marker)))]
+    return sorted(out, key=lambda s: (s.path, s.lineno, s.marker))
+
+
+def _snake(camel: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", camel).lower()
+
+
+def live_calls(src: str) -> dict[str, tuple[int, ...]]:
+    """snake name -> the lines it is CALLED on, prose excluded.
+
+    An `ast.Call` is by construction not inside a docstring or a comment, so the prose/live
+    split needs no separate line map: the AST is the filter.
+    """
+    out: dict[str, list[int]] = collections.defaultdict(list)
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, ast.Call):
+            f = node.func
+            name = getattr(f, "attr", None) or getattr(f, "id", None)
+            if name:
+                out[name].append(node.lineno)
+    return {k: tuple(sorted(v)) for k, v in out.items()}
+
+
+def live_defs(src: str) -> dict[str, int]:
+    """snake name -> its positional parameter count, `self`/`cls` dropped."""
+    out: dict[str, int] = {}
+    for node in ast.walk(ast.parse(src)):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            args = [a.arg for a in node.args.posonlyargs + node.args.args]
+            if args and args[0] in ("self", "cls"):
+                args = args[1:]
+            out[node.name] = len(args)
+    return out
+
+
+def _args_in(spelled: str) -> int:
+    """How many arguments the prose gives a call. `` `fill()` `` is zero, not one."""
+    spelled = spelled.strip()
+    if not spelled:
+        return 0
+    depth, n = 0, 1
+    for ch in spelled:
+        if ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch == "," and depth == 0:
+            n += 1
+    return n
+
+
+def stale(pairs: list[tuple[str, str]] | None = None,
+          found: list[Site] | None = None) -> list[Stale]:
+    """Every raw candidate, each carrying the gate that rejected it (or `""` if none did).
+
+    Returned WITH the rejects rather than filtered, because `GATED` pins how many each gate
+    catches and a gate with no specimen is a clause asserting nothing.
+    """
+    pairs = corpus() if pairs is None else pairs
+    found = sites(pairs) if found is None else found
+    by_path: dict[str, str] = dict(pairs)
+    calls: dict[str, dict[str, tuple[int, ...]]] = {}
+    defs: dict[str, dict[str, int]] = {}
+    spans: dict[str, list[tuple[int, int]]] = {}
+    out: list[Stale] = []
+    for site in found:
+        src = by_path.get(site.path)
+        if src is None:
+            continue
+        if site.path not in calls:
+            calls[site.path] = live_calls(src)
+            defs[site.path] = live_defs(src)
+        # The NAIVE window -- the site's line and the three under it -- so `bounded` has a
+        # specimen to reject rather than never seeing one. This is the window #195's first probe
+        # used, and comparing it against `site.item` is the whole content of that gate. It is
+        # deliberately not the paragraph: inside a block, every item's paragraph is the whole
+        # block, so a paragraph window would attribute each item's calls to all of them and the
+        # gate's census would measure the block's length instead of the gate.
+        lines = src.split("\n")
+        i = site.lineno - 1
+        if site.path not in spans:
+            spans[site.path] = prose_spans(src)
+        window = _fold(lines[i:min(i + WINDOW, _span_of(spans[site.path], i, len(lines))[1])])
+        for m in NAMED_CALL.finditer(window):
+            camel, spelled = m.group(1), m.group(2)
+            sn = _snake(camel)
+            live = calls[site.path].get(sn)
+            if not live:
+                continue
+            lead = ITEM_LEAD.match(site.item)
+            struck = TICKET.search(site.item) and any(
+                camel in s.group(1) for s in STRIKE.finditer(site.item))
+            gate = ""
+            if camel not in site.item:
+                gate = "bounded"
+            elif struck:
+                gate = "corrected"
+            elif lead and camel not in lead.group(1):
+                gate = "subject"
+            elif sn in defs[site.path] and defs[site.path][sn] != _args_in(spelled):
+                gate = "arity"
+            out.append(Stale(site=site, call=camel, snake=sn, args=_args_in(spelled),
+                             live=live, gate=gate))
+    # One item may spell the same call three times -- `Roi.getMask()`, `PolygonRoi.getMask()`,
+    # `ShapeRoi.getMask()` at `plugin_filter_runner.py:108` -- and that is one claim.
+    seen: set[tuple[str, int, str]] = set()
+    return [c for c in out if not ((c.site.path, c.site.lineno, c.call) in seen
+                                   or seen.add((c.site.path, c.site.lineno, c.call)))]
+
+
+def arms(found: list[Site] | None = None) -> dict:
+    """#195's own predicate, kept because a measurement that discriminates nothing still speaks.
+
+    Returns the census by marker, by scope kind, and by whether the enclosing scope can reach a
+    refusal at all. `refuses` is the interesting column and it has been empty since the tree had
+    the marker: a module either raises or narrates, never both in one scope.
+    """
+    found = sites() if found is None else found
+    return {
+        "all": found,
+        "by_marker": collections.Counter(s.marker for s in found),
+        "by_scope": collections.Counter(s.scope for s in found),
+        "refusing": [s for s in found if s.refuses],
+        "reachable": [s for s in found if s.reachable],
+        "outside_domain": [s for s in found
+                           if s.marker == "block" and not s.path.startswith(DOMAIN)],
+        "colliding": collide(found),
+        "files": sorted({s.path for s in found}),
+    }
+
+
+def collide(found: list[Site] | None = None) -> dict[str, int]:
+    """Files where two sites came back with the SAME item text, per file.
+
+    A boundary rule that cannot separate two claims has not lost them -- both are still sites --
+    but it has stopped being able to say which call each one is about, which is what every gate
+    downstream reads. Derived rather than assumed absent, because the shape that beats it
+    (`COLLIDING_ITEMS`) is a list form this tree writes and could write again.
+    """
+    found = sites() if found is None else found
+    seen: dict[tuple[str, str], int] = collections.Counter(
+        (s.path, s.item) for s in found)
+    out: collections.Counter = collections.Counter()
+    for (path, _), n in seen.items():
+        if n > 1:
+            out[path] += n
+    return dict(out)
+
+
+def _executer():
+    import pyfiji.ij1.executer as ex  # noqa: PLC0415
+    return ex
+
+
+def exposure(found: list[Site] | None = None) -> dict:
+    """The rows a named-absence module backs, and which of them a gap table already declares.
+
+    An UPPER BOUND. `claim_audit.module_rows()` maps a module stem to the rows it registers;
+    whether the absent call is on a given row's path is `mechanism_reach`'s question. #150
+    measured that a per-class name scan is an upper bound and this is that scan one layer out.
+    """
+    import claim_audit as ca  # noqa: PLC0415
+    found = sites() if found is None else found
+    stems = {pathlib.PurePosixPath(s.path).stem for s in found}
+    mr = ca.module_rows()
+    gapped = ca.gapped_rows()
+    rows: set[str] = set()
+    modules: dict[str, frozenset[str]] = {}
+    for stem in sorted(stems):
+        got = mr.get(stem)
+        if got:
+            modules[stem] = got
+            rows |= set(got)
+    return {
+        "modules": modules,
+        "rows": rows,
+        "declared": rows & gapped,
+        "undeclared": rows - gapped,
+        "silent_modules": sorted(set(stems) - set(modules)),
+    }
+
+
+def audit(pairs: list[tuple[str, str]] | None = None) -> dict:
+    """The one funnel. Every verb reads this and nothing derives twice."""
+    pairs = corpus() if pairs is None else pairs
+    found = sites(pairs)
+    cand = stale(pairs, found)
+    return {
+        "sites": found,
+        "arms": arms(found),
+        "stale": cand,
+        "live": [c for c in cand if not c.gate],
+        "gated": collections.Counter(c.gate for c in cand if c.gate),
+        "exposure": exposure(found),
+    }
+
+
+def findings(a: dict | None = None, floor: int | None = None,
+             debt: dict | None = None, gated: dict | None = None,
+             exposed: int | None = None, colliding: dict | None = None) -> list[str]:
+    """Everything `--check` fails on, tagged so a test can plant a fault only one of them catches.
+
+    `floor`, `debt`, `gated` and `exposed` are injectable for `check_clauses.CLAUSE_DEBT`'s
+    reason, recorded there against `scijava_index`: a figure taken over the real tree trips on
+    any synthetic fixture, so every other clause becomes untestable alone until it can be passed
+    in.
+    """
+    a = audit() if a is None else a
+    floor = POPULATION_FLOOR if floor is None else floor
+    ruled = RULED if debt is None else debt
+    gates = GATED if gated is None else gated
+    want_rows = ROW_EXPOSURE if exposed is None else exposed
+    collided = COLLIDING_ITEMS if colliding is None else colliding
+    out: list[str] = []
+
+    got_collide = a["arms"]["colliding"]
+    for path in sorted(set(got_collide) | set(collided)):
+        want, got = collided.get(path, 0), got_collide.get(path, 0)
+        if want != got:
+            out.append(
+                f"collide: {path} has {got} site(s) sharing an item text against a pinned "
+                f"{want}. Two claims the boundary rules cannot separate are still two sites, "
+                f"but every gate downstream reads the item -- so this is precision lost, in "
+                f"the safe direction, and the pin is what says whether anybody needs it back.")
+
+    owed = collections.Counter(c.site.path for c in a["live"])
+    for c in a["live"]:
+        if c.site.path in ruled:
+            continue
+        at = ", ".join(str(n) for n in c.live[:3])
+        out.append(
+            f"stale: {c.site.where} names `{c.call}()` as absent, and this module calls "
+            f"`{c.snake}()` live at {at}. An absence sentence that outlived the thing it "
+            f"described reads as a refusal nobody owes -- correct the sentence or say which "
+            f"overload is still missing.")
+
+    for path, (want, why) in sorted(ruled.items()):
+        got = owed.get(path, 0)
+        if got > want:
+            out.append(f"debt grew: {path} owes {got} site(s) against a pinned {want} "
+                       f"({why}). A new one landed in a file nobody has corrected.")
+        elif got < want:
+            out.append(f"debt paid: {path} owes {got} against a pinned {want} ({why}). If the "
+                       f"sentence was corrected, correct the pin in the same commit -- and if "
+                       f"it was not, the join has stopped producing a candidate it produced.")
+
+    for gate, want in sorted(gates.items()):
+        got = a["gated"].get(gate, 0)
+        if got != want:
+            out.append(
+                f"gate: `{gate}` rejected {got} candidate(s) against a pinned {want}. A gate "
+                f"with no specimen is a clause asserting nothing, and one that starts "
+                f"rejecting more has begun hiding a defect this tool exists to print.")
+
+    for s in a["arms"]["refusing"]:
+        out.append(
+            f"refuses: {s.where} narrates an absence inside `{s.scope_name}`, and EVERY path "
+            f"out of that scope raises. #195 measured this population EMPTY -- which is why the "
+            f"ticket's own predicate discriminates nothing. If it has changed, the caution's two "
+            f"artefacts have met in one scope and somebody should say which one the reader gets.")
+
+    for s in a["arms"]["outside_domain"]:
+        out.append(
+            f"domain: {s.where} writes the block marker outside `{DOMAIN}`, where #195 measured "
+            f"all 38 of them. Either the transcription convention has spread or a document has "
+            f"started quoting it, and the two want different treatment.")
+
+    got_rows = len(a["exposure"]["undeclared"])
+    if got_rows != want_rows:
+        out.append(
+            f"exposed: {got_rows} row(s) sit on a named-absence module with no entry in "
+            f"MECHANISM_GAPS or OPEN_SAMPLES_GAPS, against a pinned {want_rows}. Falling is "
+            f"progress somebody wrote down; rising is a row that joined the blind spot.")
+
+    if len(a["sites"]) < floor:
+        out.append(
+            f"population: only {len(a['sites'])} {INLINE_MARKER}(s) were found, under the floor "
+            f"of {floor} -- a marker that has stopped matching leaves every other clause green.")
+
+    # Always appended, and `main` keeps it out of the exit code on purpose: whether an arm
+    # sentence is TRUE is #166's verdict half and does not derive. This is the count
+    # `measuring.md` asks of a sweep that asserts an absence. NOT `unfireable` -- it fires on
+    # every run and a test kills its deletion.
+    out.append(
+        f"NOTE {len(a['sites'])} {INLINE_MARKER}(s) over "
+        f"{len(a['arms']['files'])} file(s); this run checked that each one's subject is still "
+        f"absent and read none of them for whether the arm it names is the arm taken. "
+        f"{len(a['arms']['refusing'])} sit in a scope that always raises and "
+        f"{len(a['arms']['reachable'])} in one that can; "
+        f"{len(a['exposure']['rows'])} row(s) are exposed, an upper bound.")
+    return out
+
+
+def report(a: dict, out=None) -> None:
+    out = sys.stdout if out is None else out
+
+    def say(s=""):
+        out.write(s + "\n")
+
+    arm = a["arms"]
+    say(f"{len(a['sites'])} {INLINE_MARKER}(s) over {len(arm['files'])} file(s) in {CORPUS}")
+    say(f"  by marker: " + ", ".join(f"{k} {v}" for k, v in sorted(arm["by_marker"].items())))
+    say(f"  by scope:  " + ", ".join(f"{k} {v}" for k, v in sorted(arm["by_scope"].items())))
+    say(f"  in a scope where every path raises: {len(arm['refusing'])}   "
+        f"where some path can:  {len(arm['reachable'])}")
+    say(f"  sharing an item text with another site: {sum(arm['colliding'].values())} "
+        f"in {len(arm['colliding'])} file(s)")
+    say()
+    ex = a["exposure"]
+    say(f"rows backed by a named-absence module: {len(ex['rows'])} "
+        f"(an upper bound -- see the docstring)")
+    say(f"  declared in a gap table: {len(ex['declared'])}")
+    say(f"  declared nowhere:        {len(ex['undeclared'])}")
+    say(f"  modules naming an absence that back no row: {len(ex['silent_modules'])}")
+    say()
+    say(f"stale candidates: {len(a['stale'])} raw, {len(a['live'])} past every gate")
+    for c in a["stale"]:
+        mark = c.gate or "LIVE"
+        say(f"  [{mark:>7}] {c.site.where} `{c.call}({c.args} arg)` vs live "
+            f"`{c.snake}()` at {c.live[0]}")
+
+
+def _survivable_output() -> None:
+    """Let a lens print the corpus's own characters into a redirected stdout.
+
+    This box's default encoding is cp1252 and the prose being quoted is not: `--sites` prints
+    an item verbatim, and `executer`'s menu paths carry the `>` separator ij1 draws as U+25B8.
+    Printing to a terminal worked and printing to a file raised `UnicodeEncodeError` from
+    inside `print`, which is the worst version -- the lens looked fine until somebody captured
+    it. `errors="replace"` is `check_clauses`' choice for the same problem from the other side,
+    reading a child's output rather than writing one's own.
+    """
+    for stream in (sys.stdout, sys.stderr):
+        enc = (getattr(stream, "encoding", "") or "").lower().replace("-", "")
+        if enc and enc != "utf8":
+            try:
+                stream.reconfigure(errors="replace")
+            except (AttributeError, ValueError):  # not a reconfigurable text stream
+                pass
+
+
+def main(argv=None) -> int:
+    _survivable_output()
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--check", action="store_true", help="the ratchet")
+    ap.add_argument("--sites", action="store_true",
+                    help="every site, with its scope and its subject")
+    ap.add_argument("--rows", action="store_true",
+                    help="the exposed rows, per module")
+    args = ap.parse_args(argv)
+
+    a = audit()
+
+    if args.check:
+        bad = findings(a)
+        hard = [f for f in bad if not f.startswith("NOTE")]
+        for line in bad:
+            print(line, file=sys.stdout if line.startswith("NOTE") else sys.stderr)
+        if hard:
+            print("\n  An absence named in a docstring owes either a raise that cites it or a\n"
+                  "  sentence saying which arm the code takes instead -- and the sentence has\n"
+                  "  to still be true. See this tool's docstring and CONTEXT.md's caution.",
+                  file=sys.stderr)
+            return 1
+        print("ok    %d %s(s), %d still absent where the module could call them"
+              % (len(a["sites"]), INLINE_MARKER, len(a["stale"])))
+        return 0
+
+    if args.sites:
+        for s in a["sites"]:
+            arm = "raises" if s.refuses else ("can-raise" if s.reachable else "runs")
+            print(f"{s.where}\t{s.marker}\t{s.scope}\t{s.scope_name or '-'}\t"
+                  f"{arm}\t{s.item[:96]}")
+        return 0
+
+    if args.rows:
+        ex = a["exposure"]
+        for stem, rows in sorted(ex["modules"].items()):
+            print(f"{stem}\t{len(rows)}\t" + ", ".join(sorted(rows)))
+        print(f"\nbacking no row: " + ", ".join(ex["silent_modules"]))
+        return 0
+
+    report(a)
+    for line in findings(a):
+        print(line)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
