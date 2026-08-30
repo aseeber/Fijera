@@ -23,6 +23,7 @@ rather than in one test file because two now need it: the main window's 609 px a
 the menu bar's item widths against Fiji's native bar.
 """
 import contextlib
+import pathlib
 import threading
 
 import pytest
@@ -39,6 +40,64 @@ from pyfiji.ui.fonts import ij_font                       # noqa: E402
 @pytest.fixture(scope="session")
 def app():
     return QApplication.instance() or QApplication([])
+
+
+#: The one directory of the team's install this suite can write into, and the reason it can
+#: is `URLOpener.cacheSampleImages`: its destination is `IJ.getDirectory("imagej")+"samples"`
+#: (`URLOpener.java:156`), so whatever `prefs.imagej_dir` answers is where 63 MiB of stubbed
+#: downloads land. Nothing else here derives a write path from the install at all.
+_INSTALL_SAMPLES = pathlib.Path(r"C:\Utility\Fiji.app") / "samples"
+
+
+def _samples_state():
+    """`(files, bytes)` for the install's samples directory, or `None` when it is absent."""
+    if not _INSTALL_SAMPLES.is_dir():
+        return None
+    sizes = [p.stat().st_size for p in _INSTALL_SAMPLES.iterdir()]
+    return len(sizes), sum(sizes)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _the_install_is_left_as_it_was_found():
+    """**Nothing in this suite may write into the team's Fiji**, and this is what says so.
+
+    The module docstring's rule is that nothing here paints on anybody's desktop;
+    [#236](https://github.com/aseeber/PyFiji/issues/236) found the same rule needed one
+    more clause, by breaking it. `tests/test_cache_samples.py` points
+    `IJ.getDirectory("imagej")` at a `tmp_path` by patching `prefs._imagej_dir` — which is
+    **rung 2** of `prefs.imagej_dir`'s four. That was sufficient while every test in the
+    file built the bare tree, because `Menus.getImageJPath()` was `None` and rung 1
+    declined. The moment its fixture built a `MainWindow` against the install, rung 1
+    answered first and six tests wrote their stubbed downloads into
+    `C:\\Utility\\Fiji.app\\samples`: 36 files of one byte each, over 63 MiB of somebody
+    else's sample images.
+
+    **Every one of those six tests failed, and not one of them failed because of the
+    damage.** They failed on `tmp_path/samples` not existing — an assertion about where the
+    files *should* be, which says nothing about where they went. `tools/interlaunch.py
+    --check` is what named it, hours later, because it pins that directory's byte total as
+    a channel's fixed point. So the signal existed and was three tools away from the test
+    that caused it, which is exactly the distance this fixture removes.
+
+    Session-scoped and comparing only a count and a total: two `iterdir`s per session, and
+    the failure message carries the repair rather than only the diagnosis.
+
+    **Verified by planting, and the plant deliberately does not live here.** A test that
+    damaged the install to prove this fires would be the thing the fixture forbids, so the
+    planting fixture is a pytest plugin under `build/` loaded with `-p`; with a stray file
+    written mid-session the run exits 1 reporting `(36, 66067704)` became `(37, 66067704)`.
+    A plant written *before* pytest starts proves nothing — the session's own `before`
+    picks it up — which is how the first attempt at this measured nothing at all.
+    """
+    before = _samples_state()
+    yield
+    after = _samples_state()
+    assert after == before, (
+        f"the suite changed {_INSTALL_SAMPLES}: {before} became {after}. That is the "
+        f"team's Fiji, not this repo's — something derived a write path from "
+        f"`prefs.imagej_dir()` while it pointed at the install. Repair it with "
+        f"`python tools/samples_survey.py --fetch` and copy `build/samples` over it; "
+        f"every file is digest-checked in `docs/wayfinder/sample-digests.tsv`.")
 
 
 @pytest.fixture(scope="session", autouse=True)
