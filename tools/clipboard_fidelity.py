@@ -28,8 +28,10 @@ The ticket puts (a) against (b) as *what a user would call correct* against *wha
 prices the ruling as a fidelity divergence bought with a preference. Measured over the pinned tree,
 that framing is wrong about ij1: **ij1 publishes to the system clipboard from nine call sites and
 seven of them are eager.** The seven hand `setContents` a `StringSelection`, which holds its
-`String` by value; the two that are lazy are both `ij.plugin.Clipboard`'s, one line apart in
-purpose (`:47` and `:106`). And the committed class table says the same thing from the other side:
+`String` by value; the two that are lazy are both `ij.plugin.Clipboard`'s, and they are the two
+overloads of one method -- `copyToSystem(ImagePlus)` at `:42-49` and `copyToSystem()` at `:102-110`,
+handing `setContents` `cplugin` at `:47` and `this` at `:106`. So the lazy pair is one decision
+counted twice, not two. And the committed class table says the same thing from the other side:
 of ij1's 469 classes **exactly one implements `java.awt.datatransfer.Transferable`**, and it is
 this one (`docs/wayfinder/ij1-1.54p-classes.tsv`).
 
@@ -72,6 +74,12 @@ it, and again on every in-JVM read while this JVM owns the clipboard. So in ij1 
 application receives are the ROI **at copy** and the bytes ij1 itself receives are the ROI **at
 read**. The reference records the second answer going wrong for the rest of a launch: 329 readings
 in half a and 97 in half b of `image:null`, from the row after `Copy to System` onward.
+
+*Twice* is an inference from two measurements and not a read of `sun.awt`: a later process got real
+bytes after the publishing JVM had died, and the publishing JVM itself got null once the image was
+flushed. Both are committed cells. Where the first render happens, and how many more there are, is
+not measured here and nothing in this ruling turns on it -- what turns on it is that the two
+answers can differ, which the two cells show directly.
 
 PyFiji collapses the two answers into one. That is the whole of the divergence, it is named
 `render-once` and `roi-at-copy` below, and it reaches **one row**: `Edit > Copy to System`. The

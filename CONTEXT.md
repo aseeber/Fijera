@@ -5535,8 +5535,10 @@ the framing every one of these questions arrives in.
 
 **Measured, the framing is false about ij1.** ij1 publishes to the system clipboard from **nine**
 call sites and **seven of them are eager** — they hand `setContents` a `StringSelection`, which
-holds its `String` by value. The two that are lazy are both this one class's, three lines apart in
-purpose. And ij1 has **469** classes of which **exactly one** implements
+holds its `String` by value. The two that are lazy are both this one class's, and they are the two
+overloads of one method — `copyToSystem(ImagePlus)` at `Clipboard.java:42-49` and `copyToSystem()`
+at `:102-110`, each handing `setContents` the plugin. And ij1 has **469** classes of which
+**exactly one** implements
 `java.awt.datatransfer.Transferable`, and it is the same one. So the eager option is not a
 divergence from ij1's clipboard behaviour at all; it is a divergence from a single class's way of
 not materialising a `BufferedImage`, which the rest of the same program does not take.
