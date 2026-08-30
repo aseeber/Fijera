@@ -5523,3 +5523,42 @@ measurement.
 
 `tests/fiji_rows.py`, `tests/test_open_samples.py`, `tests/test_zproject.py`,
 `tests/test_folder_opener.py`, `tests/test_cache_samples.py`, ADR 0018's refusal classes.
+
+**One hundred and fifty-fourth: before pricing a divergence from the original, count how often the
+original does the thing you are diverging to.**
+[#211](https://github.com/aseeber/PyFiji/issues/211).
+The ticket asked whether PyFiji's system clipboard should be **eager**, like Qt's, or **lazy and
+faithful**, like `ij.plugin.Clipboard`'s — which renders from a live `ImagePlus` at read time and
+so hands back nothing once that image has closed. It framed the two as *what a user would call
+correct* against *what ij1 does*, which prices the answer as fidelity spent on a preference and is
+the framing every one of these questions arrives in.
+
+**Measured, the framing is false about ij1.** ij1 publishes to the system clipboard from **nine**
+call sites and **seven of them are eager** — they hand `setContents` a `StringSelection`, which
+holds its `String` by value. The two that are lazy are both this one class's, three lines apart in
+purpose. And ij1 has **469** classes of which **exactly one** implements
+`java.awt.datatransfer.Transferable`, and it is the same one. So the eager option is not a
+divergence from ij1's clipboard behaviour at all; it is a divergence from a single class's way of
+not materialising a `BufferedImage`, which the rest of the same program does not take.
+
+* **The count is available and nobody had taken it.** Both halves came off things already in the
+  tree: a grep of the pinned source for `setContents`, and `docs/wayfinder/ij1-1.54p-classes.tsv`'s
+  `interfaces` column, which has been committed since #150. Neither needed a launch, and the second
+  survives a checkout with no ij1 sources at all.
+* **A behaviour observed at one site is a sample of the original, not a statement of its style.**
+  The ticket read `Clipboard.java:157-173` correctly and generalised it to *ij1's clipboard is
+  lazy*. One site out of nine is what that reading was made of.
+* **It cuts the other way just as often, and that is why the count is the move rather than the
+  conclusion.** Had the split come back seven lazy and two eager, the same measurement would have
+  argued *for* option (b) — which is what makes it evidence rather than a rhetorical device. What
+  it must not be is skipped because the single site was read accurately.
+* **The ticket's second premise was false for a reason the first one hid.** It assumed eagerness
+  makes ij1's *"Unable to convert image on system clipboard"* branch unreachable, and so owed a
+  named refusal. It does not: a `QMimeData` that offers `application/x-qt-image` and carries bytes
+  that do not decode answers `hasImage()` **true** and hands back no image, which is
+  `Clipboard.java:117-124`'s exact shape and is a state any application can leave. What eagerness
+  closes is one *route* to the branch — the row's own program flushing the image its clipboard
+  still pointed at — so the branch is transcribed and no refusal is owed.
+
+`tools/clipboard_fidelity.py`, `docs/wayfinder/clipboard-fidelity.tsv`, ADR 0014's clipboard
+addendum, `tools/unreset_channel.py`'s corrected open question.

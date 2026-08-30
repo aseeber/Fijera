@@ -1748,3 +1748,40 @@ into somebody else's measurement.
 move at all: both sit in the tail, so the two references measured them under different values of
 the flag, and their cells are byte-identical across it. Neither reads it. The refutation is the
 experiment rather than a reading of the plot code, and it is checked.
+
+## Addendum, #211: what the two clipboard rows assert, and one thing in the census was over-general
+
+[ij1's clipboard image is a lazy reference and dies with its
+window](https://github.com/aseeber/PyFiji/issues/211) rules that PyFiji's system clipboard is
+**eager**: `Edit > Copy to System` renders the crop-and-flatten once, at copy time, and publishes
+fixed bytes. `tools/clipboard_fidelity.py` is the ruling and
+`docs/wayfinder/clipboard-fidelity.tsv` is the table; what belongs here is what a build ticket
+asserts, because that is what the #188 addendum above opened for the population these two rows sit
+in.
+
+**The writer row already had its discharge and the ticket contradicted it.** #188 rules
+`Copy to System` as `the after-value` -- *"assert the after-value -- `image:16x16:3cbc0a77`,
+identical on both runs -- and never the term"* -- because the row's effect reproduces and only its
+precondition moved. #211's body says of **both** clipboard rows that *"their committed cells are
+not assertion targets"*, and gives one justification: *"the reader row's input is the operator's
+clipboard"*. That is true of `File > New > System Clipboard` and false of `Edit > Copy to System`,
+whose after side is a state and is corroborated -- #156 predicted both of its digests from source
+before either was measured. The discharge stands unchanged; what is corrected is the
+generalisation, and the correction is checked rather than asserted
+(`tests/test_clipboard_fidelity.py::test_the_writers_discharge_is_the_one_188_already_ruled` reads
+`sampled_cells.RULINGS` instead of restating it).
+
+**The reader row's cell is not a target in either half, and for a different reason from #188's.**
+Its *input* is the desktop, so what is unassertable is not one drawn term but the whole cell --
+both arms of it, since which arm runs depends on what the clipboard held. The test sets its own
+clipboard and asserts three arms against what it set. That is #156's *the argument at the boundary*
+worn by a **reader** rather than a writer, and the vocabulary needs no new entry for it: what the
+test supplies is the argument.
+
+**One assertion the ruling adds that no cell of this reference can carry.** In ij1 the row that
+reads the clipboard and the row that wrote it can disagree -- the reference measures exactly that,
+329 readings of `image:null` in half a after `Copy to System` published a real digest, and the next
+launch reading that digest back. Under this ruling they cannot. *The read equals the write* is
+therefore an assertion about PyFiji that is **false of the original**, which is the first one this
+map has committed to, and it is why the divergence is named (`render-once`, `roi-at-copy`) and
+tabled rather than left to the build ticket's prose.

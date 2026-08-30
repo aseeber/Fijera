@@ -2,7 +2,7 @@
 
 `docs/agents/measuring.md` is about measuring Fiji. This file is about the other direction: an
 instrument in `tools/` that publishes a committed asset and gates it with `--check` is itself code
-nobody measured, and **59 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, [#220](https://github.com/aseeber/PyFiji/issues/220) the 53rd, [#193](https://github.com/aseeber/PyFiji/issues/193) the 54th (`port_barrier`), [#199](https://github.com/aseeber/PyFiji/issues/199) the 55th (`scijava_index`), [#241](https://github.com/aseeber/PyFiji/issues/241) the 56th (`prose_pins`), [#235](https://github.com/aseeber/PyFiji/issues/235) the 57th (`range_citations`) [#216](https://github.com/aseeber/PyFiji/issues/216) the 58th (`bullet_citations`) and [#195](https://github.com/aseeber/PyFiji/issues/195) the 59th (`silent_arms`), and it was stale every time before the ticket that added it noticed -- except at #193, #199, #241, #235, #216 and #195, which each found the written figure matching the derived one, six in a row, and that run is the reason to think the reading is the practice rather than the luck. **`prose_pins` is the instrument for the class of claim those three kept getting right by hand**, which is worth noticing: this sentence is not one of the claims it checks, because its number sits beside no symbol — and that is why the figure written here was **47** while the tool derived 48, found by #213 running it over an unrelated edit. It is still no argument for writing the next one down — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
+nobody measured, and **60 tools here take `--check`** -- read that off `check_clauses`' own census, which partitions them, because this sentence said 45 while the tree held 46 and [#182](https://github.com/aseeber/PyFiji/issues/182) found it while adding the 47th; [#186](https://github.com/aseeber/PyFiji/issues/186) added the 48th, [#188](https://github.com/aseeber/PyFiji/issues/188) the 49th, [#189](https://github.com/aseeber/PyFiji/issues/189) the 50th, [#192](https://github.com/aseeber/PyFiji/issues/192) the 51st, [#196](https://github.com/aseeber/PyFiji/issues/196) the 52nd, [#220](https://github.com/aseeber/PyFiji/issues/220) the 53rd, [#193](https://github.com/aseeber/PyFiji/issues/193) the 54th (`port_barrier`), [#199](https://github.com/aseeber/PyFiji/issues/199) the 55th (`scijava_index`), [#241](https://github.com/aseeber/PyFiji/issues/241) the 56th (`prose_pins`), [#235](https://github.com/aseeber/PyFiji/issues/235) the 57th (`range_citations`) [#216](https://github.com/aseeber/PyFiji/issues/216) the 58th (`bullet_citations`), [#195](https://github.com/aseeber/PyFiji/issues/195) the 59th (`silent_arms`) and [#211](https://github.com/aseeber/PyFiji/issues/211) the 60th (`clipboard_fidelity`), and it was stale every time before the ticket that added it noticed -- except at #193, #199, #241, #235, #216, #195 and #211, which each found the written figure matching the derived one, seven in a row, and that run is the reason to think the reading is the practice rather than the luck. **`prose_pins` is the instrument for the class of claim those three kept getting right by hand**, which is worth noticing: this sentence is not one of the claims it checks, because its number sits beside no symbol — and that is why the figure written here was **47** while the tool derived 48, found by #213 running it over an unrelated edit. It is still no argument for writing the next one down — #196 read it as **31**, which is what a ticket costed from a hand count three weeks old. **There are now two standing
 instruments over that population and they ask different questions**, which is the split worth
 knowing before reaching for either:
 
@@ -847,6 +847,46 @@ distinct spellings is not one. **If you deliberately duplicate a predicate, the 
 derivation that compares the duplicates**, and it costs about fifteen lines. The alternative is
 what was there: a document saying they are the same and five files quietly disagreeing.
 
+### A clause that reads the authored dict cannot be told from the clauses that guard it
+
+`clipboard_fidelity` (#211) carries six rows of `ij.plugin.Clipboard` and an authored `RULINGS`
+keyed on the row's `arg`. Three clauses guard that dict from both sides — `unruled` for an arg with
+no entry, `spare` for an entry no row sends, `vocabulary` for a value outside the closed set — and
+a fourth, `arms`, re-derives the same args out of ij1's own `Clipboard.run` and compares them.
+
+Its first draft compared them **to `RULINGS`**, which is the wrong side, and the cost showed up
+immediately: every test that plants a fault into that dict made `arms` fire beside the clause under
+test, so two of the twenty-one plants came back `{"unruled", "arms"}` and `{"spare", "arms"}`
+instead of a single tag. Joined to the **committed table's** args instead, `arms` is a clause about
+ij1 and the other three are clauses about the ruling, and all four plant clean.
+
+The general form is worth having, because the draft looked right: an authored table and a derived
+one usually agree, so comparing to either *reads* as the same check. They fail differently. A
+clause that reads the authored side fires whenever an author is wrong, which is what three other
+clauses are already for; a clause that reads the derived side fires when **ij1** moves, which
+nothing else here can notice. **Point a source-derived clause at the committed measurement, not at
+the ruling beside it** — otherwise the tool has four clauses and three questions.
+
+### A ratchet over a live measurement owes the value that makes it a measurement
+
+The same tool pins a Qt reading it takes on every run: set a `QImage` into a `QMimeData`, overwrite
+the source in place, read it back. Three digests, and the pin holds all three:
+
+    set        f286dc31
+    source     2a717e56      <- the source, after the overwrite
+    read_back  f286dc31
+
+Only the first and the third carry the claim — *the payload is a value copy* — and pinning only
+those two is green over a probe whose overwrite silently stopped working, or that never ran one.
+The `source` digest is not part of the claim at all; it is the **control**, and without it
+`read_back == set` is a tautology about a variable that was never touched. The suite asserts the
+inequality separately (`test_the_toolkit_is_eager_and_the_source_moved_underneath_it`) so the
+reason survives the pin.
+
+This is `measuring.md`'s *make the model reproduce the existing reference first* pointed at a live
+probe rather than at a committed table: **pin what would be true if your measurement had not
+happened, so a run that measured nothing is not a run that agrees.**
+
 ## What a ticket owes
 
 - Adding a `check()` clause? Give it a tag and a test that plants a fault only it catches, then
@@ -895,5 +935,13 @@ what was there: a document saying they are the same and five files quietly disag
 - **Copying a predicate on purpose**, because the target language has no import mechanism? The
   copies owe a derivation that compares them. Five copies of one dismisser had drifted into four
   spellings of the branch predicate before anything looked (#210).
+- Writing a clause that re-derives a fact out of **ij1's own source**, in a tool that also holds an
+  authored ruling? Compare it to the committed table, never to the authored dict. #211's `arms`
+  clause read `RULINGS` in its first draft and fired beside every plant into that dict, so two of
+  its twenty-one plants could not be told apart.
+- Pinning a measurement your `--check` **takes live** rather than reads off a table? Pin the
+  control as well as the claim. #211's `EAGER` holds three digests and only two of them are the
+  claim; the third is the source after the overwrite, and without it a probe that mutated nothing
+  is green.
 - Either way: `python tools/check_clauses.py --check` and `python tools/check_sweep.py --check`
   before the commit.
