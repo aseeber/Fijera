@@ -102,6 +102,32 @@ them. A populated cell is what an audit trusts, which is what makes this the sha
 still records `showsys` as `invariant` with `ef51ed10` on both arms, so the correction stays live
 while the wrong cell is committed and fails the moment the re-drive lands and retires it.
 
+A SIXTH DOOR, PRICED AND DECLINED
+---------------------------------
+`Window > Main Window [enter]`'s whole effect is `ij.toFront()`, a request to the **native window
+manager** whose answer no in-JVM accessor carries -- #172 measured that rather than reading it, and
+`empty_cells.py` files the row under `outside the JVM` on the strength of it. `toFront` is a named
+API, so a sixth `DOORS` entry is buildable, and
+[#204](https://github.com/aseeber/PyFiji/issues/204) built the scan before deciding.
+
+**It admits 41 rows to buy 1, and the one it buys is already ruled correctly.** Ten of the 41 have
+a cell that is empty on both arms; nine of those ten are empty for a cause `empty-cells.tsv`
+already names and a raise has nothing to do with. Give the door the best narrowing source can
+defend (`RAISE_ARMS`) and the two pins this module exists to publish move together:
+`READING_ONLY` 2 -> 1, `QUERY_FOUND` 3 -> 9. The six arrivals are rows whose cells are **full**, so
+the query would be claiming their work left the JVM while the reference reads it back -- a list of
+known false positives where there was a list of findings. `--raises` prints the whole price and
+`docs/wayfinder/the-sixth-door.tsv` is the population, row by row.
+
+What to build instead is a **native reading**, and it is a second table rather than a key: #176's
+shape, where `Cache Sample Images ` keeps its empty cell and `docs/wayfinder/samples-cache.tsv`
+carries the measurement beside it. A z-order term promoted into `command_effects.js`'s `KEYS`
+would tier all 424 rows on the desktop's state and would cost #202's three launches on top of the
+`desktop` lock; a four-row table costs one launch and reaches `Main Window [enter]`, `Show All`,
+`Cascade` and `Tile` at once. The oracle already exists --
+`tools/native_filedialog.py`'s `top_level_windows` returns a process's top-level windows in
+`EnumWindows` order and records that order as a column.
+
 RE-DERIVING `EXIT_SITES`
 ------------------------
 The sites are committed rather than scanned at check time, because ij1's tree is not in this repo
@@ -111,8 +137,10 @@ it for the five patterns above:
     curl -sL -o ij.tar.gz https://codeload.github.com/imagej/ImageJ/tar.gz/refs/tags/v1.54p
     tar xzf ij.tar.gz && python tools/outside_jvm.py --scan ImageJ-1.54p
 
-`--scan` prints an `EXIT_SITES` literal to diff against the one below. 352 java files under `ij/`
-carry 22 classes with a door; 9 of those back rows.
+`--scan` prints an `EXIT_SITES` literal to diff against the one below, then a `RAISE_SITES` one
+and the per-spelling class and site counts. 352 java files under `ij/` carry 22 classes with a
+door and 26 with a raise; 9 of the first and 13 of the second back rows, and no class backing a
+row is in both.
 
 WHAT THIS DOES NOT DECIDE
 -------------------------
@@ -122,6 +150,10 @@ WHAT THIS DOES NOT DECIDE
 - **The argument the row hands over.** Measured and refused: see ADR 0014's #156 addendum. A
   `SecurityManager` sees `checkExec(cmd=rundll32)` and `AWTPermission showWindowWithoutWarning`
   `Banner` -- the door, never the destination.
+- **What the window manager did with a raise.** #204 declined the door, not the question. Nothing
+  here reads a z-order, and the four `Window` rows whose cells a native reading would fill are
+  still filled by nothing. The refusal is priced rather than assumed, which is the only part of it
+  this file can hold.
 """
 
 from __future__ import annotations
@@ -187,7 +219,13 @@ FIFTH_DOOR = "Cache Sample Images "
 #: greppable named API, so a sixth `DOORS` entry is buildable -- but it would admit every ij1 class
 #: that raises a window, and most of those rows have a cell already (`Cascade` and `Tile` move
 #: `img.win`). The population that would gain something is the handful of `Window` rows whose whole
-#: effect is a raise. That is [#204](https://github.com/aseeber/PyFiji/issues/204).
+#: effect is a raise.
+#:
+#: **[#204](https://github.com/aseeber/PyFiji/issues/204) COUNTED BOTH AND DECLINED THE DOOR**, and
+#: the numbers are below rather than here: `RAISE_SITES`, `RAISE_ARMS` and `RAISE_TRADE` are the
+#: measurement, `--raises` prints it and `docs/wayfinder/the-sixth-door.tsv` is the population it
+#: would have admitted, row by row. The short of it is that "the handful of `Window` rows" is
+#: **one row**, this one, and buying it costs six names in `QUERY_FOUND`.
 MAIN_WINDOW = "Main Window [enter]"
 
 #: The rows the authored ruling has and this query's doors cannot reach, each with its own reason
@@ -353,6 +391,262 @@ CANDIDATES = 93
 CROSSES = 16
 CROSSES_LIVE = 14
 
+
+# ------------------------------------------------- the sixth door, priced and declined (#204)
+#
+# #172 left `MAIN_WINDOW` in `READING_ONLY` as a scope decision and named the open question: a
+# sixth door for the native window manager is buildable, so what would it admit? #204 built the
+# scan, joined it to the reference and read the answer off the join rather than off the source.
+#
+# **THE RULING: no sixth door.** The population is measured below and the arithmetic is
+# `RAISE_TRADE`. Two things decide it and neither is an opinion about window managers.
+#
+#   * **The useful set is one row and it is already ruled correctly.** 41 candidate rows over 13
+#     classes; 10 of them have a cell that is empty on both arms; **one** of those 10 is empty
+#     because of the raise. The other nine are empty for reasons a raise has nothing to do with,
+#     and `empty-cells.tsv` already says which reason for each. So the door's entire product is
+#     that the query would agree with the reading on `Main Window [enter]`.
+#   * **Agreement on that row costs six disagreements that are not findings.** `QUERY_FOUND` and
+#     `READING_ONLY` are this module's output -- the rows one side has and the other cannot see --
+#     and they are worth pinning because every entry is a *finding*. Land the door with the most
+#     generous narrowing source can defend and `READING_ONLY` goes 2 -> 1 while `QUERY_FOUND` goes
+#     3 -> 9, and the six arrivals are rows whose cells are **full**: the query would be saying
+#     their work left the JVM while the reference is reading it back. A pin that names known false
+#     positives is not the same object as a pin that names findings.
+#
+# What #204 measured that the ticket did not ask for: **the door has no single spelling.** Each of
+# the five doors above is one named API. A raise is at least four -- `w.toFront()`,
+# `WindowManager.toFront(w)` (WindowManager.java:640-644), a bare `toFront()` on `this`
+# (ContrastAdjuster.java:1209) and `requestFocus()` -- and the candidate count moves 41 -> 49 -> 52
+# across the three that `--scan` can spell, while the useful set stays at one in all three. The
+# instance that makes it concrete is `Window > Put Behind [tab]`: `Commands.java:38-40`'s raise is
+# on the `"ij"` arm, which **no reference row carries**, and the `tab` arm raises through
+# `WindowManager.putBehind()` at :592, which the narrow spelling cannot see. So the narrow spelling
+# admits this class for an arm nothing drives and misses the arm that actually raises.
+
+#: The three readings of *"ask the native window manager"* that `--scan` can spell, widening left
+#: to right. `narrow` is what `RAISE_SITES` below is derived from; the other two are here so the
+#: sensitivity is re-derivable rather than asserted.
+RAISE_SPELLINGS: dict[str, str] = {
+    "narrow": r"\.\s*toFront\s*\(\s*\)",
+    "wrapped": r"\.\s*toFront\s*\(",
+    "focus": r"\.\s*toFront\s*\(|\brequestFocus(InWindow)?\s*\(",
+}
+
+#: `(classes, sites, classes that back a reference row, candidate rows, useful rows)` per
+#: spelling, over the same `SCANNED_FILES` tree. Committed rather than scanned, for `EXIT_SITES`'
+#: reason -- and the `narrow` row's last two entries are re-derived by `check()` out of the
+#: reference, so the one row a reader is asked to trust is the one nothing has to trust.
+#:
+#: The shape is the argument: the first four columns move by a quarter across the three readings
+#: and the fifth does not move at all.
+RAISE_SPELLING_COUNTS: dict[str, tuple[int, int, int, int, int]] = {
+    "narrow": (26, 37, 13, 41, 1),
+    "wrapped": (35, 49, 21, 49, 1),
+    "focus": (41, 67, 23, 52, 1),
+}
+
+#: Every class under `ij/` in v1.54p containing `RAISE_SPELLINGS["narrow"]`, with the lines.
+#: `--scan` re-derives it beside `EXIT_SITES`. Committed whole rather than narrowed to the 13 that
+#: back a row, so a class entering the row set cannot enter the query unnoticed.
+RAISE_SITES: dict[str, tuple[int, ...]] = {
+    "ij.IJ": (1594, 1620, 1648, 1651),
+    "ij.ImagePlus": (3438,),
+    "ij.WindowManager": (575, 637, 644),
+    "ij.macro.FunctionFinder": (87, 145),
+    "ij.macro.Functions": (7455,),
+    "ij.macro.Interpreter": (1436, 2484),
+    "ij.measure.ResultsTable": (1103,),
+    "ij.plugin.ArrowToolOptions": (14,),
+    "ij.plugin.CommandFinder": (629,),
+    "ij.plugin.Commands": (40,),
+    "ij.plugin.Orthogonal_Views": (74, 341),
+    "ij.plugin.OverlayCommands": (286,),
+    "ij.plugin.PointToolOptions": (39,),
+    "ij.plugin.RectToolOptions": (15,),
+    "ij.plugin.ScreenGrabber": (65,),
+    "ij.plugin.Text": (25,),
+    "ij.plugin.WindowOrganizer": (116, 157, 168, 185),
+    "ij.plugin.frame.Channels": (55,),
+    "ij.plugin.frame.ColorPicker": (27,),
+    "ij.plugin.frame.ContrastAdjuster": (83,),
+    "ij.plugin.frame.Editor": (1799,),
+    "ij.plugin.frame.PlugInDialog": (16,),
+    "ij.plugin.frame.ThresholdAdjuster": (89,),
+    "ij.plugin.tool.BrushTool": (246,),
+    "ij.plugin.tool.OverlayBrushTool": (173,),
+    "ij.text.TextPanel": (362,),
+}
+
+#: The narrowing a raise door would ship with, authored from source exactly as `ARMS` is and
+#: keyed on `arg`. It is written out rather than described because `RAISE_TRADE` is computed from
+#: it: the cost of the door is only honest if the door is given its best case.
+#:
+#: **Nine of the thirteen read `no` on every row they back, and seven of the nine for one
+#: reason**: the raise is a singleton window's second-invocation early return, and the walk
+#: drives every row once. That is `run_order_tiers`' tier-2 pattern seen from the other side, and
+#: it is why a scan over class names is so much larger than the population that reaches anything.
+#: The other two are `Commands`, whose raise is on an arm no row carries, and `OverlayCommands`,
+#: whose raise is behind `!IJ.isMacro()` and the harness drives through the macro door.
+RAISE_ARMS: dict[str, Arm] = {
+    "ij.plugin.WindowOrganizer": Arm(
+        "raise",
+        lambda arg: arg in ("show", "imagej", "cascade", "tile"),
+        "WindowOrganizer.java:116 (in tileWindows), :157 (in cascadeWindows), :168 (in "
+        "showImageJ), :185 (in showAll)",
+        "All four of the class's rows raise, and only one of the four is *only* a raise. "
+        "`imagej` reaches `ij.toFront()` at :168 with nothing else in the method (:165-169); "
+        "`show` walks every image and non-image window through WindowManager.toFront before "
+        ":185. `cascade` and `tile` call setLocation first (:156 and :112), which is the "
+        "`img.win` their cells already carry.",
+    ),
+    "ij.plugin.Commands": Arm(
+        "raise",
+        lambda arg: arg == "ij",
+        "Commands.java:38-40 (the `ij` arm), :41-42 (the `tab` arm); "
+        "WindowManager.java:592 (putBehind), :640-644 (toFront)",
+        "None of the class's ten rows reach :40, because the arm is `cmd.equals(\"ij\")` and no "
+        "reference row carries that argument. `Window > Put Behind [tab]` takes :42 into "
+        "WindowManager.putBehind, which raises through the wrapper at :592 -- a raise this "
+        "spelling cannot see, in the one class where the spelling admits an arm nothing drives.",
+    ),
+    "ij.plugin.OverlayCommands": Arm(
+        "raise",
+        lambda arg: False,
+        "OverlayCommands.java:280-288 (show), the raise at :286 behind `!IJ.isMacro()`",
+        "None of the class's thirteen rows reach it. :286 needs an open RoiManager with more "
+        "than one roi AND `!IJ.isMacro()`, and the harness drives every row through the macro "
+        "door, so the guard is shut on the arm the reference measures.",
+    ),
+    "ij.plugin.ScreenGrabber": Arm(
+        "raise",
+        lambda arg: arg in ("image", "flatten"),
+        "ScreenGrabber.java:16-17 (the arm), :65 (win.toFront in captureImage)",
+        "One of the class's three rows reaches it. `Capture Image` at arg=image routes to "
+        "captureImage and raises the active window before the Robot reads the screen; "
+        "`Capture Screen` and `Capture Delayed...` take captureScreen and captureDelayed, "
+        "neither of which raises anything.",
+    ),
+    "ij.plugin.Orthogonal_Views": Arm(
+        "raise",
+        lambda arg: True,
+        "Orthogonal_Views.java:74 (the non-stack second-invocation return), :341 (the firstTime "
+        "arm of update)",
+        "The one row reaches :341: the specimen is a stack on a first invocation, so :74's "
+        "branch is not taken and the raise happens after the YZ and XZ windows exist. Its cell "
+        "records those two windows, so the raise is the last thing the row does and the least "
+        "of it.",
+    ),
+    "ij.plugin.CommandFinder": Arm(
+        "raise",
+        lambda arg: True,
+        "CommandFinder.java:627-629 (setLocation, setVisible, toFront at the end of the show)",
+        "The one row reaches it, on the click arm and not on a second invocation: :629 follows "
+        "`frame.setVisible(true)` in the same method, so a window that has just been created "
+        "raises itself. The cell reads `wins=Results|Command Finder` -- the creation is watched "
+        "and the raise rides along.",
+    ),
+    "ij.plugin.frame.ContrastAdjuster": Arm(
+        "raise",
+        lambda arg: False,
+        "ContrastAdjuster.java:77-85 (the constructor's instance guard, toFront at :83)",
+        "None of the class's three rows reach it. :83 needs a live instance whose title equals "
+        "the one being asked for, and the three rows ask for three different titles (B&C, "
+        "Color, W&L), so the second and third take :78-81 and close the old window instead.",
+    ),
+    "ij.plugin.frame.Channels": Arm(
+        "raise",
+        lambda arg: False,
+        "Channels.java:52-57 (the constructor's instance guard, toFront at :55)",
+        "The one row does not reach it: :55 is the singleton's second-invocation return and the "
+        "walk drives the row once, so `instance` is null and the window is built instead.",
+    ),
+    "ij.plugin.frame.ColorPicker": Arm(
+        "raise",
+        lambda arg: False,
+        "ColorPicker.java:24-29 (the constructor's instance guard, toFront at :27)",
+        "The one row does not reach it, for Channels' reason: a singleton's second invocation, "
+        "and the walk drives it once.",
+    ),
+    "ij.plugin.frame.ThresholdAdjuster": Arm(
+        "raise",
+        lambda arg: False,
+        "ThresholdAdjuster.java:87-91 (the instance guard, toFront at :89)",
+        "The one row does not reach it, for Channels' reason. Note :89 is followed by setup and "
+        "updateScrollBars, so even on a second invocation the raise would not be the whole "
+        "effect here.",
+    ),
+    "ij.plugin.ArrowToolOptions": Arm(
+        "raise",
+        lambda arg: False,
+        "ArrowToolOptions.java:13-16 (the `gd!=null && gd.isVisible()` return, toFront at :14)",
+        "The one row does not reach it: the static dialog is null on a first invocation, so the "
+        "row takes the else at :16 and builds one.",
+    ),
+    "ij.plugin.PointToolOptions": Arm(
+        "raise",
+        lambda arg: False,
+        "PointToolOptions.java:38-41 (the guard, toFront at :39)",
+        "The one row does not reach it, and it is doubly shut: the static dialog is null on a "
+        "first invocation, and the guard also requires `!IJ.isMacro()`, which the harness's own "
+        "door makes false.",
+    ),
+    "ij.plugin.RectToolOptions": Arm(
+        "raise",
+        lambda arg: False,
+        "RectToolOptions.java:14-17 (the `gd!=null && gd.isVisible()` return, toFront at :15)",
+        "The one row does not reach it, for ArrowToolOptions' reason -- and its cell is empty "
+        "for a reason measured elsewhere: #173 read `stroke` and `sw` moving on a widened "
+        "`img.roi`, which is an unwatched channel and not a raise.",
+    ),
+}
+
+#: The four verdicts a candidate row can carry. Closed, and `check()` says so.
+RAISE_VERDICTS = (
+    "the raise is the whole cell",     # the useful set: reached, cell empty, ruled outside the JVM
+    "the raise is incidental",         # reached, and the reference reads the row's work anyway
+    "empty for another reason",        # cell empty, and `empty-cells.tsv` names a different one
+    "not reached on the click arm",    # the narrowing's own answer
+)
+
+#: `check()` pins the join, so a new row in a raise class, a re-drive that empties a cell, or an
+#: edit to `RAISE_ARMS` moves a number rather than a paragraph. The first two are read out of
+#: `RAISE_SPELLING_COUNTS` rather than typed again: a second copy of a number is a second thing
+#: to keep right, and the sensitivity table is where a reader compares them.
+RAISE_ROW_CLASSES = RAISE_SPELLING_COUNTS["narrow"][2]
+RAISE_CANDIDATES = RAISE_SPELLING_COUNTS["narrow"][3]
+RAISE_CROSSES = 7
+RAISE_BLANK = 10
+
+#: The rows a sixth door would actually buy: a candidate whose cell is empty on both arms **and**
+#: which `empty-cells.tsv` files under `outside the JVM`. Pinned as a tuple rather than a count,
+#: for `READING_ONLY`'s reason -- and this is the clause that re-opens #204. A re-drive that
+#: leaves a second `Window` row empty for the same cause makes the door worth pricing again, and
+#: the price is then two rows rather than one.
+RAISE_USEFUL = (MAIN_WINDOW,)
+
+#: `(query_only, reading_only)` today, and under the sixth door with `RAISE_ARMS` narrowing it.
+#: The whole ruling is these two pairs beside each other. Derived by `raise_trade()`.
+RAISE_TRADE = {"today": (3, 2), "with the door": (9, 1)}
+
+#: The two scans meet in **four** classes -- `ij.IJ`, `ij.macro.Functions`,
+#: `ij.plugin.frame.Editor` and `ij.text.TextPanel` -- and in **none** that backs a reference row.
+#: The second number is the one the ruling uses: a sixth door adds 41 candidates to the 93 rather
+#: than refining them, so nothing `ARMS` already narrows gets a better answer out of it.
+#:
+#: The first number is pinned too, because it was wrong in the first draft of this ruling. The
+#: overlap was measured over the row-backing classes, generalised to the site tables, and the
+#: clause below caught it on its first run: four classes contain both and it does not matter, and
+#: *it does not matter* is a different statement from *there are none*.
+RAISE_OVERLAP = 4
+RAISE_ROW_OVERLAP = 0
+
+#: The sixth door's population, row by row, with the verdict on each.
+RAISE_ASSET = ROOT / "docs" / "wayfinder" / "the-sixth-door.tsv"
+RAISE_DIGEST = "21fa8610cf3ca0567be6f1c852d07257698d6eaed5d754a8e6ed9d834dfd5ba7"
+RAISE_COLUMNS = ("label", "paths", "klass", "arg", "outcome", "lines", "cell", "reaches",
+                 "kind", "sub", "verdict", "citation", "why")
+
 #: **THE CORRECTION LANDED, AND BOTH DIGESTS #156 DERIVED BY READING SOURCE ARE NOW MEASURED.**
 #: This used to be `CONTAMINATED`, a live claim that the reference carried the wrong tier and a
 #: cell holding the other specimen's pixels, with a ratchet written to go red the moment a re-drive
@@ -435,6 +729,94 @@ def authored(path: pathlib.Path = EMPTY) -> list[str]:
     return [r["label"] for r in _read_tsv(path) if r["sub"] == "outside the JVM"]
 
 
+def empty_rulings(path: pathlib.Path = EMPTY) -> dict[str, dict[str, str]]:
+    """`empty-cells.tsv` keyed by label, so a candidate can be asked why its cell is empty."""
+    return {r["label"]: r for r in _read_tsv(path)}
+
+
+def blank(rows: list[dict[str, str]] | None = None) -> set[str]:
+    """The labels whose committed cell is empty on **both** arms.
+
+    `-` is what the harness writes for an observable that did not move and `""` is what a row it
+    never ran leaves; either way nothing was seen, which is the property the sixth door would be
+    claiming a cause for.
+    """
+    rows = effects() if rows is None else rows
+    return {r["label"] for r in rows
+            if r["after_a"] in ("-", "") and r["after_b"] in ("-", "")}
+
+
+# ---------------------------------------------------------------- the sixth door (#204)
+def raise_candidates(rows: list[dict[str, str]] | None = None) -> list[dict[str, str]]:
+    """Every reference row whose class contains a raise. The sixth door's upper bound."""
+    rows = effects() if rows is None else rows
+    return [r for r in rows if r["klass"] in RAISE_SITES]
+
+
+def raise_verdict(reached: bool, is_blank: bool, sub: str) -> str:
+    """One candidate's verdict, from the narrowing, the cell and the authored reading.
+
+    The cell is asked before the narrowing, deliberately. A row that is empty for a reason
+    `empty-cells.tsv` already names is not the door's business whether or not control reaches a
+    raise, and collapsing those nine into *not reached* would hide the number the ruling rests
+    on. The first verdict needs all three -- reached, empty, and the reading agreeing -- so a row
+    that loses any one of them leaves the useful set and `raise-useful` says so.
+    """
+    if reached and is_blank and sub == "outside the JVM":
+        return RAISE_VERDICTS[0]
+    if reached and not is_blank:
+        return RAISE_VERDICTS[1]
+    if is_blank:
+        return RAISE_VERDICTS[2]
+    return RAISE_VERDICTS[3]
+
+
+def raise_build(rows: list[dict[str, str]] | None = None) -> list[dict[str, str]]:
+    rows = effects() if rows is None else rows
+    empties = empty_rulings()
+    blanks = blank(rows)
+    out = []
+    for r in raise_candidates(rows):
+        arm = RAISE_ARMS.get(r["klass"])
+        reached = arm is not None and arm.reaches(r["arg"]) == "yes"
+        e = empties.get(r["label"], {})
+        out.append({
+            "label": r["label"], "paths": r["paths"], "klass": r["klass"], "arg": r["arg"],
+            "outcome": r["outcome"],
+            "lines": ",".join(str(n) for n in RAISE_SITES[r["klass"]]),
+            "cell": "empty" if r["label"] in blanks else "full",
+            "reaches": "yes" if reached else ("no" if arm is not None else "?"),
+            "kind": e.get("kind", ""), "sub": e.get("sub", ""),
+            "verdict": raise_verdict(reached, r["label"] in blanks, e.get("sub", "")),
+            "citation": arm.citation if arm is not None else "",
+            "why": arm.why if arm is not None else "",
+        })
+    return out
+
+
+def raise_useful(rows: list[dict[str, str]] | None = None) -> list[str]:
+    """The rows a sixth door would buy: reached, empty, and ruled `outside the JVM` already."""
+    return [r["label"] for r in raise_build(rows) if r["verdict"] == RAISE_VERDICTS[0]]
+
+
+def raise_trade(rows: list[dict[str, str]] | None = None) -> dict[str, tuple[int, int]]:
+    """`(query_only, reading_only)` with the five doors, and with a sixth added to them.
+
+    The ruling is this function's two values beside each other. The sixth door's contribution is
+    every candidate its `RAISE_ARMS` narrowing reaches and `excluded()` does not remove, unioned
+    into the five doors' live crosses before the same two set differences `findings()` takes.
+    """
+    rows = effects() if rows is None else rows
+    five = {r["label"] for r in build(rows)
+            if r["reaches"] == "yes" and r["excluded"] == "no"}
+    by_label = {r["label"]: r for r in rows}
+    six = {r["label"] for r in raise_build(rows)
+           if r["reaches"] == "yes" and not excluded(by_label[r["label"]])}
+    theirs = set(authored())
+    return {"today": (len(five - theirs), len(theirs - five)),
+            "with the door": (len((five | six) - theirs), len(theirs - (five | six)))}
+
+
 # ---------------------------------------------------------------- the asset
 def build(rows: list[dict[str, str]] | None = None) -> list[dict[str, str]]:
     out = []
@@ -450,10 +832,10 @@ def build(rows: list[dict[str, str]] | None = None) -> list[dict[str, str]]:
     return out
 
 
-def render(rows: list[dict[str, str]]) -> str:
-    lines = ["\t".join(COLUMNS)]
+def render(rows: list[dict[str, str]], columns: tuple[str, ...] = COLUMNS) -> str:
+    lines = ["\t".join(columns)]
     for r in rows:
-        lines.append("\t".join(str(r[c]).replace("\t", " ") for c in COLUMNS))
+        lines.append("\t".join(str(r[c]).replace("\t", " ") for c in columns))
     return "\n".join(lines) + "\n"
 
 
@@ -461,10 +843,26 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def _write(path: pathlib.Path, text: str) -> None:
+    """`newline=""` because this box writes CRLF into a file whose blob is LF.
+
+    `Path.write_text` translates on Windows, so `--write` on an unchanged tree presented as the
+    whole table rewritten and `git status` said only *modified*. The digest above is over the
+    `\\n` form, so a translated file cannot re-derive its own pin either.
+    """
+    with path.open("w", encoding="utf-8", newline="") as fh:
+        fh.write(text)
+
+
 # ---------------------------------------------------------------- --scan
-def scan(tree: str) -> dict[str, dict[str, tuple[int, ...]]]:
-    """Re-derive `EXIT_SITES` from a v1.54p tree. Prints a literal to diff, never writes."""
-    compiled = {name: re.compile(rx) for name, rx in DOORS.items()}
+def scan(tree: str, patterns: dict[str, str] | None = None
+         ) -> dict[str, dict[str, tuple[int, ...]]]:
+    """Re-derive `EXIT_SITES` from a v1.54p tree. Prints a literal to diff, never writes.
+
+    `patterns` defaults to the five doors; `--scan` passes `RAISE_SPELLINGS` a second and third
+    time to re-derive `RAISE_SITES` and the spelling sensitivity beside them.
+    """
+    compiled = {name: re.compile(rx) for name, rx in (patterns or DOORS).items()}
     hits: dict[str, dict[str, list[int]]] = collections.defaultdict(
         lambda: collections.defaultdict(list))
     files = 0
@@ -512,6 +910,43 @@ def report(rows: list[dict[str, str]]) -> str:
             continue
         tail = "  (excluded)" if r["excluded"] == "yes" else ""
         out.append(f"        {r['door']:<10} {r['outcome']:<14} {r['paths']}{tail}")
+    return "\n".join(out)
+
+
+def raise_report(rows: list[dict[str, str]] | None = None) -> str:
+    """The sixth door, priced. What it would admit, what it would buy, what it would cost."""
+    built = raise_build(rows)
+    by_verdict = collections.Counter(r["verdict"] for r in built)
+    trade = raise_trade(rows)
+    out = ["== the sixth door: the native window manager, priced and declined (#204) ==",
+           f"  {len(built)} candidate rows over "
+           f"{len({r['klass'] for r in built})} classes that back a row, out of "
+           f"{len(RAISE_SITES)} classes containing a raise",
+           ""]
+    out.append("        rows  verdict")
+    for verdict in RAISE_VERDICTS:
+        out.append(f"        {by_verdict[verdict]:>4}  {verdict}")
+    out.append("")
+    out.append("  the spelling the door is read as moves the population and not the product:")
+    out.append(f"        {'spelling':<9} {'cls':>4} {'site':>5} {'rowcls':>7} {'cand':>5}"
+               f"  {'useful':>6}")
+    for name, (cls, sites, rowcls, cand, useful) in RAISE_SPELLING_COUNTS.items():
+        tail = "  <- re-derived below" if name == "narrow" else ""
+        out.append(f"        {name:<9} {cls:>4} {sites:>5} {rowcls:>7} {cand:>5} "
+                   f"{useful:>6}{tail}")
+    out.append(f"        derived from the reference, for `narrow`: {len(built)} candidates over "
+               f"{len({r['klass'] for r in built})} classes, "
+               f"{len(raise_useful(rows))} useful")
+    out.append("")
+    out.append("  the trade, which is the whole ruling:")
+    for when, (q, r) in trade.items():
+        out.append(f"        {when:<15} QUERY_FOUND {q:>2}   READING_ONLY {r:>2}")
+    out.append("")
+    out.append("  the rows it would buy, and every row it would have to keep right to buy them:")
+    for r in built:
+        if r["reaches"] != "yes":
+            continue
+        out.append(f"        {r['cell']:<6} {r['verdict']:<28} {r['paths']}")
     return "\n".join(out)
 
 
@@ -603,6 +1038,72 @@ def findings() -> list[str]:
     if ASSET.exists() and ASSET.read_text(encoding="utf-8") != text:
         bad.append(f"ondisk: {ASSET.name} differs from what this file derives (--write)")
 
+    # 7. THE SIXTH DOOR, DECLINED (#204). Every number the ruling rests on, derived. A refusal
+    #    with no ratchet under it is a paragraph, and this one has to survive re-drives of the
+    #    reference it was measured against.
+    six = raise_build()
+    if len(six) != RAISE_CANDIDATES:
+        bad.append(f"raise-population: {len(six)} candidate rows for a raise door, "
+                   f"pinned at {RAISE_CANDIDATES}")
+    if len({r["klass"] for r in six}) != RAISE_ROW_CLASSES:
+        bad.append(f"raise-classes: {len({r['klass'] for r in six})} raise classes back a row, "
+                   f"pinned at {RAISE_ROW_CLASSES}")
+    six_missing = sorted({r["klass"] for r in six} - set(RAISE_ARMS))
+    if six_missing:
+        bad.append(f"raise-unruled: raise classes backing a row with no arm ruling: "
+                   f"{six_missing}")
+    six_spare = sorted(set(RAISE_ARMS) - {r["klass"] for r in six})
+    if six_spare:
+        bad.append(f"raise-spare: raise arm rulings for classes that back no row: {six_spare}")
+    crossing = [r for r in six if r["reaches"] == "yes"]
+    if len(crossing) != RAISE_CROSSES:
+        bad.append(f"raise-cross: {len(crossing)} candidates reach a raise on the click arm, "
+                   f"pinned at {RAISE_CROSSES}")
+    empties = [r for r in six if r["cell"] == "empty"]
+    if len(empties) != RAISE_BLANK:
+        bad.append(f"raise-blank: {len(empties)} candidates have an empty cell, "
+                   f"pinned at {RAISE_BLANK}")
+    for r in six:
+        if r["verdict"] not in RAISE_VERDICTS:
+            bad.append(f"raise-verdict: {r['label']!r} has verdict={r['verdict']!r}, outside "
+                       f"the vocabulary")
+    # The clause that re-opens #204: a second row bought means the door is worth pricing again.
+    if tuple(raise_useful()) != tuple(RAISE_USEFUL):
+        bad.append(f"raise-useful: a raise door would buy {raise_useful()}, pinned at "
+                   f"{list(RAISE_USEFUL)} -- the ruling was priced on one row")
+    if len(set(RAISE_SITES) & set(EXIT_SITES)) != RAISE_OVERLAP:
+        bad.append(f"raise-overlap: {len(set(RAISE_SITES) & set(EXIT_SITES))} classes hold both "
+                   f"a raise and one of the five doors, pinned at {RAISE_OVERLAP}")
+    shared = {r["klass"] for r in six} & {r["klass"] for r in rows}
+    if len(shared) != RAISE_ROW_OVERLAP:
+        bad.append(f"raise-disjoint: {sorted(shared)} back a row through BOTH scans, pinned at "
+                   f"{RAISE_ROW_OVERLAP} -- the sixth door adds candidates rather than "
+                   f"refining the 93")
+    trade = raise_trade()
+    if trade != {k: tuple(v) for k, v in RAISE_TRADE.items()}:
+        bad.append(f"raise-trade: the door's price is {trade}, pinned at {RAISE_TRADE} -- "
+                   f"the ruling is the two pairs beside each other")
+    # The sensitivity, which is the half of the ruling that is about the door and not about the
+    # rows: a wider reading of "ask the window manager" must admit at least as much...
+    previous = None
+    for name, counts in RAISE_SPELLING_COUNTS.items():
+        if previous is not None and any(a < b for a, b in zip(counts[:4], previous[1][:4])):
+            bad.append(f"raise-spelling: {name!r} is a wider reading than {previous[0]!r} and "
+                       f"admits less: {counts} against {previous[1]}")
+        previous = (name, counts)
+    # ...and must buy exactly the same thing, which is what makes the population meaningless.
+    if len({counts[4] for counts in RAISE_SPELLING_COUNTS.values()} | {len(RAISE_USEFUL)}) != 1:
+        bad.append(f"raise-product: the useful set moves with the spelling -- "
+                   f"{[(n, c[4]) for n, c in RAISE_SPELLING_COUNTS.items()]} against "
+                   f"{len(RAISE_USEFUL)} derived, so the door's product is a reading after all")
+    six_text = render(six, RAISE_COLUMNS)
+    if RAISE_DIGEST and digest(six_text) != RAISE_DIGEST:
+        bad.append(f"raise-digest: {RAISE_ASSET.name} does not re-derive: {digest(six_text)} "
+                   f"against {RAISE_DIGEST}")
+    if RAISE_ASSET.exists() and RAISE_ASSET.read_text(encoding="utf-8") != six_text:
+        bad.append(f"raise-ondisk: {RAISE_ASSET.name} differs from what this file derives "
+                   f"(--write)")
+
     return bad
 
 
@@ -619,19 +1120,27 @@ def check(quiet: bool = False) -> int:
               f"by THESE five doors, so {FIFTH_DOOR!r} is READING_ONLY here; it is not "
               f"unqueryable, which is what this line used to say. tools/write_census.py has "
               f"both queries and #176's ruling.")
+        print(f"    the sixth -- a raise handed to the native window manager -- IS greppable and "
+              f"is declined rather than missing: it would admit {RAISE_CANDIDATES} rows to buy "
+              f"{len(RAISE_USEFUL)}, at {RAISE_TRADE['with the door'][0]} query-only pins "
+              f"against today's {RAISE_TRADE['today'][0]}. --raises prints the price; #204 "
+              f"took the decision and its clauses re-open it.")
         for line in bad:
             print(f"  FAIL  {line}")
         if not bad:
             print("  ok    population derived, vocabulary closed, both disagreements pinned, "
-                  "contamination ratchet live, asset re-derives")
+                  "contamination ratchet live, both assets re-derive, the sixth door's price "
+                  "is what #204 declined it at")
     return 1 if bad else 0
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="assert the population and the pins")
-    ap.add_argument("--write", action="store_true", help="re-derive the asset")
-    ap.add_argument("--scan", metavar="TREE", help="re-derive EXIT_SITES from a v1.54p tree")
+    ap.add_argument("--write", action="store_true", help="re-derive both assets")
+    ap.add_argument("--scan", metavar="TREE", help="re-derive EXIT_SITES and RAISE_SITES "
+                                                   "from a v1.54p tree")
+    ap.add_argument("--raises", action="store_true", help="the sixth door, priced (#204)")
     args = ap.parse_args(argv)
     if args.scan:
         found = scan(args.scan)
@@ -639,11 +1148,27 @@ def main(argv: list[str] | None = None) -> int:
         for klass, doors in found.items():
             print(f'    "{klass}": {doors!r},')
         print("}")
+        narrow = scan(args.scan, {"raise": RAISE_SPELLINGS["narrow"]})
+        print("RAISE_SITES = {")
+        for klass, doors in narrow.items():
+            print(f'    "{klass}": {doors["raise"]!r},')
+        print("}")
+        print("# RAISE_SPELLING_COUNTS' first two columns, per spelling:")
+        for name, rx in RAISE_SPELLINGS.items():
+            hits = scan(args.scan, {"raise": rx})
+            print(f"#   {name:<9} {len(hits):>4} classes "
+                  f"{sum(len(d['raise']) for d in hits.values()):>4} sites")
         return 0
     if args.write:
         text = render(build())
-        ASSET.write_text(text, encoding="utf-8")
+        _write(ASSET, text)
         print(f"wrote {ASSET} ({len(text.splitlines()) - 1} rows), digest {digest(text)}")
+        six = render(raise_build(), RAISE_COLUMNS)
+        _write(RAISE_ASSET, six)
+        print(f"wrote {RAISE_ASSET} ({len(six.splitlines()) - 1} rows), digest {digest(six)}")
+        return 0
+    if args.raises:
+        print(raise_report())
         return 0
     if args.check:
         return check()
