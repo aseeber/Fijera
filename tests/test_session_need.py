@@ -10,8 +10,13 @@ Three tiers, ADR 0017's:
   from the outside: a guard that read comments refused eleven instruments, a re-point that moved an
   *input* directory turned a reproducing instrument into a differing one, and a search that ignored
   mtimes would have called every instrument reproduced by matching the last launch's leftovers.
-* **reference** — the committed `session-need.tsv`. Not re-run here: the sweep is 26 JVMs and one of
-  them sits on a modal dialog until its timeout. `--sweep` is the re-measurement.
+* **reference** — the committed `session-need.tsv`. Not re-run here: the sweep is a JVM per
+  instrument, one of them sits on a modal dialog until its timeout, and it holds the `desktop` lock.
+  `--sweep` is the re-measurement. **What is re-derived, since
+  [#203](https://github.com/aseeber/PyFiji/issues/203), is every part of a committed row that is
+  source arithmetic** — five outcomes decided before a JVM starts, seventeen table counts, eight
+  line citations — which is a freshness check and not a re-measurement, and the difference is the
+  `desktop` lock.
 
 What is deliberately **not** asserted: that an instrument which reproduces under `jjs` would
 reproduce for a *different* specimen. The sweep measures the committed specimens, and
@@ -235,12 +240,21 @@ def test_a_missing_sweep_table_reads_as_nobody_has_measured(monkeypatch, tmp_pat
 # reference: the committed sweep
 # ---------------------------------------------------------------------------------------
 
-#: The one instrument `safe_to_run` refuses, and the refusal is a false positive whose fix is
-#: [#203](https://github.com/aseeber/PyFiji/issues/203)'s. `command_effects.js` writes
+#: The one instrument `safe_to_run` refuses, and the refusal is a false positive.
+#: `command_effects.js` writes
 #: `env("the joined table", "docs/wayfinder/command-effects.tsv, written by " + ...)` -- a string
 #: it puts INTO its env table, not a path it opens -- and the guard cannot tell those apart.
 #: `repoint` rewrites `/docs/wayfinder/` with a leading slash, so a mention without one survives it
 #: and then trips the guard.
+#:
+#: **[#203](https://github.com/aseeber/PyFiji/issues/203) ruled how it is fixed and did not fix
+#: it.** The ruling is that `safe_to_run` must NOT learn to tell a path from a sentence: `repoint`
+#: redirects the bare spelling too, and then there is nothing to tell apart and the guard stays
+#: total. That change makes this instrument run, and what a JVM makes of the largest instrument in
+#: the tree is a reading behind the `desktop` lock -- so the change and the re-sweep are one
+#: ticket, and this set stays at one until it runs. What #203 landed instead is why the row could
+#: drift: `refused` is decided by `safe_to_run(repoint(src))` with no JVM at all, and
+#: `session_witness.sweep_freshness()` now says so on every `--check`.
 REFUSED = {"tools/command_effects.js"}
 
 
@@ -278,9 +292,12 @@ def test_the_sweep_refuses_exactly_the_one_false_positive_it_is_known_to_have():
 #: absence on the hand-re-take route, which is why #173 found it and read it as the whole cause.
 #:
 #: Pinned as the SET rather than the value, so an instrument acquiring this property is a finding
-#: and this one's flip is not. [#203](https://github.com/aseeber/PyFiji/issues/203) owns the fix,
-#: and the fix is a decision this test must not pre-empt: either the sweep stages the inputs, or
-#: it declares the dependency per instrument.
+#: and this one's flip is not. [#203](https://github.com/aseeber/PyFiji/issues/203) took the
+#: decision and it is **stage the inputs**, not declare the dependency per instrument: declaring it
+#: means telling a named `build/` path that is an INPUT from one that is an output, and
+#: `repoint`'s own docstring already ruled that undecidable from source -- it is the mistake that
+#: moved `build/convert-synth` and turned a reproducing instrument into a differing one. Staging
+#: happens inside `--sweep`, which holds the `desktop` lock, so it lands with the re-sweep.
 SWEEP_SCRATCH_DEPENDENT = {"tools/tiff_reference.js"}
 SWEEP_MISSES_RETAKEN: set[str] = set()
 
@@ -373,3 +390,296 @@ def test_the_census_prints_the_measured_outcome_beside_the_declared_lock(capsys)
     assert "books a session and did not need one" in said
     for rel in fl.declared_but_not_needed():
         assert rel in said
+
+
+# ---------------------------------------------------------------------------------------
+# derived: the sweep table's freshness, without the sweep — #203
+# ---------------------------------------------------------------------------------------
+#
+# Eleven clauses over a table nobody re-runs. Each is planted below against a base that is green
+# by construction rather than against the live table, because the doc counts are a function of the
+# rows: doctoring one row of the real table moves two of this document's cells with it, and the
+# plant would trip three clauses and prove nothing about any of them (#213's sibling rule).
+
+#: Three real instruments, one per branch this check reasons about: an outcome the source decides,
+#: one it re-derives a table count for, and one whose `threw` cites a line.
+def base_rows() -> list[tuple[str, str, str]]:
+    return [
+        ("tools/command_effects.js", "refused",
+         "the patched source still names the committed directory"),
+        ("tools/tiff_reference.js", "reproduced", "all 2 identical"),
+        ("tools/menubar_fiji.js", "threw",
+         "F:\\PyFiji\\build\\session-need\\menubar_fiji.js:48 "
+         'TypeError: null has no such function "pack"'),
+    ]
+
+
+def doc_for(swept: list[tuple[str, str, str]], vocabulary: dict[str, str] | None = None) -> str:
+    """A findings doc whose two tables agree with `swept` — so a plant is the only difference.
+
+    Only outcomes the sweep can actually return go in the glossary: an outcome outside the
+    vocabulary is `vocab:`'s finding, and a doc clause restating it would be a complaint about
+    another complaint's rows.
+    """
+    counts: dict[str, int] = {}
+    for _, outcome, _ in swept:
+        counts[outcome] = counts.get(outcome, 0) + 1
+    lines = ["| outcome | instruments | |", "| --- | --: | --- |"]
+    lines += [f"| `{o}` | {n} | why |" for o, n in sorted(counts.items())]
+    lines.append(f"| **total** | **{len(swept)}** | every one |")
+    lines.append("## 1. the glossary")
+    known = sw.sweep_vocabulary() if vocabulary is None else vocabulary
+    lines += [f"| `{o}` | what it means |" for o in sorted(counts) if o in known]
+    lines.append("## 2. and nothing below here is read")
+    return "\n".join(lines) + "\n"
+
+
+def fresh(**doctored) -> list[str]:
+    """`sweep_freshness` over the green base, with whatever this plant changed."""
+    swept = doctored.pop("swept", None) or base_rows()
+    kw = {"swept": swept, "owned": sw.owned_tables(), "declared": {},
+          "doc": doc_for(swept), "src": sw.module_source()}
+    kw.update(doctored)
+    return sw.sweep_freshness(**kw)
+
+
+def fresh_tags(**doctored) -> set[str]:
+    return {f.split(":", 1)[0] for f in fresh(**doctored)}
+
+
+def test_the_committed_sweep_table_is_still_consistent_with_the_tree():
+    """The ratchet itself, and the reason the eleven plants below are worth having.
+
+    This is the assertion `unmeasured_sessions()` was standing in for and could not make: it says
+    every part of every committed row that **is** source arithmetic still agrees with the source.
+    It does not say a JVM would answer the same way — `--sweep` is still the only thing that does,
+    and it costs the `desktop` lock.
+    """
+    assert sw.sweep_freshness() == []
+
+
+def test_the_base_the_plants_are_measured_against_is_green():
+    """A plant that fires beside a standing complaint has measured nothing."""
+    assert fresh() == []
+
+
+def test_five_rows_are_decided_before_a_jvm_starts_and_the_stale_one_was_one_of_them():
+    """The finding. `refused`, `records-both` and `not-a-script` are source predicates, so the one
+    outcome in the whole vocabulary that never needed a session is the one a presence check let
+    drift for two tickets."""
+    decided = {rel: sw.decided_offline(rel)[0] for rel, *_ in sw.read_sweep()
+               if sw.decided_offline(rel) is not None}
+    assert decided == {
+        "tools/command_effects.js": "refused",
+        "tools/launch_forms.py": "not-a-script",
+        "tools/menutree.py": "not-a-script",
+        "tools/prefs_isolation.js": "records-both",
+        "tools/prefs_isolation.py": "not-a-script",
+    }
+    # And it is computed rather than read: every one of the five agrees with the committed row.
+    committed = outcomes()
+    for rel, word in decided.items():
+        assert committed[rel] == word
+    assert set(decided.values()) <= set(sw.sweep_vocabulary())
+
+
+def test_the_stale_clause_fires_on_the_row_that_actually_went_stale():
+    """#172's finding, replayed: `command_effects.js` committed as `differs` while the source says
+    `refused`. This is the clause that would have caught it, and it needs no JVM to say so."""
+    was = [("tools/command_effects.js", "differs",
+            "1 file(s) written, none of 14 committed matched: substantive(9)")] + base_rows()[1:]
+    assert fresh_tags(swept=was) == {"stale"}
+    assert "source decides 'refused'" in "\n".join(fresh(swept=was))
+
+
+def test_an_outcome_the_source_rules_out_fires_alone():
+    """The other direction, and the half that keeps this a check about the whole table rather than
+    about five files: an instrument the source says would **run** may not be recorded `refused`."""
+    planted = [base_rows()[0], ("tools/tiff_reference.js", "refused", "x"), base_rows()[2]]
+    assert fresh_tags(swept=planted) == {"ruled-out"}
+
+
+def test_an_instrument_with_no_committed_table_cannot_wear_a_comparison_outcome():
+    """`reproduced`, `differs`, `partial` and `no-output` all sit past `if not tables:`, so
+    `menubar_fiji.js` — which commits none, and is in `NO_TABLE` for it — cannot be any of them."""
+    planted = base_rows()[:2] + [("tools/menubar_fiji.js", "differs", "1 file(s) written, "
+                                  "none of 0 committed matched: x")]
+    assert fresh_tags(swept=planted) == {"ruled-out"}
+
+
+def test_an_outcome_no_sweep_function_returns_is_a_hand_edit():
+    """`measured_need()` turns every outcome that is not `reproduced` into "the session was
+    needed", so a typo reads as a session requirement and nothing else complains."""
+    planted = base_rows()[:2] + [("tools/menubar_fiji.js", "thew", "x")]
+    assert fresh_tags(swept=planted) == {"vocab"}
+
+
+def test_renaming_an_outcome_in_the_sweep_leaves_decided_offline_predicting_a_dead_word():
+    """`DECIDED_WORDS` is the one authored list here, so it owes a join to the derived vocabulary.
+    Planted in the **source**, which is where the rename would happen."""
+    renamed = sw.module_source().replace('return "refused",', 'return "declined",')
+    assert renamed != sw.module_source()
+    # The doc is rebuilt against the renamed vocabulary, so the two glossary clauses stay silent:
+    # they are statements about a word this plant has just removed, not about the document.
+    said = fresh(src=renamed, doc=doc_for(base_rows(), sw.sweep_vocabulary(renamed)))
+    assert {f.split(":", 1)[0] for f in said} == {"vocab"}
+    assert any("decided_offline is predicting an outcome that cannot happen" in f for f in said)
+
+
+def test_the_table_count_in_a_detail_is_re_derived_from_the_walk():
+    """Seventeen rows, and the drift it is aimed at is #185's: splitting `command_effects.js` into
+    two halves took both its tables out of `walk()` and no committed number moved."""
+    planted = [base_rows()[0], ("tools/tiff_reference.js", "reproduced", "all 9 identical"),
+               base_rows()[2]]
+    assert fresh_tags(swept=planted) == {"count"}
+    assert "owned_tables() finds 2" in "\n".join(fresh(swept=planted))
+
+
+def test_a_detail_that_stopped_saying_how_many_tables_it_compared_is_a_finding():
+    planted = [base_rows()[0], ("tools/tiff_reference.js", "reproduced", "all good"),
+               base_rows()[2]]
+    assert fresh_tags(swept=planted) == {"count"}
+
+
+def test_the_reader_of_the_detail_is_joined_to_the_writer_of_it():
+    """An authored pattern reading a derived string owes a check that the two still speak the same
+    language. Reword the f-string and the pattern goes on matching nothing, silently."""
+    reworded = sw.module_source().replace("none of ", "not one of ")
+    assert reworded != sw.module_source()
+    assert fresh_tags(src=reworded) == {"spelling"}
+
+
+def test_a_threw_row_still_cites_a_line_that_says_what_the_detail_says():
+    """Eight rows. The citation is of the patched copy under `build/session-need/`, and it is worth
+    reading only because `repoint` rewrites within a line."""
+    off = [base_rows()[0], base_rows()[1],
+           ("tools/menubar_fiji.js", "threw",
+            "F:\\PyFiji\\build\\session-need\\menubar_fiji.js:99999 "
+            'TypeError: null has no such function "pack"')]
+    assert fresh_tags(swept=off) == {"cite"}
+    moved = [base_rows()[0], base_rows()[1],
+             ("tools/menubar_fiji.js", "threw",
+              "F:\\PyFiji\\build\\session-need\\menubar_fiji.js:1 "
+              'TypeError: null has no such function "pack"')]
+    assert fresh_tags(swept=moved) == {"cite"}
+    assert "does not call it any more" in "\n".join(fresh(swept=moved))
+
+
+def test_a_thrown_message_is_corroborated_by_the_line_it_is_cited_from():
+    """The other half of the citation check: an arm guard's message, which the sweep truncates and
+    the source builds by concatenation, so only the run up to the first quote is compared."""
+    real = ("tools/image_census.js", "threw",
+            "F:\\PyFiji\\build\\session-need\\image_census.js:136:4 "
+            "java.lang.RuntimeException: PYFIJI_IC_ARM is 'null'; it must be 'pristine' or 'armed'")
+    assert fresh(swept=base_rows() + [real]) == []
+    wrong = (real[0], real[1], real[2].replace("PYFIJI_IC_ARM", "PYFIJI_XX_ARM"))
+    assert fresh_tags(swept=base_rows() + [wrong]) == {"cite"}
+
+
+def test_a_repoint_that_moved_a_line_makes_every_citation_unreadable(monkeypatch):
+    """The property the eight citations rest on, asserted rather than assumed. A `repoint` that
+    inserted a line would leave the sweep citing a line number of a file nothing else has."""
+    real = sw.repoint
+
+    def taller(src, stem):
+        patched, look = real(src, stem)
+        return "// an extra line\n" + patched, look
+
+    monkeypatch.setattr(sw, "repoint", taller)
+    assert fresh_tags() == {"lines"}
+
+
+def test_an_instrument_that_writes_down_its_own_sweep_outcome_is_joined_to_the_table():
+    """Three headers say what the sweep reads of them and nothing had ever checked one."""
+    assert sw.declared_outcomes() == {
+        "tools/image_census.js": "threw",
+        "tools/options_census.js": "threw",
+        "tools/window_census.js": "threw",
+    }
+    for rel, word in sw.declared_outcomes().items():
+        assert outcomes()[rel] == word
+    row = ("tools/image_census.js", "threw",
+           "F:\\PyFiji\\build\\session-need\\image_census.js:136:4 "
+           "java.lang.RuntimeException: PYFIJI_IC_ARM is 'null'; it must be 'pristine'")
+    swept = base_rows() + [row]
+    assert fresh_tags(swept=swept, declared={"tools/image_census.js": "differs"}) == {"declared"}
+    assert fresh_tags(declared={"tools/image_census.js": "threw"}) == {"declared"}
+
+
+def test_the_declared_outcome_sweep_cannot_read_its_own_spelling():
+    """The trap #241 and #235 each lost a ticket to, closed by the corpus rather than by a fixture
+    convention: this sweep reads `session_instruments()`, and neither the module that spells the
+    heading nor the test module that plants it books a `fiji-session`."""
+    corpus = sw.session_instruments()
+    assert "tools/session_witness.py" not in corpus
+    assert not any(rel.startswith("tests/") for rel in corpus)
+    # And the exclusion is load-bearing rather than decorative: THIS file carries the heading
+    # verbatim, one line below, and would be read as a fourth declaring instrument if it were in.
+    assert sw.DECLARED_HEADING.search(pathlib.Path(__file__).read_text(encoding="utf-8"))
+    # WHAT `session_witness.py --sweep` READS OF THIS FILE
+    # ---------------------------------------------------
+    # `differs`, and it is a fixture: this module is not an instrument and the sweep never sees it.
+    assert sw.declared_outcomes({"tests/x.py": pathlib.Path(__file__).read_text(
+        encoding="utf-8")}) == {"tests/x.py": "differs"}, \
+        "the extractor does read this file when handed it, which is what the corpus prevents"
+
+
+def test_the_findings_doc_counts_are_read_back_out_of_its_own_table():
+    """They were wrong: 13 `differs` and 7 `threw` against a committed 12 and 11, and `refused` in
+    neither of the document's tables while being row 1 of the file they describe."""
+    counts, words = sw.doc_tables()
+    live: dict[str, int] = {}
+    for _, outcome, _ in sw.read_sweep():
+        live[outcome] = live.get(outcome, 0) + 1
+    assert counts == dict(live, total=len(sw.read_sweep()))
+    assert set(live) <= set(words), "every outcome the table uses is explained"
+    assert set(words) <= set(sw.sweep_vocabulary())
+    assert fresh_tags(doc=doc_for(base_rows()).replace("| 1 |", "| 7 |")) == {"doc-count"}
+
+
+def test_an_outcome_the_document_does_not_explain_fires_the_glossary_clause():
+    thinned = "\n".join(line for line in doc_for(base_rows()).splitlines()
+                        if not line.startswith("| `refused` | what"))
+    assert fresh_tags(doc=thinned) == {"doc-glossary"}
+    invented = doc_for(base_rows()) + "\n"
+    invented = invented.replace("## 2. and nothing", "| `banana` | a fruit |\n## 2. and nothing")
+    assert fresh_tags(doc=invented) == {"doc-glossary"}
+
+
+def test_a_derivation_that_quietly_returns_nothing_reads_exactly_like_a_clean_tree():
+    """#210's zero, in an AST reader. Delete `sweep_one`'s `if not tables` guard and
+    `table_gated_outcomes` has nothing to bound anything with — which must be a complaint, not an
+    empty answer that lets four outcomes through."""
+    src = sw.module_source()
+    without = src.replace('    if not tables:\n        return "no-committed-table", '
+                          '"nothing of its own to compare"\n', "")
+    assert without != src
+    assert sw.table_gated_outcomes(without) == ([], None)
+    assert fresh_tags(src=without) == {"anchor"}
+
+
+def test_the_outcome_vocabulary_is_read_off_the_sweep_rather_than_typed():
+    """Both shapes the sweep writes, under one rule: the outcome is the second-to-last element of
+    the tuple, whether it is returned or appended."""
+    vocabulary = sw.sweep_vocabulary()
+    assert vocabulary["not-a-script"] == "sweep"
+    assert vocabulary["records-both"] == "sweep_skip"
+    for word in ("refused", "threw", "timed-out", "differs", "partial", "reproduced",
+                 "no-output", "no-committed-table"):
+        assert vocabulary[word] == "sweep_one", word
+    assert set(outcomes().values()) <= set(vocabulary)
+
+
+def test_the_coverage_census_says_what_the_freshness_check_does_not_read():
+    """`measuring.md`'s rule: a sweep that asserts an absence owes a count of what it read. The
+    residue is the number to watch — a freshness check whose coverage falls to nothing is green."""
+    got = sw.fresh_coverage()
+    assert got["rows"] == len(sw.read_sweep())
+    assert got["decided"] and got["counted"] and got["cited"]
+    assert got["decided"] + got["counted"] + got["cited"] + got["uncorroborated"] == got["rows"]
+    assert "swept rows" in sw.fresh_report(got)
+
+
+def test_the_fresh_arm_exits_zero_and_the_check_arm_carries_it():
+    assert sw.main(["--fresh"]) == 0
+    assert sw.compare() == sw.structure() + sw.sweep_freshness()

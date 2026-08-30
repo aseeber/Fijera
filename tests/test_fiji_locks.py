@@ -57,15 +57,21 @@ def test_the_census_partitions_every_instrument_it_walks():
     assert len(seen) == len(set(seen))
 
 
-def test_four_instruments_hold_both_locks_and_that_is_the_whole_reason_for_a_set():
+def test_five_instruments_hold_both_locks_and_that_is_the_whole_reason_for_a_set():
     """The correction the first draft of the census needed.
 
-    A one-bucket-per-instrument model files these four under `desktop`, and then a reader asks
+    A one-bucket-per-instrument model files these under `desktop`, and then a reader asks
     "may a Fiji-side sweep run beside a `desktop` instrument?", answers yes, and gets exactly the
-    collision the lock exists to prevent. They open a real menu **inside** a running Fiji.
+    collision the lock exists to prevent. Four of them open a real menu **inside** a running Fiji.
+
+    **The fifth arrived by ratchet** ([#203](https://github.com/aseeber/PyFiji/issues/203)):
+    `launch_forms.measure_held` takes both locks in as many lines and its docstring says two Fiji
+    windows are on screen for the duration, and it was in the `fiji-session` bucket alone because
+    the desktop half of the census is a typed dict. `undeclared_desktop()` is what found it.
     """
     both = fl.census()[("fiji-session", "desktop")]
     assert set(both) == {
+        "tools/launch_forms.py",
         "tools/menubar_fiji.js",
         "tools/menupopup_fiji.js",
         "tools/menutree.py",
@@ -74,6 +80,71 @@ def test_four_instruments_hold_both_locks_and_that_is_the_whole_reason_for_a_set
     for rel in both:
         assert "desktop" in fl.locks_for(REPO / rel)
         assert "fiji-session" in fl.locks_for(REPO / rel)
+
+
+def test_a_file_that_takes_the_desktop_lock_in_its_source_is_declared_in_the_census(tmp_path):
+    """The ratchet, both directions, on a planted pair.
+
+    `DESKTOP` is authored on a stated argument — what makes an instrument interactive is what it
+    does with the pointer, and no grep sees that. The argument holds for the pointer and not for
+    the **lock**, which is a call: `session_witness.sweep()` and `launch_forms.measure_held()` each
+    take one and neither was declared, so the census filed the sweep as running beside anything
+    while `session-need.md` §6 said it held the lock.
+
+    Detection is a lower bound on the naming and never a replacement: the other direction is not
+    asserted, because seven of the entries grab the pointer without naming a lock at all.
+    """
+    takes = "with fiji_locks.Lock('desktop'):\n    pass\n"
+    quiet = "shot = capture.screen()\n"
+    assert fl.undeclared_desktop({"tools/new_grabber.py": takes}) == ["tools/new_grabber.py"]
+    assert fl.undeclared_desktop({"tools/new_grabber.py": quiet}) == []
+    declared = next(iter(fl.DESKTOP))
+    assert fl.undeclared_desktop({declared: takes}) == [], "a declared file must not complain"
+    # And the live tree is level, which is the assertion the two entries above were added for.
+    assert fl.undeclared_desktop() == []
+
+
+#: A census with one instrument in each bucket, so `live_census_counts` reads something other than
+#: four zeroes and the two clause tests below have a document that can disagree with it.
+QUIET_ROWS = {("fiji-session",): ["tools/a.js"], ("desktop",): ["tools/b.py"],
+              ("fiji-session", "desktop"): ["tools/c.js"], (): ["tools/d.js"],
+              ("unmarked",): []}
+
+
+def quiet(**over) -> dict:
+    base = dict(rows=QUIET_ROWS, raw=[], unmeasured=[], undeclared=[],
+                doc=doc_matching(QUIET_ROWS))
+    base.update(over)
+    return base
+
+
+def test_the_undeclared_desktop_clause_fires_alone_on_a_planted_file():
+    """The tag, not the exit code. A planted fault must trip this clause and no other."""
+    assert fl.findings(**quiet()) == []
+    planted = fl.findings(**quiet(undeclared=["tools/new_grabber.py"]))
+    assert [f.split(":", 1)[0] for f in planted] == ["UNDECLARED DESKTOP"]
+
+
+def test_the_findings_doc_that_restates_the_census_is_joined_to_it_rather_than_proof_read():
+    """§3 of `fiji-locks.md` said 27 / 9 / 27 with *"four instruments hold both"* beside it, against
+    a live 33 / 11 / 5. Nobody re-reads a findings doc, which is the same reason nobody re-runs the
+    thing it describes — so the four cells are read back out of the markdown now.
+
+    The rows overlap on purpose: an instrument holding both is counted in the first two and again
+    in the third, which is what a set model means and what a table of disjoint buckets denies.
+    """
+    assert fl.doc_census() == fl.live_census_counts(), "§3's table has drifted from the census"
+    assert fl.live_census_counts(QUIET_ROWS) == {
+        "fiji-session": 2, "desktop": 2, "both": 1, "neither": 1}
+    agrees = doc_matching(QUIET_ROWS)
+    stale = fl.findings(**quiet(doc=agrees.replace("| `desktop` | x | 2 |",
+                                                   "| `desktop` | x | 9 |")))
+    assert [f.split(":", 1)[0] for f in stale] == ["DOC CENSUS"]
+    assert "says 9 for 'desktop'" in stale[0]
+    # A row the document drops is the same finding as a row it gets wrong, and it has to be:
+    # deleting the sentence is exactly how a stale number stops being stale by hand.
+    dropped = fl.findings(**quiet(doc=agrees.replace("| `both` | x | 1 |\n", "")))
+    assert [f.split(":", 1)[0] for f in dropped] == ["DOC CENSUS"]
 
 
 def test_no_copyable_raw_launch_line_survives_in_the_repo():
@@ -119,11 +190,24 @@ def tags(bad: list[str]) -> set[str]:
     return {line.split(":", 1)[0] for line in bad}
 
 
+def doc_matching(rows: dict) -> str:
+    """§3 of `fiji-locks.md`, rewritten to agree with a planted census.
+
+    The `DOC CENSUS` clause is a statement about the document *against* the census, so a planted
+    census makes the real document disagree and the clause fires beside whatever else is planted —
+    #213's sibling rule, arriving the moment a fourth clause read one of the first three's inputs.
+    Every plant below therefore carries a document built from its own rows.
+    """
+    return "".join(f"| `{lock}` | x | {n} |\n"
+                   for lock, n in sorted(fl.live_census_counts(rows).items()))
+
+
 def test_the_unmarked_clause_fires_alone_on_a_planted_census():
     """The load-bearing one: an instrument with no recorded command line is the case that makes
     the whole census incomplete, and an incomplete census is what the AFK loop's desktop refusal
     would be reading."""
-    fired = fl.findings(rows={("unmarked",): ["tools/planted_reference.js"]}, raw=[], unmeasured=[])
+    rows = {("unmarked",): ["tools/planted_reference.js"]}
+    fired = fl.findings(rows=rows, raw=[], unmeasured=[], doc=doc_matching(rows))
     assert tags(fired) == {"UNMARKED"}
     assert "tools/planted_reference.js" in fired[0], "the complaint must name the instrument"
 
@@ -132,7 +216,8 @@ def test_the_raw_launch_clause_fires_alone_on_a_planted_finding():
     """Planted as a *finding* rather than as a line, because `raw_launch_lines()` sweeps
     `tools/*` and `docs/agents/*.md` — not `tests/` — and a fixture that spelled the command
     would be pinning the corpus boundary rather than the clause."""
-    fired = fl.findings(rows={}, raw=["tools/planted.js:3: a copyable launch"], unmeasured=[])
+    fired = fl.findings(rows={}, raw=["tools/planted.js:3: a copyable launch"], unmeasured=[],
+                        doc=doc_matching({}))
     assert tags(fired) == {"RAW LAUNCH"}
     assert "tools/planted.js:3" in fired[0]
 
@@ -140,23 +225,26 @@ def test_the_raw_launch_clause_fires_alone_on_a_planted_finding():
 def test_the_unmeasured_clause_fires_alone_on_a_planted_session_instrument():
     """The clause with no test at all before #214: nothing anywhere asserted that a session
     instrument nobody has run without a Fiji is reported."""
-    fired = fl.findings(rows={}, raw=[], unmeasured=["tools/planted_reference.js"])
+    fired = fl.findings(rows={}, raw=[], unmeasured=["tools/planted_reference.js"],
+                        doc=doc_matching({}))
     assert tags(fired) == {"UNMEASURED"}
     assert "session_witness.py --sweep" in fired[0], "the complaint must name the way to pay it"
 
 
-def test_the_seam_reads_its_own_three_populations_when_it_is_given_none(monkeypatch):
-    """#218's wiring trap, which the three tests above cannot catch between them.
+def test_the_seam_reads_its_own_four_populations_when_it_is_given_none(monkeypatch):
+    """#218's wiring trap, which the plant tests above cannot catch between them.
 
     A clause plantable only through an injected argument leaves the *call that fetches the real
     population* untestable at the same moment: `findings()` could ignore `census()`,
-    `raw_launch_lines()` and `unmeasured_sessions()` entirely and every injected test would still
-    pass. So this one plants through the readers and passes nothing.
+    `raw_launch_lines()`, `unmeasured_sessions()` and `doc_census()` entirely and every injected
+    test would still pass. So this one plants through the readers and passes nothing.
     """
-    monkeypatch.setattr(fl, "census", lambda: {("unmarked",): ["tools/planted_reference.js"]})
+    planted = {("unmarked",): ["tools/planted_reference.js"]}
+    monkeypatch.setattr(fl, "census", lambda: planted)
     monkeypatch.setattr(fl, "raw_launch_lines", lambda: ["tools/planted.js:3: a copyable launch"])
     monkeypatch.setattr(fl, "unmeasured_sessions", lambda: ["tools/planted_reference.js"])
-    assert tags(fl.findings()) == {"UNMARKED", "RAW LAUNCH", "UNMEASURED"}
+    monkeypatch.setattr(fl, "doc_census", lambda text=None: {"desktop": 99})
+    assert tags(fl.findings()) == {"UNMARKED", "RAW LAUNCH", "UNMEASURED", "DOC CENSUS"}
 
 
 def test_the_real_tree_fires_no_clause_and_that_is_what_check_reports():

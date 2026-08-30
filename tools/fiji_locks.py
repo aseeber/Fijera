@@ -177,6 +177,14 @@ def run_dir(kind: str, pid: int | None = None) -> pathlib.Path:
 #: Instruments that take the **desktop** lock: they show a menu, grab the mouse, drive the
 #: pointer, or read pixels off the screen. Named rather than detected, because what makes an
 #: instrument interactive is what it does with the pointer and no grep sees that.
+#:
+#: **True of the pointer, and not true of the lock** --
+#: [#203](https://github.com/aseeber/PyFiji/issues/203). A `Lock("desktop")` is a call, and a grep
+#: sees a call: `session_witness.py` takes one in `sweep()`, was in no entry here, and was censused
+#: under *runs beside anything* while `docs/wayfinder/session-need.md` §6 said it holds the lock.
+#: `TAKES_DESKTOP` below is the ratchet -- detection as a lower bound on the naming, never a
+#: replacement for it, because the instruments that grab a mouse without saying so are still the
+#: majority of this dict.
 DESKTOP: dict[str, str] = {
     "tools/qt_origins.py": "shows a real QMenu — a shown popup takes a mouse grab (:26-28)",
     "tools/menutree.py": "--drive tracks Fiji's own menus with the pointer",
@@ -187,7 +195,25 @@ DESKTOP: dict[str, str] = {
     "tools/capture.py": "captures the screen: another window on top is another reading",
     "tools/menuband.py": "captures the menu band",
     "tools/menupopup.py": "captures a popup",
+    # Found by the ratchet below rather than by reading, and it is #161's own finding repeating one
+    # column over: `instruments()` excluded this file from the census because the population rule
+    # was a typed list, and `locks_for()` then excluded it from the *desktop* half for the same
+    # reason. Its `measure_held` docstring says "under **both** locks: two Fiji windows are on
+    # screen for the duration" -- the most explicit statement of a desktop lock in `tools/`, in the
+    # one file the desktop census could not see.
+    "tools/launch_forms.py": "measure_held holds both locks: two Fiji windows are on screen",
+    # Only under `--sweep`, and that is the same shape as `menutree.py` above: the lock is a
+    # property of the file and the mode is why. An instrument stripped of its Fiji can still reach
+    # the desktop -- `open_dialog_reference.js` under `jjs` shows a modal native file dialog and
+    # owns the screen until the timeout (`session_witness.py:sweep`).
+    "tools/session_witness.py": "--sweep runs stripped instruments under jjs and one of them "
+                                "shows a modal native file dialog",
 }
+
+#: A source that **takes** the desktop lock, whatever its author wrote in `DESKTOP`. Deliberately
+#: narrower than `HOLDS_LOCK` below, which matches either lock: this one asks a single question a
+#: grep can answer without judgement, so a `False` from it is not evidence of anything.
+TAKES_DESKTOP = re.compile(r"Lock\(\s*[\"']desktop[\"']")
 
 #: What marks an instrument as needing a running Fiji: its own recorded command line.
 LAUNCH_MARK = re.compile(
@@ -252,6 +278,13 @@ def measured_need() -> dict[str, str]:
     writes it, because that module imports this one. One outcome means the session was not needed:
     `reproduced`. Every other outcome -- `threw`, `differs`, `partial`, `timed-out` -- is the
     instrument saying it was.
+
+    **`refused` is the exception this sentence used to omit**
+    ([#203](https://github.com/aseeber/PyFiji/issues/203)). It is a gap in coverage rather than a
+    reading, and it lands on the "needed" side here by default: the sweep never ran, so this
+    module reports a session requirement nothing measured. `session_witness.sweep_freshness()` is
+    what keeps that visible -- the outcome vocabulary is derived off the sweep's own returns now,
+    so a word this docstring forgets is a word the check still knows.
     """
     if not SESSION_NEED.exists():
         return {}
@@ -279,6 +312,61 @@ def locks_for(path: pathlib.Path) -> tuple[str, ...]:
     if path.relative_to(REPO).as_posix() in DESKTOP:
         held.append("desktop")
     return tuple(held)
+
+
+#: The findings doc whose §3 table restates this census. It said 27 / 9 / 27 against a live
+#: 33 / 11 / 5 ([#203](https://github.com/aseeber/PyFiji/issues/203)) -- a document that repeats a
+#: derivation is a second copy of it, and a second copy is a thing to join rather than proof-read.
+LOCKS_DOC = REPO / "docs" / "wayfinder" / "fiji-locks.md"
+
+#: A row of that table: the lock in backticks or bare, then its count. `both` and `neither` are not
+#: locks; they are read exactly like the two that are, because what is being checked is the cell.
+LOCKS_DOC_ROW = re.compile(r"^\|\s*\**`?([a-z-]+)`?\**\s*\|.*\|\s*\**(\d+)\**\s*\|\s*$")
+
+
+def doc_census(text: str | None = None) -> dict[str, int]:
+    """The counts §3 of `fiji-locks.md` states, read back out of its own markdown."""
+    if text is None:
+        text = LOCKS_DOC.read_text(encoding="utf-8") if LOCKS_DOC.exists() else ""
+    return {hit.group(1): int(hit.group(2))
+            for hit in (LOCKS_DOC_ROW.match(line) for line in text.splitlines()) if hit}
+
+
+def live_census_counts(rows: dict[tuple[str, ...], list[str]] | None = None) -> dict[str, int]:
+    """The same four cells, derived. The rows OVERLAP: `both` is counted in the first two as well.
+
+    That is what a set model means, and stating it as a table of disjoint buckets is the one-bucket
+    draft the census was corrected away from.
+    """
+    rows = census() if rows is None else rows
+    held = {rel: locks for locks, paths in rows.items() for rel in paths}
+    return {
+        "fiji-session": sum(1 for locks in held.values() if "fiji-session" in locks),
+        "desktop": sum(1 for locks in held.values() if "desktop" in locks),
+        "both": sum(1 for locks in held.values()
+                    if {"fiji-session", "desktop"} <= set(locks)),
+        "neither": sum(1 for locks in held.values() if locks == ()),
+    }
+
+
+def undeclared_desktop(sources: dict[str, str] | None = None) -> list[str]:
+    """Files that take `Lock("desktop")` in their own source and are not declared in `DESKTOP`.
+
+    The one direction of the desktop census a grep can decide, and it found one
+    ([#203](https://github.com/aseeber/PyFiji/issues/203)). The other direction -- an entry in
+    `DESKTOP` that takes no lock -- is deliberately *not* asserted: seven of the nine grab the
+    pointer through `Robot`, a capture or a shown menu without ever naming a lock, which is the
+    reason the dict is authored in the first place.
+
+    This module is excluded for the reason `instruments()` excludes it: it is not a holder of the
+    lock, it *is* the lock, and it names both by definition.
+    """
+    if sources is None:
+        sources = {p.relative_to(REPO).as_posix(): p.read_text(encoding="utf-8", errors="replace")
+                   for p in sorted(TOOLS.glob("*.py"))
+                   if p.name != pathlib.Path(__file__).name}
+    return sorted(rel for rel, src in sources.items()
+                  if TAKES_DESKTOP.search(src) and rel not in DESKTOP)
 
 
 def declared_but_not_needed() -> list[str]:
@@ -523,7 +611,9 @@ def launch(script: pathlib.Path, cwd: pathlib.Path | None = None,
 
 def findings(rows: dict[tuple[str, ...], list[str]] | None = None,
              raw: list[str] | None = None,
-             unmeasured: list[str] | None = None) -> list[str]:
+             unmeasured: list[str] | None = None,
+             undeclared: list[str] | None = None,
+             doc: str | None = None) -> list[str]:
     """Every complaint `--check` can make, tagged, so a test can assert *which* one fired.
 
     Split out of `main()` by [#214](https://github.com/aseeber/PyFiji/issues/214) as the worked
@@ -550,6 +640,14 @@ def findings(rows: dict[tuple[str, ...], list[str]] | None = None,
     for rel in (unmeasured_sessions() if unmeasured is None else unmeasured):
         bad.append(f"UNMEASURED: {rel} books a session and nobody has run it without one — "
                    f"session_witness.py --sweep")
+    for rel in (undeclared_desktop() if undeclared is None else undeclared):
+        bad.append(f"UNDECLARED DESKTOP: {rel} takes Lock(\"desktop\") in its own source and is "
+                   f"in no DESKTOP entry, so the census files it as running beside anything")
+    said, live = doc_census(doc), live_census_counts(rows)
+    for lock in sorted(live):
+        if said.get(lock) != live[lock]:
+            bad.append(f"DOC CENSUS: {LOCKS_DOC.name} §3 says {said.get(lock)} for {lock!r} and "
+                       f"the census counts {live[lock]}")
     return bad
 
 

@@ -97,17 +97,29 @@ the pid lock exists because somebody made.
 
 | lock | protects | instruments |
 | --- | --- | --: |
-| `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 27 |
-| `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 9 |
-| neither | nothing shared | 27 |
+| `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
+| `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
+| both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
+| neither | nothing shared | 29 |
 
-**Four instruments hold both** — `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js`
-and `menutree.py --drive` — because they open a real menu *inside* a running Fiji. That is the
-correction measuring the census made to the first draft of it, which had one bucket per instrument:
-a one-bucket model files those four under `desktop`, and then a reader asks *"may a Fiji-side sweep
-run beside a `desktop` instrument?"*, answers yes, and gets exactly the collision the lock was
-written to prevent. **A lock model has to be a set the moment one resource can be held with
-another.**
+**These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
+both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
+of it, and this one had gone stale exactly the way `session-need.tsv`'s row did
+([#203](https://github.com/aseeber/PyFiji/issues/203)). `findings()` joins them to `census()` now
+rather than asking anybody to proof-read them. The rows overlap on purpose: an instrument holding
+both is counted in the first two and again in the third, which is what a set model means.
+
+The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
+`menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
+`measure_held` takes both in as many lines because two Fiji windows are on screen for the duration.
+That last one was in the `fiji-session` bucket alone until #203's `undeclared_desktop()` found it —
+the desktop half of this census is an authored dict, and it had lost the file that says so loudest.
+
+The set model itself is the correction measuring the census made to the first draft of it, which had
+one bucket per instrument: a one-bucket model files those five under `desktop`, and then a reader
+asks *"may a Fiji-side sweep run beside a `desktop` instrument?"*, answers yes, and gets exactly the
+collision the lock was written to prevent. **A lock model has to be a set the moment one resource
+can be held with another.**
 
 The ticket's own figures were one low: `tools/` holds **52** pre-existing `*.js` instruments, not
 51, and **25** of them needed a launch, not 24. Both are `--census`' output now, so neither can go
