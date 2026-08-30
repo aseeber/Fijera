@@ -80,6 +80,13 @@ function Get-BacklogCount {
 # pull executes the old loop -- the rule that has cost this harness the most (README.md).
 git switch main --quiet
 git pull --ff-only --quiet
+if ($LASTEXITCODE -ne 0) {
+    # Continuing here is exactly the failure this pull exists to prevent: the campaign
+    # would run last week's loop against this week's repo. Found live -- the first dry run
+    # continued past a failed pull and only the banner said so.
+    Write-Host "CAMPAIGN REFUSED: 'git pull --ff-only' failed on main. Fix the tree first." -ForegroundColor Red
+    exit 1
+}
 
 Write-Banner "Campaign -- budget $MaxIterations iteration(s), waves of $WaveSize ($Order), model=$Model/$Effort"
 
