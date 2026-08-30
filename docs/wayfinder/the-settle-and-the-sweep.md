@@ -156,10 +156,93 @@ because a fix whose before-state cannot be re-run is a fix nobody can re-measure
   a sweep thread may not hand itself to the EDT it exists to unblock. Which queue the invocation
   event is waiting on is not read here, and naming a candidate in a document is how a candidate
   becomes a finding.
-* **The other four sweeps.** `tools/menu_census.js`, `tools/image_census.js`,
-  `tools/options_census.js` and `tools/window_census.js` each have a `sweepDialogs` of their own and
-  **all four still dispose on the sweep thread** — `settle_and_sweep.SIBLING_SWEEPS` counts them
-  from the source rather than listing them, so the number cannot drift once they are fixed. None of
-  their committed tables can have hit this: a box with an `OK` button takes the click branch, and
-  every dialog those four recorded has one. But the shape is there, it is one line each, and it is
-  a ticket rather than a footnote.
+* ~~**The other four sweeps.** … None of their committed tables can have hit this: a box with an
+  `OK` button takes the click branch, and every dialog those four recorded has one.~~ **Both halves
+  of that sentence were false and [#210](https://github.com/aseeber/PyFiji/issues/210) measured
+  them so; §6 replaces it.** The four are fixed and `settle_and_sweep.SIBLING_SWEEPS` is **0**.
+
+## 6. The four other sweeps, and an argument that was true of nothing — #210
+
+The bullet above is struck rather than deleted, because what it got wrong is more useful than what
+it would have got right.
+
+```
+python tools/settle_and_sweep.py --siblings
+  the four siblings: 142 committed rows over 14 tables, 8 sightings, 0 rows after a last sighting
+  findButton, normalised: 1 spelling(s) over 5 sweeps (4 before #210); ij1's OK button is '  OK  '
+```
+
+**Three of the four had recorded no dialog at all** — `image_census.js`, `options_census.js` and
+`window_census.js`, 114 rows over ten committed tables, not one `dlg` cell. *Every dialog those
+four recorded has an OK button* was a claim about a set with four members, and the claim's own
+scope was where the mistake lived. That is [#170](https://github.com/aseeber/PyFiji/issues/170)'s
+shape once more: an absence had licensed somebody to stop looking.
+
+**And the fourth's eight sightings all went down the no-button branch.** ij1's OK button is
+`"  OK  "` — four spaces, and `settle_and_sweep.ok_label()` reads them out of
+`docs/wayfinder/stackwin-widgets.tsv`, where `stackwindow_reference.js:529` wrote
+`"<" + comp.getLabel() + ">"` for two different dialogs. `menu_census.js` compared
+`String(getLabel()).toLowerCase()` to `"ok"` **untrimmed**, so it could not match. A
+`MessageDialog` is a box whose only answer *is* OK. So `findButton` returned null eight times of
+eight, on `Help ▸ Refresh Menus` in all four menu-census tables, and the sweep disposed on its own
+thread every time.
+
+It returned every time too — the rows read `OK` at 348–548 ms, where a park would have left them
+unanswered — and that is a measurement about eight boxes rather than a property of the branch. Why
+`Dialog.doDispose` comes back for an AWT `MessageDialog` and does not for the walk's Swing
+`JFileChooser` is the question §5 already declines to answer from a document.
+
+### What actually makes their evidence sound
+
+A property of the instruments, not of the dialogs they happened to meet:
+
+> **Each of them records a dialog's descriptor *before* it dismisses it.** So a sweep that parks
+> leaves its fingerprint in the very cell it parks on — and a committed table with no sighting is a
+> table whose sweep entered neither dispose branch.
+
+`settle_and_sweep.findings()`' `record-first` clause asserts that order over all five sources,
+because every argument here is of the form *the table would have said so*. On top of it,
+`sibling_sightings()` derives the number this ticket exists to put beside the absence: **0 rows of
+any committed table follow that table's last sighting**, against 84 for the reference. The four
+sighted tables each have their last sighting in their last row; the ten silent tables have theirs
+for the stronger reason.
+
+### The derivation was pointed at the old tree before it was trusted
+
+`sibling_sweeps()` no longer reads `sweepDialogs`' own body; it walks the sweep's closure one hop
+and matches `EventQueue.invokeLater(function () {…})` blocks by brace depth. **When a pin's
+derivation changes under it, the pin stops being evidence about the same question** — so the new
+one was run over `HEAD:tools/*.js`, before the fix, and reads `(live, edt, flagged) = (2, 0, 0)`
+for each of the four (the `FileDialog` branch and the no-button one) against `(0, 1, 1)` for the
+harness, whose kept defect sits behind `var HIDE_ON_SWEEP_THREAD = false`. That is #177's
+`SIBLING_SWEEPS = 4`, reproduced. The same pass reads **4 distinct spellings of `findButton`** over
+the five sweeps, which is where the figure below comes from.
+
+### Two things a document could not have found
+
+* **Five copies of one recipe had drifted into four spellings of `findButton`** — the harness
+  trimmed and reached a `javax.swing.JButton`; `options_census.js` trimmed and reached only a
+  `java.awt.Button`; `menu_census.js` did neither; `image_census.js` and `window_census.js` read
+  `getLabel`/`getText` off any component at all and did not trim. #210's ruling on sharing is the
+  repo's existing one — **copy with a citation, because five Nashorn scripts have no import
+  mechanism and `docs/agents/measuring.md`'s recipe is the shared thing** — with the part that was
+  missing added: `button_matchers()` normalises all five and fails when any of them drifts again.
+* **`recorded-defaults.tsv` is not understated by `recordPass`'s missing settle.** That was the
+  ticket's one place where a fix would owe a re-drive. `recordPass` assigns `out.dlg` once and
+  nothing in the file ever reads it, and `RD_HEADER` has no `dlg` column for it to reach. The six
+  rows of that table which do carry a `dlg=` term carry it in `obs_a`/`obs_b` — the *drive* pass,
+  through `measure()`, which settles first. The record pass's sighting was never under-sampled
+  evidence. It was never written down.
+
+**No classified cell in the fourteen committed tables can move under either fix, and no re-take is
+owed.** Three of the four met no dialog, so neither branch ever ran in them; the fourth's `dlg` cell
+is written *before* the dismissal on either path, and `IJ.showMessage` returns void, so the row has
+no answer to carry back. The one column the two paths could differ in is `ms`, which is run-variant
+in any re-take anyway. `MessageDialog.actionPerformed`'s own body is not read here — the evidence is
+`imagej1-ui-inventory.md:1167` and the eight rows that returned `OK` under the *dispose* path, which
+is the riskier of the two.
+
+`menu_census.js`'s `describe` is deliberately left alone for a different reason: it reports a title
+where the harness reports `class[title]`, and bringing it into line would turn `[Message]` into
+`MessageDialog[Message]` in eight committed cells. The class comes from the join instead —
+`settle-and-sweep.tsv`'s fixed arm records `MessageDialog[Message]` for the same row.

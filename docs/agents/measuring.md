@@ -283,9 +283,19 @@ jar — so a difference is Fiji's doing and nothing else's.
   *setup* can prompt too: closing a Results window that holds rows asks
   "Save N measurements?" (`TextWindow.java:353`), and that guard tests
   `IJ.macroRunning()`, which is false outside `IJ.run`. Prefer Cancel, then No, then OK,
-  because a cancel does the least. A native `java.awt.FileDialog` has no reachable
+  because a cancel does the least. **Trim the label before you compare it, and read it off
+  a `java.awt.Button` or a `javax.swing.JButton` rather than off any component that has a
+  `getText`.** ij1's OK button is `"  OK  "` — four spaces, measured, in
+  `docs/wayfinder/stackwin-widgets.tsv` — so `getLabel().toLowerCase() === "ok"` never
+  matches it, and a box whose only answer is OK then falls to the no-button branch and is
+  *disposed* instead of clicked. #210 found three of the five sweeps in this tree spelling
+  that comparison three different ways, and one of them reaching the hazard below eight
+  times in its committed tables because of it. A native `java.awt.FileDialog` has no reachable
   button — `setVisible(false)` then `dispose()`, which every ij1 caller reads as a
-  cancel. Recording each dialog turns a hang into a measurement:
+  cancel. **Record the dialog before you dismiss it, always, and not only because the cell
+  wants it**: a sweep that records first leaves its fingerprint in the very cell it parks on,
+  which is the difference between a committed table you can clear offline and one that needs
+  the desktop back to say anything at all. Recording each dialog turns a hang into a measurement:
   `dlg=MessageDialog["About Plugins" Submenu]` is an effect, and it is what the row does.
   **And post that hide to the EDT, never run it on the sweep thread** — see the hazard
   below, which is the same example arriving as a defect: the row above is one of the 84

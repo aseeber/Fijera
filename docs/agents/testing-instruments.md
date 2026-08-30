@@ -806,6 +806,47 @@ a reason that expires on the first repair — and the strike is not optional, be
 sentence instead loses the reading somebody did. A strike with no ticket number is a deletion
 and is deliberately *not* excused: the correction has to say who took it.
 
+### A count that reaches zero has stopped discriminating, and a deleted mechanism reads the same
+
+`settle_and_sweep.SIBLING_SWEEPS` counted the instruments that still disposed on their own sweep
+thread. #177 pinned it at four and #210 fixed all four, so it is **0** — and at zero it is the same
+number a tree with no dismisser in it at all would produce. That is the failure the *pin at zero*
+rule above is about, arriving in a count rather than in a gate, and the cheapest answer is the same
+one: derive what the fix *added* beside what it removed. `EDT_DISPOSES` is `{each of the five: 1}`,
+so "nobody disposes on the sweep thread" is stated together with "each of them disposes on the EDT
+exactly once", and a sweep that lost its hider fails the second while passing the first.
+
+Two smaller rules fall out of the same ticket.
+
+* **A derivation over source has to be able to see a kept defect for what it is.** #177 left the
+  pre-fix branch in the harness behind `var HIDE_ON_SWEEP_THREAD = false`, *"because a fix whose
+  before-state cannot be re-run is a fix nobody can re-measure"*. A predicate that grepped for a
+  dispose would call the one file the whole module is about a defect, so it would have had to be
+  given an exemption — and an exemption is the thing nobody re-reads. `_flag_spans` derives the
+  flag instead (any `var SCREAMING_NAME = false` in that file), and the count of flagged disposes
+  is pinned in its own right, so a *second* kept defect is a finding rather than a silent pass.
+* **A test that plants a fault the derivation cannot see has to move both pins.** Cutting the
+  helper hop to zero necessarily takes every dispose count with it, so the test that plants it
+  moves `EDT_DISPOSES` and `KEPT_DEFECTS` in the same breath and asserts `closure` fires alone.
+  That is the same idiom `scijava_index` needed for a synthetic table's length (#199), and it is
+  what keeps *one test per clause* honest when the clauses share a derivation.
+
+### A recipe copied on purpose owes an oracle over its copies
+
+Five Nashorn scripts here run a modal-dialog dismisser and there is no import mechanism between
+them, so the repo's answer has always been **copy with a citation** — `docs/agents/measuring.md`'s
+recipe is the shared thing. #210 measured what that had actually produced: five copies and **four
+spellings of `findButton`**, the one predicate deciding whether a dialog is clicked or disposed.
+One trimmed the label and reached a `javax.swing.JButton`; one trimmed and did not; one did
+neither; two read `getLabel`/`getText` off any component at all. The drift was invisible because
+nothing had ever put the five side by side.
+
+The ruling stands — they are still copies — with the missing half added: `button_matchers()`
+normalises each copy (comments out, whitespace collapsed) and `findings()` fails when the set of
+distinct spellings is not one. **If you deliberately duplicate a predicate, the duplication owes a
+derivation that compares the duplicates**, and it costs about fifteen lines. The alternative is
+what was there: a document saying they are the same and five files quietly disagreeing.
+
 ## What a ticket owes
 
 - Adding a `check()` clause? Give it a tag and a test that plants a fault only it catches, then
@@ -846,5 +887,13 @@ and is deliberately *not* excused: the correction has to say who took it.
   `tests/test_check_clauses.py` failures — every test that plants one fault and asserts only its
   own tag fired, because `unpinned` fired beside it. A lens narrowed to your subject cannot
   report a fact about the set your subject just joined.
+- Taking a **pinned count down to zero**? It has stopped discriminating, so pin what the fix
+  *added* beside it — a zero and a deleted mechanism are the same number otherwise. And if the
+  clause it feeds could only ever be planted from the pin's side, plant the *derivation* instead:
+  #210's `siblings` test moved from `SIBLING_SWEEPS - 1`, which nothing can now reach, to a sweep
+  that regresses.
+- **Copying a predicate on purpose**, because the target language has no import mechanism? The
+  copies owe a derivation that compares them. Five copies of one dismisser had drifted into four
+  spellings of the branch predicate before anything looked (#210).
 - Either way: `python tools/check_clauses.py --check` and `python tools/check_sweep.py --check`
   before the commit.

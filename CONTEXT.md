@@ -5436,3 +5436,50 @@ Four things generalise.
 `docs/wayfinder/the-message-box.md` §9 -- *"the sentence §6 made false stayed on the page for a
 ticket"* -- and `docs/agents/testing-instruments.md`'s *When the ticket's own discriminator
 sorts everything into one bin*.
+
+**One hundred and fifty-second: an instrument that records what it is about to break can be
+cleared offline, and the argument that clears it is a property of the instrument rather than of
+what it met.**
+[#210](https://github.com/aseeber/PyFiji/issues/210). #177 measured a sweep thread parking in
+`Window.doDispose` and costing the reference the last 84 rows of every launch, and left a sentence
+saying the four sibling sweeps could not have hit it because *"every dialog those four recorded
+has an OK button, which takes the click branch"*. **Both halves were false.** Three of the four
+recorded no dialog at all -- 114 rows over ten committed tables -- so the claim quantified over an
+empty set, which is the hundred-and-sixteenth caution's shape one layer up: an absence had
+licensed somebody to stop looking. And the fourth's eight sightings all went down the *no-button*
+branch, because ij1's OK button is `"  OK  "` and `menu_census.js` compared it untrimmed. It is a
+`MessageDialog`; OK is its only answer; `findButton` returned null eight times of eight.
+
+**What clears the four is one line of every one of them: `dialogs.add(desc)` runs before the
+dismissal.** A sweep that parks therefore leaves its fingerprint in the very cell it parks on, so a
+table with no sighting is a table whose sweep entered neither branch, and a sighting with a later
+sighting after it is a dismissal the record witnesses. That is derivable from committed evidence on
+a machine with no Fiji on it, and the sentence it replaces was not derivable from anything.
+`settle_and_sweep.findings()`' `record-first` clause asserts the order over all five sources,
+because every other clause in that section is of the form *the table would have said so*. **Ask of
+any instrument you are about to trust an absence from: does it write down what it is about to
+destroy, and in which order?**
+
+Three things generalise.
+
+* **Put the count beside the absence, and say which zero it is.** 0 rows follow any table's last
+  sighting -- against 84 for the reference -- but ten of the fourteen tables reach that zero by
+  having no sighting at all and four by having it in their last row. Two readings, one number;
+  `SIBLING_SIGHTED_TABLES` is pinned precisely so `at-risk` cannot be read as the wrong one.
+* **Nothing had ever compared the five copies of the copied recipe.** `docs/agents/measuring.md`'s
+  modal-dialog recipe is the shared thing and each script carries a citation to it -- that ruling
+  stands, five Nashorn scripts have no import mechanism -- but copying by hand five times had
+  produced **four spellings of `findButton`**, the one predicate that decides which branch a dialog
+  takes. A recipe that is copied deliberately owes an oracle over its copies, and
+  `button_matchers()` is it. This is [#226](https://github.com/aseeber/PyFiji/issues/226)'s rule
+  that a reused derivation owes a check against the population it is pointed at, arriving from the
+  other end: there the reuse was unchecked against a new population, here the copies were
+  unchecked against each other.
+* **A dropped measurement is not an understated one.** The ticket asked whether
+  `recorded-defaults.tsv` is understated because `recordPass` reads its sighting with no settle.
+  It is not: `out.dlg` is assigned once and read nowhere, and `RD_HEADER` has no column for it. The
+  sighting was never under-sampled evidence, it was never written down -- and the difference
+  matters, because the first owes a re-drive on a desktop and the second owes a column.
+
+`docs/wayfinder/the-settle-and-the-sweep.md` §6 and `docs/agents/measuring.md`'s modal-dialog
+recipe, which now carries the trim and the record-first order.

@@ -754,6 +754,31 @@ function restoreStatics() {
 // Neither row opens a dialog in the reference's arm; the shift arm opens an editor, which is a
 // window and not a dialog. The watcher is here because a row that DOES block would otherwise
 // spend the whole launch, and #187 is the ticket that costs.
+//
+// COPIED FROM THE HARNESS, CHARACTER FOR CHARACTER, AND THAT IS #210's RULING.
+// Five Nashorn scripts, no import mechanism: the shared thing is `docs/agents/measuring.md`'s
+// modal-dialog recipe and each copy carries a citation. What copying by hand had produced
+// instead was five copies and FOUR spellings of the one predicate that decides which branch a
+// dialog takes, so `findButton`, `click` and `hideDialog` here are the harness's verbatim and
+// `settle_and_sweep.button_matchers()` fails when any of the five drifts from the others again.
+//
+// The two defects that ruling fixes here, and THIS is the file where the second one is not a
+// hazard but a measurement: the four committed tables record eight `[Message]` sightings on
+// `Refresh Menus`, and every one of them went down the branch below rather than the click.
+//   1. `hideDialog` POSTS TO THE EDT. `Window.dispose()` off the EDT is an
+//      `EventQueue.invokeAndWait` (`Window.doDispose`, `Window.java:1210`), so a sweep thread
+//      that calls it can park in the queue it exists to unblock. #177 measured that costing the
+//      reference the last 84 rows of every launch. It returned all eight times here; that is a
+//      measurement about eight boxes, not a property of the branch.
+//   2. THE LABEL COMPARISON TRIMS. ij1's OK button is `"  OK  "` -- four spaces, read straight
+//      off `getLabel()` in `docs/wayfinder/stackwin-widgets.tsv` -- so the untrimmed
+//      `=== "ok"` that was here could not match it, and a `MessageDialog`, whose only answer IS
+//      OK, fell to the branch above instead of being clicked.
+//
+// `describe` is deliberately NOT brought into line with the harness's: it reports a title where
+// the harness reports `class[title]`, and changing it would move a committed cell from
+// `[Message]` to `MessageDialog[Message]`. The join that supplies the class is
+// `settle-and-sweep.tsv`, whose fixed arm records `MessageDialog[Message]` for this same row.
 var dialogs = new CowList();
 var watchOn = true;
 var CANCEL_ORDER = ["cancel", "don't save", "no", "ok", "yes", "close"];
@@ -763,30 +788,45 @@ function describe(win) {
     return safe(t.length === 0 ? String(win.getClass().getSimpleName()) : t);
 }
 function findButton(c, want) {
-    var kids = null;
+    var kids;
     try { kids = c.getComponents(); } catch (e) { return null; }
-    if (kids === null) return null;
     for (var i = 0; i < kids.length; i++) {
-        if (AwtButton.class.isInstance(kids[i])) {
-            var lab = "";
-            try { lab = String(kids[i].getLabel()).toLowerCase(); } catch (e) {}
-            if (lab === want) return kids[i];
-        }
-        if (Container.class.isInstance(kids[i])) {
-            var deeper = findButton(kids[i], want);
-            if (deeper !== null) return deeper;
+        var k = kids[i];
+        var text = null;
+        try {
+            if (k instanceof AwtButton) text = String(k.getLabel());
+            else if (String(k.getClass().getName()).indexOf("javax.swing.JButton") === 0)
+                text = String(k.getText());
+        } catch (e) {}
+        if (text !== null && String(text).toLowerCase().replace(/^\s+|\s+$/g, "") === want)
+            return k;
+        if (k instanceof Container) {
+            var found = findButton(k, want);
+            if (found !== null) return found;
         }
     }
     return null;
 }
-function click(btn) {
-    try {
-        EventQueue.invokeLater(function () {
-            btn.dispatchEvent(new ActionEvent(btn, ActionEvent.ACTION_PERFORMED,
-                                              btn.getActionCommand()));
-        });
-        return true;
-    } catch (e) { return false; }
+function click(b) {
+    var isSwing = String(b.getClass().getName()).indexOf("javax.swing.") === 0;
+    // On the EDT: the command's thread is blocked inside the modal dialog's own event
+    // pump, and that pump still dispatches invokeLater runnables.
+    EventQueue.invokeLater(function () {
+        try {
+            if (isSwing) b.doClick();
+            else b.dispatchEvent(new ActionEvent(b, ActionEvent.ACTION_PERFORMED,
+                                                 b.getLabel()));
+        } catch (e) {}
+    });
+}
+function hideDialog(w) {
+    // On the EDT, never here -- see 1 in the header above. `click` already went through
+    // `invokeLater` for exactly this reason, which is what made the two halves of one sweep
+    // disagree about which thread may touch a window.
+    EventQueue.invokeLater(function () {
+        try { w.setVisible(false); } catch (e) {}
+        try { w.dispose(); } catch (e) {}
+    });
 }
 function sweepDialogs() {
     var ws = null;
@@ -799,12 +839,14 @@ function sweepDialogs() {
         try { showing = w.isShowing(); } catch (e) {}
         if (!showing) continue;
         dialogs.add(describe(w));
-        if (FileDialog.class.isInstance(w)) { try { w.dispose(); } catch (e) {} continue; }
+        // A native FileDialog has no reachable button; hiding it makes getFile() null, which
+        // every ij1 caller treats as a cancel.
+        if (FileDialog.class.isInstance(w)) { hideDialog(w); continue; }
         var hit = null;
         for (var k = 0; k < CANCEL_ORDER.length && hit === null; k++)
             hit = findButton(w, CANCEL_ORDER[k]);
         if (hit !== null) click(hit);
-        else { try { w.dispose(); } catch (e) {} }
+        else hideDialog(w);
     }
 }
 var dismisser = new Thread(function () {
