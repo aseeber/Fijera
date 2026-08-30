@@ -8,6 +8,7 @@ is about the two rows.
     python tools/settle_and_sweep.py             # the report
     python tools/settle_and_sweep.py --check     # offline: the ruling against the committed tables
     python tools/settle_and_sweep.py --downstream  # the population taken after the sweep parks
+    python tools/settle_and_sweep.py --siblings    # #210: the four other sweeps
 
     python tools/fiji_locks.py --launch tools/command_effects.js --env PYFIJI_CEF_SWEEPCHECK=1
 
@@ -68,6 +69,47 @@ FOUR THINGS THIS TABLE SETTLES THAT A READING COULD NOT
   reads `dlg=-` at 8023 ms and 152,705 ms and a third run timed out. #187's comment thread left two
   candidates; this is the first one, measured.
 
+THE FOUR OTHER SWEEPS, AND THE ARGUMENT THAT TURNED OUT TO BE FALSE (#210)
+==========================================================================
+This module used to say, of `menu_census.js`, `image_census.js`, `options_census.js` and
+`window_census.js`: *"None of their committed tables can have hit this -- every dialog they
+recorded has an OK button, which takes the click branch."* Both halves of that are wrong, and
+[#210](https://github.com/aseeber/PyFiji/issues/210) fixed the four anyway.
+
+* **Three of the four recorded no dialog at all** -- 114 rows over 10 tables. The sentence
+  quantified over an empty set, which is #170's shape exactly: an absence had licensed somebody to
+  stop looking.
+* **The fourth's eight sightings all went down the no-button branch.** ij1's OK button is
+  `"  OK  "` -- four spaces, and `ok_label()` reads them out of `stackwin-widgets.tsv` rather than
+  taking anybody's word -- while `menu_census.js` compared `getLabel().toLowerCase()` to `"ok"`
+  **untrimmed**. A `MessageDialog` is a box whose only answer is OK. So `findButton` returned null
+  eight times of eight and the sweep disposed on its own thread eight times of eight.
+* **It returned every time, and that is a measurement about eight boxes rather than a property of
+  the branch.** The rows read `OK` at 348-548 ms; a park would have left them unanswered.
+
+What makes the committed tables sound is a different argument, and it is a property of all four
+instruments rather than of the dialogs they met: **each records a dialog's descriptor *before* it
+dismisses it**, so a sweep that parks leaves its fingerprint in the very cell it parks on. A table
+with no sighting is a table whose sweep entered neither dispose branch; a sighting followed by a
+later sighting in the same launch is a dismissal the record witnesses. `sibling_sightings()`
+derives both, and the number that has to sit beside the absence is **0 rows after any table's last
+sighting** -- against 84 for the reference.
+
+The derivation that says all this is new, so it was pointed at the old tree before it was trusted:
+over `HEAD:tools/*.js` before the fix it reads **4 distinct spellings of `findButton` over the five
+sweeps** and `(live, edt, flagged) = (2, 0, 0)` for each of the four -- two disposes apiece, the
+`FileDialog` branch and the no-button one -- against `(0, 1, 1)` for the harness. That reproduces
+#177's `SIBLING_SWEEPS = 4` exactly, which is the check worth having when a pin's *derivation*
+changes under it: a closure walk that had quietly redefined the question would have agreed with
+neither the old pin nor the new one. `build/before210.py`, one-time and not tracked.
+
+Two things follow that a document could not have found. The five copies of one recipe had drifted
+into **four spellings of `findButton`**, and nothing compared them; `button_matchers()` now does.
+And the fourth thing #210 had to settle -- whether `recorded-defaults.tsv` is understated because
+`recordPass` reads `dialogsSeen()` with no settle -- has a cleaner answer than yes or no: `out.dlg`
+is assigned once and read nowhere, and `RD_HEADER` has no column for it. The record pass's sighting
+was never under-sampled evidence. It was never written down.
+
 WHAT IT DOES NOT SETTLE, DELIBERATELY
 =====================================
 * **The four `GelAnalyzer` rows.** They are driven here with **no image open**, so they refuse in
@@ -90,6 +132,7 @@ import csv
 import hashlib
 import io
 import pathlib
+import re
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
@@ -159,11 +202,92 @@ GEL_ROWS = ("Select Next Lane", "Plot Lanes", "Re-plot Lanes", "Label Peaks")
 
 #: Instruments with a `sweepDialogs` of their own, and how many of them still dispose on the sweep
 #: thread. Derived from the source by `sibling_sweeps()`, not listed, so the count falls as they are
-#: fixed instead of a hand-typed list going stale. None of their committed tables can have hit this
-#: -- every dialog they recorded has an OK button, which takes the click branch -- so this is the
-#: bound on a hazard rather than a defect in an asset.
+#: fixed instead of a hand-typed list going stale.
+#:
+#: [#210](https://github.com/aseeber/PyFiji/issues/210) fixed the four and this is now **0**. A pin
+#: resting at zero is the shape #226 called a vacuous green -- it would also read 0 if the sweeps
+#: stopped disposing altogether -- so it is not alone: `EDT_DISPOSES` below is the positive control,
+#: and `KEPT_DEFECTS` is the one dispose in this tree that is *meant* to be reachable on a sweep
+#: thread.
 SWEEPS = 5
-SIBLING_SWEEPS = 4
+SIBLING_SWEEPS = 0
+
+#: The dispose each sweep's closure DOES make, posted to the EDT. One apiece: `hideDialog`. Without
+#: this the `SIBLING_SWEEPS = 0` above says only "nobody disposes", which is not what was fixed.
+EDT_DISPOSES = {
+    "command_effects.js": 1,
+    "image_census.js": 1,
+    "menu_census.js": 1,
+    "options_census.js": 1,
+    "window_census.js": 1,
+}
+
+#: #177 kept the defect behind `var HIDE_ON_SWEEP_THREAD = false`, reachable from the sweep-check
+#: mode alone, "because a fix whose before-state cannot be re-run is a fix nobody can re-measure".
+#: It is a dispose on the sweep thread, it is deliberate, and a derivation that could not tell it
+#: from the four #210 fixed would have had to be lied to. `_flag_spans` is what tells them apart.
+KEPT_DEFECTS = {"command_effects.js": 1}
+
+#: How far `sweep_closure` follows a call out of `sweepDialogs`. **One hop, and pinned as one:**
+#: all five put the dispose in a helper the sweep calls directly, and a deeper walk over a language
+#: this module does not parse would be a guess wearing a derivation's clothes. The clause that
+#: matters is `closure`, which asserts the hop actually reaches a `hideDialog` in each of the five
+#: -- a hop that resolved nothing would leave every count at zero and read as a pass.
+HELPER_HOPS = 1
+
+#: ij1's OK button label, **derived** from `stackwin-widgets.tsv`, where `stackwindow_reference.js`
+#: read it straight off `java.awt.Button.getLabel()` and wrote it between angle brackets. Four
+#: spaces, and they are the whole of #210's second defect: `"  OK  ".toLowerCase() !== "ok"`.
+OK_LABEL_SOURCE = WAY / "stackwin-widgets.tsv"
+OK_LABEL = "  OK  "
+
+#: The five copies of `findButton`, which is the predicate that decides whether a dialog is clicked
+#: or disposed. #210 measured **four distinct spellings across the five files** before it: the
+#: harness trimmed and reached a `javax.swing.JButton`; `options_census.js` trimmed and reached only
+#: a `java.awt.Button`; `menu_census.js` neither trimmed nor reached Swing; `image_census.js` and
+#: `window_census.js` read `getLabel`/`getText` off any component at all and did not trim. Four
+#: spellings is what a recipe copied by hand five times produces when nothing compares the copies,
+#: and comparing them is the only part of this that a document could not have done.
+MATCHER_SPELLINGS_BEFORE = 4
+MATCHERS = 1
+
+#: The four siblings' committed tables, and what a sweep that had parked would have left in them.
+#: `sibling_sightings()` derives all four figures; they are here because each one is load-bearing
+#: for a different half of the argument.
+SIBLING_TABLES = 14
+SIBLING_ROWS = 142
+#: Sightings, all of them one row of one instrument: `Refresh Menus`, twice per menu-census table.
+SIBLING_SIGHTINGS = 8
+SIBLING_DESCRIPTOR = "[Message]"
+#: **The number this ticket exists to put beside the absence** (#170's sixth predicate). For
+#: `command_effects.js` it is 84. Here it is the rows of any committed table that follow that
+#: table's last sighting -- the rows that could have been taken with nothing answering a box.
+SIBLING_AT_RISK = 0
+#: Tables that recorded a sighting at all. Ten of the fourteen recorded none, and their zero above
+#: means "the sweep entered neither dispose branch"; the four below mean "the last dismissal is
+#: the last row". Same number, two readings, and `at-risk` alone cannot tell them apart.
+SIBLING_SIGHTED_TABLES = 4
+#: Rows of the four whose outcome says a modal box went unanswered. A park shows up as one of these
+#: before it shows up anywhere else, and there is not one.
+SIBLING_UNANSWERED = 0
+SIBLING_BAD_OUTCOMES = ("TIMED OUT", "THREW")
+
+#: The fourth thing #210 had to settle: is `recorded-defaults.tsv` understated because
+#: `recordPass` reads `dialogsSeen()` with no settle? **It cannot be.** `recordPass` assigns
+#: `out.dlg` and nothing ever reads it, and `RD_HEADER` has no `dlg` column for it to reach -- so
+#: the record pass's sighting is not under-sampled evidence, it is evidence that was never written
+#: down. The six rows of that
+#: table which do carry a `dlg=` term carry it in `obs_a`/`obs_b`, which are the *drive* pass
+#: through `measure()`, and `measure()` settles first.
+RECORD_PASS_DLG_WRITES = 1
+RECORD_PASS_DLG_READS = 0
+RD_HEADER_HAS_DLG = False
+RECORDED_DEFAULTS = WAY / "recorded-defaults.tsv"
+#: Six rows, ten cells: `Brightness/Contrast...` and `Window/Level...` in `obs_a` alone, and the
+#: four `GelAnalyzer` rows in both halves. Every one of them is a drive-pass column.
+RECORDED_DEFAULTS_DLG_ROWS = 6
+RECORDED_DEFAULTS_DLG_CELLS = 10
+RECORD_PASS_COLUMNS = ("rec_a", "rec_b")
 
 #: The frames the parked thread report must name. The rule follows from these three and from
 #: nothing else: a sweep thread may not call `Window.dispose()`.
@@ -252,23 +376,249 @@ def halves() -> dict[str, list[dict[str, str]]]:
     return out
 
 
+def _sources() -> dict[str, str]:
+    """Every `tools/*.js` that has a `sweepDialogs`, by file name."""
+    out: dict[str, str] = {}
+    for path in sorted((REPO / "tools").glob("*.js")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if _function_body(text, "sweepDialogs") is not None:
+            out[path.name] = text
+    return out
+
+
+def _strip_comments(text: str) -> str:
+    """Line comments out. A comment is prose about a predicate and never the predicate."""
+    return "\n".join(line for line in text.splitlines()
+                     if not line.lstrip().startswith("//"))
+
+
+def _function_body(text: str, name: str) -> str | None:
+    """`function <name>(` to the next line that is a bare `}`, or None if there is none.
+
+    The same cut #177 used, kept rather than replaced by a brace walk: these five files indent
+    consistently and a closing brace in column zero is the end of a top-level function in all of
+    them. `test_settle_and_sweep` asserts the cut against every function this module reads.
+    """
+    start = text.find(f"function {name}(")
+    if start < 0:
+        return None
+    end = text.find("\n}", start)
+    return text[start:end if end > 0 else len(text)]
+
+
+def _brace_span(text: str, open_at: int) -> tuple[int, int]:
+    """`(open_at, index just past the matching close)` for the `{` at `open_at`."""
+    depth = 0
+    for i in range(open_at, len(text)):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return open_at, i + 1
+    return open_at, len(text)
+
+
+def _spans(text: str, opener: str) -> list[tuple[int, int]]:
+    """Every `{...}` block introduced by `opener`, matched by brace depth."""
+    out: list[tuple[int, int]] = []
+    at = text.find(opener)
+    while at >= 0:
+        brace = text.find("{", at + len(opener) - 1)
+        if brace < 0:
+            break
+        out.append(_brace_span(text, brace))
+        at = text.find(opener, at + 1)
+    return out
+
+
+def _flag_spans(text: str, whole: str) -> list[tuple[int, int]]:
+    """Blocks a file's own default-`false` flag gates, so a KEPT defect is not read as a live one.
+
+    #177 left `command_effects.js`'s pre-fix branch in place behind
+    `var HIDE_ON_SWEEP_THREAD = false`. A derivation that called that a live dispose would be wrong
+    about the one file in this population whose fix is the subject of the whole module, so the flag
+    is *derived* -- any `var SCREAMING_NAME = false` in the file -- rather than named here.
+    """
+    off = re.findall(r"var\s+([A-Z][A-Z0-9_]*)\s*=\s*false\s*;", whole)
+    out: list[tuple[int, int]] = []
+    for name in off:
+        out.extend(_spans(text, f"if ({name})"))
+    return out
+
+
+def _disposes(body: str, whole: str) -> tuple[int, int, int]:
+    """`(live, edt, flagged)` counts of `.dispose(` in `body`.
+
+    * **live** -- on the calling thread on the default path, which is #177's defect.
+    * **edt** -- inside an `EventQueue.invokeLater(function () {...})`, which is the fix.
+    * **flagged** -- inside a block gated on a flag the file initialises to `false`.
+    """
+    edt = _spans(body, "EventQueue.invokeLater(")
+    flagged = _flag_spans(body, whole)
+    live = at_edt = at_flag = 0
+    for m in re.finditer(r"\.dispose\(", body):
+        i = m.start()
+        if any(a <= i < b for a, b in edt):
+            at_edt += 1
+        elif any(a <= i < b for a, b in flagged):
+            at_flag += 1
+        else:
+            live += 1
+    return live, at_edt, at_flag
+
+
+def sweep_closure(text: str) -> str:
+    """`sweepDialogs`' body plus the body of every function it calls, `HELPER_HOPS` deep.
+
+    One hop is what the population needs and one hop is what this does: all five sweeps put their
+    dispose in a helper the sweep calls by name. Until #210 this was asked of the sweep's own body
+    alone, which is why four instruments whose dispose sat one line away from that body were
+    counted correctly and a fifth -- the harness, whose dispose sits one *function* away -- was
+    counted correctly for the wrong reason. A closure answers both.
+    """
+    body = _function_body(text, "sweepDialogs")
+    if body is None:
+        return ""
+    defined = set(re.findall(r"function\s+([A-Za-z_$][\w$]*)\s*\(", text))
+    parts = [body]
+    frontier = {body}
+    for _ in range(HELPER_HOPS):
+        nxt = set()
+        for chunk in frontier:
+            for called in re.findall(r"\b([A-Za-z_$][\w$]*)\s*\(", _strip_comments(chunk)):
+                if called in defined and called != "sweepDialogs":
+                    reached = _function_body(text, called)
+                    if reached is not None and reached not in parts:
+                        parts.append(reached)
+                        nxt.add(reached)
+        frontier = nxt
+    return "\n".join(parts)
+
+
+def sweep_disposes() -> dict[str, tuple[int, int, int]]:
+    """`(live, edt, flagged)` per instrument, over the sweep's whole closure."""
+    return {name: _disposes(_strip_comments(sweep_closure(text)), text)
+            for name, text in _sources().items()}
+
+
 def sibling_sweeps() -> dict[str, bool]:
     """Every `sweepDialogs` in `tools/*.js` against whether it still disposes on its own thread.
 
-    The body is taken from `function sweepDialogs` to the next line that is a bare `}`, and the test
-    is whether it calls `dispose` without an `invokeLater` -- which is exactly the shape #177
-    measured. `command_effects.js` passes because its branch is `hideDialog`, one function away.
-    A grep would answer this too; a function answers it *and* fails when the answer changes.
+    True means a `.dispose(` on the sweep thread on the default path, which is exactly the shape
+    #177 measured parking the reference for the last 84 rows of every launch. #210 fixed the four
+    that had one, so every value here is now False -- and `sweep_disposes()` above is what keeps
+    that from being the same answer a file with no dispose at all would give.
     """
-    out: dict[str, bool] = {}
-    for path in sorted((REPO / "tools").glob("*.js")):
-        text = path.read_text(encoding="utf-8", errors="replace")
-        start = text.find("function sweepDialogs")
-        if start < 0:
-            continue
-        end = text.find("\n}", start)
-        body = text[start:end if end > 0 else len(text)]
-        out[path.name] = "dispose" in body and "invokeLater" not in body
+    return {name: live > 0 for name, (live, _, _) in sweep_disposes().items()}
+
+
+def button_matchers() -> dict[str, str]:
+    """Each sweep's `findButton` body, comments out and whitespace collapsed.
+
+    The predicate that decides whether a dialog is clicked or disposed, normalised so five copies
+    of one recipe can be compared as the one thing they are supposed to be. Indentation and prose
+    are not the predicate; `.replace(/^\\s+|\\s+$/g, "")` is.
+    """
+    out: dict[str, str] = {}
+    for name, text in _sources().items():
+        body = _function_body(text, "findButton")
+        out[name] = " ".join(_strip_comments(body or "").split())
+    return out
+
+
+def ok_label() -> str:
+    """ij1's OK button label, read out of the geometry table that measured it.
+
+    `stackwindow_reference.js:529` writes `"<" + comp.getLabel() + ">"`, so the cell is the label
+    with one delimiter each side and nothing else done to it. Two rows of two different dialogs
+    agree, which is the check worth having: a single row would be a transcription.
+    """
+    rows = _read(WAY / "stackwin-widgets.tsv")
+    seen = {r["text"][1:-1] for r in rows
+            if r["class"] == "java.awt.Button"
+            and r["text"].startswith("<") and r["text"].endswith(">")
+            and r["text"][1:-1].strip().lower() == "ok"}
+    if len(seen) != 1:
+        raise ValueError(f"the geometry table reads {sorted(seen)} for ij1's OK button")
+    return seen.pop()
+
+
+#: The four siblings' committed tables. Listed rather than globbed: a glob would silently drop a
+#: table somebody renamed and report the smaller population as a pass.
+SIBLING_TSV = {
+    "menu_census.js": ("menu-census.rm.a.tsv", "menu-census.rm.b.tsv",
+                       "menu-census.mr.a.tsv", "menu-census.mr.b.tsv"),
+    "image_census.js": ("image-census.armed.a.tsv", "image-census.armed.b.tsv",
+                        "image-census.pristine.a.tsv", "image-census.pristine.b.tsv"),
+    "options_census.js": ("options-census.armed.a.tsv", "options-census.armed.b.tsv",
+                          "options-census.pristine.a.tsv", "options-census.pristine.b.tsv"),
+    "window_census.js": ("window-census.order.tsv", "window-census.reset.tsv"),
+}
+
+
+def sibling_sightings() -> dict[str, dict]:
+    """Per committed table: rows, the sighted rows, the tail after the last one, bad outcomes.
+
+    **This is the offline proof that no sibling's evidence was taken behind a parked sweep**, and
+    it rests on one property of all four instruments: each adds a dialog's descriptor to `dialogs`
+    *before* it dismisses it. A sweep that parks therefore leaves its fingerprint in the very cell
+    it parks on, and a table with no sighting at all is a table whose sweep entered neither dispose
+    branch. The tail is what #170's sixth predicate asks for -- the count that has to sit beside an
+    absence before the absence licences anything.
+    """
+    out: dict[str, dict] = {}
+    for tool, names in SIBLING_TSV.items():
+        for name in names:
+            rows = _read(WAY / name)
+            hits = [(i, (r.get("dlg") or "").strip())
+                    for i, r in enumerate(rows, 1)
+                    if (r.get("dlg") or "").strip() not in ("", "-")]
+            out[name] = {
+                "tool": tool,
+                "rows": len(rows),
+                "sightings": len(hits),
+                "descriptors": sorted({d for _, d in hits}),
+                "last": hits[-1][0] if hits else 0,
+                # Rows that could have been taken behind a parked sweep. A table with NO sighting
+                # gets 0 for a different reason than a table whose last sighting is its last row,
+                # and the two are not allowed to be the same number by accident: `sightings` is in
+                # the dict so a clause can say which zero it is reading.
+                "at_risk": (len(rows) - hits[-1][0]) if hits else 0,
+                # The outcome of the row the last sighting sits in. A sweep that parked on that
+                # box would have left the row unanswered, so this is the witness for the one
+                # dismissal no later sighting witnesses.
+                "last_outcome": rows[hits[-1][0] - 1].get("outcome") if hits else None,
+                "unanswered": sum(1 for r in rows
+                                  if r.get("outcome") in SIBLING_BAD_OUTCOMES),
+            }
+    return out
+
+
+def record_pass_dlg() -> tuple[int, int, bool]:
+    """`(writes, reads, header_has_dlg)` for `recordPass`'s dialog sighting in the harness.
+
+    The fourth thing #210 had to settle, answered by reading the harness rather than by
+    re-driving it. The assignment is `out.dlg = dialogsSeen()`; the reads are every other `.dlg` in
+    the file; the header is `RD_HEADER`, which is the row `recorded-defaults.tsv` is written from.
+    """
+    text = _strip_comments((REPO / "tools" / "command_effects.js")
+                           .read_text(encoding="utf-8", errors="replace"))
+    writes = len(re.findall(r"\bout\.dlg\s*=", text))
+    reads = len([m for m in re.finditer(r"\.dlg\b", text)
+                 if not re.match(r"\.dlg\s*=[^=]", text[m.start():])])
+    start = text.find("var RD_HEADER")
+    header = text[start:text.find("];", start)] if start >= 0 else ""
+    return writes, reads, '"dlg"' in header
+
+
+def recorded_defaults_dlg_rows() -> list[str]:
+    """Labels of `recorded-defaults.tsv` whose obs columns carry a `dlg=` term, and which pass."""
+    out = []
+    for row in _read(RECORDED_DEFAULTS):
+        for col in ("obs_a", "obs_b", "stack_obs_a", "stack_obs_b", "again_obs"):
+            if "dlg=" in (row.get(col) or ""):
+                out.append(f"{row['label'].strip()} [{col}]")
     return out
 
 
@@ -450,6 +800,123 @@ def findings() -> list[str]:
         bad.append(f"siblings: {len(still)} sibling sweeps still dispose on their own thread "
                    f"({', '.join(still)}), pinned {SIBLING_SWEEPS}")
 
+    # ---- 10. #210: what the zero above rests on, so it is not the zero a deleted sweep gives
+    disposes = sweep_disposes()
+    edt = {name: counts[1] for name, counts in disposes.items()}
+    if edt != EDT_DISPOSES:
+        bad.append(f"edt-disposes: {edt} != pinned {EDT_DISPOSES}, so 'nobody disposes on the "
+                   f"sweep thread' may just mean nobody disposes")
+    flagged = {name: counts[2] for name, counts in disposes.items() if counts[2]}
+    if flagged != KEPT_DEFECTS:
+        bad.append(f"kept-defect: {flagged} disposes sit behind a default-false flag, pinned "
+                   f"{KEPT_DEFECTS} -- #177 kept exactly one and it is the harness's")
+    for name, text in _sources().items():
+        closure = sweep_closure(text)
+        if "function hideDialog(" not in closure:
+            bad.append(f"closure: {name}'s sweep closure does not reach a hideDialog in "
+                       f"{HELPER_HOPS} hop(s), so every count above is read off the wrong text")
+
+    # ---- 11. #210: five copies of one predicate, and the four spellings that produced the defect
+    matchers = button_matchers()
+    spellings = set(matchers.values())
+    if len(spellings) != MATCHERS:
+        odd = sorted(name for name, body in matchers.items()
+                     if body != matchers.get("command_effects.js"))
+        bad.append(f"matchers: {len(spellings)} spellings of findButton across {len(matchers)} "
+                   f"sweeps, pinned {MATCHERS} -- {', '.join(odd)} differ from the harness's")
+    try:
+        label = ok_label()
+    except (OSError, KeyError, ValueError) as exc:
+        label = ""
+        bad.append(f"ok-label: ij1's OK button label does not derive: {exc}")
+    if label and label != OK_LABEL:
+        bad.append(f"ok-pin: the geometry table reads {label!r} for ij1's OK button, "
+                   f"pinned {OK_LABEL!r}")
+    if label:
+        # The mechanism, derived rather than asserted: the label is in `CANCEL_ORDER` only once
+        # trimmed, which is why an untrimmed comparison sends every OK-only box to `hideDialog`.
+        order = re.search(r"var CANCEL_ORDER = \[(.*?)\];",
+                          _sources()["command_effects.js"], re.S)
+        terms = re.findall(r'"([^"]*)"', order.group(1)) if order else []
+        if label.strip().lower() not in terms:
+            bad.append(f"ok-term: {label.strip().lower()!r} is not in CANCEL_ORDER {terms}, so "
+                       f"nothing here is about ij1's OK button")
+        if label.lower() in terms:
+            bad.append(f"ok-untrimmed: {label.lower()!r} is in CANCEL_ORDER, which would make the "
+                       f"trim #210 added unnecessary and this whole clause a decoration")
+
+    # ---- 12. #210: the four siblings' committed tables, and the count beside the absence
+    #
+    # `record-first` is the clause the whole of section 12 rests on. Every argument below is of the
+    # form "the table would have said so", and it holds only because each sweep adds a dialog's
+    # descriptor to `dialogs` BEFORE it dismisses it -- a park therefore leaves its fingerprint in
+    # the very cell it parks on. Reorder those two statements in any of the five and the sightings
+    # stop being evidence about the sweep at all.
+    for name, text in _sources().items():
+        body = _strip_comments(_function_body(text, "sweepDialogs") or "")
+        add = body.find("dialogs.add")
+        hides = [m.start() for m in re.finditer(r"hideDialog\(", body)]
+        if add < 0 or not hides or any(hide < add for hide in hides):
+            bad.append(f"record-first: {name} dismisses a dialog before it records it, so a "
+                       f"parked sweep would leave no fingerprint and sibling_sightings() proves "
+                       f"nothing")
+
+    seen = sibling_sightings()
+    if len(seen) != SIBLING_TABLES:
+        bad.append(f"sibling-tables: {len(seen)} committed tables over the four sweeps, pinned "
+                   f"{SIBLING_TABLES}")
+    rows_read = sum(v["rows"] for v in seen.values())
+    if rows_read != SIBLING_ROWS:
+        bad.append(f"sibling-rows: {rows_read} rows read, pinned {SIBLING_ROWS} -- the absence "
+                   f"below is worth nothing without this number beside it")
+    sightings = sum(v["sightings"] for v in seen.values())
+    if sightings != SIBLING_SIGHTINGS:
+        bad.append(f"sibling-sightings: {sightings} dialogs recorded across the four, pinned "
+                   f"{SIBLING_SIGHTINGS}")
+    descs = sorted({d for v in seen.values() for d in v["descriptors"]})
+    if descs != [SIBLING_DESCRIPTOR]:
+        bad.append(f"sibling-descriptor: the four recorded {descs}, pinned "
+                   f"[{SIBLING_DESCRIPTOR!r}] -- a second descriptor is a second argument")
+    at_risk = sum(v["at_risk"] for v in seen.values())
+    if at_risk != SIBLING_AT_RISK:
+        bad.append(f"at-risk: {at_risk} committed row(s) follow a table's last sighting, pinned "
+                   f"{SIBLING_AT_RISK}; for the harness the same figure is {DOWNSTREAM}")
+    sighted_tables = sum(1 for v in seen.values() if v["sightings"])
+    if sighted_tables != SIBLING_SIGHTED_TABLES:
+        bad.append(f"sighted-tables: {sighted_tables} of {len(seen)} tables recorded a dialog, "
+                   f"pinned {SIBLING_SIGHTED_TABLES} -- the other zeros mean the sweep entered "
+                   f"neither branch, which is a different fact")
+    unanswered = sum(v["unanswered"] for v in seen.values())
+    if unanswered != SIBLING_UNANSWERED:
+        bad.append(f"unanswered: {unanswered} row(s) of the four record {SIBLING_BAD_OUTCOMES}, "
+                   f"pinned {SIBLING_UNANSWERED} -- a park shows up here first")
+    for name, v in seen.items():
+        if v["sightings"] and v["last_outcome"] in SIBLING_BAD_OUTCOMES:
+            bad.append(f"witness: {name}'s last sighting sits in a {v['last_outcome']} row, so "
+                       f"the one dismissal no later sighting witnesses is not witnessed at all")
+
+    # ---- 13. the fourth thing #210 had to settle: recordPass's sighting is not
+    #          understated, it is unwritten
+    writes, reads, has_dlg = record_pass_dlg()
+    if (writes, reads, has_dlg) != (RECORD_PASS_DLG_WRITES, RECORD_PASS_DLG_READS,
+                                    RD_HEADER_HAS_DLG):
+        bad.append(f"record-dlg: recordPass's sighting is written {writes}x and read {reads}x "
+                   f"with RD_HEADER dlg={has_dlg}, pinned "
+                   f"({RECORD_PASS_DLG_WRITES}, {RECORD_PASS_DLG_READS}, {RD_HEADER_HAS_DLG}); "
+                   f"a read would make the missing settle an understatement rather than a "
+                   f"dropped measurement")
+    cells = recorded_defaults_dlg_rows()
+    labels = {c.rsplit(" [", 1)[0] for c in cells}
+    if (len(labels), len(cells)) != (RECORDED_DEFAULTS_DLG_ROWS, RECORDED_DEFAULTS_DLG_CELLS):
+        bad.append(f"rd-dlg: {len(labels)} rows / {len(cells)} cells of recorded-defaults.tsv "
+                   f"carry a dlg term, pinned {RECORDED_DEFAULTS_DLG_ROWS} / "
+                   f"{RECORDED_DEFAULTS_DLG_CELLS}")
+    for cell in cells:
+        col = cell.rsplit(" [", 1)[1].rstrip("]")
+        if col in RECORD_PASS_COLUMNS:
+            bad.append(f"rd-column: {cell} puts a sighting in a record-pass column, which is the "
+                       f"thing this module says cannot happen")
+
     ruled = downstream_rulings()
     if len(ruled) != DOWNSTREAM_RULED:
         bad.append(f"ruled: {len(ruled)} empty-cell rulings sit downstream, pinned "
@@ -492,8 +959,32 @@ def report(out=sys.stdout) -> None:
           file=out)
     print(f"  reported, not ruled: {', '.join(GEL_ROWS)} -- driven with no image open", file=out)
     still = sorted(name for name, raw in sibling_sweeps().items() if raw)
-    print(f"  {len(still)} of {len(sibling_sweeps())} sweeps still dispose on their own thread: "
-          f"{', '.join(still)}", file=out)
+    print(f"  {len(still)} of {len(sibling_sweeps())} sweeps still dispose on their own thread"
+          f"{': ' + ', '.join(still) if still else ''}", file=out)
+    print("", file=out)
+    siblings(out)
+
+
+def siblings(out=sys.stdout) -> None:
+    """#210: what the four siblings recorded, and what the five copies of one predicate say."""
+    seen = sibling_sightings()
+    print(f"  the four siblings: {sum(v['rows'] for v in seen.values())} committed rows over "
+          f"{len(seen)} tables, {sum(v['sightings'] for v in seen.values())} sightings, "
+          f"{sum(v['at_risk'] for v in seen.values())} rows after a last sighting", file=out)
+    for name, v in sorted(seen.items()):
+        print(f"    {name:32s} {v['rows']:3d} rows  {v['sightings']} sighting(s)  "
+              f"last row {v['last']:3d} ({v['last_outcome'] or '-'})  "
+              f"{v['at_risk']} at risk  {', '.join(v['descriptors']) or '-'}", file=out)
+    print("", file=out)
+    print(f"  findButton, normalised: {len(set(button_matchers().values()))} spelling(s) over "
+          f"{len(button_matchers())} sweeps ({MATCHER_SPELLINGS_BEFORE} before #210); "
+          f"ij1's OK button is {ok_label()!r}", file=out)
+    for name, (live, edt, flagged) in sorted(sweep_disposes().items()):
+        print(f"    {name:32s} dispose: {live} on the sweep thread, {edt} posted to the EDT, "
+              f"{flagged} behind a default-false flag", file=out)
+    writes, reads, has_dlg = record_pass_dlg()
+    print(f"  recordPass's sighting: written {writes}x, read {reads}x, RD_HEADER carries a dlg "
+          f"column: {has_dlg}", file=out)
 
 
 def check(out=sys.stdout) -> int:
@@ -505,6 +996,10 @@ def check(out=sys.stdout) -> int:
         print("ok    the sweep thread parks in Window.doDispose, the fix returns the sighting "
               "without losing one,\n      and the two cells are a sampling race and 84 unattended "
               "rows -- not the two causes #148 named", file=out)
+        print("ok    the four sibling sweeps are fixed too, and their evidence stands on a "
+              "different argument\n      than the one this module used to make: a sweep records "
+              "before it dismisses, so 0 of 142\n      committed rows follow a table's last "
+              "sighting", file=out)
         print("NOT checked, and not checkable here: whether the re-take reproduces either cell. "
               "The committed\n      halves were taken with the defect live, so this instrument is "
               "ahead of its table.", file=out)
@@ -516,7 +1011,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--check", action="store_true", help="the ruling, offline")
     ap.add_argument("--downstream", action="store_true",
                     help="the corpus rows taken after the sweep thread parks")
+    ap.add_argument("--siblings", action="store_true",
+                    help="#210: the four other sweeps, their committed tables and their matchers")
     args = ap.parse_args(argv)
+    if args.siblings:
+        siblings()
+        return 0
     if args.downstream:
         ruled = set(downstream_rulings())
         for i, label in enumerate(downstream_labels(), CHOOSER_INDEX + 1):
