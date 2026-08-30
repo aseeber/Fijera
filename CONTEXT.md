@@ -5381,3 +5381,58 @@ excluding a path from a sweep is the one exemption `tools/redaction_sweep.py` fo
 
 `docs/wayfinder/the-drifting-citation.md` §8, `docs/agents/testing-instruments.md`'s *Cite the
 position and quote the thing*.
+
+**One hundred and fifty-first: when a ticket's own discriminator sorts the whole population into
+one bin it has not been refuted, it has been asked at the wrong unit -- and the unit one layer
+down held a defect class nothing in the tree could see.**
+[#195](https://github.com/aseeber/PyFiji/issues/195). The hundred-and-thirteenth caution said an
+absence that never becomes a refusal is invisible to every ratchet, and asked how many rows take
+an arm in silence. The discriminator it proposed -- *does the same method both name the call and
+return normally* -- derives, and the answer is **146 sites of 146 run, 0 refuse**. The marker is
+never written on a refusal, because a refusal already has its own artefact. A predicate that
+partitions a population into itself and the empty set is a fact about the unit, not about the
+population, and `tools/silent_arms.py` keeps it derived and pinned at zero anyway: a measurement
+that discriminates nothing today is the one thing that speaks up when it changes.
+
+**The unit that discriminates is the polarity `claim_audit` cannot read.** That tool asks *you
+said you wait on X, and X is built*; the mirror -- *you said X is absent, and this module calls
+X* -- had never been asked, for the reason the hundred-and-thirty-first caution already recorded
+about a different verb: *"shows"* is not a verb it reads, and neither is the absence idiom.
+Sixteen raw candidates over `src/pyfiji`, and **one live defect**:
+`maximum_finder.py`'s `show_dialog` called `ip.resetBinaryThreshold()` a named absence while the
+first line of its own body called it, under the citation of the very line it said was missing.
+#167 built it; the sentence outlived it by a ticket. Fifteen were not defects and each is
+derivation rather than exemption -- the marker's subject is its **bullet item** and not a window
+of lines; a list item's subject is its **bolded lead** and not everything the reason mentions;
+and Java overloads by arity and by type where Python does not. Two residual readings are pinned
+by name with the argument that settles them.
+
+Four things generalise.
+
+* **A sweep will report the correction as the defect it corrects, unless it knows the strike.**
+  This one fired on `maximum_finder.py:565` correctly, the fix struck the old sentence and named
+  the ticket in this tree's own correction idiom, **and the tool then fired on its own fix.**
+  The gate was found by applying the repair and re-running, not by designing for it. Before
+  pinning a prose sweep's findings at zero, fix one and run it again: a green that depends on
+  nobody having corrected anything yet expires on the first repair. A strike carrying no ticket
+  number stays a live claim on purpose -- that is a deletion, and a deletion loses the reading.
+* **Derive the residue your bound excludes, and pin what a pin at zero rests on.** The `arity`
+  gate rejects nothing over this tree because an earlier gate reaches its only candidate first;
+  rather than delete it, `ARITY_NEAR_MISS` names that candidate and a test asserts it is still
+  produced *and still taken by the earlier gate*, so the day the earlier one stops matching the
+  pin moves. #226's vacuous-pin rule, answered at its cheapest.
+* **Ask whether any two of your derived units came back identical -- no clause will.** Four
+  sites in `ij1/__init__.py` share one item text, because that file's index is column-aligned and
+  a paragraph walk folds the whole table. **A boundary that cannot separate two claims has not
+  lost either of them**, so every count stays right and nothing goes red; what is lost is which
+  call each site is about. Pinned in `COLLIDING_ITEMS` with the direction of the error stated --
+  a too-wide unit makes the gates more permissive, so a real defect there is still printed.
+* **The row question keeps its upper bound in the open.** 47 rows sit on a module that names an
+  absence and **31 are declared in neither `MECHANISM_GAPS` nor `OPEN_SAMPLES_GAPS`**. Whether
+  the absent call is on any given row's path is `mechanism_reach`'s question, so the figure is
+  printed as a bound on every run rather than quietly used as a count -- #150's rule that a
+  per-class name scan is an upper bound, one layer out. The interesting event is it **falling**.
+
+`docs/wayfinder/the-message-box.md` §9 -- *"the sentence §6 made false stayed on the page for a
+ticket"* -- and `docs/agents/testing-instruments.md`'s *When the ticket's own discriminator
+sorts everything into one bin*.

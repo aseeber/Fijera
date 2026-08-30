@@ -562,8 +562,15 @@ class MaximumFinder:
     def show_dialog(self, imp, command, pfr):
         """`showDialog`, `:120-155` — the dialog, and the two things it does before one.
 
-        `ip.resetBinaryThreshold()` (`:122`) is a named absence; `thresholded` is read off
-        the `ImagePlus` instead, which is where PyFiji keeps it.
+        ~~*"`ip.resetBinaryThreshold()` (`:122`) is a named absence"*~~ — **it is not, and had
+        stopped being one before this sentence was last read.**
+        [#167](https://github.com/aseeber/PyFiji/issues/167) built `reset_binary_threshold`,
+        and the call at the head of this body is its third caller; the comment there says so.
+        The reason the struck sentence gave — that `thresholded` is read off the `ImagePlus`
+        instead, which is where PyFiji keeps it — is true of `:123` and was never what `:122`
+        does. [#195](https://github.com/aseeber/PyFiji/issues/195) found it, by sweeping for an
+        absence whose call the same module makes live; `tools/silent_arms.py` is that sweep and
+        this line is the defect it was built on.
 
         **The `noise=`/`prominence=` rewrite is a macro-compatibility hack that changes
         arithmetic** (`:124-128`). A macro written before 1.52m says `noise=10`, and ij1

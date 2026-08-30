@@ -211,6 +211,15 @@ CLAUSE_DEBT = {
     # reason: a clause that fires from the environment and a clause that fires from a test are
     # indistinguishable to this proxy until some test fires it on purpose.
     "settle_and_sweep": 0,
+    # 0 from the first run. All ten of `silent_arms`' tags have a fixture that plants a fault
+    # only that tag catches, and all five pins -- the floor, the row exposure, the per-gate
+    # census, the `RULED` debt and `COLLIDING_ITEMS` -- are injectable arguments to `findings()`
+    # for the reason recorded here against `scijava_index`: a figure taken over the real tree
+    # trips on any synthetic fixture, so without that every other clause is untestable alone.
+    # The gate census is the one worth noticing -- it pins what each gate REJECTS rather than
+    # what survives it, which is how #195's own site model was found to be one layer too high
+    # (#195).
+    "silent_arms": 0,
     "static_writers": 0,
     "unreset_channel": 0,
     "window_census": 17,
