@@ -123,7 +123,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "ec45e348ed72bafd1b35d369e133c95d50281adda36273c64c010775c24178ad"
+DIGEST = "378359c5e2b4721efc8f0fd3afaa013ee03f8b4ef4393ac6291233f53b7bd64e"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -1564,7 +1564,16 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "window manager and no in-JVM accessor reports the answer, which is `sub` = outside the "
         "JVM, the same category as BrowserLauncher's five rows. The claim that one term also "
         "gives `Show All`, `Cascade` and `Tile` cells is refuted for Show All in a row of the "
-        "same table.",
+        "same table. [#204 PRICED THE SIXTH DOOR AND DECLINED IT, AND THIS ROW IS THE WHOLE "
+        "REASON IT WOULD HAVE EXISTED. A `toFront` entry in outside_jvm.DOORS admits 41 rows to "
+        "buy this one: ten of the 41 have an empty cell and nine of those ten are empty for a "
+        "cause this table already names, so the door's product is agreement on a row the reading "
+        "already got right, and it costs six new QUERY_FOUND names whose cells are FULL. "
+        "docs/wayfinder/the-sixth-door.tsv is the population and `outside_jvm.py --raises` is "
+        "the price. What the question became instead is a native z-order reading, kept as a "
+        "SECOND TABLE the way #176 kept samples-cache.tsv rather than as a 43rd key -- one "
+        "desktop-locked launch reaching this row, Show All, Cascade and Tile together, and this "
+        "cell stays empty when it lands.]",
         "arg \"imagej\" takes the :15-16 arm straight into showImageJ, whose entire body is "
         "`ij.toFront()` on a non-null IJ.getInstance() (:166-168), and the main window really was "
         "behind the specimen — the precondition ends with `imp.getWindow().toFront()`. The raise is "

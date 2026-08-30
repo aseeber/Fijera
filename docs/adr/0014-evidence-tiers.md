@@ -1785,3 +1785,51 @@ launch reading that digest back. Under this ruling they cannot. *The read equals
 therefore an assertion about PyFiji that is **false of the original**, which is the first one this
 map has committed to, and it is why the divergence is named (`render-once`, `roi-at-copy`) and
 tabled rather than left to the build ticket's prose.
+
+## Addendum, #204: the sixth door is priced rather than built, and what replaces it is a table
+
+[A sixth door: the native window manager, and the rows whose whole effect is a
+raise](https://github.com/aseeber/PyFiji/issues/204) rules that `tools/outside_jvm.py` gains **no**
+`toFront` entry. The ruling is a count and it is committed:
+`docs/wayfinder/the-sixth-door.tsv` is the population the door would have admitted, one row per
+candidate with the verdict on each, and `python tools/outside_jvm.py --raises` prints the price.
+
+**What it admits, counted.** 26 of ij1's 352 classes contain `w.toFront()` and 13 of those back a
+reference row, so the upper bound is **41 rows** -- against the five doors' 93. Ten of the 41 have
+a cell empty on both arms. **One** of the ten is empty because of the raise, and it is
+`Window > Main Window [enter]`, which `empty-cells.tsv` already files under `outside the JVM` on
+#172's measurement. The other nine are empty for causes the same table already names.
+
+**What it costs, counted.** `RAISE_ARMS` is the narrowing the door would ship with, authored from
+ij1 exactly as `ARMS` is, and it is written out rather than described so the door is priced at its
+best case: seven of the 41 reach a raise on the arm the reference drives. Six of the seven have
+**full** cells. So landing the door moves both of this module's published lists at once --
+`READING_ONLY` 2 -> 1, `QUERY_FOUND` 3 -> 9 -- and the six arrivals are rows the query would be
+claiming had left the JVM while the reference reads their work back. `raise_trade()` derives both
+pairs and `check()` pins them.
+
+**Why the vocabulary is not the problem and the spelling is.** The ticket asked whether five doors
+that each hand work to something with its own lifetime survive a sixth that hands a request to a
+window manager and gets nothing back. They do; the word `raise` sits in `DOORS` as comfortably as
+`printer`. What does not survive is the assumption underneath the vocabulary, that *the class
+contains the API* is an upper bound worth narrowing. Each of the five doors is one named API. A
+raise is at least four, and across the three a scan can spell the candidate set moves 41 -> 49 ->
+52 while the useful set stays at **one**. `ij.plugin.Commands` is the instance and it fails in both
+directions at once: the narrow spelling admits the class for `Commands.java:38-40`, whose arm is
+`"ij"` and which no reference row carries, and cannot see the `tab` arm's raise through
+`WindowManager.putBehind()` at :592.
+
+**What is built instead, and it is a build ticket rather than a term.** A native z-order reading is
+the only thing that turns these cells into a measurement, and it is cheaper than the ticket
+assumed: `EnumWindows`' own order is a z-order and this repo already reads it. It goes beside the
+reference as a **second table**, which is #176's shape -- `Cache Sample Images ` keeps its empty
+cell and `docs/wayfinder/samples-cache.tsv` carries the measurement -- and not as a 43rd key,
+because a z-order term promoted into `KEYS` would tier all 424 rows on the desktop's state and
+would pay #202's three launches on top of the `desktop` lock. One launch reaches
+`Main Window [enter]`, `Show All`, `Cascade` and `Tile` together, and all four cells stay as they
+are when it lands.
+
+**The refusal has a ratchet under it**, which is the part that makes it reversible: fourteen
+clauses hold the count, and `raise-useful` pins the bought set as a tuple of names rather than as
+a size. A re-drive that leaves a second `Window` row empty for the same cause turns it red, and
+the ruling is then taken again at two rows rather than one.

@@ -944,8 +944,42 @@ without naming a lock — so this is **detection as a lower bound on the naming*
 name scan is an upper bound*). The failure it prevents is the one #161 already had one column over:
 that census's *population* rule excluded the same file, for the same reason, five tickets earlier.
 
+### Price a new term by what it does to the query's disagreements, not by what it finds
+
+`outside_jvm.py` reads ij1 for the APIs a JVM leaves through, and what it publishes is not the
+population: it is two short lists, `QUERY_FOUND` and `READING_ONLY` -- the rows the query alone has
+and the rows the authored reading alone has. Both are pinned as tuples of names so a third arrival
+is a finding. That is the output, and so that is where the cost of a new term is paid.
+
+#204 asked whether a sixth door for `toFront` was worth building and answered it by simulating the
+door rather than by arguing about it. `RAISE_ARMS` is the narrowing such a door would ship with,
+authored from source the way `ARMS` is, and `raise_trade()` runs the same two set differences
+`findings()` runs, once with five doors and once with six. The pair comes back
+`(3, 2)` and `(9, 1)`: the door buys one name out of `READING_ONLY` and puts six into
+`QUERY_FOUND`, and all six have **full** cells -- the query would be asserting their work left the
+JVM while the reference reads it back. A list of findings and a list of known false positives are
+different objects and only the first is worth pinning.
+
+Two things generalise. **Give the term its best case before you price it** -- the narrowing was
+written out in full, thirteen classes with a citation each, so the number being rejected is the
+best the term could have done and not the worst. And **ask how many spellings the thing has**: each
+of the five doors is one named API, a raise is at least four, and across the three a scan can spell
+the candidate set moves 41 -> 49 -> 52 while the product stays at one row. A population that moves
+with the reader's choice of synonym and a product that does not is a reading wearing a regex.
+
+The refusal ships as fourteen clauses rather than a paragraph, and `raise-useful` pins the bought
+set as a **tuple of names**: a re-drive that leaves a second row empty for the same cause turns it
+red and the ruling is taken again at the new price.
+
 ## What a ticket owes
 
+- Declining to build something, on a count? **Commit the count and put a clause under it.** A
+  refusal is a claim about a population, so it goes stale exactly the way a measurement does --
+  and the clause has to name what would reverse it rather than pin its size. #204 declined a sixth
+  door in `outside_jvm.py` because it would admit 41 rows to buy one; `raise-useful` holds the
+  bought set as a tuple, so a re-drive that buys a second row re-opens the ticket instead of
+  leaving the paragraph standing. `python tools/outside_jvm.py --raises` prints the price a reader
+  would have to disagree with.
 - Adding a `check()` clause? Give it a tag and a test that plants a fault only it catches, then
   `python tools/check_clauses.py --tool <tool>` and confirm the clause fires. If your tool's debt
   is above zero, this is also the cheapest chance to pay some of it down — and the pin comes with

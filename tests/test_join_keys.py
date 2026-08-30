@@ -7,7 +7,7 @@ holds, because each of them is a place a green run could be lying:
 THE POPULATION IS DERIVED, SO THE TESTS ASSERT THE DERIVATION AND NOT THE COUNT
 ==============================================================================
 The ticket costed the population as *"23 sites across 15 tools"*, greppable. Walked as an AST it is
-**91 sites in 30 files**, 66 groups, because a grep cannot see a comprehension whose `{` and whose
+**93 sites in 30 files**, 68 groups, because a grep cannot see a comprehension whose `{` and whose
 `for` are on different lines nor the `for r in T: d[r["k"]] = r` spelling. So the tests plant each
 shape and each near-shape in source text -- `test_the_shapes_are_read_and_the_counter_is_not` is
 where the exclusion lives -- rather than trusting a number this file would then have to retype.
@@ -196,7 +196,7 @@ def test_the_filter_is_part_of_the_sites_identity():
 
 
 def test_the_population_is_four_times_the_tickets_figure():
-    """#192 said 23 sites across 15 tools. Derived, it is 91 across 30, in 66 groups.
+    """#192 said 23 sites across 15 tools. Derived, it is 93 across 30, in 68 groups.
 
     88/28/64 when #192 resolved, and 89/29/65 once
     [#196](https://github.com/aseeber/PyFiji/issues/196) added `tools/check_sweep.py`, whose
@@ -212,11 +212,17 @@ def test_the_population_is_four_times_the_tickets_figure():
     Each branch read 90 and **neither was the merged figure**, which is the sharpest instance of
     this pin's own lesson: a count that moves is the finding, and two counts that moved from the
     same base do not add up by inspection. Moved rather than loosened.
+
+    91/30/66 -> 93/30/68 with [#204](https://github.com/aseeber/PyFiji/issues/204), two joins in
+    `outside_jvm` that price a sixth door and decline it: `empty_rulings` keys `empty-cells.tsv`
+    by label so a candidate row can be asked why its cell is empty, and `raise_trade` keys
+    `command-effects.tsv` by label so a crossing row can be tested for `excluded()`. Two new
+    groups and no new file, because both sit beside a join this table already declared.
     """
     found = jk.sites()
-    assert len(found) == 91
+    assert len(found) == 93
     assert len({s.tool for s in found}) == 30
-    assert len(jk.groups(found)) == 66
+    assert len(jk.groups(found)) == 68
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -796,10 +802,10 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "91 sites in 30 file(s), 66 groups" in out
+    assert "93 sites in 30 file(s), 68 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
-    assert "129 read(s) in 22 tool(s); 3 reached one hop" in out
+    assert "130 read(s) in 22 tool(s); 3 reached one hop" in out
     assert "2 of 424" in out                              # the rate the named default hid
     assert "REMOVED, and pinned so the reading outlives the fix" in out
     assert "<-- collides" in out                       # the one that stays, printed as such

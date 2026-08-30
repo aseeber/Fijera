@@ -6,7 +6,7 @@ be measured. The capture every discharge asked for is refused — a `SecurityMan
 `tools/outside_jvm.py` builds instead is the query ADR 0014:675 demanded: the population read out
 of **ij1** rather than out of the rows.
 
-FOUR TIERS, AND THE FOURTH IS THE ONE WITH A DATE ON IT
+FIVE TIERS, AND THE FOURTH IS THE ONE WITH A DATE ON IT
 =======================================================
 1. **The population is derived, not typed.** Every candidate comes from
    `command-effects.tsv`'s `klass` column meeting `EXIT_SITES`, and the narrowing is a
@@ -23,6 +23,12 @@ FOUR TIERS, AND THE FOURTH IS THE ONE WITH A DATE ON IT
    still records `showsys` as `invariant` with `ef51ed10` on both arms, the correction is live.
    When the re-drive lands the check fails, and the fix is to retire the correction rather than
    re-pin it — so this suite asserts the ratchet fires when the reference moves.
+5. **A door that was declined is held to its price, not to its conclusion.**
+   [#204](https://github.com/aseeber/PyFiji/issues/204) built the `toFront` scan before deciding
+   and refused it on a count: 41 rows admitted to buy one, at six new `QUERY_FOUND` names whose
+   cells are full. Fourteen clauses hold that arithmetic and `raise-useful` pins the bought set as
+   a tuple of names, so a re-drive that buys a second row re-opens the ticket instead of leaving a
+   paragraph standing.
 """
 from __future__ import annotations
 
@@ -267,8 +273,10 @@ def test_both_disagreements_with_the_authored_ruling_are_pinned():
     # `unwatched channel` to `outside the JVM` because every in-JVM reading of
     # `ij.toFront()`'s result -- focus, activation, and the window array's length and
     # order -- is identical either side of the call. `toFront` is greppable, so the door is
-    # buildable; #204 prices it and `oj.MAIN_WINDOW` carries the reason. Asserted as the
-    # tuple rather than as a length, because a length would let a third arrive unnoticed.
+    # buildable, and #204 built the scan and **declined** it: 41 rows admitted to buy this one,
+    # at six new QUERY_FOUND names whose cells are full. So this entry is a priced refusal rather
+    # than an open question, and tier 5 below holds the price. Asserted as the tuple rather than
+    # as a length, because a length would let a third arrive unnoticed.
     assert theirs - mine == set(oj.READING_ONLY)
     assert oj.READING_ONLY == (oj.FIFTH_DOOR, oj.MAIN_WINDOW)
     assert oj.FIFTH_DOOR not in mine
@@ -528,8 +536,11 @@ def test_the_scan_ignores_a_door_named_only_in_a_comment(tmp_path):
 def test_main_dispatches_check_and_write(tmp_path, monkeypatch, capsys):
     assert oj.main(["--check"]) == 0
     monkeypatch.setattr(oj, "ASSET", tmp_path / "out.tsv")
+    monkeypatch.setattr(oj, "RAISE_ASSET", tmp_path / "six.tsv")
     assert oj.main(["--write"]) == 0
     assert (tmp_path / "out.tsv").read_text(encoding="utf-8") == oj.render(oj.build())
+    assert ((tmp_path / "six.tsv").read_text(encoding="utf-8")
+            == oj.render(oj.raise_build(), oj.RAISE_COLUMNS))
     assert "wrote" in capsys.readouterr().out
 
 
@@ -556,3 +567,313 @@ def test_the_dead_linux_arm_is_named_rather_than_scanned_away():
     arm = oj.ARMS["ij.plugin.SimpleCommands"]
     assert arm.door == "desktop"
     assert "isLinux" in arm.why and ":249" in arm.why
+
+
+# ------------------------------------------- tier 5: the sixth door, priced and declined (#204)
+#
+# #172 left the raise as an open scope decision and #204 closed it with a count. This tier holds
+# the count rather than the conclusion: every clause below can be made to fire, so a re-drive that
+# changes what the door would buy re-opens the question instead of leaving a paragraph standing.
+def test_the_ruling_is_that_the_door_buys_one_row_and_costs_six_pins():
+    """The whole of #204, as two derivations beside each other.
+
+    The five doors publish two lists — the rows the query alone has, and the rows the reading
+    alone has — and both are worth pinning because every entry is a *finding*. A sixth door for
+    the raise moves them together: one name leaves `READING_ONLY` and six arrive in
+    `QUERY_FOUND`, and the six are rows whose cells are full, so the query would be claiming
+    their work left the JVM while the reference reads it back.
+    """
+    trade = oj.raise_trade()
+    assert trade["today"] == (len(oj.QUERY_FOUND), len(oj.READING_ONLY)) == (3, 2)
+    assert trade["with the door"] == (9, 1)
+    assert trade == {k: tuple(v) for k, v in oj.RAISE_TRADE.items()}
+    # And the one row bought is the one #172 put in READING_ONLY, not some other.
+    assert tuple(oj.raise_useful()) == oj.RAISE_USEFUL == (oj.MAIN_WINDOW,)
+
+
+def test_the_population_the_door_would_admit_is_derived_from_the_reference():
+    """41 rows over 13 classes, and neither number is a list of labels either."""
+    six = oj.raise_build()
+    assert len(six) == oj.RAISE_CANDIDATES == 41
+    assert len({r["klass"] for r in six}) == oj.RAISE_ROW_CLASSES == 13
+    assert {r["klass"] for r in six} <= set(oj.RAISE_SITES)
+    # The upper bound is much bigger than the row set: 26 classes contain a raise, 13 back a row.
+    assert len(oj.RAISE_SITES) == 26
+    assert sum(len(v) for v in oj.RAISE_SITES.values()) == 37
+
+
+def test_nine_of_the_ten_empty_candidates_are_empty_for_a_reason_that_is_not_a_raise():
+    """The number the ruling rests on, and the one a scan over class names cannot produce.
+
+    Ten of the 41 have a cell empty on both arms. If the raise explained emptiness, that would
+    be the door's harvest. `empty-cells.tsv` already names a different cause for nine of them —
+    an unwatched channel, an identity arm, a checkbox that read false — so the harvest is one.
+    """
+    six = oj.raise_build()
+    empty = [r for r in six if r["cell"] == "empty"]
+    assert len(empty) == oj.RAISE_BLANK == 10
+    useful = [r for r in empty if r["verdict"] == oj.RAISE_VERDICTS[0]]
+    assert [r["label"] for r in useful] == [oj.MAIN_WINDOW]
+    others = [r for r in empty if r["verdict"] == oj.RAISE_VERDICTS[2]]
+    assert len(others) == 9
+    assert {r["sub"] for r in others} == {"unwatched channel", "wrote back what was there",
+                                          "the guarded write was skipped",
+                                          "a checkbox read false", "unwatched subsystem",
+                                          "deliberately excluded"}
+
+
+def test_the_six_rows_the_door_would_wrongly_claim_all_have_full_cells():
+    """The cost, named. Every crossing row that is not the one bought has a populated cell."""
+    crossing = [r for r in oj.raise_build() if r["reaches"] == "yes"]
+    assert len(crossing) == oj.RAISE_CROSSES == 7
+    incidental = [r for r in crossing if r["label"] != oj.MAIN_WINDOW]
+    assert len(incidental) == 6
+    assert all(r["cell"] == "full" for r in incidental)
+    assert all(r["verdict"] == oj.RAISE_VERDICTS[1] for r in incidental)
+
+
+def test_the_door_has_no_single_spelling_and_the_product_does_not_move_with_it():
+    """The half of the ruling that is about the door rather than about the rows.
+
+    Each of the five doors is one named API. A raise is several, and three of them are
+    greppable: `w.toFront()`, the same widened to ij1's own `WindowManager.toFront(w)` wrapper,
+    and that widened again to `requestFocus`. The candidate set moves 41 → 49 → 52 and the
+    useful set stays at one, which is what makes the population meaningless.
+    """
+    counts = oj.RAISE_SPELLING_COUNTS
+    assert list(counts) == ["narrow", "wrapped", "focus"]
+    assert [c[3] for c in counts.values()] == [41, 49, 52]
+    assert {c[4] for c in counts.values()} == {len(oj.RAISE_USEFUL)} == {1}
+    # The widening is monotone in every scanned column, which is what makes them comparable.
+    for wider, narrower in zip(list(counts.values())[1:], list(counts.values())):
+        assert all(a >= b for a, b in zip(wider[:4], narrower[:4]))
+
+
+def test_the_spelling_admits_an_arm_no_row_drives_and_misses_the_arm_that_raises():
+    """`Commands` is the concrete instance, and it is why the spelling is not a detail.
+
+    The narrow reading finds `Commands.java:40`, which is the `ij` arm — an argument no
+    reference row carries. `Window ▸ Put Behind [tab]` is the row in this class that really does
+    raise, through `WindowManager.putBehind()`, and the wrapper is invisible to the pattern that
+    admitted the class in the first place.
+    """
+    arm = oj.RAISE_ARMS["ij.plugin.Commands"]
+    assert arm.reaches("ij") == "yes"
+    assert arm.reaches("tab") == "no"
+    assert {r["arg"] for r in oj.effects() if r["klass"] == "ij.plugin.Commands"} and \
+        "ij" not in {r["arg"] for r in oj.effects() if r["klass"] == "ij.plugin.Commands"}
+    assert "putBehind" in arm.why and "WindowManager.java:592" in arm.citation
+
+
+def test_nine_of_the_thirteen_classes_reach_no_raise_and_seven_for_one_reason():
+    """Why a class-name scan over-counts here, stated as a property of the rulings.
+
+    Nine of the thirteen reach no raise on any row they back. In seven the raise is a singleton
+    window's second-invocation early return and the reference drives each row once — that is
+    `run_order_tiers`' tier-2 pattern read from the other side, and no regex over class names can
+    see it. The other two are shut for reasons of their own, and both are named rather than
+    counted into the seven.
+    """
+    shut = [k for k, arm in oj.RAISE_ARMS.items()
+            if all(arm.reaches(r["arg"]) == "no"
+                   for r in oj.effects() if r["klass"] == k)]
+    assert len(shut) == 9
+    singletons = [k for k in shut
+                  if "instance" in oj.RAISE_ARMS[k].citation
+                  or "gd!=null" in oj.RAISE_ARMS[k].citation
+                  or "the guard" in oj.RAISE_ARMS[k].citation]
+    assert len(singletons) == 7
+    assert set(shut) - set(singletons) == {"ij.plugin.Commands", "ij.plugin.OverlayCommands"}
+
+
+def test_the_two_scans_meet_in_four_classes_and_in_none_that_backs_a_row():
+    """The overlap, pinned in both forms because the first draft of the ruling got it wrong.
+
+    It was measured over the row-backing classes, found empty, and written down as *no class has
+    both* — which is false of the site tables and was caught by the clause on its first run.
+    Four classes hold both; none of them backs a row, so the sixth door adds 41 candidates to
+    the 93 rather than giving any of the 93 a better answer.
+    """
+    both = set(oj.RAISE_SITES) & set(oj.EXIT_SITES)
+    assert len(both) == oj.RAISE_OVERLAP == 4
+    assert both == {"ij.IJ", "ij.macro.Functions", "ij.plugin.frame.Editor", "ij.text.TextPanel"}
+    assert not ({r["klass"] for r in oj.raise_build()}
+                & {r["klass"] for r in oj.build()}) and oj.RAISE_ROW_OVERLAP == 0
+
+
+def test_every_raise_ruling_carries_a_citation_and_a_reason():
+    """A refusal is not exempt: each of the thirteen names the line that decides its arm."""
+    assert set(oj.RAISE_ARMS) == {r["klass"] for r in oj.raise_build()}
+    for klass, arm in oj.RAISE_ARMS.items():
+        assert ".java:" in arm.citation, klass
+        assert len(arm.why) > 60, klass
+        assert arm.door == "raise", klass
+
+
+def test_the_sixth_door_asset_redderives_and_is_pinned():
+    text = oj.render(oj.raise_build(), oj.RAISE_COLUMNS)
+    assert oj.RAISE_ASSET.read_text(encoding="utf-8") == text
+    assert oj.digest(text) == oj.RAISE_DIGEST
+    assert len(text.splitlines()) == oj.RAISE_CANDIDATES + 1              # header
+
+
+def test_check_prices_the_sixth_door_rather_than_leaving_it_unmentioned(capsys):
+    """A declined door that a green check never mentions reads exactly like one nobody thought
+    of, which is the shape `FIFTH_DOOR` was written to avoid."""
+    assert oj.check() == 0
+    out = capsys.readouterr().out
+    assert "sixth" in out and "declined rather than missing" in out
+    assert oj.main(["--raises"]) == 0
+    priced = capsys.readouterr().out
+    assert "the trade, which is the whole ruling" in priced
+    for verdict in oj.RAISE_VERDICTS:
+        assert verdict in priced
+
+
+# ------------------------------------------------------- tier 5b: one plant per raise clause
+def test_the_raise_population_pin_fires_on_its_own(monkeypatch):
+    monkeypatch.setattr(oj, "RAISE_CANDIDATES", oj.RAISE_CANDIDATES + 1)
+    fired = tags()
+    assert "raise-population" in fired
+    assert "raise-classes" not in fired
+
+
+def test_the_raise_class_pin_fires_on_its_own(monkeypatch):
+    monkeypatch.setattr(oj, "RAISE_ROW_CLASSES", oj.RAISE_ROW_CLASSES - 1)
+    fired = tags()
+    assert "raise-classes" in fired
+    assert "raise-population" not in fired
+
+
+def test_a_raise_class_with_no_ruling_is_a_finding_and_not_a_traceback(monkeypatch):
+    """`raise_build()` must survive it, for `build()`'s reason: a finding names the class."""
+    arms = dict(oj.RAISE_ARMS)
+    arms.pop("ij.plugin.frame.Channels")
+    monkeypatch.setattr(oj, "RAISE_ARMS", arms)
+    built = oj.raise_build()                                   # no raise
+    assert len(built) == oj.RAISE_CANDIDATES
+    assert "raise-unruled" in tags()
+    assert any("Channels" in f for f in oj.findings())
+
+
+def test_a_raise_ruling_for_a_class_that_backs_no_row_is_its_own_finding(monkeypatch):
+    monkeypatch.setattr(oj, "RAISE_ARMS",
+                        {**oj.RAISE_ARMS,
+                         "ij.plugin.Nonesuch": oj.Arm("raise", lambda a: False,
+                                                      "x.java:1", "y" * 80)})
+    assert "raise-spare" in tags()
+
+
+def test_the_raise_crossing_pin_fires_when_a_narrowing_widens(monkeypatch):
+    """Widening one ruling must be a finding: the trade was priced on this narrowing."""
+    monkeypatch.setattr(oj, "RAISE_ARMS",
+                        {**oj.RAISE_ARMS,
+                         "ij.plugin.frame.Channels": oj.Arm("raise", lambda a: True,
+                                                            "Channels.java:55", "y" * 80)})
+    fired = tags()
+    assert "raise-cross" in fired
+    assert "raise-trade" in fired            # a seventh crossing row is a tenth QUERY_FOUND name
+
+
+def test_the_raise_blank_pin_fires_when_a_cell_fills(monkeypatch):
+    """A re-drive that fills one of the ten empty candidates moves the count the ruling used."""
+    rows = [dict(r) for r in oj.effects()]
+    for r in rows:
+        if r["label"] == "Hide Overlay":
+            r["after_a"] = "img.ovl=none"
+    monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS: rows)
+    fired = tags()
+    assert "raise-blank" in fired
+    assert "raise-useful" not in fired
+
+
+def test_the_raise_verdict_vocabulary_is_closed(monkeypatch):
+    """Planted on the verdict function rather than on the tuple, because the tuple is read by
+    both sides of the comparison and moving it moves nothing."""
+    monkeypatch.setattr(oj, "raise_verdict", lambda reached, is_blank, sub: "maybe")
+    assert "raise-verdict" in tags()
+    assert {r["verdict"] for r in oj.raise_build()} == {"maybe"}
+
+
+def test_the_useful_pin_fires_when_a_second_row_would_be_bought(monkeypatch):
+    """**The clause that re-opens #204.** Two rows is a different price from one.
+
+    Planted the way it would really arrive: a re-drive leaves `Window ▸ Show All`'s cell empty
+    and `empty-cells.tsv` files it under `outside the JVM` for the same cause. Nothing else about
+    the door changes and the ruling has to be taken again.
+    """
+    rows = [dict(r) for r in oj.effects()]
+    for r in rows:
+        if r["label"] == "Show All":
+            r["after_a"] = r["after_b"] = "-"
+    monkeypatch.setattr(oj, "effects", lambda path=oj.EFFECTS: rows)
+    ruled = {**oj.empty_rulings(),
+             "Show All": {"kind": "instrument gap", "sub": "outside the JVM"}}
+    monkeypatch.setattr(oj, "empty_rulings", lambda path=oj.EMPTY: ruled)
+    monkeypatch.setattr(oj, "authored",
+                        lambda path=oj.EMPTY: [*_authored(), "Show All"])
+    assert "raise-useful" in tags()
+    assert set(oj.raise_useful(rows)) == {oj.MAIN_WINDOW, "Show All"}
+
+
+def test_the_raise_overlap_pin_fires_on_its_own(monkeypatch):
+    monkeypatch.setattr(oj, "RAISE_OVERLAP", 0)
+    fired = tags()
+    assert "raise-overlap" in fired
+    assert "raise-disjoint" not in fired
+
+
+def test_the_disjointness_pin_fires_when_a_class_gains_both(monkeypatch):
+    """A row-backing class in both scans means the sixth door refines the 93 rather than adding
+    to them, which is a different argument and has to be re-taken."""
+    monkeypatch.setattr(oj, "RAISE_SITES",
+                        {**oj.RAISE_SITES, "ij.plugin.BrowserLauncher": (1,)})
+    fired = tags()
+    assert "raise-disjoint" in fired
+    assert "raise-overlap" in fired          # the site tables now meet in five, not four
+
+
+def test_the_trade_pin_fires_on_its_own(monkeypatch):
+    monkeypatch.setattr(oj, "RAISE_TRADE", {"today": (3, 2), "with the door": (4, 1)})
+    fired = tags()
+    assert "raise-trade" in fired
+    assert "raise-useful" not in fired
+
+
+def test_the_spelling_pin_fires_when_a_wider_reading_admits_less(monkeypatch):
+    """A wider regex that finds fewer classes means one of the three rows was mis-scanned, and
+    then the sensitivity argument has nothing under it."""
+    monkeypatch.setattr(oj, "RAISE_SPELLING_COUNTS",
+                        {**oj.RAISE_SPELLING_COUNTS, "focus": (2, 2, 2, 2, 1)})
+    fired = tags()
+    assert "raise-spelling" in fired
+    assert "raise-product" not in fired
+
+
+def test_the_product_pin_fires_when_the_useful_set_moves_with_the_spelling(monkeypatch):
+    """If a wider reading bought more rows, the door would be worth re-pricing at that reading
+    rather than declined at this one."""
+    counts = dict(oj.RAISE_SPELLING_COUNTS)
+    counts["focus"] = (*counts["focus"][:4], 3)
+    monkeypatch.setattr(oj, "RAISE_SPELLING_COUNTS", counts)
+    fired = tags()
+    assert "raise-product" in fired
+    assert "raise-spelling" not in fired
+
+
+def test_the_raise_digest_clause_fires_alone(monkeypatch):
+    monkeypatch.setattr(oj, "RAISE_DIGEST", "0" * 64)
+    fired = tags()
+    assert "raise-digest" in fired
+    assert "raise-ondisk" not in fired
+
+
+def test_the_raise_ondisk_clause_fires_alone(monkeypatch, tmp_path):
+    stale = tmp_path / "stale.tsv"
+    stale.write_text(oj.render(oj.raise_build(), oj.RAISE_COLUMNS).replace("raise", "raize", 1),
+                     encoding="utf-8")
+    monkeypatch.setattr(oj, "RAISE_ASSET", stale)
+    monkeypatch.setattr(oj, "RAISE_DIGEST", "")
+    fired = tags()
+    assert "raise-ondisk" in fired
+    assert "raise-digest" not in fired

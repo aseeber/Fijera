@@ -5613,3 +5613,52 @@ the residue is three rows and printed.
 
 `tools/session_witness.py`'s freshness clauses, `tools/fiji_locks.py`'s `undeclared_desktop`,
 `docs/wayfinder/session-need.md` §7.
+
+**One hundred and fifty-sixth: a query worth adding is one whose findings you would keep, so price
+a new term by what it does to the disagreements the query already publishes -- not by what it
+finds.** [#204](https://github.com/aseeber/PyFiji/issues/204).
+`tools/outside_jvm.py` reads ij1 for the five APIs through which a JVM reaches the machine, and its
+product is not the population but two short lists: the rows the query alone has, and the rows the
+authored reading alone has. Every entry is a finding. `Window > Main Window [enter]`'s whole effect
+is a raise handed to the native window manager, `toFront` is a named API, and #172 left a sixth
+door as a buildable open question.
+
+**Built as a scan and joined to the reference before deciding, it admits 41 rows to buy one.** Ten
+of the 41 have a cell empty on both arms, and nine of the ten are empty for a cause
+`empty-cells.tsv` already names -- an unwatched channel, an identity arm, a checkbox that read
+false. Give the door the best narrowing ij1's source can defend and the two lists move together:
+`READING_ONLY` 2 -> 1 and `QUERY_FOUND` 3 -> 9. The six arrivals are rows whose cells are **full**,
+so the query would be saying their work left the JVM while the reference reads it back.
+
+* **A list of findings and a list of known false positives are not the same object, and only one
+  of them is worth pinning.** The pin is what makes a third arrival a finding; six entries that
+  are exceptions rather than findings turn it into a bag, which is #203's `refused` one artefact
+  out. So the cost of a term is paid in the *output* of the query and not in its population.
+* **The precision that matters is over the useful set, not over the crossings.** The five doors
+  narrow 93 candidates to 14 live and the authored reading independently calls 11 of the 14
+  `outside the JVM`. A raise narrows 41 to 7 and the reading calls **one** of the 7 anything at
+  all. Both narrowings are authored from source and both are honest; what separates them is that
+  a door is a row's whole business and a raise is usually a garnish on work the reference can see.
+* **Ask how many spellings the thing you are about to grep for has.** Each of the five doors is one
+  named API. A raise is at least four -- `w.toFront()`, ij1's own `WindowManager.toFront(w)`
+  wrapper, a bare `toFront()` on `this`, and `requestFocus()` -- and the candidate set moves
+  41 -> 49 -> 52 across the three a scan can spell while the useful set stays at one in all three.
+  A population that depends on the reader's choice of synonym and a product that does not is a
+  reading wearing a regex, which is the exact thing ADR 0014:675 says a query is supposed to
+  replace.
+* **The instance is `Commands`, and it cuts the other way too.** The narrow spelling admits that
+  class for `Commands.java:40`, whose arm is `"ij"` -- an argument **no reference row carries** --
+  and misses `Window > Put Behind [tab]`, which raises through `WindowManager.putBehind()`. So one
+  spelling both over- and under-counts in the same class.
+* **What replaces the door is a second table, not a term.** A z-order reading is real and cheap:
+  `GetForegroundWindow` and `EnumWindows`' own order answer `Main Window [enter]`, `Show All`,
+  `Cascade` and `Tile` in one launch, and the oracle is already written. Promoting it to a 43rd
+  key of `command_effects.js` would tier all 424 rows on the desktop's state and cost #202's three
+  launches; kept beside the reference the way #176 kept `samples-cache.tsv`, it costs one and the
+  four cells stay as they are.
+* **The refusal is the artefact.** Nothing here is a paragraph: `RAISE_SITES`, `RAISE_ARMS` and
+  `RAISE_TRADE` are the measurement, fourteen clauses hold it, and the one that matters says the
+  door would buy exactly one row. A re-drive that leaves a second `Window` row empty for the same
+  cause turns that clause red and the ruling has to be taken again.
+
+`tools/outside_jvm.py --raises`, `docs/wayfinder/the-sixth-door.tsv`, ADR 0014's #204 addendum.
