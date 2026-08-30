@@ -35,6 +35,7 @@ fetch fails too.
 """
 from __future__ import annotations
 
+import os
 import pathlib
 import sys
 
@@ -51,18 +52,26 @@ SUBMENU = "File > Open Samples"
 
 
 @pytest.fixture(autouse=True)
-def _fiji_rows():
-    """The rows an install adds to `File ▸ Open Samples`, replayed — `tests/fiji_rows.py`.
+def _fiji_rows(app):
+    """The rows an install adds to `File ▸ Open Samples`, **built** — `tests/fiji_rows.py`.
 
-    This file asserts all **36** sample rows, and six of them come from
-    `plugins/Samples_-2.0.3.jar` and `plugins/TopoJ_-2.0.1.jar` rather than from
-    `IJ_Props.txt`. #68 deleted the hand-written table that stood in for those jars, so a
-    bare tree has 30 — which is what ij1 shows with no `plugins/` too, and what
-    `cacheSampleImages` would cache there. The helper puts the measured thirteen back
-    where [#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will produce them.
+    This file asserts all **36** sample rows, and six of them come from the install rather
+    than from `IJ_Props.txt`: five out of `plugins/Samples_-2.0.3.jar` and
+    `plugins/TopoJ_-2.0.1.jar`, and `Tracks for TrackMate (807K)` through `fiji_hooks`'
+    class-path sweep instead — a distinction the docstring got wrong until
+    [#236](https://github.com/aseeber/PyFiji/issues/236) could read the manifest. #68
+    deleted the hand-written table that stood in for those jars, so a bare tree has 30 —
+    which is what ij1 shows with no `plugins/` too, and what `cacheSampleImages` would cache
+    there.
+
+    **This used to replay the thirteen out of the same file the assertions compare
+    against**, which made six of `test_the_thirtysix_names_are_the_arguments_fiji_itself_held`'s
+    36 elements vacuous: the fixture wrote the TSV's own `entry` cell into
+    `get_commands()` and the expected side re-read that column. The window reads them out of
+    the jars, so both sides are independent and all 36 are a comparison.
     """
-    menus.add_menu_bar()
-    fiji_rows.install(SUBMENU)
+    fiji_rows.needs_install()
+    return fiji_rows.build()
 DIGESTS = ss.read_digests()
 
 
@@ -268,13 +277,33 @@ def test_the_measured_urls_are_the_ones_the_digest_table_recorded():
 # 3. The download loop, over a stubbed transport
 # ---------------------------------------------------------------------------
 
+def imagej_at(monkeypatch, path):
+    """Point `IJ.getDirectory("imagej")` at `path` — **both rungs, not one**.
+
+    `prefs.imagej_dir` walks four rungs and only two of them can answer here: rung 1 is
+    `Menus.getImageJPath()` and rung 2 is `Prefs.ImageJDir`. Setting rung 2 alone was enough
+    while every test in this file built the bare tree, because nothing had ever run
+    `setup_plugins_and_macros_paths` against an install and rung 1 was `None`.
+
+    Since [#236](https://github.com/aseeber/PyFiji/issues/236) the fixture builds a window
+    against `C:\\Utility\\Fiji.app`, so rung 1 answers first and six tests wrote their
+    samples into the install's directory rather than into `tmp_path` — visibly, as a
+    `FileNotFoundError` on a `tmp_path/samples` nobody had made. Setting both is not a
+    workaround: `prefs.imagej_dir`'s own docstring argues the two rungs agree by
+    construction, since every arm of `setupPluginsAndMacrosPaths` that assigns `ImageJPath`
+    derives it from `getHomeDir()`. This is that identity, held by hand.
+    """
+    monkeypatch.setattr(prefs, "_imagej_dir", str(path))
+    monkeypatch.setattr(menus, "_imagej_path", str(path) + os.sep)
+
+
 def test_the_cache_goes_beside_the_imagej_directory(tmp_path, monkeypatch):
     """`:156` — `IJ.getDirectory("imagej")+"samples"`, which is #46's one notion.
 
     Both halves matter: the directory is created (`:157-164`) and the file lands
     under its **basename**, so an absolute argument does not write a nested tree.
     """
-    monkeypatch.setattr(prefs, "_imagej_dir", str(tmp_path))
+    imagej_at(monkeypatch, tmp_path)
     got = {}
 
     def fake_download(url, name):
@@ -301,7 +330,7 @@ def test_a_second_click_downloads_everything_again(tmp_path, monkeypatch):
     the tripwire against a later tidy-up: a `if f.exists(): continue` would make
     PyFiji quietly better than Fiji, which is the one thing ADR 0005 rules out.
     """
-    monkeypatch.setattr(prefs, "_imagej_dir", str(tmp_path))
+    imagej_at(monkeypatch, tmp_path)
     calls = []
     monkeypatch.setattr(url_opener.plugin_installer, "download",
                         lambda url, name: calls.append(url) or b"y")
@@ -313,7 +342,7 @@ def test_a_second_click_downloads_everything_again(tmp_path, monkeypatch):
 def test_a_download_that_fails_is_skipped_and_the_rest_continue(tmp_path,
                                                                monkeypatch):
     """`:170` — `if (data==null) continue`. One 404 does not abort the other 35."""
-    monkeypatch.setattr(prefs, "_imagej_dir", str(tmp_path))
+    imagej_at(monkeypatch, tmp_path)
 
     def fake_download(url, name):
         return None if url.endswith("blobs.gif") else b"z"
@@ -332,7 +361,7 @@ def test_escape_breaks_the_loop_and_beeps(tmp_path, monkeypatch):
     rather than fetching the other 33. #32 established that escape is polled where ij1
     polls it and not wherever is convenient.
     """
-    monkeypatch.setattr(prefs, "_imagej_dir", str(tmp_path))
+    imagej_at(monkeypatch, tmp_path)
     beeps = []
     monkeypatch.setattr(url_opener.IJ, "beep", lambda: beeps.append(1))
     calls = []
@@ -367,7 +396,7 @@ def test_escape_on_the_last_sample_still_beeps(tmp_path, monkeypatch):
     never happens. So the beep is the whole observable, and 36 samples in, it is the
     only thing that says the poll is where ij1 put it.
     """
-    monkeypatch.setattr(prefs, "_imagej_dir", str(tmp_path))
+    imagej_at(monkeypatch, tmp_path)
     beeps = []
     monkeypatch.setattr(url_opener.IJ, "beep", lambda: beeps.append(1))
     calls = []
@@ -391,7 +420,7 @@ def test_reset_escape_comes_before_the_loop(tmp_path, monkeypatch):
     Asserted by leaving the flag set on the way in: without `resetEscape` the very
     first poll would break and one file would be written instead of 36.
     """
-    monkeypatch.setattr(prefs, "_imagej_dir", str(tmp_path))
+    imagej_at(monkeypatch, tmp_path)
     monkeypatch.setattr(url_opener.plugin_installer, "download",
                         lambda url, name: b"w")
     url_opener.IJ.set_escape_pressed()
@@ -406,7 +435,7 @@ def test_a_directory_that_cannot_be_made_reports_and_returns(tmp_path, monkeypat
     builds for you. Modelled by pointing the ImageJ directory at a path whose parent
     does not exist.
     """
-    monkeypatch.setattr(prefs, "_imagej_dir", str(tmp_path / "absent" / "deeper"))
+    imagej_at(monkeypatch, tmp_path / "absent" / "deeper")
     errors = []
     monkeypatch.setattr(url_opener.IJ, "error",
                         lambda title, msg=None: errors.append((title, msg)))
@@ -632,8 +661,17 @@ def test_the_registry_still_answers_every_image_row():
     The refusal count went 25 (#47) → 20 (#52) → 18 (#55) → 2 (#57) → **0**, and it is read
     off `executer.OPEN_SAMPLES_GAPS` rather than written here, which is the discipline that
     comment history is the argument for.
+
+    **Scoped to the image rows since [#236](https://github.com/aseeber/PyFiji/issues/236)**,
+    which built the submenu instead of replaying it and so registered the five `.ijm` macro
+    rows the replay had left silent. They are 42 of the 42 leaves rather than 37 now, and
+    the five are `NeedsMechanism` naming a macro interpreter — which is a refusal, and
+    counting it here would say #45's submenu had regressed when it has not moved.
+    `tests/test_open_samples.py` owns the macros' half of the partition.
     """
-    rows = [r for r in menus.menu_rows(SUBMENU) if r != "-"]
+    macros = {label for label, (factory, _arg) in executer.COMMANDS.items()
+              if factory is executer.NeedsMechanism}
+    rows = [r for r in menus.menu_rows(SUBMENU) if r != "-" and r not in macros]
     registered = [r for r in rows if r in executer.COMMANDS]
     assert len(registered) == 37
     refusing = [label for label in registered
@@ -641,6 +679,10 @@ def test_the_registry_still_answers_every_image_row():
                 (executer.NotBuilt, executer.NeedsMechanism)]
     assert refusing == []
     assert len(executer.OPEN_SAMPLES_GAPS) == len(refusing)
+    # And the five that are excluded are exactly the macros, not a row that has quietly
+    # acquired a refusal: 42 leaves, 37 image rows, 5 interpreters.
+    assert len([r for r in menus.menu_rows(SUBMENU) if r != "-"]) == 42
+    assert len([r for r in menus.menu_rows(SUBMENU) if r in macros]) == 5
 
 
 # ---------------------------------------------------------------------------

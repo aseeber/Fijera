@@ -869,7 +869,7 @@ def test_an_rgb48_tiff_with_no_overlay_opens_as_three_channels():
 # 6. The registry
 # ---------------------------------------------------------------------------
 
-def test_the_five_composites_are_among_the_built_and_so_is_hela_now():
+def test_the_five_composites_are_among_the_built_and_so_is_hela_now(app):
     """#52's criterion 8, which said 11 to **16** and 25 to **20**.
 
     **The totals have moved three times since and this file does not own them.** #55 built
@@ -883,10 +883,11 @@ def test_the_five_composites_are_among_the_built_and_so_is_hela_now():
     renaming rather than deleting keeps the pair legible: this file built the half that was
     a `CompositeImage`, and a different ticket built the half that was a `TextRoi`.
     """
-    # Six of the 36 rows come from an install's jars, so the tree has 30 without one —
-    # ADR 0017 §4, and `tests/fiji_rows.py` replays the measured thirteen where
-    # #69's jar read will produce them.
-    fiji_rows.install("File > Open Samples")
+    # Six of the 36 rows come from an install, so the tree has 30 without one — ADR 0017
+    # §4, and `tests/fiji_rows.py` builds a `MainWindow` against this desktop's install
+    # rather than replaying them (#236), so the rows are the install's own.
+    fiji_rows.needs_install()
+    fiji_rows.build()
     labels = {label for label, _name in url_opener.sample_image_rows()}
     assert len(labels) == 36
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)

@@ -38,7 +38,7 @@ import pytest
 
 import fiji_rows
 
-from pyfiji.ij1 import executer, menus
+from pyfiji.ij1 import executer, menus, prefs
 from pyfiji.ij1.shortfall import NotTranscribed
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -47,21 +47,27 @@ SUBMENU = "File > Open Samples"
 
 
 @pytest.fixture(autouse=True)
-def _fiji_rows():
-    """Fiji's thirteen rows, replayed into the built tree — see `tests/fiji_rows.py`.
+def _fiji_rows(app):
+    """Fiji's thirteen rows, **built** — a `MainWindow` pointed at the install.
 
-    **This file asserts Fiji's 45 rows, so it needs an install.** Until #68 the thirteen
-    were a hand-written table inside `ij1/menus.py`; porting `Menus.addMenuBar` deleted it,
-    because every one comes from `plugins/Samples_-2.0.3.jar`, `plugins/TopoJ_-2.0.1.jar`
-    or a `.ijm` in the install, and ADR 0017 s4 makes the bare submenu ij1's own thirty-two
-    rather than a shortfall. The rows are still the measurement, and the helper replays
-    them where [#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will run.
+    **This file asserts Fiji's 45 rows, so it needs an install**, and since
+    [#236](https://github.com/aseeber/PyFiji/issues/236) it needs a real one rather than a
+    replay of the file it asserts against. Until #68 the thirteen were a hand-written table
+    inside `ij1/menus.py`; porting `Menus.addMenuBar` deleted it, because every one comes
+    from a plugin jar or a `.ijm` in the install, and ADR 0017 §4 makes the bare submenu
+    ij1's own thirty-two rather than a shortfall. Five arrive through `install_jar_plugins`,
+    one through `fiji_hooks`' class-path sweep and the last seven — two separators and the
+    five macros — through `fiji_bridge.install`, all three from inside `MainWindow`.
+
+    So every test in this module is at ADR 0017 §6's third tier and skips, saying why, on a
+    machine with no Fiji. That is the price of the rows being real, and `tools/fixture.py`'s
+    rule is that it is the right way round: a green tick that measured nothing is worse.
 
     Autouse because all but three tests here want the full submenu; the ones that assert
     the props loop alone read `menus.props_rows`, which does not go through the tree.
     """
-    menus.add_menu_bar()
-    fiji_rows.install(SUBMENU)
+    fiji_rows.needs_install()
+    return fiji_rows.build()
 
 
 def shown():
@@ -115,15 +121,18 @@ def test_the_submenu_is_the_45_rows_fiji_shows():
     The thirty come from the vendored `IJ_Props.txt` through `addSubMenu`'s own loop,
     reached by `getMenu("File>Open Samples", true)` at `Menus.java:114` — the same
     route `File ▸ Import` takes at `:118`, and one of the 26 such calls the port makes.
+
+    **The other thirteen were replayed out of this very file until
+    [#236](https://github.com/aseeber/PyFiji/issues/236)**, so thirteen of these
+    forty-five comparisons were the reference against itself. They are built now, by the
+    three mechanisms the fixture above names.
     """
-    want = []
-    for row in measured():
-        want.append("-" if row["kind"] == "separator" else row["label"])
     # A row's label is only its label now: the accelerator is `MenuItem.shortcut`, so
     # there is nothing to strip before comparing against what Fiji renders. `Blobs`'
     # Ctrl+Shift+B is asserted on its own below.
-    assert shown() == want
-    assert len(want) == 45
+    live, want = fiji_rows.against_the_install(SUBMENU)
+    assert live == want
+    assert len(measured()) == 45
     assert int(quirk("Open Samples item count")) == 45
 
 
@@ -193,10 +202,16 @@ def test_ij1s_own_separator_and_cache_row_come_from_the_source_not_the_install()
     last two are the separator and `Cache Sample Images `. A measurement cannot tell
     ij1's separator from Fiji's two — only the source can, and this is what says so.
     """
+    # **`prefs.reset()` and not only `reset_menu_bar()`**, since #236: the fixture points
+    # this process at the install, and a bar rebuilt with that still set is 38 rows rather
+    # than 32 — `install_jar_plugins` contributes six of the thirteen. What makes the bare
+    # tree bare is having no install, which is the state this asserts.
+    prefs.reset()
     menus.reset_menu_bar()
     bare = menus.menu_rows(SUBMENU)
     assert len(bare) == 32
     assert bare[30:] == ["-", "Cache Sample Images "]
+    assert fiji_rows.SUBMENUS[SUBMENU][1] == 32, "ij1's own count, off the source"
     # And the thirteen an install adds open with a separator of their own.
     added = fiji_rows.measured(SUBMENU)[32:]
     assert len(added) == 13
@@ -418,13 +433,22 @@ def test_no_row_of_45s_scope_is_out_of_it_any_more():
     `Find Maxima...` and it refuses nothing today. Which rows `NeedsMechanism` answers now
     is `executer.MECHANISM_GAPS`, and this docstring deliberately does not restate it —
     the restatement it used to carry is one of the five
-    [#124](https://github.com/aseeber/PyFiji/issues/124) found on its first run."""
+    [#124](https://github.com/aseeber/PyFiji/issues/124) found on its first run.
+
+    **Scoped to the image rows since [#236](https://github.com/aseeber/PyFiji/issues/236)**,
+    and the narrowing is a correction rather than a weakening. `measured_leaves()` is 42
+    rows, 37 image rows and the five `.ijm` macros, and the macros *do* answer with
+    `NeedsMechanism` — it names the interpreter PyFiji has not got. They read as silent
+    only while `fiji_rows.install` replayed them, because nothing re-ran
+    `register_menu_rows` after a replay; a `MainWindow` calls it after `fiji_bridge.install`
+    and the five have been registered ever since #71. So the empty set this test is about is
+    the image rows', and the macros are asserted positively below."""
     refusing = {l for ls in DECODERS.values() for l in ls}
-    here = {r["label"] for r in measured_leaves()}
+    here = {r["label"] for r in measured_leaves()} - set(MACRO_ROWS)
     named = {label for label, (factory, _arg) in executer.COMMANDS.items()
              if factory is executer.NeedsMechanism and label in here}
     assert named == refusing == set()
-    assert len({r["label"] for r in measured_leaves()} & set(executer.COMMANDS)) == 37
+    assert len(here & set(executer.COMMANDS)) == 37
 
 
 def test_no_sample_row_keeps_the_class_naming_refusal():
@@ -454,8 +478,11 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
     for label in rows:
         by_factory.setdefault(executer.COMMANDS[label][0], []).append(label)
     assert executer.NotBuilt not in by_factory, by_factory.get(executer.NotBuilt)
-    assert executer.NeedsMechanism not in by_factory, \
-        by_factory.get(executer.NeedsMechanism)
+    # **`NeedsMechanism` answers the five macros and nothing else here** (#236). It used to
+    # answer nothing at all, which was the replay's doing: those five carry a `script:`
+    # entry rather than a class, so what they need is an interpreter and the refusal says
+    # so. A row of #45's own scope landing here is still the failure this line is for.
+    assert sorted(by_factory.get(executer.NeedsMechanism, [])) == sorted(MACRO_ROWS)
     assert len(by_factory[URLOpener]) == 37
     # And every one of the thirty-seven carries the argument ij1's command table holds,
     # which is what #48's row and #49's row each established one at a time.
@@ -464,13 +491,20 @@ def test_no_sample_row_keeps_the_class_naming_refusal():
                                                       "bat-cochlea-volume.zip")
 
 
-def test_every_image_row_is_registered_and_none_is_silent():
-    """37 of the 42 leaves answer a click, and since #60 every one of them opens."""
+def test_every_leaf_is_registered_and_the_37_image_rows_open():
+    """**42 of the 42 leaves answer a click**, and since #60 all 37 image rows open.
+
+    It was *"37 of the 42"* until [#236](https://github.com/aseeber/PyFiji/issues/236), and
+    the five it left out were the macros — silent under the replay, registered against a
+    macro interpreter by the real build. So the claim gets stronger rather than moving: no
+    leaf of this submenu is unregistered.
+    """
     registered = [r["label"] for r in measured_leaves()
                   if r["label"] in executer.COMMANDS]
-    assert len(registered) == 37
-    assert all(r["entry"].startswith("ij.plugin.URLOpener(") for r in measured_leaves()
-               if r["label"] in registered)
+    assert len(registered) == 42
+    images = [r for r in measured_leaves() if r["label"] not in MACRO_ROWS]
+    assert len(images) == 37
+    assert all(r["entry"].startswith("ij.plugin.URLOpener(") for r in images)
 
 
 # ---------------------------------------------------------------------------
@@ -481,7 +515,7 @@ MACRO_ROWS = ["Adelsons Squares", "Comparing Lengths", "Spirals ",
               "Straight Lines", "Striped Circles"]
 
 
-def test_pyfijis_own_menu_puts_45_actions_there_all_enabled(app):
+def test_pyfijis_own_menu_puts_45_actions_there_all_enabled(_fiji_rows):
     """The one assertion in this file that walks **PyFiji's** QMenu rather than the
     table behind it.
 
@@ -497,10 +531,19 @@ def test_pyfijis_own_menu_puts_45_actions_there_all_enabled(app):
     rows reach the screen as actions with the right text and the accelerator arrives
     as a real `QKeySequence` rather than as the literal `^^B` a missing parse would
     leave behind.
-    """
-    from pyfiji.ui.main_window import MainWindow
 
-    win = MainWindow()
+    **It takes the fixture's window rather than building a second one**, and that is a
+    finding of [#236](https://github.com/aseeber/PyFiji/issues/236) rather than tidiness.
+    `MainWindow._build_menus` asks `menus.menu_bar()`, which returns the bar it already
+    built, and then calls `fiji_bridge.install` — which **appends unconditionally**. So a
+    second window in one process without an intervening `reset_menu_bar` draws the bridge's
+    seven `File ▸ Open Samples` rows twice, and this test met it as 51 kinds against 45. Not
+    reachable in the product, which builds one window; reachable in a pytest process, which
+    is the same *"a JVM gets a fresh set of statics per launch and this does not"* that
+    `conftest._fresh_menu_bar` exists for. `fiji_rows.build` resets the bar first, so every
+    window it makes is clean.
+    """
+    win = _fiji_rows
     file_menu = next(a.menu() for a in win.menubar.actions() if a.text() == "File")
     submenu = next(a.menu() for a in file_menu.actions()
                    if a.text().replace("&", "") == "Open Samples")
@@ -522,20 +565,26 @@ def test_pyfijis_own_menu_puts_45_actions_there_all_enabled(app):
     assert accels == {"Blobs": "Ctrl+Shift+B"}
 
 
-def test_the_five_macro_rows_are_labelled_enabled_and_registered_against_nothing():
-    """As `File ▸ Import`'s forty-one Fiji rows already are — but for a different
-    reason, which is worth keeping straight.
+def test_the_five_macro_rows_are_labelled_enabled_and_name_the_interpreter_they_need():
+    """Not as `File ▸ Import`'s forty-one Fiji rows are — and the difference is the entry.
 
     Import's forty-one have **no command-table entry at all**, so nothing names a
     class for them. These five *do* have one, and it names a **macro file**:
-    `script:File/Open_Samples/Spirals_.ijm`. So they are unrefusable not because ij1
-    is silent about them but because what ij1 says is not a class — which is also
-    why #43's inventory recorded them as `origin=NOT_LOADED`.
+    `script:File/Open_Samples/Spirals_.ijm`. So what ij1 says about them is not a class,
+    which is also why #43's inventory recorded them as `origin=NOT_LOADED` — and it is
+    exactly what `executer.script_gap` reads to name the *interpreter* instead.
+
+    **This test read `label not in executer.COMMANDS` until
+    [#236](https://github.com/aseeber/PyFiji/issues/236), and its name said "registered
+    against nothing".** Both were true of `fiji_rows.install`'s replay and neither was ever
+    true of the product: `MainWindow` calls `register_menu_rows()` after
+    `fiji_bridge.install`, so these five have answered with a named refusal since #71
+    landed. A replay that stops one statement short of what the application does is a
+    replay that can make a test assert the absence of a feature that shipped.
 
     The `enabled` column read here is **Fiji's**, out of the measurement. PyFiji's own
     actions are asserted enabled in
-    `test_pyfijis_own_menu_puts_45_actions_there_all_enabled`, which is the only test
-    in this file that builds a window.
+    `test_pyfijis_own_menu_puts_45_actions_there_all_enabled`.
     """
     tail = measured()[-5:]
     assert [r["label"] for r in tail] == MACRO_ROWS
@@ -543,7 +592,10 @@ def test_the_five_macro_rows_are_labelled_enabled_and_registered_against_nothing
         assert row["enabled"] == "yes"
         assert row["entry"].startswith("script:File/Open_Samples/")
         assert row["entry"].endswith(".ijm")
-        assert row["label"] not in executer.COMMANDS
+        factory, arg = executer.COMMANDS[row["label"]]
+        assert factory is executer.NeedsMechanism
+        assert arg == executer.script_gap(row["entry"][len("script:"):])
+        assert arg.startswith("macro interpreter for File/Open_Samples/")
     # And they are on screen, which is the half that is not an absence.
     assert shown()[-5:] == MACRO_ROWS
 
@@ -552,11 +604,15 @@ def test_a_silent_row_is_a_click_that_does_nothing_rather_than_a_traceback():
     """`Executer.run` returns None for a label with no entry, as ij1's does.
 
     Worth an assertion rather than an assumption: a hand-written menu with rows no
-    command backs is the reason that branch exists, and five more of them just
-    arrived.
+    command backs is the reason that branch exists.
+
+    **The five macro rows used to be its specimen and no longer are** (#236) — they carry a
+    `script:` entry, so with the window built rather than replayed they raise a named
+    refusal instead. The branch is unchanged and this asserts it with a label the menu has
+    never held, which is the only specimen left that cannot silently acquire an entry.
     """
-    for label in MACRO_ROWS:
-        assert executer.run(label) is None
+    assert executer.run("no row draws this label") is None
+    assert "no row draws this label" not in executer.COMMANDS
 
 
 # ---------------------------------------------------------------------------
