@@ -738,6 +738,16 @@ Two things generalise past bullets:
   in the real word order and make it a **true** citation, so the sweep is *right* about it
   rather than skipping it.
 
+**The trap has a fourth form and it catches the tool you are writing, not the one you wrote it
+about.** #195's new file was green under `bullet_citations` for its whole life and red on the
+commit that landed it, because an inline comment in `silent_arms.sites()` described *"a block
+whose l-a-s-t bullet is followed by a second marker line"* — prose about source structure, read
+as an unanchored citation counting from the end of a list. There is nothing wrong with the
+sweep: it cannot tell that sentence from a citation, and #216 ruled that the ordinal may not be
+the whole of the claim. **The sentence moves, not the sweep.** Commit your file, then re-run
+*every* prose sweep — not only your own, which you have been testing all along, but the ones
+whose corpus your file has just joined.
+
 ### When the ticket's own discriminator sorts everything into one bin, that is the finding
 
 [#195](https://github.com/aseeber/PyFiji/issues/195) asked how many transcribed rows take one

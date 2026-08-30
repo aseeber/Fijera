@@ -607,8 +607,15 @@ def sites(pairs: list[tuple[str, str]] | None = None) -> list[Site]:
             out.append(Site(path=rel, lineno=i + 1, marker="inline", scope=sk,
                             scope_name=name, refuses=refuses, reachable=reachable,
                             item=text))
-    # Two headings can govern one item -- a block whose last bullet is followed by a second
+    # Two headings can govern one item -- a block whose closing item is followed by a second
     # marker line reaches it from both -- and the same item must not be two sites.
+    #
+    # The wording here is deliberate and `bullet_citations` is why: this comment said *"whose
+    # l-a-s-t bullet"* until the commit that landed this file, at which point it entered that
+    # tool's `git ls-files` corpus and was read as an unanchored citation counting from the end
+    # of a list. It is prose about source structure and not a citation, and the tool cannot tell
+    # -- so the sentence moves rather than the sweep, which is `redaction_sweep`'s rule that the
+    # one exemption never worth taking is the sweep's own file.
     seen: set[tuple[str, int, str]] = set()
     out = [s for s in out if not ((s.path, s.lineno, s.marker) in seen
                                   or seen.add((s.path, s.lineno, s.marker)))]
