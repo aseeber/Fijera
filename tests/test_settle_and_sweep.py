@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import io
 import pathlib
+import re
 import sys
 
 import pytest
@@ -690,10 +691,14 @@ def test_the_harness_disposing_on_its_own_thread_again_fires_cef_dispose_alone(m
     assert tags() == {"cef-dispose"}
 
 
-def test_a_sibling_sweep_being_fixed_fires_siblings_alone(monkeypatch):
-    """A count that FALLS is a finding here too -- the bound is on a hazard, and an unread bound
-    is how the hazard stops being one."""
-    monkeypatch.setattr(ss, "SIBLING_SWEEPS", ss.SIBLING_SWEEPS - 1)
+def test_a_sibling_sweep_regressing_fires_siblings_alone(monkeypatch):
+    """#210 took the count to zero, so the only direction left is up -- and up is the finding.
+
+    Before #210 this test moved the pin down, because four sweeps were waiting to be fixed. There
+    are none now, which is why the plant is a *sweep* that regresses rather than a pin that falls:
+    a bound nobody can breach is a bound nobody is reading."""
+    monkeypatch.setattr(ss, "sibling_sweeps",
+                        lambda: dict(_SIBLING_SWEEPS, **{"window_census.js": True}))
     assert tags() == {"siblings"}
 
 
@@ -709,3 +714,286 @@ def test_a_named_row_losing_its_ruling_fires_join_alone(monkeypatch):
     assert len(swapped) == len(_DOWNSTREAM_RULINGS)
     monkeypatch.setattr(ss, "downstream_rulings", lambda: swapped)
     assert tags() == {"join"}
+
+
+# ---------------------------------------------------------- tier 10: #210, the four siblings
+#
+# What #210 had to establish is that the sentence this module used to carry -- *"every dialog those
+# four recorded has an OK button, which takes the click branch"* -- is false in both halves, and
+# that their committed tables are sound anyway for a reason that is a property of the instruments
+# rather than of the dialogs they happened to meet. These assert the reason.
+
+
+def sweep_fixture(hide: str) -> str:
+    """A minimal sweep whose hider is `hide`, spelled at RUN TIME so this file is not its own hit.
+
+    `settle_and_sweep._sources()` globs `tools/*.js` and a test module is not in that corpus today.
+    The property worth having is that it *cannot* be, whatever the corpus becomes: the two names
+    the derivation searches for are built by concatenation here, which is `test_prose_pins.tick()`'s
+    move and `redaction_sweep`'s, for the reason #241 and #235 both paid for.
+    """
+    sweep, hider = "sweep" + "Dialogs", "hide" + "Dialog"
+    return "\n".join([
+        f"function {hider}(w) {{",
+        hide,
+        "}",
+        f"function {sweep}() {{",
+        "    var d = ws[0];",
+        "    dialogs.add(describe(d));",
+        f"    {hider}(d);",
+        "}",
+    ])
+
+
+ON_THREAD = "    try { w.dispose(); } catch (e) {}"
+ON_EDT = ("    EventQueue.invokeLater(function () {\n"
+          "        try { w.dispose(); } catch (e) {}\n"
+          "    });")
+
+
+def test_a_dispose_on_the_sweep_thread_is_still_visible_to_the_derivation():
+    """The positive control for a pin resting at zero -- #226's rule, and the reason `siblings`
+    being 0 is not the same green a sweep with no dispose at all would give."""
+    live, edt, flagged = ss._disposes(
+        ss._strip_comments(ss.sweep_closure(sweep_fixture(ON_THREAD))),
+        sweep_fixture(ON_THREAD))
+    assert (live, edt, flagged) == (1, 0, 0)
+
+
+def test_the_same_dispose_posted_to_the_edt_reads_as_fixed():
+    live, edt, flagged = ss._disposes(
+        ss._strip_comments(ss.sweep_closure(sweep_fixture(ON_EDT))),
+        sweep_fixture(ON_EDT))
+    assert (live, edt, flagged) == (0, 1, 0)
+
+
+def test_the_kept_defect_is_told_from_a_live_one_by_its_flag():
+    """#177 left `command_effects.js`'s pre-fix branch behind `var HIDE_ON_SWEEP_THREAD = false`.
+    A derivation that could not see the flag would have to be lied to about the one file this
+    whole module is about."""
+    text = ss._sources()["command_effects.js"]
+    assert "var HIDE_ON_SWEEP_THREAD = false" in text
+    live, edt, flagged = ss.sweep_disposes()["command_effects.js"]
+    assert (live, edt, flagged) == (0, 1, 1)
+    assert ss.sibling_sweeps()["command_effects.js"] is False
+
+
+def test_the_closure_reaches_the_hider_and_the_sweep_body_alone_does_not():
+    """The hop is what makes the counts readable at all: every one of the five puts its dispose in
+    a helper, so a derivation that read only `sweepDialogs`' body would count zero everywhere and
+    call that a pass."""
+    hider = "function " + "hide" + "Dialog("
+    for name, text in ss._sources().items():
+        body = ss._function_body(text, "sweepDialogs")
+        assert hider not in body, name
+        assert hider in ss.sweep_closure(text), name
+
+
+def test_every_sweep_records_a_dialog_before_it_dismisses_it():
+    """The property the whole of section 12 rests on, asserted over the population rather than
+    argued: a park leaves its fingerprint in the very cell it parks on."""
+    for name, text in ss._sources().items():
+        body = ss._strip_comments(ss._function_body(text, "sweepDialogs"))
+        add = body.index("dialogs.add")
+        for hide in re.finditer(r"hideDialog\(", body):
+            assert hide.start() > add, name
+
+
+def test_five_copies_of_one_recipe_are_now_one_spelling():
+    matchers = ss.button_matchers()
+    assert len(matchers) == ss.SWEEPS
+    assert len(set(matchers.values())) == ss.MATCHERS == 1
+    assert ss.MATCHER_SPELLINGS_BEFORE == 4
+
+
+def test_ij1s_ok_button_label_is_read_off_a_measurement_and_defeats_an_untrimmed_match():
+    """`stackwin-widgets.tsv` holds `getLabel()` verbatim between two delimiters, from two
+    different dialogs. The four spaces are the whole of #210's second defect."""
+    label = ss.ok_label()
+    assert label == ss.OK_LABEL == "  OK  "
+    order = re.search(r"var CANCEL_ORDER = \[(.*?)\];", ss._sources()["command_effects.js"], re.S)
+    terms = re.findall(r'"([^"]*)"', order.group(1))
+    assert label.strip().lower() in terms
+    assert label.lower() not in terms, "an untrimmed comparison cannot match ij1's OK button"
+
+
+def test_the_four_siblings_recorded_eight_dialogs_over_a_hundred_and_forty_two_rows():
+    """The absence and the count beside it, together -- #170's sixth predicate."""
+    seen = ss.sibling_sightings()
+    assert len(seen) == ss.SIBLING_TABLES
+    assert sum(v["rows"] for v in seen.values()) == ss.SIBLING_ROWS
+    assert sum(v["sightings"] for v in seen.values()) == ss.SIBLING_SIGHTINGS
+    assert sorted({d for v in seen.values() for d in v["descriptors"]}) == [ss.SIBLING_DESCRIPTOR]
+    assert sum(1 for v in seen.values() if v["sightings"]) == ss.SIBLING_SIGHTED_TABLES
+
+
+def test_the_three_silent_siblings_are_silent_over_a_measured_population():
+    """The half of the ticket's argument that quantified over an empty set. Three instruments, ten
+    tables, 114 rows and not one dialog -- so `every dialog they recorded has an OK button` was
+    true of nothing."""
+    seen = ss.sibling_sightings()
+    silent = {n: v for n, v in seen.items() if not v["sightings"]}
+    assert {v["tool"] for v in silent.values()} == {
+        "image_census.js", "options_census.js", "window_census.js"}
+    assert len(silent) == 10
+    assert sum(v["rows"] for v in silent.values()) == 114
+
+
+def test_the_eight_sightings_are_one_row_of_one_instrument_and_every_row_returned():
+    seen = ss.sibling_sightings()
+    sighted = {n: v for n, v in seen.items() if v["sightings"]}
+    assert {v["tool"] for v in sighted.values()} == {"menu_census.js"}
+    for name, v in sighted.items():
+        assert v["at_risk"] == 0, name
+        assert v["last_outcome"] not in ss.SIBLING_BAD_OUTCOMES, name
+
+
+def test_the_record_passs_sighting_is_unwritten_rather_than_understated():
+    """The fourth thing #210 had to settle. `out.dlg` is assigned once and read nowhere,
+    and `RD_HEADER` has no column for it -- so the missing settle costs a measurement that was
+    never kept."""
+    assert ss.record_pass_dlg() == (1, 0, False)
+    cells = ss.recorded_defaults_dlg_rows()
+    assert len(cells) == ss.RECORDED_DEFAULTS_DLG_CELLS
+    assert len({c.rsplit(" [", 1)[0] for c in cells}) == ss.RECORDED_DEFAULTS_DLG_ROWS
+    for cell in cells:
+        assert cell.rsplit(" [", 1)[1].rstrip("]") not in ss.RECORD_PASS_COLUMNS
+
+
+# --- 10. one test per clause, #210's nineteen
+
+
+def test_a_lost_edt_dispose_fires_edt_disposes_alone(monkeypatch):
+    monkeypatch.setattr(ss, "EDT_DISPOSES", dict(ss.EDT_DISPOSES, **{"menu_census.js": 2}))
+    assert tags() == {"edt-disposes"}
+
+
+def test_a_second_kept_defect_fires_kept_defect_alone(monkeypatch):
+    monkeypatch.setattr(ss, "KEPT_DEFECTS", dict(ss.KEPT_DEFECTS, **{"menu_census.js": 1}))
+    assert tags() == {"kept-defect"}
+
+
+def test_a_closure_that_stops_at_the_sweep_body_fires_closure_alone(monkeypatch):
+    """The two dispose counts necessarily go to zero with the hop, so both pins move with the
+    plant -- the idiom this module already uses for a synthetic table's length."""
+    monkeypatch.setattr(ss, "HELPER_HOPS", 0)
+    monkeypatch.setattr(ss, "EDT_DISPOSES", {name: 0 for name in ss.EDT_DISPOSES})
+    monkeypatch.setattr(ss, "KEPT_DEFECTS", {})
+    assert tags() == {"closure"}
+
+
+def test_a_sweep_dismissing_before_it_records_fires_record_first_alone(monkeypatch):
+    """The clause section 12 rests on, planted where it actually lives: in the order of two
+    statements. `_function_body` is what both the clause and the plant read."""
+    real = ss._function_body
+
+    def swapped(text, name):
+        body = real(text, name)
+        if name != "sweepDialogs" or body is None or "hideDialog(" not in body:
+            return body
+        return body.replace("var desc = describe(d);", "hideDialog(d); var desc = describe(d);")
+
+    monkeypatch.setattr(ss, "_function_body", swapped)
+    assert tags() == {"record-first"}
+
+
+def test_a_second_spelling_of_findbutton_fires_matchers_alone(monkeypatch):
+    real = dict(ss.button_matchers())
+    real["window_census.js"] = real["window_census.js"].replace('=== want', '== want')
+    monkeypatch.setattr(ss, "button_matchers", lambda: real)
+    assert tags() == {"matchers"}
+
+
+def test_an_underivable_ok_label_fires_ok_label_alone(monkeypatch):
+    def boom():
+        raise ValueError("the geometry table reads [] for ij1's OK button")
+    monkeypatch.setattr(ss, "ok_label", boom)
+    assert tags() == {"ok-label"}
+
+
+def test_a_moved_ok_label_pin_fires_ok_pin_alone(monkeypatch):
+    monkeypatch.setattr(ss, "OK_LABEL", " OK ")
+    assert tags() == {"ok-pin"}
+
+
+def test_a_label_the_sweep_does_not_look_for_fires_ok_term_alone(monkeypatch):
+    """Pin and plant move together: the question is whether the label is in `CANCEL_ORDER`, not
+    whether it matches the pin, and a plant that moved only one of them would ask both."""
+    monkeypatch.setattr(ss, "ok_label", lambda: "  ZZ  ")
+    monkeypatch.setattr(ss, "OK_LABEL", "  ZZ  ")
+    assert tags() == {"ok-term"}
+
+
+def test_a_label_that_needs_no_trimming_fires_ok_untrimmed_alone(monkeypatch):
+    """If ij1's button were `OK` with no spaces the trim would be a decoration, and a clause that
+    could not say so would be one too."""
+    monkeypatch.setattr(ss, "ok_label", lambda: "OK")
+    monkeypatch.setattr(ss, "OK_LABEL", "OK")
+    assert tags() == {"ok-untrimmed"}
+
+
+def test_a_missing_sibling_table_fires_sibling_tables_alone(monkeypatch):
+    monkeypatch.setattr(ss, "SIBLING_TABLES", ss.SIBLING_TABLES + 1)
+    assert tags() == {"sibling-tables"}
+
+
+def test_a_moved_sibling_row_count_fires_sibling_rows_alone(monkeypatch):
+    monkeypatch.setattr(ss, "SIBLING_ROWS", ss.SIBLING_ROWS + 1)
+    assert tags() == {"sibling-rows"}
+
+
+def test_a_moved_sighting_count_fires_sibling_sightings_alone(monkeypatch):
+    monkeypatch.setattr(ss, "SIBLING_SIGHTINGS", ss.SIBLING_SIGHTINGS + 1)
+    assert tags() == {"sibling-sightings"}
+
+
+def test_a_second_descriptor_fires_sibling_descriptor_alone(monkeypatch):
+    monkeypatch.setattr(ss, "SIBLING_DESCRIPTOR", "[Something Else]")
+    assert tags() == {"sibling-descriptor"}
+
+
+def test_a_row_taken_after_a_last_sighting_fires_at_risk_alone(monkeypatch):
+    monkeypatch.setattr(ss, "SIBLING_AT_RISK", ss.SIBLING_AT_RISK + 1)
+    assert tags() == {"at-risk"}
+
+
+def test_a_table_gaining_or_losing_its_sighting_fires_sighted_tables_alone(monkeypatch):
+    monkeypatch.setattr(ss, "SIBLING_SIGHTED_TABLES", ss.SIBLING_SIGHTED_TABLES + 1)
+    assert tags() == {"sighted-tables"}
+
+
+def test_an_unanswered_row_fires_unanswered_alone(monkeypatch):
+    monkeypatch.setattr(ss, "SIBLING_UNANSWERED", ss.SIBLING_UNANSWERED + 1)
+    assert tags() == {"unanswered"}
+
+
+def test_a_last_sighting_in_a_timed_out_row_fires_witness_alone(monkeypatch):
+    """Only `last_outcome` moves: the aggregates stay exactly where they were, so this asks the
+    one question no count above asks."""
+    seen = {name: dict(v) for name, v in ss.sibling_sightings().items()}
+    for value in seen.values():
+        if value["sightings"]:
+            value["last_outcome"] = "TIMED OUT"
+            break
+    monkeypatch.setattr(ss, "sibling_sightings", lambda: seen)
+    assert tags() == {"witness"}
+
+
+def test_the_record_pass_sighting_becoming_readable_fires_record_dlg_alone(monkeypatch):
+    monkeypatch.setattr(ss, "record_pass_dlg", lambda: (1, 1, False))
+    assert tags() == {"record-dlg"}
+
+
+def test_a_moved_recorded_defaults_dlg_count_fires_rd_dlg_alone(monkeypatch):
+    shorter = ss.recorded_defaults_dlg_rows()[:-1]
+    monkeypatch.setattr(ss, "recorded_defaults_dlg_rows", lambda: shorter)
+    assert tags() == {"rd-dlg"}
+
+
+def test_a_sighting_in_a_record_pass_column_fires_rd_column_alone(monkeypatch):
+    """Counts preserved: the plant moves which column a cell sits in and nothing else, because
+    `rd-dlg` and this clause are two questions about the same list."""
+    cells = list(ss.recorded_defaults_dlg_rows())
+    cells[0] = cells[0].rsplit(" [", 1)[0] + " [rec_a]"
+    monkeypatch.setattr(ss, "recorded_defaults_dlg_rows", lambda: cells)
+    assert tags() == {"rd-column"}

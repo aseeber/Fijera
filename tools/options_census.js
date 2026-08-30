@@ -570,8 +570,25 @@ function restoreStartupMacro() {
 // and every one of these seven rows is a `GenericDialog` row. `Remove Shortcut...`'s removeAll
 // arm opens a SECOND dialog inside the first (`IJ.showMessageWithCancel`, IJ.java:876-881) --
 // and it is a GenericDialog, so macro mode disposes it and `wasCanceled()` is false.
+//
+// COPIED FROM THE HARNESS, CHARACTER FOR CHARACTER, AND THAT IS #210's RULING.
+// Five Nashorn scripts, no import mechanism: the shared thing is `docs/agents/measuring.md`'s
+// modal-dialog recipe and each copy carries a citation. What copying by hand had produced
+// instead was five copies and FOUR spellings of the one predicate that decides which branch a
+// dialog takes, so `findButton`, `click` and `hideDialog` here are the harness's verbatim and
+// `settle_and_sweep.button_matchers()` fails when any of the five drifts from the others again.
+//
+// The two defects that ruling fixes here:
+//   1. `hideDialog` POSTS TO THE EDT. `Window.dispose()` off the EDT is an
+//      `EventQueue.invokeAndWait` (`Window.doDispose`, `Window.java:1210`), so a sweep thread
+//      that calls it can park in the queue it exists to unblock. #177 measured that costing the
+//      reference the last 84 rows of every launch.
+//   2. THE LABEL COMPARISON REACHES A SWING BUTTON. This copy already trimmed, so ij1's
+//      `"  OK  "` matched here; what it could not see was a `javax.swing.JButton`, and the one
+//      Swing chooser in the reference walk is the window the harness parked in.
 var dialogs = new CowList();
 var watchOn = true;
+var AwtButton = Java.type("java.awt.Button");
 var CANCEL_ORDER = ["cancel", "don't save", "no", "ok", "yes", "close"];
 function describe(win) {
     var kind = "Window";
@@ -581,32 +598,45 @@ function describe(win) {
     return kind + "[" + title + "]";
 }
 function findButton(c, want) {
-    var kids = [];
+    var kids;
     try { kids = c.getComponents(); } catch (e) { return null; }
     for (var i = 0; i < kids.length; i++) {
         var k = kids[i];
-        var isButton = false;
-        try { isButton = k instanceof java.awt.Button; } catch (e) {}
-        if (isButton) {
-            var lab = "";
-            try { lab = String(k.getLabel()).toLowerCase().replace(/^\s+|\s+$/g, ""); } catch (e) {}
-            if (lab === want) return k;
+        var text = null;
+        try {
+            if (k instanceof AwtButton) text = String(k.getLabel());
+            else if (String(k.getClass().getName()).indexOf("javax.swing.JButton") === 0)
+                text = String(k.getText());
+        } catch (e) {}
+        if (text !== null && String(text).toLowerCase().replace(/^\s+|\s+$/g, "") === want)
+            return k;
+        if (k instanceof Container) {
+            var found = findButton(k, want);
+            if (found !== null) return found;
         }
-        var isC = false;
-        try { isC = k instanceof Container; } catch (e) {}
-        if (isC) { var hit = findButton(k, want); if (hit !== null) return hit; }
     }
     return null;
 }
-function click(btn) {
-    try {
-        EventQueue.invokeLater(function () {
-            try {
-                btn.dispatchEvent(new ActionEvent(btn, ActionEvent.ACTION_PERFORMED,
-                                                  btn.getLabel()));
-            } catch (e) {}
-        });
-    } catch (e) {}
+function click(b) {
+    var isSwing = String(b.getClass().getName()).indexOf("javax.swing.") === 0;
+    // On the EDT: the command's thread is blocked inside the modal dialog's own event
+    // pump, and that pump still dispatches invokeLater runnables.
+    EventQueue.invokeLater(function () {
+        try {
+            if (isSwing) b.doClick();
+            else b.dispatchEvent(new ActionEvent(b, ActionEvent.ACTION_PERFORMED,
+                                                 b.getLabel()));
+        } catch (e) {}
+    });
+}
+function hideDialog(w) {
+    // On the EDT, never here -- see 1 in the header above. `click` already went through
+    // `invokeLater` for exactly this reason, which is what made the two halves of one sweep
+    // disagree about which thread may touch a window.
+    EventQueue.invokeLater(function () {
+        try { w.setVisible(false); } catch (e) {}
+        try { w.dispose(); } catch (e) {}
+    });
 }
 function sweepDialogs() {
     var ws = AwtWindow.getWindows();
@@ -617,19 +647,14 @@ function sweepDialogs() {
         if (!showing || !(d instanceof Dialog)) continue;
         var desc = describe(d);
         if (!dialogs.contains(desc)) dialogs.add(desc);
-        if (d instanceof FileDialog) {
-            try { d.setVisible(false); } catch (e) {}
-            try { d.dispose(); } catch (e) {}
-            continue;
-        }
-        var btn = null;
-        for (var j = 0; j < CANCEL_ORDER.length && btn === null; j++)
-            btn = findButton(d, CANCEL_ORDER[j]);
-        if (btn !== null) click(btn);
-        else {
-            try { d.setVisible(false); } catch (e) {}
-            try { d.dispose(); } catch (e) {}
-        }
+        // A native FileDialog has no reachable button; hiding it makes getFile() null, which
+        // every ij1 caller treats as a cancel.
+        if (d instanceof FileDialog) { hideDialog(d); continue; }
+        var b = null;
+        for (var j = 0; j < CANCEL_ORDER.length && b === null; j++)
+            b = findButton(d, CANCEL_ORDER[j]);
+        if (b !== null) click(b);
+        else hideDialog(d);
     }
 }
 var dismisser = new Thread(function () {

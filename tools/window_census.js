@@ -339,20 +339,40 @@ function focusStr() {
 // `command_effects.js`'s, in the same shape and for the same reason: a modal dialog blocks the
 // thread that opened it, and a Script Editor asked to close an unsaved tab is exactly that case.
 // Cancel before No before OK before Yes, because a cancel does the least.
+//
+// COPIED FROM THE HARNESS, CHARACTER FOR CHARACTER, AND THAT IS #210's RULING.
+// Five Nashorn scripts, no import mechanism: the shared thing is `docs/agents/measuring.md`'s
+// modal-dialog recipe and each copy carries a citation. What copying by hand had produced
+// instead was five copies and FOUR spellings of the one predicate that decides which branch a
+// dialog takes, so `findButton`, `click` and `hideDialog` here are the harness's verbatim and
+// `settle_and_sweep.button_matchers()` fails when any of the five drifts from the others again.
+//
+// The two defects that ruling fixes here:
+//   1. `hideDialog` POSTS TO THE EDT. `Window.dispose()` off the EDT is an
+//      `EventQueue.invokeAndWait` (`Window.doDispose`, `Window.java:1210`), so a sweep thread
+//      that calls it can park in the queue it exists to unblock. #177 measured that costing the
+//      reference the last 84 rows of every launch.
+//   2. THE LABEL COMPARISON TRIMS. ij1's OK button is `"  OK  "` -- four spaces, read straight
+//      off `getLabel()` in `docs/wayfinder/stackwin-widgets.tsv` -- so an untrimmed
+//      `=== "ok"` cannot match it and a box whose only answer is OK fell to the branch above
+//      instead of being clicked. That is how a sweep of this shape reaches the park at all.
 var dialogs = new CowList();
 var watchOn = true;
+var AwtButton = Java.type("java.awt.Button");
 var CANCEL_ORDER = ["cancel", "don't save", "no", "ok", "yes", "close"];
 function findButton(c, want) {
     var kids;
     try { kids = c.getComponents(); } catch (e) { return null; }
     for (var i = 0; i < kids.length; i++) {
         var k = kids[i];
-        var label = null;
-        try { label = k.getLabel === undefined ? null : String(k.getLabel()); } catch (e) {}
-        if (label === null) {
-            try { label = k.getText === undefined ? null : String(k.getText()); } catch (e) {}
-        }
-        if (label !== null && String(label).toLowerCase() === want) return k;
+        var text = null;
+        try {
+            if (k instanceof AwtButton) text = String(k.getLabel());
+            else if (String(k.getClass().getName()).indexOf("javax.swing.JButton") === 0)
+                text = String(k.getText());
+        } catch (e) {}
+        if (text !== null && String(text).toLowerCase().replace(/^\s+|\s+$/g, "") === want)
+            return k;
         if (k instanceof Container) {
             var found = findButton(k, want);
             if (found !== null) return found;
@@ -369,6 +389,15 @@ function click(b) {
         } catch (e) {}
     });
 }
+function hideDialog(w) {
+    // On the EDT, never here -- see 1 in the header above. `click` already went through
+    // `invokeLater` for exactly this reason, which is what made the two halves of one sweep
+    // disagree about which thread may touch a window.
+    EventQueue.invokeLater(function () {
+        try { w.setVisible(false); } catch (e) {}
+        try { w.dispose(); } catch (e) {}
+    });
+}
 function sweepDialogs() {
     var ws = AwtWindow.getWindows();
     for (var i = 0; i < ws.length; i++) {
@@ -378,19 +407,14 @@ function sweepDialogs() {
         if (!showing || !(d instanceof Dialog)) continue;
         var desc = describe(d);
         if (!dialogs.contains(desc)) dialogs.add(desc);
-        if (d instanceof FileDialog) {
-            try { d.setVisible(false); } catch (e) {}
-            try { d.dispose(); } catch (e) {}
-            continue;
-        }
+        // A native FileDialog has no reachable button; hiding it makes getFile() null, which
+        // every ij1 caller treats as a cancel.
+        if (d instanceof FileDialog) { hideDialog(d); continue; }
         var b = null;
         for (var j = 0; j < CANCEL_ORDER.length && b === null; j++)
             b = findButton(d, CANCEL_ORDER[j]);
         if (b !== null) click(b);
-        else {
-            try { d.setVisible(false); } catch (e) {}
-            try { d.dispose(); } catch (e) {}
-        }
+        else hideDialog(d);
     }
 }
 var dismisser = new Thread(function () {
