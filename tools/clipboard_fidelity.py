@@ -674,12 +674,21 @@ def findings(built: list[dict[str, str]] | None = None) -> list[str]:
 
 def check(quiet: bool = False) -> int:
     built = build()
-    bad = findings(built)
+    every = findings(built)
+    # A `NOTE` is an omission this run can name, which is what `DECLINED` is the line for -- so
+    # it is printed and does not turn the exit red. #228's ruling: a green exit and a green exit
+    # that compared nothing are the same statement unless the run says which.
+    bad = [f for f in every if not f.startswith("NOTE")]
     if not quiet:
         if not TREE.exists():
-            print(f"DECLINED {DECLINES[0]}")
-        for line in bad:
-            print(f"  FAIL  {line}")
+            # The tag is spelled here as a literal and not interpolated out of `DECLINES`:
+            # `check_sweep`'s `unprintable:` clause asks whether the tool CAN write the marker,
+            # by reading its source, and an f-string hides it from that reading.
+            print("DECLINED premises: the three derivations over ij1's own source -- the "
+                  "setContents split, the six arms and the error branch -- unpack "
+                  "build/ij1src/ij154p.tar.gz")
+        for line in every:
+            print(f"  {line}" if line.startswith("NOTE") else f"  FAIL  {line}")
         print(f"\n{len(bad)} finding(s)")
         print("NOT checked: whether EAGER is the right ruling. A table can hold the vocabulary "
               "closed and every premise re-derived and still be wrong about what a user wants, "

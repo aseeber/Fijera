@@ -391,3 +391,23 @@ def test_the_sites_lens_names_the_two_that_are_not_eager():
 
 def test_a_bare_check_is_green():
     assert cf.main(["--check"]) == 0
+
+
+def test_a_checkout_with_no_ij1_source_declines_rather_than_going_red(monkeypatch, capsys):
+    """The three source derivations are an omission a reader can undo, not a failure (#228)."""
+    monkeypatch.setattr(cf, "TREE", cf.ROOT / "build" / "no-such-tree")
+    assert cf.main(["--check"]) == 0
+    printed = capsys.readouterr().out
+    assert "DECLINED premises:" in printed
+    assert "unpack build/ij1src" in printed
+    assert "NOTE no pinned tree" in printed
+    assert [f for f in cf.findings() if not f.startswith("NOTE")] == []
+
+
+def test_the_declined_tag_is_a_literal_the_sweep_can_read():
+    """`check_sweep`'s `unprintable:` clause reads the SOURCE, so an f-string hides the tag."""
+    source = cf.HERE.joinpath("clipboard_fidelity.py").read_text(encoding="utf-8")
+    for entry in cf.DECLINES:
+        tag = entry.split(":", 1)[0]
+        assert f"DECLINED {tag}" in source
+        assert entry.split(":", 1)[1].strip(), f"{tag} declares no restorer"
