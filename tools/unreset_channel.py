@@ -171,12 +171,17 @@ against the desktop without anyone deciding to.
 
 WHAT THIS DOES NOT SETTLE
 -------------------------
-* **Whether PyFiji should reproduce the lazy transferable.** ij1's clipboard image dies with its
-  `ImagePlus` for any in-JVM reader, so ij1 itself answers `File > New > System Clipboard` with
-  *"Unable to convert image on system clipboard"* (`Clipboard.java:122`) after its own
-  `Copy to System` if the copied image has closed since. Qt's clipboard is eager. That is a
-  fidelity decision for the `ij.plugin.Clipboard` build ticket and it is
-  [#211](https://github.com/aseeber/PyFiji/issues/211).
+* **~~Whether PyFiji should reproduce the lazy transferable.~~ SETTLED by
+  [#211](https://github.com/aseeber/PyFiji/issues/211): it should not.** ij1's clipboard image dies
+  with its `ImagePlus` for any in-JVM reader, so ij1 itself answers
+  `File > New > System Clipboard` with *"Unable to convert image on system clipboard"*
+  (`Clipboard.java:122`) after its own `Copy to System` if the copied image has closed since. Qt's
+  clipboard is eager, and the ruling is that **PyFiji is too**: the render happens once, at copy
+  time. The reading this module left open was that the choice was fidelity against convenience;
+  what settled it is a count neither ticket had taken -- ij1 publishes to the system clipboard from
+  **nine** sites and **seven of them are eager**, and the two that are not are both
+  `ij.plugin.Clipboard`'s. `tools/clipboard_fidelity.py` is the ruling, and the module above is one
+  of its premises rather than one of its open questions.
 * **The re-take.** The `sysclip` getter changed, so the cells carrying the key change with it, and
   the halves are not re-driven here for the reason #177 gave and
   [#209](https://github.com/aseeber/PyFiji/issues/209) owns. Two predictions are on that ticket,

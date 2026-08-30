@@ -147,6 +147,13 @@ CLAUSE_DEBT = {
     "caution_numbers": 0,
     "check_clauses": 0,
     "check_sweep": 0,
+    # 0 from the first run of a new tool (#211). Twenty-one clauses with a fault-planting test
+    # each and one `NOTE` marked unfireable. One of the twenty-one had to be **re-derived** to
+    # get there: the `arms` clause first compared ij1's own branch ladder against the authored
+    # `RULINGS`, so it fired beside every plant into that dict and could not be told from
+    # `unruled` or `spare`. Joined to the committed table's args instead, it is a clause about
+    # ij1 rather than about the ruling, and the two plants are clean.
+    "clipboard_fidelity": 0,
     "empty_cells": 7,
     # 0 from the first run, and it is the tool #214 converted to show what the ruling costs:
     # three complaints that were three `print`s and an `int` counter in `main()`, so this proxy

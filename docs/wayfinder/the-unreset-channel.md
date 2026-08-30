@@ -122,9 +122,12 @@ ticket should assert on those four instead is
   [#209](https://github.com/aseeber/PyFiji/issues/209) owns it. One prediction it can score: the
   class in `image:null@…` should read `ij.plugin.Clipboard`, derived from `Clipboard.java:106`
   passing `this` and the one detail of this ruling no committed byte measures.
-* **Whether PyFiji reproduces the lazy transferable.** ij1's clipboard image dies with its
-  `ImagePlus` for any in-JVM reader, so ij1 answers its own `System Clipboard` row with *"Unable
-  to convert image on system clipboard"* after its own `Copy to System` if the image has closed
-  since. Qt's clipboard is eager. [#211](https://github.com/aseeber/PyFiji/issues/211).
+* **~~Whether PyFiji reproduces the lazy transferable.~~ SETTLED: it does not.** ij1's clipboard
+  image dies with its `ImagePlus` for any in-JVM reader, so ij1 answers its own `System Clipboard`
+  row with *"Unable to convert image on system clipboard"* after its own `Copy to System` if the
+  image has closed since. Qt's clipboard is eager and so is PyFiji's:
+  [#211](https://github.com/aseeber/PyFiji/issues/211) ruled the render happens once, at copy time,
+  on the count that **seven of ij1's own nine `setContents` sites are eager** and the two that are
+  not are both this class's. `tools/clipboard_fidelity.py`, and §2 above is one of its premises.
 * **What else outlives a JVM.** This module's population is one key.
   [#186](https://github.com/aseeber/PyFiji/issues/186) owns the rest.
