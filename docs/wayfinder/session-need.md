@@ -12,26 +12,36 @@ do more than map #140 allows.
 books; the reading is `docs/wayfinder/session-need.tsv`, and `tools/fiji_locks.py --census` now
 prints it beside the declared lock.
 
-Twenty-nine instruments book the session (§5 is why that is 29 and not 27). Three of them are Python
-and cannot be handed to a JVM; one is #149's own two-technique probe. That leaves **25 asked the
-question**:
+The `total` row is every instrument `fiji_locks.census()` books a session for (§5 is why that grew).
+The `not-a-script` rows are Python and cannot be handed to a JVM, the `records-both` row is #149's
+own two-technique probe, and the `refused` row is a coverage gap rather than a reading — so what was
+actually handed a JVM is the total less those three rows:
 
 | outcome | instruments | |
 | --- | --: | --- |
-| `differs` | 13 | it ran, and the reading changed |
-| `threw` | 7 | it could not run at all |
+| `differs` | 12 | it ran, and the reading changed |
+| `threw` | 11 | it could not run at all |
 | **`reproduced`** | **3** | identical — the session was not needed |
+| `not-a-script` | 3 | Python: `menutree.py`, `prefs_isolation.py`, `launch_forms.py` |
 | `partial` | 2 | *some* of its tables reproduced |
 | `records-both` | 1 | the probe that answers under both |
-| `not-a-script` | 3 | Python: `menutree.py`, `prefs_isolation.py`, `launch_forms.py` |
+| `refused` | 1 | the sweep would not run it — §7 |
+| **total** | **33** | every instrument the census books a session for |
 
-**And a fourth is a hair's breadth away.** `undo_reference.js` reads `differs` on a difference of
+**Every number in this document is in that table, and the table is checked.**
+`session_witness.py --fresh` reads these cells back and joins them to the committed TSV, because
+they were wrong: the counts above said 13 and 7 against a committed 12 and 11, and `refused` was in
+neither of this document's tables while being row 1 of the file they describe. That is the stale row
+[#203](https://github.com/aseeber/PyFiji/issues/203) was raised for, happening again one artefact
+further out — so the fix is not a correction, it is the join.
+
+**And one `differs` is a hair's breadth from the row above it.** `undo_reference.js` differs by
 **one line** — its own header, `# ij1 1.54p -- Edit > Undo, measured` against the committed
-`# ij1 2.14.0/1.54p`. Everything it actually measures about `Edit ▸ Undo` is identical. So the session
-contributed a version string to a comment and nothing else, and the honest count is **21 of the 25
-needed the session for their substance**, not 22. That distinction only exists because the sweep
-records the *kind* of each difference (§4), and it is the difference between "the session changed the
-reading" and "the reading recorded that it had one".
+`# ij1 2.14.0/1.54p`. Everything it actually measures about `Edit ▸ Undo` is identical, so the session
+contributed a version string to a comment and nothing else. That distinction only exists because the
+sweep records the *kind* of each difference (§4), and it is the difference between "the session
+changed the reading" and "the reading recorded that it had one";
+`test_one_instrument_differs_by_nothing_but_its_own_version_banner` is what keeps it a fact.
 
 ## 1. Taking the session away, and every outcome is an answer
 
@@ -44,6 +54,7 @@ reading" and "the reading recorded that it had one".
 | `timed-out` | it is waiting for something a session would have given it |
 | `not-a-script` | Python — `menutree.py` drives the menu API with a `Robot`, the other two launch |
 | `records-both` | `prefs_isolation.js`, #149's own two-technique probe |
+| `refused` | the sweep would not run it, so this row is a **gap in coverage** and not a reading |
 
 `threw` is worth dwelling on, because it is the *cheapest* answer and the most conclusive: an
 instrument that dies on line 43 with `null has no such function "getComponents"` is an instrument
@@ -94,10 +105,10 @@ Each was invisible from the outside — the sweep ran clean and produced a plaus
   ones. Without the mtime filter every instrument would have read `reproduced`.
 
 The third is the one to keep. It would not have produced a wrong number in a noticeable direction —
-it would have produced **exactly the result the ticket was hoping for**, 26 of 26 needing no session,
-and the finding would have been celebrated rather than checked. #160's ninety-sixth caution said a
-fix that lands beside three others is not a measurement; this is its sibling: **a measurement that
-can only come out one way is not a measurement, and the way to tell is to ask what it would look
+it would have produced **exactly the result the ticket was hoping for**, every instrument needing no
+session, and the finding would have been celebrated rather than checked. #160's ninety-sixth caution
+said a fix that lands beside three others is not a measurement; this is its sibling: **a measurement
+that can only come out one way is not a measurement, and the way to tell is to ask what it would look
 like if the instrument under test did nothing at all.**
 
 ## 5. The census's population rule excluded two of its own launchers
@@ -117,10 +128,20 @@ than asking which files take a lock. **Both were written by the two tickets that
 excluding exactly the thing it was written to describe: each ticket added a launcher and neither
 thought to ask whether the census it had just extended could see it.
 
-Derived now — a `tools/*.py` whose source says `Lock(` or `launch(` is in, whoever wrote it — and the
-session set goes from 27 to **29**. `fiji_locks.py` is excluded by name, because it is not a holder of
-the lock, it *is* the lock, and it names both by definition. That exclusion is the one piece of typed
-data in the rule and there is only one of it.
+Derived now — a `tools/*.py` whose source says `Lock(` or `launch(` is in, whoever wrote it — and #161
+measured the session set going from 27 to 29 on the spot. It has grown since, which is the rule
+working; the live figure is the `total` row above. `fiji_locks.py` is excluded by name, because it is
+not a holder of the lock, it *is* the lock, and it names both by definition. That exclusion is the
+one piece of typed data in the rule and there is only one of it.
+
+**The `desktop` half of that census is still a typed list, and #203 found what it had left out.**
+`locks_for()` reads `DESKTOP`, a dict somebody maintains, with a stated reason: what makes an
+instrument interactive is what it does with the pointer and no grep sees that. True of the pointer —
+and not true of the *lock*, which is a call. `tools/session_witness.py` takes `Lock("desktop")` in
+`sweep()` (§6 is why), was in no `DESKTOP` entry, and was therefore censused under *runs beside
+anything* — while §6 of this very document said it holds the lock. So `findings()` now asks the one
+question a grep can answer: a `tools/*.py` that **takes** the desktop lock in its own source must be
+declared in `DESKTOP`. Detection as a lower bound on the naming, not a replacement for it.
 
 ## 6. An instrument stripped of its Fiji can still reach the desktop
 
@@ -129,7 +150,33 @@ owns the screen until the timeout expires. So the sweep holds the `desktop` lock
 `fiji-session`, because nothing here launches Fiji. The two locks being a set rather than a partition
 is #149's finding; this is the first time something needed the second one without the first.
 
-## 6. What was ruled, and what was not
+## 7. `refused` is the one outcome that never needed the JVM, and it is the one that went stale
+
+`safe_to_run` refuses any instrument whose re-pointed source still names `docs/wayfinder`, because
+running it would overwrite committed evidence. `command_effects.js` trips it on a **sentence**:
+`env("the joined table", "docs/wayfinder/command-effects.tsv, written by " + ...)` is a string it
+writes *into* its own env table, not a path it opens. `repoint` rewrites `/docs/wayfinder/` with a
+leading slash, so a mention without one survives the re-point and then trips the guard.
+`window_census.js` had the same shape and [#172](https://github.com/aseeber/PyFiji/issues/172)
+deleted the directory out of its sentence to get itself swept — a workaround at the wrong end.
+
+**The ruling is that `safe_to_run` must not learn to tell a path from a sentence.** The cheap
+candidates were to require the name in an assignment or a `new File(...)` argument, or to sweep in a
+tree where `docs/wayfinder` is read-only. Both lose to a third: `repoint` can redirect the bare
+spelling as well as the rooted one, after which there is nothing left to tell apart and the guard
+stays *total* — which is the only property that makes it worth having. It is `repoint`'s own argument
+about `build/` (*telling the two apart from source is guesswork*) pointed the other way: do not
+classify the mention, move it. **Not landed here**, because a re-pointed `command_effects.js` runs,
+and what a JVM then makes of the largest instrument in the tree is a reading that costs the `desktop`
+lock. The change and the re-sweep are one ticket, and this row stays `refused` until it runs.
+
+What #203 did land is the reason the row could go stale at all. `refused` is decided by
+`safe_to_run(repoint(src))` — **pure source, no JVM, no session** — and it was committed as `differs`
+for two tickets because the only ratchet over this table asked whether each instrument *appeared* in
+it. Five of the rows are like that (`--fresh` counts them), and the one that drifted was one of the
+five. An absence licences you to stop looking; a presence licences you to stop re-measuring.
+
+## 8. What was ruled, and what was not
 
 The three that reproduced — `convert_reference.js`, `slice_reference.js`, `tiff_reference.js` —
 **keep their locks and their headers.** Moving a header from `--launch` to `jjs` would re-attribute a
@@ -145,12 +192,13 @@ different file would reach them. The lock is a precaution that these specimens d
 is a true thing to say about a precaution and not a reason to remove it.
 
 **Map #140's "a cloud or sandbox agent can do exactly half a ticket" is confirmed rather than
-corrected.** Three instruments out of twenty-six is not a fan-out.
+corrected.** The `reproduced` row against the `total` row is not a fan-out.
 
-## 7. Verification
+## 9. Verification
 
 ```
 python tools/session_witness.py --check
+python tools/session_witness.py --fresh
 python tools/fiji_locks.py --check
 python -m pytest tests/test_session_need.py
 ```
@@ -159,5 +207,6 @@ Tiered as ADR 0017 asks: **derived** (the sweep walks the census, so a new Fiji-
 in `unmeasured_sessions()` the day it is added), **fixture** (`repoint`, `live_lines` and
 `difference_kind` against inputs built in the test — all three were wrong first, and each now has the
 input that would catch the wrongness), and **reference** (the committed table). The sweep itself is
-not re-run in the suite: it is 26 JVMs and one of them sits on a modal dialog until its timeout.
-`--sweep` is the re-measurement, and it is cheap enough to run by hand.
+not re-run in the suite: it is a JVM per swept instrument and one of them sits on a modal dialog
+until its timeout. `--sweep` is the re-measurement and it holds the `desktop` lock; `--fresh` is the
+half of it that is source arithmetic, and that half runs anywhere.

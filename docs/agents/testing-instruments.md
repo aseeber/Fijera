@@ -887,6 +887,63 @@ This is `measuring.md`'s *make the model reproduce the existing reference first*
 probe rather than at a committed table: **pin what would be true if your measurement had not
 happened, so a run that measured nothing is not a run that agrees.**
 
+### An expensive measurement is still checkable, cell by cell, for the part that is arithmetic
+
+A committed table that costs a lock to re-take gets a **presence** ratchet — every subject appears
+in it — and then nothing looks again. `docs/wayfinder/session-need.tsv` had one for two tickets and
+a row drifted under it; the drift was found by a ticket that happened to re-run the sweep for an
+unrelated reason ([#172](https://github.com/aseeber/PyFiji/issues/172)).
+
+**Do not ask whether the table can be re-taken. Ask which of its cells were ever a reading.**
+Thirty of that table's thirty-three rows turned out to say something about the tree rather than
+about the JVM:
+
+| the cell | what re-derives it | rows |
+| --- | --- | --: |
+| the outcome, where a source predicate decides it before the JVM starts | `safe_to_run(repoint(src))`, a file extension, an exemption dict | 5 |
+| *"none of **5** committed matched"* | `owned_tables()` | 17 |
+| *"`menu_census.js`**:163**: PYFIJI_MC_RUN must be..."* | the cited line, which still has to carry that message | 8 |
+| nothing — a bare `NullPointerException`, `exit 1` | the outcome vocabulary alone | 3 |
+
+Three things make this a pattern rather than one tool's luck. **The split is per cell, not per
+table**: no row here is wholly checkable and no row is wholly opaque. **The residue is counted and
+printed**, because a freshness check whose coverage falls to nothing is green in exactly the way
+the presence check was. And **the claim has to be named down**: this says the committed row is
+still consistent with the tree, not that the JVM would answer the same way — those are two claims
+and only the second costs the lock.
+
+The row that had drifted was, of course, one of the five the source decides: a presence assertion
+is uniform over rows that differ enormously in what re-deriving them would cost, so the cheapest
+cell in the table is exactly as unchecked as the dearest one.
+
+### A findings doc that restates a table is a second copy of it
+
+The same table's `.md` said 13 `differs` and 7 `threw` against a committed 12 and 11, and did not
+mention `refused` in either of its two tables while `refused` was row 1 of the file it describes.
+Nobody had proof-read it because nobody re-reads a findings doc, which is the same reason nobody
+re-ran the sweep.
+
+**Read the markdown back.** A summary table is machine-readable — `| \`differs\` | 12 | ... |` — so
+join it to the derivation instead of correcting it, and move every numeral in the prose into the
+table so there is one copy to join. A `total` row is worth adding for that reason alone: it gives
+the sentences that used to say *"twenty-nine instruments book the session"* somewhere to point.
+
+### Where an authored list has a derivable subset, derive that subset and keep the list
+
+`fiji_locks.DESKTOP` names the instruments that take the screen, on a stated argument: what makes
+an instrument interactive is what it does with the pointer, and no grep sees that. True — and not
+true of the **lock**, which is a call. Two files took `Lock("desktop")` in their own source and
+were in no entry, so the census filed the sweep as *running beside anything* while §6 of its own
+findings doc said it held the lock, and `launch_forms.measure_held` was in the `fiji-session`
+bucket alone with a docstring saying *"two Fiji windows are on screen for the duration"*.
+
+`undeclared_desktop()` asks only the half a grep can decide and found the second one on its first
+run. The other direction is deliberately not asserted — seven of the nine entries grab the pointer
+without naming a lock — so this is **detection as a lower bound on the naming**, which is
+`structure()`'s shape (*names no committed table and is not in `NO_TABLE`*) and #150's (*a per-class
+name scan is an upper bound*). The failure it prevents is the one #161 already had one column over:
+that census's *population* rule excluded the same file, for the same reason, five tickets earlier.
+
 ## What a ticket owes
 
 - Adding a `check()` clause? Give it a tag and a test that plants a fault only it catches, then
@@ -943,5 +1000,13 @@ happened, so a run that measured nothing is not a run that agrees.**
   control as well as the claim. #211's `EAGER` holds three digests and only two of them are the
   claim; the third is the source after the overwrite, and without it a probe that mutated nothing
   is green.
+- Leaving a committed table with a **presence** ratchet, because re-taking it costs a lock?
+  Go through it cell by cell and re-derive the ones that were never a reading. 30 of
+  `session-need.tsv`'s 33 rows were checkable offline, the residue is counted and printed, and
+  the row that had drifted was one of the five whose outcome a source predicate decides (#203).
+- Maintaining an **authored list** of files with a property? If any part of that property is a
+  call, derive that part as a lower bound on the list and leave the list. `fiji_locks.DESKTOP` had
+  lost two files that take `Lock("desktop")` in as many words, one of them the sweep this loop's
+  own desktop refusal is about.
 - Either way: `python tools/check_clauses.py --check` and `python tools/check_sweep.py --check`
   before the commit.

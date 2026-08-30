@@ -2,7 +2,8 @@
 
     .venv/Scripts/python.exe tools/session_witness.py --rows     # the table, ~1 s
     .venv/Scripts/python.exe tools/session_witness.py --retake   # three jjs re-takes, ~13 s
-    .venv/Scripts/python.exe tools/session_witness.py --check    # --rows against the committed table
+    .venv/Scripts/python.exe tools/session_witness.py --fresh    # what the sweep table still owes
+    .venv/Scripts/python.exe tools/session_witness.py --check    # both tables, ~2 s, no JVM
 
 [#149](https://github.com/aseeber/PyFiji/issues/149) read the launch command line 26 instrument
 headers carried as one that does not run the script, which put every reference table those
@@ -35,10 +36,45 @@ A table is attributed to every session instrument whose source names it, which o
 `menutree.py` *reads* `command-inventory.tsv` that `command_inventory.js` wrote. That is deliberate
 -- the verdict is a property of the table, not of the attribution, and a write-detector built out
 of string literals would be a guess dressed as a derivation.
+
+THE SWEEP TABLE IS CHECKABLE WITHOUT RE-SWEEPING -- #203
+-------------------------------------------------------
+`--sweep` writes `docs/wayfinder/session-need.tsv` and costs a JVM per instrument behind the
+`desktop` lock, so nothing re-runs it and for two tickets nothing checked it either:
+`fiji_locks.unmeasured_sessions()` and `tests/test_session_need.py` assert that every session
+instrument *appears* in that table and never that its outcome is what a sweep would produce now.
+[#172](https://github.com/aseeber/PyFiji/issues/172) found a row that had gone stale under exactly
+that gap -- `command_effects.js` committed as `differs` while the sweep gives `refused`, on the
+version at `HEAD` as well as the current one. #170's shape one layer up: an **absence** licences you
+to stop looking and a **presence** licences you to stop re-measuring.
+
+**Measured, most of the table does not need the JVM back.** `sweep_freshness()` below is eleven
+clauses and every one of them is source arithmetic:
+
+* **Five rows are decided before a JVM starts at all.** `sweep` returns `not-a-script` off a file
+  extension, `sweep_skip` returns `records-both` off `SWEEP_EXEMPT`, and `safe_to_run(repoint(...))`
+  returns `refused` off the patched text -- so `decided_offline()` computes those outcomes rather
+  than reading them. **The row that went stale is one of the five**: the one outcome in the whole
+  vocabulary that never needed a session is the one a presence check let drift for two tickets.
+* **Seventeen rows carry a count of their own committed tables** -- *"none of 5 committed matched"*,
+  *"2 of 5 reproduced"*, *"all 3 identical"* -- and `owned_tables()` re-derives that 5 from the tree.
+  #185 splitting `command_effects.js` into two halves is the drift this would have caught: the walk
+  dropped both its tables and no committed number moved.
+* **Eight `threw` rows cite a line** of the patched copy under `build/session-need/`. `repoint` only
+  ever rewrites *within* a line, so that number is the source's -- asserted, because the whole
+  citation rests on it -- and the cited line still has to carry the function or the message the
+  detail quotes.
+
+What is left over is named rather than implied: three `threw` rows whose detail is a bare
+`NullPointerException`, `exit 1` or a reflection wrapper, and those are covered only by the
+vocabulary and ruled-out clauses. **This is a freshness check, not a re-measurement**: it says the
+committed row is still consistent with the tree, and `--sweep` remains the only thing that says the
+JVM would still answer that way. The two are different claims and the second costs the screen.
 """
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import pathlib
 import re
@@ -659,6 +695,425 @@ def needs_session_measured() -> dict[str, bool]:
     return {rel: outcome != "reproduced" for rel, outcome, _ in read_sweep()}
 
 
+# ---------------------------------------------------------------------------------------
+# The sweep table's freshness, without the sweep -- #203
+# ---------------------------------------------------------------------------------------
+
+#: The findings doc whose two tables restate the sweep. Its summary counts were **13 differs and 7
+#: threw against a committed 12 and 11**, and `refused` was in neither table while being row 1 of
+#: the TSV -- the same defect as the stale row, one artefact further out, and the reason the doc's
+#: numbers are read back here rather than trusted.
+NEED_DOC = WAYFINDER / "session-need.md"
+
+#: Where the summary table and the glossary sit in that document. Anchored on the headings so a
+#: table added under a later section cannot be read as either.
+DOC_SUMMARY_ENDS = "## 1."
+DOC_GLOSSARY_ENDS = "## 2."
+
+#: A markdown row whose second cell is a number: `| `differs` | 12 | ... |`. The bold markers are
+#: stripped because the doc bolds the row it wants read first.
+DOC_COUNT_ROW = re.compile(r"^\|\s*\**`?([a-z-]+)`?\**\s*\|\s*\**(\d+)\**\s*\|")
+
+#: A glossary row: a backticked outcome and prose. `-->` no number, which is what tells the two apart.
+DOC_WORD_ROW = re.compile(r"^\|\s*\**`([a-z-]+)`\**\s*\|\s*(?!\**\d+\s*\|)")
+
+#: The row the summary table carries so its own population is checked rather than assumed.
+DOC_TOTAL = "total"
+
+#: How `sweep_one` spells, in each outcome's own f-string, the number of committed tables it
+#: compared. Read back off the committed detail and joined to `owned_tables()`, which is what makes
+#: seventeen rows a measurement of the tree rather than a string nobody re-derives. The `anchor` is
+#: literal text that must still be in `sweep_one` -- an authored reader of a derived string owes a
+#: check that the two still speak the same language, and `spelling:` is that check.
+DETAIL_COUNTS: dict[str, tuple[re.Pattern[str], int, str]] = {
+    "differs": (re.compile(r"none of (\d+) committed matched"), 1, "none of "),
+    "partial": (re.compile(r"^(\d+) of (\d+) reproduced"), 2, " reproduced; "),
+    "reproduced": (re.compile(r"^all (\d+) identical"), 1, "identical"),
+}
+
+#: A `threw` detail names the PATCHED copy the sweep handed the JVM, under `build/session-need/`.
+THROW_CITE = re.compile(r"session-need[\\/]([A-Za-z0-9_.-]+\.js):(\d+)")
+
+#: Nashorn's own wording for a call on a null receiver -- the cheapest `threw` and the most
+#: conclusive, because it names the method the instrument could not do without.
+NO_SUCH_FUNCTION = re.compile(r'no such function "([A-Za-z0-9_$]+)"')
+
+#: A thrown message, which the sweep truncates at 160 characters. Only the run up to the first
+#: quote is compared: these messages are built by `+` concatenation around an interpolated value,
+#: so the prefix is the literal half and everything after the quote is a variable's reading.
+THROWN_MESSAGE = re.compile(r"(?:Exception|Error):\s*(.+)$")
+
+#: The three outcomes `decided_offline` can return, which are the three an instrument whose source
+#: would *run* may not wear. Authored, because the branch that produces each is a different
+#: predicate and no walk unifies them -- so `vocab:` asserts each is still a word the sweep returns,
+#: which is what a rename would move.
+DECIDED_WORDS = ("not-a-script", "records-both", "refused")
+
+#: The heading three instruments use to write down what the sweep reads of them. Their headers are
+#: the only place that claim lives, and nothing joined it to the table until #203.
+#:
+#: **The corpus is `session_instruments()`, so this sweep cannot read itself**: neither this module
+#: nor `tests/test_session_need.py` books a `fiji-session`, and
+#: `test_the_declared_outcome_sweep_cannot_read_its_own_spelling` asserts that rather than leaving
+#: it to be noticed. That is the property #241 and #235 each lost a ticket to.
+DECLARED_HEADING = re.compile(r"WHAT `session_witness\.py --sweep` READS OF THIS FILE")
+
+#: How far under that heading the outcome may sit: the rule line, then the sentence.
+DECLARED_WINDOW = 6
+
+
+def module_source() -> str:
+    """This module's own text, which is what the two AST readers below derive from."""
+    return pathlib.Path(__file__).resolve().read_text(encoding="utf-8", errors="replace")
+
+
+def _sweep_functions(src: str) -> list[ast.FunctionDef]:
+    """`sweep`, `sweep_one`, `sweep_skip` -- by prefix, so a fourth joins by existing."""
+    return [node for node in ast.parse(src).body
+            if isinstance(node, ast.FunctionDef)
+            and (node.name == "sweep" or node.name.startswith("sweep_"))]
+
+
+def _outcome_literals(node: ast.AST) -> list[tuple[str, int]]:
+    """Every outcome word spelled inside `node`, with the line it is on.
+
+    **The outcome is the second-to-last element**, and that one rule covers both shapes the sweep
+    writes: `return "refused", "the patched source..."` and `rows.append((rel, "not-a-script",
+    "not a Nashorn script..."))`. A per-function map of which index to read would have been an
+    authored table describing code three functions away from it.
+    """
+    out = []
+    for child in ast.walk(node):
+        tup = None
+        if isinstance(child, ast.Return) and isinstance(child.value, ast.Tuple):
+            tup = child.value
+        elif (isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute)
+              and child.func.attr == "append" and len(child.args) == 1
+              and isinstance(child.args[0], ast.Tuple)):
+            tup = child.args[0]
+        if tup is None or len(tup.elts) < 2:
+            continue
+        word = tup.elts[-2]
+        if isinstance(word, ast.Constant) and isinstance(word.value, str):
+            out.append((word.value, word.lineno))
+    return out
+
+
+def sweep_vocabulary(src: str | None = None) -> dict[str, str]:
+    """Outcome -> the sweep function that returns it. The closed vocabulary, derived.
+
+    A committed outcome outside this is a hand edit or a word the code has retired, and either is
+    a finding: `measured_need()` turns *every* outcome that is not `reproduced` into "the session
+    was needed", so a typo reads as a session requirement and nothing complains.
+    """
+    src = module_source() if src is None else src
+    out: dict[str, str] = {}
+    for func in _sweep_functions(src):
+        for word, _ in _outcome_literals(func):
+            out.setdefault(word, func.name)
+    return out
+
+
+def table_gated_outcomes(src: str | None = None) -> tuple[list[str], str | None]:
+    """The outcomes `sweep_one` reaches only *after* `if not tables:` has fallen through.
+
+    Returns them with the guard's own outcome, or `(_, None)` if the guard is gone -- which is a
+    complaint rather than an empty answer, because a derivation that quietly returns nothing is
+    #210's zero: it stops discriminating and reads exactly like a tree with no defect in it.
+
+    Derived by position rather than listed. `reproduced`, `differs`, `partial` and `no-output` all
+    describe a comparison against committed tables, so an instrument that owns none cannot wear
+    one -- and `no-committed-table` is that same guard read the other way.
+    """
+    src = module_source() if src is None else src
+    for func in _sweep_functions(src):
+        if func.name != "sweep_one":
+            continue
+        for child in ast.walk(func):
+            if not (isinstance(child, ast.If) and isinstance(child.test, ast.UnaryOp)
+                    and isinstance(child.test.op, ast.Not)
+                    and isinstance(child.test.operand, ast.Name)
+                    and child.test.operand.id == "tables"):
+                continue
+            gated = _outcome_literals(child)
+            if not gated:
+                continue
+            guard, line = gated[0]
+            after = sorted({w for w, ln in _outcome_literals(func) if ln > line})
+            return after, guard
+    return [], None
+
+
+def decided_offline(rel: str, src: str | None = None) -> tuple[str, str] | None:
+    """The outcome this instrument's SOURCE fixes, before any JVM starts. `None` if it would run.
+
+    The order mirrors `sweep` and `sweep_one` exactly, and every step *calls the real predicate*
+    rather than restating it -- `sweep_skip`, `repoint`, `safe_to_run` -- so this cannot drift away
+    from the thing it is predicting. What it reimplements is the precedence and nothing else.
+    """
+    if not rel.endswith(".js"):
+        return "not-a-script", "sweep appends it for anything a JVM cannot be handed"
+    skip = sweep_skip(rel)
+    if skip is not None:
+        return skip[0], "sweep_skip exempts it before sweep_one opens the file"
+    src = (REPO / rel).read_text(encoding="utf-8", errors="surrogateescape") if src is None else src
+    patched, _ = repoint(src, pathlib.Path(rel).stem)
+    if not safe_to_run(patched):
+        return "refused", "safe_to_run says the patched source still names the committed directory"
+    return None
+
+
+def ruled_out(rel: str, tables: list[str], gated: list[str], guard: str | None,
+              decided: tuple[str, str] | None) -> dict[str, str]:
+    """Outcomes this instrument's source rules out, with the reason. The other direction.
+
+    `decided_offline` covers five rows; this covers all of them, and it is the half that keeps the
+    check from being a check about five files. An instrument the source says would *run* may not
+    be recorded as one of the three the source decides.
+    """
+    out: dict[str, str] = {}
+    if decided is None:
+        for word in DECIDED_WORDS:
+            out[word] = "its source runs: no exemption, a .js, and safe_to_run says yes"
+    if guard is None:
+        return out
+    if tables:
+        out[guard] = f"it owns {len(tables)} committed table(s)"
+    else:
+        for word in gated:
+            out[word] = "it owns no committed table, so sweep_one returns before it compares"
+    return out
+
+
+def statement_at(lines: list[str], index: int, span: int = 8) -> str:
+    """The Nashorn statement starting at `lines[index]`, joined to its terminating `;`.
+
+    A thrown message is built by `+` concatenation across as many lines as it takes, so a
+    corroboration that read one line would fail on the two arm guards that wrap. Bounded, because
+    an unterminated statement must not swallow the file.
+    """
+    out = []
+    for line in lines[index:index + span]:
+        out.append(line)
+        if line.rstrip().endswith(";"):
+            break
+    return "\n".join(out)
+
+
+def declared_outcomes(corpus: dict[str, str] | None = None) -> dict[str, str]:
+    """Instrument -> the sweep outcome its own header claims. Three of them today.
+
+    The corpus is the derived session set, never a tree walk, which is why this sweep has no
+    fixture problem to solve: the files that spell the heading in order to search for it are not
+    instruments and cannot be their own hits.
+    """
+    if corpus is None:
+        corpus = {rel: (REPO / rel).read_text(encoding="utf-8", errors="replace")
+                  for rel in session_instruments()}
+    known = set(sweep_vocabulary())
+    out: dict[str, str] = {}
+    for rel, src in sorted(corpus.items()):
+        lines = src.splitlines()
+        for i, line in enumerate(lines):
+            if not DECLARED_HEADING.search(line):
+                continue
+            for below in lines[i + 1:i + 1 + DECLARED_WINDOW]:
+                words = [w for w in re.findall(r"`([a-z-]+)`", below) if w in known]
+                if words:
+                    out[rel] = words[0]
+                    break
+            break
+    return out
+
+
+def doc_tables(text: str | None = None) -> tuple[dict[str, int], list[str]]:
+    """The findings doc's summary counts and its glossary words, read back out of the markdown."""
+    text = NEED_DOC.read_text(encoding="utf-8") if text is None else text
+    counts: dict[str, int] = {}
+    words: list[str] = []
+    where = "summary"
+    for line in text.splitlines():
+        if line.startswith(DOC_SUMMARY_ENDS):
+            where = "glossary"
+            continue
+        if line.startswith(DOC_GLOSSARY_ENDS):
+            where = "after"
+            continue
+        if where == "summary":
+            hit = DOC_COUNT_ROW.match(line)
+            if hit:
+                counts[hit.group(1)] = int(hit.group(2))
+        elif where == "glossary":
+            hit = DOC_WORD_ROW.match(line)
+            if hit:
+                words.append(hit.group(1))
+    return counts, words
+
+
+def sweep_freshness(swept: list[tuple[str, ...]] | None = None,
+                    owned: dict[str, list[str]] | None = None,
+                    declared: dict[str, str] | None = None,
+                    doc: str | None = None,
+                    src: str | None = None) -> list[str]:
+    """Every complaint the committed sweep table can raise without a JVM, tagged.
+
+    Five populations, all injectable, because every one of them is silent over the real tree --
+    a seam whose inputs are wired in cannot be planted, which is #214's finding and #218's
+    correction to it.
+    """
+    swept = read_sweep() if swept is None else swept
+    owned = owned_tables() if owned is None else owned
+    declared = declared_outcomes() if declared is None else declared
+    src = module_source() if src is None else src
+    bad: list[str] = []
+
+    vocabulary = sweep_vocabulary(src)
+    for word in DECIDED_WORDS:
+        if word not in vocabulary:
+            bad.append(f"vocab: DECIDED_WORDS names {word!r} and no sweep function returns it, so "
+                       f"decided_offline is predicting an outcome that cannot happen")
+    gated, guard = table_gated_outcomes(src)
+    if guard is None:
+        bad.append("anchor: sweep_one has no `if not tables` guard any more, so nothing bounds "
+                   "which outcomes need a committed table -- re-read table_gated_outcomes")
+    body = next((ast.get_source_segment(src, f) for f in _sweep_functions(src)
+                 if f.name == "sweep_one"), "") or ""
+    for outcome, (_, _, anchor) in sorted(DETAIL_COUNTS.items()):
+        if anchor not in body:
+            bad.append(f"spelling: sweep_one no longer writes {anchor!r}, so the {outcome!r} "
+                       f"detail is read by a pattern that has stopped matching the writer")
+
+    used: set[str] = set()
+    for row in swept:
+        rel, outcome, detail = (list(row) + ["", "", ""])[:3]
+        used.add(outcome)
+        tables = owned.get(rel, [])
+        if outcome not in vocabulary:
+            bad.append(f"vocab: {rel} is committed as {outcome!r}, which no sweep function "
+                       f"returns -- a hand edit, or a word the code has retired")
+        decided = decided_offline(rel) if (REPO / rel).exists() else None
+        if decided is not None and decided[0] != outcome:
+            bad.append(f"stale: {rel} is committed as {outcome!r} and its source decides "
+                       f"{decided[0]!r} with no JVM -- {decided[1]}")
+        for word, why in ruled_out(rel, tables, gated, guard, decided).items():
+            if outcome == word:
+                bad.append(f"ruled-out: {rel} is committed as {outcome!r}, which its source rules "
+                           f"out -- {why}")
+        pattern = DETAIL_COUNTS.get(outcome)
+        if pattern is not None:
+            hit = pattern[0].search(detail)
+            if hit is None:
+                bad.append(f"count: {rel} is {outcome!r} and its detail does not say how many "
+                           f"committed tables it compared -- {detail!r}")
+            elif int(hit.group(pattern[1])) != len(tables):
+                bad.append(f"count: {rel} compared {hit.group(pattern[1])} committed tables and "
+                           f"owned_tables() finds {len(tables)} -- the walk has moved under the "
+                           f"row")
+        bad += _citation_findings(rel, detail)
+
+    for rel, word in sorted(declared.items()):
+        committed = next((o for r, o, _ in swept if r == rel), None)
+        if committed is None:
+            bad.append(f"declared: {rel} writes down its own sweep outcome and is in no row")
+        elif committed != word:
+            bad.append(f"declared: {rel}'s header says the sweep reads {word!r} and the committed "
+                       f"table says {committed!r}")
+
+    counts, words = doc_tables(doc)
+    want = {outcome: sum(1 for _, o, *_ in swept if o == outcome) for outcome in used}
+    want[DOC_TOTAL] = len(swept)
+    for outcome in sorted(set(want) | set(counts)):
+        if counts.get(outcome) != want.get(outcome):
+            bad.append(f"doc-count: {NEED_DOC.name} says {counts.get(outcome)} for {outcome!r} "
+                       f"and the table holds {want.get(outcome)}")
+    # Under the vocabulary's `else`, not beside it: an outcome no sweep function returns is
+    # `vocab:`'s finding, and a doc clause restating it would be a complaint about another
+    # complaint's rows -- #213's rule, and the reason neither could be planted alone without it.
+    for outcome in sorted((used & set(vocabulary)) - set(words)):
+        bad.append(f"doc-glossary: {outcome!r} is an outcome of the committed table and "
+                   f"{NEED_DOC.name} does not say what it means")
+    for word in sorted(set(words) - set(vocabulary)):
+        bad.append(f"doc-glossary: {NEED_DOC.name} explains {word!r}, which no sweep function "
+                   f"returns")
+    return bad
+
+
+def fresh_coverage(swept: list[tuple[str, ...]] | None = None,
+                   owned: dict[str, list[str]] | None = None) -> dict[str, int]:
+    """How many committed rows each family of clause actually reads, and how many it does not.
+
+    `measuring.md`'s rule: a sweep that asserts an absence owes a count of what it read. Every row
+    is under `vocabulary`; `uncorroborated` is the residue, and it is the number to watch, because
+    a freshness check whose coverage quietly falls to nothing reports the same green.
+    """
+    swept = read_sweep() if swept is None else swept
+    owned = owned_tables() if owned is None else owned
+    out = {"rows": len(swept), "decided": 0, "counted": 0, "cited": 0, "uncorroborated": 0}
+    for row in swept:
+        rel, outcome, detail = (list(row) + ["", "", ""])[:3]
+        seen = False
+        if (REPO / rel).exists() and decided_offline(rel) is not None:
+            out["decided"] += 1
+            seen = True
+        if outcome in DETAIL_COUNTS and DETAIL_COUNTS[outcome][0].search(detail):
+            out["counted"] += 1
+            seen = True
+        if THROW_CITE.search(detail):
+            out["cited"] += 1
+            seen = True
+        if not seen:
+            out["uncorroborated"] += 1
+    return out
+
+
+def fresh_report(coverage: dict[str, int] | None = None) -> str:
+    got = fresh_coverage() if coverage is None else coverage
+    return (f"{got['rows']} swept rows: {got['decided']} decided offline, {got['counted']} "
+            f"table-counted, {got['cited']} line-cited, {got['uncorroborated']} on the "
+            f"vocabulary alone")
+
+
+def _citation_findings(rel: str, detail: str) -> list[str]:
+    """A `threw` row's `<script>:<line>` still resolves, and the line still says what it said.
+
+    The line number is the **patched** copy's, and it is the source's only because `repoint`
+    rewrites within a line. That is the `lines:` clause, and it is not decoration: without it this
+    reads eight line numbers off a file the sweep never handed a JVM.
+    """
+    hit = THROW_CITE.search(detail)
+    if hit is None:
+        return []
+    bad = []
+    name, line = hit.group(1), int(hit.group(2))
+    path = REPO / "tools" / name
+    if not path.exists():
+        return [f"cite: {rel}'s detail cites tools/{name}, which is not in the tree"]
+    src = path.read_text(encoding="utf-8", errors="replace")
+    patched, _ = repoint(src, path.stem)
+    if patched.count("\n") != src.count("\n"):
+        bad.append(f"lines: repoint changes tools/{name}'s line count, so the sweep's citation "
+                   f"of line {line} is a line of a file nothing else has")
+    lines = src.splitlines()
+    if line > len(lines):
+        return bad + [f"cite: {rel}'s detail cites tools/{name}:{line} and the file has "
+                      f"{len(lines)} lines"]
+    where = statement_at(lines, line - 1)
+    call = NO_SUCH_FUNCTION.search(detail)
+    if call is not None:
+        if f"{call.group(1)}(" not in where:
+            bad.append(f"cite: {rel} threw on a null {call.group(1)}() and tools/{name}:{line} "
+                       f"does not call it any more")
+        return bad
+    message = THROWN_MESSAGE.search(detail)
+    if message is None:
+        return bad
+    literal = message.group(1).split("'")[0].strip()
+    if literal and literal not in where:
+        bad.append(f"cite: {rel} threw {literal!r} and tools/{name}:{line} does not carry that "
+                   f"message any more")
+    return bad
+
+
 def structure() -> list[str]:
     """Every session instrument resolves to a table, or is declared to commit none."""
     named = walk()
@@ -693,8 +1148,15 @@ def write() -> None:
 
 
 def compare() -> list[str]:
+    """Both committed tables. `session-witness.tsv` is re-derived; `session-need.tsv` is checked.
+
+    Two different claims and the difference is the whole of #203. `rows()` recomputes the
+    classification from scratch, so a disagreement there means the tree moved. `sweep_freshness()`
+    cannot recompute an outcome that took a JVM -- what it asserts is that every part of the
+    committed row which *is* source arithmetic still agrees with the source.
+    """
     committed_rows = {r[0] + "\t" + r[1]: r for r in read_reference()}
-    findings = list(structure())
+    findings = list(structure()) + sweep_freshness()
     for row in rows() + digests():
         was = committed_rows.get(row[0] + "\t" + row[1])
         if was is None:
@@ -713,7 +1175,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--retake", action="store_true", help="re-run the technique-free instruments")
     ap.add_argument("--sweep", action="store_true",
                     help="run every jjs session instrument without the session it books")
-    ap.add_argument("--check", action="store_true", help="--rows against the committed table")
+    ap.add_argument("--fresh", action="store_true",
+                    help="what the committed sweep table still owes the source, with no JVM")
+    ap.add_argument("--check", action="store_true", help="both committed tables")
     args = ap.parse_args(argv)
 
     if args.sweep:
@@ -745,12 +1209,18 @@ def main(argv: list[str] | None = None) -> int:
             print(finding)
         print(f"{len(RETAKEN)} tables re-taken, {len(findings)} findings")
         return 1 if findings else 0
+    if args.fresh:
+        findings = sweep_freshness()
+        for finding in findings:
+            print(finding)
+        print(fresh_report())
+        return 1 if findings else 0
     if args.check:
         findings = compare()
         for finding in findings:
             print(finding)
         print(f"{len(rows())} tables, {len(session_instruments())} session instruments, "
-              f"{len(findings)} findings")
+              f"{fresh_report()}, {len(findings)} findings")
         return 1 if findings else 0
     ap.print_help()
     return 2

@@ -5564,3 +5564,52 @@ not materialising a `BufferedImage`, which the rest of the same program does not
 
 `tools/clipboard_fidelity.py`, `docs/wayfinder/clipboard-fidelity.tsv`, ADR 0014's clipboard
 addendum, `tools/unreset_channel.py`'s corrected open question.
+
+**One hundred and fifty-fifth: a measurement nobody re-runs is still checkable, because most of
+what a committed row says is arithmetic over the tree rather than the reading it took.**
+[#203](https://github.com/aseeber/PyFiji/issues/203).
+`docs/wayfinder/session-need.tsv` is what every Fiji-side instrument did when the sweep ran it
+*without* the session its header books. Re-taking it is a JVM per instrument behind the `desktop`
+lock, so nothing re-ran it — and nothing checked it either. `fiji_locks.unmeasured_sessions()` and
+`tests/test_session_need.py` asserted that every session instrument **appears** in the table, never
+that its outcome is what a sweep would produce now, which is #170's absence lesson (the 116th) one
+layer up: an absence licences you to stop looking and a presence licences you to stop re-measuring.
+[#172](https://github.com/aseeber/PyFiji/issues/172) found a row that had drifted under exactly that
+gap, on the version at `HEAD` as well as the current one.
+
+**Measured, thirty of the thirty-three rows carry a claim that needs no JVM at all.** The outcome
+is decided by source for five of them, seventeen state a count of their own committed tables that
+`owned_tables()` re-derives, and eight cite a line of the patched copy that still has to carry the
+method or the message the detail quotes. `session_witness.py --fresh` is those eleven clauses, and
+the residue is three rows and printed.
+
+* **The row that drifted was one of the five the source decides.** `refused` comes out of
+  `safe_to_run(repoint(src))` — no JVM, no session, no install — and it sat committed as `differs`
+  for two tickets. The most checkable outcome in the vocabulary was the one nothing checked, which
+  is what a presence assertion buys: it is uniform over rows that differ enormously in what they
+  would cost to re-derive.
+* **Ask of a table you are about to stop re-measuring: which of its cells are a reading, and which
+  are arithmetic the reading happened to be carrying?** A `threw` row's line number is not a
+  measurement of the JVM, it is a fact about a file in the tree. So is *"none of 5 committed
+  matched"*. Splitting the two is what turns an expensive re-measurement into a cheap freshness
+  check, and the split is per **cell**, not per table.
+* **A freshness check is not a re-measurement, and saying so is load-bearing.** Nothing here says
+  a JVM would answer the same way today. It says the committed row is still consistent with the
+  tree — which is the claim that had no oracle, and it costs no lock.
+* **The same defect was one artefact further out and nobody had looked there either.**
+  `docs/wayfinder/session-need.md`'s summary table said 13 `differs` and 7 `threw` against a
+  committed 12 and 11, and did not mention `refused` in either of its tables while `refused` was
+  row 1 of the file it describes. Its counts are read back out of the markdown now. **A findings
+  doc that restates a table is a second copy of it, and a second copy is a thing to join, not to
+  proof-read.**
+* **Detection is a lower bound on a naming, and the naming here had lost two.** `fiji_locks.DESKTOP`
+  is authored on a stated argument — what makes an instrument interactive is what it does with the
+  pointer, and no grep sees that. True of the pointer, false of the **lock**, which is a call:
+  `session_witness.sweep()` and `launch_forms.measure_held()` each take `Lock("desktop")` in their
+  own source and neither was declared, so the census filed the sweep as *running beside anything*
+  while §6 of its own findings doc said it held the lock. `undeclared_desktop()` asks only the
+  question a grep can decide and found the second one on its first run. **Where an authored list
+  has a derivable subset, derive that subset and keep the list.**
+
+`tools/session_witness.py`'s freshness clauses, `tools/fiji_locks.py`'s `undeclared_desktop`,
+`docs/wayfinder/session-need.md` §7.
