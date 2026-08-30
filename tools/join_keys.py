@@ -504,8 +504,8 @@ REMOVED = (
 # two lines. `escapes` is the residue the ONE hop does not follow, and every one of them today is
 # a builtin -- so a growth in it is a second hop arriving, which is a finding.
 READS = {
-    "reads": 129,
-    "index": 92,
+    "reads": 130,
+    "index": 93,
     "branch": 25,
     "default": 12,
     "defaults": 11,
@@ -536,12 +536,19 @@ POPULATION = {
     #     new asset, so it moves every figure.
     #
     # Read off `python tools/join_keys.py` at the merge, not added up by hand.
-    "sites": 91,
-    "groups": 66,
+    #
+    # 91 -> 93 with [#204](https://github.com/aseeber/PyFiji/issues/204), two joins in
+    # `outside_jvm` that price a sixth door: `empty_rulings` keys `empty-cells.tsv` by label so a
+    # candidate row can be asked why its cell is empty, and `raise_trade` keys
+    # `command-effects.tsv` by label so a crossing row can be tested for `excluded()`. Two new
+    # groups, one new table (`empty-cells.tsv` was read here but never keyed), and `files` does
+    # not move because both sit in a file that already had a join.
+    "sites": 93,
+    "groups": 68,
     "files": 30,
     "accumulators": 5,
-    "measured": 61,
-    "tables": 62,
+    "measured": 63,
+    "tables": 63,
     "colliding": 1,
 }
 
@@ -612,6 +619,9 @@ KEYED = (
     Keyed('options_census', 'findings', ('label',), "T[f'pristine.{spec}']", '',
           'asset:options-census.pristine.*.tsv'),
     Keyed('outside_jvm', 'findings', ('label',), 'effects()', '', 'asset:command-effects.tsv'),
+    Keyed('outside_jvm', 'empty_rulings', ('label',), '_read_tsv(path)', '',
+          'asset:empty-cells.tsv'),
+    Keyed('outside_jvm', 'raise_trade', ('label',), 'rows', '', 'asset:command-effects.tsv'),
     Keyed('pfr_survey', 'compare', ('group', 'case'), 'rows(REFERENCE)', '',
           'asset:pfr-reference.tsv'),
     Keyed('pfr_survey', 'measurer', ('case',), 'rows(REFERENCE)', "r['group'] == 'advance'",
