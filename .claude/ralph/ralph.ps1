@@ -133,11 +133,24 @@ function Test-Preflight {
     # A dirty tree is the one condition under which an iteration must not start: Ralph
     # stages by name, and somebody else's half-finished edit would ride along in a commit
     # that claims to be about one ticket.
-    $dirty = git status --porcelain --untracked-files=no
+    #
+    # Asked with `git diff HEAD --numstat` and NOT with `git status`, which is the repo's own
+    # standing rule (CLAUDE.md, and PROMPT.md section 6 tells the agent the same thing) held
+    # here after it cost a run. `git status` reports a file whose *stat metadata* moved even
+    # when its bytes did not, and `docs/wayfinder/import-menu.tsv` is read and rewritten by
+    # the import instruments on almost every iteration. It came back ` M` with its worktree
+    # bytes hashing to its blob exactly -- `git diff HEAD` empty, `git hash-object` equal --
+    # and stopped iteration 9 of 12 over a change that did not exist.
+    #
+    # numstat compares content, so a file touched-but-unchanged is silent and a real edit
+    # still prints its line counts. The failure this gate exists to prevent is unaffected.
+    $dirty = git diff HEAD --numstat
     if ($dirty) {
         Write-Host "PREFLIGHT FAILED: working tree has uncommitted tracked changes:" -ForegroundColor Red
         $dirty | ForEach-Object { Write-Host "  $_" -ForegroundColor Red }
         Write-Host "Commit, stash, or land them before starting Ralph." -ForegroundColor Red
+        Write-Host "(These are content differences. A file that only reads as touched --" -ForegroundColor DarkGray
+        Write-Host " ' M' in git status with no numstat line -- will not appear here.)" -ForegroundColor DarkGray
         return $false
     }
 
