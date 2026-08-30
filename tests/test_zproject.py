@@ -24,6 +24,7 @@ hand the next one a method it did not choose. `_clean` below does the resetting.
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 import threading
 
@@ -1137,28 +1138,39 @@ MEASURED = [tuple(line.split("\t")) for line in
             .read_text(encoding="utf-8").splitlines()[1:]]
 
 
-def test_the_stacks_submenu_has_fijis_twenty_seven_rows_in_fijis_order():
-    """`docs/wayfinder/stacks-menu.tsv`, measured from the running Fiji (#36).
+def test_the_stacks_submenu_has_fijis_twenty_seven_rows_in_fijis_order(app):
+    """`docs/wayfinder/stacks-menu.tsv`, measured from the running Fiji (#36), against a
+    `MainWindow` built on this desktop's install.
 
     27 where `IJ_Props.txt` has 17: the seventeen, then two submenus ij1 adds in code
     (`Menus.java:178-179`), then a separator and seven rows **Fiji** installs. ADR
     0005 makes Fiji's window the target, so 27 is the number.
 
-    Fiji's eight come from `plugins/Stack_Manipulation-2.1.2.jar` and
-    `plugins/View5D_-2.5.0.jar`, so a bare tree has nineteen — ADR 0017 §4.
-    `tests/fiji_rows.py` replays the measured rows where
-    [#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will produce them; #68
-    took the hand-written list of them out of `ij1/menus.py`, which is what makes this a
-    measurement rather than a table asserting itself.
+    Fiji's eight are a separator, six rows out of five different plugin jars and the
+    `View5D` submenu out of `plugins/View5D_-2.5.0.jar`, so a bare tree has nineteen — ADR
+    0017 §4. (This sentence named two jars until #236 read the install's manifest and
+    counted five; the test below is where that attribution is asserted rather than typed.)
+
+    **This docstring used to end by calling itself "a measurement rather than a table
+    asserting itself", and for exactly the eight rows it names that was backwards.**
+    [#197](https://github.com/aseeber/PyFiji/issues/197) measured it: 19 of the 27
+    comparisons were real, and mutating TSV rows 20-27 left the test green because
+    `fiji_rows.install` had replayed those eight out of the file being compared against.
+    Rows 1-19 turned it red. Since [#236](https://github.com/aseeber/PyFiji/issues/236) the
+    eight come from the install's own jars through `install_jar_plugins`, so all 27 are a
+    comparison and mutating any of them is red.
 
     A row's label no longer carries its accelerator, so the comparison is against the
     label Fiji renders and the shortcut is asserted separately below.
     """
-    menus.add_menu_bar()
-    fiji_rows.install("Image > Stacks")
-    rows = menus.menu_rows("Image > Stacks")
-    assert len(rows) == 27
-    for (idx, kind, label, _shortcut, _key, _value), row in zip(MEASURED, rows):
+    fiji_rows.needs_install()
+    fiji_rows.build()
+    live, want = fiji_rows.against_the_install("Image > Stacks")
+    assert live == want
+    assert len(fiji_rows.measured("Image > Stacks")) == 27
+    # And row by row against the second reading of the same file, which carries the kind
+    # column — so a separator is asserted as a separator rather than as the string `"-"`.
+    for (idx, kind, label, _shortcut, _key, _value), row in zip(MEASURED, live):
         if kind == "separator":
             assert row == "-", idx
             continue
@@ -1253,20 +1265,41 @@ def test_the_animator_rows_keep_their_own_registration_rather_than_a_refusal():
     assert executer.COMMANDS["Next Slice [>]"][0] is Animator
 
 
-def test_fijis_own_rows_stay_silent_because_nothing_names_their_class():
-    """The limit of the refusal mechanism, stated rather than papered over.
+def test_fijis_own_rows_name_the_class_the_jar_declares_rather_than_staying_silent(app):
+    """**This test used to assert the opposite, and the replay is what made it true.**
 
-    Fiji's seven `Image ▸ Stacks` rows have no props value, so there is no class to
-    name and inventing one would be worse than silence. They render — ADR 0005 makes
-    Fiji's window the target — and do nothing.
+    Until [#236](https://github.com/aseeber/PyFiji/issues/236) it read *"Fiji's seven
+    `Image ▸ Stacks` rows have no props value, so there is no class to name and inventing
+    one would be worse than silence"*, and asserted `label not in executer.COMMANDS` for
+    six of them. That was a property of `fiji_rows.install`, which appended a label and
+    wrote a command-table entry only where the *measurement* had one — and the measurement's
+    `entry` column is empty for all six.
+
+    The install has an entry for every one of them, out of `Stack_Manipulation-2.1.2.jar`'s
+    own `plugins.config`, so `install_jar_plugins` registers them and `register_menu_rows`
+    files them under `NotIj1` — ADR 0018's third class, the entry's namespace and not the
+    fact that a jar produced the row. So the silence was the replay's, not Fiji's, and what
+    is asserted now is the refusal that names both the class and the jar it came from.
+
+    **The jar in the message is read off the install's own manifest, not typed here.** That
+    is what caught the sentence one test up: it had said for two years that these rows come
+    from `Stack_Manipulation-2.1.2.jar` and `View5D_-2.5.0.jar`, and they come from **five**
+    jars — `Radial Reslice` and `Dynamic Reslice` out of `Fiji_Plugins-3.1.3.jar`,
+    `Reslice Z` out of `VIB_-3.0.4.jar`, and one each from `Series_Labeler-2.0.1.jar` and
+    `Time_Stamper-2.1.0.jar`. Nothing could have contradicted it while the rows were
+    replayed, because a replayed row names no jar at all.
     """
-    menus.add_menu_bar()
-    fiji_rows.install("Image > Stacks")
+    fiji_rows.needs_install()
+    fiji_rows.build()
     rows = menus.menu_rows("Image > Stacks")
+    supplier = fiji_rows.suppliers("Image > Stacks")
     for label in ("Radial Reslice", "Dynamic Reslice", "Series Labeler",
                   "Kalman Stack Filter", "Time Stamper", "Reslice Z"):
         assert label in rows
-        assert label not in executer.COMMANDS
+        assert executer.COMMANDS[label][0] is executer.NotIj1, label
+        with pytest.raises(NotTranscribed, match=re.escape(supplier[label])):
+            executer.run(label)
+    assert len(set(supplier.values())) == 5, sorted(set(supplier.values()))
 
 
 def test_the_nested_submenus_carry_their_own_props_rows():

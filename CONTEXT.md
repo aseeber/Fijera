@@ -5483,3 +5483,43 @@ Three things generalise.
 
 `docs/wayfinder/the-settle-and-the-sweep.md` §6 and `docs/agents/measuring.md`'s modal-dialog
 recipe, which now carries the trim and the record-first order.
+
+**One hundred and fifty-third: a stand-in that stops one statement short of the application makes
+tests assert the absence of a feature that shipped.**
+[#236](https://github.com/aseeber/PyFiji/issues/236).
+[#197](https://github.com/aseeber/PyFiji/issues/197) found the expected half of this — 62 of three
+submenus' 125 row comparisons were the reference against itself, because `tests/fiji_rows.install`
+replayed the rows out of the very TSVs the tests then compared against, and a perturbation of one
+row in each of the three tails was **green** at that commit and is red at this one. Removing the
+replay found the other half, and it is the one nobody was looking for: **eight tests in four
+modules were asserting, over fourteen rows, that PyFiji does something it has not done since
+[#71](https://github.com/aseeber/PyFiji/issues/71).**
+
+The replay appended a label and copied the measurement's `entry` cell where there was one. It did
+not call `executer.register_menu_rows()`, which is the statement `MainWindow._build_menus` runs
+immediately after `fiji_bridge.install`. So the five `.ijm` rows of `File ▸ Open Samples` read as
+*silent*, and a test called `..._registered_against_nothing` asserted `label not in
+executer.COMMANDS` for each of them. They have answered with `NeedsMechanism` naming the
+interpreter — *"PyFiji has no macro interpreter for File/Open_Samples/Spirals_.ijm yet"* — for a
+month. The same shape twice more: `File ▸ Import`'s three named jar rows and `Image ▸ Stacks`' six
+were asserted absent from the command table, and every one of them answers with `NotIj1` naming the
+class **and the jar**, because their `plugins.config` line is in the install and not in the
+measurement.
+
+* **The direction is what makes it worse than the vacuity.** A comparison whose two sides come from
+  one file (the hundred-and-fourteenth) is worth nothing and claims nothing. A stand-in that is
+  *short* of the product makes a test claim something false, and the docstring then writes the
+  falsehood down as a reason: *"nothing names their class"* was true of the replay and false of
+  Fiji, and *"no props value names their classes"* — which is true — sat one clause away from it.
+* **Ask what the stand-in does not do, not what it does.** `install`'s prose was careful about
+  every row it appended and silent about the calls it did not make. The way to see it is to name
+  the real caller's statements in order and tick them off: `MainWindow._build_menus` runs **nine**
+  after `menus.menu_bar()` returns — the class-path sweep, the popup, the startup macro set, the
+  toolbar's tools, the bridge, `runAfterRefreshMenus`, the search bar, `plugins.install` and the
+  registration — and the replay stood in for a piece of one of them.
+* **A green suite is not evidence the stand-in is faithful; it is evidence nothing compares them.**
+  Eight tests held the wrong claim for a month with the suite green, and what surfaced them was
+  deleting the stand-in — not reading it.
+
+`tests/fiji_rows.py`, `tests/test_open_samples.py`, `tests/test_zproject.py`,
+`tests/test_folder_opener.py`, `tests/test_cache_samples.py`, ADR 0018's refusal classes.

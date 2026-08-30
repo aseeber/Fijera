@@ -364,36 +364,44 @@ def test_no_directory_at_all_is_an_error_and_not_a_refusal():
     assert any("No directory specified." in line for line in IJ.logs), IJ.logs
 
 
-def test_the_command_is_registered_against_folder_opener():
+def test_the_command_is_registered_against_folder_opener(app):
     """`import01`, and the second row whose props value is a bare class name.
 
     **And it is in the menu as of #41**, which measured the submenu #40 had to leave
     empty. The row is first of fifty-three rows and of the 49 clickable leaves among them
     (~~*"first of fifty-three"*~~ read as a denominator until #153 — see
-    `folder_opener.MENU_ROWS`); **`URL...` is the second that does anything**,
-    as of #56, so ten of ij1's twelve are registered against a named refusal and Fiji's
-    forty-one are registered against nothing at all, because no props value names their
-    classes.
+    `folder_opener.MENU_ROWS`); **`URL...` is the second that does anything**, as of #56,
+    so ten of ij1's twelve are registered against a named refusal.
+
+    **The last clause of that sentence used to read "and Fiji's forty-one are registered
+    against nothing at all, because no props value names their classes", and it was the
+    replay talking** ([#236](https://github.com/aseeber/PyFiji/issues/236)). No *props*
+    value names their classes, which is true and is a different statement: their
+    `plugins.config` lines do, so with the submenu built rather than replayed all
+    forty-one are registered and answer with `NotIj1` naming the class and the jar. What
+    `fiji_rows.install` could not replay was the entry, because the measurement's `entry`
+    column is empty for those rows — so the absence being asserted was an absence in
+    `command-inventory.tsv`, not in PyFiji.
     """
     import fiji_rows
 
     from pyfiji.ij1 import menus, url_opener
-    from pyfiji.ij1.executer import NotBuilt
+    from pyfiji.ij1.executer import NotBuilt, NotIj1
 
     factory, arg = executer.COMMANDS["Image Sequence..."]
     assert (factory, arg) == (fo.FolderOpener, "")
     # Fiji's forty-one come from its own plugin jars, so a bare tree has ij1's twelve —
-    # ADR 0017 §4. `tests/fiji_rows.py` replays the measured rows where #69's jar read will
-    # produce them, which is what makes 53 the number here.
-    menus.add_menu_bar()
-    fiji_rows.install("File > Import")
+    # ADR 0017 §4 — and `tests/fiji_rows.py` builds a window against this desktop's install
+    # to get them, which is what makes 53 the number here.
+    fiji_rows.needs_install()
+    fiji_rows.build()
     rows = menus.menu_rows("File > Import")
     assert len(rows) == 53 and rows[0] == "Image Sequence..."
     assert executer.COMMANDS["URL..."] == (url_opener.URLOpener, "")
     for label in ("Raw...", "LUT... ", "AVI...", "XY Coordinates... "):
         assert executer.COMMANDS[label][0] is NotBuilt
     for label in ("Bio-Formats", "HDF5...", "BigDataViewer..."):
-        assert label not in executer.COMMANDS
+        assert executer.COMMANDS[label][0] is NotIj1, label
 
 
 def test_running_it_through_ij_run_imports_the_folder(tmp_path):

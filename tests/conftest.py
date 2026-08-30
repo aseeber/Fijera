@@ -100,11 +100,16 @@ def _fresh_menu_bar():
 
     `menus.menu_bar()` builds lazily and caches, which is `Menus.getCommands`' own
     `if (pluginsTable==null) IJ.init()` (`Menus.java:1342-1343`). A JVM gets a fresh set of
-    statics per launch; a pytest process does not, so a test that appended an install's
-    rows through `tests/fiji_rows.install` — or one that pointed `--ijpath` somewhere —
+    statics per launch; a pytest process does not, so a test that built a window against an
+    install through `tests/fiji_rows.build` — or one that pointed `--ijpath` somewhere —
     would otherwise hand the next test a tree it never asked for. `prefs.reset` clears the
     same state for the same reason and is not enough on its own: only two test modules
     call it.
+
+    **This fixture is what makes a per-test `MainWindow` build affordable at all**
+    ([#236](https://github.com/aseeber/PyFiji/issues/236)): three modules now build one
+    against `C:\\Utility\\Fiji.app` rather than replaying its rows, and each build costs
+    about a quarter of a second because everything it leaves behind is dropped here.
 
     **And the ImageJ directory goes with it, as of
     [#71](https://github.com/aseeber/PyFiji/issues/71)**, which is this docstring's own

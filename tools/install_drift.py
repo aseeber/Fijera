@@ -314,6 +314,86 @@ def drift(ijpath, inventory=INVENTORY, listing=LUTS):
     return Drift(tuple(gained), tuple(lost))
 
 
+def measured_submenu_rows(path, inventory=INVENTORY):
+    """`{label: jar}` for the direct children of one submenu the measurement gave a jar.
+
+    The **per-submenu** half of `measured_jar_rows`, and the reason it is a separate
+    function rather than a filter over that one is the key: `Row` carries no menu path, so
+    a caller holding `drift()`'s output cannot ask *which submenu* a drifted row is in.
+    [#236](https://github.com/aseeber/PyFiji/issues/236) needed exactly that — three test
+    modules assert one submenu each against a `MainWindow` build, and a plugin arriving
+    after the walk must fail in the submenu it landed in and nowhere else.
+
+    Direct children only: `path.rsplit(" > ", 1)[0] == path`, so `File ▸ Import ▸
+    QuickPALM`'s own three rows belong to `QuickPALM` and not to `File ▸ Import`. That is
+    what the bar draws — the submenu is one row of its parent — and `live_submenu_rows`
+    reads the nested declarations back as that one row.
+    """
+    out = {}
+    with io.open(inventory, encoding="utf-8", newline="") as f:
+        for row in csv.DictReader(f, delimiter="\t", quoting=csv.QUOTE_NONE):
+            if " > " not in row["path"] or not row["jar"]:
+                continue
+            parent, label = row["path"].rsplit(" > ", 1)
+            if parent == path:
+                out[label] = row["jar"].rsplit("/", 1)[-1]
+    return out
+
+
+def live_submenu_rows(ijpath, path):
+    """`{label: jar}` for what the install's `plugins.config` lines declare in one submenu.
+
+    A config line names its menu with `>` and no spaces (`File>Import`) where the
+    measurement's `path` column is the bar's own ` > `, so the two are one `replace` apart.
+
+    Separators are dropped, `live_jar_rows`' reason: the measurement writes a `"-"` line
+    with an **empty** `jar` column, so counting them would report a phantom gain for each.
+
+    **A DECLARATION ONE LEVEL DOWN IS NOT A ROW OF THIS SUBMENU, and reading it as one was
+    the first draft's bug.** `Image>Stacks>Tools_` and `File>Import>QuickPALM` do put a row
+    on the parent — ij1 creates the submenu on the way, titled `name.replace('_', ' ')`
+    (`Menus.java:471`) — but the measurement records that row with `kind=submenu` and an
+    **empty** `jar`, because `getJarFileForMenuEntry` answers for entries and not for the
+    menus that hold them. So synthesising it here compared a live row against a committed
+    blank and reported three phantom gains on a tree that has not drifted at all:
+    `QuickPALM`, `Tools ` (which is ij1's own props submenu, `Menus.java:179`, that a jar
+    merely declares *into*) and `View5D`. Left out, a jar that arrives carrying a brand-new
+    nested submenu makes the row assertion go **red** rather than being waved through —
+    which is the direction to be wrong in, and is why this is stated rather than fixed.
+    """
+    import jar_plugins
+
+    menu_name = path.replace(" > ", ">")
+    return {label: jar
+            for kind, jar, _arm, menu, label, _klass in jar_plugins.rows(ijpath)
+            if kind == "entry" and label != "-" and menu == menu_name}
+
+
+def submenu_drift(ijpath, path, inventory=INVENTORY):
+    """`Drift` for one submenu — the allowance a per-submenu row assertion needs.
+
+    **What it can see is one mechanism, and that is the whole of its honesty.** Both sides
+    are manifests of names: the `jar` column of `command-inventory.tsv` on the committed
+    side, and the install's own `plugins.config` lines on the live one. A row that reached
+    the bar any other way has an empty `jar` column and is therefore in neither — so
+    `File ▸ Open Samples`' five `script:` rows, `N5` and `Tracks for TrackMate (807K)`
+    (`fiji_hooks`' class-path sweep) and both of `fiji_bridge`'s appended rows can never be
+    reported *lost*, which is the direction a false positive would hurt in. #236 measured
+    the reconciliation before building on it: over the three submenus the two manifests
+    agree **5 = 5, 34 = 34 and 6 = 6** with nothing in either direction.
+
+    A row PyFiji invents appears in neither manifest and stays a failure, which is
+    `drift()`'s property one scope down and the reason this is a classifier rather than a
+    licence.
+    """
+    was, now = measured_submenu_rows(path, inventory), live_submenu_rows(ijpath, path)
+    gained = tuple(Row("jar", now[label], label)
+                   for label in sorted(set(now) - set(was)))
+    lost = tuple(Row("jar", was[label], label)
+                 for label in sorted(set(was) - set(now)))
+    return Drift(gained, lost)
+
+
 def launcher_identity(ijpath):
     """The live launcher's identity: the bytes that decide what a recorded launch line does."""
     exe = os.path.join(ijpath, "ImageJ-win64.exe")

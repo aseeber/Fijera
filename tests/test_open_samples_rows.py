@@ -224,7 +224,7 @@ def test_all_eleven_rows_are_registered_from_the_command_table():
         assert arg == ROWS[label]["arg"], label
 
 
-def test_built_and_refusing_partition_all_thirtysix_sample_rows():
+def test_built_and_refusing_partition_all_thirtysix_sample_rows(app):
     """Criterion 9's second half: **nothing is left over**.
 
     The two sets are the only thing standing between a row and a silent no-op, so the
@@ -238,14 +238,13 @@ def test_built_and_refusing_partition_all_thirtysix_sample_rows():
     that has to cover all 36 on its own. A row Fiji adds tomorrow fails here whichever arm
     it lands in.
     """
-    # Six of the 36 are Fiji's, from `plugins/Samples_-2.0.3.jar` and
-    # `plugins/TopoJ_-2.0.1.jar`, so a bare tree has 30 — ADR 0017 §4, and #68 took the
-    # list of them out of `ij1/menus.py`. `tests/fiji_rows.py` replays the measurement
-    # where #69's jar read will produce it, so the partition is still over all 36.
-    from pyfiji.ij1 import menus
-
-    menus.add_menu_bar()
-    fiji_rows.install("File > Open Samples")
+    # Six of the 36 are Fiji's — five from `plugins/Samples_-2.0.3.jar` and
+    # `plugins/TopoJ_-2.0.1.jar` and one through `fiji_hooks`' class-path sweep — so a bare
+    # tree has 30 (ADR 0017 §4), and #68 took the list of them out of `ij1/menus.py`. Since
+    # #236 `tests/fiji_rows.py` builds a window against the install rather than replaying
+    # the measurement, so the partition is over the rows Fiji's own jars supply.
+    fiji_rows.needs_install()
+    fiji_rows.build()
     labels = {label for label, _name in url_opener.sample_image_rows()}
     assert len(labels) == 36
     assert not executer.OPEN_SAMPLES_BUILT & set(executer.OPEN_SAMPLES_GAPS)

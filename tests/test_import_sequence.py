@@ -92,30 +92,37 @@ def _import(options):
 # The menu the row lives in — 53 rows, 12 of them ij1's
 # ---------------------------------------------------------------------------
 
-def test_the_import_submenu_is_the_53_rows_fiji_shows():
-    """`docs/wayfinder/import-menu.tsv`, every row, in order, with its kind.
+def test_the_import_submenu_is_the_53_rows_fiji_shows(app):
+    """`docs/wayfinder/import-menu.tsv`, every row, in order, with its kind — against a
+    `MainWindow` built on this desktop's install.
 
     ij1's twelve come from the vendored `IJ_Props.txt` through `addSubMenu`'s own loop,
     reached by `getMenu("File>Import", true)` at `Menus.java:118` — one of the 26 such
     calls the port makes.
 
-    The other forty-one are **Fiji's**, from its own plugin jars, so with no install ij1
-    shows twelve too (ADR 0017 §4). `tests/fiji_rows.py` replays the measured rows into
-    the built tree where [#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read
-    will produce them — the measurement is still their only source, and #68 moved it out
-    of `ij1/menus.py` and into the test that asserts it.
+    **The other forty-one are Fiji's, and until
+    [#236](https://github.com/aseeber/PyFiji/issues/236) they were replayed out of the file
+    this test compares against** — so 41 of these 53 comparisons were the reference against
+    itself, which is `CONTEXT.md`'s hundred-and-fourteenth caution and
+    [#197](https://github.com/aseeber/PyFiji/issues/197)'s finding. They are not replayed
+    now: `install_jar_plugins` reads them out of the install's own `plugins.config` lines
+    and `fiji_bridge.install` appends the last two, both from inside `MainWindow`, so all 53
+    are a comparison between PyFiji's build and Fiji's measured bar.
+
+    A separator is `"-"` and everything else is its own label — including `QuickPALM`,
+    which is one of Fiji's nested submenus and is a `Menu` in the tree, so a label is only
+    ever a label.
     """
     import fiji_rows
-    # A separator is `"-"` and everything else is its own label — including `QuickPALM`,
-    # which is one of Fiji's nested submenus. The `>` suffix this loop used to append was
-    # `menus.submenu_items`' notation for *"this row opens a submenu"*, and a `Menu` is a
-    # `Menu` in the tree now, so a label is only ever a label.
-    want = ["-" if row["kind"] == "separator" else row["label"]
-            for row in rows("import-menu.tsv")]
-    menus.add_menu_bar()
-    fiji_rows.install("File > Import")
-    assert menus.menu_rows("File > Import") == want
-    assert len(want) == 53
+
+    fiji_rows.needs_install()
+    fiji_rows.build()
+    live, want = fiji_rows.against_the_install("File > Import")
+    assert live == want
+    # The measurement's own count, so the number this module prints does not move with an
+    # install that has drifted — #168's lesson, where a removal that shrank a printed count
+    # read as a regression for three weeks.
+    assert len(fiji_rows.measured("File > Import")) == 53
 
 
 def test_ij1s_twelve_rows_come_from_the_props_table_and_not_from_a_list():

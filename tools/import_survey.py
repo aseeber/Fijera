@@ -56,13 +56,16 @@ rows, and `add_menu_bar` builds the **vendored floor** instead — ij1's twelve 
 first twelve, and that they are a contiguous prefix is now asserted rather than assumed,
 which is the guard `tests/fiji_rows.py` states and this tool never did.
 
-**The 53-row form was the weaker check, not the stronger one.** `tests/fiji_rows.install`
-replays those 41 rows out of the very file they are then compared against, so 41 of the 53
-comparisons are the reference against itself and only the twelve ever compared PyFiji to
-Fiji. `tests/test_import_sequence.py` owns the replayed form, which is where
-[#69](https://github.com/aseeber/PyFiji/issues/69)'s jar read will land; a tool importing a
-helper out of `tests/` would invert the direction those two trees depend in, and the
-replayed form is the weaker check in any case.
+**The 53-row form was the weaker check, not the stronger one — and then it stopped being
+weak.** `tests/fiji_rows.install` used to replay those 41 rows out of the very file they
+were then compared against, so 41 of the 53 comparisons were the reference against itself
+and only the twelve ever compared PyFiji to Fiji.
+[#236](https://github.com/aseeber/PyFiji/issues/236) deleted the replay: the rows come from
+the install's own jars through a `MainWindow` build now, so
+`tests/test_import_sequence.py`'s 53 are 53 comparisons. This pane stays at twelve anyway,
+and for a reason that has nothing to do with strength — it must run on a bare checkout,
+where ij1's twelve are all there are (ADR 0017 §4), and a tool importing a helper out of
+`tests/` would invert the direction those two trees depend in.
 
 THE ONE ROW THAT CANNOT BE REPLAYED, AND WHY IT IS STILL CHECKED
 ==============================================================
@@ -159,13 +162,16 @@ def pane_menu(report):
     measured = read_tsv("import-menu.tsv")
 
     # ij1's twelve carry a props value and can be refused by class; Fiji's 41 carry
-    # none, so nothing in ij1 names them and they are registered against nothing.
+    # none, so nothing in *ij1* names them. What names them is their own jar's
+    # `plugins.config`, which is a thing only an install has — see #236, where the
+    # "registered against nothing" reading turned out to be a property of the replay.
     ij1_rows = [r for r in measured if r["props_value"]]
     fiji_rows = [r for r in measured if not r["props_value"]]
 
     # And they are a contiguous *prefix*, which is the whole of why a bare checkout's
-    # twelve are comparable to Fiji's first twelve at all. `tests/fiji_rows.py` calls the
-    # same fact "a guard, not an offset"; this pane compared against 53 without it.
+    # twelve are comparable to Fiji's first twelve at all. `tests/fiji_rows.SUBMENUS`
+    # carries the same twelve as the count ij1 itself supplies; this pane compared against
+    # 53 without it.
     report.row("ij1's rows are the first twelve",
                measured[:len(ij1_rows)] == ij1_rows, True)
 

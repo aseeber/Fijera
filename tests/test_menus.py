@@ -45,8 +45,10 @@ built the 384 jar rows, [#71](https://github.com/aseeber/PyFiji/issues/71) the 1
 [#72](https://github.com/aseeber/PyFiji/issues/72) the popup's 12. So what remains is seven rows
 that turned out to be neither ij1's nor the bridge's: five from a `plugins.config` inside
 `jars/`, `Plugins ▸ Install PlugIn...`, and `IJ_Prefs.txt`'s `plugin03`
-([#76](https://github.com/aseeber/PyFiji/issues/76)). `tests/fiji_rows.py` replays measured rows
-for the tests that need a full submenu; nothing here pretends those rows are built.
+([#76](https://github.com/aseeber/PyFiji/issues/76)). `tests/fiji_rows.py` builds a `MainWindow`
+against this desktop's install for the tests that need a full submenu — it replayed the rows out
+of the measurement until [#236](https://github.com/aseeber/PyFiji/issues/236) — and nothing here
+pretends the residue is built.
 
 **Section 8 asserts the converse of everything above** — every row Fiji shows, in Fiji's order,
 with Fiji's separators, accelerators and checkbox states
@@ -1091,6 +1093,60 @@ def test_the_drift_check_reads_two_sources_and_neither_is_pyfijis_tree(tmp_path)
     lost = install_drift.drift(str(FIJI_APP), listing=str(listing)).lost
     assert [(r.where, r.source, r.label) for r in lost] == [
         ("lut", "Departed_Ramp.lut", "Departed Ramp")]
+
+
+def test_a_planted_drift_is_attributed_to_the_submenu_it_landed_in(tmp_path):
+    """`submenu_drift`, the per-submenu form [#236](https://github.com/aseeber/PyFiji/issues/236)
+    needed and `drift()` could not give it.
+
+    Three modules assert one submenu each against a `MainWindow` build, so a plugin arriving
+    after the walk has to fail in the submenu it landed in **and nowhere else** — otherwise
+    the allowance is a licence over the whole bar. `Row` carries no menu path, which is why
+    this is a second derivation rather than a filter over the first.
+
+    Both directions are planted in a copy of the inventory, never in the team's install:
+    striking a row's line makes the install look like it gained one, and adding a line for a
+    jar nothing on disk carries makes it look like it lost one. The live side is the real
+    `plugins/`, so a derivation that could not read a config at all would report every row
+    of every submenu as lost and fail the first assertion here.
+    """
+    if not FIJI_APP.is_dir():
+        pytest.skip(f"no install at {FIJI_APP} — a planted drift still needs a real "
+                    f"install on the other side of the comparison")
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import install_drift
+
+    committed = (WAYFINDER / "command-inventory.tsv").read_text(encoding="utf-8")
+    struck = "".join(line for line in committed.splitlines(True)
+                     if "Malaria Sporozoites (9.2MB)" not in line)
+    assert len(struck.splitlines()) == len(committed.splitlines()) - 1
+    planted = tmp_path / "command-inventory.tsv"
+    planted.write_text(struck, encoding="utf-8")
+
+    drift = install_drift.submenu_drift(str(FIJI_APP), "File > Open Samples",
+                                        inventory=str(planted))
+    assert [(r.where, r.source, r.label) for r in drift.gained] == [
+        ("jar", "Samples_-2.0.3.jar", "Malaria Sporozoites (9.2MB)")]
+    assert drift.lost == ()
+    # And it is the one submenu's, which is the whole point of the second derivation.
+    for other in ("File > Import", "Image > Stacks"):
+        assert not install_drift.submenu_drift(str(FIJI_APP), other,
+                                               inventory=str(planted)), other
+
+    # The other direction: a row the measurement attributes to a jar this install has not.
+    header = committed.splitlines()[0].split("\t")
+    row = dict.fromkeys(header, "")
+    row.update({"menu": "File", "path": "File > Import > Departed Reader...", "idx": "99",
+                "depth": "2", "label": "Departed Reader...", "kind": "item",
+                "generator": "jar", "jar": "<fiji>/plugins/Departed_-1.0.0.jar"})
+    lost_plant = tmp_path / "inventory-lost.tsv"
+    lost_plant.write_text(committed + "\t".join(row[c] for c in header) + "\n",
+                          encoding="utf-8")
+    drift = install_drift.submenu_drift(str(FIJI_APP), "File > Import",
+                                        inventory=str(lost_plant))
+    assert [(r.where, r.source, r.label) for r in drift.lost] == [
+        ("jar", "Departed_-1.0.0.jar", "Departed Reader...")]
+    assert drift.gained == ()
 
 
 def test_the_drift_check_reads_the_annotation_index_as_its_third_source(tmp_path):
