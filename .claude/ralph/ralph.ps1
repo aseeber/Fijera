@@ -532,6 +532,39 @@ for ($i = 1; $i -le $Iterations; $i++) {
             continue
         }
 
+        # The destination oracle. Four green ratchets prove the tree is sound; for a
+        # generated row ticket they cannot prove the ticket did its job, because no ratchet
+        # reads the backlog -- a ticket that lands green and answers nothing is the failure
+        # that compounds silently over ninety-six unattended merges. destination_check.py
+        # re-derives the backlog and refuses unless every row the ticket owns (written into
+        # its body at emission) has left it and is still on the menu. Tickets without the
+        # marker exit 0 without deriving anything, so harness tickets pay nothing.
+        if ($ticket) {
+            Write-Host "  destination check (row tickets only) ..." -ForegroundColor DarkGray
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            $destOut = & .venv\Scripts\python.exe (Join-Path $ralph 'destination_check.py') $ticket 2>&1
+            $destExit = $LASTEXITCODE
+            $ErrorActionPreference = $prevEap
+            ($destOut | Out-String).Trim() -split "`n" | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
+            if ($destExit -ne 0) {
+                Write-Host "DESTINATION RED: the ratchets are green but the backlog did not move as the ticket owed." -ForegroundColor Red
+                $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
+                if ($pr) {
+                    $note = "Ralph did not merge this: the four ratchets are green, but the destination " +
+                            "check is red -- the rows this ticket owns did not all leave the backlog. " +
+                            "Output:`n`n" + (($destOut | Out-String).Trim()) +
+                            "`n`nSee .claude/ralph/destination_check.py."
+                    Invoke-Gh pr comment $pr --repo $Repo --body $note | Out-Null
+                    Write-Host "Commented on PR #$pr; it stays open." -ForegroundColor Yellow
+                }
+                $consecutiveFailures++
+                Reset-ToMain -Why "destination red, iteration $i"
+                if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+                continue
+            }
+        }
+
         $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
         if (-not $pr) {
             Write-Host "All ratchets green, but no open PR found for '$branch'." -ForegroundColor Red
