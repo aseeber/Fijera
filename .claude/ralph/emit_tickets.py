@@ -117,7 +117,19 @@ def body_for(key, ticket, backlog_total):
     silent = sum(1 for r in rows if r["moved_nothing"] is True)
     unmeasured = sum(1 for r in rows if r["moved_nothing"] is None)
 
-    out = ["<!-- " + MARK + ": " + cs.ticket_name(key) + " -->", ""]
+    # Three machine-readable markers, and the third is the destination oracle's whole
+    # input: the gate (`destination_check.py`) re-derives the backlog after the ratchets
+    # and refuses the merge unless every one of these paths has left it. The paths are
+    # written down at emission time because the queue re-keys as rows land -- a class
+    # stops `spanning` when its other submenu empties -- so "the ticket is gone from the
+    # pane" is not by itself proof that *these rows* were the ones answered.
+    joined = "|".join(r["path"] for r in rows)
+    for path in (r["path"] for r in rows):
+        if "--" in path or "|" in path:
+            raise SystemExit("path unsafe for an HTML-comment marker: " + path)
+    out = ["<!-- " + MARK + ": " + cs.ticket_name(key) + " -->",
+           "<!-- " + MARK + "-rows: " + str(n) + " -->",
+           "<!-- " + MARK + "-paths: " + joined + " -->", ""]
     out += [
         "Part of #140. **Generated** by `.claude/ralph/emit_tickets.py` from "
         "`tools/command_survey.py --pane tickets`, which owns this queue and its unit "
