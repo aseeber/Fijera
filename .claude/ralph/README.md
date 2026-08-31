@@ -144,6 +144,32 @@ the work is *sound* and could not check that the ruling is *right*.
 The delegation does not extend to the desktop. A delegated ticket that turns out to need a Fiji
 launch still gets the section 3 refusal, and the hook still enforces it.
 
+## The campaign: running the project down, not just the tracker
+
+The tracker holds tens of tickets; the project's backlog is a **computation** --
+`tools/command_survey.py --pane tickets`, ~96 tickets over 351 rows, re-derived on every
+run. Three pieces join the two, and together they are the unattended path to map #140's
+Destination:
+
+- **`emit_tickets.py`** raises the computed queue as GitHub issues, a wave at a time
+  (idempotent on a body marker, so an interrupted wave resumes rather than duplicates).
+  Every body carries the rows it owns as a machine-readable marker.
+- **`destination_check.py`** is the per-ticket oracle the merge gate runs after the four
+  ratchets: it re-derives the backlog and refuses the merge unless every owned row has left
+  it and is still on the menu. Four green ratchets prove the tree is sound; only this proves
+  the ticket did its job. Tickets without the marker skip it at no cost.
+- **`campaign.ps1`** is the outer loop: emit a wave, run `ralph.ps1` over it, re-derive,
+  emit the next -- until the queue is empty, ralph asks for a human (exit 1 or 2), a wave
+  stalls (backlog not smaller than it began), or the iteration budget is spent.
+
+    .\.claudealph\campaign.ps1 -DryRun            # show the first wave, run nothing
+    .\.claudealph\campaign.ps1 -MaxIterations 12  # one night
+
+`-MaxIterations` is the money knob: size it to the night and the usage plan, never to the
+queue. The morning after: read the campaign's closing banner, the `agent-decides` review
+queue, and any PRs the gate left open -- a destination-red PR is green on every ratchet by
+construction, so it is exactly the one a human should read.
+
 ## Maintenance
 
 Two recorded numbers in here go stale by design, and both say so in place:
