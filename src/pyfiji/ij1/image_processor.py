@@ -504,10 +504,121 @@ def threshold(plane: Plane, level: int) -> Plane:
 
 
 # ---------------------------------------------------------------------------
-# The two fills, `:1323-1327` and `:1338-1343`. Neither writes a pixel of its own:
-# both set a ROI and delegate to `fill`, which is the only thing here that touches
-# the array ([#132](https://github.com/aseeber/PyFiji/issues/132)).
+# `setColor(Color)` and the index lookup under it, arrived with
+# [#304](https://github.com/aseeber/PyFiji/issues/304) because `Edit > Cut` clears the
+# selection to `Toolbar.getBackgroundColor()` and nothing here could turn a colour into
+# a value. `setValue(double)` below is the *other* door onto the same field and was the
+# only one PyFiji had.
 # ---------------------------------------------------------------------------
+
+def best_index(plane: Plane, color) -> int:
+    """`getBestIndex(Color)`, ImageProcessor.java:248-292 — the nearest LUT entry.
+
+    `color` is an `(r, g, b)` triple, which is what `toolbar.FOREGROUND_COLOR` and
+    `BACKGROUND_COLOR` already are (`prefs.FCOLOR`/`BCOLOR` parse to one).
+
+    Squared Euclidean distance over the palette, **first** minimum wins (`:284`'s strict
+    `<`) and the loop breaks on an exact hit (`:288-289`). A `Plane` with no palette is
+    `cm==null`, so `:250-251`'s `makeDefaultColorModel()` supplies the grey ramp — which is
+    why this takes the plane rather than a palette: *no palette* is a value here, not a
+    missing argument.
+
+    **The weighting branch at `:273-278` fires on a non-grey colour only, and only against
+    the default model.** It scales the *query* by three times `ColorProcessor`'s luminance
+    weights, so a saturated red is compared as though it were its own grey level. Both
+    toolbar colours on the team's install are grey — white `(255,255,255)` and black
+    `(0,0,0)` — so the branch is transcribed and fires on neither; a user who has set a
+    coloured background reaches it. `ColorProcessor.getWeightingFactors` is
+    `color_processor.weighting_factors()` — **live, not the default tuple**, because
+    `Edit > Options > Conversions`' weighted checkbox moves it, so the index a coloured
+    background maps to depends on a preference. The `icm==defaultColorModel` half is the reference
+    *identity* test in ij1: a palette that happens to equal the ramp but was installed by
+    somebody is a different object and does **not** take this branch. PyFiji spells that as
+    `palette is None`, which is the same distinction stored the other way up.
+
+    NOT TRANSCRIBED: the threshold dance at `:252-257`, which resets and restores a
+    threshold so the *unthresholded* LUT is read. `Plane` has no threshold — `ImagePlus`
+    owns it (`image_plus.set_threshold`) and never pushes it into the palette here, so
+    there is no thresholded LUT for this to have to see past.
+    """
+    from pyfiji.ij1 import awt_image, color_processor
+
+    palette = plane.palette
+    default = palette is None                                  # `:250-251`, `cm==null`
+    if default:
+        palette = awt_image.grey_ramp_palette()                # `:2668-2681`
+    palette = np.asarray(palette, dtype=np.int64)
+    r1, g1, b1 = (int(v) for v in color)
+    if not (r1 == g1 and g1 == b1) and default:                # `:273`
+        w = color_processor.weighting_factors()                # `:274`
+        r1 = image_plus.java_round(3 * r1 * w[0])              # `:275-277`
+        g1 = image_plus.java_round(3 * g1 * w[1])
+        b1 = image_plus.java_round(3 * b1 * w[2])
+    # `:280-290` — argmin over the map, ties to the lowest index, which is numpy's
+    # `argmin` and is ij1's strict `<` written the short way.
+    d = ((palette[:, 0] - r1) ** 2 + (palette[:, 1] - g1) ** 2
+         + (palette[:, 2] - b1) ** 2)
+    return int(np.argmin(d))
+
+
+def color_value(plane: Plane, color):
+    """`setColor(Color)`, four overrides — **and only two of them are `getBestIndex`**.
+
+        ByteProcessor.java:324-327   `fgColor = getBestIndex(color)`
+        ColorProcessor.java:113-116  `fgColor = color.getRGB()` — no index at all
+        ShortProcessor.java:987-1000 three arms around the index
+        FloatProcessor.java:1020-1030 the same three, `fillColor` instead of `fgColor`
+
+    Returns the *value* a subsequent `fill` writes, in the plane's own dtype — the same
+    contract `fill_value` has, so the two are interchangeable at a `fill` call site. Which
+    is the whole reason it is a function returning a value rather than a setter: ij1 keeps
+    `fgColor` on the processor and a frozen `Plane` cannot (ADR 0007).
+
+    **The 16- and 32-bit rescale is the finding, and `Edit > Cut` is where it shows.**
+    `:999`'s `fgColor = (int)(getMin() + (getMax()-getMin())*(bestIndex/255.0))` maps the
+    palette index back through the *display range*, so filling a 16-bit image with black is
+    not filling it with zero unless the range starts at zero. The middle arm at `:993-997`
+    is what rescues that for black specifically: index 0, a display minimum above zero and
+    a colour whose RGB is exactly 0 gives a literal 0 (or 32768 when signed), **not**
+    `getMin()`. Specimen b of the effect reference is exactly this input — 16-bit, display
+    60000..65535, background black — and the arm is why its `Cut` writes 0 rather than
+    60000. Take that arm away and `docs/wayfinder/command-effects.b.tsv:92`'s
+    `img.px=95e1f19c>79ddcc9d` does not reproduce.
+
+    The first arm (`:990-992`) is the *unset*-range case, `getMin()==0 && getMax()==0`,
+    which a `Plane` spells `dmin is None and dmax is None` — but `range()` answers a scan
+    for 16- and 32-bit, so the literal test has to be on the fields and not on `range()`.
+    It also calls `setMinAndMax(0,255)`, a second effect this cannot return; a caller that
+    reaches it is refused by name rather than given the value without the range change.
+
+    `isSigned16Bit` is `image_processor.is_signed_16_bit`, the calibration test, so the
+    32768 arm is reachable and is not an ij1 quirk about the dtype.
+    """
+    if plane.image_type == COLOR_RGB:                          # ColorProcessor.java:114
+        r, g, b = (int(v) for v in color)
+        return np.uint32(0xFF000000 | (r << 16) | (g << 8) | b)
+    index = best_index(plane, color)
+    if plane.image_type in (GRAY8, COLOR_256):                 # ByteProcessor.java:326
+        return fill_value(plane, index)
+    # The three arms `ShortProcessor` and `FloatProcessor` share.
+    unset = plane.dmin is None and plane.dmax is None          # `getMin()==0&&getMax()==0`
+    if index > 0 and unset:                                    # ShortProcessor.java:990
+        raise shortfall.NotTranscribed(
+            "ImageProcessor.setColor on a 16- or 32-bit plane whose display range has "
+            "never been set also calls setMinAndMax(0, 255) (ShortProcessor.java:990-992, "
+            "FloatProcessor.java:1023-1025), which is a second effect this function has "
+            "nowhere to return; no PyFiji caller reaches it, because every ImagePlus "
+            "carries a range by the time a command draws on it")
+    lo, hi = plane.range()
+    rgb = (int(color[0]) << 16) | (int(color[1]) << 8) | int(color[2])
+    if index == 0 and lo > 0.0 and rgb == 0:                   # `:993`, `:1026`
+        if plane.image_type == GRAY16 and is_signed_16_bit(plane):
+            return fill_value(plane, 32768)                    # `:995`
+        return fill_value(plane, 0.0)                          # `:997`, `:1027`
+    # `:999` casts `(int)` and `:1029` casts `(float)`; `fill_value` is already that
+    # dispatch, so the raw double goes in and the per-type cast happens once.
+    return fill_value(plane, lo + (hi - lo) * (index / 255.0))        # `:999`, `:1029`
+
 
 def fill_value(plane: Plane, value: float):
     """`setValue(double)`, one override per subclass — **and the clamp is per type**.

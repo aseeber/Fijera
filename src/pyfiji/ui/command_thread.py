@@ -74,6 +74,17 @@ class Marshal(QObject):
     #: (`OpenDialog.java:172-180`), so what crosses the seam is three strings out and
     #: two back. `ui/open_dialog.py` owns both ends.
     file_dialog = Signal(object)
+    #: `(box)` and `(box)` — the fourth and fifth backwards seams, and the first pair that
+    #: is not a window at all. `QClipboard` belongs to `QGuiApplication` and is thread-affine
+    #: like every other Qt object, so `Edit ▸ Copy to System` and
+    #: `File ▸ New ▸ System Clipboard` both hop and wait from whichever thread the command is
+    #: on. Two signals rather than one with a direction flag, because the payloads are
+    #: opposite — one carries pixels out and the other brings a flavour back — and a single
+    #: slot branching on the box's keys would be the shape `dialog` and `file_dialog` were
+    #: deliberately not folded into. `ui/clipboard.py` owns both ends and says why the write
+    #: is eager and the read is not (#304).
+    clipboard_write = Signal(object)
+    clipboard_read = Signal(object)
 
     def __init__(self):
         super().__init__()

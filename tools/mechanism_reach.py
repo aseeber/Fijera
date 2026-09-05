@@ -226,7 +226,7 @@ import macro_fork as mf                                                         
 TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
 ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
-DIGEST = "6ab9ffcd0c8d13c854396dfd4b95227accc69b7479d290147db9de027d277b3e"
+DIGEST = "191ae548a1bf3dc25251bce74aac9ee1246e1294e625830c44affa21f9f5d670"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -299,6 +299,20 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.gui.ProfilePlot": frozenset({
         ("ij.gui.ProfilePlot", "<init>"),                     # ProfilePlot.java:37,46
         ("ij.gui.ProfilePlot", "getProfile"),                 # ProfilePlot.java:149
+    }),
+    # `Edit ▸ Paste`, [#304](https://github.com/aseeber/PyFiji/issues/304). **The only entry
+    # whose sites are methods of a class PyFiji already builds**, which is why the mechanism is
+    # named for the state and not for the class: `ij1/roi.py` is a `Roi` and what it has not got
+    # is these three methods' *between* — `startPaste` stores the clipboard on the selection and
+    # repaints, the canvas then draws the pasted pixels under a ROI the user drags, and
+    # `endPaste` blits them in on the next action. Three sites and not two: `abortPaste`
+    # (`Roi.java:1779`) is the escape arm and is as much the mechanism as the other two, and
+    # leaving it out would make a walk that reaches only the cancel path read as reaching
+    # nothing.
+    "a floating paste selection": frozenset({
+        ("ij.gui.Roi", "startPaste"),                         # Roi.java:1741
+        ("ij.gui.Roi", "endPaste"),                           # Roi.java:1770
+        ("ij.gui.Roi", "abortPaste"),                         # Roi.java:1779
     }),
 }
 
