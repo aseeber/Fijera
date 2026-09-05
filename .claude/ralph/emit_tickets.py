@@ -40,6 +40,9 @@ sys.path.insert(0, str(REPO / "tools"))
 
 import command_survey as cs  # noqa: E402
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+from destination_check import DISCHARGED_IN_PLACE, undischarged_rows  # noqa: E402
+
 #: The marker that makes this idempotent. Titles in this repo are prose sentences and get
 #: rewritten; a ticket's computed name is the only stable identity it has, so the key goes in
 #: the body where a title edit cannot destroy it.
@@ -120,8 +123,8 @@ def body_for(key, ticket, backlog_total):
     unmeasured = sum(1 for r in rows if r["moved_nothing"] is None)
 
     # Three machine-readable markers, and the third is the destination oracle's whole
-    # input: the gate (`destination_check.py`) re-derives the backlog after the ratchets
-    # and refuses the merge unless every one of these paths has left it. The paths are
+    # input: the gate (`destination_check.py`) re-derives the partition after the ratchets
+    # and refuses the merge unless every one of these paths is discharged. The paths are
     # written down at emission time because the queue re-keys as rows land -- a class
     # stops `spanning` when its other submenu empties -- so "the ticket is gone from the
     # pane" is not by itself proof that *these rows* were the ones answered.
@@ -223,12 +226,17 @@ def body_for(key, ticket, backlog_total):
             "",
             "## Acceptance criteria",
             "",
-            f"- [ ] Each of the {n} rows either does its work or refuses by name with a "
-            "cited ADR 0018 class.",
-            "- [ ] **`--pane tickets` no longer lists this ticket, and the backlog falls "
-            f"from {backlog_total} rows by exactly {n}.** This is the destination oracle, "
-            "and it is the one criterion a green ratchet cannot fake: four green ratchets "
-            "over a backlog that did not move means nothing landed.",
+            f"- [ ] **Each of the {n} rows is discharged: it does its work, refuses with a "
+            "cited ADR 0018 ruling, or refuses by a mechanism `command_survey --check` "
+            "recognises (`NeedsMechanism`).** A row that names its mechanism stays in the backlog -- that is the "
+            "mechanism queue's number and it turns green the day the mechanism lands -- but it "
+            "is not this ticket's to build. `NotBuilt` and `an unbuilt arm` are.",
+            "- [ ] **`destination_check.py` exits 0 for this issue**, so none of the rows above "
+            f"is still `NotBuilt` or `an unbuilt arm` and the queue of undischarged rows "
+            f"(currently {backlog_total}) no longer lists this ticket. This is the destination "
+            "oracle, and it is the one criterion a green ratchet cannot fake: four green "
+            "ratchets over rows that did not move means nothing landed. Do not read the "
+            "backlog count as the oracle -- an honest transcription can leave it unmoved.",
             "- [ ] `python tools/command_survey.py --check` exits 0, and its two asymmetric "
             "assertions still hold: PyFiji invents no label Fiji lacks, and puts no row "
             "where Fiji does not.",
@@ -257,8 +265,16 @@ def main():
     args = ap.parse_args()
 
     ours, commands = cs.pyfiji_rows()
-    rows = cs.backlog_rows(ours, commands)
-    queue = cs.tickets(rows)
+    # The queue is computed over the rows a ticket can still be asked to answer, not over the
+    # whole backlog. `--pane tickets` groups every backlog row, `NeedsMechanism` included; a
+    # ticket whose rows are all already refusing by a recognised mechanism would pass the
+    # destination oracle on arrival, so it is never raised. That is a deliberate divergence
+    # from the pane and it is printed below rather than left to be noticed (#300). The pane's
+    # own column for it is [#291](https://github.com/aseeber/PyFiji/issues/291)'s ask.
+    backlog = cs.backlog_rows(ours, commands)
+    rows = undischarged_rows(cs, ours, commands)
+    in_place = len(backlog) - len(rows)
+    queue = cs.tickets(rows) if rows else {}
     backlog_total = len(rows)
 
     if args.order == "rows":
@@ -286,7 +302,9 @@ def main():
     seen = already_emitted()
     todo = [(k, t) for k, t in ordered if cs.ticket_name(k) not in seen]
 
-    print(f"queue: {backlog_total} backlog rows in {len(queue)} tickets")
+    print(f"queue: {backlog_total} undischarged rows in {len(queue)} tickets"
+          f"   (the pane's backlog is {len(backlog)}: {in_place} more refuse by a mechanism "
+          f"the survey recognises and belong to the mechanism queue, not to a row ticket)")
     print(f"already raised: {len(seen)}   still to raise: {len(todo)}")
     print(f"order: {args.order}   wave: {min(args.limit, len(todo))}"
           f"   mode: {'APPLY' if args.apply else 'dry run'}")

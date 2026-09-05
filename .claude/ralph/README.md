@@ -155,15 +155,21 @@ Destination:
   (idempotent on a body marker, so an interrupted wave resumes rather than duplicates).
   Every body carries the rows it owns as a machine-readable marker.
 - **`destination_check.py`** is the per-ticket oracle the merge gate runs after the four
-  ratchets: it re-derives the backlog and refuses the merge unless every owned row has left
-  it and is still on the menu. Four green ratchets prove the tree is sound; only this proves
-  the ticket did its job. Tickets without the marker skip it at no cost.
+  ratchets: it re-derives the partition and refuses the merge unless every owned row is
+  **discharged** -- runs, refuses with a ruling, or refuses by a mechanism
+  `command_survey --check` recognises -- and is still on the menu. A `NeedsMechanism` row
+  stays in the backlog (that is the mechanism queue's number) but is not the row ticket's to
+  build; `NotBuilt` and `an unbuilt arm` are (#300). Four green ratchets prove the tree is
+  sound; only this proves the ticket did its job. Tickets without the marker skip it at no
+  cost. `--undischarged` prints the one number the campaign's stall detector reads.
 - **`campaign.ps1`** is the outer loop: emit a wave, run `ralph.ps1` over it, re-derive,
   emit the next -- until the queue is empty, ralph asks for a human (exit 1 or 2), a wave
-  stalls (backlog not smaller than it began), or the iteration budget is spent.
+  stalls (undischarged rows not fewer than it began), or the iteration budget is spent.
 
-    .\.claudealph\campaign.ps1 -DryRun            # show the first wave, run nothing
-    .\.claudealph\campaign.ps1 -MaxIterations 12  # one night
+    .\.claude
+alph\campaign.ps1 -DryRun            # show the first wave, run nothing
+    .\.claude
+alph\campaign.ps1 -MaxIterations 12  # one night
 
 `-MaxIterations` is the money knob: size it to the night and the usage plan, never to the
 queue. The morning after: read the campaign's closing banner, the `agent-decides` review
