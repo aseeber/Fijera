@@ -78,7 +78,8 @@ import zipfile
 import pytest
 
 from pyfiji.ij1 import (browser_launcher, executer, filters3d, imagej, lut_applier,
-                        menus, options, prefs, simple_commands, thresholder, zoom)
+                        menus, new_plugin, options, prefs, simple_commands, thresholder,
+                        zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -3768,11 +3769,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # `SIMPLE_COMMANDS_ROWS` and `options.MENU_ROWS` both split, into `NeedsMechanism` and into
     # the tenth bucket; this one does not, because `Zoom` delegates every row to `ImageCanvas`
     # or `ImageWindow` and the arms that would have refused are methods on those two.
+    # **`- len(new_plugin.MENU_GAPS)` as of [#294](https://github.com/aseeber/PyFiji/issues/294)**,
+    # and it is `zoom.MENU_ROWS` inverted: every row of the class moves and **none** of them
+    # moves onto `runs`. Nine rows, one mechanism, no split at all — which is why the term is
+    # `MENU_GAPS` where every other subtraction here is `MENU_ROWS`, and why this is the first
+    # module in the package that declares the one and not the other. `SimpleCommands` is the
+    # nearest precedent and it still split 4/20; this class ends every arm in a text window and
+    # PyFiji has no text window, so there was no fourth row to find.
     assert counted["NotBuilt"] == (365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
                                   - SIMPLE_COMMANDS_ROWS - THRESHOLDER_ROWS
                                   - len(browser_launcher.MENU_ROWS)
                                   - len(options.MENU_ROWS)
                                   - len(zoom.MENU_ROWS)
+                                  - len(new_plugin.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

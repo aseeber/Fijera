@@ -594,13 +594,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     `LUTs`, `Macros` and `Plugins` — [#158](https://github.com/aseeber/PyFiji/issues/158) built
     the door they were behind. The other three `Show Folder` rows are still counted: they name
     `IJ.getDirectory`'s unbuilt arms now, which is a different queue and the same row.
+
+    **26 as of [#294](https://github.com/aseeber/PyFiji/issues/294)**, and the nine that arrived
+    are all one class's and all one mechanism's: `ij.plugin.NewPlugin`'s rows end in a text
+    window, so *a non-image top-level window* goes from 3 rows to 12 and becomes the **largest**
+    entry in the queue, ahead of `ij.macro.Interpreter`'s 4. That is the first time this ranking
+    has had a clear head, and it is worth reading against `--pane mechanism`'s other table
+    rather than alone: 12 is what lands the day the window is built, not what the window gates.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 17, (
+    assert sum(counts) == len(live) == 26, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
 
 

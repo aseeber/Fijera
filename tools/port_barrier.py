@@ -144,9 +144,16 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: The other two pins below did **not** move with it, and that is the reading: eight rows
 #: arrived and not one of them refuses, so a module can land here without adding a
 #: `NotTranscribed` anywhere. Whether that is common is unmeasured; it is the first time.
-MODULES = 113               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 113         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 18    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **113 -> 114 with [#294](https://github.com/aseeber/PyFiji/issues/294) — `ij1/new_plugin.py`,
+#: and it is #295's opposite in every column.** Nine rows arrived and not one of them runs, so
+#: all three pins move together: +3 refusing defs (`create_table`, `create_plugin`, `_refuse`)
+#: and +2 whole-body of those, `create_plugin` being the one that computes its Java source in
+#: full before refusing. Two consecutive modules landing at the two extremes is what makes the
+#: three pins worth keeping apart rather than folding into one count.
+MODULES = 114               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 116         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 20    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
