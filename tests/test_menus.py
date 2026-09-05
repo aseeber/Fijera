@@ -62,14 +62,17 @@ directory where the rule needs a filename Fiji's own install has not got.
 """
 from __future__ import annotations
 
+import ast
 import collections
 import csv
 import hashlib
+import inspect
 import io
 import json
 import ntpath
 import pathlib
 import sys
+import textwrap
 import zipfile
 
 import pytest
@@ -3139,6 +3142,243 @@ def test_repeat_command_is_answered_by_the_click_constructor_and_is_not_an_excep
         "`LADDER_GAPS['repeat']` is never reached from the bar")
     assert again.repeating_command is True, "`:40`"
     executer.set_as_repeat_command(None)
+
+
+# ======================================================================================
+# THE HEADLINE'S UNIT ([#286])
+#
+# `--pane pyfiji` printed `runs 76` and `runs 71` twenty lines apart in one invocation. The
+# partition was right: `built = [l for l, (f, _a) in commands.items() if is_built(f, l)]` is a
+# count of registered **labels**, offered in a sentence whose subject is *"Fiji's 1077 leaves"*.
+# #70 corrected the statement one line below it — `shown = {r["path"] for r in ours}` — and left
+# this one, with the comment explaining exactly this hazard sitting between them.
+#
+# Nothing graded it. `report.note` prints and asserts nothing, and the pane's other assertions
+# ask whether PyFiji invents a label or misplaces a row. So the figures come out of
+# `command_survey.headline()` as a dict now, and `headline_findings()` grades the dict against
+# derivations that did not produce it — which is the only way a clause over a *printed number*
+# can be told from its own deletion.
+#
+# One plant per clause. `command_survey` has no `tests/test_command_survey.py` and is in
+# `check_clauses.NO_TEST_FIRST`; giving it one would move that pin, put the tool in `SEAM_OWED`,
+# and oblige a `findings()` over all nine panes. This module already imports the tool and pins
+# its partition, so this is where the clauses are graded.
+# ======================================================================================
+
+def _headline_tags(figures, ours, commands, orphans, **kw):
+    """The tags `headline_findings` raises, so a plant can assert *this clause, alone*."""
+    return {f.split(":", 1)[0]
+            for f in command_survey.headline_findings(figures, ours, commands, orphans, **kw)}
+
+
+def _real_headline():
+    """`(figures, ours, commands, orphans)` for the tree `--pane pyfiji` grades.
+
+    **`built_window` and not `command_survey.pyfiji_rows()`**, which is the tool's own walk and
+    is wrong here twice. It calls `prefs.load()`, which raises `PrefsLoadedTooLate` once anything
+    in the suite has served a preference from its default; and it is memoised, so the first test
+    to reach it in a session decides which tree every later one grades — a run selected with
+    `-k` saw 425 registered rows and a full run saw 422.
+
+    The fixture tier reproduces the tool's own figures exactly — 527 leaves, 425 registered rows,
+    71 running, 8 registrations no row carries — out of bytes this repo owns rather than out of a
+    teammate's `IJ_Prefs.txt`. See `built_window`.
+    """
+    rows, _kind = built_window(prefs_file=WAYFINDER / "ij-prefs-fixture.txt")
+    ours = [r for r in rows if r["kind"] not in command_survey.STRUCTURAL]
+    ref_paths = {r["path"] for r in command_survey.reference_leaves()}
+    orphans = {r["label"]
+               for r in command_survey.read_tsv("command-inventory-orphans.tsv")}
+    return (command_survey.headline(ours, executer.COMMANDS, ref_paths),
+            ours, executer.COMMANDS, orphans)
+
+
+def test_the_headline_and_the_partition_agree_on_runs_in_one_invocation(app):
+    """#286's reading, as an assertion. The two numerals were 76 and 71.
+
+    Both sides derived here rather than read off the tool's own figure: the left is what the
+    headline prints and the right is `PARTITION`'s bucket counted from `classify_row`, which is
+    what `report_partition` prints five lines below it.
+    """
+    figures, ours, commands, _orphans = _real_headline()
+    counted = collections.Counter(
+        command_survey.classify_row(r, executer.COMMANDS) for r in ours)
+    assert figures["runs"] == counted["runs"]
+
+    # And the two units really are different, which is the half a matching pair cannot show:
+    # if every built label sat on exactly one row the fix would be invisible and the old code
+    # would have been right by accident.
+    built = [l for l, (f, _a) in commands.items() if command_survey.is_built(f, l)]
+    assert len(built) != figures["runs"], (
+        f"{len(built)} built labels and {figures['runs']} running rows — the two units have "
+        f"converged, so this ticket's defect is no longer observable and the pin is stale")
+
+
+def test_every_headline_clause_is_silent_on_the_real_tree(app):
+    """The clean run, without which each plant below proves only that a list comprehension
+    filters."""
+    assert _headline_tags(*_real_headline()) == set()
+
+
+def test_the_defect_this_ticket_found_fires_the_runs_clause_and_only_it(app):
+    """**#286's own bug, planted**: the headline's `runs` put back to a count of built labels.
+
+    Planted on the *figure* rather than on a row, because what has to be caught is the wrong
+    unit, which is what was actually there. A planted row would show that the clause reads its
+    population; it would not show that the clause reads the number the reader sees.
+    """
+    figures, ours, commands, orphans = _real_headline()
+    built = [l for l, (f, _a) in commands.items() if command_survey.is_built(f, l)]
+    assert _headline_tags({**figures, "runs": len(built)}, ours, commands, orphans) == {"runs"}
+
+
+def test_a_label_count_in_the_registered_figure_fires_the_registered_clause(app):
+    """The second of the two wrong numbers, planted as `len(commands)`.
+
+    **This plant cannot use the real tree's own coincidence**, and that is the finding worth
+    keeping: `len(commands)` is 425 and the rows the drawn registrations sit on are also 425 —
+    425 registered labels, 417 of them drawn, on 425 rows. So the defect the pane shipped is
+    *invisible* in this figure today, and the clause is written over a projection rather than
+    over a count so that it separates the moment one drawn label gains a path. The plant is
+    therefore an explicit wrong number, and the assertion below pins the coincidence so that a
+    tree where the two diverge turns this test red rather than leaving it quietly weaker.
+    """
+    figures, ours, commands, orphans = _real_headline()
+    assert len(commands) == figures["registered"], (
+        "the two units have diverged — good news, and this test should now plant "
+        "`len(commands)` directly")
+    assert _headline_tags({**figures, "registered": figures["registered"] + 1},
+                          ours, commands, orphans) == {"registered"}
+
+
+def test_pre_table_names_every_bucket_classify_row_decides_before_the_table(app):
+    """**`PRE_TABLE` is a tuple somebody typed, so it is read off the source rather than
+    trusted** — `report_ruled_rows`' argument for `NO_FAITHFUL_FORM`, one function over.
+
+    It matters because it is the *only* live part of the label-to-row join. The obvious clause —
+    built labels projected onto the paths that carry them **are** the running rows — was written,
+    and `build/mutate286.py` found it the one survivor of seven: `classify_row` returns `runs`
+    exactly when the row's command finds a built entry and no earlier branch fired, so the two
+    sets are equal by construction and no plant can separate them. A theorem is not a ratchet.
+
+    What can go stale is this tuple. A third branch added above `entry = commands.get(command)`
+    and not named here would leave `report_headline`'s residue silently wrong, so the population
+    is derived from the function's own body: every string a `return` hands back before the table
+    is consulted.
+    """
+    tree = ast.parse(textwrap.dedent(inspect.getsource(command_survey.classify_row)))
+    fn = tree.body[0]
+    lookup = [n.lineno for n in ast.walk(fn)
+              if isinstance(n, ast.Assign)
+              and any(getattr(t, "id", None) == "entry" for t in n.targets)]
+    assert len(lookup) == 1, "one command-table lookup, or this reading is not sound"
+    early = {n.value.value for n in ast.walk(fn)
+             if isinstance(n, ast.Return) and isinstance(n.value, ast.Constant)
+             and n.lineno < lookup[0]}
+    assert early == set(command_survey.PRE_TABLE), sorted(early)
+    assert set(command_survey.PRE_TABLE) <= set(command_survey.PARTITION)
+
+
+def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
+    """**The two rows that make `PRE_TABLE` load-bearing, and they exist only on an install.**
+
+    `Rename...` and `Duplicate...` are two of Fiji's twelve `<popup>` labels and both are
+    registered here and built, so a headline that projected built labels onto rows without
+    `PRE_TABLE` would read two rows as running that a click files under the popup installer —
+    `MacroInstaller.actionPerformed` never reaches an `Executer`. A checkout with no install
+    draws ij1's props fallback and none of the twelve, so the residue is 0 here and 2 there.
+
+    Asserted over a synthetic `<popup>` row rather than over an install, which is what makes
+    this an offline reading of `command-inventory.tsv` and not a claim about a machine.
+    """
+    _figures, ours, commands, orphans = _real_headline()
+    popup_labels = [r["label"] for r in command_survey.reference_leaves()
+                    if r["path"].startswith("<popup> > ")]
+    built_popup = [l for l in popup_labels
+                   if l in commands and command_survey.is_built(commands[l][0], l)]
+    assert sorted(built_popup) == ["Duplicate...", "Rename..."], built_popup
+    assert not [r for r in ours if r["path"].startswith("<popup> > ")], (
+        "no install, so the twelve are absent and the residue below is the whole of it")
+
+    planted = [*ours] + [_synthetic(path=f"<popup> > {l}", label=l, command=l)
+                         for l in built_popup]
+    assert all(command_survey.classify_row(r, commands) == "the popup installer's"
+               for r in planted[-2:])
+    figures = command_survey.headline(planted, commands, {r["path"] for r in planted})
+    assert _headline_tags(figures, planted, commands, orphans) == set(), (
+        "the two popup rows are excluded by PRE_TABLE, so the projection still holds")
+    assert figures["runs"] == _real_headline()[0]["runs"], "and neither is counted as running"
+
+
+def test_an_unshown_registration_the_orphan_file_does_not_name_fires_orphans(app):
+    """The ij1 half of the eight is **derived**, not counted: `command-inventory-orphans.tsv`
+    is the measurement of every label in `Menus.getCommands()` with no `MenuItem`, and
+    `Menus.java:275-277` is why there are two.
+
+    Plants on the orphan set rather than on the registry, so `ahead` — which is the unshown
+    labels *minus* the orphans — does not move with it.
+    """
+    figures, ours, commands, orphans = _real_headline()
+    assert sorted(orphans) == ["Bridge (174K)", "Lena (68K)"]
+    assert _headline_tags(figures, ours, commands, orphans | {"Sphere"}) == {"orphans"}
+
+
+def test_a_ninth_registration_no_row_carries_fires_the_ahead_ratchet(app):
+    """A command registered for a row nobody can click, in both directions.
+
+    The rising direction is the one #286 asks for by name. The falling one is
+    `SILENT_ROW_RATCHET`'s rule: a ticket that draws one of the six has to come to the constant
+    and say so, or the ratchet quietly stops being one.
+    """
+    figures, ours, commands, orphans = _real_headline()
+    ninth = {**commands, "Planted Sample": commands["Lena (68K)"]}
+    figures = command_survey.headline(ours, ninth,
+                                      {r["path"] for r in command_survey.reference_leaves()})
+    assert _headline_tags(figures, ours, ninth, orphans) == {"ahead"}
+
+    # And down, which no plant is needed for: the ratchet is an argument.
+    figures, ours, commands, orphans = _real_headline()
+    assert _headline_tags(figures, ours, commands, orphans,
+                          unshown_ratchet=command_survey.REGISTERED_UNSHOWN + 1) == {"ahead"}
+
+
+def test_the_unshown_figure_is_graded_like_the_other_three(app):
+    """The fourth figure is the one that cannot be a row count, so it is the one a reader is
+    likeliest to take for one. It is still asserted."""
+    figures, ours, commands, orphans = _real_headline()
+    assert figures["unshown"] == command_survey.REGISTERED_UNSHOWN + len(orphans) == 8
+    assert _headline_tags({**figures, "unshown": 0}, ours, commands, orphans) == {"unshown"}
+
+
+def test_the_open_samples_block_reads_the_same_paths_the_partition_does(app):
+    """#286 moved this block from `r["label"] in built` to the path, and the counts must not
+    move: all 31 rows run, none refuses, none is quiet.
+
+    The unit was wrong here too and at a scale too small to show it — no label in this submenu
+    is drawn twice — which is exactly how the headline's version survived: a wrong unit that
+    happens to agree is indistinguishable from a right one until the populations differ.
+    """
+    _figures, ours, commands, _orphans = _real_headline()
+    running = {r["path"] for r in command_survey.running_rows(ours, commands)}
+    rows = [r for r in ours if r["path"].startswith("File > Open Samples > ")
+            and r["label"] not in (command_survey.PLACEHOLDER, "-")]
+    assert len(rows) == 31
+    assert len([r for r in rows if r["path"] in running]) == 31
+    assert [r for r in rows if r["registered"] and r["path"] not in running] == []
+
+
+def test_registered_rows_is_the_table_and_not_executer_answers(app):
+    """The word `registered` means two things in this file and they differ by 102 rows.
+
+    `row["registered"]` is `executer.answers` — the command table *or* one of
+    `Executer.runCommand`'s four `else` rungs — and it is true of every row on this bar.
+    `registered_rows` is the narrower question the headline has always meant. A pin, because a
+    future edit that reached for the key instead of the function would print 527 and read as a
+    tidy-up.
+    """
+    _figures, ours, commands, _orphans = _real_headline()
+    assert len([r for r in ours if r["registered"]]) == len(ours) == 527
+    assert len(command_survey.registered_rows(ours, commands)) == 425
 
 
 def test_the_comparison_fails_on_a_dropped_row_an_invented_one_and_a_swap(app):
