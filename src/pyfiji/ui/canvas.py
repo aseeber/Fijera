@@ -40,6 +40,7 @@ from PySide6.QtWidgets import QWidget
 
 from pyfiji.ij1 import image_canvas, image_plus, roi
 from pyfiji.ij1 import toolbar as image_canvas_toolbar
+from pyfiji.ij1.ij import IJ
 from pyfiji.ui.painter import QtPainter
 
 #: Which Qt buffer format each of ij1's two drawn colour models is.
@@ -66,8 +67,13 @@ class Canvas(QWidget):
         self.win = win
         self.imp = imp
         self.ih, self.iw = imp.height, imp.width
-        self.mag = 1.0
-        self.src = [0, 0, self.iw, self.ih]
+        #: `ImageCanvas`'s own fields, in `ij1/` where the arithmetic is (#295).
+        #: `Image ▸ Zoom`'s eight rows read and write these through
+        #: `imp.get_canvas()`, so a magnification the menu set and one the wheel set
+        #: are the same number in the same place. `mag` and `src` below are views on
+        #: it: five methods here and one in `ui/image_window.py` spell them, and
+        #: renaming those would be churn against a rule that has not moved.
+        self.state = image_canvas.ImageCanvas(imp, win, imp.width, imp.height)
         self.roi = None                       # image coords (x, y, w, h)
         self._drag_from = None
         self._qimg = None
@@ -82,10 +88,36 @@ class Canvas(QWidget):
         self._press_click = None
         #: `ImageCanvas.xMouse`/`yMouse`, which `getCursorLoc` returns (`:595-597`) — the
         #: last position in **image** coordinates, so a wander inside one pixel is not a
-        #: move. Written by `mouseMoveEvent`, read by the long click's own test.
-        self._cursor = (0, 0)
+        #: move. Written by `mouseMoveEvent`, read by the long click's own test **and**
+        #: by `Zoom.run`, which is why the pair lives on `state` since #295 and this is
+        #: a view onto it.
         self._rebuild()
         self.setMouseTracking(True)
+
+    # -- the two views onto `state` ---------------------------------------
+    # `mag` and `src` were this widget's own fields until #295 moved the arithmetic
+    # into `ij1/image_canvas.ImageCanvas`. They stay as properties rather than being
+    # renamed at every read: `src` in particular is **mutated in place** by `pan`, and
+    # the property returns the state's own list so that keeps working.
+    @property
+    def mag(self):
+        return self.state.magnification
+
+    @mag.setter
+    def mag(self, value):
+        self.state.magnification = value
+
+    @property
+    def src(self):
+        return self.state.src_rect
+
+    @property
+    def _cursor(self):
+        return self.state.get_cursor_loc()
+
+    @_cursor.setter
+    def _cursor(self, value):
+        self.state.x_mouse, self.state.y_mouse = value
 
     def _rebuild(self):
         """Rebuild the drawn bytes from the image's current type and range.
@@ -109,10 +141,22 @@ class Canvas(QWidget):
     def refresh_pixels(self):
         """Re-read the image after a command changed it, and repaint."""
         self.ih, self.iw = self.imp.height, self.imp.width
+        # `ImageCanvas.setSourceRect`'s `:139-140` is where ij1 re-reads the image's
+        # size; a command that resized the image (`Image ▸ Crop`) is the case, and the
+        # zoom ladder reads `image_width`/`image_height` on every step.
+        self.state.image_width, self.state.image_height = self.iw, self.ih
         self._rebuild()
         self.update()
 
     def fit(self, dst_w, dst_h):
+        """`ImageCanvas.setSize`, ImageCanvas.java:188-192 — both halves.
+
+        `super.setSize` is the widget's and the two fields are the state's, which is
+        the split `image_canvas.ImageCanvas.set_size` names. Called both ways round:
+        by the window at construction (widget first) and by `_geometry_changed` after
+        a zoom step has already moved the state (state first, idempotently).
+        """
+        self.state.set_size(dst_w, dst_h)
         self.setFixedSize(dst_w, dst_h)
 
     def paintEvent(self, _):
@@ -153,18 +197,25 @@ class Canvas(QWidget):
 
     # -- interaction ------------------------------------------------------
     def zoom(self, factor_up, cx=None, cy=None):
-        new = (image_canvas.higher_zoom(self.mag) if factor_up
-               else image_canvas.lower_zoom(self.mag))
-        if new == self.mag:
-            return
+        """`ImageCanvas.zoomIn`/`zoomOut` at a screen point — the wheel's and `+`/`-`'s door.
+
+        **This used to be a rule of its own and is now the same one the menu takes**
+        (#295). The old body recentred the source rectangle and never resized the
+        window, which is `zoomIn`'s `canEnlarge==null` arm and only that arm — so
+        `Image ▸ Zoom ▸ In [+]` and the `+` key, which are the *same row* in ij1
+        (`In [+]`'s accelerator is `+`), disagreed about whether the frame grows.
+        There is one ladder now and both doors walk it.
+
+        `cx`/`cy` default to the middle of the **drawn area**, which is what
+        `_read_zoom_target` falls back to for a point outside it — so the default and
+        the fallback agree rather than being two centres.
+        """
         cx = self.width() // 2 if cx is None else cx
         cy = self.height() // 2 if cy is None else cy
-        ox = image_canvas.off_screen_x(self.src[0], cx, self.mag)
-        oy = image_canvas.off_screen_x(self.src[1], cy, self.mag)
-        self.mag = new
-        self.src = list(image_canvas.adjust_source_rect(
-            new, ox, oy, self.width(), self.height(), self.iw, self.ih))
-        self.win.refresh()
+        if factor_up:
+            self.state.zoom_in(int(cx), int(cy))
+        else:
+            self.state.zoom_out(int(cx), int(cy))
         self.update()
 
     def pan(self, dx, dy):
@@ -304,9 +355,12 @@ class Canvas(QWidget):
     def mouseMoveEvent(self, e):
         ox = image_canvas.off_screen_x(self.src[0], e.position().x(), self.mag)
         oy = image_canvas.off_screen_x(self.src[1], e.position().y(), self.mag)
-        # `ImageCanvas.setCursorLoc`'s job: written on every move whether or not the
-        # pointer is over the image, because `getCursorLoc` has no in-bounds test either.
+        # `ImageCanvas.setCursor`'s first three lines, `:614-617`: written on every
+        # move whether or not the pointer is over the image, because `getCursorLoc`
+        # has no in-bounds test either. `mouseExited` goes false in the same three,
+        # and `cursorOverImage()` is what `Zoom.run` reads it through.
         self._cursor = (ox, oy)
+        self.state.mouse_exited = False                       # :617
         if 0 <= ox < self.iw and 0 <= oy < self.ih:
             self.win.app.set_status(
                 f"x={ox}, y={oy}, value={self.imp.plane()[oy, ox]}")
@@ -316,6 +370,17 @@ class Canvas(QWidget):
             y1 = image_canvas.off_screen_x2(self.src[1], e.position().y(), self.mag)
             self.roi = (min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0))
             self.update()
+
+    def leaveEvent(self, _):
+        """`ImageCanvas.mouseExited`, ImageCanvas.java:1337-1348 — its last line.
+
+        The three above it are the plug-in tool hook (PyFiji has no tools),
+        `setCursor(defaultCursor)` (Qt restores the parent's cursor on its own) and
+        `IJ.showStatus("")`, which is transcribed because a stale `x=…, y=…` readout
+        under a pointer that has left the image is a wrong reading, not a stale one.
+        """
+        IJ.show_status("")                                    # :1346
+        self.state.mouse_exited = True                        # :1347
 
     def mouseReleaseEvent(self, _):
         # `mouseReleased`'s first statement, `:1600-1602`, and it is what makes the timer a

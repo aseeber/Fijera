@@ -51,8 +51,26 @@ class ImageWindow(QWidget):
         self.canvas.setParent(self)
         iw, ih = imp.width, imp.height
         scr = QApplication.primaryScreen().availableGeometry()
+        #: `GUI.getMaxWindowBounds(this)` — read once, on the GUI thread, and kept.
+        #: `ImageCanvas.canEnlarge` and `ImageWindow.getMaximumBounds` both ask for it
+        #: and both are reached from a **command's** thread, where touching a
+        #: `QScreen` is not safe. `ij1/gui.py` already says the two toolkits report
+        #: the same rectangle, so caching it costs nothing but a second monitor being
+        #: plugged in mid-session.
+        self.max_window = (scr.x(), scr.y(), scr.width(), scr.height())
         mag = image_window.initial_mag(iw, ih, scr.width(), scr.height())
         self.canvas.mag = mag
+        #: `ImageWindow.initialMagnification` (`ImageWindow.java:27`, set at `:231-232`
+        #: and only when the fit stepped below 1). `Image ▸ Zoom ▸ Original Scale` and
+        #: `View 100%` both return early when the magnification is already this, which
+        #: is why both rows moved nothing in #43's reference.
+        self.initial_mag = mag
+        #: The frame's origin, mirrored so `bounds()` can answer off the GUI thread.
+        #: `_place` is the only writer and it runs where `self.pos()` is safe to read.
+        self.frame_origin = (0, 0)
+        #: A frame size `Zoom.setZoom` forced, or `None` while the layout decides —
+        #: the same field and the same reason as `image_window.ImageWindow.set_bounds`.
+        self._forced = None
         self.canvas.fit(int(iw * mag), int(ih * mag))
         self._place()
         self.setStyleSheet(
@@ -71,7 +89,132 @@ class ImageWindow(QWidget):
         m.repaint.connect(self._repainted)
         m.sliders_enabled.connect(self._sliders_enabled)
         m.animate.connect(self._animate_changed)
+        m.geometry.connect(self._geometry_changed)
         self.refresh()
+
+    # -- ij.gui.ImageWindow, as ij.plugin.Zoom sees it (#295) --------------
+    # Six readings and three calls, and `ij1/image_window.ImageWindow` is the second
+    # implementation of the same nine. Neither is the other's approximation: that one
+    # carries AWT's 42,8,8,8 frame and its small-image margins so #43's `img.win` cells
+    # can be checked against a derivation, and this one carries PyFiji's, which is a
+    # `TEXT_GAP` band and nothing else (see `ij1/image_window.window_height`).
+
+    def get_canvas(self):
+        """`ImageWindow.getCanvas`, ImageWindow.java:506-508 — the **state**, not the widget.
+
+        `ij1/` holds no toolkit, so what a command gets back is the
+        `image_canvas.ImageCanvas` this widget paints from. Writing to it and then
+        letting `pack()` or `repaint_window()` come back through the Marshal is the
+        whole of how a zoom row reaches the screen.
+        """
+        return self.canvas.state
+
+    def bounds(self):
+        """`java.awt.Window.getBounds()` — **derived, and never `self.geometry()`**.
+
+        Two reasons and both are hard. `canEnlarge` runs on a command's own thread,
+        where reading a widget's geometry is not defined; and Qt reports the size it
+        has *laid out*, which lags the canvas by one `pack()` whenever a command has
+        just moved the magnification. The arithmetic is `_place`'s, so this and the
+        window a user sees cannot disagree.
+        """
+        if self._forced is not None:
+            return self.frame_origin + self._forced
+        c = self.canvas.state
+        return self.frame_origin + (
+            c.dst_width + 2 * image_window.HGAP,
+            image_window.window_height(c.dst_height, self.get_slider_height()))
+
+    def insets(self):
+        """`ImageWindow.getInsets(true)` for a **frameless** window.
+
+        `super.getInsets()` is all zeros here, so the only term left is the `textGap`
+        ij1 adds to the top (`ImageWindow.java:276`) — the info line, which is painted
+        rather than laid out. **The small-image margins are not reproduced**, and that
+        is not an omission: they exist to pad a canvas out to `MIN_WIDTH` inside a
+        frame, and `_place` does no padding, so a window claiming them would report a
+        size it does not have.
+        """
+        return image_window.TEXT_GAP, 0, 0, 0
+
+    def bare_insets(self):
+        """`ImageWindow.getInsets(false)` — the same, since there are no margins to drop."""
+        return self.insets()
+
+    def get_slider_height(self):
+        """`ImageWindow.getSliderHeight`, ImageWindow.java:742-744 — the field below."""
+        return self.slider_height
+
+    def max_window_bounds(self):
+        """`GUI.getMaxWindowBounds(this)`, cached at construction. See `max_window`."""
+        return self.max_window
+
+    def canvas_location(self):
+        """`ImageCanvas.getLocation()` — what `_place` moves the canvas to."""
+        return image_window.HGAP, image_window.TEXT_GAP + image_window.VGAP
+
+    def initial_magnification(self):
+        """`ImageWindow.getInitialMagnification`, ImageWindow.java:253-255."""
+        return self.initial_mag
+
+    def pack(self):
+        """`Window.pack()` — from a command's thread, through the Marshal.
+
+        `ImageCanvas.zoomIn` calls this five lines after it changes the drawn size, on
+        whichever thread the command is running on, and Qt will not have a widget
+        resized there. So this drops the forced size (which is what packing *is* — see
+        `ij1/image_window.ImageWindow.pack`) and emits; `_geometry_changed` does the
+        resizing on the GUI thread. `AutoConnection` means a synchronous
+        `executer.run` — a test — still sees it happen immediately.
+        """
+        self._forced = None
+        marshal().geometry.emit(self.imp)
+
+    def set_bounds(self, x, y, width, height):
+        """`setBounds` — move and force a size, then lay out. See the ij1 twin."""
+        self.frame_origin = (x, y)
+        self._forced = (width, height)
+        marshal().geometry.emit(self.imp)
+
+    def set_size(self, width, height):
+        """`Window.setSize`.
+
+        **No `MIN_FRAME_WIDTH` here**, and that is the divergence rather than an
+        oversight: Win32's minimum tracking width applies to a decorated top-level
+        frame, and this window is frameless. `Zoom ▸ Set... ` therefore gets the size
+        ij1 asked for where Fiji gets 136 — the two are different windows, and
+        `image_window.MIN_FRAME_WIDTH` is where the measurement that says so lives.
+        """
+        self.set_bounds(*self.frame_origin, width, height)
+
+    def maximize(self):
+        """`ImageWindow.maximize`, ImageWindow.java:575-581 — with this window's insets.
+
+        `self.slider_height` and not the selectors' heights: `getExtraSize`'s loop
+        totals exactly what `setSliderHeight` was handed, and reading a widget's
+        `height()` here would be a Qt call from a command's thread.
+        """
+        x, y, w, h = image_window.maximum_bounds(
+            self.imp.width, self.imp.height, self.insets(),
+            self.max_window, self.slider_height)
+        self.set_bounds(x, y, w, h)                       # :728
+        self.canvas.state.fit_to_window()                 # :729
+        self.pack()                                       # :730
+
+    def _geometry_changed(self, imp):
+        """`pack()`/`setBounds`'s far end. One signal, every window."""
+        if imp is not self.imp:
+            return
+        c = self.canvas.state
+        self.canvas.fit(c.dst_width, c.dst_height)
+        if self._forced is None:
+            self._place()
+        else:
+            self.canvas.move(image_window.HGAP,
+                             image_window.TEXT_GAP + image_window.VGAP)
+            self.resize(*self._forced)
+        self.setWindowTitle(image_plus.title_bar(self.imp.title, c.magnification))
+        self.update()
 
     # -- ImageWindow.setSliderHeight, ImageWindow.java:738-740 -------------
     def set_slider_height(self, height):
@@ -134,6 +277,10 @@ class ImageWindow(QWidget):
                             image_window.selector_width(cw), sel.height())
         self.resize(cw + 2 * image_window.HGAP,
                     image_window.window_height(ch, self.slider_height))
+        # The mirror `bounds()` answers off the GUI thread (#295). Written here
+        # because this method is the one place the frame's geometry is decided, and
+        # `self.pos()` is only safe to read from here.
+        self.frame_origin = (self.pos().x(), self.pos().y())
 
     def refresh(self):
         self._place()

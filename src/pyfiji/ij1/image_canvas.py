@@ -11,10 +11,18 @@ is the second popup's eight rows (#104), and `long_click_outcome` is the 1000 ms
 that opens one without a button (#104). `ui/canvas.py` is the wiring and holds none of
 the rules.
 
-Every function here is pure. Correctness is asserted in tests/test_image_canvas.py
-with no display involved — including the two arms of `popup_for` that no PyFiji tool
-can yet put an input in front of, which is why the rule takes values rather than
-reading a canvas.
+**And of the canvas's zoom state**, which arrived with `Image ▸ Zoom`'s eight rows
+(#295) and is the one thing here that is not a function. `ImageCanvas` below holds
+`magnification`, `srcRect`, the drawn size, `scaleToFit` and the zoom target, because
+`zoomIn` reads all five, asks the *window* whether it may grow, and writes them back;
+a function taking them as arguments would take the whole class. `ui/canvas.Canvas`
+holds one and paints what it says.
+
+Every function here is pure, and the class holds numbers rather than widgets:
+correctness is asserted in tests/test_image_canvas.py and tests/test_zoom.py with no
+display involved — including the two arms of `popup_for` that no PyFiji tool can yet
+put an input in front of, which is why the rule takes values rather than reading a
+canvas.
 """
 
 import numpy as np
@@ -102,6 +110,587 @@ def adjust_source_rect(new_mag, cx, cy, dst_w, dst_h, img_w, img_h):
     x = max(0, min(x, img_w - w))
     y = max(0, min(y, img_h - h))
     return x, y, w, h
+
+
+# --------------------------------------------------------------------------
+# The zoom commands' own state (#295)
+# --------------------------------------------------------------------------
+# `Image ▸ Zoom`'s eight rows are `ij.plugin.Zoom` calling `ImageCanvas` methods, and
+# every one of them **reads the canvas's own state and writes it back**:
+# `magnification`, `srcRect`, `dstWidth`/`dstHeight`, `scaleToFit`, the zoom target
+# and the cursor. The functions above take those values as arguments because their
+# callers had them in hand; `zoomIn` does not — it asks `canEnlarge`, which asks the
+# *window*, and then either resizes the canvas or shrinks the source rectangle.
+#
+# So this section is a class where the rest of the module is functions, and the
+# reason is `ij1/image_window.py`'s: **the arithmetic is ij1's and the widget is
+# not.** `ui/canvas.Canvas` holds one of these and paints what it says;
+# `image_window.ImageWindow` below is a second implementation of the window
+# protocol that computes AWT's frame instead of Qt's, so #43's recorded
+# `img.mag`/`img.win` cells can be asserted against a derivation rather than
+# against a copied string. Neither implementation is the other's approximation:
+# PyFiji's window is frameless and Fiji's is not, and the split is what lets both
+# be true at once.
+
+#: `MAX_MOUSEMOVE_ZOOM`, ImageCanvas.java:60 — how far the pointer may travel between
+#: two zoom steps and still count as the *same* gesture. Beyond it the zoom target is
+#: re-read from the cursor; inside it, repeated `+` keeps enlarging about the point the
+#: first press chose. Compared as a **squared** distance (`:844`), so this is a radius.
+MAX_MOUSEMOVE_ZOOM = 10
+
+#: `lastZoomSX`, ImageCanvas.java:62-63. Not `-1`: the test at `:844` is a distance from
+#: this point, and any real first press has to read as *moved*. `-1` would fail that for a
+#: press within 10 px of the canvas origin.
+NO_LAST_ZOOM = -9999999
+
+
+class ImageCanvas:
+    """TRANSCRIPTION — ij/gui/ImageCanvas.java's zoom state and the methods over it.
+
+    Holds what `ij.plugin.Zoom` reads and writes: the magnification, the source
+    rectangle, the drawn size, the scale-to-fit flag, the zoom target and the cursor.
+    A `window` collaborator answers the seven readings the canvas cannot make —
+    `bounds()`, `insets()`, `bare_insets()`, `get_slider_height()`,
+    `max_window_bounds()`, `canvas_location()` and `initial_magnification()` — and
+    takes one call, `pack()`. That is exactly the set `ImageCanvas` reaches through
+    `imp.getWindow()`, and `zoom.Zoom` adds three more of its own (`set_bounds`,
+    `set_size`, `maximize`) which are the window's business and not this class's.
+    `bare_insets()` is `getInsets(false)` and exists as a second method rather than
+    as a flag because `fitToWindow` is ij1's only caller that passes false — see there.
+
+    **`window` may be `None`**, and that is ij1's own case rather than a convenience:
+    `canEnlarge` returns null when `imp.getWindow()==null` (`:894`) and `unzoom`
+    would throw. An `ImagePlus` that has never been shown has a canvas in PyFiji and
+    has none in ij1 (`ImagePlus.getCanvas` is `win==null?null:win.getCanvas()`), so
+    `Zoom` asks the *image* for the canvas and gets `None` — see `zoom.Zoom.run`.
+    The `None` here is for the tests that drive the arithmetic with no window at all.
+
+    Every method carries its ij1 line. Nothing here imports a toolkit and nothing
+    here paints: `repaint()` is the caller's, exactly as `long_click_outcome` above
+    returns what to do rather than doing it.
+    """
+
+    def __init__(self, imp, window=None, dst_width=None, dst_height=None):
+        self.imp = imp
+        self.window = window
+        #: `:100-101` — the image's size, cached at construction and refreshed by
+        #: `set_source_rect` (`:139-140`), which is where ij1 re-reads it.
+        self.image_width = imp.width
+        self.image_height = imp.height
+        self.magnification = 1.0
+        #: `:102`, and a list rather than a tuple because ij1's `Rectangle` is
+        #: mutable and `setSourceRect` writes its four fields in place (`:157-160`)
+        #: rather than replacing it — a distinction `ui/canvas.Canvas.pan` relies on.
+        self.src_rect = [0, 0, self.image_width, self.image_height]
+        #: `:103` — `setSize(imageWidth, imageHeight)`, so a fresh canvas is drawn at
+        #: 1:1. `ui/image_window.ImageWindow` overrides it immediately with the
+        #: initial magnification's size, which is `setLocationAndSize`'s `:233`.
+        self.dst_width = self.image_width if dst_width is None else dst_width
+        self.dst_height = self.image_height if dst_height is None else dst_height
+        self.scale_to_fit = False                                 # :85
+        self.zoom_target_ox = -1                                  # :65
+        self.zoom_target_oy = -1
+        self.last_zoom_sx = NO_LAST_ZOOM                          # :62
+        self.last_zoom_sy = NO_LAST_ZOOM
+        #: `xMouse`/`yMouse` (`:57`) in **image** coordinates, and `mouseExited`
+        #: (`:81`), which starts **true** — a canvas nobody has pointed at reads as
+        #: not-under-the-cursor, which is what sends `Zoom.run` to the centre of the
+        #: source rectangle rather than to (0,0).
+        self.x_mouse = 0
+        self.y_mouse = 0
+        self.mouse_exited = True
+
+    # -- the plain accessors ----------------------------------------------
+    def get_magnification(self):
+        """getMagnification, ImageCanvas.java:725-727."""
+        return self.magnification
+
+    def set_magnification(self, magnification):
+        """setMagnification -> setMagnification2, ImageCanvas.java:729-740.
+
+            if (magnification>32.0) magnification = 32.0;
+            if (magnification<zoomLevels[0]) magnification = zoomLevels[0];
+            this.magnification = magnification;
+            imp.setTitle(imp.getTitle());
+
+        **The clamp is against the ladder's ends and not against the ladder.**
+        `fitToWindow` and `Zoom.setZoom` both hand this an arbitrary double, so the
+        magnification is *not* always one of `ZOOM_LEVELS`' 23 values — which is why
+        `higher_zoom`/`lower_zoom` above take a bare float rather than an index.
+
+        `imp.setTitle(imp.getTitle())` is ij1 forcing the window's title bar to
+        redraw with the new percentage. PyFiji's title is derived at paint time by
+        `ui/image_window.refresh` out of `image_plus.title_bar(title, mag)`, so the
+        refresh happens where the value is read and there is nothing to push.
+        """
+        if magnification > 32.0:                                  # :734-735
+            magnification = 32.0
+        if magnification < ZOOM_LEVELS[0]:                        # :736-737
+            magnification = ZOOM_LEVELS[0]
+        self.magnification = magnification                        # :738
+
+    def get_src_rect(self):
+        """getSrcRect, ImageCanvas.java:176-178, as a 4-tuple."""
+        return tuple(self.src_rect)
+
+    def set_source_rect(self, rect):
+        """setSourceRect, ImageCanvas.java:135-171 — clamp a rectangle into the image.
+
+            if (r.x<0) r.x = 0;                        ... and y
+            if (r.width<1) r.width = 1;                ... and height
+            if (r.width>imageWidth) r.width = imageWidth;
+            if (r.x+r.width>imageWidth) r.x = imageWidth-r.width;
+            ...
+            magnification = (double)dstWidth/srcRect.width;
+
+        **The magnification is recomputed from the drawn width**, which is the line a
+        reading drops: `Zoom.setZoom` calls this and *then* `setMagnification`, and the
+        two disagree until the second runs. Order is load-bearing.
+
+        `:150-152`'s `srcRect==null` branch cannot be reached — the constructor sets it
+        — and `:161-165`'s `dstWidth==0` branch is AWT's, where a canvas that has not
+        been laid out reports zero. PyFiji's drawn size is set at construction, so both
+        are transcribed as the assignments they collapse to.
+        """
+        x, y, w, h = rect
+        self.image_width = self.imp.width                         # :139-140
+        self.image_height = self.imp.height
+        x = max(x, 0)                                             # :141-144
+        y = max(y, 0)
+        w = max(w, 1)                                             # :145-148
+        h = max(h, 1)
+        w = min(w, self.image_width)                              # :149-152
+        h = min(h, self.image_height)
+        if x + w > self.image_width:                              # :153-154
+            x = self.image_width - w
+        if y + h > self.image_height:                             # :155-156
+            y = self.image_height - h
+        self.src_rect = [x, y, w, h]                              # :157-160
+        self.magnification = self.dst_width / self.src_rect[2]    # :167
+
+    def set_size(self, width, height):
+        """setSize, ImageCanvas.java:188-192 — the drawn size, `super.setSize` aside.
+
+        The `super` call is the widget's and belongs to `ui/canvas.Canvas.fit`; the two
+        fields are the arithmetic's and are here. Splitting them is what lets the whole
+        zoom ladder run in a test with no display.
+        """
+        self.dst_width = width                                    # :190-191
+        self.dst_height = height
+
+    def get_scale_to_fit(self):
+        """getScaleToFit, ImageCanvas.java:1772-1774."""
+        return self.scale_to_fit
+
+    def set_scale_to_fit(self, scale_to_fit):
+        """setScaleToFit, ImageCanvas.java:1768-1770."""
+        self.scale_to_fit = scale_to_fit
+
+    def get_cursor_loc(self):
+        """getCursorLoc, ImageCanvas.java:594-597 — **image** coordinates."""
+        return self.x_mouse, self.y_mouse
+
+    def cursor_over_image(self):
+        """cursorOverImage, ImageCanvas.java:599-602 — `!mouseExited`."""
+        return not self.mouse_exited
+
+    # -- the coordinate transforms, bound to this canvas -------------------
+    def screen_x(self, ox):
+        """screenX, ImageCanvas.java:709 — `screen_x` above with `srcRect.x` filled in."""
+        return screen_x(self.src_rect[0], ox, self.magnification)
+
+    def screen_y(self, oy):
+        """screenY, ImageCanvas.java:713."""
+        return screen_x(self.src_rect[1], oy, self.magnification)
+
+    def off_screen_x(self, sx):
+        """offScreenX, ImageCanvas.java:678."""
+        return off_screen_x(self.src_rect[0], sx, self.magnification)
+
+    def off_screen_y(self, sy):
+        """offScreenY, ImageCanvas.java:683."""
+        return off_screen_x(self.src_rect[1], sy, self.magnification)
+
+    # -- the zoom ladder ---------------------------------------------------
+    def adjust_source_rect(self, new_mag, x, y):
+        """adjustSourceRect, ImageCanvas.java:871-885 — recentre on image (x, y).
+
+        `adjust_source_rect` above is the arithmetic and was already here for the
+        wheel; this is the method, which additionally sets the magnification (`:883`).
+        The clamp is the pure function's, so there is one spelling of it.
+        """
+        self.src_rect = list(adjust_source_rect(                  # :873-882
+            new_mag, x, y, self.dst_width, self.dst_height,
+            self.image_width, self.image_height))
+        self.set_magnification(new_mag)                           # :883
+
+    def _read_zoom_target(self, sx, sy):
+        """`zoomIn`/`zoomOut`'s shared first six lines, ImageCanvas.java:844-851.
+
+            boolean mouseMoved = sqr(sx-lastZoomSX) + sqr(sy-lastZoomSY) > MAX*MAX;
+            lastZoomSX = sx; lastZoomSY = sy;
+            if (mouseMoved || zoomTargetOX<0) {
+                boolean cursorInside = sx>=0 && sy>=0 && sx<dstWidth && sy<dstHeight;
+                zoomTargetOX = offScreenX(cursorInside ? sx : dstWidth/2);
+                zoomTargetOY = offScreenY(cursorInside ? sy : dstHeight/2);
+            }
+
+        **The target is sticky, and that is the whole point of the field.** Holding `+`
+        zooms about one image point however much the ladder moves it on screen; the
+        target is only re-read when the pointer has actually travelled. `zoomTargetOX<0`
+        is the first-time case, and it is a *coordinate* test rather than a flag — an
+        image point at x=0 therefore re-reads the target on the next step, which is
+        ij1's, not a slip.
+
+        `cursorInside` falls back to the **centre of the drawn area**, not of the image,
+        so a click outside the canvas zooms about what is on screen.
+        """
+        moved = ((sx - self.last_zoom_sx) ** 2                    # :844
+                 + (sy - self.last_zoom_sy) ** 2
+                 > MAX_MOUSEMOVE_ZOOM * MAX_MOUSEMOVE_ZOOM)
+        self.last_zoom_sx, self.last_zoom_sy = sx, sy             # :845-846
+        if moved or self.zoom_target_ox < 0:                      # :847
+            inside = 0 <= sx < self.dst_width and 0 <= sy < self.dst_height  # :848
+            self.zoom_target_ox = self.off_screen_x(              # :849
+                sx if inside else self.dst_width // 2)
+            self.zoom_target_oy = self.off_screen_y(              # :850
+                sy if inside else self.dst_height // 2)
+
+    def can_enlarge(self, new_width, new_height):
+        """canEnlarge, ImageCanvas.java:890-916 — the drawn size the window can grow to.
+
+            if (IJ.altKeyDown()) return null;
+            ImageWindow win = imp.getWindow();
+            if (win==null) return null;
+            Rectangle r1 = win.getBounds();
+            Insets insets = win.getInsets();
+            Point loc = getLocation();
+            if (loc.x>insets.left+5 || loc.y>insets.top+5) {
+                r1.width  = newWidth +insets.left+insets.right +ImageWindow.HGAP*2;
+                r1.height = newHeight+insets.top +insets.bottom+ImageWindow.VGAP*2
+                            + win.getSliderHeight();
+            } else {
+                r1.width  = r1.width  - dstWidth  + newWidth;
+                r1.height = r1.height - dstHeight + newHeight;
+            }
+            Rectangle max = GUI.getMaxWindowBounds(win);
+            boolean fitsHorizontally = r1.x+r1.width <max.x+max.width;
+            boolean fitsVertically   = r1.y+r1.height<max.y+max.height;
+            if (fitsHorizontally && fitsVertically) return new Dimension(newWidth, newHeight);
+            else if (fitsVertically   && newHeight<dstWidth)  return new Dimension(dstWidth, newHeight);
+            else if (fitsHorizontally && newWidth <dstHeight) return new Dimension(newWidth, dstHeight);
+            else return null;
+
+        Returns `(w, h)` or `None`, where `None` is *cannot enlarge* and sends the
+        caller to `adjust_source_rect` instead.
+
+        **THE `else` IS THE LIVE ARM, AND THE `if` IS UNREACHABLE FOR A PACKED WINDOW.**
+        `ImageLayout.moveComponents` puts the canvas at exactly `insets.left+HGAP,
+        insets.top+VGAP` — that is `HGAP` and `VGAP` are both 5, so `loc.x` is
+        `insets.left+5` and the test is `>`, not `>=`. Both arms are transcribed; the
+        second is what every measured row takes, and `window.canvas_location()` is what
+        would ever take the first (a canvas somebody had moved).
+
+        **The two `else if`s compare a height against a width**, twice
+        (`newHeight<dstWidth`, `newWidth<dstHeight`). Reproduced as written. They read
+        as though the pairs were swapped, and on a square canvas — which every one of
+        #43's specimens has a square *or* wider window than — the difference is
+        invisible, so nothing measured can decide it. Named rather than corrected.
+
+        `IJ.altKeyDown()` is false for every PyFiji gesture (`ij.IJ.alt_key_down` says
+        why), so `:891-892` is a branch this side cannot enter — the same standing as
+        `Commands.new`'s Alt arm.
+        """
+        # `HGAP`/`VGAP` are `ImageWindow.java:22-23`'s and live in `image_window`,
+        # which imports `lower_zoom` from **this** module — so the import is inside the
+        # function, exactly as `executer.delegated_to_fiji` reaches `fiji_hooks`. Two
+        # spellings of a constant is the alternative and is what `CONTEXT.md` argues
+        # against; a module-level import here would be a cycle.
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.image_window import HGAP, VGAP
+
+        if IJ.alt_key_down():                                     # :891-892
+            return None
+        win = self.window
+        if win is None:                                           # :893-894
+            return None
+        r1x, r1y, r1w, r1h = win.bounds()                         # :895
+        top, left, bottom, right = win.insets()                   # :896
+        loc_x, loc_y = win.canvas_location()                      # :897
+        if loc_x > left + 5 or loc_y > top + 5:                   # :898
+            r1w = new_width + left + right + 2 * HGAP             # :899
+            r1h = (new_height + top + bottom + 2 * VGAP           # :900
+                   + win.get_slider_height())
+        else:
+            r1w = r1w - self.dst_width + new_width                # :902
+            r1h = r1h - self.dst_height + new_height              # :903
+        mx, my, mw, mh = win.max_window_bounds()                  # :905
+        fits_h = r1x + r1w < mx + mw                              # :906
+        fits_v = r1y + r1h < my + mh                              # :907
+        if fits_h and fits_v:                                     # :908-909
+            return new_width, new_height
+        if fits_v and new_height < self.dst_width:                # :910-911
+            return self.dst_width, new_height
+        if fits_h and new_width < self.dst_height:                # :912-913
+            return new_width, self.dst_height
+        return None                                               # :914-915
+
+    def zoom_in(self, sx, sy):
+        """zoomIn, ImageCanvas.java:841-868 — one rung up, at screen point (sx, sy).
+
+            if (magnification>=32) return;
+            scaleToFit = false;
+            ... read the zoom target ...
+            double newMag = getHigherZoomLevel(magnification);
+            Dimension newSize = canEnlarge((int)(imageWidth*newMag), (int)(imageHeight*newMag));
+            if (newSize!=null) {
+                setSize(newSize.width, newSize.height);
+                if (newSize.width!=newWidth || newSize.height!=newHeight)
+                    adjustSourceRect(newMag, zoomTargetOX, zoomTargetOY);
+                else
+                    setMagnification(newMag);
+                imp.getWindow().pack();
+            } else
+                adjustSourceRect(newMag, zoomTargetOX, zoomTargetOY);
+
+        **Zooming in grows the window first and the source rectangle only when it
+        cannot.** That is the behaviour the recorded cells show: `In [+]` on #43's
+        64x64 specimen moves `img.win` from 170x146 to 154x178 — the frame *changed
+        shape*, because the canvas went from 64x64 to 96x96 while the small-image
+        margins shrank. A canvas that merely re-centred would have left the frame alone.
+
+        `:866-867`'s `resetMaxBounds()` is not transcribed: it works around an AWT bug
+        where a maximised frame refuses to grow past its remembered maximum
+        (`:746-750` says so in a comment), and Qt has no `setMaximizedBounds`. Named
+        because it is a *state* ij1 keeps, not merely a call it makes.
+        """
+        if self.magnification >= 32:                              # :842
+            return
+        self.scale_to_fit = False                                 # :843
+        self._read_zoom_target(sx, sy)                            # :844-851
+        new_mag = higher_zoom(self.magnification)                 # :852
+        new_width = int(self.image_width * new_mag)               # :853
+        new_height = int(self.image_height * new_mag)             # :854
+        new_size = self.can_enlarge(new_width, new_height)        # :855
+        if new_size is not None:                                  # :856
+            self.set_size(*new_size)                              # :857
+            if new_size != (new_width, new_height):               # :858
+                self.adjust_source_rect(                          # :859
+                    new_mag, self.zoom_target_ox, self.zoom_target_oy)
+            else:
+                self.set_magnification(new_mag)                   # :861
+            self.window.pack()                                    # :862
+        else:                                                     # :863
+            self.adjust_source_rect(                              # :864
+                new_mag, self.zoom_target_ox, self.zoom_target_oy)
+
+    def zoom_out(self, sx, sy):
+        """zoomOut, ImageCanvas.java:922-984 — one rung down, and **three** branches.
+
+        The first is the one a reading skips. `srcRatio` is the *source rectangle*'s
+        aspect and `imageRatio` is the image's; they differ by more than 0.05 only when
+        a previous zoom left a rectangle the window's shape forced — which is exactly
+        the state `Zoom ▸ To Selection` leaves on #43's 96x64 specimen. That branch
+        scales the rectangle instead of recentring it, and shrinks the canvas only if
+        the result is smaller than what is drawn now.
+
+            if (Math.abs(srcRatio-imageRatio)>0.05) { ... return; }
+            if (imageWidth*newMag>dstWidth) { ... shrink srcRect, keep the canvas ... }
+            else { ... whole image, smaller canvas, pack() ... }
+
+        `initialMag` is read at `:937` and **never used** — ij1 leaves the local in
+        place. Not transcribed, and named rather than silently dropped, because a
+        reader diffing this against the source will look for it.
+
+        `setMaxBounds()` is the AWT workaround `zoom_in` names; same standing.
+        """
+        if self.magnification <= ZOOM_LEVELS[0]:                  # :923-924
+            return
+        self._read_zoom_target(sx, sy)                            # :925-932
+        old_mag = self.magnification                              # :933
+        new_mag = lower_zoom(self.magnification)                  # :934
+        src_x, src_y, src_w, src_h = self.src_rect
+        src_ratio = src_w / src_h                                 # :935
+        image_ratio = self.image_width / self.image_height        # :936
+        if abs(src_ratio - image_ratio) > 0.05:                   # :938
+            scale = old_mag / new_mag                             # :939
+            new_src_w = java_round(src_w * scale)                # :940
+            new_src_h = java_round(src_h * scale)                # :941
+            new_src_w = min(new_src_w, self.image_width)          # :942
+            new_src_h = min(new_src_h, self.image_height)         # :943
+            # `int(v / 2)` and not `v // 2`: Java truncates toward zero and `//` floors,
+            # and this is the one division in the ladder whose numerator can go negative
+            # — `scale` is above 1 for every rung, so `new_src_w >= src_w` today and the
+            # two agree, which is exactly the state in which the wrong one is invisible.
+            new_src_x = src_x - int((new_src_w - src_w) / 2)      # :944
+            new_src_y = src_y - int((new_src_h - src_h) / 2)      # :945
+            if new_src_x + new_src_w > self.image_width:          # :946
+                new_src_x = self.image_width - new_src_w
+            if new_src_y + new_src_h > self.image_height:         # :947
+                new_src_y = self.image_height - new_src_h
+            new_src_x = max(new_src_x, 0)                         # :948
+            new_src_y = max(new_src_y, 0)                         # :949
+            self.src_rect = [new_src_x, new_src_y,                # :950
+                             new_src_w, new_src_h]
+            new_dst_w = int(new_src_w * new_mag)                  # :952
+            new_dst_h = int(new_src_h * new_mag)                  # :953
+            self.set_magnification(new_mag)                       # :954
+            if new_dst_w < self.dst_width or new_dst_h < self.dst_height:  # :957
+                self.set_size(new_dst_w, new_dst_h)               # :958
+                self.window.pack()                                # :959
+            return                                                # :962
+        if self.image_width * new_mag > self.dst_width:           # :964
+            w = java_round(self.dst_width / new_mag)             # :965
+            if w * new_mag < self.dst_width:                      # :966
+                w += 1
+            h = java_round(self.dst_height / new_mag)            # :967
+            if h * new_mag < self.dst_height:                     # :968
+                h += 1
+            x = self.zoom_target_ox - w // 2                      # :969
+            y = self.zoom_target_oy - h // 2
+            x = max(x, 0)                                         # :970-971
+            y = max(y, 0)
+            if x + w > self.image_width:                          # :972
+                x = self.image_width - w
+            if y + h > self.image_height:                         # :973
+                y = self.image_height - h
+            self.src_rect = [x, y, w, h]                          # :974
+            self.set_magnification(new_mag)                       # :975
+        else:                                                     # :976
+            self.src_rect = [0, 0, self.image_width,              # :977
+                             self.image_height]
+            self.set_size(int(self.image_width * new_mag),        # :978
+                          int(self.image_height * new_mag))
+            self.set_magnification(new_mag)                       # :979
+            self.window.pack()                                    # :980
+
+    def unzoom(self):
+        """unzoom, ImageCanvas.java:990-1003 — `Image ▸ Zoom ▸ Original Scale`.
+
+            double imag = imp.getWindow().getInitialMagnification();
+            if (magnification==imag) return;
+            srcRect = new Rectangle(0, 0, imageWidth, imageHeight);
+            setSize((int)(imageWidth*imag), (int)(imageHeight*imag));
+            setMagnification(imag);
+            win.pack();
+
+        **The early return is why the row moved nothing in #43's reference.** Both
+        specimens were recorded at `mag=1` and both opened at 1, so `Original Scale`
+        found itself already there. That is an *inert cell with a control*, which is
+        ADR 0014's fifteenth caution answered rather than triggered: the precondition
+        prints `mag=1`, so nothing-moved is a reading and not a gap.
+        """
+        imag = self.window.initial_magnification()                # :992
+        if self.magnification == imag:                            # :993-994
+            return
+        self.src_rect = [0, 0, self.image_width, self.image_height]  # :995
+        self.set_size(int(self.image_width * imag),               # :997
+                      int(self.image_height * imag))
+        self.set_magnification(imag)                              # :998
+        self.window.pack()                                        # :1000
+
+    def zoom_100_percent(self):
+        """zoom100Percent, ImageCanvas.java:1006-1030 — `Image ▸ Zoom ▸ View 100%`.
+
+            if (magnification==1.0) return;
+            double imag = imp.getWindow().getInitialMagnification();
+            if (magnification!=imag) unzoom();
+            if (magnification==1.0) return;
+            if (magnification<1.0) { while (magnification<1.0) zoomIn(imageWidth/2, imageHeight/2); }
+            else if (magnification>1.0) { while (magnification>1.0) zoomOut(imageWidth/2, imageHeight/2); }
+            else return;
+            int x=xMouse, y=yMouse;
+            if (mouseExited) { x = imageWidth/2; y = imageHeight/2; }
+            adjustSourceRect(1.0, screenX(x), screenY(y));
+
+        **The last line passes screen coordinates where the method wants image ones.**
+        `adjustSourceRect(double, int, int)` centres on *offscreen* coordinates — its
+        own javadoc at `:870` says so — and `:1026-1028` computes `screenX(x)`,
+        `screenY(y)` and hands those over. Transcribed as written, because a
+        transcription that quietly passed `x, y` would be a different program: with the
+        pointer off the canvas the target becomes `screenX(imageWidth/2)`, which at any
+        magnification above 1 is a *larger* number than the image coordinate and gets
+        clamped by `adjust_source_rect` to the right or bottom edge.
+
+        **And the loops feed `zoomIn`/`zoomOut` image dimensions as screen points**
+        (`:1016`, `:1019`), which `_read_zoom_target` reads through `offScreenX`. Same
+        shape, same treatment.
+
+        Reachable only from this row: nothing else in ij1 calls it.
+        """
+        if self.magnification == 1.0:                             # :1007-1008
+            return
+        imag = self.window.initial_magnification()                # :1009
+        if self.magnification != imag:                            # :1010-1011
+            self.unzoom()
+        if self.magnification == 1.0:                             # :1012-1013
+            return
+        if self.magnification < 1.0:                              # :1014
+            while self.magnification < 1.0:                       # :1015-1016
+                self.zoom_in(self.image_width // 2, self.image_height // 2)
+        elif self.magnification > 1.0:                            # :1017
+            while self.magnification > 1.0:                       # :1018-1019
+                self.zoom_out(self.image_width // 2, self.image_height // 2)
+        else:                                                     # :1020-1021
+            return
+        x, y = self.x_mouse, self.y_mouse                         # :1022
+        if self.mouse_exited:                                     # :1023
+            x = self.image_width // 2                             # :1024-1025
+            y = self.image_height // 2
+        self.adjust_source_rect(1.0, self.screen_x(x),            # :1026-1028
+                                self.screen_y(y))
+
+    def fit_to_window(self):
+        """fitToWindow, ImageCanvas.java:773-789 — `Image ▸ Zoom ▸ Scale to Fit`'s work.
+
+            Rectangle bounds = win.getBounds();
+            Insets insets = win.getInsets(false); // do not include small window padding
+            int sliderHeight = win.getSliderHeight();
+            double xmag = (double)(bounds.width -(insets.left+insets.right+HGAP*2))/srcRect.width;
+            double ymag = (double)(bounds.height-(VGAP*2+insets.top+insets.bottom+sliderHeight))/srcRect.height;
+            setMagnification(Math.min(xmag, ymag));
+            int width=(int)(imageWidth*magnification), height=(int)(imageHeight*magnification);
+            if (width==dstWidth && height==dstHeight) return;
+            srcRect=new Rectangle(0,0,imageWidth, imageHeight);
+            setSize(width, height);
+
+        **`getInsets(false)`, and that is the only caller in ij1 that passes false.**
+        The small-image margins are excluded, so an image narrower than `MIN_WIDTH`
+        scales into the padding rather than around it — which is why the window
+        protocol has `insets()` *and* `bare_insets()` rather than one method with a
+        flag: two call sites, two answers, and conflating them silently mis-scales
+        every image under 128 px.
+
+        `getParent().doLayout()` (`:788`) is the widget's and belongs to the caller.
+        """
+        from pyfiji.ij1.image_window import HGAP, VGAP   # see `can_enlarge`
+
+        win = self.window
+        if win is None:                                           # :774-775
+            return
+        _bx, _by, bw, bh = win.bounds()                           # :776
+        top, left, bottom, right = win.bare_insets()              # :777
+        slider = win.get_slider_height()                              # :778
+        xmag = (bw - (left + right + 2 * HGAP)) / self.src_rect[2]      # :779
+        ymag = (bh - (2 * VGAP + top + bottom + slider)) / self.src_rect[3]  # :780
+        self.set_magnification(min(xmag, ymag))                   # :781
+        width = int(self.image_width * self.magnification)        # :782
+        height = int(self.image_height * self.magnification)      # :783
+        if width == self.dst_width and height == self.dst_height:  # :784-785
+            return
+        self.src_rect = [0, 0, self.image_width, self.image_height]  # :786
+        self.set_size(width, height)                              # :787
+
+
+def java_round(x):
+    """`Math.round(double)` — `floor(x + 0.5)`, and **not** Python's `round`.
+
+    `round` is banker's rounding, so `round(0.5)` is 0 where Java's is 1, and
+    `zoom_out`'s `:940` scales a source rectangle by a ratio that lands on a half
+    whenever the two rungs are a factor of two apart — which is most of the ladder.
+    The same trap `off_screen_x2` above names, in the one other place it can bite.
+    """
+    return int(np.floor(x + 0.5))
 
 
 # --------------------------------------------------------------------------

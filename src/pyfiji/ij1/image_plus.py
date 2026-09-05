@@ -2595,6 +2595,32 @@ class ImagePlus:
         """
         return self.win is not None
 
+    def get_canvas(self):
+        """ImagePlus.getCanvas, ImagePlus.java:948-950.
+
+            return win!=null?win.getCanvas():flatteningCanvas;
+
+        **`flatteningCanvas` is not transcribed and the `None` is not a shortcut.** It
+        is a field `ImagePlus.flatten()` sets on the *copy* it is painting
+        (`:3220`) and clears seventeen lines later (`:3237`), so it is non-null only
+        inside
+        `Image ▸ Overlay ▸ Flatten` — a row on `ij.plugin.OverlayCommands`' own ticket
+        and a class PyFiji has not built. Every caller here therefore sees the `win`
+        arm, and the day `Flatten` lands, this line is where its canvas goes.
+
+        **Asked of the window and never held here**, which is the whole of the
+        contract `ij.plugin.Zoom` depends on: an image that has never been shown has
+        no canvas, so all eight `Image ▸ Zoom` rows return silently rather than
+        refusing. Holding a canvas on the `ImagePlus` would make them act on a picture
+        nobody is looking at — and would make `is_visible` and this disagree.
+
+        What comes back is an `image_canvas.ImageCanvas`: the numbers, not the widget.
+        `ui/image_window.ImageWindow.get_canvas` returns the state its Qt canvas holds,
+        and `image_window.ImageWindow` returns the one a test built — see
+        [#295](https://github.com/aseeber/PyFiji/issues/295).
+        """
+        return None if self.win is None else self.win.get_canvas()
+
     def show(self, status_message=""):
         """ImagePlus.show, ImagePlus.java:492-537 — open a window for this image.
 
