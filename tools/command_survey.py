@@ -682,6 +682,14 @@ MECHANISM_NAMES = (
     # and this table declares the one a walk can find; `Label Peaks` names the canvas in prose
     # and matches on the profile, because the canvas cannot exist until `Plot Lanes` draws.
     ("ij.gui.ProfilePlot", r"ij\.gui\.ProfilePlot"),
+    # [#304](https://github.com/aseeber/PyFiji/issues/304)'s one gap, and it is named for the
+    # *state* rather than for a class because that is where the mechanism is: `Roi.startPaste`
+    # and `Roi.endPaste` are three fields and a repaint on a class PyFiji already has
+    # (`ij1/roi.py`), and what is missing is the canvas behaviour between them — the pasted
+    # pixels riding under a draggable selection until the next action commits them. Naming
+    # `ij.gui.Roi` would price a class PyFiji builds; naming `ij.gui.ImageCanvas` would be
+    # #290's rejected substitute, reached by every row that can draw a selection.
+    ("a floating paste selection", r"floating paste selection"),
 )
 
 
@@ -2989,9 +2997,10 @@ def pane_keys(report):
 #
 # WHAT THE SERIALISER DOES *NOT* DO, AND WHY THAT IS THE POINT
 # -----------------------------------------------------------
-# `PRODUCED` names the 28 of 42 keys PyFiji has state for. Asking for one of the other
-# 14 raises `Unmeasured`.  (It read "27 of 41 ... other 14" until #156, one out against
-# `len(PRODUCED)` since #50 added `img.prop`; the test below has always asserted 28.)
+# `PRODUCED` names the 29 of 42 keys PyFiji has state for. Asking for one of the other
+# 13 raises `Unmeasured`.  (It read "27 of 41 ... other 14" until #156, one out against
+# `len(PRODUCED)` since #50 added `img.prop`; the test below has always asserted the
+# number. #304 built the internal clipboard and `clip` joined, 28 -> 29.)
 # That is the whole reason the serialiser exists rather than a test comparing the handful
 # of fields it happens to think of: a cell naming a key nobody taught this to emit must
 # **fail**, not quietly compare 20 fields out of 21.
@@ -3007,11 +3016,11 @@ OBSERVABLE_KEYS = (
     "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
     "img.prop", "img.fi", "img.mag", "img.win")
 
-#: The keys `snapshot` can answer. The other 14 name state PyFiji has not built:
+#: The keys `snapshot` can answer. The other 13 name state PyFiji has not built:
 #: `wins`/`roiman` (no non-image window list), `log` — which PyFiji *does* have as
 #: `IJ.logs` and which is deliberately left out because the reference caps and folds
 #: it in a shape nothing has needed yet — `rtn`/`rthead`/`rt` (no `ResultsTable`),
-#: `clip` (no clipboard) and `sysclip` — the OS clipboard, which #156 added to the
+#: and `sysclip` — the OS clipboard, which #156 added to the
 #: reference read-only so that the first cell naming it would raise here rather than
 #: compare 20 fields out of 21. **THAT VALVE IS LIVE, AND WAS BEFORE ANYONE LOOKED**:
 #: #185's re-take gave the key to four committed rows — `Neuron (5 channels)`, `Home`,
@@ -3026,8 +3035,19 @@ OBSERVABLE_KEYS = (
 #: here as unproduced for one ticket: three of that ticket's ten rows carry an `Info`
 #: string in their TIFF header and the key is in their cell, so it had to be produced or
 #: three whole cells could not be compared. See `prop_string`.
+#:
+#: **`clip` joined in [#304](https://github.com/aseeber/PyFiji/issues/304)**, and it is the
+#: `sysclip` clause above with the opposite answer, so the pair is worth reading together:
+#: both keys were unproduced, one because the state did not exist and one because
+#: **producing it would be wrong**. `image_plus.clipboard` now exists, so the first reason
+#: is gone and the key is answered; `sysclip`'s reason is a ruling and does not expire —
+#: `unreset_channel.check` fails if `sysclip` ever joins this set, and it does not fire on
+#: `clip`. Two rows carry `clip` as an *observable* — `Display LUTs` and `Benchmark`, both
+#: `16x16:8:ee1fb721` on the before side — so the digest is checked against Fiji's for free
+#: by `test_every_produced_key_matches_fijis_before_value` rather than only by #304's own
+#: tests.
 PRODUCED = frozenset({
-    "nimg", "titles", "front", "nwin", "undo",
+    "nimg", "titles", "front", "nwin", "undo", "clip",
     "img.w", "img.h", "img.bd", "img.n", "img.dims", "img.slice", "img.pos",
     "img.title", "img.chg", "img.lock", "img.dmin", "img.dmax", "img.lut",
     "img.px", "img.labels", "img.roi", "img.ovl", "img.thr", "img.cal",
@@ -3375,7 +3395,7 @@ def cal_string(cal):
 
 # ---- the snapshot ----------------------------------------------------------
 def snapshot():
-    """`command_effects.js`'s `snapshot()`, over the 28 keys of `PRODUCED`.
+    """`command_effects.js`'s `snapshot()`, over the 29 keys of `PRODUCED`.
 
     Reads live PyFiji state — the window manager, the undo slot, the front image — and
     returns `key -> string`. No guard per accessor, unlike the reference's `g()`: there
@@ -3386,6 +3406,7 @@ def snapshot():
     returned — see `precondition` for what that is and why the frame arithmetic is
     ij1's rather than Qt's.
     """
+    from pyfiji.ij1 import image_plus
     from pyfiji.ij1.undo import Undo
     from pyfiji.ij1.window_manager import WindowManager
 
@@ -3405,6 +3426,15 @@ def snapshot():
     s["titles"] = "|".join(redact(i.title) for i in images) if images else "none"
     s["front"] = "none" if imp is None else redact(imp.title)
     s["undo"] = str(Undo.what)
+    # `clip`, and it is **global rather than per-image**, so it is set above the early
+    # return: the internal clipboard outlives the front image and the reference's own
+    # `File > New > Internal Clipboard` row makes the clipboard's window the front one.
+    # `command_effects.js:1618-1622` is the accessor, and it is `stack_digest` on the same
+    # one-slice `ImagePlus` this reads (#304).
+    board = image_plus.clipboard
+    s["clip"] = ("none" if board is None
+                 else f"{board.width}x{board.height}:{board.bit_depth()}:"
+                      f"{stack_digest(board)}")
     if imp is None:
         for key in PRODUCED:
             if key.startswith("img."):
@@ -3578,15 +3608,22 @@ def precondition(which, directory):
 
     WHAT IS HERE, AND WHAT PYFIJI HAS NO STATE FOR
     ---------------------------------------------
-    Eleven of the reference's thirteen pre-state terms are reproduced from live state:
+    Twelve of the reference's thirteen pre-state terms are reproduced from live state:
     the specimen's dimensions and depth, slice 1, the magnification, the selection, the
     overlay, the threshold at 20% and 78% of the specimen's own range, the undo slot,
-    the pixel edit, `changes`, the two windows and the file backing. **Two are not**:
-    `clip=16x16` needs `ImagePlus.getClipboard` and `rt=2` needs a `ResultsTable`, and
-    PyFiji has neither — so both read `none` here and
-    `test_the_precondition_is_fijis_own` names exactly those two and fails if a third
-    ever joins them. Emitting the literals to make the string match would be the
+    the pixel edit, `changes`, **the clipboard**, the two windows and the file backing.
+    **One is not**: `rt=2` needs a `ResultsTable` and PyFiji has none, so it reads `none`
+    here and `test_the_precondition_is_fijis_own` names exactly that one and fails if a
+    second ever joins it. Emitting the literal to make the string match would be the
     fifteenth caution's own mistake with the evidence pointed the other way.
+
+    **`clip` was the other one until [#304](https://github.com/aseeber/PyFiji/issues/304)**,
+    and closing it took two changes rather than one: the `imp.copy(False)` below, which is
+    the line of `reset()` this had been missing, *and* deriving the term from the live
+    clipboard. Either alone leaves the test green while measuring nothing — the assertion
+    is on the set of differing term **names**, so a hard-coded `clip=16x16` would agree
+    with the column whether or not a clipboard existed. That is the fifteenth caution one
+    level in from where the paragraph above puts it.
 
     **Arming the undo slot to `FILTER` is load-bearing.** `undo=0` in a cell is
     trivially true of a slot that started empty, so without this the row's `undo` key
@@ -3711,12 +3748,30 @@ def precondition(which, directory):
     slice1[1, 0] = now                                     # :1292
     imp.changes = True                                     # :1293
 
+    # A clipboard, for `Edit > Paste` and `ij.plugin.Clipboard`'s six
+    # (`command_effects.js:2232`, and #304 is what let this line exist here).
+    # **After the pixel edit**, which is the reference's order and is observable: the ROI
+    # is at 32,32 and the edited pixel is (0,1), so the crop is the same either way — but
+    # a `copy` taken *before* `Undo.setup` would arm the slot with `Undo.FILTER` from the
+    # copy rather than from the edit, and `undo=` is a pre-state term.
+    imp.copy(False)                                        # :2232
+    # `Undo` is untouched by `copy(false)`: the `Undo.setup` at `ImagePlus.java:2922` is
+    # inside the `cut` arm. Asserted rather than assumed, because the term above is read
+    # after this line and a `copy` that armed the slot would be invisible in it.
+    assert _undo_name(Undo.what) == "FILTER", _undo_name(Undo.what)
+
     # The pre-state column's own format, which is **not** the observable's. `ovl`
     # here is `count:x,y,w,h` where `ovlStr` is `count;type:x,y,w,h` — the reference
     # writes this one by hand (`command_effects.js:1311-1316`) and the difference is
     # one semicolon and the Roi type. Derived from the live overlay rather than
     # written out, so the term still fails if the overlay is not there.
     ovl = imp.overlay[0]
+    # `clip` is `WxH` here and `WxH:depth:digest` in the observable — two formats for one
+    # state, and the reference writes this one by hand too (`command_effects.js:2251`).
+    # Derived from the live clipboard for the `ovl` reason above: written out, the term
+    # would agree with the column whether or not `imp.copy(False)` above ran.
+    board = image_plus.clipboard
+    clip = "none" if board is None else f"{board.width}x{board.height}"
     return (f"img={imp.width}x{imp.height}x{imp.stack_size()}:{imp.bit_depth()}bit"
             f" slice={imp.current_slice} mag={js_number(imp.win.mag)}"
             f" roi={ROI_X},{ROI_Y},{ROI_W},{ROI_H}"
@@ -3724,11 +3779,11 @@ def precondition(which, directory):
             f" thr={lo}-{hi}"
             f" undo={_undo_name(Undo.what)} edit=0,1:{was}>{now}"
             f" chg={'1' if imp.changes else '0'}"
-            # `clip` and `rt` are the two terms PyFiji has no state for — see the
-            # docstring. `wins` counts *image* windows here, which is a third meaning
-            # of the word: the pre-state's `wins`, the observable's `wins` key
-            # (`getNonImageTitles`) and `nwin` (`imageList.size()`) are all different.
-            f" clip=none rt=none wins={len(WindowManager.images)}"
+            # `rt` is the one term PyFiji has no state for — see the docstring; `clip`
+            # was the other until #304. `wins` counts *image* windows here, which is a
+            # third meaning of the word: the pre-state's `wins`, the observable's `wins`
+            # key (`getNonImageTitles`) and `nwin` (`imageList.size()`) are all different.
+            f" clip={clip} rt=none wins={len(WindowManager.images)}"
             f" file={redact(str(path))} wpos=reset")
 
 

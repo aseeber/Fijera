@@ -151,18 +151,34 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: both are whole-body. So a landing module moves one pin or three depending on what its rows
 #: are waiting for, and #295 and #290 are now the two ends of that: eight rows and no refusal
 #: against seven rows and two. Neither is the common case until a third ticket says so.
-#: **114 -> 115 with [#294](https://github.com/aseeber/PyFiji/issues/294) — `ij1/new_plugin.py`,
+#:
+#: **114 -> 116 with [#304](https://github.com/aseeber/PyFiji/issues/304), and it is the third
+#: reading rather than a repeat of either.** Two files, not one: `ij1/clipboard.py` and
+#: `ui/clipboard.py`, because the system clipboard is a Qt resource `ij1/` may not name (ADR
+#: 0002) and the seam needs an installer on the other side — the first row ticket to bring a
+#: `ui/` module with it. `MODULES` counts everything under `src/pyfiji` that parses, so a port
+#: whose next ticket is another crossing row should expect two here as well.
+#:
+#: **`WHOLE_BODY_REFUSALS` FELL, which is the first time any pin here has gone down.** 20 -> 19:
+#: `simple_commands.reset_clipboard` was a whole-body refusal — *"PyFiji has no clipboard for
+#: ImagePlus.resetClipboard to reset"* — and #304 built the thing it was waiting for, so the def
+#: now has a body. That is the direction these pins exist to make visible, and `findings()`
+#: asserts equality in both directions for exactly this reason: a pin that only ever rises would
+#: have read the payment as nothing. `REFUSING_DEFS` rose 115 -> 120 across the same commit (six
+#: arrived, one left), so the two moved in opposite directions at once and neither number alone
+#: says what happened.
+#: **116 -> 117 with [#294](https://github.com/aseeber/PyFiji/issues/294) — `ij1/new_plugin.py`,
 #: and it is #295's opposite in every column.** Nine rows arrived and not one of them runs, so
 #: all three pins move together: +3 refusing defs (`create_table`, `create_plugin`, `_refuse`)
 #: and +2 whole-body of those, `create_plugin` being the one that computes its Java source in
 #: full before refusing. Two consecutive modules landing at the two extremes is what makes the
-#: three pins worth keeping apart rather than folding into one count. **#290 and #294
-#: merged within hours of each other and each had moved these same three pins by its own
-#: delta**, so the merge's value is base plus both -- 113 + 1 + 1, 113 + 2 + 3, 18 + 2 + 2 --
-#: read back off `--check` rather than taken from either branch's literal.
-MODULES = 115               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 118         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 22    # of those, the ones `claim_audit.refusing_functions` also sees
+#: three pins worth keeping apart rather than folding into one count. **#290, #304 and #294
+#: landed within hours of each other and each moved these same three pins by its own delta**,
+#: so the merge's value is the other two plus this one's -- 116 + 1, 120 + 3, 19 + 2 -- read
+#: back off `--check` rather than taken from any branch's literal.
+MODULES = 117               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 123         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 21    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

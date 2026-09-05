@@ -602,7 +602,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     that is what a reader of the pane could not tell apart. It is two modules now, which is the
     only reason the mechanism column has ever had to group across classes.
 
-    **30 as of [#294](https://github.com/aseeber/PyFiji/issues/294)**, on top of #290's 21, and the nine that arrived
+    **22 with [#304](https://github.com/aseeber/PyFiji/issues/304), and the one that joins is a
+    queue of one**: `Edit ▸ Paste`, waiting on a floating paste selection. Worth one line here
+    because it is the first refusal whose sentence cites a `.java` file **the refusing class is
+    not** — `ImagePlus.java`, one ordinary call below `Clipboard.java`, which is where the arm
+    actually stops. The `sources` set below is therefore no longer *"the classes with a row in
+    the queue"*; it is the files the arms stop in, and those two descriptions came apart on this
+    commit. `Clipboard.java` is in it too, from the same sentence's second citation.
+
+    **31 as of [#294](https://github.com/aseeber/PyFiji/issues/294)**, on top of #304's 22, and the nine that arrived
     are all one class's and all one mechanism's: `ij.plugin.NewPlugin`'s rows end in a text
     window, so *a non-image top-level window* goes from 3 rows to 12 and becomes the **largest**
     entry in the queue, ahead of `ij.macro.Interpreter`'s 4. That is the first time this ranking
@@ -614,18 +622,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 30, (
+    assert sum(counts) == len(live) == 31, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
-    # cites the ij1 file its arm stops in, so the cited files are the classes with a row in
-    # the queue -- three, where it was one from #147 until #290 -- plus the files their arms
-    # stop *in*: `IJ.java` for `SimpleCommands`' `getDirectory` rows, and `Editor.java` for
-    # every `NewPlugin` row, whose arm ends at `new Editor(...)` rather than in its own class
-    # (#294). Five names for three classes, and the two extras are the mechanisms by file.
+    # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
+    # class's own file, and the docstring says why. Four classes have a row in the queue and
+    # seven files are cited: `IJ.java` for `SimpleCommands`' `getDirectory` rows,
+    # `Editor.java` for every `NewPlugin` row (#294), `ImagePlus.java` for `Edit > Paste` (#304).
     sources = {name for sentence in live.values()
-               for name in re.findall(r"\b(\w+\.java):", sentence)}
-    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java",
-                       "Editor.java", "IJ.java"}, sources
+               for name in re.findall(r"(\w+\.java):", sentence)}
+    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
+                       "Clipboard.java", "ImagePlus.java", "IJ.java"}, sources
 
 
 # ---------------------------------------------------------------------------

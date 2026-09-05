@@ -264,20 +264,34 @@ def test_replot_can_never_reach_its_own_body_in_any_state():
 
 
 # ---------------------------------------------------------------------------
-# 3. Gel Analyzer Options..., and the cell no 28-key comparison can check
+# 3. Gel Analyzer Options..., and the cell no whole-cell comparison can check
 # ---------------------------------------------------------------------------
 
 def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all():
     """**Said out loud, because the alternative is a test that passes having watched nothing.**
 
     The module docstring's first draft called this *the first* built row whose observable
-    `PRODUCED` cannot answer, and deriving it refuted that: **six** built rows have a cell
+    `PRODUCED` cannot answer, and deriving it refuted that: **eight** built rows have a cell
     naming an unanswerable key. What is true — and what makes this row's evidence weaker than
-    any of theirs — is that the other five carry answerable keys *beside* the unanswerable
+    most of theirs — is that three of the eight carry answerable keys *beside* the unanswerable
     ones, so `observable()` still compares something on them. This row's cell is one key and
     that key is `prefs`.
 
-    Derived over the whole reference rather than listed, so a sixth row of this shape arriving
+    **Six and eight with [#304](https://github.com/aseeber/PyFiji/issues/304), and the two that
+    joined are the two rows that ticket built which cross to the operating system.**
+    `Copy to System`'s cell is `sysclip` alone and `System Clipboard`'s a-half is `wins` alone,
+    so both are *blind* as well as unanswerable — which is not a gap #304 left but the reason
+    ADR 0014's #211 addendum ruled neither cell an assertion target. Both rows are asserted
+    against something else and `tests/test_clipboard.py` says which: the writer against #188's
+    after-value, the reader against a clipboard the test sets itself.
+
+    So the interesting figure here is no longer the total but the **blind** list, and the
+    lesson this test carries is now sharper than when it was written: a row can be built, and
+    correctly built, and still have a cell this instrument cannot grade — and the honest
+    response is a different assertion rather than a wider `PRODUCED`. `sysclip` is the key that
+    proves it, because producing it is refused by ruling and not by absence.
+
+    Derived over the whole reference rather than listed, so a ninth row of this shape arriving
     makes the docstring's claim fail here instead of quietly becoming untrue.
     """
     unanswerable, blind = [], []
@@ -298,10 +312,10 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 6, "built rows with an unanswerable key in their cell"
-    assert sorted(blind) == ["Concatenate...", "Gel Analyzer Options...",
+    assert len(unanswerable) == 8, "built rows with an unanswerable key in their cell"
+    assert sorted(blind) == ["Concatenate...", "Copy to System", "Gel Analyzer Options...",
                              "Image Sequence...", "Merge Channels..."], (
-        "and four with nothing answerable beside it")
+        "and five with nothing answerable beside it")
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
     assert list(shapes.values()).count(("log", "threw", "wins")) == 3, (
