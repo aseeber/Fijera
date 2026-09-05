@@ -226,7 +226,12 @@ import macro_fork as mf                                                         
 TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
 ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
-DIGEST = "191ae548a1bf3dc25251bce74aac9ee1246e1294e625830c44affa21f9f5d670"
+#: The committed asset's own digest, so a re-derivation that disagrees with what is on disk is
+#: caught before anything reads it. Moved by
+#: [#307](https://github.com/aseeber/PyFiji/issues/307), which added the tenth and eleventh
+#: mechanisms — `GenericDialog.addSlider` and a processor-level threshold — so the asset went
+#: from nine rows to eleven and the digest with it. Re-derive with `--write`, never by hand.
+DIGEST = "fdada82d47339cb63f228de5e534f002eb3743df031856d11bd9fccdff52555a"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -313,6 +318,22 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.gui.Roi", "startPaste"),                         # Roi.java:1741
         ("ij.gui.Roi", "endPaste"),                           # Roi.java:1770
         ("ij.gui.Roi", "abortPaste"),                         # Roi.java:1779
+    }),
+    # `Process ▸ Math ▸ Gamma...`, [#307](https://github.com/aseeber/PyFiji/issues/307). Both
+    # overloads, because `getGammaValue` calls the five-argument one and every other caller in
+    # ij1 calls the four — a walk seeded on only one of them would read a class that reaches
+    # sliders everywhere as reaching none.
+    "GenericDialog.addSlider": frozenset({
+        ("ij.gui.GenericDialog", "addSlider"),                # GenericDialog.java:869,887
+    }),
+    # `Process ▸ Math ▸ NaN Background`, same ticket. **The two getters and not `setThreshold`**,
+    # which is the direction the row needs: `setBackgroundToNaN` never sets a threshold, it asks
+    # what one is, and a row that only ever *wrote* the field would not be blocked by its
+    # absence. `NO_THRESHOLD` is the sentinel the first of them returns and PyFiji has it
+    # already — on the `ImagePlus`, which is the whole of the gap.
+    "a processor-level threshold": frozenset({
+        ("ij.process.ImageProcessor", "getMinThreshold"),     # ImageProcessor.java:792
+        ("ij.process.ImageProcessor", "getMaxThreshold"),     # ImageProcessor.java:797
     }),
 }
 

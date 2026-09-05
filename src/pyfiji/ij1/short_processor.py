@@ -8,7 +8,7 @@ finding `docs/wayfinder/image-calculator.md` §1 is about.
 
 import numpy as np
 
-from pyfiji.ij1 import float_processor, image_plus, image_processor
+from pyfiji.ij1 import float_processor, image_plus, image_processor, shortfall
 
 
 def to_display(img16, dmin, dmax):
@@ -197,6 +197,132 @@ def multiply(pixels, value, signed_16_bit=False):
         v2 = image_plus.java_round_to_int_array(v1 * float(value))   # :507
     v2 = v2 + offset                                      # :557
     return np.clip(v2, 0, 65535).astype(np.uint16)        # :558-562
+
+
+def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
+    """`process(int,double)`, ShortProcessor.java:479-565 — **the whole switch, per pixel**.
+
+    `ShortProcessor` overrides `process` (`:479`, `protected` rather than
+    `ImageProcessor`'s `private`) and redeclares every arithmetic method that would
+    otherwise reach the inherited 256-entry LUT, so this is the method thirteen of
+    `Process ▸ Math`'s rows land in on a 16-bit image. `add` and `multiply` above are its two
+    named arms, kept as separate functions because they had callers before this one existed
+    and because their docstrings carry #93's and #95's findings; both now delegate here, so
+    there is one loop rather than three.
+
+    THE FOUR VALUES READ BEFORE THE LOOP, AND WHY TWO OF THEM ARE PARAMETERS
+    ======================================================================
+
+        double range = getMax()-getMin();
+        int offset = isSigned16Bit()?32768:0;
+        int min2 = (int)getMin() - offset;
+        int max2 = (int)getMax() - offset;
+        int intValue = (int)value;
+
+    `getMin()`/`getMax()` are the **display range**, not the pixel extremes, and reading them
+    is not free: `ShortProcessor.getMin` scans and caches when `minMaxSet` is false
+    (`:248-256`). A `Plane` cannot know whether its range was set, so `dmin`/`dmax` arrive
+    here already resolved by `image_processor.process`, which calls `Plane.range()` — the
+    transcription of exactly that scan-or-read — before delegating. That is the same
+    arrangement `multiply` already documents, generalised: the *caller* owns the read
+    because the side effect on `minMaxSet` is the caller's to carry.
+
+    **`range` is a `double` and `min2`/`max2` are `int`s of the same two numbers**, which is
+    not redundancy: `GAMMA` uses `range` and `LOG`/`EXP` use `max2`, so a display range of
+    `10.7 .. 100.2` gives `range = 89.5` and `max2 = 100`. GAMMA has no caller here (see
+    `image_processor.TABLE_OPS`) so `range` is unused and absent; `min2` and `max2` are not.
+
+    **`offset` is the signed-16-bit shift and it does not cancel outside ADD.** `v1` is the
+    pixel minus it and `v2 += offset` puts it back, so for a sum the two lines are the
+    identity — #93 proved no input could distinguish them — but `MULT`, `LOG`, `SQR` and the
+    rest take their expression *about the shifted zero*, and `min2`/`max2` are shifted with
+    it. `multiply` above says the same thing for one arm; here it is the general rule.
+
+    THE ARMS THAT ARE NOT PER-PIXEL EXPRESSIONS
+    ==========================================
+
+    Three deserve reading before they are trusted:
+
+      * **`LOG` divides by `Math.log(max2)`** (`:527`), so a display range whose top is 1
+        divides by zero and every non-zero pixel becomes `(int)Infinity` —
+        `Integer.MAX_VALUE`, which the clamp lifts to 65535. A top of 0 gives `log(0)` and a
+        NaN, whose `(int)` is 0. Both are Java's answers and both are reproduced rather than
+        guarded, because a guard here would be PyFiji's opinion.
+      * **`EXP` multiplies by `Math.log(max2)/max2`** (`:530`), the same scale inverted, so
+        the pair round-trips a pixel through the *display* range where the 8-bit table
+        round-trips it through 0..255. That is the one place the two implementations of one
+        menu row differ in kind rather than in width.
+      * **`SQR` widens to `double` first** — `double d1 = v1; v2 = (int)(d1*d1)` (`:533-535`)
+        — so 65535 squared is 4.29e9, which overflows `int` and **saturates** to
+        `Integer.MAX_VALUE` under JLS §5.1.3 rather than wrapping. `wide16` carries 65535 and
+        its `sqr` row is that cell.
+
+    `MINIMUM` and `MAXIMUM` compare `v1` against the **`double`** `value` and assign the
+    `int` — `if (v1<value) v2 = intValue` (`:539-543`) — so a fractional bound and its
+    truncation are two different numbers in one line, exactly as the 8-bit table does it.
+    """
+    if op not in image_processor.TABLE_OPS and op != image_processor.ABS:
+        raise shortfall.NotTranscribed(
+            f"ShortProcessor.process's op {op} (:479-565): INVERT (:495-497), FILL "
+            f"(:498-500) and GAMMA (:518-523) have no caller in PyFiji")
+
+    offset = 32768 if signed_16_bit else 0                 # :483
+    # `min2` (`:484`) and `range` (`:481`) are read here by ij1 and **not** here, because
+    # the only two arms that use them are `INVERT` and `GAMMA` and neither has a caller.
+    # Named rather than computed and discarded: a variable no arm reads is a line a reader
+    # has to prove inert, and `dmin` is still a parameter because it is half of what
+    # `Plane.range()` had to resolve for `max2`.
+    max2 = int(float_processor.java_int(float(dmax))) - offset             # :485
+    int_value = int(float_processor.java_int(float(value)))                # :487
+
+    v1 = np.asarray(pixels, dtype=np.int64) - offset       # :492
+
+    if op == image_processor.SET:                          # :502
+        v2 = np.full(v1.shape, int_value, dtype=np.int64)
+    elif op == image_processor.ADD:                        # :505
+        # `int` arithmetic, so it wraps rather than widening — `float_processor
+        # .java_int_sum`, and the `arms` group's two 16-bit `add` rows at `inf` are where a
+        # transcription that stayed in `int64` comes back all-65535 instead of all-0.
+        v2 = float_processor.java_int_sum(v1 + int_value)
+    elif op == image_processor.MULT:                       # :507
+        # `errstate` because `0 * Infinity` is an invalid operation and Java's answer to it
+        # is NaN, which `java_round_to_int_array` then sends to 0 exactly as `Math.round`
+        # does. Only the warning is unwanted; no value changes.
+        with np.errstate(invalid="ignore"):
+            v2 = image_plus.java_round_to_int_array(v1 * float(value))
+    elif op == image_processor.AND:                        # :510
+        v2 = v1 & int_value
+    elif op == image_processor.OR:                         # :513
+        v2 = v1 | int_value
+    elif op == image_processor.XOR:                        # :516
+        v2 = v1 ^ int_value
+    elif op == image_processor.LOG:                        # :524-528
+        with np.errstate(divide="ignore", invalid="ignore"):
+            scale = np.float64(max2) / np.log(np.float64(max2))
+            v2 = np.where(v1 <= 0, 0,
+                          float_processor.java_int(np.log(np.maximum(v1, 1)) * scale))
+    elif op == image_processor.EXP:                        # :530
+        with np.errstate(divide="ignore", invalid="ignore", over="ignore"):
+            scale = np.log(np.float64(max2)) / np.float64(max2)
+            v2 = float_processor.java_int(np.exp(v1 * scale))
+    elif op == image_processor.SQR:                        # :533-535
+        d1 = v1.astype(np.float64)
+        v2 = float_processor.java_int(d1 * d1)
+    elif op == image_processor.SQRT:                       # :537
+        with np.errstate(invalid="ignore"):
+            v2 = float_processor.java_int(np.sqrt(v1.astype(np.float64)))
+    elif op == image_processor.ABS:                        # :539
+        v2 = float_processor.java_int(np.abs(v1.astype(np.float64)))
+    elif op == image_processor.MINIMUM:                    # :541-545
+        v2 = np.where(v1 < float(value), int_value, v1)
+    else:                                                  # MAXIMUM, :546-550
+        v2 = np.where(v1 > float(value), int_value, v1)
+
+    # `v2 += offset` is `int` arithmetic too (`:557`), and it is not inert on a signed image
+    # whose arm saturated: `SQR` on 65535 gives `Integer.MAX_VALUE`, and 32768 past that
+    # wraps negative, which the clamp reads as 0 rather than as 65535.
+    v2 = float_processor.java_int_sum(np.asarray(v2, dtype=np.int64) + offset)   # :557
+    return np.clip(v2, 0, 65535).astype(np.uint16)         # :558-562
 
 
 def threshold(pixels, level):

@@ -1,8 +1,13 @@
 """PyFiji's side of the `ImageMath` reference — build the specimens, then diff every cell.
 
     python tools/image_math_survey.py --write-synth
-    "$JRE/bin/jjs.exe" -cp C:/Utility/Fiji.app/jars/ij-1.54p.jar tools/image_math_reference.js
+    python tools/image_math_survey.py --measure     # the jjs step, and see `measure`
     python tools/image_math_survey.py --compare
+
+The middle line was a `jjs.exe` command line a human had to paste until
+[#307](https://github.com/aseeber/PyFiji/issues/307). It still is one — `measure` prints it
+before it runs it — but it is now behind a flag, which is what makes the reference re-takeable
+by anything that can run this file.
 
 `tools/image_math_reference.js` is the oracle and `docs/wayfinder/image-math-reference.tsv`
 is what it writes. Findings in `docs/wayfinder/image-math.md` (#95).
@@ -49,6 +54,7 @@ import argparse
 import collections
 import csv
 import struct
+import subprocess
 import sys
 from pathlib import Path
 
@@ -58,6 +64,14 @@ REPO = Path(__file__).resolve().parent.parent
 SYNTH = REPO / "build" / "image-math-synth"
 REFERENCE = REPO / "docs" / "wayfinder" / "image-math-reference.tsv"
 ENV = REPO / "docs" / "wayfinder" / "image-math-env.tsv"
+
+#: The install the oracle runs against — the same jar and the same bundled JRE
+#: `docs/wayfinder/reference-run.md` records, spelled the way `tools/affine_fit_survey.py`
+#: spells them (`:112-115`) rather than a second time in a second shape.
+FIJI = Path("C:/Utility/Fiji.app")
+IJ_JAR = FIJI / "jars" / "ij-1.54p.jar"
+JRE = FIJI / "java" / "win64" / "zulu8.60.0.21-ca-fx-jdk8.0.322-win_x64" / "jre"
+ORACLE = REPO / "tools" / "image_math_reference.js"
 
 #: ij1's four `getBitDepth()` answers and the dtype each specimen is built in — 24 is RGB,
 #: which occupies 32 bits and which `Plane` packs `0xAARRGGBB` into a `uint32`.
@@ -339,6 +353,85 @@ def write_synth() -> int:
 
 
 # ---------------------------------------------------------------------------
+# --measure
+# ---------------------------------------------------------------------------
+
+def measure() -> int:
+    """Run the oracle under the bundled JRE's Nashorn, which is the other half of this file.
+
+    **The middle line of the module docstring was a command a human had to paste, and that
+    is why this exists** ([#307](https://github.com/aseeber/PyFiji/issues/307)). Ten of the
+    twenty reference drivers in `tools/` document the `jjs.exe` invocation in a header and
+    none of them runs it; `tools/affine_fit_survey.py:896-925` is the one that does, and
+    `--measure` here is that method applied to this reference rather than a new idea. What
+    it buys is not convenience: an unattended session's allowlist is a list of
+    *interpreters* — `.venv/Scripts/python.exe` is on it and `jjs.exe` is not — so a
+    reference whose only door is a pasted command line cannot be re-taken by anything
+    except a human at a keyboard, while the same measurement behind a tool's flag can.
+    `.claude/ralph/deny_desktop.py` is the half that decides what may run, and it names
+    three `.js` files by name in its `DESKTOP_TOOLS` list — files only a `jjs` command line
+    could ever carry — so a `jjs` reference was expected to be reachable all along.
+
+    **This takes neither lock.** `tools/fiji_locks.py --census` puts
+    `tools/image_math_reference.js` in *neither — runs beside anything*: nothing here
+    launches Fiji, nothing opens a window, and the `-env.tsv` the run writes carries its own
+    evidence in `prefs.ijPrefsSize*`, which are 0 before and after.
+
+    **The exit status is not the instrument**, which is `affine_fit_survey.measure`'s
+    finding and holds here for the same reason: the oracle catches a failed row into an
+    `outcome=THREW` cell and keeps going, so a driver that trusted `subprocess.call` alone
+    would go on to `--compare` against a truncated table and report the hole as a
+    divergence. `rows.threw` in the env table is the tell, and it is the cell
+    `test_the_environment_table_records_the_run_as_preference_free` already asserts.
+
+    **`cwd=REPO`, and it is load-bearing**: the oracle resolves both output paths off
+    `System.getProperty("user.dir")` (`image_math_reference.js:99-101`), so run from
+    anywhere else it writes two files into that directory and leaves the committed
+    reference untouched — a success that measured nothing.
+    """
+    for p in (IJ_JAR, ORACLE, JRE / "bin" / "jjs.exe"):
+        if not p.exists():
+            print(f"absent: {p}", file=sys.stderr)
+            return 1
+    # One jar, because `jjs -cp "a;b"` dies with `Illegal char <:>` — Nashorn hands the
+    # whole string to `Paths.get` rather than splitting on `File.pathSeparator`, and a
+    # repeated `-cp` silently keeps only the last. `docs/agents/measuring.md:572-582`.
+    cmd = [str(JRE / "bin" / "jjs.exe"), "-cp", str(IJ_JAR), str(ORACLE)]
+    print(" ".join(cmd))
+    status = subprocess.call(cmd, cwd=str(REPO))
+    if status != 0:
+        return status
+    if not ENV.exists():
+        print(f"{ENV.name} was not written — the oracle did not reach its writer",
+              file=sys.stderr)
+        return 1
+    env = read_env()
+    if env.get("rows.threw") != "0":
+        print(f"the oracle recorded {env.get('rows.threw')} THREW rows; "
+              f"see the `note` column of {REFERENCE.name}", file=sys.stderr)
+        return 1
+    if env.get("prefs.loaded") != "false":
+        # #89's hazard, and the one thing a re-run can quietly get wrong: a JVM that loaded
+        # this machine's preferences has measured this machine rather than ij1.
+        print(f"the run read preferences (prefs.loaded={env.get('prefs.loaded')}); "
+              f"the reference is not preference-free and must not be committed",
+              file=sys.stderr)
+        return 1
+    print(f"{env.get('rows')} rows, {env.get('rows.ok')} OK, 0 threw; "
+          f"ijPrefs {env.get('prefs.ijPrefsSizeBefore')} -> "
+          f"{env.get('prefs.ijPrefsSizeAfter')} entries")
+    return 0
+
+
+def read_env() -> dict[str, str]:
+    """`docs/wayfinder/image-math-env.tsv` as a mapping, for `measure` and for the test."""
+    if not ENV.exists():
+        raise SystemExit(f"no environment table at {ENV} — run --measure first")
+    with ENV.open(encoding="utf-8", newline="") as fh:
+        return {r["key"]: r["value"] for r in csv.DictReader(fh, delimiter="\t")}
+
+
+# ---------------------------------------------------------------------------
 # --compare
 # ---------------------------------------------------------------------------
 
@@ -464,6 +557,39 @@ def pyfiji_row(row: dict[str, str]) -> dict[str, str]:
             # processor whose range was *set* does not have it moved, and with no such row a
             # transcription that carried the scan unconditionally survived a mutant.
             out = image_processor.threshold(plane, int(row["level"]))
+        elif group == "arms":
+            from pyfiji.ij1 import image_plus
+
+            # `ImageMath.run(add)`, `ImageMath.run(abs) signed-cal`, `ImageMath.run(min)
+            # ranged` — the arg is always the parenthesis and the rest is the row's label.
+            arg = door.split("(")[1].split(")")[0]
+            math = image_math.ImageMath()
+            imp = image_plus.ImagePlus("arms", [plane.pixels], plane.image_type)
+            if row["ctable"] == "signed-cal":
+                # **The `Calibration` predicate, not the processor's table.** `abs` is the
+                # one arm that asks `imp.getCalibration().isSigned16Bit()`, and the
+                # reference installs it on the image for exactly that arm — see
+                # `image_processor.is_signed_16_bit` for the other spelling of "signed".
+                imp.calibration.set_signed_16bit()
+            math.setup(arg, imp)
+            if row["value"] == "default":
+                # **The five rows that set nothing**, so each measures `defaultAddValue` and
+                # its three neighbours rather than measuring the survey. Tested on the
+                # `value` cell and not on `vbits`, because the bitwise arms have no `vbits`
+                # at all and their default row would otherwise be indistinguishable from
+                # their ordinary ones. Same rule as the `row` group's `mulValue unset`.
+                pass
+            elif arg in image_math.BITWISE:
+                # A **string**, straight off the row: `run` is what parses it in base 2, and
+                # the `bad` row's `2` is what proves the parse is reached rather than
+                # bypassed by a survey that pre-converted it.
+                math.and_value = row["value"]
+            elif arg in image_math.NUMERIC_FIELDS:
+                setattr(math, image_math.NUMERIC_FIELDS[arg], value)
+            # `log`, `exp`, `sqr`, `sqrt`, `abs` and `reciprocal` fall through with nothing
+            # set, because they take no argument — the same six that reach `showDialog`'s end
+            # with `gd` still `None`.
+            out = math.run(plane)
         elif group == "row":
             from pyfiji.ij1 import image_plus
 
@@ -540,11 +666,16 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--write-synth", action="store_true",
                     help="build the specimens under build/image-math-synth")
+    ap.add_argument("--measure", action="store_true",
+                    help="re-run tools/image_math_reference.js under the bundled JRE's "
+                         "jjs, rewriting the committed reference and env tables")
     ap.add_argument("--compare", action="store_true",
                     help="diff PyFiji against the recorded reference, row by row")
     args = ap.parse_args(argv)
     if args.write_synth:
         return write_synth()
+    if args.measure:
+        return measure()
     if args.compare:
         return compare()
     ap.print_help()

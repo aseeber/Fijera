@@ -609,13 +609,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     actually stops. The `sources` set below is therefore no longer *"the classes with a row in
     the queue"*; it is the files the arms stop in, and those two descriptions came apart on this
     commit. `Clipboard.java` is in it too, from the same sentence's second citation.
+
+    **25 with [#307](https://github.com/aseeber/PyFiji/issues/307)**, three joining at once
+    from `ij.plugin.filter.ImageMath` — and the ticket that added them took **fourteen** rows
+    *out* of the backlog, so this queue grew while the thing it is a queue for shrank by the
+    largest step it has ever taken. That is the ninety-fourth caution's arithmetic: a class
+    being transcribed moves rows into this queue exactly when the arms that are left are the
+    ones stopping somewhere else.
+
+    **And they add two mechanisms in one commit, which nothing before has done.** `Gamma...`
+    names `GenericDialog.addSlider` and `NaN Background` names a processor-level threshold, so
+    `MECHANISM_NAMES` went from nine entries to eleven — where #290 and #304 each added one and
+    #158 retired one. The pair is worth a line because neither is a piece of ij1 that PyFiji
+    has not reached yet: the first is a widget nobody has built and the second is a field ADR
+    0007 chose to keep on the `ImagePlus`. A mechanism can be this project's own decision.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 22, (
+    assert sum(counts) == len(live) == 25, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in — which since #304 is not always the refusing class's
@@ -623,7 +637,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "IJ.java",
-                       "Clipboard.java", "ImagePlus.java"}, sources
+                       "Clipboard.java", "ImagePlus.java", "ImageMath.java",
+                       "GenericDialog.java", "ImageProcessor.java"}, sources
 
 
 # ---------------------------------------------------------------------------

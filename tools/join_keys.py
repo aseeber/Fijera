@@ -543,12 +543,20 @@ POPULATION = {
     # `command-effects.tsv` by label so a crossing row can be tested for `excluded()`. Two new
     # groups, one new table (`empty-cells.tsv` was read here but never keyed), and `files` does
     # not move because both sit in a file that already had a join.
-    "sites": 93,
-    "groups": 68,
-    "files": 30,
+    # 93 -> 94 with [#307](https://github.com/aseeber/PyFiji/issues/307), and it moves every
+    # figure but `accumulators` and `colliding` for #220's reason: `image_math_survey.read_env`
+    # keys `image-math-env.tsv` on `key`, which is a new group, in a file that had no join, over
+    # a table nothing else reads. The join exists because that reference grew a `--measure`
+    # flag and a run that rewrites a committed asset has to be able to refuse to: `rows.threw`
+    # and `prefs.loaded` are the two cells that say whether the measurement is committable.
+    #
+    # Read off `python tools/join_keys.py` after the flag landed, not added up by hand.
+    "sites": 94,
+    "groups": 69,
+    "files": 31,
     "accumulators": 5,
-    "measured": 63,
-    "tables": 63,
+    "measured": 64,
+    "tables": 64,
     "colliding": 1,
 }
 
@@ -581,6 +589,12 @@ KEYED = (
           'asset:image-census.armed.*.tsv'),
     Keyed('image_census', 'findings', ('label',), "T[f'pristine.{spec}']", '',
           'asset:image-census.pristine.*.tsv'),
+    # [#307](https://github.com/aseeber/PyFiji/issues/307) gave this reference a `--measure`
+    # flag, and `measure` has to read back the env table it just wrote to decide whether the
+    # run is committable — `rows.threw` and `prefs.loaded`. Same shape as `convert32_survey`'s
+    # entry above, down to the reader: one committed two-column table, keyed on `key`.
+    Keyed('image_math_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')", '',
+          'asset:image-math-env.tsv'),
     Keyed('import_survey', 'pane_labels', ('link',), "read_tsv('import-labels.tsv')", '',
           'asset:import-labels.tsv'),
     Keyed('import_survey', 'pane_menu', ('label',), 'ij1_rows', '',

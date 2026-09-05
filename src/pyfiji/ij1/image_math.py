@@ -5,14 +5,24 @@ a nineteen-way `if`/`else if` on that string and every arm is one or two calls i
 `ImageProcessor`, so *the class is thin and the arms are wherever the arithmetic lives*.
 That shape decides how much of it is here.
 
-**Two arms are built: `mul` and `div`, and they are the same call.** #95 asked for
-`Process ▸ Math ▸ Multiply...`, whose one smFRETanalyzer call site is `ip.multiply(1.0/255.0)`
-in `createOverlapMask`. `div` came with it rather than being taken on: `ImageMath.java:63-67`
-is `ip.multiply(1.0/mulValue)` behind one guard, so refusing it would have meant writing a
-`NotTranscribed` for arithmetic that is already here — which is the shape
-[ADR 0018](../../../docs/adr/0018-refusal-classes.md) calls a lie about a class PyFiji has. The
-other seventeen arms refuse **by name**, and each names the `ImageProcessor` method it wants
-rather than naming this class.
+**Sixteen arms are built and three refuse**, which is
+[#307](https://github.com/aseeber/PyFiji/issues/307)'s answer to the seventeen #95 left named.
+#95 asked for `Process ▸ Math ▸ Multiply...`, whose one smFRETanalyzer call site is
+`ip.multiply(1.0/255.0)` in `createOverlapMask`; `div` came with it because
+`ImageMath.java:63-67` is `ip.multiply(1.0/mulValue)` behind one guard, so refusing it would
+have meant writing a `NotTranscribed` for arithmetic that is already here — the shape
+[ADR 0018](../../../docs/adr/0018-refusal-classes.md) calls a lie about a class PyFiji has.
+
+**What #307 found is that the same argument applied to twelve more arms, and the first
+sentence of this docstring is why.** If the class is thin and the arms are wherever the
+arithmetic lives, then seventeen refusals naming seventeen different `ImageProcessor` methods
+were, between them, naming **four**: `ImageProcessor.process`'s 256-entry table and the three
+`process` overrides. PyFiji had one arm of each of three of them. So the cost of fourteen rows
+was twelve `case` labels in four switch statements, and the seventeen sentences had been
+pricing the *menu* rather than the code underneath it.
+
+The three that still refuse each name a different kind of missing thing — a widget, a field
+this project put elsewhere, a language — and none of them is arithmetic. See `MENU_GAPS`.
 
 WHY THE ROWS STILL DO NOT CLICK
 ==============================
@@ -20,8 +30,9 @@ WHY THE ROWS STILL DO NOT CLICK
 `ImageMath` is an `ExtendedPlugInFilter`, so a click goes through `PlugInFilterRunner`,
 built at #106. `showDialog` asks `GUI.newNonBlockingDialog` for a preview checkbox and gets
 the plain `GenericDialog` this repo already had, exactly as `GaussianBlur`'s does — the
-else-arm [#145](https://github.com/aseeber/PyFiji/issues/145) measured. So **both labels
-run**, and what `ip.multiply(v)` answers is arithmetic asserted against 419 measured rows.
+else-arm [#145](https://github.com/aseeber/PyFiji/issues/145) measured. So **all sixteen
+labels run**, and what each answers is arithmetic asserted cell for cell against the
+reference's own measured rows; `tests/test_image_math.py` is where the count lives.
 
 ~~*"`executer.MECHANISM_GAPS`' one entry for the fourth time ... what the `Multiply...` and
 `Divide...` labels answer today is `NeedsMechanism` ... The `GenericDialog` it would be
@@ -46,12 +57,18 @@ resolves this class before it records the preference state has already lost the 
 0 after, so `MACRO_KEY`'s value came back as the literal default. PyFiji reads no preference
 here because the `macro` arm is not built; `MACRO_KEY` is transcribed as the key it is, so that
 whoever builds that arm finds the name rather than inventing one.
+
+**And the reference can now be re-taken without a human at a keyboard**:
+`.venv/Scripts/python.exe tools/image_math_survey.py --measure` runs the `jjs` step its header
+used to only document, which is `tools/affine_fit_survey.py:896`'s pattern applied to this
+reference. #307 needed it before it could measure anything, so the first thing that ticket did
+was re-take the existing 423 rows and check they came back byte-identical.
 """
 from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import image_processor
+from pyfiji.ij1 import image_plus, image_processor
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.plugin_filter import (DOES_ALL, KEEP_PREVIEW, PARALLELIZE_STACKS,
                                       SUPPORTS_MASKING)
@@ -73,21 +90,38 @@ FLAGS = DOES_ALL | SUPPORTS_MASKING | KEEP_PREVIEW | PARALLELIZE_STACKS
 #:
 #: **Measured, not read.** #95's reference has a `row` entry that leaves `mulValue` alone and
 #: records what ij1 then does to a ramp, so this literal is checked against a running ij1 rather
-#: than copied out of the source — which is #87's caution, and the reason the other six
-#: `default*` statics are **not** here. `defaultAddValue`, `defaultMinValue`, `defaultMaxValue`,
-#: `defaultAndValue` and `defaultGammaValue` belong to arms that refuse, so no reference can
-#: check them and a table holding them would be five constants presented as behaviour; the arms
-#: name them in `NOT_TRANSCRIBED` below without valuing them. `defaultMacro` is a seventh case
-#: again: its initialiser reads a preference, so it is not a literal at all — `MACRO_KEY` is the
-#: part of it that is a fact.
+#: than copied out of the source — which is #87's caution.
 #:
-#: The `last*` twins at `:29-35` are absent for the same reason. `showDialog` copies them into
-#: the instance when there is no macro option (`:427-435`) and copies back on the way out
-#: (`:466-474`), so the dialog remembers the last value **per JVM and not per image** — a rule
-#: worth knowing and belonging to the method that is refused.
+#: **Four of the other six statics are now here for the same reason and by the same rule**
+#: ([#307](https://github.com/aseeber/PyFiji/issues/307)): their arms are built, so the `arms`
+#: group can drive each of them with the field left alone and record what ij1 does to a ramp.
+#: A default nothing measures is what this file declined to hold, and the fix was never a
+#: better reading of `:21-26` — it was giving the value a caller.
+#:
+#: The two that are still absent are the two whose arms still refuse. `defaultGammaValue`
+#: belongs to a row waiting on `GenericDialog.addSlider`; `defaultMacro` is not a literal at
+#: all, because its initialiser reads a preference — `MACRO_KEY` is the part of it that is a
+#: fact, and the module docstring says why merely resolving the class is a measurement hazard.
 DEFAULT_MUL_VALUE = 1.25
 
-#: `lastMulValue`, `:31` — **the one of the seven `last*` statics with a built arm**, added by
+#: `:21` — `defaultAddValue`, shared by the `add`, `sub` and `set` arms through `addValue`
+#: (`:37`). Measured by the `arms` group's three `default` rows, which leave the field alone.
+DEFAULT_ADD_VALUE = 25.0
+
+#: `:23` and `:24` — `defaultMinValue` and `defaultMaxValue`. The pair is the reason
+#: *Min...* and *Max...* are not symmetric out of the box: a click-through *Min* raises
+#: nothing (every pixel is already >= 0) and a click-through *Max* clips a 16-bit image to
+#: 255. Both measured rather than read.
+DEFAULT_MIN_VALUE = 0.0
+DEFAULT_MAX_VALUE = 255.0
+
+#: `:25` — `defaultAndValue`, and it is a **string** because the three bitwise arms take one:
+#: `getBinaryValue` puts it in a text field and `Integer.parseInt(andValue, 2)` reads it back
+#: in base 2, so the number this stands for is 240 and the eight characters are what the
+#: dialog holds.
+DEFAULT_AND_VALUE = "11110000"
+
+#: `lastMulValue`, `:31` — the first of the `last*` statics to get a built arm, added by
 #: #145 when `showDialog` arrived. `showDialog` copies it into the instance at `:430` and back
 #: out at `:469`, both under `interactive` (`Macro.getOptions()==null`), so:
 #:
@@ -99,6 +133,20 @@ DEFAULT_MUL_VALUE = 1.25
 #: whatever *Multiply* was last set to. That reads as a defect and is ij1's.
 LAST_MUL_VALUE = DEFAULT_MUL_VALUE
 
+#: `lastAddValue`, `lastMinValue`, `lastMaxValue` and `lastAndValue` — `:29`, `:32`, `:33`,
+#: `:34`. Four more of the same rule, and the sharing is wider than `mul`/`div`'s: `add`,
+#: `sub` and `set` all read and write `lastAddValue`, and all three bitwise arms share
+#: `lastAndValue`. So *Set...* opens at whatever *Add...* was last given, on an image that
+#: has nothing to do with the one *Add* was run on.
+#:
+#: **Module-level and not class-level, because ij1's are `static`.** A second `ImageMath`
+#: sees the first one's values, which is the behaviour, and `show_dialog` is where the two
+#: `interactive` reads that copy them in and out are transcribed.
+LAST_ADD_VALUE = DEFAULT_ADD_VALUE
+LAST_MIN_VALUE = DEFAULT_MIN_VALUE
+LAST_MAX_VALUE = DEFAULT_MAX_VALUE
+LAST_AND_VALUE = DEFAULT_AND_VALUE
+
 #: `showDialog`'s two built arms, `:442-445` — `(title, prompt, digits)`.
 #:
 #: **`digits` is not the number of decimals shown**, it is `getValue`'s third argument, and
@@ -107,15 +155,43 @@ LAST_MUL_VALUE = DEFAULT_MUL_VALUE
 #: that reaches a field — it is the flag that makes `Analyzer.getPrecision()` win. Recorded as
 #: ij1's literal so the derivation stays visible; the preference half PyFiji does not read.
 #:
-#: **Only the built args**, for `DEFAULT_MUL_VALUE`'s reason: the five other numeric arms and
-#: the two non-numeric ones (`gamma` is a *slider* at `:166-175`, `macro` a string field with a
-#: help URL at `:409-422`) belong to refusals, so their titles are strings no reference checks.
+#: **Only the built args**, for `DEFAULT_MUL_VALUE`'s reason: the two that are left out
+#: (`gamma` is a *slider* at `:166-175`, `macro` a string field with a help URL at `:409-422`)
+#: belong to refusals, so their titles would be strings no reference checks.
 #: `test_show_dialog_refuses_by_name_and_names_one_mechanism` asserts the table is a subset of
 #: `BUILT`, which is what keeps that true as arms arrive.
+#:
+#: **`digits` is 0 for every arm but `mul` and `div`** (`:438-461`), and 0 is not "no
+#: decimals": `getValue`'s test is `digits>0 || (int)defaultValue!=defaultValue`, so a 0 with
+#: an integral default leaves `digits` at 0 and a 0 with a fractional one still goes to
+#: `Analyzer.getPrecision()`. The 2 on `mul`/`div` is the flag that makes the first half true
+#: unconditionally. Recorded as ij1's literal so the derivation stays visible.
 DIALOGS: dict[str, tuple[str, str, int]] = {
+    "add": ("Add", "Value: ", 0),            # :438-439
+    "sub": ("Subtract", "Value: ", 0),       # :440-441
     "mul": ("Multiply", "Value: ", 2),       # :442-443
     "div": ("Divide", "Value: ", 2),         # :444-445
+    "min": ("Min", "Value: ", 0),            # :452-453
+    "max": ("Max", "Value: ", 0),            # :454-455
+    "set": ("Set", "Value: ", 0),            # :458-461, and see `show_dialog` for the
+                                             # prompt RGB gets instead
 }
+
+#: `getBinaryValue`'s three arms, `:446-451` — `(title, prompt)`, and no digit count at all
+#: because the field is a string field (`:158-165`). The prompt is `"Value (binary): "` on all
+#: three, which is the only place ij1 tells the user the base.
+BINARY_DIALOGS: dict[str, tuple[str, str]] = {
+    "and": ("AND", "Value (binary): "),      # :446-447
+    "or": ("OR", "Value (binary): "),        # :448-449
+    "xor": ("XOR", "Value (binary): "),      # :450-451
+}
+
+#: `showDialog`'s RGB prompt for the `set` arm, `:459-460` — `boolean rgb = imp.getBitDepth()
+#: ==24; String prompt = rgb?"Value (0-255): ":"Value: "`. **It is the only per-image text in
+#: the whole method**, and it is a claim the arm does not enforce: `ColorProcessor.set(double)`
+#: has no clamp, so typing 1000000 into a field labelled `(0-255)` writes 1000000. See
+#: `color_processor.set_value`.
+SET_RGB_PROMPT = "Value (0-255): "
 
 #: The seventeen arms that refuse, and **what each names is the `ImageProcessor` method it
 #: wants** rather than this class. `run` looks the arg up here, so an arg ij1 does not have at
@@ -126,53 +202,59 @@ DIALOGS: dict[str, tuple[str, str, int]] = {
 #: `test_every_arm_of_the_menu_row_is_built_or_named` can assert the table covers exactly
 #: `IJ_Props.txt`'s nineteen args minus the two built ones — a count no prose can keep true.
 NOT_TRANSCRIBED: dict[str, str] = {
-    "add": ("ImageMath's add arm (:57-58) needs ImageProcessor.add(double) at :2170 on all "
-            "four processors. PyFiji has byte_processor.add and short_processor.add, both "
-            "built for NewImage's noise fills; the FloatProcessor arm (:529) and "
-            "ColorProcessor's inherited 256-entry table are not built"),
-    "sub": ("ImageMath's sub arm (:59-60) needs ImageProcessor.subtract(double) at "
-            ":2173-2175, which is add(-value) — so the same four arms as add above"),
-    "and": ("ImageMath's and arm (:68-74) needs the AND arm of process at :1053, "
-            "Integer.parseInt(value, 2) for the binary string, and IJ.error on a "
-            "NumberFormatException. FloatProcessor.and is {} at :532"),
-    "or": ("ImageMath's or arm (:75-81) needs the OR arm of process at :1056, as and above; "
-           "FloatProcessor.or is {} at :533"),
-    "xor": ("ImageMath's xor arm (:82-88) needs the XOR arm of process at :1059, as and "
-            "above; FloatProcessor.xor is {} at :534"),
-    "min": ("ImageMath's min arm (:89-92) needs the MINIMUM arm of process at :1080-1083 and "
-            "resetMinAndMax on everything that is not a ByteProcessor"),
-    "max": ("ImageMath's max arm (:93-96) needs the MAXIMUM arm of process at :1086-1089 and "
-            "the same conditional resetMinAndMax"),
-    "gamma": ("ImageMath's gamma arm (:97-105) needs the GAMMA arm of process, which is a "
-              "*different expression* on each of three processors (:1065 over 0..255, "
-              ":517-521 over the 16-bit display range, :477-481 over the float value) plus "
-              "the 0.05..5.0 guard and its IJ.error"),
-    "set": ("ImageMath's set arm (:106-107) needs the SET arm of process at :1041, and "
-            "ColorProcessor.set(double) at :317 is its own override rather than the table"),
-    "log": ("ImageMath's log arm (:108-109) needs the LOG arm of process — three expressions "
-            "again (:1069-1073 with the 255/ln(255) scale, :524-528 with max2/ln(max2), "
-            ":484-485 raw)"),
-    "exp": ("ImageMath's exp arm (:110-111) needs the EXP arm of process (:1076, :531, :487)"),
-    "sqr": ("ImageMath's sqr arm (:112-113) needs the SQR arm of process (:1078-1080, "
-            ":533-535, :489-491)"),
-    "sqrt": ("ImageMath's sqrt arm (:114-115) needs the SQRT arm of process (:1082, :537, "
-             ":492-495)"),
-    "reciprocal": ("ImageMath's reciprocal arm (:116-127) is not a process op at all: it is a "
-                   "getf/setf loop over ip.getRoi() writing NaN where the pixel was 0, and it "
-                   "needs a processor-level roi, which ADR 0007's Plane does not have"),
-    "nan": ("ImageMath's nan arm (:128-129) needs setBackgroundToNaN (:178-204), which reads "
-            "getMinThreshold/getMaxThreshold off the processor — a threshold Plane does not "
-            "carry — and IJ.error on anything that is not a thresholded FloatProcessor"),
-    "abs": ("ImageMath's abs arm (:130-135) needs the ABS arm of process (:1076 is absent on "
-            "ByteProcessor, :539 and :494 exist) and imp.getCalibration().isSigned16Bit(), "
-            "which is the *Calibration* predicate and not ShortProcessor's"),
-    "macro": ("ImageMath's macro arm (:136-137) needs applyMacro (:230-397), which runs "
-              "ij.macro.Interpreter over every pixel with v, x, y, z, w, h, d and a bound per "
-              "iteration — the macro language, which PyFiji does not have"),
+    "gamma": ("ImageMath's gamma arm (ImageMath.java:97-105) computes, but its dialog cannot "
+              "be built: getGammaValue (ImageMath.java:166-175) is gd.addSlider(\"Value:\", "
+              "0.0, 5.0, value, 0.02) on every install that is not headless "
+              "(GenericDialog.java:887), and PyFiji's GenericDialog has no slider — so the "
+              "row has no way to be given the one number it needs"),
+    "nan": ("ImageMath's nan arm (ImageMath.java:128-129) needs setBackgroundToNaN "
+            "(ImageMath.java:178-204), which reads getMinThreshold and getMaxThreshold off "
+            "the processor (ImageProcessor.java:792-799) — a processor-level threshold, "
+            "which ADR 0007 put on the ImagePlus instead and Plane does not carry"),
+    "macro": ("ImageMath's macro arm (ImageMath.java:136-137) needs applyMacro "
+              "(ImageMath.java:230-397), which runs ij.macro.Interpreter over every pixel "
+              "with v, x, y, z, w, h, d and a bound per iteration — the macro language, "
+              "which PyFiji does not have"),
 }
 
-#: The two args `run` answers, and `IJ_Props.txt`'s `math03` and `math04`.
-BUILT: frozenset[str] = frozenset({"mul", "div"})
+#: The sixteen args `run` answers, and `IJ_Props.txt`'s `math01` to `math19` less the three
+#: above. Fourteen of them arrived with
+#: [#307](https://github.com/aseeber/PyFiji/issues/307), which is the ticket for the
+#: seventeen rows #95 left named; `mul` and `div` are #95's and #145's.
+BUILT: frozenset[str] = frozenset({
+    "mul", "div", "add", "sub", "set", "and", "or", "xor", "min", "max",
+    "log", "exp", "sqr", "sqrt", "abs", "reciprocal"})
+
+#: `showDialog`'s numeric arms and which instance field each fills — `:436-461`. `add`,
+#: `sub` and `set` share `addValue`, which is ij1's own arrangement and not a simplification:
+#: typing 25 into *Add* and then opening *Subtract* offers 25 back, per JVM and not per image,
+#: exactly as `mul` and `div` share `mulValue`.
+NUMERIC_FIELDS: dict[str, str] = {
+    "add": "add_value", "sub": "add_value", "set": "add_value",
+    "mul": "mul_value", "div": "mul_value",
+    "min": "min_value", "max": "max_value",
+}
+
+#: The three arms whose argument is a **binary string** rather than a number, `:70`, `:77`
+#: and `:84`. `getBinaryValue` is a `gd.addStringField`, so what reaches `run` is text and
+#: `Integer.parseInt(value, 2)` is what makes it a number — see `run`'s `_parse_binary`.
+BITWISE: dict[str, int] = {
+    "and": image_processor.AND,                           # :70
+    "or": image_processor.OR,                             # :77
+    "xor": image_processor.XOR,                           # :84
+}
+
+#: The five arms that are one `process` op and nothing else. `sub` is **not** here because
+#: `ImageProcessor.subtract(double)` is `add(-value)` (`:2173-2175`) and the negation is the
+#: arm's own line; `min` and `max` are not here because each follows its op with a
+#: conditional `resetMinAndMax`; `set` is not here because RGB takes an override.
+PLAIN_OPS: dict[str, int] = {
+    "add": image_processor.ADD,                           # :57-58
+    "log": image_processor.LOG,                           # :108-109
+    "exp": image_processor.EXP,                           # :110-111
+    "sqr": image_processor.SQR,                           # :112-113
+    "sqrt": image_processor.SQRT,                         # :114-115
+}
 
 
 class ImageMath:
@@ -196,10 +278,18 @@ class ImageMath:
         #: `reciprocal` arms when the image is the wrong type. So it is not only "the user
         #: pressed cancel": three arms set it themselves as a way of declining.
         self.canceled = False
-        #: `:38-43`, the instance copies of the statics, and the only one with a built arm.
-        #: `:38` is `private double mulValue = defaultMulValue`, so an `ImageMath` nobody
-        #: configures multiplies by 1.25 — which #95's reference measures rather than assumes.
+        #: `:37-42`, the instance copies of the statics. `:38` is
+        #: `private double mulValue = defaultMulValue`, so an `ImageMath` nobody configures
+        #: multiplies by 1.25 — which #95's reference measures rather than assumes, and the
+        #: four beside it are #307's four `default` rows in the `arms` group.
+        #:
+        #: `gammaValue` and `macro` are the two that are absent, because their arms are
+        #: `MENU_GAPS` — see `NOT_TRANSCRIBED`.
         self.mul_value = DEFAULT_MUL_VALUE
+        self.add_value = DEFAULT_ADD_VALUE                # :37
+        self.min_value = DEFAULT_MIN_VALUE                # :39
+        self.max_value = DEFAULT_MAX_VALUE                # :40
+        self.and_value = DEFAULT_AND_VALUE                # :41
         #: `:20` and `:21` — the dialog and the runner, both set by `showDialog` and read by
         #: `previewing()` and `dialogItemChanged`. `None` until then, which is the state
         #: `:462`'s `gd!=null` test is about: an arg in neither table leaves it null and
@@ -277,43 +367,182 @@ class ImageMath:
         """
         if self.canceled:                                     # :55-56
             return plane
-        if self.arg == "mul":                                 # :57
-            return self._multiply(plane, self.mul_value, roi)               # :62
-        if self.arg == "div":                                 # :63
+
+        arg = self.arg
+        if arg in PLAIN_OPS:                                  # :57-58, :108-115
+            return self._process(plane, PLAIN_OPS[arg], self.add_value, roi)
+        if arg == "sub":                                      # :59-60
+            # `ImageProcessor.subtract(double)` is `add(-value)` (`:2173-2175`) on every one
+            # of the four processors — there is no SUB op code at all. So a subtraction is
+            # the ADD table built from a negated argument, and `subtract(-0.0)` and
+            # `add(0.0)` are the same table: the negation happens in `double` before any
+            # `(int)` cast, which is why it is written here and not inside the arm.
+            return self._process(plane, image_processor.ADD, -self.add_value, roi)
+        if arg == "mul":                                      # :61-62
+            return self._process(plane, image_processor.MULT, self.mul_value, roi)
+        if arg == "div":                                      # :63
             if self.mul_value == 0.0 and self.imp.bit_depth() != 32:        # :64
                 return plane                                                # :65
             with np.errstate(divide="ignore"):
                 reciprocal = float(np.float64(1.0) / np.float64(self.mul_value))
-            return self._multiply(plane, reciprocal, roi)                   # :67
-        if self.arg in NOT_TRANSCRIBED:
-            raise NotTranscribed(NOT_TRANSCRIBED[self.arg])
+            return self._process(plane, image_processor.MULT, reciprocal, roi)   # :67
+        if arg in BITWISE:                                    # :68-88
+            parsed = self._parse_binary()
+            if parsed is None:
+                return plane
+            return self._process(plane, BITWISE[arg], parsed, roi)
+        if arg == "min":                                      # :89-92
+            out = self._process(plane, image_processor.MINIMUM, self.min_value, roi)
+            return self._reset_unless_byte(out)
+        if arg == "max":                                      # :93-96
+            out = self._process(plane, image_processor.MAXIMUM, self.max_value, roi)
+            return self._reset_unless_byte(out)
+        if arg == "set":                                      # :106-107
+            return self._process(plane, image_processor.SET, self.add_value, roi)
+        if arg == "reciprocal":                               # :116-127
+            if plane.bit_depth != 32:                         # :117
+                self.canceled = True                          # :118
+                return plane                                  # :119
+            return self._reciprocal(plane, roi)
+        if arg == "abs":                                      # :130-135
+            # **The predicate is `Calibration`'s and not `ShortProcessor`'s**, and the two
+            # can disagree — see `image_processor.is_signed_16_bit`, which is the *other*
+            # one. `imp.getCalibration()` is what this arm asks, so a 16-bit processor
+            # carrying the signed calibration *table* but hung on an uncalibrated image
+            # declines here, and one whose image is calibrated does not.
+            signed = self.imp is not None and self.imp.calibration.is_signed_16bit()
+            if plane.image_type == image_plus.GRAY32 or signed:              # :131
+                out = self._process(plane, image_processor.ABS, 0.0, roi)    # :132
+                return image_processor.reset_min_and_max(out)                # :133
+            self.canceled = True                                             # :135
+            return plane
+        if arg in NOT_TRANSCRIBED:
+            raise NotTranscribed(NOT_TRANSCRIBED[arg])
         # ij1's chain has no `else`: an unknown arg falls off the end of `run` and the
         # processor is returned untouched (`:138-140`). Transcribed as that, and not as an
         # error, because `Executer` reaching this class with an arg outside the table would
         # mean the *command table* was wrong and a silent no-op is what ij1 would do.
         return plane
 
-    @staticmethod
-    def _multiply(plane, value, roi):
-        """`ip.multiply(value)` **through the processor's roi** — `process`' loop bounds.
+    def _parse_binary(self):
+        """`Integer.parseInt(andValue, 2)` and its `catch`, ImageMath.java:69-74.
 
-        `roi is None` is the whole plane, which is both `run`'s direct callers (#95's own
-        survey groups) and the runner's answer for an image with no area selection
+        The `and` arm's copy; `or` (`:76-81`) and `xor` (`:83-88`) are the same six lines with
+        one method name changed, which is why one helper serves all three.
+
+            try { ip.and(Integer.parseInt(andValue,2)); }
+            catch (NumberFormatException e) {
+                andValue = defaultAndValue;
+                IJ.error("Binary number required");
+            }
+
+        Three things the shape decides, and the `arms` group's `bad` row measures all three.
+
+        **The `try` wraps the call as well as the parse**, but only the parse can throw the
+        exception it catches, so the arm is exactly: parse, and on failure put the field back
+        and say so. Returning `None` rather than raising is that structure — ij1 leaves `run`
+        with the pixels untouched and *without* setting `canceled`, so a stack's next slice
+        tries again and errors again, once per slice.
+
+        **`IJ.error` takes one argument, so its title is null** — and `abortMacro` is
+        `title!=null` (`IJ.java:843`), so a bad binary number in a macro does **not** abort
+        the macro. The two-argument `IJ.error` three arms away, in `setBackgroundToNaN`, does.
+
+        **The base is 2 and `Integer.parseInt` is stricter than a reader expects**: it accepts
+        a leading `-`, so `-1` parses to -1 and `and(-1)` is the identity mask, and it rejects
+        a leading `+0b`, spaces and any digit above 1. Python's `int(s, 2)` accepts `_`
+        separators and a `0b` prefix, which Java's does not, so the parse is written out
+        rather than delegated.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        text = str(self.and_value)
+        body = text[1:] if text[:1] in "+-" else text
+        if body and all(c in "01" for c in body):
+            parsed = int(text, 2)
+            # Java's `parseInt` throws for anything outside `int`; the callers below all
+            # narrow to `int` anyway, so the bound is checked here where the exception is.
+            if -(2 ** 31) <= parsed <= 2 ** 31 - 1:
+                return parsed
+        self.and_value = DEFAULT_AND_VALUE                    # :72
+        IJ.error("Binary number required")                    # :73
+        return None
+
+    @staticmethod
+    def _reset_unless_byte(plane):
+        """`if (!(ip instanceof ByteProcessor)) ip.resetMinAndMax()`, ImageMath.java:91-92.
+
+        The `min` and `max` arms are the only two that touch the display range themselves,
+        and the condition is a **class test rather than a bit depth**: `ColorProcessor` is not
+        a `ByteProcessor`, so an RGB image is reset even though its range is a pair of field
+        initialisers with no scan behind them and the reset cannot move it.
+
+        Transcribed as the test ij1 makes rather than as its effect, because the effect is
+        type-dependent and the test is not: on 16-bit the reset replaces the pre-op range
+        `process` had just cached with a scan of the *new* pixels, which is the one place a
+        `Process ▸ Math` row deliberately undoes `process`'s own side effect.
+        """
+        if plane.image_type in (image_plus.GRAY8, image_plus.COLOR_256):
+            return plane
+        return image_processor.reset_min_and_max(plane)
+
+    @staticmethod
+    def _reciprocal(plane, roi):
+        """The `reciprocal` arm, ImageMath.java:116-127 — **not a `process` op at all**.
+
+            if (ip.getBitDepth()!=32) { canceled = true; return; }
+            Rectangle roi = ip.getRoi();
+            for (int y=roi.y; y<(roi.y+roi.height); y++)
+                for (int x=roi.x; x<(roi.x+roi.width); x++) {
+                    float value = ip.getf(x,y);
+                    ip.setf(x,y,value==0f?Float.NaN:1f/value);
+                }
+
+        A `getf`/`setf` loop written out in the plugin, which is why it is the one arm with no
+        `ImageProcessor` method behind it and the one whose roi is read from the processor
+        rather than walked by `process`. PyFiji's `run` is handed the rectangle by
+        `plugin_filter_runner`, so the two agree without a processor-level roi.
+
+        **`1f/0f` is not what happens.** The `value==0f` test comes first and writes
+        `Float.NaN`, so a zero pixel becomes NaN rather than `+Infinity` — and `-0.0f == 0f`
+        is true in Java, so a negative zero takes the same branch. Every other pixel gets a
+        genuine float division, including one that was already NaN (`NaN==0f` is false, and
+        `1f/NaN` is NaN, so it stays), and `1f/Infinity` is 0.
+
+        **The refusal sets `canceled` and returns**, so a 17-slice 8-bit stack does nothing on
+        the first slice and then nothing on the remaining sixteen for a *different* reason:
+        `run`'s first two lines see `canceled` and leave immediately. It never reaches
+        `IJ.error`, so a click on an 8-bit image is silent. The guard itself is in `run`,
+        beside the other two arms that decline that way.
+        """
+        x, y, w, h = roi if roi is not None else (0, 0, plane.width, plane.height)
+        pixels = plane.pixels.copy()
+        window = pixels[y:y + h, x:x + w]
+        with np.errstate(divide="ignore", invalid="ignore"):
+            # `float_processor.java_float` is not needed: both operands are already
+            # `float32`, so numpy's division is the single-rounding one Java's `1f/value` is.
+            recip = np.float32(1.0) / window
+        pixels[y:y + h, x:x + w] = np.where(window == np.float32(0),
+                                            np.float32("nan"), recip)     # :124
+        return plane.like(pixels)
+
+    @staticmethod
+    def _process(plane, op, value, roi):
+        """One arm's `ImageProcessor` call, **through the processor's roi**.
+
+        `roi is None` is the whole plane, which is both `run`'s direct callers (the survey's
+        own groups) and the runner's answer for an image with no area selection
         (`prepareProcessor:212-213` sets a null roi for a line, and `set_roi` returns the
         whole plane for `None`).
 
-        The two `multiply` calls are not a duplicate: the first computes the roi's new
-        pixels and the second is called **for its display range only**, over the untouched
-        plane, because ij1 read `getMin()`/`getMax()` before the switch. Splitting them is
-        `tools/image_math_survey.py`'s `roi` group and its comment.
+        Thirteen of the sixteen built arms come through here and each of them differs from
+        its neighbours only in the op code, which is the shape `run`'s nineteen-way `if`
+        chain has in ij1 too — every arm is one or two calls into `ImageProcessor`. The roi
+        and the display range are `image_processor.process`'s business; this method's whole
+        job is that the arm does not have to know which of the four implementations it
+        reached. Until #307 it was `_multiply` and it took no op code, because there was one.
         """
-        if roi is None:
-            return image_processor.multiply(plane, value)
-        x, y, w, h = roi
-        done = image_processor.multiply(plane.like(plane.pixels[y:y + h, x:x + w]), value)
-        pixels = plane.pixels.copy()
-        pixels[y:y + h, x:x + w] = done.pixels
-        return image_processor.multiply(plane, value).like(pixels)
+        return image_processor.process(plane, op, value, roi)
 
     def _get_value(self, title, prompt, default_value, digits, imp, pfr):
         """`getValue`, ImageMath.java:146-157 — and **the digits argument is a flag**.
@@ -385,28 +614,78 @@ class ImageMath:
         from pyfiji.ij1 import macro
         from pyfiji.ij1.ij import setup_dialog
 
-        global LAST_MUL_VALUE
+        global LAST_ADD_VALUE, LAST_AND_VALUE, LAST_MAX_VALUE
+        global LAST_MIN_VALUE, LAST_MUL_VALUE
 
         self.pfr = pfr                                        # :425
         interactive = macro.get_options() is None             # :426
 
         if interactive:                                       # :427-435
-            # Only `mul_value` of the seven; the other six belong to refused arms and are
-            # absent for `DEFAULT_MUL_VALUE`'s stated reason.
-            self.mul_value = LAST_MUL_VALUE
-        if self.arg in DIALOGS:                               # :442-445
+            # Five of the seven. `gammaValue` and `macro` belong to the two arms that are
+            # still `MENU_GAPS`, so their statics are absent for `DEFAULT_MUL_VALUE`'s
+            # stated reason rather than skipped here.
+            self.add_value = LAST_ADD_VALUE                   # :428
+            self.mul_value = LAST_MUL_VALUE                   # :429
+            self.min_value = LAST_MIN_VALUE                   # :430
+            self.max_value = LAST_MAX_VALUE                   # :431
+            self.and_value = LAST_AND_VALUE                   # :432
+        if self.arg in DIALOGS:                               # :438-461
             title, prompt, digits = DIALOGS[self.arg]
-            self._get_value(title, prompt, self.mul_value, digits, imp, pfr)
+            if self.arg == "set" and imp is not None and imp.bit_depth() == 24:
+                # The one per-image line in the method (`:459-460`), and the only prompt in
+                # `Process ▸ Math` that names a range. `color_processor.set_value` is where
+                # the range is *not* enforced.
+                prompt = SET_RGB_PROMPT
+            field = getattr(self, NUMERIC_FIELDS[self.arg])
+            self._get_value(title, prompt, field, digits, imp, pfr)
+        elif self.arg in BINARY_DIALOGS:                      # :446-451
+            title, prompt = BINARY_DIALOGS[self.arg]
+            self._get_binary_value(title, prompt, self.and_value, imp, pfr)
         elif self.arg in NOT_TRANSCRIBED:
             raise NotTranscribed(
                 f"{NOT_TRANSCRIBED[self.arg]}. Its dialog would be "
-                f"ImageMath.showDialog's {self.arg!r} arm, which is built for mul and div "
-                f"only — see image_math.DIALOGS")
-        if self.gd is not None and self.gd.was_canceled:       # :462-463
-            return plugin_filter.DONE
-        if interactive:                                       # :465-474
-            LAST_MUL_VALUE = self.mul_value
+                f"ImageMath.showDialog's {self.arg!r} arm — see image_math.DIALOGS and "
+                f"image_math.BINARY_DIALOGS for the fifteen that are built")
+        # **Six args reach here with `gd` still `None` and that is not a fall-through.**
+        # `log`, `exp`, `sqr`, `sqrt`, `abs` and `reciprocal` are in neither dialog table
+        # because ij1's chain has no arm for them either: they take no argument, so
+        # `showDialog` runs from `:436` to `:463` without opening anything and returns
+        # `IJ.setupDialog`. The `gd!=null` half of the next test is what lets that happen.
+        if self.gd is not None and self.gd.was_canceled:       # :463
+            return plugin_filter.DONE                         # :464
+        if interactive:                                       # :466-474
+            LAST_ADD_VALUE = self.add_value                   # :467
+            LAST_MUL_VALUE = self.mul_value                   # :468
+            LAST_MIN_VALUE = self.min_value                   # :469
+            LAST_MAX_VALUE = self.max_value                   # :470
+            LAST_AND_VALUE = self.and_value                   # :471
         return setup_dialog(imp, FLAGS)                       # :475
+
+    def _get_binary_value(self, title, prompt, default_value, imp, pfr):
+        """`getBinaryValue`, ImageMath.java:158-165 — `getValue`'s shape with a text field.
+
+            gd = GUI.newNonBlockingDialog(title, imp);
+            gd.addStringField(prompt, defaultValue);
+            gd.addPreviewCheckbox(pfr);
+            gd.addDialogListener(this);
+            gd.showDialog();
+
+        Five lines against `getValue`'s eight, and the three that are missing are the whole
+        of the `Analyzer.getPrecision()` business — a string field has no digit count. So the
+        binary arms are the only `Process ▸ Math` rows whose dialog does not depend on a
+        preference, and `AND...`, `OR...` and `XOR...` are identical but for the title.
+
+        `addStringField(label, text)` is the two-argument overload, whose column count is 8
+        by default (`GenericDialog.java:399-401`) — narrower than the 12 `getValue` asks for,
+        on the field that holds the longer text.
+        """
+        from pyfiji.ij1 import gui
+
+        self.gd = gui.new_non_blocking_dialog(title, imp)      # :159
+        self.gd.add_string_field(prompt, default_value)        # :160
+        self.gd.add_preview_checkbox(pfr)                      # :161
+        self.gd.add_dialog_listener(self)                      # :162
+        self.gd.show_dialog()                                  # :163
 
     def set_n_passes(self, n_passes):
         """`setNPasses`, ImageMath.java:512-513 — **empty in ij1, and load-bearing anyway**.
@@ -450,28 +729,40 @@ class ImageMath:
         """
         from pyfiji.ij1.ij import IJ
 
-        if self.arg in DIALOGS:                               # :487-488
-            self.mul_value = gd.get_next_number()
+        if self.arg in DIALOGS:                               # :485-494
+            # `NUMERIC_FIELDS` is the same table `show_dialog` reads, so the field the
+            # listener writes back is by construction the field the dialog was opened on.
+            # ij1 spells the pairing twice — once at `:438-461` and once at `:485-494` — and
+            # a transcription with two tables would let them drift.
+            setattr(self, NUMERIC_FIELDS[self.arg], gd.get_next_number())
+        elif self.arg in BITWISE:                             # :489-490
+            # **A string, not a number**, so `invalidNumber()` below has nothing to look at:
+            # the three bitwise arms can never set `canceled` here, and a value that is not
+            # binary is caught by `run`'s `parseInt` instead — one dialog dismissal later.
+            self.and_value = gd.get_next_string()
         self.canceled = gd.invalid_number                     # :505
         if gd.was_oked and self.canceled:                     # :506-509
             IJ.error("Value is invalid.")
             return False
         return True                                           # :510
 
-#: `Process ▸ Math`'s two **clickable** rows, `IJ_Props.txt`'s `math03` and `math04` — and
-#: `MENU_GAPS` until #145, where both said *"a non-blocking GenericDialog"*.
+#: `Process ▸ Math`'s **sixteen clickable rows** — `IJ_Props.txt`'s `math01` to `math19` less
+#: the three in `MENU_GAPS` below. Two of them were `MENU_GAPS` until #145, where both said
+#: *"a non-blocking GenericDialog"*; the other fourteen were `NotBuilt` until
+#: [#307](https://github.com/aseeber/PyFiji/issues/307).
 #:
 #: The mechanism was never owed. `GUI.newNonBlockingDialog`'s **else-arm** (`GUI.java:291-292`)
 #: returns the plain `GenericDialog` this project has built since #86, and the three conjuncts
 #: that pick it start with bit 12 of `options2` — clear in ij1's own `defaultOptions` and clear
 #: in the team's `prefs.options2=2`. `gui.new_non_blocking_dialog` is the guard.
 #:
-#: **Two of nineteen, and the narrowing is still the point.** `ij.plugin.filter.ImageMath` backs
-#: nineteen `Process ▸ Math` rows; the other seventeen are `NotTranscribed` inside this class and
-#: keep answering `NotBuilt` with the class name, which is true of them — the class is where the
-#: work would go and it has not been done. `showDialog` raises for them one step earlier than
-#: `run` does, naming the same `NOT_TRANSCRIBED` sentence plus the dialog arm, so a click on
-#: `Add...` says what it wants before it says the dialog does not exist.
+#: **What #307 found is that the class is thin and the arms were already nearly here.** The
+#: module docstring said so in #95 — *"every arm is one or two calls into `ImageProcessor`, so
+#: the class is thin and the arms are wherever the arithmetic lives"* — and the arithmetic
+#: turned out to be four `process(op, value)` implementations, three of which PyFiji had
+#: transcribed one arm of apiece. So fourteen rows cost four switch statements rather than
+#: fourteen transcriptions, and the seventeen refusal sentences #95 wrote each naming a
+#: *different* `ImageProcessor` method were, between them, naming the same four methods.
 #:
 #: `Divide...` is here because `ImageMath.java:63-67` is `ip.multiply(1.0/mulValue)` behind one
 #: guard: the same arithmetic, so refusing it would have been ADR 0018's lie about a class PyFiji
@@ -480,15 +771,48 @@ class ImageMath:
 #: What is still refused is `IJ.setupDialog` **with a stack in front** (`ij.setup_dialog`), which
 #: `IJ.java:1256`'s `stackSize>1` guard keeps out of a single-plane click entirely.
 #:
-#: `BUILT_LABELS` below is both of them, and it is declared rather than defaulted because
+#: `BUILT_LABELS` below is all sixteen, and it is declared rather than defaulted because
 #: [#141](https://github.com/aseeber/PyFiji/issues/141) requires it of every module registered
-#: under more than one label — the seventeen `Process ▸ Math` rows this class does *not* claim are
-#: registered by `executer.register_menu_rows` under `NotBuilt`, so they are outside `MENU_ROWS`
-#: and outside this tuple for the same reason.
-BUILT_LABELS = ("Multiply...", "Divide...")
+#: under more than one label.
+BUILT_LABELS = ("Add...", "Subtract...", "Multiply...", "Divide...", "AND...", "OR...",
+                "XOR...", "Min...", "Max...", "Set...", "Log", "Exp", "Square",
+                "Square Root", "Abs", "Reciprocal")
 
 MENU_ROWS = {
-    "Multiply...": "mul",                     # IJ_Props.txt math03
-    "Divide...": "div",                       # IJ_Props.txt math04
+    "Add...": "add",                          # IJ_Props.txt math01
+    "Subtract...": "sub",                     # math02
+    "Multiply...": "mul",                     # math03
+    "Divide...": "div",                       # math04
+    "AND...": "and",                          # math05
+    "OR...": "or",                            # math06
+    "XOR...": "xor",                          # math07
+    "Min...": "min",                          # math08
+    "Max...": "max",                          # math09
+    "Set...": "set",                          # math11
+    "Log": "log",                             # math12
+    "Exp": "exp",                             # math13
+    "Square": "sqr",                          # math14
+    "Square Root": "sqrt",                    # math15
+    "Abs": "abs",                             # math18
+    "Reciprocal": "reciprocal",               # math16
 }
+
+#: The three rows that stay in the backlog, each naming the mechanism it waits on rather than
+#: this class — `command_survey` buckets them `NeedsMechanism`, which
+#: `.claude/ralph/destination_check.py` counts as discharged and the mechanism queue counts as
+#: work. They do not leave `BACKLOG`: what moves is the promise the sentence makes.
+#:
+#: **They are three different kinds of missing, and that is the finding rather than the
+#: count.** `Gamma...` is missing an *input widget* — the arithmetic is one more arm of a
+#: switch that already has twelve, but `getGammaValue` is `gd.addSlider` and a row that cannot
+#: be given its number cannot run. `NaN Background` is missing a *field*: ij1 keeps the
+#: threshold on the `ImageProcessor` and ADR 0007 put it on the `ImagePlus`, so `ip
+#: .getMinThreshold()` has nowhere to read from. `Macro...` is missing a *language*.
+#: Only the third is the kind of gap the class's own size predicts.
+MENU_GAPS = {
+    "Gamma...": NOT_TRANSCRIBED["gamma"],     # math10
+    "NaN Background": NOT_TRANSCRIBED["nan"],  # math17
+    "Macro...": NOT_TRANSCRIBED["macro"],     # math19
+}
+
 MENU_COMMAND = ImageMath

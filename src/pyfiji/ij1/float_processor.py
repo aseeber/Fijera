@@ -125,6 +125,31 @@ def java_int(a):
     return np.clip(out, INT_MIN, INT_MAX).astype(np.int64)
 
 
+def java_int_sum(a):
+    """Java `int` arithmetic, which **wraps** where numpy's `int64` would simply be bigger.
+
+    JLS §15.18.2: *"if an integer addition overflows, then the result is the low-order bits
+    of the mathematical sum"* — no exception, no saturation. Every `int` expression in ij1's
+    four `process` implementations is subject to it, and one of them is reachable from a
+    menu row: `ImageProcessor.process`'s `case ADD: v = i + (int)value` (`:1044-1046`) with
+    `value` infinite, where `(int)value` is `Integer.MAX_VALUE` and the sum turns negative
+    for every `i` above zero.
+
+    **The clamp two lines down then reads that negative as *dark*, so `Process ▸ Math ▸
+    Add...` with `Infinity` produces a black image with one white pixel** — index 0, whose
+    sum is `Integer.MAX_VALUE` exactly and clamps to 255. Measured on five specimens in the
+    `arms` group, which is what caught it: a first transcription computed in `int64`, never
+    overflowed, and turned every pixel 255. The two answers are opposites, so nothing about
+    the arm's shape would have suggested the question.
+
+    Named for the operation rather than for the width because the *saturating* cast is
+    `java_int` above and the two are easy to reach for interchangeably: `(int)` of a
+    `double` saturates, `int + int` wraps, and the ADD arm does one of each in one line.
+    """
+    a = np.asarray(a, dtype=np.int64)
+    return ((a + 2 ** 31) % 2 ** 32 - 2 ** 31).astype(np.int64)
+
+
 def multiply(pixels, value):
     """`multiply(double)` -> `process(MULT, value)`, FloatProcessor.java:531 and :446-511.
 
@@ -179,6 +204,96 @@ def multiply(pixels, value):
     with np.errstate(over="ignore", invalid="ignore"):
         c = java_float(value)                                   # :448
         return java_float(np.asarray(pixels, dtype=np.float32) * c)   # :470
+
+
+def process(pixels, op, value):
+    """`process(int,double)`, FloatProcessor.java:446-514 — **float32, and no clamp at all**.
+
+        float c = (float)value;
+        v1 = pixels[i];
+        switch(op) { … }
+        pixels[i++] = v2;
+
+    The three integer implementations end in `if (v2<0) v2=0` and a narrowing cast; this one
+    stores whatever the float arithmetic produced, so an infinity or a NaN reaches the pixels
+    unchanged. `multiply` above is this method's `MULT` arm and keeps its own docstring
+    because #95's mutation pass is recorded there; it delegates here so there is one loop.
+
+    **`min2`/`max2` are set inside `if (op==INVERT)`** (`:450-451`) and nowhere else, which is
+    the whole of why a 32-bit `Process ▸ Math` row leaves the display range alone where a
+    16-bit one caches a pre-op range: this method never reads `getMin()`, so `minMaxSet` is
+    untouched and the next `getMin()` rescans the new pixels. That is why there is no `dmin`
+    parameter here and two on `short_processor.process`. `INVERT` has no caller, so the pair
+    is absent rather than threaded through.
+
+    **Every transcendental is computed in `double` and narrowed once.** `Math.log`,
+    `Math.exp`, `Math.sqrt` and `Math.abs` all take and return a `double` in Java, so `v1` is
+    widened, the function runs at double precision and `(float)` narrows the answer — where
+    `np.log` on a `float32` array would compute *in* float32 and round differently. The
+    widening is written out rather than left to numpy's promotion, because the promotion rule
+    is exactly what would silently make it wrong.
+
+    **`SQR` is the one that is genuinely a float multiply** — `v2 = v1*v1` (`:485-487`), both
+    operands `float` — so it is computed in float32 and not widened. Two neighbouring arms of
+    one switch with two different precisions, which is the kind of thing a transcription
+    assumes; here it is read off the Java types.
+
+    **`SQRT` and `GAMMA` guard at zero and `LOG` does not** (`:492-495` against `:484`), so
+    `sqrt(-1)` is 0 while `log(-1)` is NaN and `log(0)` is `-Infinity`. `f32` carries -1.0,
+    -1000.5 and a zero fill, so all three are measured rather than reasoned about.
+
+    `MINIMUM` and `MAXIMUM` compare `v1` against the **`double`** `value` and store
+    `(float)value` (`:499-508`), so the comparison happens at double precision and the store
+    at single — one line, two widths, and the same shape the other three implementations use.
+    """
+    # Local, because `image_processor` reaches *this* module from four of its own functions
+    # and a module-scope import here would close the cycle. `shortfall` imports nothing
+    # (#118) and could be at the top; it is beside its partner so the pair reads as one.
+    from pyfiji.ij1 import image_processor, shortfall
+
+    if op not in image_processor.TABLE_OPS and op != image_processor.ABS:
+        raise shortfall.NotTranscribed(
+            f"FloatProcessor.process's op {op} (:446-514): INVERT (:456-458), FILL "
+            f"(:459-461) and GAMMA (:474-479) have no caller in PyFiji")
+
+    # `errstate` and not a special case, for `java_float`'s reason: an overflow to infinity,
+    # an invalid `0*inf` and a `log(0)` are all Java's answers, and only the warning is
+    # unwanted. This changes no value.
+    with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
+        c = java_float(value)                                   # :448
+        v1 = np.asarray(pixels, dtype=np.float32)
+        wide = v1.astype(np.float64)                            # the Java `double` widening
+
+        if op == image_processor.SET:                           # :465
+            v2 = np.full(v1.shape, c, dtype=np.float32)
+        elif op == image_processor.ADD:                         # :467
+            v2 = v1 + c
+        elif op == image_processor.MULT:                        # :470
+            v2 = v1 * c
+        elif op in (image_processor.AND, image_processor.OR, image_processor.XOR):
+            # **`and`, `or` and `xor` are empty bodies on this class** (`:532-534`), so they
+            # never reach `process` at all and a 32-bit `Process ▸ Math ▸ AND...` is a
+            # no-op with no message. Transcribed as the identity rather than as a refusal,
+            # because an empty body is what ij1 has — the same ruling
+            # `image_processor.threshold` records for the two `threshold(int)` stubs.
+            v2 = v1
+        elif op == image_processor.LOG:                         # :481
+            v2 = java_float(np.log(wide))
+        elif op == image_processor.EXP:                         # :484
+            v2 = java_float(np.exp(wide))
+        elif op == image_processor.SQR:                         # :486-488
+            v2 = v1 * v1
+        elif op == image_processor.SQRT:                        # :489-492
+            v2 = np.where(v1 <= np.float32(0), np.float32(0),
+                          java_float(np.sqrt(np.maximum(wide, 0.0))))
+        elif op == image_processor.ABS:                         # :494-496
+            v2 = java_float(np.abs(wide))
+        elif op == image_processor.MINIMUM:                     # :498-502
+            v2 = np.where(v1 < float(value), c, v1)
+        else:                                                   # MAXIMUM, :503-508
+            v2 = np.where(v1 > float(value), c, v1)
+
+        return java_float(v2)                                   # :510
 
 
 def find_min_and_max(plane):

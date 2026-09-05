@@ -1,10 +1,17 @@
 """PyFiji's `ip.multiply`, `ip.threshold` and `ImageMath` against ij1 1.54p's own, cell for cell.
 
-The reference is `docs/wayfinder/image-math-reference.tsv` — 410 rows measured by
+The reference is `docs/wayfinder/image-math-reference.tsv`, measured by
 `tools/image_math_reference.js`, which drives `ImageProcessor.multiply(double)`,
 `ImageProcessor.threshold(int)` and `ij.plugin.filter.ImageMath.run` under the bundled JRE's
 `jjs` with **no Fiji running and no file opened**. Findings in `docs/wayfinder/image-math.md`
-(#95).
+(#95, extended by #307).
+
+**The row count is asserted below and deliberately not stated here.** It said *410* through
+three tickets while the file's own assertion said 423 and the env table agreed with the
+assertion — a prose figure beside a derived one, which is the shape this repo distrusts. It
+is 898 as of [#307](https://github.com/aseeber/PyFiji/issues/307);
+`test_the_references_own_shape_is_asserted_and_not_only_its_cells` is where that number lives
+and the only place it can go stale loudly.
 
 Three tiers, failing differently on purpose, the arrangement `test_gaussian_blur.py` and
 `test_new_image.py` share:
@@ -18,8 +25,9 @@ Three tiers, failing differently on purpose, the arrangement `test_gaussian_blur
   narrowing of a `long` that turns `multiply(inf)` into zeros, the signed offset that cancels
   for ADD and does not for MULT, the display-range asymmetry between 16- and 32-bit, and
   `threshold`'s indifference to a roi where `multiply` respects one.
-- **The named absences** — that seventeen of nineteen arms refuse by name, that `showDialog`
-  refuses and names one mechanism, and that the two built rows still wait at the runner.
+- **The named absences** — that three of nineteen arms refuse by name, that each names the
+  mechanism it waits on rather than this class, and that the sixteen built rows are the
+  sixteen `IJ_Props.txt` labels.
 """
 from __future__ import annotations
 
@@ -87,9 +95,28 @@ def test_the_argument_is_joined_by_its_bits_and_the_two_lists_still_agree():
     # sets equal and every row comparing the wrong argument.
     by_label = {label: ims.value_bits(v) for label, v in ims.VALUES}
     for row in REF:
-        if row["value"] in by_label:
+        if row["vbits"] != "-" and row["value"] in by_label:
             assert row["vbits"] == by_label[row["value"]], row["value"]
     assert ims.bits_value(by_label["1/255"]) == 1.0 / 255.0
+
+    # **The `vbits != "-"` guard is not a loosening, it is the `arms` group's binary strings.**
+    # `AND...`'s argument is text parsed in base 2, so the row whose `value` is `1` carries the
+    # *string* `"1"` and no bits at all — and it would otherwise be compared against the double
+    # 1.0's `3ff0…`, which is a different number by a factor of one. A row with no `vbits` is a
+    # row that is not joined by bits, so the join has nothing to say about it; what says the
+    # partition is right is the next assertion.
+    #: The three reasons a row can carry no `vbits`: it is a `threshold` row (its parameter is
+    #: `level`), it is a `default` row (its parameter is the static it measures), or its arm's
+    #: argument is not a `double` at all — the three bitwise arms take a string and the six
+    #: no-argument arms take nothing.
+    ARGLESS_ARGS = {"and", "or", "xor", "log", "exp", "sqr", "sqrt", "abs", "reciprocal"}
+    for row in REF:
+        if row["vbits"] != "-":
+            continue
+        if row["door"] == "ip.threshold" or row["value"] == "default":
+            continue
+        arg = row["door"].split("(")[1].split(")")[0]
+        assert arg in ARGLESS_ARGS, row["door"]
 
 
 @pytest.mark.parametrize("group", GROUPS)
@@ -133,10 +160,10 @@ def test_the_references_own_shape_is_asserted_and_not_only_its_cells():
       unobservable — every finite argument in the list saturates at the clamp instead.
     * **`189`, `190` and `191`**, `threshold(190)`'s two sides and the level itself.
     """
-    assert len(REF) == 423
+    assert len(REF) == 898
     counts = {g: len([r for r in REF if r["group"] == g]) for g in GROUPS}
-    assert counts == {"mult": 126, "pair": 7, "range": 48, "roi": 36, "row": 86,
-                      "signed": 36, "thr": 84}
+    assert counts == {"arms": 475, "mult": 126, "pair": 7, "range": 48, "roi": 36,
+                      "row": 86, "signed": 36, "thr": 84}
 
     # **The `range` group holds both methods, and the twelve threshold rows are a mutation
     # pass' work.** `ShortProcessor.threshold` ends in `findMinAndMax()`, which returns early
@@ -186,6 +213,40 @@ def test_the_references_own_shape_is_asserted_and_not_only_its_cells():
         "one row where `canceled` is set before `run`, or :55-56 is unobservable")
     assert len([r for r in row if r["note"] == "mulValue unset"]) == 1, (
         "one row that measures defaultMulValue instead of setting it")
+
+    # **The `arms` group covers exactly the fourteen args #307 built and none of the three it
+    # did not**, which is the assertion that keeps the reference and `image_math.BUILT` from
+    # drifting: a row for a refused arm would be a cell nothing drives, and a *missing* row for
+    # a built one is an arm asserted by nothing.
+    arms = [r for r in REF if r["group"] == "arms"]
+    args = {r["door"].split("(")[1].split(")")[0] for r in arms}
+    assert args == image_math.BUILT - {"mul", "div"}, (
+        "`mul` and `div` are the `row` group's, measured since #95")
+    assert args.isdisjoint(image_math.NOT_TRANSCRIBED)
+    assert {r["specimen"] for r in arms} == set(ims.SPECIMENS)
+
+    # Five rows that set nothing, one per static with a built arm. Without them
+    # `DEFAULT_ADD_VALUE` and its three neighbours are constants no reference checks, which is
+    # the reason `image_math.py` declined to hold them at all before this ticket.
+    defaults = [r for r in arms if r["value"] == "default"]
+    assert len(defaults) == 5
+    assert {r["note"] for r in defaults} == {
+        "defaultAddValue unset", "defaultMinValue unset", "defaultMaxValue unset",
+        "defaultAndValue unset"}, "add and set share defaultAddValue, so five rows, four notes"
+
+    # One row where `Integer.parseInt(andValue, 2)` throws — the arm that reaches `IJ.error`
+    # and leaves the pixels alone. `2` is not a binary digit.
+    bad = [r for r in arms if r["note"] == "not a binary number"]
+    assert len(bad) == 1 and bad[0]["value"] == "2"
+
+    # And the two rows that reach `abs`'s third branch, the one no ordinary specimen takes:
+    # an image whose *Calibration* is signed 16-bit, which is a different predicate from the
+    # `signed` group's processor calibration table.
+    signed_cal = [r for r in arms if r["ctable"] == "signed-cal"]
+    assert len(signed_cal) == 2
+    assert {r["specimen"] for r in signed_cal} == {"ramp16", "wide16"}
+    assert ims.CTABLE_SIGNED not in {r["ctable"] for r in signed_cal}, (
+        "the calibration, not the processor's table — two predicates for one concept")
 
 
 def test_the_comparison_reads_every_result_column_the_reference_records():
@@ -549,15 +610,189 @@ def test_the_vectorised_java_round_agrees_with_the_scalar_one():
     assert list(got) == [image_plus.java_round_to_int(v) for v in values]
 
 
+def test_an_int_sum_wraps_where_the_cast_that_produced_it_saturated():
+    """The two Java rules that meet in one line of the ADD arm, and they go opposite ways.
+
+    `v = i + (int)value` does a **saturating** narrowing (`(int)Infinity` is
+    `Integer.MAX_VALUE`, JLS §5.1.3) and then a **wrapping** addition (§15.18.2). So the
+    largest possible argument produces the *smallest* possible pixels: every index above 0
+    overflows to a negative and the clamp reads it as black.
+
+    Measured on five specimens in the `arms` group — `add` at `inf` comes back with one white
+    pixel and the rest zero — and asserted here as the rule, because the two functions are
+    easy to reach for interchangeably and a transcription that used `java_int` for both, or
+    `int64` for both, gets the *opposite* image with no error anywhere.
+    """
+    assert float_processor.java_int(float("inf")) == 2 ** 31 - 1
+    assert float_processor.java_int(float("nan")) == 0
+    assert int(float_processor.java_int_sum(2 ** 31 - 1)) == 2 ** 31 - 1
+    assert int(float_processor.java_int_sum(2 ** 31)) == -(2 ** 31)
+    assert int(float_processor.java_int_sum((2 ** 31 - 1) + 1)) == -(2 ** 31)
+    assert list(float_processor.java_int_sum([2 ** 31 + 5, -(2 ** 31) - 1])) == \
+        [-(2 ** 31) + 5, 2 ** 31 - 1]
+
+    # And the table it produces: index 0 survives, index 1 wraps, the clamp does the rest.
+    table = image_processor.process_table(image_processor.ADD, float("inf"))
+    assert table[0] == 255 and table[1] == 0 and table[255] == 0
+
+
+def test_colour_set_borrows_the_fill_colour_and_every_other_arm_takes_the_table():
+    """`ColorProcessor.set(double)` is the one override, and it has no clamp and no alpha.
+
+    Three differences from the twelve arms that go through `applyTable`, all measured on the
+    `rgb` specimen and all three consequences of `fill()` assigning `fgColor` directly:
+
+      * no 0..255 clamp, so `set(1e6)` writes 1000000 where an 8-bit `set(1e6)` writes 255;
+      * no `0xff000000 +`, so the alpha is whatever the value's top byte was;
+      * `(int)value` is still the saturating narrowing, so `set(nan)` writes 0.
+
+    The prompt `Process ▸ Math ▸ Set...` shows on an RGB image says `Value (0-255): `
+    (`ImageMath.java:459-460`) and **nothing enforces it**, which is the finding: the range in
+    the label is advice.
+    """
+    rgb = _plane("rgb")
+    out = image_processor.process(rgb, image_processor.SET, 1e6)
+    assert set(np.unique(out.pixels)) == {1000000}
+    assert (out.pixels[0, 0] >> 24) == 0, "no alpha is re-imposed; 1000000 has a zero top byte"
+
+    assert set(np.unique(image_processor.process(rgb, image_processor.SET,
+                                                 float("nan")).pixels)) == {0}
+    # The 8-bit arm on the same argument, for contrast: the table clamps.
+    grey = image_processor.process(_plane("tiny8"), image_processor.SET, 1e6)
+    assert set(np.unique(grey.pixels)) == {255}
+
+    # And every *other* arm on rgb does go through the table, so the alpha is re-imposed —
+    # the specimen's one `0x00ffffff` pixel comes back opaque.
+    anded = image_processor.process(rgb, image_processor.AND, 0xFF)
+    assert all((anded.pixels >> 24).ravel() == 0xFF)
+
+
+def test_the_bitwise_arms_parse_base_two_and_leave_the_pixels_alone_when_they_cannot():
+    """`Integer.parseInt(andValue, 2)`, its `catch`, and the three things the shape decides.
+
+    `run` is where the parse happens, not the dialog — the field is a string field — so a
+    value that is not binary survives the dialog and fails at the pixels. ij1's arm then puts
+    `andValue` back to `defaultAndValue`, calls the **one-argument** `IJ.error` (null title,
+    so no macro abort) and returns with the plane untouched, *without* setting `canceled`.
+    """
+    from pyfiji.ij1.ij import IJ
+
+    plane = _plane("edge8")
+    math = image_math.ImageMath()
+    math.setup("and", None)
+    math.and_value = "11110000"
+    assert np.array_equal(math.run(plane).pixels,
+                          image_processor.process(plane, image_processor.AND, 240).pixels)
+
+    bad = image_math.ImageMath()
+    bad.setup("and", None)
+    bad.and_value = "2"
+    IJ.get_error_message()                     # drain, so the read below is this row's
+    assert bad.run(plane) is plane, "the pixels are untouched"
+    assert IJ.get_error_message() == "Binary number required"
+    assert bad.and_value == image_math.DEFAULT_AND_VALUE, "the field is put back (:71)"
+    assert bad.canceled is False, (
+        "the catch does not set `canceled`, so the next slice of a stack tries again")
+
+    # Python's `int(s, 2)` is *looser* than Java's `parseInt`, which is why the parse is
+    # written out: these three are values ij1 rejects and Python would accept.
+    for text in ("0b11", "1_0", " 11 "):
+        loose = image_math.ImageMath()
+        loose.setup("or", None)
+        loose.and_value = text
+        assert loose.run(plane) is plane, text
+
+
+def test_abs_and_reciprocal_decline_by_setting_canceled_rather_than_by_erroring():
+    """The two arms that refuse an image type in silence, and the third state they leave.
+
+    `abs` wants a `FloatProcessor` **or** an image whose *Calibration* is signed 16-bit;
+    `reciprocal` wants `getBitDepth()==32`. Neither reaches `IJ.error`, so a click on an 8-bit
+    image does nothing and says nothing — and both set `canceled`, which `run`'s first two
+    lines read, so the remaining slices of a stack are skipped for a second reason.
+    """
+    byte_plane = _plane("edge8")
+    for arg in ("abs", "reciprocal"):
+        math = image_math.ImageMath()
+        math.setup(arg, image_plus.ImagePlus("g", [byte_plane.pixels],
+                                             byte_plane.image_type))
+        assert math.run(byte_plane) is byte_plane
+        assert math.canceled is True, "declined by flag, not by exception"
+
+    # 32-bit takes both arms. `reciprocal` writes NaN where the pixel was zero rather than
+    # dividing — the `value==0f` test comes first — so `1f/0f`'s infinity never appears.
+    f32 = _plane("f32")
+    recip = image_math.ImageMath()
+    recip.setup("reciprocal", image_plus.ImagePlus("g", [f32.pixels], f32.image_type))
+    out = recip.run(f32).pixels
+    assert recip.canceled is False
+    assert np.isnan(out[f32.pixels == 0]).all(), "zero becomes NaN, not +Infinity"
+    assert not np.isposinf(out).any()
+
+    # **The signed arm is `Calibration`'s predicate, not `ShortProcessor`'s**, and the two are
+    # different fields. A 16-bit plane carrying the signed calibration *table* still declines;
+    # the same plane on an image whose calibration is signed does not.
+    ramp16 = _plane("ramp16")
+    tabled = ramp16.like(ramp16.pixels, c_table=ims.signed_c_table())
+    assert image_processor.is_signed_16_bit(tabled), "the processor's spelling says yes"
+    by_table = image_math.ImageMath()
+    by_table.setup("abs", image_plus.ImagePlus("g", [tabled.pixels], tabled.image_type))
+    assert by_table.run(tabled) is tabled, "and `abs` does not ask it"
+
+    imp = image_plus.ImagePlus("g", [ramp16.pixels], ramp16.image_type)
+    imp.calibration.set_signed_16bit()
+    by_cal = image_math.ImageMath()
+    by_cal.setup("abs", imp)
+    assert by_cal.run(ramp16) is not ramp16
+    assert by_cal.canceled is False
+
+
+def test_a_roi_bounds_the_loop_and_never_the_range_the_arm_scales_by():
+    """The claim `image_processor.process` makes about slicing, on the arm that would break it.
+
+    ij1 walks `roiX/roiY/roiWidth/roiHeight` **inside** the loop and reads `getMin()`/
+    `getMax()` **outside** it, so a 16-bit `LOG` inside a selection scales by `max2` taken
+    from the whole plane. `multiply`'s docstring says a roi would *not* be safe to slice for
+    `LOG` — that sentence is about slicing without carrying the range, and this is the
+    assertion that the range is carried.
+
+    The failure this guards against is silent: a selection scaled by its own brightest pixel
+    looks entirely plausible, and every pixel outside it is correct.
+    """
+    plane = _plane("wide16")
+    rect = (1, 1, 4, 2)
+    x, y, w, h = rect
+    whole = image_processor.process(plane, image_processor.LOG, 0.0)
+    windowed = image_processor.process(plane, image_processor.LOG, 0.0, roi=rect)
+
+    # Inside: the same pixels the whole-plane call produced. Outside: untouched.
+    assert np.array_equal(windowed.pixels[y:y + h, x:x + w],
+                          whole.pixels[y:y + h, x:x + w])
+    outside = np.ones(plane.pixels.shape, bool)
+    outside[y:y + h, x:x + w] = False
+    assert np.array_equal(windowed.pixels[outside], plane.pixels[outside])
+
+    # And the range the arm scaled by is the plane's, which is what a slice-only
+    # transcription would get wrong: the window's own maximum is smaller.
+    assert plane.pixels[y:y + h, x:x + w].max() < plane.pixels.max()
+    from_window = image_processor.process(
+        Plane(plane.pixels[y:y + h, x:x + w].copy(), plane.image_type),
+        image_processor.LOG, 0.0)
+    assert not np.array_equal(from_window.pixels, windowed.pixels[y:y + h, x:x + w]), (
+        "if these agreed, the roi arm would be scaling by the window and this test would "
+        "be unable to tell")
+
+
 # ---------------------------------------------------------------------------
 # 3. the named absences
 # ---------------------------------------------------------------------------
 def test_every_arm_of_the_menu_row_is_built_or_named():
-    """Nineteen args, two built and seventeen refusing — and the count is read off the tables.
+    """Nineteen args, sixteen built and three refusing — and the count is read off the tables.
 
     A prose sentence saying "seventeen" goes stale the moment somebody builds an arm, which is
-    `CONTEXT.md`'s thirty-second caution. So the partition is asserted: `BUILT` and
-    `NOT_TRANSCRIBED` are disjoint and together they are exactly the args
+    `CONTEXT.md`'s thirty-second caution — and #307 is the ticket that made it stale, in six
+    docstrings at once. So the partition is asserted: `BUILT` and `NOT_TRANSCRIBED` are
+    disjoint and together they are exactly the args
     `docs/wayfinder/command-inventory.tsv` records for `ij.plugin.filter.ImageMath`.
     """
     inventory = pathlib.Path(__file__).resolve().parent.parent / (
@@ -570,7 +805,12 @@ def test_every_arm_of_the_menu_row_is_built_or_named():
     assert len(args) == 19, args
     assert set(args) == image_math.BUILT | set(image_math.NOT_TRANSCRIBED)
     assert image_math.BUILT.isdisjoint(image_math.NOT_TRANSCRIBED)
-    assert image_math.BUILT == {"mul", "div"}
+    assert set(image_math.NOT_TRANSCRIBED) == {"gamma", "nan", "macro"}
+    assert len(image_math.BUILT) == 16
+    # And the three that refuse are the three `MENU_GAPS` labels, so the arg-level partition
+    # and the row-level one cannot disagree about which rows are answered.
+    assert set(image_math.MENU_ROWS.values()) == image_math.BUILT
+    assert len(image_math.MENU_GAPS) == len(image_math.NOT_TRANSCRIBED)
 
 
 @pytest.mark.parametrize("arg", sorted(image_math.NOT_TRANSCRIBED))
@@ -578,9 +818,15 @@ def test_a_refused_arm_names_an_image_processor_method_and_not_this_class(arg):
     """Each refusal names what PyFiji lacks *below* `ImageMath`, with a line number.
 
     ADR 0018's rule: a message that named `ij.plugin.filter.ImageMath` would send a reader
-    looking for a transcription that exists. So every one of the seventeen names the arm's own
-    lines and the `ImageProcessor` method behind it, and this asserts the shape rather than the
-    wording — a refusal with no citation in it is the failure mode.
+    looking for a transcription that exists. So each of the three names the arm's own lines
+    and the thing behind it, and this asserts the shape rather than the wording — a refusal
+    with no citation in it is the failure mode.
+
+    **What the three now name is no longer one kind of thing**, which is #307's finding rather
+    than a loosening of this test: `gamma` names a widget, `nan` names a field ADR 0007 put
+    somewhere else, and `macro` names a language. Before #307 all seventeen named an
+    `ImageProcessor` method, because the arithmetic was the gap; the arithmetic is here now,
+    and what is left is three different reasons a row cannot run.
     """
     math = image_math.ImageMath()
     math.setup(arg, None)
@@ -657,32 +903,53 @@ def test_setup_returns_ij1s_flags_and_the_commented_branch_is_absent():
     assert math.arg == "mul" and math.imp is None
 
 
-def test_show_dialog_builds_the_two_arms_and_refuses_the_seventeen_by_name():
-    """The two built arms reach a dialog; the seventeen refuse **one step earlier than `run`**.
+def test_show_dialog_builds_fifteen_arms_and_refuses_the_two_that_want_a_widget():
+    """Ten numeric arms, three string arms, six with no dialog at all, and two that refuse.
 
-    This asserted `show_dialog`'s own refusal until #145. What replaces it is the split the
-    method now makes: an arg in `DIALOGS` builds, an arg in `NOT_TRANSCRIBED` raises with
-    that table's sentence *plus* the dialog arm — so a click on `Add...` says which
-    `ImageProcessor` method it wants before it says the dialog is not built, which is the
-    order a reader needs and the order ij1 itself has (`showDialog` runs before `run`).
+    This asserted `show_dialog`'s own refusal until #145, and asserted *seventeen* refusals
+    until #307. What is left is the shape of the method rather than a count of its failures:
 
-    `DIALOGS` is still asserted here because it is data: `mul` and `div` pass 2 where `add`
-    passes 0, and `getValue` then overrides both from `Analyzer.getPrecision()` — so the
-    literal is recorded and the derivation stays in the docstring.
+    * **`DIALOGS` and `BINARY_DIALOGS` partition the args that open something**, and
+      together with the six argument-less arms they are exactly `BUILT`. That last equality
+      is the one that matters — an arm in neither table and not argument-less would reach
+      `:463` with `gd` still `None` and run *without asking for its value*, silently using
+      whatever the static held.
+    * **`gamma` and `macro` refuse here one step earlier than `run` would**, with
+      `NOT_TRANSCRIBED`'s sentence plus the dialog arm, because a click has to say what it
+      wants before it says the dialog does not exist.
+    * **`nan` does not refuse here at all**, and that is ij1's shape rather than an omission:
+      it takes no argument, so `showDialog` has no arm for it and the refusal lands in `run`.
+
+    `DIALOGS` is still asserted as data: `mul` and `div` pass 2 where the other five pass 0,
+    and `getValue` then overrides both from `Analyzer.getPrecision()` — so the literal is
+    recorded and the derivation stays in the docstring.
     """
-    math = image_math.ImageMath()
-    math.setup("add", None)
-    with pytest.raises(NotTranscribed) as excinfo:
-        math.show_dialog(None, "Add...", None)
-    assert "ImageProcessor.add(double)" in str(excinfo.value), "run's own sentence, first"
-    assert "image_math.DIALOGS" in str(excinfo.value), "then the dialog arm"
+    for arg, wanted in (("gamma", "addSlider"), ("macro", "ij.macro.Interpreter")):
+        math = image_math.ImageMath()
+        math.setup(arg, None)
+        with pytest.raises(NotTranscribed) as excinfo:
+            math.show_dialog(None, "x", None)
+        assert wanted in str(excinfo.value), "run's own sentence, first"
+        assert "image_math.DIALOGS" in str(excinfo.value), "then the dialog arm"
+
     assert image_math.DIALOGS["mul"] == ("Multiply", "Value: ", 2)
     assert image_math.DIALOGS["div"] == ("Divide", "Value: ", 2)
-    # **Only the built args**, which is #87's caution applied to strings: a title for an arm
-    # that refuses is a constant no reference checks. `gamma` would be a slider (`:166-175`)
-    # and `macro` a string field with a help URL (`:409-422`) even if they were built.
-    assert set(image_math.DIALOGS) == image_math.BUILT
+    assert image_math.DIALOGS["add"] == ("Add", "Value: ", 0)
+    assert {d[2] for a, d in image_math.DIALOGS.items() if a not in ("mul", "div")} == {0}
+    assert image_math.BINARY_DIALOGS["and"] == ("AND", "Value (binary): ")
+
+    #: The six that open nothing — `showDialog` has no arm for them, so they fall from `:436`
+    #: to `:463` with `gd` still `None` and `IJ.setupDialog` is all they return.
+    ARGLESS = {"log", "exp", "sqr", "sqrt", "abs", "reciprocal"}
+    assert set(image_math.DIALOGS) | set(image_math.BINARY_DIALOGS) | ARGLESS \
+        == image_math.BUILT
+    assert set(image_math.DIALOGS).isdisjoint(image_math.BINARY_DIALOGS)
     assert set(image_math.DIALOGS).isdisjoint(image_math.NOT_TRANSCRIBED)
+    assert set(image_math.BINARY_DIALOGS).isdisjoint(image_math.NOT_TRANSCRIBED)
+    # `NUMERIC_FIELDS` is read by `show_dialog` *and* by `dialog_item_changed`, which is what
+    # keeps the field a dialog opens on and the field its listener writes back the same one.
+    assert set(image_math.NUMERIC_FIELDS) == set(image_math.DIALOGS)
+    assert set(image_math.BITWISE) == set(image_math.BINARY_DIALOGS)
 
 
 def test_the_default_multiplier_is_measured_and_not_read_off_the_source():
@@ -709,49 +976,101 @@ def test_the_default_multiplier_is_measured_and_not_read_off_the_source():
     assert measured[0]["out_md5"] == explicit[0]["out_md5"]
 
 
-def test_both_rows_run_and_the_other_seventeen_still_name_the_class():
-    """Two of nineteen are clickable as of #145 — and the narrowing is what makes that legal.
+def test_sixteen_rows_run_and_the_other_three_each_name_a_mechanism():
+    """Sixteen of nineteen are clickable as of #307, and **none of them is `NotBuilt` now**.
 
-    `MECHANISM_GAPS` held both labels and said *"a non-blocking GenericDialog"*; the value
-    said `"PlugInFilterRunner"` before #106 built it. **Neither mechanism was ever owed.**
-    `GUI.newNonBlockingDialog`'s else-arm (`GUI.java:291-292`) returns the plain
-    `GenericDialog` this project has had since #86, and `Prefs.nonBlockingFilterDialogs` is
-    clear on this install and in ij1's own `defaultOptions` — so the gap came from reading a
-    factory's `if` and not its `else`.
+    `MECHANISM_GAPS` held `Multiply...` and `Divide...` and said *"a non-blocking
+    GenericDialog"*; the value said `"PlugInFilterRunner"` before #106 built it. **Neither
+    mechanism was ever owed.** `GUI.newNonBlockingDialog`'s else-arm (`GUI.java:291-292`)
+    returns the plain `GenericDialog` this project has had since #86 — so that gap came from
+    reading a factory's `if` and not its `else`.
 
-    The half that has not changed is the one this pair exists to show: nineteen
-    `Process ▸ Math` rows share `ij.plugin.filter.ImageMath`, **two** of its arms are built,
-    and the other seventeen keep answering `NotBuilt` with the class name, which is true of
-    them. A class-level rule would have made all nineteen clickable and seventeen of them
-    lie; `MENU_ROWS` is per label, so it cannot.
+    The three that remain are a different shape and this is where it is asserted rather than
+    argued: each is in `MENU_GAPS`, so `register_menu_rows` registers it as `NeedsMechanism`
+    with a sentence rather than as `NotBuilt` with a class name. That is the whole of what
+    #307 moved for them — the row still does not run, and the promise it makes is now
+    checkable.
+
+    **A class-level rule would have made all nineteen clickable and three of them lie.**
+    `MENU_ROWS` is per label, and `BUILT_LABELS` is what keeps `is_built` honest about the
+    difference; this asserts both directions.
     """
     executer._register_builtins()
-    assert image_math.MENU_ROWS == {"Multiply...": "mul", "Divide...": "div"}
     assert image_math.MENU_COMMAND is image_math.ImageMath
-    assert not hasattr(image_math, "MENU_GAPS")
-    for label, arg in (("Multiply...", "mul"), ("Divide...", "div")):
-        assert label not in executer.MECHANISM_GAPS
-        assert executer.COMMANDS[label] == (image_math.ImageMath, arg)
-    # And the other seventeen are in neither table, which is the half a class-level rule
-    # would break: they still refuse, by class, through `register_menu_rows`.
-    for label in ("Add...", "Subtract...", "Gamma...", "Macro...", "Abs"):
+    assert len(image_math.MENU_ROWS) == 16
+    assert set(image_math.BUILT_LABELS) == set(image_math.MENU_ROWS)
+    for label, arg in image_math.MENU_ROWS.items():
         assert label not in executer.MECHANISM_GAPS, label
+        assert executer.COMMANDS[label] == (image_math.ImageMath, arg), label
+
+    # And the three gaps register as `NeedsMechanism` with their own sentence — not as
+    # `NotBuilt` with the class name, which is what every one of the seventeen said before.
+    assert set(image_math.MENU_GAPS) == {"Gamma...", "NaN Background", "Macro..."}
+    for label, sentence in image_math.MENU_GAPS.items():
+        assert executer.MECHANISM_GAPS[label] == sentence, label
         factory, entry = executer.COMMANDS[label]
-        assert factory is executer.NotBuilt and "ImageMath" in entry, label
+        assert factory is executer.NeedsMechanism, label
+        assert "ij.plugin.filter.ImageMath" not in entry, (
+            "ADR 0018: the class is transcribed, so naming it would send a reader looking "
+            "for work that is done")
+    # No `Process > Math` row is `NotBuilt` any more, which is the ticket's own criterion and
+    # the one thing a green test suite could otherwise satisfy while nothing moved.
+    for label in list(image_math.MENU_ROWS) + list(image_math.MENU_GAPS):
+        assert executer.COMMANDS[label][0] is not executer.NotBuilt, label
 
 
-def test_the_process_table_still_refuses_the_thirteen_ops_with_no_caller():
-    """ADD and MULT have callers; the other thirteen build the same table from a different
-    expression and are refused by number.
+def test_the_process_table_refuses_exactly_the_ops_with_no_caller():
+    """Twelve arms have callers; `INVERT`, `FILL` and `GAMMA` do not and are refused by number.
 
     #87's caution: a constant a reference cannot check has no business being written down. The
-    refusal's message moved when MULT arrived, so this is what keeps it true.
+    refusal's message moved when MULT arrived and again when #307 gave twelve arms a caller,
+    so the refused set is derived from `TABLE_OPS` rather than listed here — a list would be
+    the thirteenth place this count is written down.
+
+    **`ABS` is refused and is not a gap**, which is the one entry a reader will query:
+    `ImageProcessor.abs()` is an empty body (`:2212`), so an 8-bit or RGB `abs` never reaches
+    `process` and the switch has no `ABS` case for it to reach. A table entry here would be an
+    arm ij1 does not take.
     """
-    for op in (image_processor.INVERT, image_processor.GAMMA, image_processor.LOG,
-               image_processor.SQRT, image_processor.MINIMUM):
+    every = {image_processor.INVERT, image_processor.FILL, image_processor.ADD,
+             image_processor.MULT, image_processor.AND, image_processor.OR,
+             image_processor.XOR, image_processor.GAMMA, image_processor.LOG,
+             image_processor.MINIMUM, image_processor.MAXIMUM, image_processor.SQR,
+             image_processor.SQRT, image_processor.EXP, image_processor.ABS,
+             image_processor.SET}
+    assert every == set(range(16)), "sixteen consecutive codes, ImageProcessor.java:60-61"
+    for op in sorted(every - image_processor.TABLE_OPS):
         with pytest.raises(NotTranscribed) as excinfo:
             image_processor.process_table(op, 1.0)
-        assert "ADD and MULT" in str(excinfo.value)
         assert str(op) in str(excinfo.value)
-    assert len(image_processor.process_table(image_processor.MULT, 1.0)) == 256
-    assert len(image_processor.process_table(image_processor.ADD, 1)) == 256
+    assert every - image_processor.TABLE_OPS == {image_processor.INVERT,
+                                                 image_processor.FILL,
+                                                 image_processor.GAMMA,
+                                                 image_processor.ABS}
+    for op in sorted(image_processor.TABLE_OPS):
+        assert len(image_processor.process_table(op, 1.0)) == 256
+
+
+def test_the_operation_codes_are_ij1s_declaration_order_and_not_its_switch_order():
+    """Six of these were wrong until #307, and no test could have caught them before it.
+
+    `ImageProcessor.java:60-61` declares sixteen codes in an order that is neither
+    alphabetical nor the order the `process` switch writes its cases:
+
+        INVERT=0, FILL=1, ADD=2, MULT=3, AND=4, OR=5, XOR=6, GAMMA=7,
+        LOG=8, MINIMUM=9, MAXIMUM=10, SQR=11, SQRT=12, EXP=13, ABS=14, SET=15
+
+    PyFiji held the *switch* order — `EXP` at 9 where ij1 says 13, `MINIMUM` at 13 where ij1
+    says 9 — and `SET` not at all. It could not matter and therefore could not be found:
+    `ADD` and `MULT` are 2 and 3 either way and they were the only two with a caller. This is
+    the assertion that would have caught it, and it is worth the six lines because the twelve
+    callers #307 added all dispatch on the number.
+    """
+    assert (image_processor.INVERT, image_processor.FILL, image_processor.ADD,
+            image_processor.MULT) == (0, 1, 2, 3)
+    assert (image_processor.AND, image_processor.OR, image_processor.XOR,
+            image_processor.GAMMA) == (4, 5, 6, 7)
+    assert (image_processor.LOG, image_processor.MINIMUM, image_processor.MAXIMUM,
+            image_processor.SQR) == (8, 9, 10, 11)
+    assert (image_processor.SQRT, image_processor.EXP, image_processor.ABS,
+            image_processor.SET) == (12, 13, 14, 15)

@@ -30,7 +30,7 @@
 // NOTHING IS OPENED. No `ij.io.Opener`, no `IJ.openImage`. Every specimen is built from
 // the same fill recipe `tools/image_math_survey.py` uses and `in_md5` is the join.
 //
-// SEVEN GROUPS
+// EIGHT GROUPS
 // ------------
 //   mult    the main table: every specimen x every one of the eighteen `double`
 //           arguments, through `ip.multiply(value)`. `ramp8`'s row **is** the 256-entry
@@ -54,6 +54,11 @@
 //   row     `ImageMath.run(ImageProcessor)` itself, at args `mul` and `div`, driven by
 //           reflection into the private `arg`/`mulValue`/`imp`/`canceled` fields that
 //           `showDialog` would otherwise set.
+//   arms    the same door at the other **fourteen** args — `add`, `sub`, `set`, `and`,
+//           `or`, `xor`, `min`, `max`, `log`, `exp`, `sqr`, `sqrt`, `abs`, `reciprocal` —
+//           added by #307, the ticket for the rows #95 left named. `gamma`, `nan` and
+//           `macro` are not here; see that group's own comment for which mechanism each
+//           waits on.
 //
 // NASHORN, ES5.1 — no `Math.trunc`, no `String.endsWith`, no arrow functions, and a JS
 // array is not a Java one (`Java.to`). `measuring.md` §1 has the list.
@@ -536,6 +541,173 @@ step("row group");
                 fImp.set(m, new ImagePlus("row", ip));
                 m.run(ip);
             });
+})();
+
+// ------------------------------------------------------------------ group: arms
+// **The other fourteen arms of `run(ip)`**, added by
+// [#307](https://github.com/aseeber/PyFiji/issues/307), which is the ticket for the
+// seventeen `Process ▸ Math` rows #95 left named. The `row` group above measures `mul` and
+// `div`; this one measures `add`, `sub`, `set`, `and`, `or`, `xor`, `min`, `max`, `log`,
+// `exp`, `sqr`, `sqrt`, `abs` and `reciprocal` on the same seven specimens.
+//
+// **It is driven through `ImageMath.run` rather than through `ip.add(...)` directly, and
+// that is deliberate**: fourteen rows are what is being priced, so the door is the row's
+// door. The arm's argument reaches it the way `showDialog` would — by reflection into
+// `addValue`, `minValue`, `maxValue` and `andValue` — because the dialog wants a
+// `GenericDialog` this script will not build, exactly as the `row` group already argues.
+//
+// THE THREE ARMS THAT ARE NOT HERE
+// -------------------------------
+// `gamma`, `nan` and `macro` are absent because PyFiji refuses them by mechanism rather
+// than building them, and a reference row for an arm nobody transcribes is a constant no
+// test can check — #87's caution, the same one that keeps five `default*` statics out of
+// `image_math.py`. `gamma` needs `GenericDialog.addSlider`, `nan` needs the threshold ij1
+// keeps on the *processor* and ADR 0007 moved to the image, `macro` needs
+// `ij.macro.Interpreter`. See `image_math.MENU_GAPS`.
+//
+// `IJ.error` IS SAFE HERE, AND IT WAS CHECKED RATHER THAN ASSUMED
+// --------------------------------------------------------------
+// The `and`/`or`/`xor` arms catch a `NumberFormatException` and call
+// `IJ.error("Binary number required")`, and one row below passes a string that is not
+// binary so that arm is measured rather than reasoned about. `IJ.showMessage` is
+// `if (ij!=null) new MessageDialog(...) else System.out.println(msg)` (`IJ.java:804-818`),
+// and under `jjs` there is no `ImageJ` instance — so the refusal prints to the console and
+// **no window opens on anybody's desktop**. The one-argument `IJ.error` also passes a null
+// title, so `abortMacro` is false (`IJ.java:843`) and nothing aborts.
+step("arms group");
+(function () {
+    var k = ImageMath.class;
+    var fArg = k.getDeclaredField("arg"); fArg.setAccessible(true);
+    var fAdd = k.getDeclaredField("addValue"); fAdd.setAccessible(true);
+    var fMin = k.getDeclaredField("minValue"); fMin.setAccessible(true);
+    var fMax = k.getDeclaredField("maxValue"); fMax.setAccessible(true);
+    var fAnd = k.getDeclaredField("andValue"); fAnd.setAccessible(true);
+    var fCanceled = k.getDeclaredField("canceled"); fCanceled.setAccessible(true);
+    var fImp = k.getDeclaredField("imp"); fImp.setAccessible(true);
+
+    // A fresh `ImageMath` per row, because `canceled` is an instance field three arms set
+    // as their way of declining and a shared one would carry that decision forward.
+    function drive(arg, install, signedCal) {
+        return function (ip) {
+            var m = new ImageMath();
+            fArg.set(m, arg);
+            fCanceled.setBoolean(m, false);
+            var imp = new ImagePlus("arms", ip);
+            if (signedCal) imp.getCalibration().setSigned16BitCalibration();
+            fImp.set(m, imp);
+            if (install) install(m);
+            m.run(ip);
+        };
+    }
+
+    // Ten of `VALUES`' eighteen. The five numeric arms narrow with `(int)value` before
+    // they reach a pixel, so the list is chosen for that cast rather than for spread:
+    // `0.5` and `0.4999` truncate to 0, `1.5` to 1, `nan` to 0 and `inf` to
+    // `Integer.MAX_VALUE`. `1e6` is the one that overruns every clamp.
+    var NUM = ["0", "1", "-1", "0.5", "1.5", "0.4999", "100", "255", "1e6", "inf"];
+    var VBYLABEL = {};
+    for (var vi0 = 0; vi0 < VALUES.length; vi0++) VBYLABEL[VALUES[vi0][0]] = VALUES[vi0][1];
+
+    // `addValue` backs three arms (`add`, `sub`, `set`), `minValue` and `maxValue` one
+    // each — `ImageMath.java:57-60`, `:106-107`, `:89-96`.
+    var NUMERIC = [["add", fAdd], ["sub", fAdd], ["set", fAdd],
+                   ["min", fMin], ["max", fMax]];
+    for (var ai = 0; ai < NUMERIC.length; ai++)
+        for (var si = 0; si < SPECIMEN_ORDER.length; si++)
+            for (var vi = 0; vi < NUM.length; vi++) {
+                var val = VBYLABEL[NUM[vi]];
+                measure({group: "arms", door: "ImageMath.run(" + NUMERIC[ai][0] + ")",
+                         value: NUM[vi], vbits: valueBits(val)}, SPECIMEN_ORDER[si],
+                        drive(NUMERIC[ai][0],
+                              (function (field, v) {
+                                  return function (m) { field.setDouble(m, v); };
+                              })(NUMERIC[ai][1], val), false));
+            }
+
+    // The three bitwise arms take a **binary string**, parsed by
+    // `Integer.parseInt(andValue, 2)` (`:70`, `:77`, `:84`). `11110000` is
+    // `defaultAndValue`; the other two are a single bit and an alternating word, so a
+    // transcription that dropped the base-2 parse would disagree on all three rather than
+    // on one. `FloatProcessor.and/or/xor` are `{}` (`:532-534`), which the `f32` rows say.
+    var BINARY = ["11110000", "1", "1010101010101010"];
+    var BITWISE = ["and", "or", "xor"];
+    for (var bi = 0; bi < BITWISE.length; bi++)
+        for (var si2 = 0; si2 < SPECIMEN_ORDER.length; si2++)
+            for (var vi2 = 0; vi2 < BINARY.length; vi2++)
+                measure({group: "arms",
+                         door: "ImageMath.run(" + BITWISE[bi] + ")",
+                         value: BINARY[vi2], vbits: "-"}, SPECIMEN_ORDER[si2],
+                        drive(BITWISE[bi],
+                              (function (s) {
+                                  return function (m) { fAnd.set(m, s); };
+                              })(BINARY[vi2]), false));
+
+    // **The four statics, measured rather than read** — one row each with the instance field
+    // left exactly as `:37-41` initialised it, so `defaultAddValue`, `defaultMinValue`,
+    // `defaultMaxValue` and `defaultAndValue` are what the row records. This is the `row`
+    // group's `mulValue unset` applied to the four that #307 gave a built arm; before it,
+    // `image_math.py` held one of the seven and said in as many words that the others were
+    // absent because *"no reference can check them"*. These are that check.
+    //
+    // `ramp8` for all four, because a ramp holding 0..255 in order makes the answer readable:
+    // the probe column *is* the first eight table entries.
+    var DEFAULTS = [["add", "defaultAddValue"], ["set", "defaultAddValue"],
+                    ["min", "defaultMinValue"], ["max", "defaultMaxValue"],
+                    ["and", "defaultAndValue"]];
+    for (var di = 0; di < DEFAULTS.length; di++)
+        measure({group: "arms",
+                 door: "ImageMath.run(" + DEFAULTS[di][0] + ") default",
+                 value: "default", vbits: "-", note: DEFAULTS[di][1] + " unset"},
+                "ramp8", drive(DEFAULTS[di][0], null, false));
+
+    // The `NumberFormatException` arm, once. `2` is not a binary digit, so `parseInt`
+    // throws, `andValue` is put back to `defaultAndValue` and `IJ.error` prints — and the
+    // pixels are left **untouched**, which is the cell this row records.
+    measure({group: "arms", door: "ImageMath.run(and) bad", value: "2", vbits: "-",
+             note: "not a binary number"}, "edge8",
+            drive("and", function (m) { fAnd.set(m, "2"); }, false));
+
+    // The six arms that take no argument at all. `abs` and `reciprocal` are the two that
+    // *decline* rather than compute on most types: `abs` needs a `FloatProcessor` or a
+    // signed-16-bit **Calibration** (`:130-135`), `reciprocal` needs `getBitDepth()==32`
+    // (`:116-119`), and both say so by setting `canceled` — which leaves the pixels alone.
+    var NOARG = ["log", "exp", "sqr", "sqrt", "abs", "reciprocal"];
+    for (var ni = 0; ni < NOARG.length; ni++)
+        for (var si3 = 0; si3 < SPECIMEN_ORDER.length; si3++)
+            measure({group: "arms", door: "ImageMath.run(" + NOARG[ni] + ")"},
+                    SPECIMEN_ORDER[si3], drive(NOARG[ni], null, false));
+
+    // **The third branch of `abs`**, which no row above reaches: an image whose
+    // *`Calibration`* is signed 16-bit. `imp.getCalibration().isSigned16Bit()` reads the
+    // calibration function's coefficients (`Calibration.java:489-492`) and is **not**
+    // `ShortProcessor.isSigned16Bit()`, which reads two entries of the resulting table —
+    // two predicates over two fields for one concept, and this is the one `ImageMath` asks.
+    // Both 16-bit specimens, so the arm is measured on a ramp and on the boundaries.
+    measure({group: "arms", door: "ImageMath.run(abs) signed-cal", ctable: "signed-cal"},
+            "ramp16", drive("abs", null, true));
+    measure({group: "arms", door: "ImageMath.run(abs) signed-cal", ctable: "signed-cal"},
+            "wide16", drive("abs", null, true));
+
+    // And `min`/`max` with the display range **set beforehand**, because those two arms are
+    // the only ones that call `resetMinAndMax()` themselves (`:91-92`, `:95-96`) and only
+    // when the processor is not a `ByteProcessor`. With no such row the reset is invisible:
+    // an unset range is rescanned by the next `getMin()` anyway, so the two spellings agree.
+    //
+    // **`rgb` is excluded here for the `range` group's reason**, verbatim:
+    // `ColorProcessor.setMinAndMax` rewrites all three samples of every pixel rather than
+    // storing a range, so an rgb row would measure that method composed with this one. It
+    // is the one specimen where "set the range first" is not a precondition but an edit.
+    var RANGED = ["ramp16", "wide16", "f32", "ramp8", "edge8", "tiny8"];
+    for (var mi = 0; mi < 2; mi++)
+        for (var si4 = 0; si4 < RANGED.length; si4++)
+            measure({group: "arms",
+                     door: "ImageMath.run(" + ["min", "max"][mi] + ") ranged",
+                     dmin_before: 10, dmax_before: 100,
+                     value: "100", vbits: valueBits(100.0)}, RANGED[si4],
+                    drive(["min", "max"][mi],
+                          (function (field) {
+                              return function (m) { field.setDouble(m, 100.0); };
+                          })([fMin, fMax][mi]), false));
 })();
 
 // ------------------------------------------------------------------ write

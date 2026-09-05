@@ -690,6 +690,26 @@ MECHANISM_NAMES = (
     # `ij.gui.Roi` would price a class PyFiji builds; naming `ij.gui.ImageCanvas` would be
     # #290's rejected substitute, reached by every row that can draw a selection.
     ("a floating paste selection", r"floating paste selection"),
+    # [#307](https://github.com/aseeber/PyFiji/issues/307)'s two, and they are the two ways a
+    # row can be unbuildable when its *arithmetic* is already here.
+    #
+    # `Process ▸ Math ▸ Gamma...` computes with one more arm of a switch that has twelve; what
+    # it cannot do is ask for its number. `getGammaValue` (`ImageMath.java:166-175`) is
+    # `gd.addSlider("Value:", 0.0, 5.0, value, 0.02)` on every install that is not headless,
+    # and a slider is not a widget `GenericDialog` can be talked into with the fields PyFiji
+    # has — `addNumericField` is the *headless* arm of that same `if`, so building it would be
+    # transcribing the branch this machine does not take. Named for the method because that is
+    # the node `mechanism_reach` can find, and because #290's ruling was that a name with no
+    # site is a mechanism the ranking is blind to.
+    ("GenericDialog.addSlider", r"addSlider"),
+    # `Process ▸ Math ▸ NaN Background` is the other shape and it is an **ADR 0007
+    # consequence**, which no other entry in this table is. `setBackgroundToNaN` reads
+    # `ip.getMinThreshold()` off the *processor*; ADR 0007 put the threshold on the
+    # `ImagePlus` and gave `Plane` five fields that do not include it. So the gap is not a
+    # widget and not a language — it is a field this project decided lives somewhere else,
+    # and closing it is an architectural change rather than a transcription. Named for the
+    # field rather than for `ij.process.ImageProcessor`, which PyFiji builds a great deal of.
+    ("a processor-level threshold", r"processor-level threshold"),
 )
 
 

@@ -167,8 +167,23 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: have read the payment as nothing. `REFUSING_DEFS` rose 115 -> 120 across the same commit (six
 #: arrived, one left), so the two moved in opposite directions at once and neither number alone
 #: says what happened.
+#: **120 -> 122 with [#307](https://github.com/aseeber/PyFiji/issues/307), on a ticket that
+#: built fourteen rows, and the pair of numbers is the finding.** No module arrived: the two
+#: new refusing defs are `short_processor.process` and `float_processor.process`, each of
+#: which refuses the three `process` ops nothing calls (`INVERT`, `FILL`, `GAMMA`) at the top
+#: of a body that then transcribes twelve. `MODULES` and `WHOLE_BODY_REFUSALS` are both
+#: unmoved, which is the shape a *deepening* ticket has and no previous ticket here has shown:
+#: #295 was eight rows and no refusal, #290 seven rows and two whole-body refusals, #304 two
+#: modules. This one is fourteen rows, no new file, and two guards inside methods that mostly
+#: work.
+#:
+#: So a rise in `REFUSING_DEFS` does not mean refusals grew as a share of the port. It went up
+#: by two on the commit that took the backlog down by fourteen — the largest single fall it has
+#: taken — because a transcribed method that declines one of its sixteen arms is counted here
+#: exactly like a stub, and the two are not the same thing. `WHOLE_BODY_REFUSALS` holding at 19
+#: is what separates them, and it is the number to read beside this one.
 MODULES = 116               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 120         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 122         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 19    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

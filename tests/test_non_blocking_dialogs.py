@@ -524,18 +524,26 @@ def test_multiply_confines_itself_to_the_rois_rectangle():
     """`process`' loop bounds, and the display range that is *not* the slice's.
 
     ADR 0014's precondition sets `roi=32,32,16,16`, so the recorded cell is a multiply over
-    256 of 4096 pixels. `image_processor.multiply` has no roi parameter — its docstring says
-    why that is exact for MULT and would not be for `INVERT`/`GAMMA`/`LOG`/`EXP` — so the
-    slicing is the caller's, and the trap is the range: ij1 read `getMin()`/`getMax()` over
-    the **whole** array before the switch.
+    256 of 4096 pixels. The slicing and the trap are the same as they were when this was
+    `ImageMath._multiply`: ij1 read `getMin()`/`getMax()` over the **whole** array before the
+    switch, so the range a windowed call carries is the plane's and not the window's.
+
+    **`_multiply` became `_process` at
+    [#307](https://github.com/aseeber/PyFiji/issues/307)**, when thirteen more arms came
+    through the same door and the method needed an op code. The rule it is asserting did not
+    move — but it now covers the arms `image_processor.multiply`'s docstring had explicitly
+    *excluded*: `LOG` and `EXP` on a 16-bit plane read the range inside the loop, and slicing
+    is exact for them too **because the range is carried**, which
+    `test_image_math.test_a_roi_bounds_the_loop_and_never_the_range_the_arm_scales_by` is the
+    assertion for.
     """
     import numpy as np
     from pyfiji.ij1 import image_processor
 
     pixels = np.arange(64, dtype=np.uint16).reshape(8, 8) * 100
     plane = image_processor.Plane(pixels.copy(), image_processor.GRAY16)
-    whole = image_math.ImageMath._multiply(plane, 2.0, None)
-    part = image_math.ImageMath._multiply(plane, 2.0, (2, 2, 3, 3))
+    whole = image_math.ImageMath._process(plane, image_processor.MULT, 2.0, None)
+    part = image_math.ImageMath._process(plane, image_processor.MULT, 2.0, (2, 2, 3, 3))
 
     assert not np.array_equal(whole.pixels, part.pixels)
     assert np.array_equal(part.pixels[2:5, 2:5], whole.pixels[2:5, 2:5]), "inside"

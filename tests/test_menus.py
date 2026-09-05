@@ -78,8 +78,8 @@ import zipfile
 import pytest
 
 from pyfiji.ij1 import (browser_launcher, clipboard, executer, filters3d, gel_analyzer,
-                        imagej, lut_applier, menus, options, prefs, simple_commands,
-                        thresholder, zoom)
+                        image_math, imagej, lut_applier, menus, options, prefs,
+                        simple_commands, thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2841,6 +2841,40 @@ GEL_ANALYZER_ROWS = (len(gel_analyzer.MENU_ROWS) + len(gel_analyzer.MENU_GAPS))
 #: records this row as `no fork site` and is wrong — see `tests/test_clipboard.py`.
 CLIPBOARD_ROWS = (len(clipboard.MENU_ROWS) + len(clipboard.MENU_GAPS))
 
+#: Every row `ij.plugin.filter.ImageMath` backs —
+#: [#307](https://github.com/aseeber/PyFiji/issues/307), derived from the module's two
+#: declarations for `SIMPLE_COMMANDS_ROWS`' reason.
+#:
+#: **Nineteen rows and the widest split any term here has made: sixteen onto `runs` and three
+#: onto `NeedsMechanism`.** Two of the sixteen were already running before #307; the other
+#: fourteen came off `NotBuilt` at once, and the reason so many moved together is that ij1's
+#: class is thin — `run(ip)` is a nineteen-way `if` whose every arm is one or two calls into
+#: `ImageProcessor`, so what the rows actually wanted was four `process(op, value)`
+#: implementations rather than fourteen transcriptions.
+#:
+#: `tests/test_image_math.py` is what holds the nineteen against the inventory and asserts all
+#: sixteen against the reference's own measured rows.
+IMAGE_MATH_ROWS = (len(image_math.MENU_ROWS) + len(image_math.MENU_GAPS))
+
+#: **The two labels the terms below have already counted**, and the reason this class needs a
+#: second constant where `GEL_ANALYZER_ROWS` and `CLIPBOARD_ROWS` need one. `ij.plugin.filter
+#: .ImageMath` is the first class to arrive here *twice*: #95 took `Multiply...` and
+#: `Divide...` off `NotBuilt` onto `NeedsMechanism`, #145 moved that pair onto `runs`, and both
+#: are inside the running literals above. So #307's terms are the class's rows **less this
+#: pair** — subtracting `IMAGE_MATH_ROWS` whole would count them a second time and the total
+#: would be short by exactly two.
+#:
+#: Named as the labels rather than written as `- 2`, so that the day one of them changes the
+#: arithmetic breaks instead of quietly staying plausible.
+IMAGE_MATH_BEFORE_307 = ("Multiply...", "Divide...")
+
+#: What #307 moved off `NotBuilt`: every row of the class except the pair already counted.
+IMAGE_MATH_ROWS_307 = IMAGE_MATH_ROWS - len(IMAGE_MATH_BEFORE_307)
+
+#: And what it moved onto `runs`: every *built* label except that pair. The two numbers differ
+#: by three, which is `MENU_GAPS` — the split this class makes.
+IMAGE_MATH_RUNS_307 = len(image_math.BUILT_LABELS) - len(IMAGE_MATH_BEFORE_307)
+
 #: [#154](https://github.com/aseeber/PyFiji/issues/154)'s three rows — `Make Binary`,
 #: `Convert to Mask` and `Apply LUT` — and **two modules for one observable**, which is why the
 #: term is a sum rather than one `len`. `thresholder` owns the two `Process ▸ Binary` labels and
@@ -3805,6 +3839,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   - len(zoom.MENU_ROWS)
                                   - GEL_ANALYZER_ROWS
                                   - CLIPBOARD_ROWS
+                                  # **`- IMAGE_MATH_ROWS_307` as of
+                                  # [#307](https://github.com/aseeber/PyFiji/issues/307)**,
+                                  # and at seventeen it is the largest single term ever
+                                  # subtracted here — one more than `SIMPLE_COMMANDS_ROWS`'
+                                  # sixteen net. Same shape as `GEL_ANALYZER_ROWS`: the class
+                                  # leaves `NotBuilt` entire and the split is asserted below.
+                                  # It is `_307` and not the plain `len` because this class
+                                  # has been through here before; see that constant.
+                                  - IMAGE_MATH_ROWS_307
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -3865,6 +3908,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # whether a click always completes; `UNBUILT_ARMS` counts
                                # arguments with no branch, not arms that raise.
                                + len(clipboard.BUILT_LABELS)
+                               # **`BUILT_LABELS` a fourth time and the equality holds a
+                               # fourth time**, less the pair #145 already credited — see
+                               # `IMAGE_MATH_BEFORE_307`. What this class adds to the pattern
+                               # is scale rather than shape: fourteen rows onto `runs` in one
+                               # ticket, where the previous largest was `SIMPLE_COMMANDS`'
+                               # four. A class that refuses at the row leaves `MENU_ROWS`
+                               # clean however many rows it has, and `UNBUILT_ARMS` is
+                               # untouched again.
+                               + IMAGE_MATH_RUNS_307
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4075,7 +4127,20 @@ BACKLOG_GROUPS = 68
 #: found the residue somewhere the class's own source does not advertise, and the three places
 #: are different: #158's was another class, #290's was a guard the source hides behind a
 #: dialog, #304's is a callee.
-BACKLOG_ROWS = 335
+#:
+#: **335 → 321 with [#307](https://github.com/aseeber/PyFiji/issues/307)**, fourteen of
+#: seventeen, and it is the largest single fall this number has taken — larger than #147's
+#: twenty-four-row class, because that one left twenty rows behind and this one leaves three.
+#:
+#: **The residue is the fourth different place in four tickets, and it is the first that is
+#: not in ij1 at all.** #158's was another class, #290's a guard, #304's a callee; two of
+#: these three are *PyFiji's own architecture*. `Gamma...` waits on `GenericDialog.addSlider`
+#: — a widget this project has not built — and `NaN Background` waits on a threshold that ij1
+#: keeps on the `ImageProcessor` and **ADR 0007 deliberately moved to the `ImagePlus`**. Only
+#: `Macro...` names a piece of ij1. So a class ticket's residue can be a decision this repo
+#: made rather than a corner of the source, and no amount of reading `ImageMath.java` would
+#: have predicted two of the three.
+BACKLOG_ROWS = 321
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

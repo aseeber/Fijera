@@ -218,11 +218,17 @@ def test_the_population_is_four_times_the_tickets_figure():
     by label so a candidate row can be asked why its cell is empty, and `raise_trade` keys
     `command-effects.tsv` by label so a crossing row can be tested for `excluded()`. Two new
     groups and no new file, because both sit beside a join this table already declared.
+
+    93/30/68 -> 94/31/69 with [#307](https://github.com/aseeber/PyFiji/issues/307), one join
+    in `image_math_survey.read_env`, and it is #220's shape rather than #204's: a new group, in
+    a file that held no join at all, over a table nothing else keys. It exists because that
+    reference grew a `--measure` flag, and a run that rewrites a committed asset has to be able
+    to refuse to — `rows.threw` and `prefs.loaded` are the two cells it reads back to decide.
     """
     found = jk.sites()
-    assert len(found) == 93
-    assert len({s.tool for s in found}) == 30
-    assert len(jk.groups(found)) == 68
+    assert len(found) == 94
+    assert len({s.tool for s in found}) == 31
+    assert len(jk.groups(found)) == 69
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -802,7 +808,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "93 sites in 30 file(s), 68 groups" in out
+    assert "94 sites in 31 file(s), 69 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     assert "130 read(s) in 22 tool(s); 3 reached one hop" in out

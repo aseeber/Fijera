@@ -238,6 +238,59 @@ def apply_table(pixels: np.ndarray, table: np.ndarray) -> np.ndarray:
     return (0xFF000000 | (r << 16) | (g << 8) | b).astype(np.uint32)
 
 
+def process(pixels: np.ndarray, op: int, value: float) -> np.ndarray:
+    """`ImageProcessor.process(op,value)` on a `ColorProcessor` — one table, three samples.
+
+    `ColorProcessor` redeclares neither `process` nor any arithmetic method except `set`, so
+    it takes the inherited 256-entry LUT and runs it over the red, green and blue bytes of
+    every pixel through `apply_table` above. **One table, not three**, so no arm of
+    `Process ▸ Math` can treat the channels differently even in principle — an RGB
+    `Square Root` takes the square root of each sample independently and an RGB `AND...`
+    masks all three with the same bits.
+
+    `set` is the exception and it is `set_value` below rather than an arm here, because
+    `ColorProcessor.set(double)` (`:317-322`) is its own override that never reaches a table.
+    """
+    table = image_processor.process_table(op, value)
+    # `uint32` because `apply_table` ORs `0xFF000000` in, which does not fit the `int32`
+    # `process_table` returns — the table's own values are 0..255 either way.
+    return apply_table(pixels, table.astype(np.uint32))
+
+
+def set_value(pixels: np.ndarray, value: float) -> np.ndarray:
+    """`set(double)`, ColorProcessor.java:317-322 — **the one arm that is not the table**.
+
+        int saveColor = fgColor;
+        fgColor = (int)value;
+        fill();
+        fgColor = saveColor;
+
+    Every other `ImageProcessor` arithmetic method on this class goes through the clamped
+    256-entry LUT; this one borrows the *fill colour* and writes it whole. Three consequences,
+    and the reference's `rgb` rows carry all three:
+
+      * **There is no 0..255 clamp.** `ip.set(1e6)` writes the `int` 1000000 — `0x000F4240`
+        — into every pixel, so the plane comes back green-ish with an alpha of 0, where the
+        same call on an 8-bit image writes 255. `Process ▸ Math ▸ Set...`'s prompt says
+        `Value (0-255): ` on an RGB image (`ImageMath.java:459-461`) and **nothing enforces
+        it**; the prompt is the whole of the range check.
+      * **The alpha byte is not re-imposed.** `fill()` (`ColorProcessor.java:682-688`) assigns
+        `pixels[i] = fgColor` directly rather than going through `applyTable`'s
+        `0xff000000 + …`, so a `set` is the one `Process ▸ Math` row on an RGB image that can
+        leave the alpha at 0 — which is the exact opposite of what `multiply` below does to
+        the same specimen's transparent pixel.
+      * **`(int)value` is the JLS narrowing**, so `set(nan)` writes 0 and `set(inf)` writes
+        `Integer.MAX_VALUE` — `0x7fffffff`, alpha 127.
+
+    `fgColor` is saved and restored, so the fill colour a later draw uses is untouched; PyFiji
+    has no drawing state to disturb, and the pair of lines is named here rather than modelled.
+    """
+    from pyfiji.ij1 import float_processor
+
+    fg = int(float_processor.java_int(float(value)))       # :319
+    return np.full(pixels.shape, fg & 0xFFFFFFFF, dtype=np.uint32)   # :686
+
+
 def multiply(pixels: np.ndarray, value: float) -> np.ndarray:
     """`ImageProcessor.multiply(double)` on a `ColorProcessor` — `:2178` into `process(MULT)`.
 
@@ -253,10 +306,7 @@ def multiply(pixels: np.ndarray, value: float) -> np.ndarray:
     `0xffffffff`, including the `value=1` row. `apply_table`'s docstring says the alpha is
     re-imposed rather than preserved; this is the call that makes it observable.
     """
-    table = image_processor.process_table(image_processor.MULT, value)
-    # `uint32` because `apply_table` ORs `0xFF000000` in, which does not fit the `int32`
-    # `process_table` returns — the table's own values are 0..255 either way.
-    return apply_table(pixels, table.astype(np.uint32))
+    return process(pixels, image_processor.MULT, value)
 
 
 def set_min_and_max(imp, minimum: float, maximum: float) -> None:
