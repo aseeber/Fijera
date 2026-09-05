@@ -77,8 +77,8 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (browser_launcher, executer, filters3d, imagej, lut_applier,
-                        menus, new_plugin, options, prefs, simple_commands, thresholder,
+from pyfiji.ij1 import (browser_launcher, executer, filters3d, gel_analyzer, imagej,
+                        lut_applier, menus, new_plugin, options, prefs, simple_commands, thresholder,
                         zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -2819,6 +2819,17 @@ UNBUILT_ARMS = 17
 #: `tests/test_simple_commands.py` is what holds the 24 against the inventory.
 SIMPLE_COMMANDS_ROWS = (len(simple_commands.MENU_ROWS) + len(simple_commands.MENU_GAPS))
 
+#: Every row `ij.plugin.GelAnalyzer` backs — [#290](https://github.com/aseeber/PyFiji/issues/290),
+#: derived from the module's two declarations for `SIMPLE_COMMANDS_ROWS`' reason.
+#:
+#: **The split is three and four and it is the reference that draws it, not the class.** Reading
+#: `GelAnalyzer.java` from the top prices all seven behind `ij.gui.ProfilePlot`; reading
+#: `command-effects.tsv` finds that `plotLanes` needs `nLanes > 0`, that only `selectFirstLane`
+#: writes it, and that four rows therefore land in a guard whose whole body is `IJ.showMessage`.
+#: `tests/test_gel_analyzer.py` is what holds the seven against the inventory and drives all
+#: four of the refusals from the reference's own precondition.
+GEL_ANALYZER_ROWS = (len(gel_analyzer.MENU_ROWS) + len(gel_analyzer.MENU_GAPS))
+
 #: [#154](https://github.com/aseeber/PyFiji/issues/154)'s three rows — `Make Binary`,
 #: `Convert to Mask` and `Apply LUT` — and **two modules for one observable**, which is why the
 #: term is a sum rather than one `len`. `thresholder` owns the two `Process ▸ Binary` labels and
@@ -3769,6 +3780,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # `SIMPLE_COMMANDS_ROWS` and `options.MENU_ROWS` both split, into `NeedsMechanism` and into
     # the tenth bucket; this one does not, because `Zoom` delegates every row to `ImageCanvas`
     # or `ImageWindow` and the arms that would have refused are methods on those two.
+    # **`- GEL_ANALYZER_ROWS` as of [#290](https://github.com/aseeber/PyFiji/issues/290)**, and
+    # it is the widest split any term here has made: three of the seven onto `runs` and four
+    # onto `NeedsMechanism`, which is `SIMPLE_COMMANDS_ROWS`' shape rather than
+    # `options.MENU_ROWS`' — nothing joins the tenth bucket, because every argument this class
+    # answers has a branch and the four that refuse do it at the *row*. Written as one term
+    # over both halves for the reason `SIMPLE_COMMANDS_ROWS` is: the class leaves `NotBuilt`
+    # entire, and where each row went is asserted by the two additions below rather than here.
     # **`- len(new_plugin.MENU_GAPS)` as of [#294](https://github.com/aseeber/PyFiji/issues/294)**,
     # and it is `zoom.MENU_ROWS` inverted: every row of the class moves and **none** of them
     # moves onto `runs`. Nine rows, one mechanism, no split at all — which is why the term is
@@ -3781,6 +3799,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   - len(browser_launcher.MENU_ROWS)
                                   - len(options.MENU_ROWS)
                                   - len(zoom.MENU_ROWS)
+                                  - GEL_ANALYZER_ROWS
                                   - len(new_plugin.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
@@ -3821,6 +3840,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # to arrive here since the correction was added, and it adds
                                # nothing to `UNBUILT_ARMS`.
                                + len(zoom.MENU_ROWS)
+                               # **`BUILT_LABELS` again, and here the two spellings are equal
+                               # while the class still refuses four rows** — because those
+                               # four are `MENU_GAPS` and never enter `MENU_ROWS` at all.
+                               # `simple_commands` has the same shape and #290 is the second
+                               # class to arrive with it, which is what makes the equality a
+                               # property of *where the split is drawn* rather than a
+                               # coincidence: a class that refuses at the row leaves
+                               # `MENU_ROWS` clean, and one that refuses at the argument
+                               # (`converter`, `animator`, `options`) does not.
+                               + len(gel_analyzer.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -3997,7 +4026,17 @@ BACKLOG_GROUPS = 69
 #: `ij.plugin.Zoom`'s eight left none, because all eight of its labels run. That is the shape
 #: `--pane tickets`' *"the backlog falls by exactly N"* promises and the first time a row
 #: ticket has been able to keep it: a class whose every argument has a branch.
-BACKLOG_ROWS = 343
+#:
+#: **343 → 340 with [#290](https://github.com/aseeber/PyFiji/issues/290), which is #295's
+#: opposite and #224's shape at a wider split.** `ij.plugin.GelAnalyzer`'s seven rows left
+#: `NotBuilt`, **three** of them left the backlog and four stayed as `NeedsMechanism`, so
+#: `--pane tickets` shrinks this ticket from seven rows to four rather than dropping it. The
+#: interesting half is *which* four: reading the class says they are queued behind
+#: `ij.gui.ProfilePlot`, and reading the reference says three of them never reach it — they
+#: land in a guard whose whole body is `IJ.showMessage`. So the residue this move leaves is a
+#: mechanism the class's own source does not advertise, which is the direction #158's finding
+#: runs in and the reason a class ticket's residue is worth reading rather than counting.
+BACKLOG_ROWS = 340
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

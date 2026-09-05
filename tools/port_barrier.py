@@ -145,15 +145,24 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: arrived and not one of them refuses, so a module can land here without adding a
 #: `NotTranscribed` anywhere. Whether that is common is unmeasured; it is the first time.
 #:
-#: **113 -> 114 with [#294](https://github.com/aseeber/PyFiji/issues/294) — `ij1/new_plugin.py`,
+#: 113 -> 114 with [#290](https://github.com/aseeber/PyFiji/issues/290) — `ij1/gel_analyzer.py`
+#: — and **all three moved together this time, which is the opposite reading**: seven rows
+#: arrived, three run and four refuse, so the module brought two refusing defs with it and
+#: both are whole-body. So a landing module moves one pin or three depending on what its rows
+#: are waiting for, and #295 and #290 are now the two ends of that: eight rows and no refusal
+#: against seven rows and two. Neither is the common case until a third ticket says so.
+#: **114 -> 115 with [#294](https://github.com/aseeber/PyFiji/issues/294) — `ij1/new_plugin.py`,
 #: and it is #295's opposite in every column.** Nine rows arrived and not one of them runs, so
 #: all three pins move together: +3 refusing defs (`create_table`, `create_plugin`, `_refuse`)
 #: and +2 whole-body of those, `create_plugin` being the one that computes its Java source in
 #: full before refusing. Two consecutive modules landing at the two extremes is what makes the
-#: three pins worth keeping apart rather than folding into one count.
-MODULES = 114               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 116         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 20    # of those, the ones `claim_audit.refusing_functions` also sees
+#: three pins worth keeping apart rather than folding into one count. **#290 and #294
+#: merged within hours of each other and each had moved these same three pins by its own
+#: delta**, so the merge's value is base plus both -- 113 + 1 + 1, 113 + 2 + 3, 18 + 2 + 2 --
+#: read back off `--check` rather than taken from either branch's literal.
+MODULES = 115               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 118         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 22    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

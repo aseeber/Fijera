@@ -595,7 +595,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     the door they were behind. The other three `Show Folder` rows are still counted: they name
     `IJ.getDirectory`'s unbuilt arms now, which is a different queue and the same row.
 
-    **26 as of [#294](https://github.com/aseeber/PyFiji/issues/294)**, and the nine that arrived
+    **Back to 21 with [#290](https://github.com/aseeber/PyFiji/issues/290)**, and the four are
+    one class's: `ij.plugin.GelAnalyzer`'s `Select Next Lane`, `Plot Lanes`, `Re-plot Lanes` and
+    `Label Peaks`. For seventeen tickets this queue held rows from a single module — #147's —
+    so *"transcribed and still refusing"* and *"`SimpleCommands`"* had been the same set, and
+    that is what a reader of the pane could not tell apart. It is two modules now, which is the
+    only reason the mechanism column has ever had to group across classes.
+
+    **30 as of [#294](https://github.com/aseeber/PyFiji/issues/294)**, on top of #290's 21, and the nine that arrived
     are all one class's and all one mechanism's: `ij.plugin.NewPlugin`'s rows end in a text
     window, so *a non-image top-level window* goes from 3 rows to 12 and becomes the **largest**
     entry in the queue, ahead of `ij.macro.Interpreter`'s 4. That is the first time this ranking
@@ -607,8 +614,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 26, (
+    assert sum(counts) == len(live) == 30, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
+    # The sentence above, derived: the queue is no longer one module's. Every live refusal
+    # cites the ij1 file its arm stops in, so the cited files are the classes with a row in
+    # the queue -- three, where it was one from #147 until #290 -- plus the files their arms
+    # stop *in*: `IJ.java` for `SimpleCommands`' `getDirectory` rows, and `Editor.java` for
+    # every `NewPlugin` row, whose arm ends at `new Editor(...)` rather than in its own class
+    # (#294). Five names for three classes, and the two extras are the mechanisms by file.
+    sources = {name for sentence in live.values()
+               for name in re.findall(r"\b(\w+\.java):", sentence)}
+    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java",
+                       "Editor.java", "IJ.java"}, sources
 
 
 # ---------------------------------------------------------------------------
