@@ -24,9 +24,10 @@ and not a line of plotting code executed:
 `Select Next Lane` is one of **two rows in the whole 424-row reference whose outcome is
 `TIMED OUT`** — 305 seconds on both specimens — and this is why: the harness clicked the row,
 ij1 opened a modal box, and nothing dismissed it. (The other is
-`Image ▸ Stacks ▸ Start Animation [\\]`, which times out for the opposite reason: it starts
-something that does not stop.) That is the sharpest evidence in the file that the gap here is
-the box and not the plotter, because it is the one row where the box outlived the instrument.
+`Image ▸ Stacks ▸ Animation  ▸ Start Animation [\\]` on `ij.plugin.Animator`, which times out
+for the opposite reason: it starts something that runs until it is stopped.) That is the
+sharpest evidence in the file that the gap here is the box and not the plotter, because it is
+the one row where the box outlived the instrument.
 
 So the mechanism this ticket is really queued behind is the one
 `simple_commands.about_plugins_help` already waits on: **a modal message box for
