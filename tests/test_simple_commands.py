@@ -13,9 +13,11 @@ specimen. An assertion that PyFiji also produces nothing would pass with the mod
 which is `CONTEXT.md`'s twenty-ninth caution — an expectation moving with its subject. So each
 of the three is asserted from **two sides**:
 
-* **The cell**, over all 28 keys `command_survey.PRODUCED` can answer rather than over the
-  empty string. Nothing moved *and the instrument was watching 28 things* is a claim; nothing
-  moved is not.
+* **The cell**, over all 29 keys `command_survey.PRODUCED` can answer rather than over the
+  empty string. Nothing moved *and the instrument was watching 29 things* is a claim; nothing
+  moved is not. (28 until [#304](https://github.com/aseeber/PyFiji/issues/304) built the
+  internal clipboard and `clip` joined. The figure is a hand count of a frozenset and will go
+  stale again; `whole_state` below reads it off `PRODUCED` and is what the tests compare.)
 * **The other arm**, off ij1's source. Every one of the three is empty because the dialog's
   default is the value already there ([#144](https://github.com/aseeber/PyFiji/issues/144)'s
   fork: an invariant cell is one arm of two, and here the measured arm is the *identity*). So
@@ -105,7 +107,7 @@ def staged(request, tmp_path):
 
 
 def whole_state():
-    """Every key `command_survey.PRODUCED` can answer, serialised — the 28-key snapshot.
+    """Every key `command_survey.PRODUCED` can answer, serialised — a 29-key snapshot today.
 
     `sorted` so two readings are comparable as strings, which `observable` does not promise
     for an arbitrary key order.
@@ -334,7 +336,7 @@ def test_accepting_every_default_moves_none_of_the_twenty_eight_keys(label, stag
 
 
 def test_rename_writes_the_title_when_one_is_actually_typed(staged):
-    """`Rename...`'s other arm, and `img.title` is one of the 28 keys — so the identity above
+    """`Rename...`'s other arm, and `img.title` is one of the produced keys — so the identity above
     is a real negative and not an unwatched one.
 
     Two facts in one assertion, both from `:109` and `:112`: the field's default **is** the
@@ -432,18 +434,33 @@ def test_unlock_beeps_only_when_a_lock_was_really_broken(staged):
     assert not imp.locked, ":93 released it"
 
 
-def test_the_clipboard_choice_refuses_by_name_inside_a_working_row(staged):
-    """One of three dialog choices refuses, which is `image_math.py`'s shape one level down.
+def test_the_clipboard_choice_empties_the_slot_the_precondition_filled(staged):
+    """The arm that used to refuse, and it is now asserted against the state it clears.
 
-    `ImagePlus.resetClipboard` has nothing to reset: `Edit ▸ Copy` and `Edit ▸ Paste` are
-    unbuilt and `clip` is one of the thirteen keys `PRODUCED` deliberately cannot answer. The
-    row is still in `BUILT_LABELS` because a click runs and the *default* choice works —
-    ADR 0018's rule is that a refusal is named, not that a row is all or nothing.
+    **This test was `..._refuses_by_name_inside_a_working_row` until
+    [#304](https://github.com/aseeber/PyFiji/issues/304)** and its whole premise has expired:
+    `ImagePlus.resetClipboard` had nothing to reset because `ImagePlus.clipboard` did not exist,
+    and it closed with `assert "clip" not in cs.PRODUCED, "so the arm could not be asserted even
+    if built"`. Both halves are now false, and the second one is why this is rewritten rather
+    than deleted — the arm *can* be asserted, and the key that could not answer it is the key
+    that asserts it.
+
+    So the assertion is the one the old test said was unavailable: the precondition leaves a
+    16x16 crop in the slot (`command_survey.precondition`'s `imp.copy(False)`), the arm empties
+    it, and `clip` reads it on both sides. `Edit ▸ Paste` is still unbuilt and is deliberately
+    not mentioned as a reason — see `SimpleCommands.reset_clipboard`, which explains why a
+    reader of the slot is not what this arm needs.
+
+    What has not changed is the row's own standing: `Reset...` is in `BUILT_LABELS` because a
+    click runs and the *default* choice is `Locked Image`, and ADR 0018's rule is that a refusal
+    is named rather than that a row is all or nothing.
     """
+    assert "clip" in cs.PRODUCED, "the arm's observable, which #304 made answerable"
+    assert cs.snapshot()["clip"].startswith("16x16:"), "the precondition's own copy"
     macro.set_options("reset=Clipboard")
-    with pytest.raises(NotTranscribed, match="PyFiji has no clipboard"):
-        simple_commands.SimpleCommands().run("reset")
-    assert "clip" not in cs.PRODUCED, "so the arm could not be asserted even if built"
+    simple_commands.SimpleCommands().run("reset")
+    assert cs.snapshot()["clip"] == "none"                         # :97
+    assert IJ.statuses[-1] == "Clipboard reset"                    # :98
 
 
 # ---------------------------------------------------------------------------

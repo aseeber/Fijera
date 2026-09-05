@@ -235,7 +235,20 @@ POPULATION_FLOOR = 120
 #: the exposure 39 -> 42, which is the arithmetic #295 predicted: only a *built* row can be
 #: exposed, because a declared one is declared. Two arrivals now, one with every row built and
 #: one with a majority declared, and the upper bound rose in both.
-ROW_EXPOSURE = 42
+#:
+#: **42 -> 47 with [#304](https://github.com/aseeber/PyFiji/issues/304)**, a third arrival and
+#: the arithmetic again: `ij1/clipboard.py` names five absences — `ImagePlus.flatten`, the text
+#: editor `showSystemClipboard`'s text arm wants, `ij.plugin.filter.Filler`, `ImagePlus.paste`
+#: and `Recorder.recordCall` — and registers **six** rows, of which one (`Paste`) is declared in
+#: `MENU_GAPS` and lands in the other column. Five built, five exposed.
+#:
+#: Worth saying about this one rather than only counting it: **two of those five absences sit on
+#: an arm of a row that is otherwise built**, which is precisely the shape this bound exists to
+#: keep visible. `System Clipboard` runs for an image clipboard and refuses for a text one;
+#: `Internal Clipboard` runs for a rectangular selection and refuses for a round one. Neither is
+#: a silent arm — both raise, both name what is missing — and the count is an upper bound
+#: because nothing here reads whether the arm named is the arm a click takes.
+ROW_EXPOSURE = 47
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

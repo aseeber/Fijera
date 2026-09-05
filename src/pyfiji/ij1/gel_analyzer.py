@@ -70,7 +70,7 @@ did first.
 THE ROW THAT RUNS AND THE CELL THE INSTRUMENT CANNOT CHECK
 =========================================================
 `Gel Analyzer Options...`'s cell is `prefs=(+.gel.hscale=1.0,+.gel.options=0,+.gel.vscale=1.0)`
-on both specimens, and **`prefs` is not one of `command_survey.PRODUCED`'s 28 keys**. So the
+on both specimens, and **`prefs` is not one of `command_survey.PRODUCED`'s keys**. So the
 cell is asserted against its own recorded *text* rather than through `observable()`, which is
 a weaker instrument and is said out loud rather than hidden behind a passing call.
 
