@@ -1,0 +1,658 @@
+"""Seven rows, one submenu, and the mechanism the title names is not the one they wait on — #290.
+
+`ij.plugin.GelAnalyzer` reads like a plotting ticket: `ProfilePlot`, a drawing context on an
+`ImageProcessor`, a `Plots` window with a mouse-handling canvas, `Toolbar` as an object. Every
+one of those is absent from PyFiji, and **four of the seven rows cannot reach any of them**,
+because `plotLanes` is entered only with `nLanes > 0` and `nLanes` is written by
+`selectFirstLane` alone. From the state `docs/wayfinder/command-effects.tsv` recorded, those
+four land in a guard whose entire body is `IJ.showMessage`.
+
+So this file asserts the ticket's finding from three directions rather than restating it:
+
+* **the reference** — `Select Next Lane` is one of exactly two rows in 424 whose outcome is
+  `TIMED OUT`, and the other one times out for the opposite reason;
+* **the module** — the four unbuilt arguments, driven from the reference's own precondition,
+  each raise the *same* sentence, and it names a message box;
+* **the source** — `show` is six lines with five call sites, and the four rows reach four of
+  them.
+
+The three rows that run are asserted the way `test_simple_commands.py` asserts its four: the
+cell where there is one, and ij1's source for the arm no cell covers. `Select First Lane` is
+the only row of the seven whose observable PyFiji can produce at all, and
+`Gel Analyzer Options...` is the first built row in the tree whose whole observable is a key
+`command_survey.PRODUCED` cannot answer — which is said out loud below rather than hidden
+behind a passing `observable()` call.
+"""
+from __future__ import annotations
+
+import pathlib
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                        # noqa: E402
+
+from pyfiji.ij1 import (executer, gel_analyzer, macro, prefs,      # noqa: E402
+                        roi as roi_module)
+from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+
+ROWS = {r["label"]: r for r in cs.effects()}
+
+IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+       / "ImageJ-1.54p" / "ij")
+JAVA = (IJ1 / "plugin" / "GelAnalyzer.java").read_text(encoding="utf-8")
+
+#: `run`'s body alone, `GelAnalyzer.java:46-141`. Sliced rather than searched whole, because
+#: the file's two helper classes carry `arg`-like strings of their own.
+RUN_BODY = JAVA.split("public void run(String arg)")[1].split("\tvoid showDialog()")[0]
+
+#: This module's own source, so the two dispatch chains are compared rather than either being
+#: retyped into a test.
+PORT = pathlib.Path(gel_analyzer.__file__).read_text(encoding="utf-8")
+
+#: The three rows a click runs. Not trusted — `test_the_split_is_three_and_four` derives the
+#: same partition from the module's own declarations and from the inventory.
+BUILT = ("Gel Analyzer Options...", "Select First Lane", "Reset")
+
+#: The four that refuse, and the argument each one carries.
+GAPS = (("Select Next Lane", "next"), ("Plot Lanes", "plot"),
+        ("Re-plot Lanes", "replot"), ("Label Peaks", "label"))
+
+#: The options string the reference drove every row with was non-empty on purpose —
+#: `Macro.setOptions("")` removes the thread's entry and `getOptions()` answers null, which is
+#: the *click* arm. This is a non-empty string carrying none of the three checkbox keys
+#: (`uncalibrated`, `label`, `invert`), so it reaches the same arm `tools/command_effects.js`
+#: did without borrowing that file's absolute path.
+REFERENCE_ARM = "path=o.tif"
+
+
+@pytest.fixture(autouse=True)
+def _clean(sample_row_state):
+    """`conftest.sample_row_state`, plus this module's fourteen statics.
+
+    Every one of them is `static` in ij1 and module-level here, so a leaked `n_lanes` or a
+    leaked `gel` changes what the *next* test's click does — which is exactly the property
+    `select_first_lane` and `reset` are about, and therefore the one a fixture must not
+    let leak.
+    """
+    saved = {name: getattr(gel_analyzer, name) for name in _STATICS}
+    saved_x = list(gel_analyzer.x)
+    yield
+    for name, value in saved.items():
+        setattr(gel_analyzer, name, value)
+    gel_analyzer.x[:] = saved_x
+    macro.set_options(None)
+
+
+_STATICS = ("save_id", "n_lanes", "save_n_lanes", "first_rect", "plots_canvas",
+            "ip_lanes", "gel", "plot_height", "options", "uncalibrated_od",
+            "label_with_percentages", "outline_lanes", "invert_peaks",
+            "vertical_scale_factor", "horizontal_scale_factor", "overlay",
+            "is_vertical", "show_lane_dialog")
+
+
+@pytest.fixture
+def staged(request, tmp_path):
+    """One specimen's precondition, with no row run yet. Returns `(letter, directory)`."""
+    which = getattr(request, "param", "a")
+    directory = tmp_path / which
+    directory.mkdir(parents=True, exist_ok=True)
+    cs.precondition(which, directory)
+    return which, directory
+
+
+# ---------------------------------------------------------------------------
+# 1. The seven rows are one module's, and the split is three and four
+# ---------------------------------------------------------------------------
+
+def test_this_class_owns_all_seven_rows_and_none_answers_notbuilt():
+    """**The ticket, at the level the survey can see it.**
+
+    Before this ticket all seven rows answered `NotBuilt` — *"ij1 answers this row with
+    `ij.plugin.GelAnalyzer`"* — which was true and is now a lie, because the class is
+    transcribed and what four of them lack is underneath it.
+
+    Counted off the inventory rather than off `MENU_ROWS`, so the class's own declaration
+    cannot be the thing that decides how many rows it has.
+    """
+    ours = {r["label"] for r in cs.leaves() if r["klass"] == "ij.plugin.GelAnalyzer"}
+    declared = set(gel_analyzer.MENU_ROWS) | set(gel_analyzer.MENU_GAPS)
+    assert len(ours) == 7, "the inventory's own count of this class's rows"
+    assert declared == ours, "every row this class backs is declared by this module"
+    for label in sorted(ours):
+        factory, _ = executer.COMMANDS[label]
+        assert factory.__name__ != "NotBuilt", f"{label} still names the class"
+
+
+def test_the_split_is_three_and_four_and_the_two_halves_do_not_overlap():
+    """`BUILT_LABELS` is the whole of `MENU_ROWS`, and `MENU_GAPS` is disjoint from it.
+
+    `executer._claim` would already refuse a label declared in both; what this adds is the
+    other direction — a `BUILT_LABELS` that quietly dropped a row would leave that row
+    registered to the class and reported as unbuilt by `command_survey.is_built`, which is a
+    disagreement no exception catches.
+    """
+    assert set(gel_analyzer.BUILT_LABELS) == set(gel_analyzer.MENU_ROWS) == set(BUILT)
+    assert set(gel_analyzer.MENU_GAPS) == {label for label, _ in GAPS}
+    assert not set(gel_analyzer.MENU_ROWS) & set(gel_analyzer.MENU_GAPS)
+    for label, _ in GAPS:
+        factory, mechanism = executer.COMMANDS[label]
+        assert factory.__name__ == "NeedsMechanism", label
+        assert mechanism == gel_analyzer.MENU_GAPS[label]
+
+
+def test_every_gap_names_a_mechanism_a_line_and_never_this_class():
+    """`MECHANISM_GAPS`' rule from #95: the sentence names what a **user** is waiting on.
+
+    A gap that said `GelAnalyzer` would be `NotBuilt` wearing another class's name, and a
+    gap with no line number would be a claim nobody can check against the source.
+    """
+    for label, mechanism in gel_analyzer.MENU_GAPS.items():
+        assert "GelAnalyzer.java:" in mechanism, f"{label} cites no line"
+        assert not re.search(r"\bij\.plugin\.GelAnalyzer\b", mechanism), (
+            f"{label} names the class it is registered from")
+        for cited in re.findall(r"GelAnalyzer\.java:(\d+)", mechanism):
+            assert 1 <= int(cited) <= JAVA.count("\n") + 1, cited
+
+
+# ---------------------------------------------------------------------------
+# 2. The evidence: four rows, one message box
+# ---------------------------------------------------------------------------
+
+def test_select_next_lane_is_one_of_the_two_timed_out_rows_in_the_whole_reference():
+    """**305 seconds on both specimens**, and the reason is a modal box nothing dismissed.
+
+    Derived over the whole reference rather than read off this row, because the claim being
+    made is that a `TIMED OUT` outcome is *rare* — one that turned up on forty rows would say
+    something about the harness instead. Two rows in 424, and they time out for opposite
+    reasons: this one opened something that never closed, and `Start Animation` started
+    something that never stopped.
+
+    It is also why this row's tier is `(not measured)`: there is no cell to reproduce, which
+    is the honest reason it is a gap rather than an unproven build.
+    """
+    timed_out = {r["label"] for r in cs.effects() if r["outcome"] == "TIMED OUT"}
+    assert timed_out == {"Select Next Lane", "Start Animation [\\]"}
+    row = ROWS["Select Next Lane"]
+    assert row["outcome_a"] == row["outcome_b"] == "TIMED OUT"
+    assert int(row["ms_a"]) > 300_000 and int(row["ms_b"]) > 300_000
+    assert row["tier"] == "", "no tier at all, which is what `(not measured)` prints from"
+
+
+def test_the_other_three_gaps_recorded_no_observable_on_either_specimen():
+    """`Plot Lanes`, `Re-plot Lanes` and `Label Peaks` all ran and all moved nothing.
+
+    That is consistent with a plot being drawn into a window the instrument does not watch
+    **and** with the guard at `:124-127` firing, so the cell alone cannot tell the two apart —
+    #148's argument, and the reason the next test drives the module rather than reading a cell.
+    """
+    for label in ("Plot Lanes", "Re-plot Lanes", "Label Peaks"):
+        row = ROWS[label]
+        assert row["outcome_a"] == row["outcome_b"] == "OK", label
+        assert (row["after_a"], row["after_b"]) == ("-", "-"), label
+        assert row["tier"] == "invariant", label
+
+
+@pytest.mark.parametrize("label,arg", GAPS)
+def test_all_four_unbuilt_rows_land_on_the_same_six_line_method(label, arg, staged):
+    """**The finding, driven rather than argued.** One image, one rectangular selection, no
+    lane selected — the reference's own precondition — and each of the four arguments stops at
+    `show`.
+
+    `Plot Lanes` is the one that would surprise a reader of the class: its `:133` arm is never
+    tested, because `:124-127` returns first. So the row a survey would file under
+    `ProfilePlot` is, from every state a user can click it in, waiting on a message box.
+    """
+    with pytest.raises(NotTranscribed) as raised:
+        gel_analyzer.GelAnalyzer().run(arg)
+    assert "IJ.showMessage" in str(raised.value), label
+    assert "GelAnalyzer.java:469" in str(raised.value), "the method, not the call site"
+
+
+def test_the_message_box_gated_one_row_before_this_ticket_and_gates_two_classes_now():
+    """The module docstring's claim about *whose* queue this row joins, derived.
+
+    `simple_commands` has held the only `IJ.showMessage` gap in the tree since #147 —
+    `Help ▸ About Plugins ▸ About This Submenu...` — and `Select Next Lane` is the second, from
+    a different class. Read off `executer.MECHANISM_GAPS` rather than off either module, so a
+    third arrival makes this fail and the sentence gets corrected rather than quoted.
+    """
+    behind = {label for label, mechanism in executer.MECHANISM_GAPS.items()
+              if "IJ.showMessage" in mechanism}
+    assert behind == {"About This Submenu...", "Select Next Lane"}
+
+
+def test_show_is_one_line_with_six_call_sites_and_the_rows_reach_four_of_them():
+    """Off ij1's source, because the count is what makes the gap small rather than deep.
+
+    Six calls of `GelAnalyzer.show` — and **eight of the name**, because `PlotsCanvas` calls
+    `rt.show("Results")` twice. Counting the name rather than the receiver would put this
+    method at eight and quietly fold in the *other* mechanism `Label Peaks` waits on, so the
+    two are separated here rather than in prose.
+
+    Of the six, four are what the unbuilt rows reach; `:110` needs a non-rectangular
+    selection, which the precondition did not supply, and `:412` is `outlineLanes`, whose
+    argument no row carries.
+    """
+    lines = JAVA.splitlines()
+    ours = [n for n, line in enumerate(lines, 1) if re.match(r"^\s*show\(\"", line)]
+    theirs = [n for n, line in enumerate(lines, 1) if re.match(r"^\s*rt\.show\(", line)]
+    assert ours == [81, 95, 110, 125, 224, 412], "the call sites of GelAnalyzer.show"
+    assert theirs == [561, 638], "and ResultsTable.show, which is not this method"
+    assert 'IJ.showMessage("Gel Analyzer", msg)' in JAVA, "and the body is one line"
+
+
+def test_replot_can_never_reach_its_own_body_in_any_state():
+    """`saveNLanes` is written at `:382` alone, inside `plotLanes` — so while `Plot Lanes`
+    refuses, this row's guard is a certainty rather than a likelihood.
+
+    Asserted against the Java rather than by driving, because the claim is about *every*
+    state and a drive can only visit one. The port is checked in the same breath: nothing here
+    assigns `save_n_lanes` except `run`'s two resets and the arm behind `_refuse`.
+    """
+    writes = re.findall(r"saveNLanes\s*=[^=]", JAVA)
+    assert len(writes) == 3, "two zeroing writes and :382 — the `==0` test is not one"
+    assert "saveNLanes = nLanes;" in JAVA, ":382, inside plotLanes"
+    ported = [line.split("#")[1].strip() for line
+              in re.findall(r"^ +save_n_lanes = .*$", PORT, re.M)]
+    assert ported == [":60", ":211"], (
+        "the port writes it at ij1's two zeroing sites and nowhere else, because the "
+        "third one is inside plotLanes and plotLanes is not built")
+
+
+# ---------------------------------------------------------------------------
+# 3. Gel Analyzer Options..., and the cell no 28-key comparison can check
+# ---------------------------------------------------------------------------
+
+def test_this_rows_whole_observable_is_a_key_the_instrument_cannot_produce():
+    """**Said out loud, because the alternative is a test that passes having watched nothing.**
+
+    Every other built row in this tree is asserted with `command_survey.observable`, over keys
+    `PRODUCED` can answer. `prefs` is not one of them, so the cell below is compared against
+    its own recorded *text* — a weaker instrument, and this is where that is recorded rather
+    than left for a reader to notice.
+    """
+    cell = ROWS["Gel Analyzer Options..."]["after_a"]
+    keys = [key for key, _ in cs.cell_keys(cell)]
+    assert keys == ["prefs"], "the whole of this row's observable"
+    assert not set(keys) <= set(cs.PRODUCED), "and PRODUCED cannot answer it"
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_gel_analyzer_options_writes_the_three_keys_the_reference_recorded(which, staged):
+    """The cell, key for key and value for value, on both specimens.
+
+    `+.gel.hscale=1.0,+.gel.options=0,+.gel.vscale=1.0` — three keys **added** (the `+`), and
+    the `0` is the arm `docs/wayfinder/macro-fork.tsv:365` calls *"checkbox=all unticked"*.
+    """
+    cell = ROWS["Gel Analyzer Options..."][f"after_{which}"]
+    macro.set_options(REFERENCE_ARM)
+    executer.run("Gel Analyzer Options...")
+    written = {".gel.options": prefs.get(prefs.GEL_OPTIONS),
+               ".gel.vscale": prefs.get(prefs.GEL_VSCALE),
+               ".gel.hscale": prefs.get(prefs.GEL_HSCALE)}
+    recorded = dict(re.findall(r"\+(\.gel\.\w+)=([\d.]+)", cell))
+    assert set(recorded) == set(written), "the cell names exactly these three keys"
+    for key, value in recorded.items():
+        assert written[key] == float(value), key
+
+
+def test_the_measured_arm_and_the_default_arm_differ_by_ten(staged):
+    """#144's fork as an integer, and `macro-fork.tsv:365` is what says both arms exist.
+
+    Under macro options every `getNextBoolean` reads a bare key's **presence** and finds none,
+    so all three flags clear and `options` is 0. A real click gets `Macro.getOptions()==null`,
+    the dialog shows its own defaults — `PERCENT+INVERT` — and the same three lines write 10.
+    Ten apart, from one row, and only one of the two is in `command-effects.tsv`.
+    """
+    fork = [line.split("\t") for line
+            in (pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
+                / "macro-fork.tsv").read_text(encoding="utf-8").splitlines()]
+    header, rows = fork[0], fork[1:]
+    row = next(r for r in rows if r[0] == "Gel Analyzer Options...")
+    assert row[header.index("reference_arm")] == "checkbox=all unticked"
+    assert row[header.index("click_arm")] == "checkbox=the shipped defaults"
+
+    macro.set_options(REFERENCE_ARM)
+    executer.run("Gel Analyzer Options...")
+    assert gel_analyzer.options == 0, "the arm the reference measured"
+
+    prefs.reset()
+    gel_analyzer._load_statics()
+    macro.set_options(None)
+    executer.run("Gel Analyzer Options...")
+    assert gel_analyzer.options == gel_analyzer.PERCENT | gel_analyzer.INVERT == 10
+
+
+def test_the_three_flags_are_a_packed_word_and_outline_has_no_writer(staged):
+    """`OUTLINE` is the one bit `showDialog` can neither set nor clear.
+
+    There is no fourth checkbox, so `outline_lanes` is decided entirely by the file and
+    survives every click. Asserted because a reader counting four constants against three
+    checkboxes would reasonably assume the dialog owns all four.
+    """
+    assert len(re.findall(r"options \|= ", JAVA)) == 3, "OD, PERCENT and INVERT — not OUTLINE"
+    prefs.set(prefs.GEL_OPTIONS, float(gel_analyzer.OUTLINE))
+    gel_analyzer._load_statics()
+    assert gel_analyzer.outline_lanes is True
+    macro.set_options(REFERENCE_ARM)
+    executer.run("Gel Analyzer Options...")
+    assert gel_analyzer.outline_lanes is True, "the dialog cannot clear it"
+    assert gel_analyzer.options == 0, "and it is not carried into the written word either"
+
+
+def test_a_typed_zero_is_clamped_before_the_write_and_again_in_plot_lanes():
+    """Two guards on one value, `:163-164` and `:319-320`, and only the first is reachable.
+
+    Kept because a port that folded them together could not say the second was redundant —
+    `simple_commands.show_directory`'s rule for ij1's duplicated guards.
+    """
+    assert JAVA.count("if (verticalScaleFactor==0.0) verticalScaleFactor=1.0;") == 2
+    assert JAVA.count("if (horizontalScaleFactor==0.0) horizontalScaleFactor=1.0;") == 2
+
+
+def test_the_three_keys_are_read_once_per_process_and_never_again():
+    """`CLASS_LOAD`, and it is the difference from `.zproject.method`.
+
+    `GelAnalyzer.java:30-36` are static field initialisers, so a second
+    `Gel Analyzer Options...` in one session opens on the **first one's answer**. A key whose
+    timing said `CALL_SITE` here would promise the file was re-read, which is the claim
+    `ZProjector` can make and this class cannot.
+    """
+    for key in (prefs.GEL_OPTIONS, prefs.GEL_VSCALE, prefs.GEL_HSCALE):
+        assert key.timing == prefs.CLASS_LOAD, key.name
+        assert key.dotted, f"{key.name} is reached through Prefs.get(key,double)"
+        assert key.parse is prefs.parse_double
+        assert key.persisted, "ij1 writes all three on quit; ADR 0011 is why PyFiji does not"
+    assert prefs.GEL_OPTIONS.default == 10.0, "PERCENT+INVERT, GelAnalyzer.java:30"
+
+
+# ---------------------------------------------------------------------------
+# 4. Select First Lane, the one row with an observable PyFiji can produce
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_select_first_lane_reproduces_both_of_fijis_cells(staged):
+    """Every key the reference recorded, in its own order, as one string.
+
+    One key on each specimen and it is `img.ovl`, so this row's whole observable is the
+    overlay — and the two cells are **identical**, which is what makes the row invariant on a
+    64x64 8-bit stack and a 96x64 16-bit one alike: the lane box is the selection's bounds and
+    nothing about the pixels reaches it.
+    """
+    which, _ = staged
+    cell = ROWS["Select First Lane"]["after_a" if which == "a" else "after_b"]
+    keys = [key for key, _ in cs.cell_keys(cell)]
+    assert keys == ["img.ovl"], "the whole of this row's observable"
+    assert set(keys) <= set(cs.PRODUCED)
+    executer.run("Select First Lane")
+    assert cs.observable(keys) == cell
+
+
+def test_the_overlay_is_replaced_and_not_appended_to(staged):
+    """`:218`'s `overlay = null`, four lines before `updateRoiList` installs a new list.
+
+    The precondition arrives with a one-ROI overlay at `4,4,8,8`; the cell shows one ROI
+    afterwards, not two. A transcription that dropped `:218` would still produce a plausible
+    overlay and would fail here — which is why the count is asserted as well as the bounds.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+    imp = WindowManager.current_image
+    assert len(imp.overlay) == 1 and imp.overlay[0].bounds_rect() == (4, 4, 8, 8)
+    executer.run("Select First Lane")
+    assert len(imp.overlay) == 1, ":218 cleared the list before :252 built a new one"
+    assert imp.overlay[0].bounds_rect() == (32, 32, 16, 16)
+    assert imp.overlay is gel_analyzer.overlay, "the static and the image share one list"
+
+
+def test_the_aspect_test_is_java_integer_division(staged):
+    """`rect.width/rect.height>=2` (`:172`), not `2.0`, so the boundary is exact.
+
+    A 32x16 selection is horizontal and a 31x16 one is vertical, and there is nothing between
+    them. Written as a test because the difference decides whether a click opens a dialog PyFiji
+    cannot draw, so getting it wrong turns a working row into a refusing one for every
+    selection between 2:1 and 3:1.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+    imp = WindowManager.current_image
+
+    imp.roi = roi_module.Roi(0, 0, 31, 16)
+    executer.run("Select First Lane")
+    assert gel_analyzer.is_vertical is True, "31//16 == 1"
+
+    imp.roi = roi_module.Roi(0, 0, 32, 16)
+    with pytest.raises(NotTranscribed) as raised:
+        executer.run("Select First Lane")
+    assert "setOKLabel" in str(raised.value), "32//16 == 2, so the confirmation is reached"
+
+
+def test_the_horizontal_arm_refuses_by_name_inside_a_working_row(staged):
+    """`gd.setOKLabel("Yes")` (`:182`) is the one thing in this arm PyFiji cannot draw.
+
+    `simple_commands.SimpleCommands.reset_clipboard`'s shape: the row stays in `BUILT_LABELS`
+    because the click the reference measured runs, and the arm it does not reach says what it
+    would need. The dialog itself is not the gap — `add_message` exists and the text is
+    transcribed — which is why the sentence names a setter and not a window.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+    WindowManager.current_image.roi = roi_module.Roi(0, 0, 64, 8)
+    with pytest.raises(NotTranscribed) as raised:
+        executer.run("Select First Lane")
+    message = str(raised.value)
+    assert "GenericDialog.setOKLabel" in message and "GelAnalyzer.java:182" in message
+    assert "Select First Lane" in gel_analyzer.BUILT_LABELS
+    assert gel_analyzer.HORIZONTAL_LANES_MESSAGE.startswith(
+        "Are the lanes really horizontal?\n \n")
+
+
+def test_the_confirmation_is_a_one_shot_that_cancelling_does_not_spend():
+    """`showLaneDialog = false` at `:185` sits **after** the cancel return at `:184`.
+
+    So a cancelled confirmation asks again and an accepted one never does. Asserted off the
+    source because the accepting arm is behind `setOKLabel` and cannot be driven here — which
+    is the honest reason this is a source test rather than a behaviour one.
+    """
+    arm = JAVA.split("if (showLaneDialog) {")[1].split("isVertical = false;")[0]
+    assert arm.index("if (gd.wasCanceled()) return;") < arm.index("showLaneDialog = false;")
+
+
+# ---------------------------------------------------------------------------
+# 5. Reset, and the guard that is not about the overlay
+# ---------------------------------------------------------------------------
+
+def test_reset_clears_the_lane_state_a_first_lane_put_there(staged):
+    """The row's whole job, and its cell is empty because a fresh session has nothing to clear.
+
+    Driven from a state `Select First Lane` built, which is the only state in which this row
+    does anything — so the empty cell is asserted as *"nothing was there"* rather than as
+    *"nothing happens"*.
+    """
+    executer.run("Select First Lane")
+    assert (gel_analyzer.n_lanes, gel_analyzer.gel is not None) == (1, True)
+    assert gel_analyzer.overlay is not None and gel_analyzer.save_id != 0
+
+    # `:66`'s branch is taken from here and `command_survey._Window` has no `getCanvas`, so
+    # the window is dropped first — see the next test for what that branch does and for why
+    # the instrument cannot supply it.
+    gel_analyzer.gel.win = None
+    executer.run("Reset")
+    assert gel_analyzer.n_lanes == 0                                # :59
+    assert gel_analyzer.save_n_lanes == 0                           # :60
+    assert gel_analyzer.save_id == 0                                # :61
+    assert gel_analyzer.ip_lanes is None                            # :64
+    assert gel_analyzer.overlay is None                             # :65
+
+
+def test_reset_clears_the_images_overlay_only_when_it_has_a_canvas():
+    """`:68`'s `if (ic!=null)`, and it is **the canvas's guard rather than the overlay's**.
+
+    `ic.setDisplayList(null)` is `imp.setOverlay(null)` (`ImageCanvas.java:1529-1536`), so
+    `Reset` does clear the image's overlay — but only for an image that has been shown, because
+    `getCanvas()` answers null otherwise. The lane list in the *static* is cleared either way,
+    so the two can disagree, and this is where that is written down.
+
+    **Built here rather than staged, and the reason is an instrument gap worth recording.**
+    `command_survey._Window` is a frame rectangle with no `getCanvas` at all, so
+    `ImagePlus.get_canvas()` raises `AttributeError` on a specimen the reference staged — the
+    one branch of this class that a `staged` fixture cannot drive. `Reset`'s own cell was
+    measured with `gel` null (ms 0 and 1, nothing observable), so the reference never reached
+    `:66` either; nothing is being asserted here that a cell could have covered.
+    """
+    import numpy as np
+
+    from pyfiji.ij1 import image_canvas, image_plus, image_window
+    from pyfiji.ij1.window_manager import WindowManager
+
+    for shown, expected in ((False, 1), (True, None)):
+        imp = image_plus.ImagePlus.from_array(
+            "gel.tif", np.zeros((8, 8), np.uint8))
+        imp.set_overlay([roi_module.Roi(1, 1, 2, 2)])
+        if shown:
+            imp.win = image_window.ImageWindow(imp)
+            imp.win.canvas = image_canvas.ImageCanvas(imp, imp.win)
+        gel_analyzer.gel = imp
+        gel_analyzer.overlay = list(imp.overlay)
+        WindowManager.set_temp_current_image(imp)          # :52's gate
+
+        gel_analyzer.GelAnalyzer().run("reset")
+
+        assert gel_analyzer.overlay is None, "the static is cleared either way"
+        if expected is None:
+            assert imp.overlay is None, ":68 fired, and setDisplayList(null) is setOverlay"
+        else:
+            assert len(imp.overlay) == expected, "no canvas, so :68 never ran"
+
+
+def test_setdisplaylist_of_null_is_setoverlay_of_null():
+    """The premise the arm above rests on, read off `ImageCanvas.java` rather than assumed.
+
+    Three overloads carry the name and only the `Vector` one takes null; a port that reached
+    for a different one would be clearing something else.
+    """
+    canvas = (IJ1 / "gui" / "ImageCanvas.java").read_text(encoding="utf-8")
+    overloads = re.findall(r"public void setDisplayList\((\w+)", canvas)
+    assert overloads == ["Vector", "Shape", "Roi"], "three overloads carry the name"
+    arm = canvas.split("public void setDisplayList(Vector list) {")[1][:200]
+    assert "} else\n\t\t\timp.setOverlay(null);" in arm, "and only this one takes null"
+
+
+# ---------------------------------------------------------------------------
+# 6. The dispatch, the two arguments no row carries, and the two dead fields
+# ---------------------------------------------------------------------------
+
+def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
+    """Both chains read out of their own sources, so neither is retyped into this test.
+
+    Nine arguments, and two of them — `percent` and `draw` — reach no menu row on any install:
+    the `simple_commands.install`/`missing` shape, and here for the same reason, that a macro
+    can still pass them.
+    """
+    ij1_args = set(re.findall(r'arg\.equals\("([\w-]+)"\)', RUN_BODY))
+    port_args = set(re.findall(r'arg == "([\w-]+)"', PORT))
+    assert ij1_args == port_args
+    assert len(ij1_args) == 9
+    assert ij1_args - set(gel_analyzer.MENU_ROWS.values()) - {a for _, a in GAPS} == {
+        "percent", "draw"}
+
+
+@pytest.mark.parametrize("arg,mechanism", [("draw", "ImageProcessor drawing context")])
+def test_an_argument_no_row_carries_still_refuses_by_name(arg, mechanism, staged):
+    """`draw`'s guard is unconditional (`:103`), so a macro reaches it and gets a sentence.
+
+    `percent`'s is not — `:74` requires a `PlotsCanvas` — so that argument falls through
+    exactly as it would in a Fiji with no plot window in front, which is asserted separately
+    below rather than pretended into a refusal here.
+    """
+    with pytest.raises(NotTranscribed) as raised:
+        gel_analyzer.GelAnalyzer().run(arg)
+    assert mechanism in str(raised.value)
+
+
+def test_percent_falls_through_because_the_canvas_it_guards_on_cannot_exist(staged):
+    """`plots_canvas` is written by `plotLanes` alone, so `:74` never claims the argument.
+
+    The fall-through is ij1's own behaviour with no plot window, so what a macro gets is the
+    *next* guard's answer and not this arm's — and asserting that keeps
+    `NOT_TRANSCRIBED["percent"]` honest about being unreachable today rather than silently
+    inert.
+    """
+    assert gel_analyzer.plots_canvas is None
+    assert len(re.findall(r"plotsCanvas\s*=", JAVA)) == 2, ":26's declaration and :393"
+    with pytest.raises(NotTranscribed) as raised:
+        gel_analyzer.GelAnalyzer().run("percent")
+    assert "IJ.showMessage" in str(raised.value), "the :124-127 guard, not the :74 arm"
+
+
+def test_two_fields_are_written_and_never_read_in_ij1_itself():
+    """`invertedLut` and the **static** `ipLanes`, and the second one hides behind a local.
+
+    `outlineLanes`' `ipLanes` (`:420`) is a local declaration that shadows the static, so a
+    grep for the name finds nine hits and a reader concludes the field is alive. Counting
+    declarations is what separates them, and it is why `:115` is not transcribed at all while
+    `ip_lanes` exists: one has a reader nowhere and no writer PyFiji reaches, the other has a
+    writer this module runs.
+    """
+    assert len(re.findall(r"\binvertedLut\b", JAVA)) == 2, "the declaration and :115"
+    assert "invertedLut = imp.isInvertedLut();" in JAVA
+    assert "inverted_lut" not in PORT, ":115 is a named absence, not a write"
+
+    assert "ImageProcessor ipLanes = ip.duplicate();" in JAVA, ":420, the shadowing local"
+    assert len(re.findall(r"^\s*ipLanes = null;", JAVA, re.M)) == 3, ":64, :89 and :386"
+    # Every remaining mention is inside `outlineLanes`, which declares its own `ipLanes` at
+    # `:420`. Split there rather than grepping the file, because the two names are spelled
+    # identically and only the scope tells them apart — which is the finding.
+    before, inside = JAVA.split("ImageProcessor ipLanes = ip.duplicate();")
+    reads = [n for n, line in enumerate(before.splitlines(), 1)
+             if "ipLanes" in line and "ipLanes = null;" not in line
+             and "static ImageProcessor ipLanes;" not in line]
+    assert reads == [], "nothing outside outlineLanes so much as mentions the static"
+    assert inside.count("ipLanes") >= 8, "and every live use is the local"
+
+
+def test_an_unknown_argument_is_not_silently_ignored_here_and_that_is_ij1s(staged):
+    """**The `else`-less chain does not mean an unknown argument does nothing** — and this
+    class is where that shortcut fails.
+
+    `image_math.run` and `simple_commands.run` both end in a bare fall-through, so an
+    argument outside the table returns having done nothing. Here `:124-127` is a **guard and
+    not an arm**: it tests `nLanes`, not `arg`, so every argument that gets past `:119`
+    without a lane selected reaches the notice — including one no command table carries. Only
+    with a first lane already selected does an unknown argument fall off the end at `:141`.
+
+    Asserted in both directions, because the interesting half is the one a reader of the
+    `else`-less chain would get wrong.
+    """
+    with pytest.raises(NotTranscribed) as raised:
+        gel_analyzer.GelAnalyzer().run("nonesuch")
+    assert "IJ.showMessage" in str(raised.value), ":125, reached by an argument ij1 never has"
+
+    executer.run("Select First Lane")
+    before = cs.observable(sorted(cs.PRODUCED))
+    assert len(before) > 200, "the precondition put real state in front of the row"
+    gel_analyzer.GelAnalyzer().run("nonesuch")
+    assert cs.observable(sorted(cs.PRODUCED)) == before, ":141, with a lane selected"
+
+
+def test_options_is_the_one_row_that_needs_no_image(staged):
+    """`:47-50` answers before `WindowManager.getCurrentImage()` at `:52`.
+
+    Every other argument passes `IJ.noImage()` first, so `Gel Analyzer Options...` is the only
+    one of the seven that works with nothing open — asserted by taking the image away, which is
+    the only way to tell the order of two lines apart from reading them.
+    """
+    from pyfiji.ij1.ij import IJ
+    from pyfiji.ij1.window_manager import WindowManager
+    WindowManager.reset()
+    assert WindowManager.current_image is None
+
+    macro.set_options(REFERENCE_ARM)
+    executer.run("Gel Analyzer Options...")
+    assert prefs.get(prefs.GEL_OPTIONS) == 0.0, "the dialog ran with nothing open"
+
+    IJ.logs.clear()
+    executer.run("Reset")
+    assert gel_analyzer.n_lanes == 0, "and :59-61 were never reached"
+    assert any("no image" in entry.lower() for entry in IJ.logs), (
+        "every other argument passes IJ.noImage() first")
