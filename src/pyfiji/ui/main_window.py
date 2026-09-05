@@ -436,7 +436,20 @@ class MainWindow(QWidget):
 
         Depth is whatever the tree has — `Image ▸ Stacks ▸ Tools ` is three deep below
         the bar and `Plugins ▸ Utilities` two, and neither needs a special case.
+
+        **And it collects the popup's unbuilt rows on the way through** (#285). One
+        `executer.owes_a_ticket` per leaf, accumulated into `qmenu.marked` for
+        `Ij1MenuStyle.drawControl` to read. Here rather than in `_add_row` because the set is
+        the *popup's* and this is the loop that knows which popup a row landed in; and asked
+        of `command` rather than of `item.label` for the reason `act.setData(command)` below
+        gives — `COMMANDS` is keyed by what a click sends.
+
+        **Submenu titles are not asked**, which is #285 §6: a parent is not a leaf, it has no
+        command to refuse, and `Analyze` being 0 of 28 is a fact a user still has to open the
+        menu to see. The recursion below therefore contributes nothing to *this* menu's set —
+        each `Ij1Menu` gets its own from its own `_fill`.
         """
+        marked = set()
         for item in menu.items:
             if item.separator:
                 qmenu.addSeparator()
@@ -495,6 +508,14 @@ class MainWindow(QWidget):
             # matters — can ask what a row *sends* rather than what it says.
             act.setData(command)
             self._connect_command(act, command)
+            if executer.owes_a_ticket(command):
+                # `qt_label(item.label)` and not `item.label`: the style reads the label off
+                # `option.text`, which is what `_add_row` put in the `QAction`, ampersand
+                # doubling and all. Undoing it here would put `Memory & Threads...` in the
+                # set while the widget draws `Memory && Threads...` and the mark would miss
+                # the one row it is asked about most — #68's trap, one layer out.
+                marked.add(qt_label(item.label))
+        qmenu.marked = frozenset(marked)
 
     # -- the image canvas's right-click popup (#72) ------------------------
     def image_popup(self):
@@ -549,6 +570,14 @@ class MainWindow(QWidget):
         No submenu arm and no separator arm, and unlike `image_popup` that is not a
         deliberate omission with a shape behind it — `ROI_POPUP_ROWS` is a literal eight
         items and neither is expressible.
+
+        **This surface is marked and `image_popup` is not** (#285), which is the same split
+        the survey's `classify_row` makes and for the same measured reason: every row here
+        carries `ij` as its listener (`ImageCanvas.java:1822`), so a click goes to `Executer`
+        and the command table decides — seven of the eight refuse. The image popup's rows go
+        to `MacroInstaller.actionPerformed` with no `Executer` in the path, so whatever
+        `COMMANDS` holds under a shared label is not what a click there reaches, and marking
+        them from the table would be marking rows on evidence about somebody else's.
         """
         cached = getattr(canvas, "_roi_popup", None)
         if cached is not None:
@@ -556,6 +585,7 @@ class MainWindow(QWidget):
         popup = Ij1Menu("", self)
         popup.setFont(self.menu_font)
         popup.setStyle(self.menu_style)
+        marked = set()
         # One font for both popups by two different routes: `GUI.scalePopupMenu` here
         # against `Menus.getCachedFont()` for the image popup (`Menus.java:1195`), and both
         # land on `Menus.getFont(false)` — measured `Dialog 15` on this install
@@ -568,9 +598,16 @@ class MainWindow(QWidget):
             # `Help ▸ Examples` row. `act.data()` is what the survey reads to ask what a
             # row sends, so the difference has to be *in* the widget and not applied on
             # the way out.
-            act.setData(image_canvas.popup_item_command(item))
+            command = image_canvas.popup_item_command(item)
+            act.setData(command)
             act.triggered.connect(
                 lambda _checked=False, i=item: self._run_popup_row(i, canvas))
+            # #285, and `command` rather than `item.label` matters *here* more than anywhere:
+            # three of these eight send a command their label is not, which is the whole
+            # reason the line above exists.
+            if executer.owes_a_ticket(command):
+                marked.add(qt_label(item.label))
+        popup.marked = frozenset(marked)
         canvas._roi_popup = popup
         return popup
 

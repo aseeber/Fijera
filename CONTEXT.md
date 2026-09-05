@@ -5662,3 +5662,30 @@ so the query would be saying their work left the JVM while the reference reads i
   cause turns that clause red and the ruling has to be taken again.
 
 `tools/outside_jvm.py --raises`, `docs/wayfinder/the-sixth-door.tsv`, ADR 0014's #204 addendum.
+
+**One hundred and fifty-seventh: a both-directions oracle is not two assertions of one price.
+Measure what invoking the direction that *works* costs before promising it.**
+[#285](https://github.com/aseeber/PyFiji/issues/285).
+A predicate that partitions rows into *refuses* and *runs* looks symmetric, and a ticket asking for
+both directions reads as asking for twice one thing. It is not. The refusing side is free: a
+refusal raises by construction, so 351 rows were clicked in under a second with nothing to tear
+down. The running side is the program -- `File > Open...` reached `ui/open_dialog.run_open`, a
+native file dialog, and the process sat there until a `faulthandler` alarm killed it at 120 s. The
+two halves differ by however much work the built rows do, which is unbounded and is the whole point
+of their being built.
+
+**The asymmetry is a property of what the predicate divides, not of the rows.** Anywhere a
+classifier separates *did nothing* from *did something*, the *did nothing* side is cheap to
+exercise and the other side is the application. So the honest move is to run the cheap side in
+full, name the expensive side as a set rather than as an apology, and say what else reaches it --
+here `test_command_registry` clicks the complement of every `BUILT_LABELS`, which covers 61 of the
+74 by declaration and leaves 13 single-label modules where the class name is the whole claim. A
+residue named and counted is a different artefact from a residue implied by an absent assertion,
+and only the first survives the next reader.
+
+**And the measurement is a two-minute probe, which is why there is no excuse.** The blocking was
+found by writing the loop, running it once outside pytest with `faulthandler.dump_traceback_later`
+armed, and reading the stack it dumped. Reasoning about which of 71 rows might open a window would
+have taken longer and been wrong.
+
+`tests/test_menu_marks.py`, ADR 0021 SS3.
