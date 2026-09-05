@@ -61,7 +61,7 @@ Per §4(a)–(c), and none of it is provided by the wheels — their only licenc
 
 - [`licenses/LGPL-3.0.txt`](../../licenses/LGPL-3.0.txt) and [`licenses/GPL-3.0.txt`](../../licenses/GPL-3.0.txt). **Both** are required: LGPLv3 is drafted as additional permissions on top of GPLv3.
 - [`licenses/NOTICE.md`](../../licenses/NOTICE.md) — the §4(a) prominent notice, naming Qt and PySide6/Shiboken, their licence, and where the texts are.
-- **When PyFiji gains an About box** — and it will, because ij1 has one — §4(c) requires Qt's copyright notice among the notices it displays, plus a pointer to the licence copies. Tracked as a consequence below rather than deferred silently.
+- **When PyFiji gains an About box** — `Help > About ImageJ...`, and it will, because ij1 has one — §4(c) requires Qt's copyright notice among the notices it displays, plus a pointer to the licence copies. Tracked as a consequence below rather than deferred silently.
 
 §4(e) Installation Information is not triggered: §6 GPL's provision covers User Products and consumer devices, not a desktop application its own users install.
 
@@ -80,7 +80,7 @@ The FSF's own position is that intra-organisation copies are the organisation co
 - **The dependency changes.** `pyproject.toml` requires `PySide6-Essentials`, not `PySide6`. Anyone with the metapackage installed keeps working; new environments get a third of the tree.
 - **Type stubs are lost.** The 60 `.pyi` files and `py.typed` live *only* in the `pyside6` metapackage, which cannot be installed without addons. Costs nothing today — no type checker is configured — but a future one means either accepting no Qt stubs or 436 MB on developer machines. A deliberate trade, not an oversight.
 - **One-file packaging is off the table**, which removes an option the packaging work might otherwise have reached for. One-dir is the constraint.
-- **The About box now has a licence requirement attached** before it can ship.
+- **The About box now has a licence requirement attached** before it can ship. The row is `Help > About ImageJ...` (`ij.plugin.AboutBox`); whoever builds it owes Qt's copyright notice and a pointer to `licenses/` inside the dialog, and nothing in the backlog or the generated ticket body says so — this line is the link.
 - **Two licences must be satisfied in one artifact**: Qt's LGPLv3 and, from [ADR 0003](0003-font-faces.md), Liberation Sans' SIL OFL 1.1. Both are notice-and-text obligations, so they compose without conflict.
 - **ADR 0002's "~120 MB" is corrected** to 647.6 MB installed, or ~206 MB with essentials only. The old figure was roughly the compressed wheel download.
 - **A static Qt build would change the analysis entirely** — Qt's own guidance is that static linking may make the application itself subject to the LGPL. Not a route to take casually.
