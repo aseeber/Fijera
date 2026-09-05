@@ -78,7 +78,7 @@ import zipfile
 import pytest
 
 from pyfiji.ij1 import (browser_launcher, clipboard, executer, filters3d, gel_analyzer,
-                        imagej, lut_applier, menus, options, prefs, simple_commands,
+                        imagej, lut_applier, menus, new_plugin, options, prefs, simple_commands,
                         thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -3798,6 +3798,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # answers has a branch and the four that refuse do it at the *row*. Written as one term
     # over both halves for the reason `SIMPLE_COMMANDS_ROWS` is: the class leaves `NotBuilt`
     # entire, and where each row went is asserted by the two additions below rather than here.
+    # **`- len(new_plugin.MENU_GAPS)` as of [#294](https://github.com/aseeber/PyFiji/issues/294)**,
+    # and it is `zoom.MENU_ROWS` inverted: every row of the class moves and **none** of them
+    # moves onto `runs`. Nine rows, one mechanism, no split at all — which is why the term is
+    # `MENU_GAPS` where every other subtraction here is `MENU_ROWS`, and why this is the first
+    # module in the package that declares the one and not the other. `SimpleCommands` is the
+    # nearest precedent and it still split 4/20; this class ends every arm in a text window and
+    # PyFiji has no text window, so there was no fourth row to find.
     assert counted["NotBuilt"] == (365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
                                   - SIMPLE_COMMANDS_ROWS - THRESHOLDER_ROWS
                                   - len(browser_launcher.MENU_ROWS)
@@ -3805,6 +3812,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   - len(zoom.MENU_ROWS)
                                   - GEL_ANALYZER_ROWS
                                   - CLIPBOARD_ROWS
+                                  - len(new_plugin.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

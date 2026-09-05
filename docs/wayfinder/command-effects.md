@@ -472,6 +472,45 @@ specimen-dependent, and ij1 would be unchanged.
 form in which this finding has an oracle. Nothing sweeps the reference for the shape; whether
 any of the other 421 rows has it is unmeasured, and the way to find out is to transcribe them.
 
+## A fourth: nine rows whose cells are a *patched* ij1's, and the split is legible
+
+The section above found a cell measuring the desktop instead of ij1. This one finds nine
+measuring **a different program**, and unlike that one it is visible in the reference without
+leaving it — because the nine disagree with each other in exactly the way the patch predicts.
+
+`ij.plugin.NewPlugin` backs all nine `New` rows. Six of them record one added non-image window
+and three record none:
+
+| the name `createMacro` is handed | rows | `wins` |
+| --- | --- | --- |
+| `Untitled.txt`, `Macro.ijm`, `Circle_Tool.txt` | `text`, `macro`, `macro-tool` | unchanged |
+| `Script.js`, `My_Plugin.java`, `Filter_Plugin.java`, `Plugin_Frame.java`, `Prototype_Tool.java`, `Untitled` | the other six | `+<that name>` |
+
+Read against `NewPlugin.java` alone the three are inexplicable: `:88` constructs an `Editor`
+before anything can go wrong, `Editor.java:133-135` registers it from the constructor, and no
+branch of `createMacro` returns early. Read against the install they are one rule —
+`ij1-patcher` **replaces `createMacro`'s body**, and its arm returns above the constructor for
+any name ending `.ijm`, having first rewritten `.txt` to `.ijm`. That predicate partitions the
+nine exactly as the table does, and the window the three actually get is Fiji's Script Editor,
+whose Swing frame `WindowManager` never sees. `docs/wayfinder/empty-cells.tsv`'s discharges for
+those three rows are the measurement ([#172](https://github.com/aseeber/PyFiji/issues/172),
+driven into `window-census.order.tsv`); §5 of [`fiji-vs-imagej1.md`](fiji-vs-imagej1.md) named
+the hook before any row was transcribed.
+
+**What makes this a gap in the reference rather than a fact about Fiji** is that the `klass`
+column says `ij.plugin.NewPlugin` on all nine and nothing in the asset says three of them did
+not run it. A transcription checked only against the cells would have been driven to reproduce
+the patcher; one checked only against ij1's source would have predicted nine windows and been
+wrong about three. `ij1/new_plugin.py` and `tests/test_new_plugin.py`
+([#294](https://github.com/aseeber/PyFiji/issues/294)) hold both readings at once: the name is
+computed from ij1 and the *window* is decided by the patcher's predicate, so the eighteen
+comparisons are against the cells and the arithmetic is against the source.
+
+Two rows short of the whole story, and they are named rather than glossed: `Macro Tool`'s cell
+is additionally a run-order artefact — `Macro` runs one row earlier and leaves the Script
+Editor's tab titled the same thing — and `Text Window`'s emptiness was `unwatched subsystem`
+before #172 measured the term. Neither changes the partition; both are in `empty-cells.tsv`.
+
 **All 36 `File ▸ Open Samples` image rows were measured through a *warm* cache, so the whole
 submenu says nothing about ij1's cold path.** `openURL` calls `openCachedImage` first and
 returns whatever it gets (`Opener.java:445-447`), so a sample already in `<fiji>/samples` is
