@@ -630,7 +630,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # seven files are cited: `IJ.java` for `SimpleCommands`' `getDirectory` rows,
     # `Editor.java` for every `NewPlugin` row (#294), `ImagePlus.java` for `Edit > Paste` (#304).
     sources = {name for sentence in live.values()
-               for name in re.findall(r"(\w+\.java):", sentence)}
+               for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
                        "Clipboard.java", "ImagePlus.java", "IJ.java"}, sources
 
