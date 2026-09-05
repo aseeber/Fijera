@@ -594,14 +594,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     `LUTs`, `Macros` and `Plugins` — [#158](https://github.com/aseeber/PyFiji/issues/158) built
     the door they were behind. The other three `Show Folder` rows are still counted: they name
     `IJ.getDirectory`'s unbuilt arms now, which is a different queue and the same row.
+
+    **Back to 21 with [#290](https://github.com/aseeber/PyFiji/issues/290)**, and the four are
+    one class's: `ij.plugin.GelAnalyzer`'s `Select Next Lane`, `Plot Lanes`, `Re-plot Lanes` and
+    `Label Peaks`. For seventeen tickets this queue held rows from a single module — #147's —
+    so *"transcribed and still refusing"* and *"`SimpleCommands`"* had been the same set, and
+    that is what a reader of the pane could not tell apart. It is two modules now, which is the
+    only reason the mechanism column has ever had to group across classes.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 17, (
+    assert sum(counts) == len(live) == 21, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
+    # The sentence above, derived: the queue is no longer one module's. Every live refusal
+    # cites the ij1 file its arm stops in, so the set of cited files is the set of classes
+    # with a row in the queue — two, where it was one from #147 until now.
+    sources = {name for sentence in live.values()
+               for name in re.findall(r"\b(\w+\.java):", sentence)}
+    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "IJ.java"}, sources
 
 
 # ---------------------------------------------------------------------------

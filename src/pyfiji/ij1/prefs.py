@@ -1228,6 +1228,80 @@ IMPORT_SEQUENCE_DIR = Key(
          "and why that reading is an assertion rather than a precaution.",
 )
 
+#: `GelAnalyzer.OPTIONS`, `GelAnalyzer.java:17` — the three `Analyze ▸ Gels` flags packed
+#: into one integer, and **the whole of what `Gel Analyzer Options...` leaves behind**.
+#:
+#: `OD=1, PERCENT=2, OUTLINE=4, INVERT=8` (`:20`), read back at `:31-34` into four booleans.
+#: The default is `PERCENT+INVERT` = **10**, so a click that accepts the dialog's own
+#: defaults writes 10 — and the reference's cell says **0**
+#: (`docs/wayfinder/command-effects.tsv`, row 363: `+.gel.options=0`). That is not a
+#: contradiction and it is worth naming here rather than in the module: under macro options
+#: `showDialog` disposes without showing and every `getNextBoolean` reads **false**
+#: (`generic_dialog.show_dialog`), so `:160-162`'s three `|=` never fire.
+#: `docs/wayfinder/the-macro-fork.md` — the measured arm is the one with every box clear,
+#: and the *default* arm is the one no cell covers.
+#:
+#: **A `double` because that is the overload ij1 calls**, cast at the read (`:30`) — the
+#: `ZPROJECT_METHOD` shape, and it has the same consequence: a hand-edited `9.7` selects
+#: `OD+INVERT` here too.
+#:
+#: DECLARED DIVERGENCE, and it is `ZPROJECT_METHOD`'s: `set` below is session-scoped by
+#: ADR 0011, so PyFiji never commits these three over the team's file where Fiji does on
+#: quit. What is *not* shared with `ZPROJECT_METHOD` is the timing — see below.
+GEL_OPTIONS = Key(
+    ".gel.options", 10.0,
+    load="GelAnalyzer.java:30, a static field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — every dotted key round-trips",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="Which of `Gel Analyzer Options...`'s three checkboxes are ticked, packed into "
+         "one int. **`CLASS_LOAD` and not `CALL_SITE`, which is the difference from "
+         "`.zproject.method` and is observable**: `GelAnalyzer.java:30-36` are *static* "
+         "field initialisers, so the file is read once per JVM, while `:165-167` write "
+         "the statics on every OK. A second `Gel Analyzer Options...` in one session "
+         "therefore opens on the **first one's answer** and never re-reads the file — "
+         "the `simple_commands.choice_index` shape at the level of a preference. "
+         "`ZProjector` re-reads its key at every call site (`z_projector.py:162`) and "
+         "cannot do this.\n"
+         "\n"
+         "Read by `plotLanes` (`:275`, `:297-303`, the uncalibrated-OD arm) and by "
+         "`PlotsCanvas.labelPeaks` (`:593`, percentages against raw areas); neither row "
+         "is built, so today the key is written and nothing in PyFiji reads it back "
+         "except the dialog that wrote it. Recorded rather than deferred because the "
+         "write is the row's entire observable.",
+)
+
+#: `GelAnalyzer.VSCALE` / `HSCALE`, `GelAnalyzer.java:18-19`. Both default 1.0 and both are
+#: **re-defaulted to 1.0 twice** — once in `showDialog` (`:163-164`) and again at the top of
+#: `plotLanes` (`:319-320`) — so a file saying `0.0` cannot make a zero-height plot. The
+#: second guard is unreachable from any click that went through the dialog and is
+#: transcribed anyway, for `show_directory`'s reason: a port that drops ij1's redundant
+#: guard has to be able to say it was redundant.
+GEL_VSCALE = Key(
+    ".gel.vscale", 1.0,
+    load="GelAnalyzer.java:35, a static field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="How tall `Plot Lanes` draws each lane: `plotHeight` is `plotWidth/2`, floored at "
+         "250, then multiplied by this (`GelAnalyzer.java:325-328`). The reference wrote "
+         "`1.0` on both specimens, which is ij1's own default arriving through the dialog "
+         "rather than from the file — the key did not exist in the team's `IJ_Prefs.txt` "
+         "before the row ran, which is what the `+` in `+.gel.vscale=1.0` records.",
+)
+
+GEL_HSCALE = Key(
+    ".gel.hscale", 1.0,
+    load="GelAnalyzer.java:36, a static field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="How wide `Plot Lanes` draws, applied *after* the screen clamp "
+         "(`GelAnalyzer.java:321-324`), so a factor above 1 can put the plot wider than "
+         "the screen the clamp two lines up was protecting. Same `+.gel.hscale=1.0` cell "
+         "as its vertical twin and the same reason.",
+)
+
 DIV_BY_ZERO_VALUE = Key(
     "div-by-zero", float("inf"),
     load="FloatBlitter.java:14-18, a static initialiser BLOCK",

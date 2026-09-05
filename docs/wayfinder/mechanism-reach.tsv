@@ -23,6 +23,12 @@ a non-image top-level window	method	421	1	422
 a non-image top-level window	guarded	420	2	422
 a non-image top-level window	partial	367	55	422
 a non-image top-level window	sealed	343	79	422
+ij.gui.ProfilePlot	name	16	406	422
+ij.gui.ProfilePlot	class	422	0	422
+ij.gui.ProfilePlot	method	421	1	422
+ij.gui.ProfilePlot	guarded	420	2	422
+ij.gui.ProfilePlot	partial	367	55	422
+ij.gui.ProfilePlot	sealed	343	79	422
 ij.io.SaveDialog	name	18	404	422
 ij.io.SaveDialog	class	422	0	422
 ij.io.SaveDialog	method	421	1	422

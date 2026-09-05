@@ -33,6 +33,13 @@ Six instruments, same population — the effect reference's 424 rows, less the t
 whose class is `-`, so **422** — and the same seven mechanisms. What each is asked for is how
 many rows it can **rule out**, because a reading that rules nothing out has answered nothing:
 
+> **Seven was the count when #166 and #193 took every reading in this docstring, and it is
+> eight from [#290](https://github.com/aseeber/PyFiji/issues/290)** — which added
+> `ij.gui.ProfilePlot` and left every figure below untouched, because those figures are
+> *readings that were taken* rather than properties of the table. The live count is
+> `len(SITES)`, which is what the `discrimination` clause prints; every "seven" in the prose
+> here dates its sentence rather than describing the tool.
+
 | instrument | what it walks |
 | --- | --- |
 | `name` | the row's own class file names the mechanism at all — *this is the sketch* |
@@ -219,7 +226,7 @@ import macro_fork as mf                                                         
 TREE = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
 EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
 ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
-DIGEST = "45fa42848a927ce66750077883e15a2be0b9bbb0f91453392f7d47634ed3905a"
+DIGEST = "6ab9ffcd0c8d13c854396dfd4b95227accc69b7479d290147db9de027d277b3e"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -279,6 +286,19 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.plugin.frame.PlugInFrame", "<init>"),            # PlugInFrame.java:12
         ("ij.plugin.frame.PlugInDialog", "<init>"),           # PlugInDialog.java:11
         ("ij.plugin.frame.Editor", "<init>"),                 # Editor.java:125,129
+    }),
+    # `Analyze ▸ Gels`' three plot rows, [#290](https://github.com/aseeber/PyFiji/issues/290).
+    # **The mechanism those rows name is two things and this is only the first.** The second is
+    # `PlotsCanvas` — an `ImageCanvas` subclass whose `mousePressed` accumulates the peak areas
+    # `Label Peaks` reads — and it is package-private in `GelAnalyzer.java:507`, so there is no
+    # node here to point at: a site set naming it made this reading red on every clause at once
+    # (*"no class ij.plugin.PlotsCanvas in the tree"*), which is the honest answer and not a
+    # bug. `ij.gui.ImageCanvas.mousePressed` was the available substitute and is deliberately
+    # not used: it is reached by every row that can put a selection on an image, so it would
+    # price six lines at the whole canvas.
+    "ij.gui.ProfilePlot": frozenset({
+        ("ij.gui.ProfilePlot", "<init>"),                     # ProfilePlot.java:37,46
+        ("ij.gui.ProfilePlot", "getProfile"),                 # ProfilePlot.java:149
     }),
 }
 
@@ -1235,7 +1255,8 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
                                             boundary=boundary) is not None))
         reach[boundary] = max(per) - min(per)
     if reach[barrier] >= reach[transcribed]:
-        findings.append(f"discrimination: sealing at the barrier spreads the seven mechanisms by "
+        findings.append(f"discrimination: sealing at the barrier spreads the {len(SITES)} "
+                     f"mechanisms by "
                      f"{reach[barrier]} rows and sealing at `transcribed` by "
                      f"{reach[transcribed]}. #193's whole result is that the discrimination was "
                      f"the incompleteness: fixing the boundary should *flatten* the reading, "

@@ -144,9 +144,16 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: The other two pins below did **not** move with it, and that is the reading: eight rows
 #: arrived and not one of them refuses, so a module can land here without adding a
 #: `NotTranscribed` anywhere. Whether that is common is unmeasured; it is the first time.
-MODULES = 113               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 113         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 18    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: 113 -> 114 with [#290](https://github.com/aseeber/PyFiji/issues/290) — `ij1/gel_analyzer.py`
+#: — and **all three moved together this time, which is the opposite reading**: seven rows
+#: arrived, three run and four refuse, so the module brought two refusing defs with it and
+#: both are whole-body. So a landing module moves one pin or three depending on what its rows
+#: are waiting for, and #295 and #290 are now the two ends of that: eight rows and no refusal
+#: against seven rows and two. Neither is the common case until a third ticket says so.
+MODULES = 114               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 115         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 20    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
