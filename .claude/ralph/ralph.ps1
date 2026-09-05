@@ -548,11 +548,11 @@ for ($i = 1; $i -le $Iterations; $i++) {
             $ErrorActionPreference = $prevEap
             ($destOut | Out-String).Trim() -split "`n" | ForEach-Object { Write-Host "  $_" -ForegroundColor DarkGray }
             if ($destExit -ne 0) {
-                Write-Host "DESTINATION RED: the ratchets are green but the backlog did not move as the ticket owed." -ForegroundColor Red
+                Write-Host "DESTINATION RED: the ratchets are green but not every row this ticket owns is discharged." -ForegroundColor Red
                 $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
                 if ($pr) {
                     $note = "Ralph did not merge this: the four ratchets are green, but the destination " +
-                            "check is red -- the rows this ticket owns did not all leave the backlog. " +
+                            "check is red -- not every row this ticket owns is discharged (built, ruled, or refusing by a mechanism the survey recognises). " +
                             "Output:`n`n" + (($destOut | Out-String).Trim()) +
                             "`n`nSee .claude/ralph/destination_check.py."
                     Invoke-Gh pr comment $pr --repo $Repo --body $note | Out-Null
