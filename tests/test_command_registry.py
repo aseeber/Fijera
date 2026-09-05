@@ -610,7 +610,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     the queue"*; it is the files the arms stop in, and those two descriptions came apart on this
     commit. `Clipboard.java` is in it too, from the same sentence's second citation.
 
-    **25 with [#307](https://github.com/aseeber/PyFiji/issues/307)**, three joining at once
+    **31 as of [#294](https://github.com/aseeber/PyFiji/issues/294)**, on top of #304's 22, and the nine that arrived
+    are all one class's and all one mechanism's: `ij.plugin.NewPlugin`'s rows end in a text
+    window, so *a non-image top-level window* goes from 3 rows to 12 and becomes the **largest**
+    entry in the queue, ahead of `ij.macro.Interpreter`'s 4. That is the first time this ranking
+    has had a clear head, and it is worth reading against `--pane mechanism`'s other table
+    rather than alone: 12 is what lands the day the window is built, not what the window gates.
+
+    **34 with [#307](https://github.com/aseeber/PyFiji/issues/307)**, on top of #294's 31, three joining at once
     from `ij.plugin.filter.ImageMath` — and the ticket that added them took **fourteen** rows
     *out* of the backlog, so this queue grew while the thing it is a queue for shrank by the
     largest step it has ever taken. That is the ninety-fourth caution's arithmetic: a class
@@ -629,16 +636,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 25, (
+    assert sum(counts) == len(live) == 34, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
-    # cites the ij1 file its arm stops in — which since #304 is not always the refusing class's
-    # own file, and the docstring says why.
+    # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
+    # class's own file, and the docstring says why. Four classes have a row in the queue and
+    # seven files are cited: `IJ.java` for `SimpleCommands`' `getDirectory` rows,
+    # `Editor.java` for every `NewPlugin` row (#294), `ImagePlus.java` for `Edit > Paste` (#304).
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
-    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "IJ.java",
-                       "Clipboard.java", "ImagePlus.java", "ImageMath.java",
-                       "GenericDialog.java", "ImageProcessor.java"}, sources
+    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
+                       "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
+                       "ImageProcessor.java", "IJ.java"}, sources
 
 
 # ---------------------------------------------------------------------------

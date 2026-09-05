@@ -167,7 +167,16 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: have read the payment as nothing. `REFUSING_DEFS` rose 115 -> 120 across the same commit (six
 #: arrived, one left), so the two moved in opposite directions at once and neither number alone
 #: says what happened.
-#: **120 -> 122 with [#307](https://github.com/aseeber/PyFiji/issues/307), on a ticket that
+#: **116 -> 117 with [#294](https://github.com/aseeber/PyFiji/issues/294) — `ij1/new_plugin.py`,
+#: and it is #295's opposite in every column.** Nine rows arrived and not one of them runs, so
+#: all three pins move together: +3 refusing defs (`create_table`, `create_plugin`, `_refuse`)
+#: and +2 whole-body of those, `create_plugin` being the one that computes its Java source in
+#: full before refusing. Two consecutive modules landing at the two extremes is what makes the
+#: three pins worth keeping apart rather than folding into one count. **#290, #304 and #294
+#: landed within hours of each other and each moved these same three pins by its own delta**,
+#: so the merge's value is the other two plus this one's -- 116 + 1, 120 + 3, 19 + 2 -- read
+#: back off `--check` rather than taken from any branch's literal.
+#: **123 -> 125 with [#307](https://github.com/aseeber/PyFiji/issues/307), on a ticket that
 #: built fourteen rows, and the pair of numbers is the finding.** No module arrived: the two
 #: new refusing defs are `short_processor.process` and `float_processor.process`, each of
 #: which refuses the three `process` ops nothing calls (`INVERT`, `FILL`, `GAMMA`) at the top
@@ -180,11 +189,12 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: So a rise in `REFUSING_DEFS` does not mean refusals grew as a share of the port. It went up
 #: by two on the commit that took the backlog down by fourteen — the largest single fall it has
 #: taken — because a transcribed method that declines one of its sixteen arms is counted here
-#: exactly like a stub, and the two are not the same thing. `WHOLE_BODY_REFUSALS` holding at 19
+#: exactly like a stub, and the two are not the same thing. `WHOLE_BODY_REFUSALS` holding at 21
 #: is what separates them, and it is the number to read beside this one.
-MODULES = 116               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 122         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 19    # of those, the ones `claim_audit.refusing_functions` also sees
+#: (Merged after #294 rather than before it, so its two refusing defs sit on 123, not 120.)
+MODULES = 117               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 125         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 21    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

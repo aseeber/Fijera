@@ -462,7 +462,35 @@ DECLINES = (
 #:
 #: What is NOT in this figure: `hel1.tif` and `smFRETAnalyzer-1.0.0-SNAPSHOT.jar` are untracked on
 #: purpose and always have been.
-TRACKED_BYTES = 24_775_267
+#:
+#: **19 commits** later (71cd198 -> the #307 merge, 2026-08-29 -> 2026-09-05) the staged index is
+#: 26_036_889, so **+1_261_622 (+5.1%)** against the recorded figure and +1_259_491 against
+#: 71cd198's own tree. Per commit, largest first, `git ls-tree -r -l <rev>` summed:
+#:
+#:   +198_844  this     #307, `ImageMath`: fourteen rows built, three refusals, 17 cells asserted
+#:   +131_375  ece23ab  #295, `Zoom`: eight rows and a second window protocol
+#:   +122_531  577083d  #304, `Clipboard`: two modules, five rows, the first `ui/` crossing
+#:    +90_230  3c891ac  #290, `GelAnalyzer`: three rows run, four refuse by name
+#:    +87_893  26ed52a  the ticket's own predicate was 146 of 146
+#:    +80_254  009664c  a checker that counted items would have passed all five
+#:    +79_344  1734610  #204, the sixth door priced and declined
+#:    +74_328  902aaaf  #294, `NewPlugin`: nine rows, all nine refusing by one mechanism
+#:    +67_645  e523f37  #285, the red label on every unbuilt row
+#:   +327_047  the remaining ten commits, none over 67 KB
+#:
+#: **This band has a shape again, and it is the opposite of #226's.** That one had no
+#: concentration to argue about; here the top four are all **row landings** -- a transcribed
+#: class with its tests and its asserted cells -- and the five row tickets in the list
+#: (#295, #304, #307, #290, #294) are **617_308 bytes, 49%** of the growth, from the first
+#: five nights the campaign loop ran against row tickets. That is the growth this repository
+#: exists to produce, and it prices a row: the five landed **47 rows** for 617 KB, about **13 KB
+#: a row** including the tests that hold each one to its cell. At that rate the 296 rows still
+#: somebody's to build are roughly 3.9 MB, or +15% on today's tree -- three more bands of this
+#: width, each of which should look like this one.
+#:
+#: The loop's own harness -- #283, #284, #309 and the README -- is +55_452 here (**4%**),
+#: down from #226's 6% and still the population to watch for the reason given there.
+TRACKED_BYTES = 26_036_889
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
