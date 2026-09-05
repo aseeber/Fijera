@@ -687,10 +687,34 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     ruling started owing a transcribed class. `IJ.getDirectory` is in it and is not the prose
     shape — it is #153's class/arm gap, where the fix is to sharpen the sentence to the arm.
 
+    **Two to five with [#307](https://github.com/aseeber/PyFiji/issues/307)**, and the census
+    is doing exactly what it is for: three names arrive from one ticket's three `MENU_GAPS`
+    sentences, and they are three different reasons rather than one slip.
+
+      * `GenericDialog` is **`IJ.getDirectory`'s shape**, the class/arm gap: PyFiji has the
+        class and has not got `addSlider`, and the sentence is already sharpened to the arm —
+        the declared mechanism is literally `GenericDialog.addSlider`. Sharpening further
+        would mean not naming the class at all, which would leave a reader unable to find it.
+      * `ImagePlus` is named as **where the field is**, not as what is missing: ADR 0007 put
+        the threshold there and `Plane` does not carry it. A sentence about an architectural
+        choice has to name both sides of it.
+      * `ImageMath` is the **refusing class citing its own arm**, which is new here. It is not
+        ADR 0018's lie — that rule is about the *dotted* `ij.plugin.filter.ImageMath`, which
+        would send a reader looking for a transcription that exists, and
+        `test_image_math.test_a_refused_arm_names_an_image_processor_method_and_not_this_class`
+        asserts the dotted name stays out. `ImageMath.java:97-105` points at ij1's source line,
+        which is where the reader should go, and it is there because
+        `test_command_registry`'s `sources` set says every live refusal cites the file its arm
+        stops in.
+
+    Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
+    rule that reads granularity out of English, which is the same refusal one level down.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
-    assert ca.owed_by_a_prose_ruling() == frozenset({"Results" + "Table",
-                                                     "IJ." + "getDirectory"})
+    assert ca.owed_by_a_prose_ruling() == frozenset({
+        "Results" + "Table", "IJ." + "getDirectory",
+        "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus"})
 
     ex = ca._executer()
     monkeypatch.setitem(ex.MECHANISM_GAPS, "Fonts...",

@@ -194,6 +194,22 @@ def apply_table(pixels, table):
     return np.asarray(table, dtype=np.int64)[pixels].astype(np.uint8)
 
 
+def process(pixels, op, value):
+    """`ImageProcessor.process(op,value)` on a `ByteProcessor` — the table, then the lookup.
+
+    Two lines, and both of them are somebody else's: `image_processor.process_table` is the
+    256-entry switch and `apply_table` above is `:504-512`. This exists so that the *pair* has
+    one name, because `ByteProcessor` reaches thirteen `Process ▸ Math` arms through exactly
+    this pair and writing it out thirteen times is how two spellings of one rule begin.
+
+    `add` and `multiply` below are the two arms that had callers before
+    [#307](https://github.com/aseeber/PyFiji/issues/307) and they keep their own docstrings,
+    because what those record is not the arithmetic but *which* of ij1's two routes an 8-bit
+    image takes and why — a `private` method that is not inherited. They delegate here.
+    """
+    return apply_table(pixels, image_processor.process_table(op, value))
+
+
 def add(pixels, value):
     """`ImageProcessor.add(int)` on a `ByteProcessor` — `:2167` into `process(ADD, value)`.
 
@@ -204,7 +220,7 @@ def add(pixels, value):
     that shows it is any plane already near 255. See `image_processor.process_table` for why
     the private `process` decides which of two paths `add` takes on which subclass.
     """
-    return apply_table(pixels, image_processor.process_table(image_processor.ADD, value))
+    return process(pixels, image_processor.ADD, value)
 
 
 def multiply(pixels, value):
@@ -226,7 +242,7 @@ def multiply(pixels, value):
     `round(0/255)` is 0 and `round(255/255)` is 1, and the LUT has no opinion about which type
     produced the 255. See `docs/wayfinder/image-math.md` §4.
     """
-    return apply_table(pixels, image_processor.process_table(image_processor.MULT, value))
+    return process(pixels, image_processor.MULT, value)
 
 
 def threshold_two(pixels, level1, level2):

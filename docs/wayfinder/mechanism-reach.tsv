@@ -1,4 +1,10 @@
 mechanism	reading	reaches	ruled_out	of_rows
+GenericDialog.addSlider	name	322	100	422
+GenericDialog.addSlider	class	422	0	422
+GenericDialog.addSlider	method	421	1	422
+GenericDialog.addSlider	guarded	420	2	422
+GenericDialog.addSlider	partial	369	53	422
+GenericDialog.addSlider	sealed	364	58	422
 IJ.getDirectory's unbuilt arms	name	405	17	422
 IJ.getDirectory's unbuilt arms	class	422	0	422
 IJ.getDirectory's unbuilt arms	method	421	1	422
@@ -29,6 +35,12 @@ a non-image top-level window	method	421	1	422
 a non-image top-level window	guarded	420	2	422
 a non-image top-level window	partial	367	55	422
 a non-image top-level window	sealed	361	61	422
+a processor-level threshold	name	278	144	422
+a processor-level threshold	class	422	0	422
+a processor-level threshold	method	421	1	422
+a processor-level threshold	guarded	420	2	422
+a processor-level threshold	partial	367	55	422
+a processor-level threshold	sealed	365	57	422
 ij.gui.ProfilePlot	name	16	406	422
 ij.gui.ProfilePlot	class	422	0	422
 ij.gui.ProfilePlot	method	421	1	422
