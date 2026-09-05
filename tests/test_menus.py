@@ -78,7 +78,7 @@ import zipfile
 import pytest
 
 from pyfiji.ij1 import (browser_launcher, executer, filters3d, imagej, lut_applier,
-                        menus, options, prefs, simple_commands, thresholder)
+                        menus, options, prefs, simple_commands, thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -3280,13 +3280,21 @@ def test_pre_table_names_every_bucket_classify_row_decides_before_the_table(app)
 
 
 def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
-    """**The two rows that make `PRE_TABLE` load-bearing, and they exist only on an install.**
+    """**The rows that make `PRE_TABLE` load-bearing, and they exist only on an install.**
 
-    `Rename...` and `Duplicate...` are two of Fiji's twelve `<popup>` labels and both are
-    registered here and built, so a headline that projected built labels onto rows without
-    `PRE_TABLE` would read two rows as running that a click files under the popup installer —
+    `Rename...`, `Duplicate...` and, since [#295](https://github.com/aseeber/PyFiji/issues/295),
+    `Original Scale` are three of Fiji's twelve `<popup>` labels, and all three are
+    registered here and built — so a headline that projected built labels onto rows without
+    `PRE_TABLE` would read three rows as running that a click files under the popup installer —
     `MacroInstaller.actionPerformed` never reaches an `Executer`. A checkout with no install
-    draws ij1's props fallback and none of the twelve, so the residue is 0 here and 2 there.
+    draws ij1's props fallback and none of the twelve, so the residue is 0 here and 3 there.
+
+    **Two became three by a row ticket landing**, which is the direction this list moves in:
+    every one of the twelve popup labels is also a bar row somewhere, so a ticket that builds
+    the bar row adds one here without touching a popup. `Image ▸ Zoom ▸ Original Scale` is
+    `<popup> ▸ Original Scale`, and #295 built it. The list is derived from the reference and
+    the registry, so it cannot go stale; it is *asserted* as a literal so that a ticket which
+    adds a fourth has to come here and say so.
 
     Asserted over a synthetic `<popup>` row rather than over an install, which is what makes
     this an offline reading of `command-inventory.tsv` and not a claim about a machine.
@@ -3296,14 +3304,14 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
                     if r["path"].startswith("<popup> > ")]
     built_popup = [l for l in popup_labels
                    if l in commands and command_survey.is_built(commands[l][0], l)]
-    assert sorted(built_popup) == ["Duplicate...", "Rename..."], built_popup
+    assert sorted(built_popup) == ["Duplicate...", "Original Scale", "Rename..."], built_popup
     assert not [r for r in ours if r["path"].startswith("<popup> > ")], (
         "no install, so the twelve are absent and the residue below is the whole of it")
 
     planted = [*ours] + [_synthetic(path=f"<popup> > {l}", label=l, command=l)
                          for l in built_popup]
     assert all(command_survey.classify_row(r, commands) == "the popup installer's"
-               for r in planted[-2:])
+               for r in planted[-len(built_popup):])
     figures = command_survey.headline(planted, commands, {r["path"] for r in planted})
     assert _headline_tags(figures, planted, commands, orphans) == set(), (
         "the two popup rows are excluded by PRE_TABLE, so the projection still holds")
@@ -3754,10 +3762,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # The class was transcribed for one row's sake: `Edit ▸ Options ▸ Conversions...` is the
     # only thing in ij1's user interface that can set `Prefs.calibrateConversions`, and a
     # branch of `Image ▸ Type ▸ 8-bit` was unreachable without it.
+    # **`- len(zoom.MENU_ROWS)` as of [#295](https://github.com/aseeber/PyFiji/issues/295)**,
+    # and it is the first subtraction here where every row of the class moves and all of them
+    # move onto `runs`: eight labels, eight arguments, eight branches and no `UNBUILT_ARM`.
+    # `SIMPLE_COMMANDS_ROWS` and `options.MENU_ROWS` both split, into `NeedsMechanism` and into
+    # the tenth bucket; this one does not, because `Zoom` delegates every row to `ImageCanvas`
+    # or `ImageWindow` and the arms that would have refused are methods on those two.
     assert counted["NotBuilt"] == (365 + ROI_POPUP_LEAVES - 10 - len(filters3d.MENU_ROWS)
                                   - SIMPLE_COMMANDS_ROWS - THRESHOLDER_ROWS
                                   - len(browser_launcher.MENU_ROWS)
                                   - len(options.MENU_ROWS)
+                                  - len(zoom.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -3789,6 +3804,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `animator` reached the same arithmetic by predating the
                                # correction; #224's class is the first to arrive after it.
                                + len(options.MENU_ROWS)
+                               # **`MENU_ROWS` again, and here the two spellings are equal**:
+                               # `zoom.BUILT_LABELS` names all eight, so the term is the same
+                               # number either way. `MENU_ROWS` is written because the term
+                               # above it is, and because the equality is the finding — a
+                               # class every one of whose arguments has a branch is the first
+                               # to arrive here since the correction was added, and it adds
+                               # nothing to `UNBUILT_ARMS`.
+                               + len(zoom.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -3799,7 +3822,8 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
         "rather than off NotBuilt; Make Binary, Convert to Mask and Apply LUT as of #154, "
         "which are three rows and one observable; Edit > Options > Conversions... as of "
         "#224, which is one row of seven and the other six join the tenth bucket; "
-        "every other running row predates them "
+        "all eight Image > Zoom rows as of #295, which is the first class here whose "
+        "every argument has a branch; every other running row predates them "
         "— less #141's eleven, now seventeen, which never ran and were counted")
     # **The tenth bucket, and asserted three ways because one would be a tautology.** The
     # count, the two classes by name, and the number derived from the declarations themselves.
@@ -3915,12 +3939,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: **not** move with it, which is the shape of this cause and the only one of the four with
 #: that signature: no row left the backlog, three rows changed tier, and the group they were
 #: keyed under stopped existing.
-BACKLOG_GROUPS = 71
+BACKLOG_GROUPS = 69
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
 #: under a different bucket. Only the four that *run* left, and none of them was the last row of
 #: its group. See the ninety-fourth caution — a refused row stays in the backlog.
+#:
+#: **71 → 69 with [#295](https://github.com/aseeber/PyFiji/issues/295), and it is the first
+#: time this number has moved by two on one submenu.** `Image ▸ Zoom` is one submenu at
+#: *two* measured tiers — four invariant rows and four specimen-dependent ones — so its eight
+#: rows were two groups, and building all eight emptied both. The four causes above are a
+#: group emptying, the scope floor, a ruled row and a group that was never real; this is the
+#: first one that is simply the whole of a submenu, and it moves `BACKLOG_ROWS` with it, which
+#: `#165`'s cause does not.
 #:
 #: 366 → 363 with #154, whose three rows all run and so all leave.
 #:
@@ -3949,7 +3981,14 @@ BACKLOG_GROUPS = 71
 #: makes it concrete. The `--pane tickets` line for `ij.plugin.Options` shrinks from seven rows
 #: to six rather than disappearing, which is exactly what #147 said to expect and not what a
 #: reader of *"the class is transcribed"* would predict.
-BACKLOG_ROWS = 351
+#:
+#: **351 → 343 with [#295](https://github.com/aseeber/PyFiji/issues/295), and it is the first
+#: drop that is exactly the ticket's own row count.** Every previous move had a residue to
+#: explain — #158's eight came off two unrelated classes, #224's seven left six behind — and
+#: `ij.plugin.Zoom`'s eight left none, because all eight of its labels run. That is the shape
+#: `--pane tickets`' *"the backlog falls by exactly N"* promises and the first time a row
+#: ticket has been able to keep it: a class whose every argument has a branch.
+BACKLOG_ROWS = 343
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -4165,10 +4204,19 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
         "ij.plugin.Selection", "properties", "invariant", True)
 
 
-def test_the_label_join_is_still_wrong_on_twelve_rows_and_now_costs_four(app):
+def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app):
     """The other half of [#165](https://github.com/aseeber/PyFiji/issues/165), which cost
     nothing until [#169](https://github.com/aseeber/PyFiji/issues/169) and is the half
     worth a ratchet.
+
+    **This test was called `..._is_still_wrong_on_twelve_rows_and_now_costs_four` and the
+    twelve became eleven**, which is the thirty-second caution again and one test down from
+    where the file already records it: a count in a *name* cannot be read off anything.
+    The population is `backlog_rows`, so **every row ticket shrinks it** —
+    [#295](https://github.com/aseeber/PyFiji/issues/295) built
+    `Image ▸ Zoom ▸ Original Scale`, whose `<popup>` twin was one of the eight, and the
+    collision left with the row. The ratchet is self-extinguishing in the same way ADR 0021's
+    mark is, and for the same reason: its subject is the work that is left.
 
     Three rows read `(no reference row)` and were the visible defect. Twelve more took their
     `klass`, `arg` and `iface` from **the other row of a label pair** —
@@ -4224,13 +4272,13 @@ def test_the_label_join_is_still_wrong_on_twelve_rows_and_now_costs_four(app):
     collided = [(r["path"], by_label[r["label"]], by_path[at_path.get(r["path"], r["path"])])
                 for r in backlog if r["path"] not in missing
                 and by_label[r["label"]]["path"] != at_path.get(r["path"], r["path"])]
-    assert len(collided) == 12, [p for p, _, _ in collided]
+    assert len(collided) == 11, [p for p, _, _ in collided]
     for path, wrong, right in collided:
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
 
     twins = [p for p, wrong, _ in collided if wrong["path"].startswith("<popup> > ")]
-    assert len(twins) == 8, twins
+    assert len(twins) == 7, twins        # 8 until #295 built `Original Scale`
     four = [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")]
     assert four == [
         "Plugins > New  > Plugin", "Plugins > New  > Plugin Filter",
@@ -4359,8 +4407,16 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: already earned a class ticket, so the rows joined work that was already queued. A queue line
 #: reading *"three rows nobody has measured, class unknown"* was the join being wrong, and it
 #: is the only line this queue has ever carried that no session could have picked up.
-TICKETS = 96
-TICKETS_BY_CLASS = 73
+#: **96 → 95 with [#295](https://github.com/aseeber/PyFiji/issues/295), and it is the sixth
+#: way this number moves and the first anybody planned for: a ticket that was worked.** The
+#: five above are a ticket splitting, a class arriving, a group emptying, a row turning out
+#: not to be this map's, and a queue line nobody could have picked up. This one is the queue
+#: doing its job — `ij.plugin.Zoom @ all tiers` disappears because its eight rows run, and
+#: `TICKETS_BY_CLASS` moves with it while `TICKETS_BY_SUBMENU` does not, which is the
+#: signature that separates a class ticket being *finished* from a class ticket being
+#: *rekeyed*.
+TICKETS = 95
+TICKETS_BY_CLASS = 72
 TICKETS_BY_SUBMENU = 23
 
 
@@ -4452,8 +4508,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # 69 → 68 with [#165](https://github.com/aseeber/PyFiji/issues/165), the same single
     # submenu ticket `TICKETS` lost, so the gap holds at 28 — which is the claim this pair is
     # asserted for: the clause is covering the same rows.
+    #
+    # 68 → 67 with [#295](https://github.com/aseeber/PyFiji/issues/295), and the gap holds at
+    # 28 for the same reason from the other direction: `ij.plugin.Zoom` spans, so it was one
+    # ticket under the `span_only` rule and one under the full rule, and finishing it takes
+    # exactly one off each. A class the `measures` clause had been the only reason for would
+    # have moved `TICKETS` and left this alone.
     assert TICKETS - len(span_only) == 28, "computed, because writing it down went stale twice"
-    assert len(span_only) == 68
+    assert len(span_only) == 67
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -4537,9 +4599,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # `<roipopup> @ invariant` with `Edit > Selection @ invariant`, was already contributed by
     # `ij.plugin.Selection`, which is why the arithmetic is +2 and not +3). The chosen rule is
     # still 0 and the ranking is unchanged for the fourth time running.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (71, 135)
+    #
+    # **[#295](https://github.com/aseeber/PyFiji/issues/295) moved both rivals by the same
+    # amount, which is a shape none of the four movements above produced.** 71/135 -> 69/134
+    # and 89/22 -> 87/21: two tickets and one residual pair off each. Both rivals key on the
+    # tier, and `ij.plugin.Zoom` held four invariant rows and four specimen-dependent ones in
+    # one submenu — so it was two keys to the submenu rule *and* two keys to the class rule,
+    # and finishing it costs them equally. The chosen rule is still 0 residual pairs and the
+    # ranking is unchanged for the fifth time running.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (69, 134)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (89, 22)
+                 else (r["submenu"], r["tier"])) == (87, 21)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

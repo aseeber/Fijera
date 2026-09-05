@@ -211,11 +211,21 @@ WINDOW = 4
 POPULATION_FLOOR = 120
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
-#: printed as one -- see the docstring. 31 of the 47 rows a named-absence module backs; the
+#: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
 #: other 16 are declared. Pinned because the interesting event is it FALLING: a row leaving
 #: this set means somebody wrote the gap down, and that is the only way the blind spot #167
 #: found gets smaller.
-ROW_EXPOSURE = 31
+#:
+#: **31 -> 39 with [#295](https://github.com/aseeber/PyFiji/issues/295), and all eight are one
+#: module's.** `ij1/zoom.py` names four absences -- `waitUntilActivated`, `Recorder.recordCall`,
+#: the `PlotCanvas` fork and two `IJ.wait(100)`s -- and registers eight rows, none of which has
+#: a `MENU_GAPS` entry because none of them needs one: **every one of the eight runs.** So this
+#: is the upper bound being loose rather than a blind spot widening, and it is the first arrival
+#: that shows the two apart. All four absences are *arm-level* (a call inside a method), not
+#: row-level, which is exactly the distance `exposure`'s docstring says it cannot see and
+#: `mechanism_reach` can. A rise is not automatically progress-in-reverse; read which module it
+#: came from before treating it as one.
+ROW_EXPOSURE = 39
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -193,3 +193,44 @@ lives in `ui/menu_style.py` with its derivation beside it, and `relative_luminan
 
 **Two tickets are now watching one number.** If the mark and `backlog_rows()` ever disagree,
 one of them is wrong, and `tests/test_menu_marks.py` is where it surfaces.
+
+## What the first row ticket moved
+
+[#295](https://github.com/aseeber/PyFiji/issues/295) built all eight `Image ▸ Zoom` rows —
+the first ticket off the queue since the mark shipped, and therefore the first evidence that
+the divergence really does extinguish itself. Recorded here rather than edited into the
+Decision above, for ADR 0014's reason: a decision record should show what it was decided on.
+
+Every figure below is one command away. `python tools/command_survey.py --pane backlog` prints
+the first two and `--pane pyfiji` the third; the rest are arithmetic over those, and the
+arithmetic is written out so a reader can check it rather than trust it.
+
+| §  | figure | was | is |
+| -- | --- | --- | --- |
+| 1  | marked rows | 351 | **343** |
+| 1  | groups they sit in | 71 | **69** |
+| 3  | rows the predicate calls built, so not invoked | 71 | **79** |
+| 3  | rows this oracle clicks (343 + 105) | 456 | **448** |
+| 4  | unmarked rows (527 − 343) | 176 | **184** |
+| 4  | of those, rows that work | 71 | **79** |
+| 4  | marked, of the rows that do not work (527 − 79) | 351 of 456 | **343 of 448** |
+
+§4's table of 103 does not move: the ladder is still 100 rungs, `Help ▸ Update ImageJ...` is
+still the one ruling, and the two `sc.fiji.compat` rows are still delegated. Neither does the
+2, nor the 105 that follows from them. **A row ticket takes rows out of the marked half and
+puts them in the working half, and touches nothing else** — which is the shape the mark was
+designed to have and had not yet been shown to have.
+
+**§5's pixel measurement was not retaken and its population has moved.** The 1 px minimum and
+the *12 of the 351 have no room* were read on 2026-09-04 over the rows marked that day; eight
+of those rows are no longer marked. Retaking it needs `QFontMetrics` over laid-out rects,
+which the suite can do, and it would decide only whether the fallback the measurement chose
+is still forced. It is left as the dated reading it is.
+
+**One count in §3 did not reconcile and is flagged rather than corrected.** *"61 of the 74
+unmarked rows with a registry entry sit in a module that declares one; 13 are single-label"* —
+re-derived over the same 527 leaves it now reads **71 of 82, with 11 single-label**. 74 → 82
+is the eight Zoom rows exactly, but 61 → 71 is ten and 13 → 11 is minus two, so one of the two
+readings used a different predicate somewhere. #295 did not chase it: nothing asserts the
+split, which is why it could drift, and finding out which reading is right is a ticket of its
+own rather than a line in this one.

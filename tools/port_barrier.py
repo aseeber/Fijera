@@ -140,7 +140,11 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 
 #: Where the package's own numbers sit today. Pins, so that a port landing a module moves them
 #: visibly; each is asserted in `--check` and printed by `--census`.
-MODULES = 112               # .py files under src/pyfiji that parse
+#: 112 -> 113 with [#295](https://github.com/aseeber/PyFiji/issues/295) — `ij1/zoom.py`.
+#: The other two pins below did **not** move with it, and that is the reading: eight rows
+#: arrived and not one of them refuses, so a module can land here without adding a
+#: `NotTranscribed` anywhere. Whether that is common is unmeasured; it is the first time.
+MODULES = 113               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 113         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 18    # of those, the ones `claim_audit.refusing_functions` also sees
 
