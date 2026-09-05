@@ -471,8 +471,14 @@ def test_the_horizontal_arm_refuses_by_name_inside_a_working_row(staged):
     message = str(raised.value)
     assert "GenericDialog.setOKLabel" in message and "GelAnalyzer.java:182" in message
     assert "Select First Lane" in gel_analyzer.BUILT_LABELS
-    assert gel_analyzer.HORIZONTAL_LANES_MESSAGE.startswith(
-        "Are the lanes really horizontal?\n \n")
+
+    # The text itself, rebuilt from ij1's six concatenated literals rather than compared
+    # against a retyped copy — so the `"\n \n"` paragraph break `simple_commands`'
+    # `ABOUT_PLUGINS_MESSAGE` warns about is asserted rather than eyeballed.
+    literals = re.findall(r'"([^"]*)"', JAVA.split("String msg = ")[1].split(";")[0])
+    assert len(literals) == 6, "GelAnalyzer.java:174-179"
+    java = "".join(part.encode().decode("unicode_escape") for part in literals)
+    assert java == gel_analyzer.HORIZONTAL_LANES_MESSAGE
 
 
 def test_the_confirmation_is_a_one_shot_that_cancelling_does_not_spend():
