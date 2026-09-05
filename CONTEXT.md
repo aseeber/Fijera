@@ -5689,3 +5689,37 @@ armed, and reading the stack it dumped. Reasoning about which of 71 rows might o
 have taken longer and been wrong.
 
 `tests/test_menu_marks.py`, ADR 0021 SS3.
+
+**One hundred and fifty-eighth: to grade a printed number, the check has to be handed the number.
+A check that re-derives it grades the derivation and leaves the sentence unguarded.**
+[#286](https://github.com/aseeber/PyFiji/issues/286).
+`--pane pyfiji` printed `runs 76` and `runs 71` twenty lines apart in one invocation, for as long
+as `is_built` has had a per-label answer. The obvious repair is to make the two agree by computing
+them once, and that repair is right and is *not* a check: once both read `classify_row`, an
+assertion that they agree cannot fail, which is #237's complaint about `report_backlog`'s old
+partition claim wearing a fix's clothes. The number that was free to be wrong is the one a
+`report.note` interpolates, and nothing that re-derives it can see it.
+
+**So the figures leave the printer as data.** `headline()` returns the four numerals as a dict and
+`headline_findings()` takes that dict as an argument, so a test hands it a corrupted copy and the
+clause fires -- the `fiji_locks` shape `docs/agents/testing-instruments.md` prescribes, arriving
+from the direction that makes it unavoidable rather than tidy. Planted with this ticket's own
+defect (`runs` put back to a count of built labels) the clause fires and nothing else does.
+
+**The clause that looked strongest was a theorem, and only a mutation pass said so.** A sixth
+clause asserted the unit claim the whole ticket is about -- the built labels, projected onto the
+paths that carry them, *are* the running rows. `classify_row` returns `runs` exactly when the row's
+command finds a built entry and no earlier branch fired, so the two sets are equal by construction:
+`build/mutate286.py` killed six clauses with a test each and this one survived every plant. **A
+projection between two units both derived from one function is arithmetic, not a reading.** What
+was left worth guarding is the authored tuple underneath it -- `PRE_TABLE`, the buckets decided
+before the table -- and that is read off `classify_row`'s own source rather than trusted.
+
+**And the numeral that was wrong for the pane's whole life is not the instructive one.** `registers`
+printed `len(commands)`, 425, in a sentence about rows; the rows the drawn registrations sit on are
+*also* 425, so it printed the right numeral for the wrong reason and no reading could have caught
+it. #286's own body predicted 417 there -- a third unit again, the registered labels that are
+drawn. Where two units coincide, the wrong one is invisible until the populations differ, so say
+which unit each figure is in rather than trusting the arithmetic to keep agreeing.
+
+`tools/command_survey.py`'s `headline`/`headline_findings`, `tests/test_menus.py`.

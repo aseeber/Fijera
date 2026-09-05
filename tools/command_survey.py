@@ -1975,6 +1975,238 @@ def inert_rows(ours):
             and not imagej.is_item_state_only(r["command"] or r["label"])]
 
 
+#: The `PARTITION` buckets `classify_row` reaches **before** it consults the command table. A
+#: row in one of them may carry a label whose factory is built and still not run it: the popup's
+#: rows answer through `MacroInstaller`'s listener and never reach an `Executer` at all, and the
+#: repeat row is decided by `executer.is_repeat` at the click constructor.
+#:
+#: Named by [#286](https://github.com/aseeber/PyFiji/issues/286), because it is exactly the width
+#: of the gap between the two units that ticket found confused — and the width is **not zero**.
+#: Two of Fiji's twelve `<popup>` labels are registered here *and* built, `Rename...` and
+#: `Duplicate...`, so a projection of built labels onto rows that forgot this tuple would read
+#: those two as running when a click files them under the popup installer. Measured against
+#: `command-inventory.tsv`'s `<popup>` leaves — and a checkout with no install draws ij1's props
+#: fallback and none of the twelve, so such a projection is right by accident here and wrong by
+#: two on the team's machine.
+PRE_TABLE = ("the popup installer's", "the repeat slot")
+
+#: Registered labels no row this bar draws carries, **less** the ones ij1 puts in its own command
+#: table with no row anywhere. Those are derived rather than counted here —
+#: `command-inventory-orphans.tsv` is the measurement of exactly that, and `headline_findings`
+#: asserts the two halves against it.
+#:
+#: Six today, every one a `File ▸ Open Samples` row a Fiji install contributes: `URLOpener`
+#: registered them all when #60 transcribed the whole submenu, and `ij1/menus.py` draws none of
+#: them. Until #286 they were counted as running on a bar they are not on.
+#:
+#: **A literal, checked in both directions**, for `SILENT_ROW_RATCHET`'s reason: a ninth is a
+#: command registered for a row nobody can click, and a fall means a ticket drew one of the six
+#: and has to come here and say so.
+#:
+#: **The install is the direction that is not measured.** None of the six is in
+#: `fiji_bridge_rows.tsv` (its 106 paths hold five other `File ▸ Open Samples` rows and none of
+#: these) and `ij1/menus.py` is static, so an install should neither draw one nor add a seventh.
+#: That is a reading of two committed files and not a run with `--ijpath`, so a red here under an
+#: install is a finding rather than a mystery.
+REGISTERED_UNSHOWN = 6
+
+
+def registered_rows(ours, commands):
+    """The rows this bar draws whose command has a **command-table entry** — a row count.
+
+    **Not `row["registered"]`**, and the collision is worth naming because the two are one word
+    in this file: that key is `executer.answers`, which is the table *or* one of
+    `Executer.runCommand`'s four `else` rungs, and it is true of all 527 rows on this tree. This
+    is the narrower question — did `register()` see this label — and it is the one the headline's
+    *"registers N of them"* has always meant. The two differ by 102 rows today.
+
+    Keyed on `command` and not on `label` for `classify_row`'s reason: the lookup that decides
+    what a click reaches is `commands.get(row["command"])`, so a count of what is registered has
+    to ask the question a click asks.
+    """
+    return [r for r in ours if r["command"] in commands]
+
+
+def running_rows(ours, commands):
+    """The rows a click **runs** — `PARTITION`'s `runs` bucket, as rows.
+
+    The headline above `report_partition` and the partition itself are one derivation on purpose
+    ([#286](https://github.com/aseeber/PyFiji/issues/286)). They were two, and the two disagreed
+    in print: the headline counted **built labels** and the partition counted rows, five apart in
+    one invocation, for as long as `is_built` has had a per-label answer.
+
+    So an equality assertion between the two *derivations* would now be one that cannot fail,
+    which is #237's complaint about `report_backlog`'s old partition claim. What `headline_findings`
+    grades instead is the **printed numeral** against this function — the only side of the defect
+    that was ever free to be wrong, and the side that was.
+    """
+    return [r for r in ours if classify_row(r, commands) == "runs"]
+
+
+def unshown_registrations(ours, commands):
+    """Labels `register()` holds that no row this bar draws carries. A click can reach none of
+    them, and until #286 all eight were folded into a figure offered as a count of shown leaves.
+
+    Asked of `command` rather than of `label` for `registered_rows`' reason, and the two agree on
+    this tree: the 103 rows whose drawn label is not their action command are in the table under
+    neither spelling.
+    """
+    reached = {r["command"] for r in ours}
+    return sorted(l for l in commands if l not in reached)
+
+
+def headline(ours, commands, ref_paths):
+    """The figures `--pane pyfiji`'s headline prints, as a dict a test can corrupt one at a time.
+
+    **Every one but the last is a ROW count over the rows this bar draws**, which is the whole of
+    [#286](https://github.com/aseeber/PyFiji/issues/286): the sentence's subject is *"Fiji's 1077
+    leaves"* and two of its three numbers were counts of registered labels. A reader has no reason
+    to expect the unit to change mid-clause.
+
+    **Only one of the two was visibly wrong, and the other is the more instructive.** `runs` said
+    76 where the partition said 71. `registers` said 425, which is `len(commands)` — and the rows
+    the drawn registrations sit on are *also* 425, so that figure printed the right numeral for
+    the wrong reason and no reading of the pane could have caught it. #286's body predicted 417
+    there, which is the count of registered labels that are drawn; it is a third unit again, and
+    the reason the sentence now says which one it means.
+
+    `unshown` cannot be a row count and is the reason the dict has a fourth entry rather than a
+    correction folded into the second: a registration no row carries has no row to count, so it
+    is a label count, printed on its own line and said there to be one.
+
+    Returned rather than printed so `headline_findings` can be handed a corrupted copy — the
+    `fiji_locks` shape `docs/agents/testing-instruments.md` prescribes, and the only way a clause
+    over a *printed figure* can be told from its own deletion.
+    """
+    return {
+        "shown": len({r["path"] for r in ours} & ref_paths),
+        "registered": len(registered_rows(ours, commands)),
+        "runs": len(running_rows(ours, commands)),
+        "unshown": len(unshown_registrations(ours, commands)),
+    }
+
+
+def headline_findings(figures, ours, commands, orphans, unshown_ratchet=REGISTERED_UNSHOWN):
+    """What is wrong with the headline's figures — one tagged string per clause, `findings()`-style.
+
+    Five clauses, and each one's right-hand side is derived by a route the figure did not take,
+    which is what keeps them from being tautologies:
+
+    * `runs:` compares the **printed** numeral to the rows `classify_row` files under `runs`. It
+      is the clause [#286](https://github.com/aseeber/PyFiji/issues/286) asks for by name, and it
+      fires the moment somebody puts a label count back in a sentence about rows.
+    * `registered:` does the same for the second figure, against the rows the *shown* labels
+      carry. **The two units coincide at 425 on this tree and the clause cannot tell them apart
+      today** — 425 registered labels, and 417 of them drawn on 425 rows — which is why it is
+      written over the counts of a projection rather than over `len(commands)`: it separates the
+      moment one shown label gains a third path or one unshown label is drawn.
+    * `unshown:` grades the fourth figure, which is the one that *cannot* be a row count and so is
+      the one a reader is likeliest to take for one.
+    * `orphans:` holds the ij1 half of the unshown registrations to `command-inventory-orphans.tsv`
+      — derived, so no literal counts the two.
+    * `ahead:` ratchets the other half, in both directions.
+
+    **A sixth was written, and the mutation pass killed it.** `projection:` compared the built
+    labels projected onto the paths that carry them, less `PRE_TABLE`, against the running rows —
+    the unit claim this whole ticket is about, and the most persuasive-looking clause of the six.
+    It is a **theorem of `classify_row`**, not a reading: that function returns `runs` exactly
+    when `commands.get(row["command"])` is built and no earlier branch fired, so the two sets are
+    equal by construction and no plant can separate them. `build/mutate286.py` reported it as the
+    one survivor of seven while the other six were killed by a test each. What guards the join
+    instead is `PRE_TABLE`'s own membership — an authored tuple, so it is read off `classify_row`'s
+    source in `tests/test_menus.py` rather than trusted, which is `report_ruled_rows`' argument for
+    `NO_FAITHFUL_FORM` one function over.
+
+    **Not named `findings()`, and that is deliberate.** `tools/check_clauses.py` pairs a seam with
+    `tests/test_<tool>.py`; this tool has none, sits in that tool's `NO_TEST_FIRST` residue, and a
+    `findings()` here would claim the whole of a nine-pane, 3600-line survey while covering one
+    paragraph of it. These five are graded by `tests/test_menus.py`, which is already this file's
+    test module in everything but the filename.
+    """
+    out = []
+    carried = {}
+    for row in ours:
+        carried.setdefault(row["command"], []).append(row)
+
+    unshown = set(unshown_registrations(ours, commands))
+    running = {r["path"] for r in running_rows(ours, commands)}
+    if figures["runs"] != len(running):
+        out.append(f"runs: the headline prints {figures['runs']} and the partition files "
+                   f"{len(running)} rows under `runs` in the same invocation")
+
+    drawn = [l for l in commands if l not in unshown]
+    carried_by_drawn = sum(len(carried.get(l, ())) for l in drawn)
+    if figures["registered"] != carried_by_drawn:
+        out.append(f"registered: the headline prints {figures['registered']} and the "
+                   f"{len(drawn)} drawn registrations sit on {carried_by_drawn} rows")
+
+    if figures["unshown"] != len(unshown):
+        out.append(f"unshown: the headline prints {figures['unshown']} registrations no row "
+                   f"carries and there are {len(unshown)}")
+
+    ij1_own = sorted(unshown & set(orphans))
+    if ij1_own != sorted(orphans):
+        out.append(f"orphans: command-inventory-orphans.tsv names {sorted(orphans)} and the "
+                   f"registrations no row carries account for {ij1_own}")
+
+    ahead = sorted(unshown - set(orphans))
+    if len(ahead) > unshown_ratchet:
+        out.append(f"ahead: {len(ahead)} registrations for a row this bar draws nowhere against "
+                   f"a ratchet of {unshown_ratchet} — a command nobody can click")
+    elif len(ahead) < unshown_ratchet:
+        out.append(f"ahead: {len(ahead)} registrations for a row this bar draws nowhere against "
+                   f"a ratchet of {unshown_ratchet} — good news, and the ratchet has to come "
+                   f"down with it or it stops being one")
+    return out
+
+
+def report_headline(report, figures, ours, commands, ref):
+    """The three-number sentence, its fourth line, and the assertion the three never had.
+
+    **`report.note` is what this used to be, all of it** — printed and graded by nothing, which
+    is why two of its numbers were wrong for the whole of #70's life and four green ratchets did
+    not see it. `--pane pyfiji`'s other assertions ask whether PyFiji invents a label or misplaces
+    a row; nothing asked whether the pane's own headline agreed with the pane's own partition.
+
+    The sentence says the unit out loud now. That is not decoration: the figure below it *cannot*
+    be a row count, so a reader meets one label count and one sentence saying which it is, rather
+    than four numbers in two units and no notice.
+    """
+    unshown = unshown_registrations(ours, commands)
+    orphans = {r["label"] for r in read_tsv("command-inventory-orphans.tsv")}
+    ij1_own = sorted(set(unshown) & orphans)
+
+    drawn_labels = len(commands) - len(unshown)
+    report.note()
+    report.note(f"of Fiji's {len(ref)} leaves, PyFiji puts {figures['shown']} on screen,")
+    report.note(f"registers {figures['registered']} of them, and runs {figures['runs']}.")
+    report.note("all three count rows this bar draws. None of them counts a registered label,")
+    report.note(f"and the second is the one to read twice: {drawn_labels} of the "
+                f"{len(commands)} registered labels")
+    report.note(f"are drawn, on {figures['registered']} rows — so `len(commands)` is "
+                f"{len(commands)} too, for a different")
+    report.note("reason. Two numerals that agree by arithmetic accident, which is the same "
+                "trap as")
+    report.note("`--pane backlog`'s group count and the partition's running rows below.")
+    report.note()
+    report.note(f"{figures['unshown']} further labels are registered at no row at all: "
+                f"{len(ij1_own)} ij1 keeps in its own")
+    report.note(f"table with no row anywhere ({', '.join(ij1_own)}), and "
+                f"{figures['unshown'] - len(ij1_own)} are `File > Open Samples`")
+    report.note("rows an install contributes and this bar does not draw. A click reaches "
+                "none of them.")
+
+    bad = headline_findings(figures, ours, commands, orphans)
+    if bad:
+        for line in bad:
+            report.fail(line)
+    else:
+        built = len([l for l, (f, _a) in commands.items() if is_built(f, l)])
+        report.ok(f"every figure in the headline is the row count it is offered as: "
+                  f"{figures['runs']} running rows off {built} built labels, and the same "
+                  f"{figures['runs']} the partition prints below")
+
+
 def report_inert(report, ours):
     """The wiring invariant, reported. **No literal, and that is the opposite call from
     `SILENT_ROW_RATCHET`'s.**
@@ -2128,17 +2360,21 @@ def pane_pyfiji(report):
     else:
         report.ok(f"no `{PLACEHOLDER}` row anywhere: every submenu is built, not stood in for")
 
-    # Not a failure -- this is the plan, and the number is the point.
-    built = [l for l, (f, _a) in commands.items() if is_built(f, l)]
     # **Paths, not labels** — corrected by #70, which is the first ticket where a label
     # appears more than once in the tree: `Sphere` is five `Help ▸ Examples` rows and
     # `Example Plot` three, so a set of labels undercounted the tree by 31. `paths_and_labels`
     # in `tests/test_menus.py` has always keyed on the path for the same reason.
-    shown = {r["path"] for r in ours}
+    #
+    # **The comment described one statement and was three lines below the other**
+    # ([#286](https://github.com/aseeber/PyFiji/issues/286)). #70 fixed `shown` here and left
+    # `built = [l for l, (f, _a) in commands.items() if is_built(f, l)]` on the line *above* it —
+    # a count of registered labels, printed in a sentence whose subject is Fiji's leaves, five
+    # apart from the partition's own `runs` in the same invocation. `headline()` keys all three
+    # figures the way this line does, so the comment now describes every statement it sits among.
+    # 27 labels are drawn at more than one path today, covering 63 rows, which is why the two
+    # units cannot be assumed to agree.
     silent = [r for r in ours if not r["registered"]]
-    report.note()
-    report.note(f"of Fiji's {len(ref)} leaves, PyFiji puts {len(shown & ref_paths)} on screen,")
-    report.note(f"registers {len(commands)} of them, and runs {len(built)}.")
+    report_headline(report, headline(ours, commands, ref_paths), ours, commands, ref)
     report.note(f"{len(silent)} rows PyFiji shows answer a click with nothing at all.")
     # **Which popup was graded, always said out loud** (#72). The inventory's 12 `<popup>`
     # rows are Fiji's macro-built ones, and a checkout with no install shows ij1's
@@ -2209,9 +2445,16 @@ def pane_pyfiji(report):
     print("== open samples: the one submenu whose scope is a milestone ==")
     sample_rows = [r for r in ours if r["path"].startswith("File > Open Samples > ")
                    and r["label"] != PLACEHOLDER and r["label"] != "-"]
-    opens = [r for r in sample_rows if r["label"] in built]
+    # **On the path, since #286.** These two read `r["label"] in built` against the list of built
+    # *labels* the headline above used to count, so they carried the same unit confusion at a
+    # scale too small to show it: all 31 rows of this submenu run, no label here is drawn twice,
+    # and both spellings give 31/0/0. Keyed on the path they are the same claim as the partition's,
+    # and a sample row that ever reached `PRE_TABLE` would stop counting as open rather than
+    # silently staying open on the strength of a label somewhere else.
+    running = {r["path"] for r in running_rows(ours, commands)}
+    opens = [r for r in sample_rows if r["path"] in running]
     refuses = [r for r in sample_rows
-               if r["registered"] and r["label"] not in built]
+               if r["registered"] and r["path"] not in running]
     quiet = [r for r in sample_rows if not r["registered"]]
     print(f"  {len(sample_rows)} rows: {len(opens)} run, {len(refuses)} refuse by name, "
           f"{len(quiet)} answer with nothing")
