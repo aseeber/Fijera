@@ -986,6 +986,25 @@ red and the ruling is taken again at the new price.
   you, since a count that falls is a finding.
 - Adding or changing a **derivation**? A mutation pass, by the rules above, and the survivors named
   in the resolution comment.
+- Grading a number a report **prints**? The clause has to be handed the number. A clause that
+  re-derives it grades the derivation and leaves the sentence unguarded, which is the state
+  `--pane pyfiji` shipped in: it printed `runs 76` and `runs 71` twenty lines apart in one
+  invocation, and making both read `classify_row` is the right fix and is *not* a check, because
+  from then on the equality cannot fail. So the figures leave the printer as data —
+  `command_survey.headline()` returns the four numerals as a dict and `headline_findings()` takes
+  that dict as an argument, so a test hands it a corrupted copy (#286). The `fiji_locks` shape
+  above, arriving from the direction that makes it unavoidable rather than tidy.
+- Asserting that **two units agree** — labels against rows, entries against paths? Ask first
+  whether one is computed from the other, because a projection between two units both derived from
+  one function is arithmetic and no plant can separate it. #286's most persuasive clause said *the
+  built labels, projected onto the paths that carry them, are the running rows*; `classify_row`
+  returns `runs` exactly when the row's command finds a built entry, so it was the one survivor of
+  a seven-mutation pass that killed the other six. What is left worth guarding in such a pair is
+  the **authored** part underneath it — there `PRE_TABLE`, the buckets decided before the table is
+  consulted — and it is read off the deciding function's own source rather than trusted.
+  And beware the coincidence while you are there: `registers` printed `len(commands)` in a sentence
+  about rows and the rows happened to number the same, so the wrong unit printed the right numeral
+  and no reading could catch it.
 - Building a lookup keyed on a column of a committed table -- `{r["label"]: r for r in rows}` and
   its eight other spellings? **The column has to be a key in that file under that row filter**, and
   it is not enough for the duplicates to be harmless today: `python tools/join_keys.py --check`
