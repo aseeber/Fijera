@@ -601,20 +601,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     so *"transcribed and still refusing"* and *"`SimpleCommands`"* had been the same set, and
     that is what a reader of the pane could not tell apart. It is two modules now, which is the
     only reason the mechanism column has ever had to group across classes.
+
+    **22 with [#304](https://github.com/aseeber/PyFiji/issues/304), and the one that joins is a
+    queue of one**: `Edit ▸ Paste`, waiting on a floating paste selection. Worth one line here
+    because it is the first refusal whose sentence cites a `.java` file **the refusing class is
+    not** — `ImagePlus.java`, one ordinary call below `Clipboard.java`, which is where the arm
+    actually stops. The `sources` set below is therefore no longer *"the classes with a row in
+    the queue"*; it is the files the arms stop in, and those two descriptions came apart on this
+    commit. `Clipboard.java` is in it too, from the same sentence's second citation.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 21, (
+    assert sum(counts) == len(live) == 22, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
-    # cites the ij1 file its arm stops in, so the set of cited files is the set of classes
-    # with a row in the queue — two, where it was one from #147 until now.
+    # cites the ij1 file its arm stops in — which since #304 is not always the refusing class's
+    # own file, and the docstring says why.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
-    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "IJ.java"}, sources
+    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "IJ.java",
+                       "Clipboard.java", "ImagePlus.java"}, sources
 
 
 # ---------------------------------------------------------------------------

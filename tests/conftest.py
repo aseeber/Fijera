@@ -440,12 +440,20 @@ def served_urls():
 
 @pytest.fixture
 def sample_row_state():
-    """The two globals `command_survey.precondition` installs, put back afterwards.
+    """The globals `command_survey.precondition` installs, put back afterwards.
 
     `image_plus.show_listener` is **process-wide** and `precondition` sets it to a
     frame-arithmetic stand-in, so leaving it behind would give any later test that shows
     an image a window with no widget. `prefs.reset()` after, because `precondition` calls
     `load()` and a loaded table is not the state other files expect.
+
+    **`image_plus.clipboard` joined the list with
+    [#304](https://github.com/aseeber/PyFiji/issues/304)**, which built it and made
+    `precondition` fill it (`imp.copy(False)`, the line of the reference's `reset()` this
+    had been missing). It is ij1's `static` and so process-wide too, and a leaked one holds
+    a whole `ImagePlus` alive *and* moves the `clip` observable for any later test that
+    reads a snapshot without staging a precondition first. `reset_clipboard()` is
+    `ImagePlus.resetClipboard`, which is what the reference calls between rows.
 
     **Not autouse here**, which is the whole reason it is a separate fixture: an autouse
     fixture in `conftest.py` runs for every test in the suite, and `prefs.reset()` after
@@ -460,6 +468,7 @@ def sample_row_state():
     saved_listener = image_plus.show_listener
     yield
     image_plus.show_listener = saved_listener
+    image_plus.reset_clipboard()
     WindowManager.reset()
     Undo.setup(NOTHING, None)
     IJ.logs.clear()

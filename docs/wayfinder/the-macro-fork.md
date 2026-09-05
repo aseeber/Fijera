@@ -1488,3 +1488,62 @@ correct.
 * The recursive guard resolves a literal **one call deep at each site**, recursively through the
   closure. It cannot resolve a literal assigned to a local and then passed, which is the
   interprocedural reading §18 priced and declined for the row's own argument.
+
+## 20. `no fork site` is a positive claim about one class, and `Edit ▸ Paste` refutes it (#304)
+
+§7 already knows the bound this section is about and rescues one family from it. What it does not
+have is a guard for the **verdict**, and transcribing `ij.plugin.Clipboard`
+([#304](https://github.com/aseeber/PyFiji/issues/304)) walked into the gap that leaves.
+
+**The claim.** `docs/wayfinder/macro-fork.tsv:95` records `Edit ▸ Paste` as `no fork site`, and §8
+says what that means: not an absence but *"a **decided** answer: the row reaches no fork at all, so
+its invariant cell proves a click outright instead of one arm of a choice"*. That is the strongest
+verdict in the vocabulary — it is the one that promises a cell needs no arm-reading at all.
+
+**The refutation, in two lines of ij1.** `Clipboard.paste` (`Clipboard.java:83-95`) ends in
+`imp.paste()`, and `ImagePlus.paste` forks at `:2970`:
+
+    if (IJ.isMacro()) { ... ip.copyBits(clipboard.getProcessor(), r.x+xoffset, r.y+yoffset, pasteMode); ... }
+    else if (roi!=null) { roi.startPaste(clipboard); Undo.setup(Undo.PASTE, this); }
+
+The two arms are not a detail of one call: a script gets the pixels blitted in place and a click
+gets a **floating selection** it has to commit. They are the whole difference between a row PyFiji
+could transcribe today and the mechanism gap `clipboard.MENU_GAPS` now names.
+
+**Why the tool cannot see it, stated exactly.** `reach`'s own docstring is *"what one class's
+source says"*, and `Clipboard.java` holds no `IJ.isMacro()`. The fork is one ordinary Java call
+below the row's class. §7 measured that bound for the **dialog** families and priced widening the
+scan — *"cheaper than widening the scan to every call between two ij1 classes"* — and that pricing
+stands. What it also did, and did not say it was doing, was leave `macro-running` without the
+second column the dialog families got: `Save As ▸ Tiff...` is rescued because its observable names
+a path only the macro arm can write, and 24 rows are witnessed that way. `Paste`'s observable is
+empty, so no column can rescue it and the verdict stands unchallenged in the asset.
+
+**Two committed assets disagree, and the other one was right the whole time.**
+`docs/wayfinder/empty-cells.tsv:14`'s discharge for this row names both arms:
+
+> Assert the other arm from source — a clipboard whose crop differs in content moves img.px, and
+> one differing in size takes :2956's true arm and moves img.roi (`setRoi(xCenter-w/2, ...)` at
+> :2967). Then record the residue this cell cannot reach: the clicked arm at :2987-2990 does
+> `roi.startPaste(clipboard)` + …
+
+So the tree already held the reading `macro-fork.tsv` contradicts, in a different file, written by
+a different ticket, about the same row. **Neither asset is wrong about what it measured** — one
+walked a class and one read a cell — and nothing joined them until a build ticket had to answer
+the row and read both.
+
+**Not corrected here, and the reason is the pricing above.** Widening the walk to cross a class
+boundary moves `no fork site` for an unknown number of the 149 rows that carry it, which moves
+`BASIS_COUNTS`, the verdict table in §8 and every downstream attribution — a ticket in its own
+right, and one that should start by counting how many rows are in `Paste`'s position rather than
+by changing the scan. `tests/test_clipboard.py::test_the_macro_fork_verdict_for_paste_is_contradi
+cted_by_the_source` pins the disagreement instead: it asserts the asset's verdict, asserts
+`Clipboard.java` has no `IJ.isMacro()`, asserts `ImagePlus.java:2970` does, and asserts
+`empty-cells.tsv` names the arm. Whichever of the four moves first is a finding, and a correction
+that lands has to come here and delete the pin.
+
+**The generalisable half is about the vocabulary rather than about this row.** A verdict phrased
+as a *positive* claim inherits the scope of whatever derived it, and nothing in the asset carries
+that scope — the row says `no fork site`, not `no fork site in ij.plugin.Clipboard`. §8's
+paragraph arguing the verdict is *stronger* evidence than `one arm of two` is true only inside the
+bound, and this is the first row measured to sit outside it.

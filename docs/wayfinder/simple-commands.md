@@ -108,7 +108,7 @@ three of the 65 rows [#148](https://github.com/aseeber/PyFiji/issues/148) is abo
 turns out to hold five distinct causes — which is the fact a single per-ticket rule would flatten.
 
 1. **`Rename...` — the identity arm, accepted.** The title field defaults to `imp.getTitle()`
-   (`:109`), so accepting it writes the title onto itself. `img.title` **is** one of the 28 keys
+   (`:109`), so accepting it writes the title onto itself. `img.title` **is** one of the keys
    the instrument watches, so the empty cell is a real negative.
 2. **`Set Label...` — the identity arm, declined.** `:150`'s `!label2.equals(label)` fails, so
    *none* of the three writes happens. Not the dialog being cancelled: the dialog was accepted

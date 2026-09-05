@@ -66,7 +66,7 @@ for all three and is *not* inertness:
 That is [#144](https://github.com/aseeber/PyFiji/issues/144)'s finding arriving from the
 other direction: an invariant cell is **one arm of two**, and here the arm it proves is the
 *identity*. So these three rows are asserted the only way an empty cell can honestly be
-asserted — over **all 28 keys the instrument watches**, not over the empty string — and the
+asserted — over **all 29 keys the instrument watches**, not over the empty string — and the
 non-identity arm is asserted separately against ij1's source rather than against a cell.
 `tests/test_simple_commands.py` holds both, and says which is which.
 
@@ -86,7 +86,7 @@ from __future__ import annotations
 
 import pathlib
 
-from pyfiji.ij1 import generic_dialog, outside, undo
+from pyfiji.ij1 import generic_dialog, image_plus, outside, undo
 from pyfiji.ij1.ij import IJ, get_directory, unbuilt_directory_arm
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -266,7 +266,7 @@ class SimpleCommands:
 
         **`setTitle` is called on cancel-not-taken only**, so the field's default is the
         current title and accepting it writes the title onto itself. `img.title` is one of
-        the 28 keys the instrument watches and it did not move, which is the *identity*
+        the keys the instrument watches and it did not move, which is the *identity*
         arm — see the module docstring.
 
         `imp.set_title` is not a plain assignment: it also repaints the window, because
@@ -386,11 +386,15 @@ class SimpleCommands:
                 case 2: resetUndo(); break;
             }
 
-        **Two of the three are built and the middle one is not**, which is
-        `image_math.py`'s shape at the level of a dialog choice rather than a label:
-        `Locked Image` and `Undo Buffer` run, `Clipboard` refuses by name. The row is in
-        `BUILT_LABELS` because a click runs — and `choices[0]` is the default, so the arm
-        the reference measured is the one that works.
+        **All three arms run as of [#304](https://github.com/aseeber/PyFiji/issues/304).**
+        This paragraph used to say *"two of the three are built and the middle one is
+        not"* — `Clipboard` refused, because `ImagePlus.clipboard` did not exist — and it is
+        rewritten rather than annotated because the sentence was about a state, not about a
+        decision. What survives it is the reason the row was in `BUILT_LABELS` all along:
+        `choices[0]` is the default, so the arm the reference measured is `unlock()`, and a
+        refusing middle arm never cost this row its cell. The measurement the middle arm
+        owes is a re-drive with `reset=Clipboard` (`empty-cells.tsv:69`), and it is still
+        owed — building the arm does not commit its cell.
 
         `choiceIndex` is a **static** (`:18`) and `:76` writes it, so the dialog reopens on
         whatever was picked last. Reproduced as a module global: a per-instance copy would
@@ -435,7 +439,7 @@ class SimpleCommands:
         what makes this row work at all.
 
         The reference's cell is empty because the specimen's image was not locked: the quiet
-        arm, `showStatus` only, and the status bar is not one of the 28 watched keys. So the
+        arm, `showStatus` only, and the status bar is not one of the watched keys. So the
         *loud* arm is the assertion this row owes off the source, and
         `tests/test_simple_commands.py` takes it with a lock held by another thread.
         """
@@ -452,24 +456,30 @@ class SimpleCommands:
 
     @staticmethod
     def reset_clipboard():
-        """resetClipboard, SimpleCommands.java:96-99 — the one choice of three that refuses.
+        """resetClipboard, SimpleCommands.java:96-99 — **the choice that used to refuse.**
 
             ImagePlus.resetClipboard();
             IJ.showStatus("Clipboard reset");
 
-        `ImagePlus.clipboard` is a static PyFiji has never had: `Edit ▸ Copy` and
-        `Edit ▸ Paste` are unbuilt, `trimProcessor`'s docstring already records the absence
-        from the other side, and `clip` is one of the thirteen keys
-        `command_survey.PRODUCED` deliberately cannot answer. So there is no buffer to reset
-        and no way to observe one being reset.
+        Two lines, and until [#304](https://github.com/aseeber/PyFiji/issues/304) neither
+        could be written: `ImagePlus.clipboard` was a static PyFiji had never had, so this
+        raised, naming `Edit ▸ Copy` and `Edit ▸ Paste` as unbuilt and `clip` as one of the
+        keys `command_survey.PRODUCED` could not answer. All three of those clauses are now
+        false — #304 built the class, `Copy` runs, and `clip` is produced — so the refusal
+        goes rather than being narrowed.
 
-        Refused here rather than by adding an empty static to `ImagePlus`, which would be a
-        method claiming a mechanism it does not implement — `CONTEXT.md`'s twelfth caution.
+        **`Edit ▸ Paste` is still unbuilt and that does not hold this arm up**, which is
+        worth saying because the old refusal named it: what this needs is the *slot*, not a
+        reader of it, and `Copy`/`Cut`/`Internal Clipboard` are three writers and a reader
+        between them. `Paste` refuses at the row for a floating-selection mechanism
+        (`clipboard.MENU_GAPS`) that has nothing to do with resetting.
+
+        This is the second of `Reset...`'s three choices; `empty-cells.tsv:69` prescribes
+        driving the row again with `reset=Clipboard` to commit the `clip=16x16:...>none`
+        cell, and that measurement is still owed — it needs a Fiji session.
         """
-        raise NotTranscribed(
-            "PyFiji has no clipboard for ImagePlus.resetClipboard to reset "
-            "(SimpleCommands.java:97) — Edit > Copy and Edit > Paste are unbuilt, and "
-            "`clip` is one of the keys command_survey.PRODUCED cannot answer")
+        image_plus.reset_clipboard()                                # :97
+        IJ.show_status("Clipboard reset")                           # :98
 
     @staticmethod
     def reset_undo():

@@ -209,13 +209,22 @@ def test_a_key_the_serialiser_cannot_produce_refuses():
         cs.observable(["img.nonesuch"])
 
 
-def test_the_serialiser_answers_twentyeight_of_the_references_fortytwo_keys():
+def test_the_serialiser_answers_twentynine_of_the_references_fortytwo_keys():
     """`PRODUCED` against `OBSERVABLE_KEYS`, so the gap is counted rather than felt.
 
-    27 at #49 and 28 since #50, which added `img.prop`. The number is asserted rather than
-    derived so that producing a key is a deliberate act with a ticket behind it — the 14
+    27 at #49, 28 since #50 (`img.prop`) and **29 since
+    [#304](https://github.com/aseeber/PyFiji/issues/304)**, which built the internal clipboard
+    and so answered `clip`. The number is asserted rather than
+    derived so that producing a key is a deliberate act with a ticket behind it — the 13
     that remain each name state PyFiji has not built, and `PRODUCED`'s own comment says
     which.
+
+    **`clip` and `sysclip` were both unproduced and only one of them could ever stop being
+    so**, which is the pair this count is worth reading through. `clip` was unproduced because
+    the state did not exist; `sysclip` is unproduced because #178 ruled that producing it would
+    assert against the operator's desktop. One reason expires and the other does not, and
+    `tools/unreset_channel.py --check` is what fails if the second is ever mistaken for the
+    first.
 
     **42 keys since #156, not 41**, and the new one is deliberately unproduced: `sysclip`
     reads the *operating system's* clipboard, which is the channel that let one reference
@@ -225,7 +234,7 @@ def test_the_serialiser_answers_twentyeight_of_the_references_fortytwo_keys():
     measured why answering the key would be worse than refusing it.
     """
     assert len(cs.OBSERVABLE_KEYS) == 42
-    assert len(cs.PRODUCED) == 28
+    assert len(cs.PRODUCED) == 29
     assert cs.PRODUCED <= set(cs.OBSERVABLE_KEYS)
     # And the 21 this row needs are all inside it, which is what makes the comparison
     # above a comparison rather than a raise.
@@ -240,17 +249,25 @@ def test_the_serialiser_answers_twentyeight_of_the_references_fortytwo_keys():
 def test_the_precondition_is_fijis_own(which, tmp_path):
     """ADR 0014's pre-state, term by term against the column Fiji recorded.
 
-    **Eleven of thirteen terms match exactly**, the two specimen-relative ones included:
+    **Twelve of thirteen terms match exactly**, the two specimen-relative ones included:
     the threshold at 20% and 78% of each specimen's own range (`51-199` for A,
     `61259-62009` for B) and the pixel edit (`18>19` and `61013>61014`). Getting those
     from the formula rather than from the column is the whole point — a copied literal
     would agree with the reference and prove nothing about the specimen.
 
-    **Two do not, and the test names them.** `clip=16x16` needs
-    `ImagePlus.getClipboard` and `rt=2` needs a `ResultsTable`; PyFiji has neither, so
-    both read `none`. Emitting the reference's literals to make the string match would
+    **One does not, and the test names it.** `rt=2` needs a `ResultsTable` and PyFiji has
+    none, so it reads `none`. Emitting the reference's literal to make the string match would
     be exactly the fifteenth caution's mistake with the evidence pointed the other way.
-    The assertion is on the *set* of differing terms, so a third joining them fails.
+    The assertion is on the *set* of differing terms, so a second joining it fails.
+
+    **`clip=16x16` was the other one until
+    [#304](https://github.com/aseeber/PyFiji/issues/304)**, and what closed it is worth
+    recording because this assertion could not have caught either half alone. The term is
+    positional and keyed by *name*, so a hard-coded `clip=16x16` would have agreed with the
+    column with no clipboard in existence, and an `imp.copy(False)` with the literal left in
+    place would have gone on differing. Both had to move: `precondition` now runs the copy the
+    reference's own `reset()` does (`command_effects.js:2232`) and derives the term from the
+    live clipboard, which is the treatment `ovl` already had and for the same stated reason.
     """
     control = {r["label"]: r for r in cs.effects()}["<no command>"]
     want = control["pre_a" if which == "a" else "pre_b"]
@@ -258,7 +275,7 @@ def test_the_precondition_is_fijis_own(which, tmp_path):
     got_terms, want_terms = got.split(" "), want.split(" ")
     assert len(got_terms) == len(want_terms)
     differing = {g.split("=")[0] for g, w in zip(got_terms, want_terms) if g != w}
-    assert differing == {"clip", "rt"}, got
+    assert differing == {"rt"}, got
 
 
 @pytest.mark.parametrize("which", ["a", "b"])
@@ -303,11 +320,11 @@ def test_every_produced_key_matches_fijis_before_value(which, column, tmp_path):
     `img.mag`, and the answer turned out to be sitting in the reference all along. The
     `obs` columns are `key=before>after`, and the **before-value is the precondition's**
     — so across all 422 rows every key any command moved carries Fiji's own reading of
-    the state this file's `precondition` reproduces. Collect them, and **27 of the 28 keys
+    the state this file's `precondition` reproduces. Collect them, and **28 of the 29 keys
     in `PRODUCED`** get an absolute assertion for free; only `img.fi` is unparseable from
     this column, for the reason the comment below gives.
 
-    Three are worth naming, because they are the ones no synthetic test could have
+    Four are worth naming, because they are the ones no synthetic test could have
     evidenced:
 
     * **`img.lut=256:f3a25aa9`** is Fiji's own digest of a default grey ramp, over 256
@@ -321,6 +338,15 @@ def test_every_produced_key_matches_fijis_before_value(which, column, tmp_path):
       case where it does, so Fiji reading `none` for the specimen is what says
       `prop_string`'s early return is on the right side of the test. Its populated branch
       is measured three times over in `test_open_samples_rows.py`.
+    * **`clip=16x16:8:ee1fb721`**, the fourth and the newest
+      ([#304](https://github.com/aseeber/PyFiji/issues/304)). Only two of the 422 rows carry
+      `clip` as an observable — `Display LUTs` and `Benchmark` — and their before-value is the
+      crop the reference's `reset()` left, so Fiji's own digest of the internal clipboard is
+      here for nothing. That matters more than the other three did: `snapshot`'s `clip` is
+      `stack_digest` over an `ImagePlus` PyFiji *constructed* in `ImagePlus.copy`, so this
+      compares the whole chain — the ROI's crop, the type carried by `create_processor`, and
+      the big-endian byte order — against a value Fiji wrote. #304's own tests could only have
+      compared it against itself.
 
     The `assert len(vals) == 1` is load-bearing: it says the precondition really is
     fixed across all 422 rows, so a key with two recorded before-values would mean the
@@ -352,9 +378,9 @@ def test_every_produced_key_matches_fijis_before_value(which, column, tmp_path):
         assert snapshot[key] == next(iter(vals)), key
         checked.append(key)
     assert set(cs.PRODUCED) - set(checked) == {"img.fi"}, sorted(checked)
-    assert len(checked) == 27
+    assert len(checked) == 28
     assert {"img.lut", "img.cal", "img.pos", "img.lock", "img.slice",
-            "img.mag", "img.prop"} <= set(checked)
+            "img.mag", "img.prop", "clip"} <= set(checked)
 
 
 def test_the_specimens_digests_are_the_ones_fiji_recorded(tmp_path):

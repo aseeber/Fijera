@@ -20,6 +20,7 @@ from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui import clipboard as clipboard_ui
 from pyfiji.ui import drag_and_drop as drag_and_drop_ui
 from pyfiji.ui import generic_dialog as generic_dialog_ui
 from pyfiji.ui import open_dialog as open_dialog_ui
@@ -262,6 +263,13 @@ class MainWindow(QWidget):
         # position or measure. `ui/open_dialog` says why that makes it the one surface
         # PyFiji does not draw.
         open_dialog_ui.install(self)
+        # The fourth and fifth backwards seams, and the first that open no window: the
+        # system clipboard, which `ij1/clipboard.setup` names and cannot reach because
+        # `ij1/` may name no Qt class. `Edit ▸ Copy to System` writes it and
+        # `File ▸ New ▸ System Clipboard` reads it, both from a command's own thread and
+        # both against a `QClipboard` that belongs to the GUI one. #304; the eagerness this
+        # preserves is #211's ruling.
+        clipboard_ui.install()
         # The second backwards seam, and the first one a *command* needs to open a
         # window with: `ImagePlus.show`. Emit-and-wait like the dialog's, because
         # ij1's `show()` is synchronous and leaves the new image current on the next

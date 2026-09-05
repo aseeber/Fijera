@@ -54,6 +54,51 @@ NO_THRESHOLD = -808080.0
 #: command's own thread.
 show_listener = None
 
+#: `ImagePlus.java:89`'s `private static ImagePlus clipboard` — **the internal clipboard,
+#: and it is one image for the whole application** ([#304](https://github.com/aseeber/PyFiji/issues/304)).
+#:
+#: A module global rather than a class attribute because that is what ij1's `static` is and
+#: because `getClipboard`/`resetClipboard` (`:3027-3035`) are its only two public doors; a
+#: class attribute would let `self.clipboard = x` shadow it on one image and read as the
+#: static everywhere the tests look. `image_plus.clipboard` is spelled out at every site for
+#: the same reason `window_manager.WindowManager` is: a `from ... import clipboard` binds the
+#: value, not the slot, and would go stale the first time a `Copy` ran.
+#:
+#: `command_survey.snapshot` watches it as the `clip` key and `command_effects.js:1618-1622`
+#: is the accessor it reproduces; it was one of the fourteen keys PyFiji could not answer
+#: until this existed.
+#:
+#: **`ImagePlus.paste()` (`:2939-2992`) is NOT transcribed and the absence is the ruling.**
+#: Its clicked arm is `roi.startPaste(clipboard)` + `Undo.setup(PASTE)` (`:2987-2990`) — a
+#: *floating* selection the user drags and commits, which is a canvas mechanism PyFiji has
+#: not got and which `plugin_filter_runner`'s `roi.endPaste()` note names from the other
+#: side. `Edit > Paste` therefore refuses at the row (`clipboard.MENU_GAPS`) rather than
+#: half-running, so this method would have no door and no caller. See that gap's sentence.
+clipboard = None
+
+
+def get_clipboard():
+    """ImagePlus.getClipboard, ImagePlus.java:3027-3030 — the slot, or `None`.
+
+    A function rather than a bare read of the global because ij1's is a method and because
+    every reader outside this module wants the *current* value; see the global's comment.
+    """
+    return clipboard                                           # :3029
+
+
+def reset_clipboard():
+    """ImagePlus.resetClipboard, ImagePlus.java:3032-3035 — empty the slot.
+
+    `Edit > Options > Reset...`' second choice, and the reference's `reset()` calls it
+    between every pair of rows (`command_effects.js:2026`) — which is why `Copy`'s and
+    `Paste`'s recorded cells are empty rather than absent: the harness re-fills the slot
+    with the identical crop immediately afterwards (`:2232`, `imp.copy(false)`).
+    """
+    global clipboard
+
+    clipboard = None                                           # :3034
+
+
 # ImagePlus.java:32-45 — the five image types. A closed set, and not derivable
 # from a numpy dtype: uint8 backs both GRAY8 and COLOR_256, so the tag carries
 # information the array does not. ij1 dispatches on the processor's Java *class*
@@ -2314,6 +2359,117 @@ class ImagePlus:
         a click and is dropped by one driven by a script. Nothing observable rests on it
         here, and it is the sort of asymmetry a later ticket about Undo will want.
         """
+
+    # -- the internal clipboard, ImagePlus.java:2882-3041 (#304) -------------
+    #
+    # Four methods and one static, and the static is the whole subsystem: `Edit > Copy`,
+    # `Edit > Cut`, `File > New > Internal Clipboard` and `Reset... > Clipboard` all read or
+    # write `image_plus.clipboard` and nothing else does. `paste()` is deliberately absent —
+    # see the module-level `clipboard` global for why.
+
+    def cut(self):
+        """ImagePlus.cut, ImagePlus.java:2884-2886 — `copy(true)`, and nothing else."""
+        self.copy(True)                                        # :2885
+
+    def copy(self, cut=False):
+        """ImagePlus.copy(boolean), ImagePlus.java:2897-2934 — the crop that fills the slot.
+
+        The clipboard is **the ROI's crop of the current slice**, never the stack: `ip` is
+        `getProcessor()`, which is one plane, and `ip.crop()` is `set_roi`'s intersection of
+        it with `self.roi`. With no selection `crop` takes the whole plane, which is the
+        `Copy` docstring's *"the entire image if there is no selection"* falling out of
+        `set_roi`'s default rather than being a branch.
+
+        **`roi==null` is set by the method for a non-area selection** (`:2899-2900`), so a
+        line or a point copies the whole plane *and* leaves the clipboard's own roi unset —
+        two consequences of one assignment, and the second is what `showInternalClipboard`
+        reads later.
+
+        THE CUT ARM, AND THE TWO CALLS THAT ARE ONE HERE
+        ================================================
+        `:2914-2924` is `snapshot(); setColor(bg); fill(); if non-rect { getMask();
+        reset(getMask()) }`. The snapshot exists so `reset(mask)` can put the unmasked
+        pixels back, which means the pair *is* a masked fill — and `image_processor.fill`
+        takes a mask, so PyFiji writes it as one. The snapshot is still taken, because on a
+        16- or 32-bit plane `snapshot()` **fixes the display range** as a side effect
+        (`image_processor.snapshot`'s own finding) and dropping it would make a cut on an
+        autoscaled 16-bit image report a different range from ij1's.
+
+        `setColor(Toolbar.getForegroundColor())` at `:2921` — note the brace, it is outside
+        the non-rectangle `if` and inside the `cut` one — sets the processor's *drawing*
+        colour back after the fill. NOT TRANSCRIBED: a frozen `Plane` has no `fgColor`
+        field, so the value that line would store has no home and no reader
+        (`image_processor.color_value` returns it to the one call site instead). It moves no
+        pixel; it is here so the line is not read as skipped.
+
+        THE STATUS LINE IS ARITHMETIC AND IS TRANSCRIBED
+        ===============================================
+        `:2925-2933`'s `k` is `w*h*bytesPerPixel/1024` in **Java integer division**, and
+        `bytesPerPixel` is 1/2/4 by type with `COLOR_256` falling through to 1 — so a
+        16x16 8-bit crop reports `Copy: 0k`. Kept because it is the only thing either row
+        writes to the status bar and `IJ.statuses` is asserted.
+
+        NOT TRANSCRIBED: `Recorder.recordCall` (`Clipboard.java:59-64`) — PyFiji has no
+        macro recorder, and `ij1/macro.py` is the options table rather than an interpreter.
+        """
+        from pyfiji.ij1 import image_processor, macro, toolbar, undo
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.plugin_filter_runner import mask_of
+        from pyfiji.ij1.roi import RECTANGLE
+
+        global clipboard
+
+        roi = self.roi                                         # :2898
+        if roi is not None and not roi.is_area():              # :2899-2900
+            roi = None
+        if cut and roi is None and not IJ.is_macro():          # :2901-2904
+            IJ.error("Edit>Cut", "This command requires an area selection")
+            return
+        batch_mode = macro.is_batch_mode()                     # :2905
+        msg = "Cut" if cut else "Copy"                         # :2906
+        if not batch_mode:                                     # :2907
+            IJ.show_status(msg + "ing...")
+        ip = self.processor()                                  # :2908
+        rect = None if roi is None else roi.bounds_rect()
+        ip2 = image_processor.crop(ip, rect)                   # :2910
+        clipboard = ImagePlus.from_array(                      # :2911
+            "Clipboard", ip2.pixels, image_type=ip2.image_type,
+            luts=None if ip2.palette is None else [Lut(ip2.palette)])
+        if ip2.dmin is not None and ip2.dmax is not None:
+            # `createProcessor` carried the range (`image_processor.crop`'s own note), and
+            # the clipboard is built from that processor, so it carries it too.
+            clipboard.set_display_range(ip2.dmin, ip2.dmax)
+        if roi is not None:                                    # :2912-2913
+            clipboard.roi = roi.clone()
+        if cut:
+            snapped, _ = image_processor.snapshot(ip)          # :2915
+            value = image_processor.color_value(               # :2916
+                snapped, toolbar.BACKGROUND_COLOR)
+            mask = mask_of(self) if roi is not None and roi.type != RECTANGLE else None
+            filled = image_processor.fill(snapped, rect, value, mask)   # :2917-2920
+            self.plane()[...] = filled.pixels
+            # `:2921`'s `setColor(Toolbar.getForegroundColor())` — see the docstring.
+            undo.Undo.setup(undo.FILTER, self)                 # :2922
+            self.repaint_window()                              # :2923, updateAndDraw
+        bytes_per_pixel = 1                                    # :2925
+        if clipboard.image_type == GRAY16:                     # :2927
+            bytes_per_pixel = 2
+        elif clipboard.image_type in (GRAY32, COLOR_RGB):      # :2928
+            bytes_per_pixel = 4
+        if not batch_mode:                                     # :2930-2933
+            k = (clipboard.width * clipboard.height * bytes_per_pixel) // 1024
+            IJ.show_status(f"{msg}: {k}k")
+
+    def copy_to_system(self):
+        """ImagePlus.copyToSystem, ImagePlus.java:3039-3041 — one line into the plugin.
+
+        `Clipboard.copyToSystem(this)` (`:3040`), which is `clipboard.copy_to_system(imp)`
+        here. Kept as a method because it is `Edit > Copy to System`'s recorded script call
+        and because the one-line delegation is the whole of ij1's.
+        """
+        from pyfiji.ij1 import clipboard as clipboard_plugin
+
+        clipboard_plugin.copy_to_system(self)                  # :3040
 
     # -- replacing the pixels ----------------------------------------------
     def set_processor(self, title, arr, image_type=None):

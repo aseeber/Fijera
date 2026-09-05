@@ -77,9 +77,9 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (browser_launcher, executer, filters3d, gel_analyzer, imagej,
-                        lut_applier, menus, options, prefs, simple_commands, thresholder,
-                        zoom)
+from pyfiji.ij1 import (browser_launcher, clipboard, executer, filters3d, gel_analyzer,
+                        imagej, lut_applier, menus, options, prefs, simple_commands,
+                        thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2830,6 +2830,17 @@ SIMPLE_COMMANDS_ROWS = (len(simple_commands.MENU_ROWS) + len(simple_commands.MEN
 #: four of the refusals from the reference's own precondition.
 GEL_ANALYZER_ROWS = (len(gel_analyzer.MENU_ROWS) + len(gel_analyzer.MENU_GAPS))
 
+#: Every row `ij.plugin.Clipboard` backs — [#304](https://github.com/aseeber/PyFiji/issues/304),
+#: derived from the module's two declarations for `SIMPLE_COMMANDS_ROWS`' reason.
+#:
+#: **The split is five and one, and the one is `Edit ▸ Paste`.** Reading the class from the top
+#: prices the two system-clipboard rows as the hard ones — they cross to the OS — and #211 had
+#: already ruled both; what is left unbuildable is the row that never leaves the process, because
+#: `ImagePlus.paste`'s clicked arm is `Roi.startPaste`, a floating selection the user drags. So
+#: the gap is one call *below* the class, which is also why `docs/wayfinder/macro-fork.tsv:95`
+#: records this row as `no fork site` and is wrong — see `tests/test_clipboard.py`.
+CLIPBOARD_ROWS = (len(clipboard.MENU_ROWS) + len(clipboard.MENU_GAPS))
+
 #: [#154](https://github.com/aseeber/PyFiji/issues/154)'s three rows — `Make Binary`,
 #: `Convert to Mask` and `Apply LUT` — and **two modules for one observable**, which is why the
 #: term is a sum rather than one `len`. `thresholder` owns the two `Process ▸ Binary` labels and
@@ -3793,6 +3804,7 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   - len(options.MENU_ROWS)
                                   - len(zoom.MENU_ROWS)
                                   - GEL_ANALYZER_ROWS
+                                  - CLIPBOARD_ROWS
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -3842,6 +3854,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `MENU_ROWS` clean, and one that refuses at the argument
                                # (`converter`, `animator`, `options`) does not.
                                + len(gel_analyzer.BUILT_LABELS)
+                               # **`BUILT_LABELS` a third time, equal a third time, and this
+                               # class is the one that shows what the equality is *not*.**
+                               # `clipboard` refuses at the row like the two above it, so
+                               # `MENU_ROWS` is clean and the spellings agree — but two of its
+                               # five built rows refuse on an *arm* (`System Clipboard` for a
+                               # text clipboard, `Internal Clipboard` for a round selection)
+                               # and neither joins `UNBUILT_ARMS`. So the equality says where
+                               # the *registration* split is drawn and says nothing about
+                               # whether a click always completes; `UNBUILT_ARMS` counts
+                               # arguments with no branch, not arms that raise.
+                               + len(clipboard.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -3969,7 +3992,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: **not** move with it, which is the shape of this cause and the only one of the four with
 #: that signature: no row left the backlog, three rows changed tier, and the group they were
 #: keyed under stopped existing.
-BACKLOG_GROUPS = 69
+#:
+#: **69 → 68 with [#304](https://github.com/aseeber/PyFiji/issues/304)**, and it is the *first*
+#: cause — a group whose every row was built — arriving from a **class** ticket rather than a
+#: submenu one. `File > New @ specimen-dependent` held exactly two rows, `Internal Clipboard`
+#: and `System Clipboard`, and `ij.plugin.Clipboard` backs both; the class's other four rows are
+#: in `Edit`, and one of those (`Paste`) stayed, so neither `Edit` group emptied. That is the
+#: unit's own argument running backwards: the ticket rule keys on the **class** precisely
+#: because a class's rows scatter across submenus, and here a scattered class happened to own a
+#: whole submenu group as a subset. Nothing about it is a coincidence a reader should generalise
+#: — it is two rows in one place — but it is the shape `test_the_unit_beats_the_three_it_was
+#: _chosen_over` measures, and it moved the submenu rival's score by three.
+BACKLOG_GROUPS = 68
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -4028,7 +4062,20 @@ BACKLOG_GROUPS = 69
 #: land in a guard whose whole body is `IJ.showMessage`. So the residue this move leaves is a
 #: mechanism the class's own source does not advertise, which is the direction #158's finding
 #: runs in and the reason a class ticket's residue is worth reading rather than counting.
-BACKLOG_ROWS = 340
+#:
+#: **340 → 335 with [#304](https://github.com/aseeber/PyFiji/issues/304)**, five of six, and the
+#: residue is one row. `ij.plugin.Clipboard`'s six left `NotBuilt`; `Edit ▸ Paste` stayed as
+#: `NeedsMechanism`, so the ticket shrinks from six rows to one rather than dropping.
+#:
+#: **What is worth reading rather than counting here is which row it is.** #290's residue was
+#: the three rows a reading of the *class* would have got wrong; this one is the row a reading
+#: of the class cannot see at all. `Clipboard.java` holds no mechanism gap — every one of its
+#: six arms is ordinary — and `Edit ▸ Paste`'s gap is one Java call further down, in
+#: `ImagePlus.paste`, whose clicked arm is `Roi.startPaste`. Three tickets in a row have now
+#: found the residue somewhere the class's own source does not advertise, and the three places
+#: are different: #158's was another class, #290's was a guard the source hides behind a
+#: dialog, #304's is a callee.
+BACKLOG_ROWS = 335
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -4455,8 +4502,25 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: `TICKETS_BY_CLASS` moves with it while `TICKETS_BY_SUBMENU` does not, which is the
 #: signature that separates a class ticket being *finished* from a class ticket being
 #: *rekeyed*.
-TICKETS = 95
-TICKETS_BY_CLASS = 72
+#: **95 → 94 with [#304](https://github.com/aseeber/PyFiji/issues/304), the sixth way a second
+#: time — and the second time is what makes it a signature rather than an anecdote.**
+#: `ij.plugin.Clipboard @ all tiers` disappears, `TICKETS_BY_CLASS` moves 72 → 71 and
+#: `TICKETS_BY_SUBMENU` stays at 23. **The submenu figure not moving is the load-bearing half
+#: here and it was not obviously going to hold**: `BACKLOG_GROUPS` fell by one on this commit,
+#: because `File > New @ specimen-dependent` emptied — so a group went and no submenu ticket went
+#: with it. The reason is the queue's own precedence: both rows of that group were already
+#: claimed by the class ticket, so the group never earned a line of its own to lose. A group and
+#: a ticket are different objects and this is the first commit where the two counts disagree in
+#: direction.
+#:
+#: The ticket disappears with **one row still in the backlog** — `Edit ▸ Paste`, `NeedsMechanism`
+#: — which is not a contradiction and is worth stating because #295's entry above could be read
+#: as saying a finished ticket is one whose rows all run. `tickets()` keys on the backlog rows a
+#: class still *owes*, and a row waiting on a named mechanism is owed by that mechanism's ticket
+#: rather than by this one. That is the mechanism queue's whole purpose and #290's four rows are
+#: the precedent; what #304 adds is that it can take a class's line off the queue entirely.
+TICKETS = 94
+TICKETS_BY_CLASS = 71
 TICKETS_BY_SUBMENU = 23
 
 
@@ -4554,8 +4618,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # ticket under the `span_only` rule and one under the full rule, and finishing it takes
     # exactly one off each. A class the `measures` clause had been the only reason for would
     # have moved `TICKETS` and left this alone.
+    #
+    # 67 → 66 with [#304](https://github.com/aseeber/PyFiji/issues/304), gap still 28, and the
+    # same signature a second time: `ij.plugin.Clipboard` spans `Edit` and `File > New`, so
+    # `spans` alone earned it a ticket and finishing it takes one off both counts. Two
+    # consecutive row tickets have now been spanning classes, which is what the generated queue
+    # picks first and is therefore expected rather than lucky.
     assert TICKETS - len(span_only) == 28, "computed, because writing it down went stale twice"
-    assert len(span_only) == 67
+    assert len(span_only) == 66
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -4647,9 +4717,31 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # one submenu — so it was two keys to the submenu rule *and* two keys to the class rule,
     # and finishing it costs them equally. The chosen rule is still 0 residual pairs and the
     # ranking is unchanged for the fifth time running.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (69, 134)
+    #
+    # **[#304](https://github.com/aseeber/PyFiji/issues/304) is the sharpest case for the chosen
+    # rule the queue has produced, and the two rivals move by different amounts for different
+    # reasons.** 69/134 -> 68/131 and 87/21 -> 85/20.
+    #
+    # `ij.plugin.Clipboard`'s six rows sat in **three** `(submenu, tier)` groups —
+    # `Edit @ invariant`, `Edit @ specimen-dependent`, `File > New @ specimen-dependent` — so to
+    # the first rival the class was one coupling over three groups, which is three residual
+    # pairs, and finishing it drops all three while only one group empties. **Three pairs for
+    # six rows is the worst ratio any one class has contributed**, and it is #142's abstract
+    # argument arriving with a class scattered over two menus and two tiers at once.
+    #
+    # The second rival loses **two** tickets for one row's worth of work, and that is the shape
+    # worth reading: `spanning` is derived from the *backlog*, so once five of the six rows are
+    # built the survivor (`Edit ▸ Paste`) leaves `Clipboard` inside a single submenu and the
+    # class stops spanning. Both of its keys — `(Clipboard, invariant)` and
+    # `(Clipboard, specimen-dependent)` — therefore disappear at once, and `Paste` is re-keyed
+    # onto `Edit @ invariant`, which already exists because `Paste Control...` is there. So a
+    # rule whose key depends on a derived property can lose two lines to a commit that finished
+    # neither of them, which is the #151 re-keying hazard on the rule that was **not** chosen.
+    # The chosen rule is still 0 residual pairs and the ranking is unchanged for the sixth time
+    # running.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (68, 131)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (87, 21)
+                 else (r["submenu"], r["tier"])) == (85, 20)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
