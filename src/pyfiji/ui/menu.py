@@ -132,6 +132,24 @@ class Ij1Menu(QMenu):
     #: reachable by a menu that was given a parent instead.
     point = None
 
+    #: The labels of **this popup's** rows that a click will refuse and that a ticket could
+    #: still discharge — `executer.owes_a_ticket`, asked once per row while the widgets are
+    #: built ([#285](https://github.com/aseeber/PyFiji/issues/285)). `Ij1MenuStyle.drawControl`
+    #: reads it and draws those labels in `menu_style.MARK_TEXT`.
+    #:
+    #: **Labels rather than actions, because a style is never handed the action.** Qt gives
+    #: `drawControl` a `QStyleOptionMenuItem` and the widget, and nothing on the option names
+    #: the `QAction` it was built from. A label is a key *within one popup* — every one of
+    #: PyFiji's 527 leaf paths is unique and a path is a popup plus a label, so the only
+    #: repeats inside a popup are separators, which the style answers before it gets here.
+    #:
+    #: A class attribute at empty for the reason `scrolling` and `point` are ones: this style
+    #: is installed on the application, so it is asked about every `QMenu` in the program, and
+    #: a plain one must cost nothing and draw AWT's colours. `getattr(widget, "marked", ())`
+    #: at the read is the other half of that — the style is also installed on menus this class
+    #: never made.
+    marked = frozenset()
+
     def __init__(self, title="", parent=None, parent_menu=None, parent_bar=None):
         super().__init__(title, parent)
         # Windows has no collapsing rule: every separator appended is a 9 px row, wherever

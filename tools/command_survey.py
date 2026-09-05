@@ -265,50 +265,32 @@ REFUSALS = ("NotBuilt", "NeedsMechanism", "NotIj1", "NoFaithfulForm")
 
 
 def is_built(factory, label):
-    """Does a click on **this label** actually run something?
+    """Does a click on **this label** actually run something? `executer.is_built`, delegated.
 
-    A refusal is registered exactly like a command and differs only in what it does
-    when clicked, which is the point of ADR 0008's registry — so the first half of the
-    distinction has to be drawn on the class, and it is drawn in one place.
+    **THE PREDICATE LIVED HERE UNTIL [#285](https://github.com/aseeber/PyFiji/issues/285) AND
+    THE ARGUMENT FOR THAT WAS EXPLICIT.** This docstring used to say: *"read here rather than
+    from `executer`, which could answer the whole question and must not: a survey that asks
+    the registry whether the registry is right is a tautology, and `REFUSALS` above is
+    deliberately the tool's own statement of the same fact."* Sound, and outgrown by a second
+    consumer that is not a survey — `ui/menu_style.py` now paints a mark on every row a click
+    refuses, and it cannot import `tools/`. A tools-side predicate plus a `src/`-side copy is
+    one predicate in two homes, which is #141, #168 and #198 in turn, each found after it had
+    already drifted.
 
-    **THE CLASS WAS THE WHOLE TEST UNTIL #141, AND IT OVERSTATED BY ELEVEN ROWS.** This
-    function took a factory alone and returned `factory.__name__ not in REFUSALS`, so a class
-    registered under many labels counted as built for all of them. Two classes dispatch on the
-    argument: `ij.plugin.Converter` under nine `Image ▸ Type` labels
-    (`Converter.java:38-41`), of which `8-bit` (#59) and `32-bit` (#92) reach the pixels, and
-    `ij.plugin.Animator` under six `Image ▸ Stacks` labels (`Animator.java:44-81`), of which
-    `start` and `stop` do. **Eleven rows read as running and raise `NotTranscribed` when
-    clicked**, measured by clicking each one.
+    **What the tautology cost, since it is now real.** `report_partition` below is a slice of
+    this function's own answers, so `--check` can no longer catch a bug *in* it — it can only
+    catch a row that stopped being classifiable at all. `tests/test_menu_marks.py` is the
+    replacement and it is a different kind of check: it **clicks** all 351 rows the predicate
+    calls unbuilt and requires a `NotTranscribed` from each, which is the direction #141's
+    eleven rows ran in and the one no reading answers.
 
-    Its own docstring said *"for one class, by seven rows"* and cited
-    `converter.BUILT_LABELS` as counting the overstatement elsewhere — which is
-    `measuring.md`'s rule about a walk that drops something, correctly applied and then
-    outgrown: `Animator` landed after it was written, nothing here reads the tuple it points
-    at, and `claim_audit --check` audits refusal claims rather than count claims, so no
-    instrument in the repository could see it. That asymmetry is why #141 is the first ticket
-    of the map's long tail.
-
-    So the second half is drawn on the **module**: every module registering more than one label
-    declares `BUILT_LABELS` (`executer.ROW_DECLARATIONS` names it), and this asks it.
-
-    Read off `factory.__module__` rather than passed in, so the tool needs no map of its own —
-    but read **here** rather than from `executer`, which could answer the whole question and
-    must not: a survey that asks the registry whether the registry is right is a tautology, and
-    `REFUSALS` above is deliberately the tool's own statement of the same fact.
-
-    The declaration governs `MENU_ROWS` and nothing else, which is what the `label not in rows`
-    fallthrough is: `url_opener` registers two labels that way and **36** more through
-    `executer.register_open_samples`' loop over the command table, and those 36 are built. A
-    `BUILT_LABELS` naming them would be a typed list of 36 where ADR 0014:147 asks for a query.
+    `REFUSALS` above stays the tool's own tuple **of names**, because two panes report on
+    bucket names and a name is all a report needs; `tests/test_plugins.py` is what holds the
+    two spellings together.
     """
-    if factory.__name__ in REFUSALS:
-        return False
-    module = sys.modules.get(factory.__module__)
-    rows = getattr(module, "MENU_ROWS", None) or {}
-    built = getattr(module, "BUILT_LABELS", None)
-    if built is None or label not in rows:
-        return True
-    return label in built
+    on_path()
+    from pyfiji.ij1 import executer
+    return executer.is_built(factory, label)
 
 
 def read_tsv(name):
