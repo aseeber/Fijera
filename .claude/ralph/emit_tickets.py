@@ -1,7 +1,9 @@
 """Turn `command_survey.py --pane tickets` into GitHub issues, a wave at a time.
 
-The project's backlog is **computed**, not written down: 351 rows in 96 tickets under #142's
-unit, re-derived on every run by `tools/command_survey.py`. Ralph's task source is GitHub
+The project's backlog is **computed**, not written down: 343 rows in 95 tickets under #142's
+unit, re-derived on every run by `tools/command_survey.py`. (351 in 96 when this was written;
+#295 took the first ticket off the queue and the sentence is a running total, so **read it off
+the pane** rather than off this line.) Ralph's task source is GitHub
 issues. Nothing joined the two, so the loop kept running out of work while the actual project
 sat at 16% with its whole queue inside a tool.
 

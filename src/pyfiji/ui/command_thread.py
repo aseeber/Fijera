@@ -45,6 +45,14 @@ class Marshal(QObject):
     repaint = Signal(object)        # the ImagePlus
     sliders_enabled = Signal(object, bool)
     animate = Signal(object, bool)  # StackWindow.setAnimate's repaint half
+    #: `(ImagePlus)` — `Window.pack()` and `setBounds`, which `Image ▸ Zoom`'s eight
+    #: rows call between one and five times each (#295). A fourth seam beside
+    #: `repaint` rather than a use of it, because the two are different calls with
+    #: different bodies: `repaint` re-reads the *pixels* after a command changed them
+    #: and `geometry` re-lays-out after a command changed the drawn **size**, and a
+    #: zoom step changes only the second. Folding them would make every pack rebuild
+    #: the `QImage` and every filter's repaint resize the window.
+    geometry = Signal(object)
     #: `(GenericDialog, box)` — the first seam that runs *backwards*. Most signals
     #: here tell the UI something and return; this one asks the UI a question and
     #: the emitter waits for the answer. It is the same `AutoConnection` for the

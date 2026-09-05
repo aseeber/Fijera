@@ -547,6 +547,29 @@ def frame_insets(img_w, img_h, mag=1.0):
             bottom + extra_h, right + extra_w)
 
 
+#: The **platform's** minimum frame width, measured off #43's `Image ▸ Zoom ▸ Set... `
+#: cells and not ij1's arithmetic — `GetSystemMetrics(SM_CXMIN)`, which Win32 applies
+#: through `WM_GETMINMAXINFO` to any `setSize` a `java.awt.Frame` asks for.
+#:
+#: **The evidence is two computed widths and one recorded one.** `Zoom.setZoom`'s
+#: area-selection branch (`Zoom.java:217`) asks for
+#: `srcWidth*mag + insets.right + insets.left + HGAP*2`, which is `32+40+40+10 = 122`
+#: on #43's 64x64 specimen and `32+24+24+10 = 90` on its 96x64 one — the two differ
+#: because `small_image_margins` differ. Both rows recorded `img.win` as
+#: `1564,137,136,114`: the same width, from two different arithmetic answers, neither
+#: of them 136. No reading of ij1 produces one number there, so the clamp is the
+#: platform's. `zoom.Zoom.set_zoom` is where it is applied and
+#: `tests/test_zoom.py` re-derives both 122 and 90 rather than quoting 136 twice.
+#:
+#: **And it is why that row is recorded `invariant`.** The tier is measured from
+#: whether the observable moved across two specimens (ADR 0014); here the two answers
+#: were specimen-dependent and the floor erased the difference before the reference
+#: could see it. A machine whose `SM_CXMIN` differs would record `Set... ` as
+#: specimen-dependent and change nothing about ij1 — the same standing as
+#: `SELECTOR_HEIGHT`'s 17 and `FRAME_INSETS`' 42,8,8,8.
+MIN_FRAME_WIDTH = 136
+
+
 def frame_size(img_w, img_h, mag=1.0, selector_heights=()):
     """ImageLayout.preferredLayoutSize, ImageLayout.java:28-42 — what `pack()` gives.
 
@@ -590,7 +613,26 @@ def frame_size(img_w, img_h, mag=1.0, selector_heights=()):
     `max` collapsing to the canvas when there is one component: `second` is 154 px wide
     for a 16-px image because of the margins, not because of a selector it has not got.
     """
-    canvas_w, canvas_h = int(img_w * mag), int(img_h * mag)
+    return packed_frame_size(img_w, img_h, mag, int(img_w * mag),
+                             int(img_h * mag), selector_heights)
+
+
+def packed_frame_size(img_w, img_h, mag, canvas_w, canvas_h, selector_heights=()):
+    """`frame_size` for a canvas that is **not** showing the whole image.
+
+    `ImageLayout.preferredLayoutSize` reads the canvas's own preferred size, which is
+    `ImageCanvas.getPreferredSize()` — `(dstWidth, dstHeight)`, `ImageCanvas.java:590`
+    — and `getInsets(true)`'s margins read `imp.getWidth()*mag`. Those two are the same
+    number only while the whole image fits, which is every case `frame_size` above was
+    verified against and **not** every case `Image ▸ Zoom` produces: `To Selection` on
+    #43's 96x64 specimen ends at `mag=24` with the canvas 768x512, because `canEnlarge`
+    stopped growing the window six rungs earlier. `96*24` is 2304, and a frame computed
+    from it would be 2330 px wide where the reference recorded **794**.
+
+    So the two arguments are separated here and `frame_size` is this with the assumption
+    named. Nothing else changes: `frame_size`'s five verified cases all pass
+    `canvas = int(img*mag)` and get the identical answer.
+    """
     width = canvas_w
     if selector_heights:                                       # :33 — see above
         width = max(width, SELECTOR_MIN_WIDTH)
@@ -598,6 +640,283 @@ def frame_size(img_w, img_h, mag=1.0, selector_heights=()):
     return (width + left + right + 2 * HGAP,                   # :40
             window_height(canvas_h, slider_height(selector_heights))
             + top - TEXT_GAP + bottom)                         # :41
+
+
+def extra_size(insets, band=0):
+    """ImageWindow.getExtraSize, ImageWindow.java:552-565 — the frame minus the canvas.
+
+        Insets insets = getInsets();
+        int extraWidth  = insets.left+insets.right + 10;
+        int extraHeight = insets.top +insets.bottom + 10;
+        if (extraHeight==20) extraHeight = 42;
+        int members = getComponentCount();
+        for (int i=1; i<members; i++)
+            extraHeight += getComponent(i).getPreferredSize().height + 5;
+
+    **The `10`s are `HGAP*2` and `VGAP*2` written as literals**, and the `+5` per
+    component is `VGAP` written as a third — which is why the loop's total is exactly
+    `slider_height` and is spelled as that here rather than as a second sum.
+
+    **`if (extraHeight==20) extraHeight = 42` fires on `insets.top+insets.bottom==10`
+    and on nothing else**, which is narrower than it looks and was got wrong here once:
+    an all-zero inset gives 10, not 20. The sum is 50 on this desktop
+    (`FRAME_INSETS`' 42 top with `TEXT_GAP` in it, 8 bottom) and 11 on PyFiji's
+    frameless window, so **neither window reaches it** — the state that would is a
+    5-and-5 decoration with `textGap` zeroed, which is what `ImageWindow.java:49` does
+    to a `centerOnScreen` window. Transcribed rather than dropped, and its inputs
+    asserted in `tests/test_zoom.py` rather than its inertness assumed: a guard nobody
+    can reach is only inert while the numbers going in are what somebody checked.
+
+    **`insets` is a parameter and not `frame_insets(...)` called here**, which is the
+    same argument `gui.center` makes for taking its `bounds`: two windows answer this
+    function and they have different decoration. `ImageWindow` below passes AWT's;
+    `ui/image_window.ImageWindow` passes its own, and neither is the other's default.
+    """
+    top, left, bottom, right = insets                           # :553
+    extra_w = left + right + 2 * HGAP                           # :554
+    extra_h = top + bottom + 2 * VGAP                           # :555
+    if extra_h == 20:                                           # :556
+        extra_h = 42
+    return extra_w, extra_h + band                              # :557-563
+
+
+def maximum_bounds(img_w, img_h, insets, max_window, band=0):
+    """ImageWindow.getMaximumBounds, ImageWindow.java:515-550 — where `Maximize` goes.
+
+        if (iAspectRatio/((double)maxWindow.width/maxWindow.height)>0.75) {
+            maxWindow.y += 22;  // uncover ImageJ menu bar
+            maxWindow.height -= 22;
+        }
+        double maxWidth  = maxWindow.width  - extraSize.width;
+        double maxHeight = maxWindow.height - extraSize.height;
+        if (iAspectRatio>=mAspectRatio) { mag = maxWidth/width;   wWidth=maxWindow.width;  wHeight=(int)(height*mag+extraSize.height); }
+        else                            { mag = maxHeight/height; wHeight=maxWindow.height; wWidth=(int)(width*mag+extraSize.width); }
+        int xloc = (int)(maxWidth-wWidth)/2;
+        if (xloc<maxWindow.x) xloc = maxWindow.x;
+        if (xloc>maxWindow.x+maxWindow.width-wWidth) xloc = maxWindow.x;
+        wWidth  = Math.min(wWidth,  maxWindow.x-xloc+maxWindow.width);
+        wHeight = Math.min(wHeight, maxWindow.height);
+        return new Rectangle(xloc, maxWindow.y, wWidth, wHeight);
+
+    Returns `(x, y, w, h)` — a *request*, not the answer. `maximize` sets the frame to
+    it and then `fitToWindow` and `pack()` decide the magnification and the final size,
+    which is why the rectangle this returns is 1400 px wide on #43's 64x64 specimen
+    where the recorded `img.win` is 1336.
+
+    **The 22 px is the difference between the two specimens.** `0.75` compares the
+    image's aspect to the work area's: 64x64 gives `1.000/1.839 = 0.544` and does not
+    uncover the menu bar, 96x64 gives `1.500/1.839 = 0.816` and does — which is exactly
+    why the two rows recorded `y=0` and `y=22`. One constant, two cells, opposite
+    answers; a reading that dropped it would have got specimen A right.
+
+    **`(int)(maxWidth-wWidth)/2` casts before it divides**, so it is Java integer
+    division on a truncated double and not `(int)((maxWidth-wWidth)/2)`. The two agree
+    on this desktop; `int(v / 2)` is written rather than `v // 2` because Java truncates
+    toward zero and `//` floors, and `xloc` is negative whenever the window is wider
+    than the work area.
+
+    **`xloc` is clamped twice and the second clamp cannot fire after the first.**
+    `:545`'s test is `xloc > maxWindow.x + maxWindow.width - wWidth`, and `:542` has
+    already set `xloc` to at most `(maxWidth-wWidth)/2` — reproduced as written.
+    """
+    mx, my, mw, mh = max_window
+    if img_w / img_h / (mw / mh) > 0.75:                        # :523
+        my += 22                                               # :524
+        mh -= 22                                               # :525
+    extra_w, extra_h = extra_size(insets, band)                # :527
+    max_width = mw - extra_w                                   # :528
+    max_height = mh - extra_h                                  # :529
+    m_aspect = max_width / max_height                          # :530
+    if img_w / img_h >= m_aspect:                              # :533
+        fit = max_width / img_w                                # :534
+        w_width = mw                                           # :535
+        w_height = int(img_h * fit + extra_h)                  # :536
+    else:                                                      # :537
+        fit = max_height / img_h                               # :538
+        w_height = mh                                          # :539
+        w_width = int(img_w * fit + extra_w)                   # :540
+    xloc = int(int(max_width - w_width) / 2)                    # :542
+    if xloc < mx:                                              # :543-544
+        xloc = mx
+    if xloc > mx + mw - w_width:                               # :545-546
+        xloc = mx
+    w_width = min(w_width, mx - xloc + mw)                     # :547
+    w_height = min(w_height, mh)                               # :548
+    return xloc, my, w_width, w_height                         # :549
+
+
+class ImageWindow:
+    """TRANSCRIPTION — ij/gui/ImageWindow.java as far as `ij.plugin.Zoom` can see it.
+
+    **Not the window PyFiji shows.** `ui/image_window.ImageWindow` is that, and it is
+    frameless (see `window_height`); this one carries AWT's decoration, its
+    small-image margins and its 22 px menu-bar uncover, so #43's recorded `img.win`
+    cells can be asserted against a **derivation** rather than against a copied string.
+    That is the split the section above this one already states for `frame_size`, made
+    into an object because `image_canvas.ImageCanvas` needs to *call* the window: six
+    methods, and `canEnlarge` alone reads four of them.
+
+    Both classes satisfy one protocol and neither approximates the other:
+
+        bounds()                 the frame rectangle, `(x, y, w, h)`
+        insets()                 `getInsets(true)`  — small-image margins included
+        bare_insets()            `getInsets(false)` — the one caller is `fitToWindow`
+        get_slider_height()      `getSliderHeight`, ImageWindow.java:742-744
+        max_window_bounds()      `GUI.getMaxWindowBounds(this)`
+        canvas_location()        the canvas's origin inside the frame
+        initial_magnification()  `getInitialMagnification`, :253-255
+        pack()                   `ImageLayout.preferredLayoutSize`, applied
+        maximize()               `:575-581`
+
+    **The state is the frame's origin and the selectors, and nothing else** — every
+    size question is arithmetic over the canvas's `dst_width`/`dst_height` and the
+    image, so there is no size field here to fall out of step with the canvas.
+    """
+
+    def __init__(self, imp, location=(0, 0), max_window=(0, 0, 2560, 1392),
+                 selector_heights=(), initial_mag=1.0):
+        self.imp = imp
+        self.x, self.y = location
+        self.max_window = max_window
+        #: `ScrollbarWithLabel.getPreferredSize().height` per selector — `()` for a
+        #: plain `ImageWindow` and `(17,)` for the 17-slice stack #43 measured on.
+        self.selector_heights = tuple(selector_heights)
+        #: `initialMagnification`, ImageWindow.java:27 — written once, by
+        #: `setLocationAndSize`'s `:231-232`, and only when the fit stepped below 1.
+        #: `place_window` is the function that decides it.
+        self.initial_mag = initial_mag
+        #: `ImageWindow.ic`. Set by the caller so the two can refer to each other;
+        #: `ImageCanvas` takes the window in its own constructor.
+        self.canvas = None
+        #: `None` while the frame is whatever the layout says; a `(w, h)` while
+        #: `setBounds`/`setSize` is overruling it. See `set_bounds`.
+        self._forced = None
+
+    # -- the protocol ------------------------------------------------------
+    def get_canvas(self):
+        """getCanvas, ImageWindow.java:506-508 — the field the constructor's caller set."""
+        return self.canvas
+
+    def bounds(self):
+        """`java.awt.Window.getBounds()` — the frame, decoration included.
+
+        **Derived, unless somebody forced it.** `pack()` is what normally sets an
+        `ImageWindow`'s size and it is a pure function of the canvas, so there is
+        nothing to store; `setBounds`/`setSize` are the two calls that overrule the
+        layout, and `set_bounds` below is where that override lives and where the
+        reason it is not merely a cached size is written down.
+        """
+        if self._forced is not None:
+            return (self.x, self.y) + self._forced
+        w, h = packed_frame_size(
+            self.imp.width, self.imp.height, self.canvas.magnification,
+            self.canvas.dst_width, self.canvas.dst_height, self.selector_heights)
+        return self.x, self.y, w, h
+
+    def insets(self):
+        """getInsets() -> getInsets(true), ImageWindow.java:257-259."""
+        return frame_insets(self.imp.width, self.imp.height,
+                            self.canvas.magnification)
+
+    def bare_insets(self):
+        """getInsets(false), ImageWindow.java:264-278 with `includeSmallImageMargins`
+        false — `super.getInsets()` plus `textGap` on the top and nothing else."""
+        top, left, bottom, right = FRAME_INSETS
+        return top + TEXT_GAP, left, bottom, right             # :276
+
+    def get_slider_height(self):
+        """getSliderHeight, ImageWindow.java:742-744 — `StackWindow`'s accumulated band.
+
+        `get_` rather than the bare name because the module already has a *function*
+        called `slider_height`, which is what this returns — and because
+        `ui/image_window.ImageWindow` keeps `slider_height` as ij1's own **field**
+        (`ImageWindow.java:35`). One protocol, two implementations, and the method has
+        to be spellable on both.
+        """
+        return slider_height(self.selector_heights)
+
+    def max_window_bounds(self):
+        """`GUI.getMaxWindowBounds(this)` — the work area of this window's screen.
+
+        A value the caller supplies, exactly as `gui.center` takes its `bounds`: the
+        composite of `GraphicsConfiguration.getBounds()` and `Toolkit.getScreenInsets()`
+        is the toolkit's to report and Qt reports the same rectangle. See `ij1/gui.py`.
+        """
+        return self.max_window
+
+    def canvas_location(self):
+        """`ImageCanvas.getLocation()` — `ImageLayout.moveComponents`' placement.
+
+        `insets.left+HGAP, insets.top+VGAP`, which is what makes `canEnlarge`'s first
+        arm unreachable for a packed window: its test is `loc.x > insets.left+5` and
+        `HGAP` is 5. Named there; derived here.
+        """
+        top, left, _bottom, _right = self.insets()
+        return left + HGAP, top + VGAP
+
+    def initial_magnification(self):
+        """getInitialMagnification, ImageWindow.java:253-255."""
+        return self.initial_mag
+
+    def pack(self):
+        """`Window.pack()` — take the layout's preferred size, keeping the origin.
+
+        Which here means *stop forcing a size*: `bounds()` derives the preferred size
+        on demand, so packing is the removal of an override rather than an assignment.
+        It is a real method and not a no-op because ij1 calls it in five places inside
+        the zoom ladder, and `Zoom.setZoom` is the one path that deliberately does
+        **not** — see `set_bounds`.
+        """
+        self._forced = None
+
+    def maximize(self):
+        """maximize, ImageWindow.java:575-581, and `setLocationAndSize`, `:727-731`.
+
+            Rectangle rect = getMaximumBounds();
+            setLocationAndSize(rect.x, rect.y, rect.width, rect.height);
+            ... which is: setBounds(...); getCanvas().fitToWindow(); pack();
+
+        **The requested rectangle is not the answer**, and the two differ by more than
+        rounding: on #43's 64x64 specimen `maximum_bounds` asks for 1400x1392 and the
+        recorded frame is 1336x1392, because `fitToWindow` picks the magnification from
+        the *bare* insets and `pack()` then re-measures with the small-image margins
+        back in. Three steps, and only the first is this method's own arithmetic.
+
+        The OSX/Java-8 guard at `:576-577` is `IJ.isMacOSX() && IJ.isJava18()`, both
+        false under ADR 0001's pinned platform.
+        """
+        x, y, w, h = maximum_bounds(
+            self.imp.width, self.imp.height, self.insets(),
+            self.max_window, self.get_slider_height())           # :578
+        self.set_bounds(x, y, w, h)                             # :728
+        self.canvas.fit_to_window()                             # :729
+        self.pack()                                             # :730
+
+    def set_bounds(self, x, y, width, height):
+        """`setBounds` — move the frame and **override** the layout's size.
+
+        The override is the whole point and the two callers use it differently.
+        `maximize` sets a size, lets `fitToWindow` measure it, and then `pack()`s —
+        so the forced rectangle lives for one read. `Zoom.setZoom`'s area-selection
+        branch sets one and **never packs** (`Zoom.java:222-223` returns), which is
+        why that row's recorded frame is the requested 32+insets+10 rather than
+        anything the layout would choose — and, on this platform, why it is
+        `MIN_FRAME_WIDTH` instead of either.
+
+        A cached size would model the first caller and lose the second, because the
+        cache would go stale the next time the canvas changed and nothing would say so.
+        """
+        self.x, self.y = x, y
+        self._forced = (width, height)
+
+    def set_size(self, width, height):
+        """`Window.setSize` — `setBounds` at the current origin, with the platform floor.
+
+        `MIN_FRAME_WIDTH` is applied here and nowhere else: it is Win32's minimum
+        tracking width, which the peer imposes on any size a `Frame` asks for, and this
+        is the only call in the zoom ladder that asks for one small enough to meet it.
+        """
+        self.set_bounds(self.x, self.y, max(width, MIN_FRAME_WIDTH), height)
 
 
 def cascade_base(main_bounds, max_window, img_w):

@@ -147,8 +147,8 @@ launch still gets the section 3 refusal, and the hook still enforces it.
 ## The campaign: running the project down, not just the tracker
 
 The tracker holds tens of tickets; the project's backlog is a **computation** --
-`tools/command_survey.py --pane tickets`, ~96 tickets over 351 rows, re-derived on every
-run. Three pieces join the two, and together they are the unattended path to map #140's
+`tools/command_survey.py --pane tickets`, ~95 tickets over 343 rows, re-derived on every
+run -- read it off the pane, not off this line. Three pieces join the two, and together they are the unattended path to map #140's
 Destination:
 
 - **`emit_tickets.py`** raises the computed queue as GitHub issues, a wave at a time

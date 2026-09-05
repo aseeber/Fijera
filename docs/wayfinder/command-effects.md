@@ -443,6 +443,35 @@ its evidence by decomposition, as [`open-samples.md`](open-samples.md) does for 
 The `<no command>` control's `-` is the one that means something, because there the emptiness
 is the assertion.
 
+## A third gap, found by transcribing a row: a tier that is the platform's
+
+The two above are cells that record no measurement. This one is the opposite and is worse for
+it — two full cells, agreeing, from **two different computations**, because something outside
+the JVM rounded them to the same number.
+
+`Image ▸ Zoom ▸ Set... ` is recorded `invariant`: `img.win=1564,137,136,114` on both
+specimens. Transcribing it ([#295](https://github.com/aseeber/PyFiji/issues/295)) put a
+derivation beside the cell, and the derivation is not invariant.
+`Zoom.setZoom`'s area-selection branch asks the frame for
+`srcWidth*mag + insets.left + insets.right + HGAP*2` at the magnification the canvas *had*,
+so the small-image margins are the specimen's: **122** on the 64x64 image and **90** on the
+96x64 one. Neither is 136, and no reading of ij1 produces one number for both. 136 is
+`GetSystemMetrics(SM_CXMIN)` — Win32's minimum tracking width, which the peer applies to any
+size a `java.awt.Frame` asks for through `WM_GETMINMAXINFO`. The row is the only one in the
+reference that asks for a frame narrower than that, because it is the only one that sets a
+size and does not `pack()` afterwards.
+
+So the tier is measured, as ADR 0014 requires, and what it measured here is the desktop rather
+than ij1. **Two cells agreeing is not evidence that the rule behind them is specimen-free** —
+it is evidence that the *observable* is, which is a weaker statement and the one the tier
+column actually makes. A machine whose `SM_CXMIN` differs would record this row as
+specimen-dependent, and ij1 would be unchanged.
+
+`ij1/image_window.MIN_FRAME_WIDTH` carries the constant with this argument attached, and
+`tests/test_zoom.py` re-derives 122 and 90 rather than quoting 136 twice — which is the only
+form in which this finding has an oracle. Nothing sweeps the reference for the shape; whether
+any of the other 421 rows has it is unmeasured, and the way to find out is to transcribe them.
+
 **All 36 `File ▸ Open Samples` image rows were measured through a *warm* cache, so the whole
 submenu says nothing about ij1's cold path.** `openURL` calls `openCachedImage` first and
 returns whatever it gets (`Opener.java:445-447`), so a sample already in `<fiji>/samples` is
