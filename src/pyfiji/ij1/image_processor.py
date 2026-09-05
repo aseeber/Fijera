@@ -447,17 +447,77 @@ def multiply(plane: Plane, value: float) -> Plane:
     would *not* be exact for `INVERT`, `GAMMA`, `LOG` or `EXP`, whose 16-bit arms read the
     whole plane's range inside the loop — so the claim is about MULT and stops there.
     """
+    return process(plane, MULT, value)
+
+
+def process(plane: Plane, op: int, value: float, roi=None) -> Plane:
+    """`process(op, value)` across all four processors — **and the display range is the seam**.
+
+    Java gets this dispatch from the vtable and takes one of *two* routes, because
+    `ImageProcessor.process` is `private`:
+
+        ByteProcessor    no override -> ImageProcessor.process, the 256-entry LUT
+        ColorProcessor   no override -> the same LUT, over all three samples
+        ShortProcessor   :479        -> its own process, per pixel, offset and clamped
+        FloatProcessor   :446        -> its own process, per pixel, float32 and unclamped
+
+    `multiply` above is this function at `MULT` and keeps its own docstring because #95's
+    findings are recorded there. What this adds over the four arms is the same thing
+    `multiply` always added — **the range, whose rule is per type rather than a detail**:
+
+    * `ShortProcessor.process` reads `getMin()`/`getMax()` at `:481-485` **before** the
+      switch, for every op. On a processor whose range was unset that is a `findMinAndMax`
+      over the **pre**-op pixels, cached — so a 16-bit `Process ▸ Math` row leaves a range
+      describing pixels that no longer exist. Read here, before delegating, because
+      `short_processor.process` is handed pixels and cannot know whether the range was set.
+      It is also read *for* the arms: `LOG` and `EXP` scale by `max2`, so on 16-bit the
+      **display range is an input to the arithmetic** and not only to the drawing.
+    * `FloatProcessor.process` reads them only inside `if (op==INVERT)`, so `minMaxSet` is
+      untouched and the *next* `getMin()` rescans the new pixels.
+    * `ByteProcessor` and `ColorProcessor` hold `min`/`max` as field initialisers with no
+      scan behind them, so there is nothing to read and nothing to move.
+
+    **`roi` is a parameter here where `multiply` refuses one, and the difference is the
+    16-bit arms.** ij1 walks `roiX/roiY/roiWidth/roiHeight` inside the loop but reads the
+    range *outside* it, so a roi decides which pixels are written and nothing else — which
+    is why slicing is exact even for `LOG` on a `ShortProcessor`, whose scale came from the
+    whole plane. `multiply`'s docstring says a roi *would not* be safe to slice for
+    `INVERT`/`GAMMA`/`LOG`/`EXP`; that sentence was about slicing without carrying the
+    range, and this function carries it. The two claims agree and the second is the general
+    one.
+    """
     from pyfiji.ij1 import byte_processor, color_processor, float_processor, short_processor
 
+    if roi is not None:
+        x, y, w, h = roi
+        # **The range is resolved on the whole plane and handed to the window**, and it has
+        # to be spelled rather than left to `plane.like`: a plane whose range was never set
+        # carries `dmin=None`, and a window built from it would scan *its own* pixels for
+        # `max2` where ij1 scanned the plane's. The bug that would cause is silent — a `LOG`
+        # inside a selection scaled by the selection's brightest pixel — and it shows up
+        # only on the arms that read the range, which is why it is written here rather than
+        # in the arm.
+        lo, hi = plane.range()                                  # :481-485, on the plane
+        window = plane.like(plane.pixels[y:y + h, x:x + w], dmin=lo, dmax=hi)
+        done = process(window, op, value)
+        pixels = plane.pixels.copy()
+        pixels[y:y + h, x:x + w] = done.pixels
+        return process(plane, op, value).like(pixels)
+
     if plane.image_type in (GRAY8, COLOR_256):
-        return plane.like(byte_processor.multiply(plane.pixels, value))
+        return plane.like(byte_processor.process(plane.pixels, op, value))
     if plane.image_type == COLOR_RGB:
-        return plane.like(color_processor.multiply(plane.pixels, value))
+        if op == SET:
+            # `ColorProcessor.set(double)` is an override, not an arm of the table — see
+            # `color_processor.set_value` for the three things that follow from it.
+            return plane.like(color_processor.set_value(plane.pixels, value))
+        return plane.like(color_processor.process(plane.pixels, op, value))
     if plane.image_type == GRAY16:
-        lo, hi = plane.range()                                  # :481-484
-        pixels = short_processor.multiply(plane.pixels, value, is_signed_16_bit(plane))
+        lo, hi = plane.range()                                  # :481-485
+        pixels = short_processor.process(plane.pixels, op, value,
+                                         is_signed_16_bit(plane), lo, hi)
         return plane.like(pixels, dmin=lo, dmax=hi)
-    return plane.like(float_processor.multiply(plane.pixels, value))
+    return plane.like(float_processor.process(plane.pixels, op, value))
 
 
 def threshold(plane: Plane, level: int) -> Plane:
@@ -1072,12 +1132,50 @@ def _reseed():
     return _RND
 
 
-#: `ImageProcessor`'s operation codes, `:57-59`. Only `ADD` has a caller here — `NewImage`'s
-#: byte and short noise fills each offset the plane before drawing — and the rest are named
-#: because `process` builds one table for all of them, so a reader following a citation into
-#: that method must land somewhere true.
-INVERT, FILL, ADD, MULT, AND, OR, XOR = 0, 1, 2, 3, 4, 5, 6
-GAMMA, LOG, EXP, SQR, SQRT, ABS, MINIMUM, MAXIMUM = 7, 8, 9, 10, 11, 12, 13, 14
+#: `ImageProcessor`'s operation codes, `:60-61` — sixteen names on two lines, and **the
+#: order is not alphabetical, not the switch's, and not the one a reader would guess**:
+#:
+#:     INVERT=0, FILL=1, ADD=2, MULT=3, AND=4, OR=5, XOR=6, GAMMA=7,
+#:     LOG=8, MINIMUM=9, MAXIMUM=10, SQR=11, SQRT=12, EXP=13, ABS=14, SET=15
+#:
+#: **Six of these were wrong here until [#307](https://github.com/aseeber/PyFiji/issues/307),
+#: and the reason they could be is the reason they no longer can.** The line read
+#: `GAMMA, LOG, EXP, SQR, SQRT, ABS, MINIMUM, MAXIMUM = 7 … 14` — the names in the order the
+#: `process` *switch* writes its cases rather than the order the declaration assigns them —
+#: so `EXP` was 9 where ij1 says 13, `MINIMUM` was 13 where ij1 says 9, and `SET` was missing
+#: altogether. Nothing could catch it: `ADD` and `MULT` are 2 and 3 in both spellings and
+#: they were the only two with a caller, so every one of the wrong six was a constant no
+#: test could reach. That is #87's caution arriving from the direction it is usually stated
+#: from — *a value nothing derives is a value nothing checks* — and the fix is not a better
+#: reading of the source but the twelve callers this ticket gives them, each of which
+#: dispatches on the number and disagrees with 472 measured cells if it is wrong.
+#:
+#: The citation moved too: `:57-59` named `NEAREST_NEIGHBOR`, `BLUR_MORE` and `RED_LUT`, three
+#: unrelated groups one line above.
+INVERT, FILL, ADD, MULT, AND, OR, XOR, GAMMA = 0, 1, 2, 3, 4, 5, 6, 7
+LOG, MINIMUM, MAXIMUM, SQR, SQRT, EXP, ABS, SET = 8, 9, 10, 11, 12, 13, 14, 15
+
+#: `ImageProcessor.process`'s first line, `:1029` — `255.0/Math.log(255.0)`, and it is the
+#: **8-bit** scale in both directions: `LOG` multiplies by it and `EXP` divides by it, so
+#: the pair round-trips a byte through its own range. `ShortProcessor.process` computes the
+#: same shape from `max2` instead (`:527`, `:530`), which is why a 16-bit log is not this
+#: number, and `FloatProcessor.process` has no scale at all (`:481`, `:484`).
+SCALE = 255.0 / np.log(255.0)
+
+#: The arms of `process(op, value)` **that a PyFiji row reaches**, and therefore the arms
+#: `process_table` builds. Written as a set rather than left implicit in an `if`/`elif`
+#: chain because it is the thing the refusal message counts, and because #87's caution is
+#: that a table for an op with no caller is a constant no reference can check.
+#:
+#: Three of the sixteen are missing and each for its own reason. `INVERT` and `FILL` have no
+#: row here — `Edit > Invert` and `Edit > Fill` are not built. `GAMMA` has one,
+#: `Process > Math > Gamma...`, and it is `NeedsMechanism` on `GenericDialog.addSlider`
+#: ([#307](https://github.com/aseeber/PyFiji/issues/307)), so its table would be three
+#: expressions nothing drives. `ABS` is absent for a fourth reason that is not an omission:
+#: `ImageProcessor.abs()` is an **empty body** (`:2212`), so an 8-bit or RGB `abs` never
+#: reaches `process` at all and the switch's `default: v = i` is unreachable from it.
+TABLE_OPS = frozenset({SET, ADD, MULT, AND, OR, XOR, LOG, EXP, SQR, SQRT,
+                       MINIMUM, MAXIMUM})
 
 #: `setThreshold`'s fourth argument, `:59` — and **the order is not the obvious one**:
 #: `NO_LUT_UPDATE` is 2 rather than the last, so a reader who assumed a sentinel at the end
@@ -1120,25 +1218,29 @@ def process_table(op: int, value: float) -> np.ndarray:
     because `Math.round(NaN)` is 0 and `0 * Infinity` is NaN, so index 0 gets there twice.
     `image_plus.java_round_to_int` is that whole expression and is not re-derived here.
 
-    Only the `ADD` and `MULT` arms are transcribed. The other thirteen are named in the
-    constants above and refused here, because a table for `GAMMA` or `LOG` that no caller
-    reaches is a constant a reference cannot check — #87's caution, whose resolution was to
-    give the value one home rather than a better test.
+    **Twelve of the sixteen arms are transcribed and the other four are refused**, which is
+    #307's change to a function that carried two. What decides the twelve is not effort but
+    callers: `Process ▸ Math` gives fourteen rows to `ImageMath`, and every one of them ends
+    in an `ImageProcessor` method that reaches this table on a `ByteProcessor` or a
+    `ColorProcessor`. `INVERT`, `FILL` and `GAMMA` still have none and are still refused for
+    #87's reason — a table nothing drives is a constant no reference can check. `ABS` is the
+    fourth and it is not an omission at all: `ImageProcessor.abs()` is `{}` (`:2212`), so the
+    switch's `default: v = i` is unreachable from an 8-bit `abs` and transcribing it would
+    invent an arm ij1 does not take. See `TABLE_OPS`.
+
+    **The `SQRT` and `LOG` arms are why the clamp is not decoration.** `sqrt(255)` is 15, so
+    a square root darkens a byte image to a sixteenth of its range, while `SQR` sends
+    everything above 15 to 255 — the two are not inverses on this path and the reference's
+    `ramp8` rows are the pair that says so.
 
     **`ramp8` is why the table is asserted rather than inspected.** A 16x16 `ByteProcessor`
     holding 0,1,...,255 in order comes back from `multiply(v)` holding `lut[0..255]` in order,
     so ij1's own table is one reference row per argument and no reflection into a `private`
     method is needed to read it.
     """
-    if op == MULT:
-        # A Python loop over 256 entries, not a vectorised round: this *is* ij1's loop, the
-        # cost is 256 iterations however many pixels follow, and `java_round_to_int` is the
-        # rule already written down. `short_processor.multiply` is the one that needs the
-        # array form, and it uses `java_round_to_int_array` for the same rule.
-        table = np.array([image_plus.java_round_to_int(i * float(value))   # :1046
-                          for i in range(256)], dtype=np.int64)
-        return np.clip(table, 0, 255).astype(np.int32)     # :1091-1094
-    if op != ADD:
+    from pyfiji.ij1 import float_processor
+
+    if op not in TABLE_OPS:
         # `shortfall.NotTranscribed` and not a local class: `Executer.run` catches that
         # one **by identity** so a PyFiji shortfall is reported in words rather than as an ij1
         # exception report, and #41's caution is that three modules each defining their own
@@ -1146,12 +1248,70 @@ def process_table(op: int, value: float) -> np.ndarray:
         # be while the class lived in `image_converter` — that module imports this one, so
         # the import had to be local to break the cycle. `shortfall` imports nothing (#118).
         raise shortfall.NotTranscribed(
-            f"ImageProcessor.process's op {op} (:1028-1100): only ADD and MULT have "
-            f"callers in PyFiji — NewImage's fillNoiseByte and fillNoiseShort, and "
-            f"ImageMath's mul and div arms. The other thirteen build the same 256-entry "
-            f"table from a different expression at :1033-1089.")
-    table = np.arange(256, dtype=np.int64) + int(value)   # :1045
-    return np.clip(table, 0, 255).astype(np.int32)        # :1091-1094
+            f"ImageProcessor.process's op {op} (:1028-1100): {len(TABLE_OPS)} of the "
+            f"sixteen arms have callers in PyFiji, and this is not one of them. INVERT, "
+            f"FILL and GAMMA build the same 256-entry table from a different expression "
+            f"at :1035-1068 — INVERT and FILL because no PyFiji row reaches them, GAMMA "
+            f"because `Process > Math > Gamma...` waits on GenericDialog.addSlider and a "
+            f"table no caller reaches is a constant no reference can check")
+
+    i = np.arange(256, dtype=np.int64)
+    # `(int)value`, and **not** Python's `int()`, which raises on the NaN and the infinity
+    # `Process > Math`'s dialog accepts. `java_int` is the JLS §5.1.3 narrowing: NaN to 0,
+    # out of range saturating to `Integer.MAX_VALUE`, truncation toward zero. The `arms`
+    # group drives every numeric arm at `nan` and at `inf`, so the difference between the
+    # two spellings is a measured cell rather than a defensive cast.
+    int_value = int(float_processor.java_int(float(value)))
+
+    if op == SET:                                          # :1041
+        table = np.full(256, int_value, dtype=np.int64)
+    elif op == ADD:                                        # :1045
+        # `i + (int)value` is **`int` arithmetic and it wraps** — see
+        # `float_processor.java_int_sum`, and the `arms` group's five `add` rows at `inf`,
+        # which come back black with one white pixel rather than white.
+        table = float_processor.java_int_sum(i + int_value)
+    elif op == MULT:
+        # A Python loop over 256 entries, not a vectorised round: this *is* ij1's loop, the
+        # cost is 256 iterations however many pixels follow, and `java_round_to_int` is the
+        # rule already written down. `short_processor.multiply` is the one that needs the
+        # array form, and it uses `java_round_to_int_array` for the same rule.
+        table = np.array([image_plus.java_round_to_int(i0 * float(value))   # :1046
+                          for i0 in range(256)], dtype=np.int64)
+    elif op == AND:                                        # :1053
+        table = i & int_value
+    elif op == OR:                                         # :1056
+        table = i | int_value
+    elif op == XOR:                                        # :1059
+        table = i ^ int_value
+    elif op == LOG:                                        # :1063-1068
+        # `if (i==0) v = 0; else v = (int)(Math.log(i) * SCALE)`. The zero is a *branch*
+        # and not a limit: `Math.log(0)` is `-Infinity`, whose `(int)` is
+        # `Integer.MIN_VALUE`, which the clamp would lift to 0 anyway — so the two
+        # spellings agree on every pixel and the branch is transcribed because it is what
+        # ij1 wrote, not because a specimen separates them.
+        with np.errstate(divide="ignore"):
+            table = np.where(i == 0, 0, float_processor.java_int(np.log(i) * SCALE))
+    elif op == EXP:                                        # :1071
+        table = float_processor.java_int(np.exp(i / SCALE))
+    elif op == SQR:                                        # :1073-1075
+        # `v = i*i` in `int` arithmetic, so 255*255 is 65025 and the clamp two lines down
+        # is what makes every byte above 15 come back 255. No wrap is possible — the table
+        # is indexed 0..255 and the largest product is four orders below `Integer.MAX_VALUE`
+        # — so `java_int_sum` is absent here rather than applied defensively.
+        table = i * i
+    elif op == SQRT:                                       # :1077
+        table = float_processor.java_int(np.sqrt(i.astype(np.float64)))
+    elif op == MINIMUM:                                    # :1079-1083
+        # **The comparison is against the `double` and the assignment is the `(int)`**, so
+        # `min(0.5)` sends pixel 0 to 0 and leaves pixel 1 alone: `0 < 0.5` is true and
+        # `(int)0.5` is 0. A transcription that compared against `int_value` would agree on
+        # every integral argument and disagree on the four fractional ones the `arms` group
+        # drives. `i < nan` is false on every entry, which is Java's rule and numpy's.
+        table = np.where(i < float(value), int_value, i)
+    else:                                                  # MAXIMUM, :1085-1089
+        table = np.where(i > float(value), int_value, i)
+
+    return np.clip(table, 0, 255).astype(np.int32)         # :1091-1094
 
 
 def invert_lut(channel_lut):

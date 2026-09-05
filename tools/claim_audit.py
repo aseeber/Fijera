@@ -678,6 +678,14 @@ def owed_by_a_prose_ruling() -> frozenset[str]:
     #153 ruled on, where the fix is to sharpen the sentence to the arm. It is left in because
     excluding it would need a rule that reads granularity out of English, which is the same
     refusal one level down.
+
+    **Two to five with [#307](https://github.com/aseeber/PyFiji/issues/307)**, which is the
+    first time this set has moved and the first evidence that it moves the way it was meant
+    to: three names from one ticket's three sentences, for three different reasons — a
+    class/arm gap (`GenericDialog.addSlider`), a class named as *where a field lives* rather
+    than as what is missing (`ImagePlus`, and ADR 0007 is why), and a refusing class citing its
+    own arm's line in ij1's source (`ImageMath`). None is the prose shape #171 turned this on
+    for, and `tests/test_claim_audit.py` holds the census with a line on each.
     """
     owed: set[str] = set()
     for table in (_executer().MECHANISM_GAPS, _executer().OPEN_SAMPLES_GAPS):

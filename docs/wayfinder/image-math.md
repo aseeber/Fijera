@@ -1,24 +1,86 @@
-# `Process ▸ Math ▸ Multiply...`, one class behind nineteen rows, and a mask that hangs on `(short)255`
+# `Process ▸ Math`: nineteen rows behind one thin class, four `process` implementations under it, and a mask that hangs on `(short)255`
 
 What [#95](https://github.com/aseeber/PyFiji/issues/95) found building
-`ij.plugin.filter.ImageMath`'s `mul` arm and the `ImageProcessor` methods under it. The
-reference is [`image-math-reference.tsv`](image-math-reference.tsv) — 423 rows measured from
+`ij.plugin.filter.ImageMath`'s `mul` arm and the `ImageProcessor` methods under it, and what
+[#307](https://github.com/aseeber/PyFiji/issues/307) found building the other fourteen. The
+reference is [`image-math-reference.tsv`](image-math-reference.tsv) — 898 rows measured from
 `ij-1.54p.jar` by [`tools/image_math_reference.js`](../../tools/image_math_reference.js) with
 **no Fiji running and no file opened** — and [`image-math-env.tsv`](image-math-env.tsv) records
 the run's own conditions. [`tools/image_math_survey.py`](../../tools/image_math_survey.py)
-`--compare` diffs PyFiji against every cell;
+`--measure` re-takes it and `--compare` diffs PyFiji against every cell;
 [`tests/test_image_math.py`](../../tests/test_image_math.py) defends the same claims off the
 committed file.
 
-| | before | after |
+Re-derive every figure below with:
+
+```
+.venv/Scripts/python.exe tools/image_math_survey.py --measure   # rewrites both tsvs
+.venv/Scripts/python.exe tools/image_math_survey.py --compare   # diffs PyFiji cell by cell
+```
+
+| | #95 | #307 |
 | --- | --- | --- |
-| `ImageProcessor` methods that write pixels | 0 | **2** — `multiply(double)`, `threshold(int)` |
-| reference rows | — | **423**, every one answered |
-| cells agreeing with ij1 | — | **all 2538** |
-| rows refused by name in `--compare` | — | **0** |
-| `ij/plugin/filter` classes transcribed | 3 | **4** |
-| rows refusing at `PlugInFilterRunner` | 3 | **5** |
-| mutants over the new arithmetic | — | **31, 28 killed** |
+| `Process ▸ Math` rows that run | 2 of 19 | **16 of 19** |
+| rows still in the backlog | 17, all `NotBuilt` | **3, each `NeedsMechanism`** |
+| `ImageProcessor` arms transcribed | `MULT`, `ADD` | **12 of 16** |
+| `process` implementations built | 0 of 4 (one arm each of 3) | **4 of 4** |
+| reference rows | 423 | **898**, every one answered |
+| cells agreeing with ij1 | all 2538 | **all 5388** |
+| rows refused by name in `--compare` | 0 | **0** |
+| declared mechanisms in `MECHANISM_NAMES` | 9 | **11** |
+
+## 0. What #307 found, in one paragraph
+
+**The seventeen refusals #95 wrote named seventeen different `ImageProcessor` methods, and
+between them they were naming four.** `ImageProcessor.process(op,value)` builds one 256-entry
+table for every 8-bit and RGB arm; `ShortProcessor` and `FloatProcessor` each override it with
+one per-pixel loop. So `add`, `sub`, `set`, `and`, `or`, `xor`, `min`, `max`, `log`, `exp`,
+`sqr`, `sqrt`, `abs` and `reciprocal` — fourteen menu rows — cost twelve `case` labels across
+four switch statements, not fourteen transcriptions. This module's own docstring had said so
+since #95 (*"the class is thin and the arms are wherever the arithmetic lives"*); what nobody
+had done was price the arms rather than the rows.
+
+Three rows are left and **none of them is arithmetic**:
+
+| row | waits on | which is |
+| --- | --- | --- |
+| `Gamma...` | `GenericDialog.addSlider` | a widget PyFiji has not built |
+| `NaN Background` | a processor-level threshold | a field [ADR 0007](../adr/0007-plane.md) put on the `ImagePlus` |
+| `Macro...` | `ij.macro.Interpreter` | a language |
+
+Two of the three are **PyFiji's own decisions rather than corners of ij1**, which no reading of
+`ImageMath.java` would have predicted. The residue a class ticket leaves has been somewhere
+different in each of the last four (#158 another class, #290 a guard, #304 a callee); this one
+is not in ij1 at all.
+
+## 0a. Six operation codes were wrong, and nothing could have caught them
+
+`ImageProcessor.java:60-61` declares the sixteen op codes in an order that is neither
+alphabetical nor the order the `process` switch writes its cases:
+
+```java
+static final int INVERT=0, FILL=1, ADD=2, MULT=3, AND=4, OR=5,
+    XOR=6, GAMMA=7, LOG=8, MINIMUM=9, MAXIMUM=10, SQR=11, SQRT=12, EXP=13, ABS=14, SET=15;
+```
+
+PyFiji held the **switch** order — `EXP` at 9 where ij1 says 13, `MINIMUM` at 13 where ij1 says
+9 — and `SET` not at all. It could not matter, and so it could not be found: `ADD` and `MULT`
+are 2 and 3 in both spellings and they were the only two with a caller. Every other name was a
+constant nothing derived, which is [#87](https://github.com/aseeber/PyFiji/issues/87)'s caution
+arriving from the direction it is not usually stated from — *a value nothing derives is a value
+nothing checks*. The fix was not a better reading of the source; it was giving the numbers
+twelve callers that dispatch on them.
+
+## 0b. The reference could not be re-taken by anything but a human
+
+The three-line recipe in this tool's header had a `jjs.exe` command line in the middle of it,
+and ten of the twenty reference drivers in `tools/` are the same shape. That is fine for a
+person at a keyboard and it is the whole instrument for anything else: an unattended session's
+allowlist is a list of *interpreters*, so a measurement whose only door is a pasted command
+cannot be taken at all. `--measure` is that step behind a flag — the pattern
+[`tools/affine_fit_survey.py`](../../tools/affine_fit_survey.py)`:896` already had — and the
+first thing #307 did with it was re-take #95's 423 rows and check they came back
+**byte-identical**. They did.
 
 ## 1. The ticket asked for one row and two fell out of three lines
 
@@ -58,6 +120,13 @@ than this class.** `image_math.NOT_TRANSCRIBED` is that table, and
 > what they refuse is `IJ.setupDialog` with a stack in front. The *narrowing* argument below is
 > what made that legal: `MENU_ROWS` is per label, so two of nineteen arms could be lifted and
 > seventeen kept refusing by class. See `docs/wayfinder/non-blocking-dialogs.md`.
+>
+> **And [#307](https://github.com/aseeber/PyFiji/issues/307) is the narrowing paying for
+> itself a second time**, in the other direction. The per-label unit that let two rows out of
+> nineteen let *fourteen more* out without touching the three that still cannot run — and
+> those three moved from `NotBuilt` to `MENU_GAPS`, so the same table this section is about
+> now holds them with a sentence each. A class-level rule would have had to choose between
+> nineteen lies and nineteen refusals on both occasions.
 
 `ImageMath implements ExtendedPlugInFilter`, so a click needs `PlugInFilterRunner` and, behind
 it, a non-blocking `GenericDialog` with a preview checkbox — the same two-mechanisms-in-one
@@ -347,3 +416,75 @@ Both were in `ImageMath.run`'s `div` guard, and both were found by a single refe
 
 Three lines, two mistakes, one row. Which is the argument for a reference over a reading, on a
 guard whose short-circuit and whose exceptional arithmetic are both invisible in the source.
+
+## 10. The fourteen arms #307 built, and the four things reading them would have got wrong
+
+The `arms` group is 475 rows: `ImageMath.run(ip)` at each of the fourteen built args across all
+seven specimens, driven by reflection into `addValue`, `minValue`, `maxValue` and `andValue` the
+way `showDialog` would set them. Four of its cells are the ones a transcription written from the
+source gets backwards.
+
+### 10a. `Add...` with `Infinity` produces a **black** image, not a white one
+
+`ImageProcessor.process`'s ADD arm is one line and it does two Java conversions that go opposite
+ways:
+
+```java
+case ADD:  v = i + (int)value;
+```
+
+`(int)value` is the **saturating** narrowing (JLS §5.1.3), so `Infinity` becomes
+`Integer.MAX_VALUE`. `i + …` is then **wrapping** `int` addition (§15.18.2), so every index above
+0 overflows to a negative — and the clamp two lines down reads a negative as 0. The result is a
+black plane with a single white pixel at index 0, whose sum is `Integer.MAX_VALUE` exactly.
+
+A first transcription computed in numpy `int64`, never overflowed, and returned an all-255
+plane. The two answers are opposites and nothing about the arm's shape suggests the question;
+five `arms` rows caught it. `float_processor.java_int_sum` is the rule, named for the operation
+rather than the width because `java_int` beside it saturates and the two are one line apart.
+
+### 10b. `Log` and `Exp` scale by three different things
+
+| | scale | so `log` on a full-range plane |
+| --- | --- | --- |
+| 8-bit / RGB | `255/ln(255)`, a constant | maps 0..255 onto 0..255 |
+| 16-bit | `max2/ln(max2)`, from the **display range** | depends on what the window was set to |
+| 32-bit | none — `(float)Math.log(v)` raw | goes negative below 1.0 |
+
+The 16-bit arm is the one worth knowing: the *display range* is an input to the arithmetic, not
+just to the drawing. A 16-bit `Log` on a processor whose range top is 1 divides by `ln(1)` and
+sends every non-zero pixel to `Integer.MAX_VALUE`, which clamps to 65535. `EXP` inverts the same
+scale, so the pair round-trips through the display range on 16-bit and through 0..255 on 8-bit.
+
+That is also why `image_processor.process` takes a `roi` where `multiply` refuses one. ij1 walks
+the rectangle **inside** the loop and reads `getMin()`/`getMax()` **outside** it, so a selection
+bounds which pixels change and never what they are scaled by. Slicing without carrying the range
+would scale a selection by its own brightest pixel — plausible-looking, and wrong only inside
+the selection.
+
+### 10c. `Set...` on an RGB image ignores the range its own prompt states
+
+`showDialog`'s single per-image line makes the `set` prompt read `Value (0-255): ` on a 24-bit
+image (`ImageMath.java:459-460`). `ColorProcessor.set(double)` is then the **one** arithmetic
+method on that class that is not the shared 256-entry table:
+
+```java
+int saveColor = fgColor;  fgColor = (int)value;  fill();  fgColor = saveColor;
+```
+
+`fill()` assigns `fgColor` into the pixels directly, so there is no clamp and no
+`0xff000000 +`. `set(1000000)` writes 1000000 — a dark green with an **alpha of zero** — where
+the same argument on an 8-bit image writes 255. The range in the label is advice.
+
+It is also the exact inverse of `multiply`'s finding in §4: every other `Process ▸ Math` row on
+an RGB image *re-imposes* opacity on a transparent pixel, and this one can remove it.
+
+### 10d. Four `default*` statics were checkable all along
+
+#95 deleted five sibling constants because *"their arms refuse and no reference can reach
+them"* (§7). Four of the five had arms that could be built, so the reasoning was sound and the
+conclusion was temporary: `defaultAddValue`, `defaultMinValue`, `defaultMaxValue` and
+`defaultAndValue` now each have a row that leaves the field alone and records what ij1 does to
+`ramp8`. Five rows and four notes, because `add` and `set` share `addValue`.
+
+`defaultGammaValue` stays deleted, and that is the rule holding rather than an exception to it.

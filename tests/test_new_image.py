@@ -906,12 +906,17 @@ def test_add_takes_the_lut_path_on_a_byte_processor_and_not_on_a_short_one():
     assert list(byte_processor.add(np.full((1, 2), 200, np.uint8), 127).ravel()) == [255, 255]
     assert list(short_processor.add(np.zeros((1, 2), np.uint16), 32767).ravel()) == [
         32767, 32767]
-    # **`MULT` was the refused op here until #95 built it**, so the assertion moved to an arm
-    # that is still refused rather than being dropped: what it is for is that `process_table`
-    # answers for the arms with callers and refuses the rest by number, which is #87's caution.
-    # `test_image_math.py` owns the wider version over five ops.
-    with pytest.raises(NotTranscribed, match="ADD and MULT"):
+    # **`MULT` was the refused op here until #95 built it and twelve more arms had callers by
+    # #307**, so the assertion has moved twice and stays on an arm that is still refused: what
+    # it is for is that `process_table` answers for the arms with callers and refuses the rest
+    # by number, which is #87's caution. `GAMMA` is now refused because
+    # `Process ▸ Math ▸ Gamma...` waits on `GenericDialog.addSlider`, not because nobody has
+    # got to it — so the match is on the op number, which is what the refusal is keyed on and
+    # what does not move when the reason does. `test_image_math.py` owns the wider version
+    # over the whole sixteen.
+    with pytest.raises(NotTranscribed, match=r"op 7 \(:1028-1100\)"):
         image_processor.process_table(image_processor.GAMMA, 2)
+    assert image_processor.GAMMA == 7
 
 
 def test_the_short_add_clamps_at_65535():

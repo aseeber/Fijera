@@ -334,17 +334,34 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
     it with a message about flags.
     """
+    from pyfiji.ij1 import image_math
+
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
                if executer.is_filter(factory())}
-    assert filters == {"Find Maxima...", "Gaussian Blur...", "Multiply...", "Divide...",
-                       "Apply LUT"}, (
-        "the five PlugInFilter rows a click can reach: Find Maxima... as of #106, the three "
-        "that came off MECHANISM_GAPS as of #145 when GUI.newNonBlockingDialog's else-arm "
-        "turned out to be the dialog PyFiji already had, and Apply LUT as of #154 — which is "
-        "the first of the five whose *work* is another class's, so is_filter picking it is "
-        "what sends the row through the runner and gets the two lines (:116-118, :122-123) "
-        "that separate its cell from Make Binary's")
+    # **19 as of [#307](https://github.com/aseeber/PyFiji/issues/307), and fourteen of them
+    # arrive in one commit.** The three named literals are the rows whose classes are not
+    # `ImageMath`; the rest is `image_math.MENU_ROWS`, read off the module rather than typed,
+    # because a class that backs sixteen labels would otherwise put sixteen strings in this
+    # assertion and every one of them would be a second spelling of a table one file over.
+    #
+    # The partition's *point* is unchanged and is worth restating now that one class dominates
+    # it: `is_filter` asks for `setup`, and `ImageMath` has had `setup` since #95 — so what
+    # moved here is not the discriminator but how many rows reach it. A `PlugIn` answering
+    # this predicate would be handed to the runner and fail inside it about flags.
+    assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
+        image_math.MENU_ROWS), (
+        "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
+        "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
+        "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
+        "whose *work* is another class's, so is_filter picking it is what sends the row "
+        "through the runner and gets the two lines (:116-118, :122-123) that separate its "
+        "cell from Make Binary's — and ImageMath's other fourteen as of #307")
+    assert len(filters) == 19
+    # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
+    # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
+    # reaches the runner at all.
+    assert set(image_math.MENU_GAPS).isdisjoint(filters)
     assert pfr.REACHABLE_FILTERS == ("pyfiji.ij1.maximum_finder.MaximumFinder",)
 
 
