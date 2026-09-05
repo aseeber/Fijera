@@ -672,6 +672,16 @@ MECHANISM_NAMES = (
     ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
     ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),
     ("a displayed ResultsTable", r"ResultsTable"),
+    # [#290](https://github.com/aseeber/PyFiji/issues/290), and **`ij.plugin.PlotsCanvas` was
+    # very nearly a ninth entry beside it.** `Analyze ▸ Gels`' three plot rows want two things
+    # — a line profile, and an `ImageCanvas` subclass whose `mousePressed` accumulates peak
+    # areas — and the second is package-private in `GelAnalyzer.java:507`, so
+    # `mechanism_reach.SITES` has no node in ij1's class graph to point at and the reading
+    # went red rather than quiet. That is the pair of tools working: a name here with no site
+    # there is a mechanism the ranking would have been blind to. The sentences say both gaps
+    # and this table declares the one a walk can find; `Label Peaks` names the canvas in prose
+    # and matches on the profile, because the canvas cannot exist until `Plot Lanes` draws.
+    ("ij.gui.ProfilePlot", r"ij\.gui\.ProfilePlot"),
 )
 
 
