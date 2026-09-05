@@ -101,6 +101,7 @@ from __future__ import annotations
 import importlib
 import os
 import pkgutil
+import sys
 import threading
 import traceback
 
@@ -582,12 +583,15 @@ def else_branch(cmd, repeating=False):
 def is_repeat(cmd):
     """`cmd.startsWith("Repeat")`, `Executer.java:37` — the click constructor's first test.
 
-    **One function for three call sites**, which is the whole reason it exists rather than
-    being three `startswith` calls: `Executer.start` takes the branch, `answers` reports
-    that the branch is an answer, and `tools/command_survey.py`'s `classify_row` files the
-    row under it. #114 spent a mutation pass on exactly this shape — a three-way
-    classification duplicated in two places, where the mutant kept landing on the copy the
-    suite never reaches.
+    **One function for four call sites**, which is the whole reason it exists rather than
+    being four `startswith` calls: `Executer.start` takes the branch, `answers` reports
+    that the branch is an answer, `owes_a_ticket` subtracts the row from the mark's
+    population, and `tools/command_survey.py`'s `classify_row` files the row under it. #114
+    spent a mutation pass on exactly this shape — a three-way classification duplicated in
+    two places, where the mutant kept landing on the copy the suite never reaches. It was
+    three until [#285](https://github.com/aseeber/PyFiji/issues/285), and the fourth arrived
+    for the reason the first three did: a `startswith("Repeat")` spelled a fourth time is a
+    fourth thing to get wrong about `Repeat a Recent Command`.
 
     A **prefix**, and case-sensitive, both measured rather than assumed: `Repeat a Recent
     Command` takes this branch (case `E_recent_prefix`), bare `Repeat` would too
@@ -992,6 +996,153 @@ NO_FAITHFUL_FORM: dict[str, str] = {
     "Update ImageJ...": "ij.plugin.ImageJ_Updater overwrites the running ij.jar, "
                         "and PyFiji has none to overwrite",
 }
+
+
+def is_built(factory, label):
+    """Does a click on **this label** actually run something?
+
+    A refusal is registered exactly like a command and differs only in what it does when
+    clicked, which is the point of ADR 0008's registry — so the first half of the
+    distinction has to be drawn on the class, and it is drawn in one place.
+
+    **THE CLASS WAS THE WHOLE TEST UNTIL #141, AND IT OVERSTATED BY ELEVEN ROWS.** The
+    predicate took a factory alone and returned `factory not in REFUSALS`, so a class
+    registered under many labels counted as built for all of them. Two classes dispatch on
+    the argument: `ij.plugin.Converter` under nine `Image ▸ Type` labels
+    (`Converter.java:38-41`), of which `8-bit` (#59) and `32-bit` (#92) reach the pixels,
+    and `ij.plugin.Animator` under six `Image ▸ Stacks` labels (`Animator.java:44-81`), of
+    which `start` and `stop` do. **Eleven rows read as running and raise `NotTranscribed`
+    when clicked**, measured by clicking each one.
+
+    So the second half is drawn on the **module**: every module registering more than one
+    label declares `BUILT_LABELS` (`ROW_DECLARATIONS` names it, and
+    `tests/test_command_registry.py` requires it), and this asks it. Read off
+    `factory.__module__` rather than passed in, so no caller needs a map of its own.
+
+    The declaration governs `MENU_ROWS` and nothing else, which is what the
+    `label not in rows` fallthrough is: `url_opener` registers two labels that way and 36
+    more through `register_open_samples`' loop over the command table, and those 36 are
+    built. A `BUILT_LABELS` naming them would be a typed list of 36 where ADR 0014:147 asks
+    for a query.
+
+    **HERE SINCE [#285](https://github.com/aseeber/PyFiji/issues/285), AND IT USED TO BE
+    `tools/command_survey.py`'S — DELIBERATELY.** That function's docstring argued the
+    opposite of this one in as many words: *"read here rather than from `executer`, which
+    could answer the whole question and must not: a survey that asks the registry whether
+    the registry is right is a tautology"*. The argument was sound and it has been
+    outgrown, because a second consumer arrived that is not a survey. `ui/menu_style.py`
+    paints a mark on every row a click will refuse, and a mark drawn from a tools-side copy
+    of this predicate would be a *third* spelling of the fact — the shape #141, #168 and
+    #198 each found, each time as one predicate living in two homes and drifting.
+
+    **The cost is real and is stated rather than hidden**: grader and graded are now one, so
+    `command_survey --check`'s partition can no longer catch a bug in this function. What
+    replaces it is `tests/test_menu_marks.py`, which **clicks** every row the predicate
+    calls unbuilt and requires a `NotTranscribed` from each. That is the direction #141's
+    bug ran in, and reading cannot answer it: eleven confident readings of a class name is
+    exactly what #141 found.
+    """
+    if factory in REFUSALS:
+        return False
+    module = sys.modules.get(factory.__module__)
+    rows = getattr(module, "MENU_ROWS", None) or {}
+    built = getattr(module, "BUILT_LABELS", None)
+    if built is None or label not in rows:
+        return True
+    return label in built
+
+
+#: The two refusal classes whose rows **no ticket will discharge**, which is the half of
+#: ADR 0018's four that `owes_a_ticket` below subtracts. `NoFaithfulForm` is *never* by
+#: `NO_FAITHFUL_FORM`'s own ruling; `NotIj1` is *not by this project* — ADR 0018 §2's
+#: *"stop waiting"*, and ADR 0020's plugin arm is where those rows go instead.
+#:
+#: `NotBuilt` and `NeedsMechanism` are the other two and are deliberately absent: both are
+#: promises that somebody will, which is what a mark on the row is for.
+NO_TICKET_COMING = (NoFaithfulForm, NotIj1)
+
+
+def delegated_to_fiji():
+    """The labels `IJ_Props.txt` gives an `ij.*` class and Fiji's own bridge takes away.
+
+    **The bare tree's half of [#151](https://github.com/aseeber/PyFiji/issues/151).**
+    `register_menu_rows` already follows the retarget when there *is* an install:
+    `MenuRefresher.overrideCommands` rewrites these two entries to `sc.fiji.compat` classes,
+    `DERIVED_FROM` notices the entry changed, and both re-register as `NotIj1`. With no
+    install the vendored props table is all there is, both rows read as ordinary
+    `ij.plugin.*` work, and PyFiji goes on promising a ticket for two rows this project
+    delegated — which is the exact sentence #151 wrote about the *other* tier.
+
+    So the fact is one fact at two ADR 0017 tiers and the answer must not depend on which
+    tier is loaded. `tools/command_survey.py`'s `backlog_rows` reaches it from the other
+    side, through `kind_of` over the measured inventory, and drops the same two rows.
+
+    **`fiji_hooks.OVERRIDES` and not a copy of it.** That tuple is read off
+    `fiji-2.14.0.jar`'s bytecode and already lives in `src/`, so this is a *read* of the
+    measurement rather than a second spelling of it — and two spellings of one set is what
+    `CONTEXT.md` argues against. The import is inside the function and inside `pyfiji.ij1`
+    reaching out to `pyfiji.fiji_hooks`, which is the one direction this package otherwise
+    avoids: `fiji_hooks` imports nothing from `pyfiji` at all, so there is no cycle, and the
+    alternative — a two-entry table here, kept equal to that one by a test — is the copy.
+    See `main_window._build_menus`, which states the same dependency rule the other way for
+    the modules that may not do this.
+
+    **`PLUG_IN_INSTALLER` is deliberately not read.** Its row exists only when an install
+    put it there, and then its entry is a `sc.fiji.compat` class, so `NO_TICKET_COMING`
+    above already answers it. Naming it here would be inert, and an inert entry that looks
+    like coverage is ADR 0014's fifteenth caution.
+    """
+    from pyfiji import fiji_hooks
+    return frozenset(label for label, _class in fiji_hooks.OVERRIDES)
+
+
+def owes_a_ticket(command):
+    """Does a click on `command` refuse **and** is there work somebody could still do?
+
+    PyFiji's own name for map #140's *backlog*, asked of one row
+    ([#285](https://github.com/aseeber/PyFiji/issues/285)). `ui/menu_style.py` draws a mark
+    on every row this answers yes for, so a user can tell a working row from an unbuilt one
+    without clicking it — and the mark is self-extinguishing, because with the Destination
+    answered this returns False everywhere and PyFiji's menus are Fiji's again
+    ([ADR 0021](../../../docs/adr/0021-unbuilt-row-mark.md)).
+
+    Four subtractions, in the order a click meets them:
+
+    * **the repeat slot first, because `Executer`'s test is** (`:37`, and `is_repeat` is the
+      one predicate all four call sites now share). `Process ▸ Repeat Command` re-dispatches
+      whatever the slot holds, so it is not a row with work behind it.
+    * **no entry, so the ladder answers it.** `else_branch`'s rungs refuse by naming a
+      mechanism, and 100 rows take one today. They are *not* marked, and that is the
+      largest thing this predicate leaves unmarked-and-refusing — see ADR 0021 §4, which
+      counts the residue rather than implying there is none.
+    * **`NO_TICKET_COMING`**, above.
+    * **`delegated_to_fiji()`**, above.
+
+    What is left is `not is_built`, which is `NotBuilt`, `NeedsMechanism` and the unbuilt
+    arm of a transcribed class — the three buckets a ticket can take.
+
+    **This is `command_survey.backlog_rows()` seen from inside the program**, and the two
+    are asserted equal over the whole tree by `tests/test_menu_marks.py`. They are reached
+    from opposite directions on purpose: this one asks the registry, that one joins the
+    measured inventory to the measured effects table. A disagreement is a finding in one of
+    them, which is the property #285 asked for — the marked count is then exactly the number
+    `.claude/ralph/campaign.ps1`'s stall detector and `tools/destination_check.py` watch.
+
+    Asked of the **command** — `MenuItem.getActionCommand()`, `QAction.data()` — and not of
+    the drawn label, because `COMMANDS` is keyed by what a click sends: `Help ▸ Examples`'
+    85 rows send a filename and would find no entry under their label.
+    """
+    if is_repeat(command):
+        return False
+    entry = COMMANDS.get(command)
+    if entry is None:
+        return False
+    factory = entry[0]
+    if factory in NO_TICKET_COMING:
+        return False
+    if command in delegated_to_fiji():
+        return False
+    return not is_built(factory, command)
 
 
 #: PyFiji's OWN JUDGEMENT — a fourth kind of table beside `menus.py`'s transcriptions

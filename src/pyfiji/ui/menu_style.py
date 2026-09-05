@@ -45,6 +45,18 @@ or hint in front of either. See `pyfiji.ui.menu`, which applies
 `fiji_menubar.submenu_origin` and `dropdown_origin` on the widget. This module still
 draws the arrow that says a submenu exists; that is the only part of it a style can own.
 
+**One thing here is drawn on no AWT row at all, and it is the only one (#285).** A row a
+click refuses is drawn in `MARK_TEXT` where AWT would draw it in `MENU_TEXT`, so a user can
+tell a working row from an unbuilt one without clicking it. Every other rule in this module
+is a transcription and this one is a divergence; it has its own record,
+[ADR 0021](../../../docs/adr/0021-unbuilt-row-mark.md), because ADR 0006 decides that PyFiji
+reproduces AWT's appearance and this is the one place it deliberately does not. The
+divergence is self-extinguishing: it is visible in exact proportion to how much of map #140
+is left, and when `executer.owes_a_ticket` answers False everywhere nothing is marked and the
+drop-downs are Fiji's again.
+See `MARK_TEXT` for why it is the *label* rather than a glyph after it — that was measured,
+not preferred — and `Ij1Menu.marked` for how a popup says which of its rows they are.
+
 **And the check mark is here now, measured rather than extracted (#22).** ~~Still not
 implemented, because still not measured.~~ It was measured all along — the checked
 `16-bit` row of the popup capture #20 committed carries all 21 pixels of it, and
@@ -87,6 +99,69 @@ SCROLLER_HEIGHT = 0
 #: fails the guard. Only returned while scrolling, where `Ij1Menu` sets the geometry
 #: itself, so nothing else Qt computes from this metric survives to be seen.
 SCROLL_DESKTOP_FRAME = fiji_menubar.POPUP_ITEM_H // 2
+
+
+def relative_luminance(rgb):
+    """WCAG 2.1's `L`, for an sRGB triple. The definition, transcribed.
+
+    Here rather than in `pyfiji.fiji_menubar` on purpose: everything in that module is a
+    number read off Fiji, and this is arithmetic over one. Keeping the measured palette free
+    of derived quantities is what lets a capture comparison stay a comparison.
+    """
+    def channel(c):
+        c /= 255.0
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    r, g, b = (channel(c) for c in rgb)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def contrast_ratio(a, b):
+    """WCAG 2.1's `(L1 + 0.05) / (L2 + 0.05)`, lighter over darker."""
+    dark, light = sorted((relative_luminance(a), relative_luminance(b)))
+    return (light + 0.05) / (dark + 0.05)
+
+
+#: WCAG 2.1 SC 1.4.3's ratio for text below 18 pt. ij1's menu font is 15 px — 11.25 pt — so
+#: the *normal* threshold applies and not the large-text 3:1.
+#:
+#: **Corroborated by the palette rather than imported into it**: `HIGHLIGHT_TEXT` on
+#: `HIGHLIGHT` measures 4.50, which is Windows' own selected-row pair sitting exactly on this
+#: line. So the bar the mark is held to is the bar the transcribed colours already meet, and
+#: `tests/test_menu_marks.py` re-derives both figures rather than pinning either as prose.
+MARK_CONTRAST = 4.5
+
+
+def _brightest_red(background, ratio):
+    """The reddest pure red that still clears `ratio` against `background`.
+
+    A **derivation and not a taste**, which is the whole reason it is a function: the mark's
+    colour is the one thing #285 adds to a palette every other value of which was read off a
+    capture, so it owes the same treatment a measurement gets — something that can tell it
+    from being wrong. Brightest rather than darkest because the mark has to read as *red* at
+    a glance and a red dark enough to pass by a wide margin reads as brown at 15 px.
+    """
+    return max(((r, 0, 0) for r in range(256)
+                if contrast_ratio((r, 0, 0), background) >= ratio),
+               key=lambda rgb: rgb[0])
+
+
+#: The one colour PyFiji's menus draw that Fiji's do not — the label of a row a click will
+#: refuse ([#285](https://github.com/aseeber/PyFiji/issues/285),
+#: [ADR 0021](../../../docs/adr/0021-unbuilt-row-mark.md)).
+#:
+#: **A red label and not a red asterisk after it, and the measurement is why.** #285 asked
+#: for a glyph in the gap between the label's end and the accelerator column, and asked what
+#: that gap is: over all 351 marked rows, laid out by `sizeFromContents` below and measured
+#: with the real `QFontMetrics`, the minimum is **1 px**. It has to be. AWT sizes a drop-down
+#: to its widest item and gives every item that width, so the widest label in a popup ends
+#: exactly `POPUP_WIDTH_PAD` short of the accelerator column — and in eight popups that
+#: widest row is one of the marked ones. An asterisk in this font advances 6 px and a space
+#: and an asterisk 10, so **12 of the 351 have no room** and 10 have not even 6. #285's own
+#: fallback is what that fires: *"if any row has no room, the fallback is red label text for
+#: all 351 -- consistently, never mixed"*. Widening the popup was not available:
+#: [#201](https://github.com/aseeber/PyFiji/issues/201)'s driven geometry references hold
+#: PyFiji's rows to Fiji's rect for rect, so `sizeFromContents` below may not move.
+MARK_TEXT = _brightest_red(fiji_menubar.POPUP_BACKGROUND, MARK_CONTRAST)
 
 
 def _scrolling(widget):
@@ -297,6 +372,28 @@ class Ij1MenuStyle(QProxyStyle):
         label, accel = _split(option.text)
         x = rect.left() + fiji_menubar.POPUP_TEXT_X
         baseline = rect.top() + fiji_menubar.POPUP_BASELINE_Y
+        # **The one divergence from AWT this module draws** (#285). `Ij1Menu.marked` holds
+        # the labels of this popup's rows that a click will refuse, and the mark is a pen
+        # colour rather than an extra draw — see `MARK_TEXT`, where the measurement that
+        # ruled out a glyph in the gap is written out.
+        #
+        # `label`, not the whole of `option.text`: the tab and the accelerator after it are
+        # Qt's carriage, and `_split` above is the same cut `main_window` makes when it
+        # fills the set. Asked of the *popup* rather than of the action because a style is
+        # handed an option and a widget and never the `QAction` — and within one popup a
+        # label is a key, which is not true of the tree: `path` is unique over all 527 rows
+        # and a path is its popup plus its label, so the only duplicates within a popup are
+        # separators, which never reach this branch.
+        #
+        # **It yields in the two states where AWT's own colour carries information**, which
+        # is a cost and is counted in ADR 0021 §4 rather than left to be noticed. A selected
+        # row inverts to `HIGHLIGHT_TEXT` on `HIGHLIGHT`, and `MARK_TEXT` on that blue
+        # measures 1.15:1 — the mark would not be a mark, it would be an unreadable label.
+        # A disabled row is embossed, which says *this row cannot be clicked at all*, and
+        # overwriting it would replace one meaning with another; no row in the tree is
+        # disabled today (measured, `command_survey`'s `enabled` column, 0 of 1278). So the
+        # mark is on every marked row except the one the pointer is currently over.
+        marked = label in getattr(widget, "marked", ())
         if not enabled and not selected:
             # awt_MenuItem.cpp:441-447. Two draws, and the offset copy goes down
             # first so the shadow copy sits on top of it.
@@ -308,7 +405,8 @@ class Ij1MenuStyle(QProxyStyle):
             painter.setPen(QColor(*(fiji_menubar.HIGHLIGHT_TEXT if enabled
                                     else fiji_menubar.GRAY_TEXT)))
         else:
-            painter.setPen(QColor(*fiji_menubar.MENU_TEXT))
+            painter.setPen(QColor(*(MARK_TEXT if marked
+                                    else fiji_menubar.MENU_TEXT)))
         painter.drawText(x, baseline, label)
 
         if accel:
