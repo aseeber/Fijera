@@ -66,7 +66,10 @@ function Get-BacklogCount {
     # dies on a reading it only uses for the stall detector has inverted its priorities.
     $prev = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
-    $out = & $venvPython -c "import sys; sys.path.insert(0, 'tools'); import command_survey as cs; o, c = cs.pyfiji_rows(); print(len(cs.backlog_rows(o, c)))" 2>&1
+    # One definition of *discharged*, read from the oracle rather than re-spelled here: a
+    # wave that transcribes classes and leaves honest `NeedsMechanism` refusals moves this
+    # number and not `len(backlog_rows())`, which is what the first version counted (#300).
+    $out = & $venvPython (Join-Path $ralph 'destination_check.py') --undischarged 2>&1
     $code = $LASTEXITCODE
     $ErrorActionPreference = $prev
     if ($code -ne 0) { return -1 }
@@ -95,14 +98,14 @@ if ($backlogStart -lt 0) {
     Write-Host "Could not derive the backlog count -- fix that before running unattended." -ForegroundColor Red
     exit 1
 }
-Write-Host "Backlog at campaign start: $backlogStart rows." -ForegroundColor Green
+Write-Host "Undischarged rows at campaign start: $backlogStart (rows still somebody's to build; NeedsMechanism refusals are not counted -- #300)." -ForegroundColor Green
 
 $spent = 0
 $backlogBefore = $backlogStart
 $stopReason = "wave limit ($MaxWaves) reached"
 
 for ($wave = 1; $wave -le $MaxWaves; $wave++) {
-    Write-Banner "Wave $wave -- backlog $backlogBefore rows, $($MaxIterations - $spent) iteration(s) left in the budget"
+    Write-Banner "Wave $wave -- $backlogBefore undischarged rows, $($MaxIterations - $spent) iteration(s) left in the budget"
 
     # ---- Emit. The emitter is idempotent on the body marker, so a wave interrupted last
     # night resumes rather than duplicates: already-raised tickets are skipped and only the
@@ -172,9 +175,9 @@ for ($wave = 1; $wave -le $MaxWaves; $wave++) {
         $stopReason = "could not re-derive the backlog after wave $wave"
         break
     }
-    Write-Host "`nWave $wave done: backlog $backlogBefore -> $backlogAfter." -ForegroundColor Green
+    Write-Host "`nWave $wave done: undischarged rows $backlogBefore -> $backlogAfter." -ForegroundColor Green
     if ($backlogAfter -ge $backlogBefore) {
-        $stopReason = "stall: wave $wave landed nothing (backlog $backlogBefore -> $backlogAfter)"
+        $stopReason = "stall: wave $wave discharged nothing (undischarged rows $backlogBefore -> $backlogAfter)"
         break
     }
     $backlogBefore = $backlogAfter
