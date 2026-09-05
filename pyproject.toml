@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 name = "pyfiji"
 version = "0.0.1"
 description = "A pure-Python ImageJ/Fiji with an identical GUI"
-readme = "CONTEXT.md"
+readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     # Qt per docs/adr/0002-gui-toolkit.md, under LGPLv3 per ADR 0004.
