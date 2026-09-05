@@ -304,8 +304,10 @@ a hazard you have prevented.
 
 ## Running unattended
 
-Each iteration takes one ticket, opens a PR, and -- if the loop's own ratchet run is clean --
-merges it and closes the issue. To work the frontier down:
+Each iteration takes one ticket, opens a PR, merges `origin/main` into the branch if main has moved
+since the branch was cut (so the gate grades the tree that will actually become main -- a conflict
+is left for a human, and it will be the three pinned-count files), and -- if the loop's own
+ratchet run is clean -- merges it and closes the issue. To work the frontier down:
 
 ```powershell
 .\.claude\ralph\ralph.ps1 -Iterations 14

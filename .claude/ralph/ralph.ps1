@@ -515,6 +515,65 @@ for ($i = 1; $i -le $Iterations; $i++) {
             continue
         }
 
+        # **Main first, then the gate -- because the gate must grade the tree that will become
+        # main, and that is not this branch.** The branch was cut from main at preflight, and an
+        # iteration runs for one to three hours; a human merging another PR in that window is
+        # ordinary, and it happened three times on 2026-09-05. Without this step the ratchets
+        # were paid for on a tree that never landed, `gh pr merge` then refused with *"the merge
+        # commit cannot be cleanly created"*, and the refusal was counted as a failure the work
+        # had not earned -- three of those stopped a campaign with two iterations unspent.
+        #
+        # So origin/main is merged INTO the branch here, before anything is graded, and a clean
+        # merge is pushed so the PR shows the tree that was actually graded. A conflict is named
+        # as one and left for a human: the loop cannot resolve a merge, and it will always be the
+        # same three files, because every row landing moves the same pinned counts
+        # (`tools/port_barrier.py`, `tests/test_menus.py`, `tests/test_command_registry.py`) by
+        # its own delta. The failure is counted because a human must act before the next one
+        # can land, which is what the counter is for -- but the message says whose it is.
+        git fetch --quiet origin
+        $behind = [int]((git rev-list --count "HEAD..origin/main") | Out-String).Trim()
+        if ($behind -gt 0) {
+            Write-Host "  main moved by $behind commit(s) since this branch was cut -- merging origin/main in before the gate." -ForegroundColor Yellow
+            $prevEap = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue'
+            $mergeOut = git merge --no-edit origin/main 2>&1
+            $mergeExit = $LASTEXITCODE
+            $conflicted = @()
+            if ($mergeExit -ne 0) {
+                $conflicted = @(git diff --name-only --diff-filter=U)
+                git merge --abort 2>&1 | Out-Null
+            }
+            else {
+                $pushOut = git push --quiet origin $branch 2>&1
+                $pushExit = $LASTEXITCODE
+            }
+            $ErrorActionPreference = $prevEap
+            if ($mergeExit -ne 0) {
+                Write-Host "CONFLICT with main in: $($conflicted -join ', '). Ralph cannot resolve a merge; the PR stays open for a human." -ForegroundColor Red
+                $pr = (Invoke-Gh pr list --repo $Repo --head $branch --json number --jq '.[0].number').Text
+                if ($pr) {
+                    $note = "Ralph did not grade or merge this: main moved by $behind commit(s) while the iteration ran, " +
+                            "and merging origin/main into this branch conflicts in: " + ($conflicted -join ', ') + ". " +
+                            "Every row landing moves the same pinned counts, so this is a human merge, not a defect in " +
+                            "the work -- resolve as main's value plus this PR's delta and read the pins back off " +
+                            "port_barrier --check. See .claude/ralph/ralph.ps1 (the sync-before-gate step)."
+                    Invoke-Gh pr comment $pr --repo $Repo --body $note | Out-Null
+                    Write-Host "Commented on PR #$pr; it stays open." -ForegroundColor Yellow
+                }
+                $consecutiveFailures++
+                Reset-ToMain -Why "conflict with main, iteration $i"
+                if ($consecutiveFailures -ge $MaxConsecutiveFailures) { break }
+                continue
+            }
+            if ($pushExit -ne 0) {
+                Write-Host "  merged origin/main in, but the push failed: $(($pushOut | Out-String).Trim())" -ForegroundColor Yellow
+                Write-Host "  grading the merged tree anyway; the PR will show the pre-merge branch until the push succeeds." -ForegroundColor Yellow
+            }
+            else {
+                Write-Host "  merged origin/main in and pushed; the gate grades the tree that will become main." -ForegroundColor DarkGray
+            }
+        }
+
         $failed = Invoke-Ratchets -SkipSlow:$SkipSlowRatchets
         if ($failed.Count -gt 0) {
             # main is untouched and the PR is open, so this costs one ticket, not the run.
