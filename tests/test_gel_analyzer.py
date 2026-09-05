@@ -1,4 +1,4 @@
-"""Seven rows, one submenu, and the mechanism the title names is not the one they wait on — #290.
+"""Seven rows, one submenu, and the mechanism the title names is not the one that gates them — #290.
 
 `ij.plugin.GelAnalyzer` reads like a plotting ticket: `ProfilePlot`, a drawing context on an
 `ImageProcessor`, a `Plots` window with a mouse-handling canvas, `Toolbar` as an object. Every
@@ -266,18 +266,46 @@ def test_replot_can_never_reach_its_own_body_in_any_state():
 # 3. Gel Analyzer Options..., and the cell no 28-key comparison can check
 # ---------------------------------------------------------------------------
 
-def test_this_rows_whole_observable_is_a_key_the_instrument_cannot_produce():
+def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all():
     """**Said out loud, because the alternative is a test that passes having watched nothing.**
 
-    Every other built row in this tree is asserted with `command_survey.observable`, over keys
-    `PRODUCED` can answer. `prefs` is not one of them, so the cell below is compared against
-    its own recorded *text* — a weaker instrument, and this is where that is recorded rather
-    than left for a reader to notice.
+    The module docstring's first draft called this *the first* built row whose observable
+    `PRODUCED` cannot answer, and deriving it refuted that: **six** built rows have a cell
+    naming an unanswerable key. What is true — and what makes this row's evidence weaker than
+    any of theirs — is that the other five carry answerable keys *beside* the unanswerable
+    ones, so `observable()` still compares something on them. This row's cell is one key and
+    that key is `prefs`.
+
+    Derived over the whole reference rather than listed, so a sixth row of this shape arriving
+    makes the docstring's claim fail here instead of quietly becoming untrue.
     """
-    cell = ROWS["Gel Analyzer Options..."]["after_a"]
-    keys = [key for key, _ in cs.cell_keys(cell)]
-    assert keys == ["prefs"], "the whole of this row's observable"
-    assert not set(keys) <= set(cs.PRODUCED), "and PRODUCED cannot answer it"
+    unanswerable, blind = [], []
+    for row in cs.effects():
+        label = row["label"]
+        if label not in executer.COMMANDS:
+            continue
+        factory, _ = executer.COMMANDS[label]
+        if not cs.is_built(factory, label):
+            continue
+        for which in ("after_a", "after_b"):
+            if row[which] in ("-", ""):
+                continue
+            keys = {key for key, _ in cs.cell_keys(row[which])}
+            if keys and not keys <= set(cs.PRODUCED):
+                unanswerable.append(label)
+                if not keys & set(cs.PRODUCED):
+                    blind.append(label)
+            break
+
+    assert len(unanswerable) == 6, "built rows with an unanswerable key in their cell"
+    assert sorted(blind) == ["Concatenate...", "Gel Analyzer Options...",
+                             "Image Sequence...", "Merge Channels..."], (
+        "and four with nothing answerable beside it")
+    shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
+              for label in blind}
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 3, (
+        "three of the four are one shape — a window and a log line")
+    assert shapes["Gel Analyzer Options..."] == ("prefs",), "and this one is not that shape"
 
 
 @pytest.mark.parametrize("which", ["a", "b"])

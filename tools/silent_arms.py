@@ -225,7 +225,17 @@ POPULATION_FLOOR = 120
 #: row-level, which is exactly the distance `exposure`'s docstring says it cannot see and
 #: `mechanism_reach` can. A rise is not automatically progress-in-reverse; read which module it
 #: came from before treating it as one.
-ROW_EXPOSURE = 39
+#:
+#: **39 -> 42 with [#290](https://github.com/aseeber/PyFiji/issues/290)**, and it is the same
+#: shape a second time, from a module that arrived with gaps rather than without them.
+#: `ij1/gel_analyzer.py` names three absences -- `invertedLut` (a field ij1 writes and never
+#: reads), `IJ.register` (garbage-collection pinning, which has no Python meaning) and
+#: `ImagePlus.draw` -- and registers **seven** rows: four are declared in `MENU_GAPS` and land
+#: in the other column, and the three that run land here. So the population went 55 -> 62 and
+#: the exposure 39 -> 42, which is the arithmetic #295 predicted: only a *built* row can be
+#: exposed, because a declared one is declared. Two arrivals now, one with every row built and
+#: one with a majority declared, and the upper bound rose in both.
+ROW_EXPOSURE = 42
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

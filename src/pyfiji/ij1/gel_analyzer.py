@@ -30,8 +30,8 @@ the box and not the plotter, because it is the one row where the box outlived th
 
 So the mechanism this ticket is really queued behind is the one
 `simple_commands.about_plugins_help` already waits on: **a modal message box for
-`IJ.showMessage`**. It is one of the seven `tools/mechanism_reach.py` ranks, and until this
-ticket every row behind it was `ij.plugin.SimpleCommands`'; read the live figure off that
+`IJ.showMessage`**. It is one of the mechanisms `tools/mechanism_reach.py` ranks, and until
+this ticket every row behind it was `ij.plugin.SimpleCommands`'; read the live figure off that
 tool, which is careful to say that none of its six readings is a measurement.
 
 `IJ.error` exists here and is not it — `simple_commands.about_plugins_help` has the argument,
@@ -69,11 +69,18 @@ did first.
 THE ROW THAT RUNS AND THE CELL THE INSTRUMENT CANNOT CHECK
 =========================================================
 `Gel Analyzer Options...`'s cell is `prefs=(+.gel.hscale=1.0,+.gel.options=0,+.gel.vscale=1.0)`
-on both specimens, and **`prefs` is not one of `command_survey.PRODUCED`'s 28 keys**. So this
-is the first built row in the tree whose whole observable is a key the 28-key comparison
-cannot answer: `tests/test_gel_analyzer.py` asserts it against the cell's own text instead,
-which is a weaker instrument and is said out loud rather than hidden behind a passing
-`observable()` call.
+on both specimens, and **`prefs` is not one of `command_survey.PRODUCED`'s 28 keys**. So the
+cell is asserted against its own recorded *text* rather than through `observable()`, which is
+a weaker instrument and is said out loud rather than hidden behind a passing call.
+
+**It is neither the first nor the only such row, and the first draft of this paragraph
+claimed both.** Derived: **six** built rows have a cell naming a key `PRODUCED` cannot answer,
+and **four** of those have nothing answerable beside it — so `observable()` compares *nothing*
+on any of the four. Three of the four are one shape, `(log, threw, wins)`, which is a window
+appearing and a log line; this is the fourth and the only one that is `prefs`. That is a
+narrower and more useful claim than *"the first"*, and the reason it is here is that a
+sentence which had been written and not derived was wrong twice over.
+`tests/test_gel_analyzer.py` re-derives the whole partition rather than restating the names.
 
 The `0` is the macro fork and **not** the dialog's default. `labelWithPercentages` and
 `invertPeaks` are both true at `:32-34` (`PERCENT+INVERT` = 10), so a click that accepts what
