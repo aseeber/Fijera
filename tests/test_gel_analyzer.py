@@ -86,7 +86,8 @@ def _clean(sample_row_state):
     macro.set_options(None)
 
 
-_STATICS = ("save_id", "n_lanes", "save_n_lanes", "first_rect", "plots_canvas",
+_STATICS = ("_statics_loaded",
+            "save_id", "n_lanes", "save_n_lanes", "first_rect", "plots_canvas",
             "ip_lanes", "gel", "plot_height", "options", "uncalibrated_od",
             "label_with_percentages", "outline_lanes", "invert_peaks",
             "vertical_scale_factor", "horizontal_scale_factor", "overlay",
@@ -348,6 +349,7 @@ def test_the_measured_arm_and_the_default_arm_differ_by_ten(staged):
     assert gel_analyzer.options == 0, "the arm the reference measured"
 
     prefs.reset()
+    gel_analyzer.reset_statics()
     gel_analyzer._load_statics()
     macro.set_options(None)
     executer.run("Gel Analyzer Options...")
@@ -363,6 +365,7 @@ def test_the_three_flags_are_a_packed_word_and_outline_has_no_writer(staged):
     """
     assert len(re.findall(r"options \|= ", JAVA)) == 3, "OD, PERCENT and INVERT — not OUTLINE"
     prefs.set(prefs.GEL_OPTIONS, float(gel_analyzer.OUTLINE))
+    gel_analyzer.reset_statics()
     gel_analyzer._load_statics()
     assert gel_analyzer.outline_lanes is True
     macro.set_options(REFERENCE_ARM)

@@ -179,9 +179,12 @@ plot_height = 0
 #: initialiser**, so the file is read once per process and `showDialog`'s write (`:165`)
 #: is never re-read. `prefs.GEL_OPTIONS` carries that timing and what follows from it.
 #:
-#: Filled by `_load_statics` below rather than written here, which is `new_image.STATICS`'
-#: arrangement and its reason: ij1 cannot repeat a class-load read and a test has to be
-#: able to, so the reading is a call rather than an import side effect nobody can rerun.
+#: Filled by `_load_statics` on the first dispatch rather than written here, which is
+#: `animator._animation_rate`'s arrangement and its two reasons: **`prefs.load` must run before
+#: any `get`** and a module-level read fires whenever this module is first imported — and
+#: `executer`'s walk imports every module in this package, so an import-time read here made
+#: `command_survey.pyfiji_tree`'s `prefs.load()` raise `PrefsLoadedTooLate`. Read **once**
+#: either way, which is the semantics of a static field initialiser.
 options = 0
 
 #: `:31-34` — the packed word unpacked. `outlineLanes` has **no `|=` anywhere in the
@@ -198,16 +201,29 @@ vertical_scale_factor = 1.0
 horizontal_scale_factor = 1.0
 
 
+#: Whether `_load_statics` has run. Not ij1's — the JVM's class loader is what makes its five
+#: initialisers fire exactly once — and here for the same reason `animator.reset` exists.
+_statics_loaded = False
+
+
 def _load_statics() -> None:
-    """`:30-36`'s five field initialisers, run once at import — `new_image._load_statics`.
+    """`:30-36`'s five field initialisers, run once on the first dispatch.
 
     `(int)` on `:30` is Java's narrowing cast of the `double` overload's answer, so a file
     holding `9.7` selects `OD+INVERT` exactly as it would in ij1. The other two keep the
     double.
+
+    **Called from `run` rather than at import**, which is as close to a class load as Python
+    gets: ij1 loads `GelAnalyzer` the first time an `Analyze ▸ Gels` row dispatches, and
+    nothing else in the process touches these five before then.
     """
+    global _statics_loaded
     global options, uncalibrated_od, label_with_percentages, outline_lanes, invert_peaks
     global vertical_scale_factor, horizontal_scale_factor
 
+    if _statics_loaded:
+        return
+    _statics_loaded = True
     options = int(prefs.get(prefs.GEL_OPTIONS))                # :30
     uncalibrated_od = (options & OD) != 0                      # :31
     label_with_percentages = (options & PERCENT) != 0          # :32
@@ -217,7 +233,10 @@ def _load_statics() -> None:
     horizontal_scale_factor = prefs.get(prefs.GEL_HSCALE)      # :36
 
 
-_load_statics()
+def reset_statics() -> None:
+    """Not ij1's — a class-load read has no reset, and tests need one. `animator.reset`."""
+    global _statics_loaded
+    _statics_loaded = False
 
 #: `overlay`, `:37` — the lane boxes, **a plain list of `Roi` per ADR 0007 §6**. ij1's
 #: `updateRoiList` decorates it with `drawLabels(true)`, `setLabelColor(Color.white)` and
@@ -305,6 +324,10 @@ class GelAnalyzer:
         `tests/test_gel_analyzer.py` asserts both halves.
         """
         global n_lanes, save_n_lanes, save_id, ip_lanes, overlay
+
+        # The class load, which in ij1 is the JVM's and here is the first dispatch. See
+        # `_load_statics` for why it is not an import side effect.
+        _load_statics()
 
         if arg == "options":                                    # :47-50
             self.show_dialog()
