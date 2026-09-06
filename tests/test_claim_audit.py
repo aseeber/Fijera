@@ -726,6 +726,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         issue unable to say which row raised it, and the path is the only part of a
         `NeedsMechanism` message that identifies the row at all.
 
+    **Seven to eight with [#305](https://github.com/aseeber/PyFiji/issues/305)**, and the one
+    it adds is the **first** of the eight to be named as a *precondition* rather than as a gap,
+    a location or a path word:
+
+      * `FileInfo` arrives from `File ▸ Revert`, whose sentence is *"which File > Revert
+        constructs over the image's original FileInfo and hands the image to"*. PyFiji has
+        `ij1/file_info.py`, so `transcribes` says yes — and the name is load-bearing anyway,
+        because `ImagePlus.revert` returns at `:2303-2306` on a null one. The row is dead
+        without a `FileInfo`, and a sentence that dropped it would name a mechanism
+        (`ij.io.FileOpener`) whose whole argument is the thing left out.
+      * A fifth shape, then: the other seven are what is missing, where the field lives, the
+        refusing class's own arm, or a capitalised menu word. This one is what the mechanism is
+        *given*. Not sharpenable and not droppable, which is the same conclusion by a third
+        route.
+
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
@@ -734,7 +749,7 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     assert ca.owed_by_a_prose_ruling() == frozenset({
         "Results" + "Table", "IJ." + "getDirectory",
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
-        "Over" + "lay", "Opt" + "ions"})
+        "Over" + "lay", "Opt" + "ions", "File" + "Info"})
 
     ex = ca._executer()
     monkeypatch.setitem(ex.MECHANISM_GAPS, "Fonts...",

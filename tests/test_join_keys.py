@@ -811,7 +811,12 @@ def test_the_tree_is_green(capsys):
     assert "94 sites in 31 file(s), 69 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
-    assert "130 read(s) in 22 tool(s); 3 reached one hop" in out
+    # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
+    # time this line has moved while the one above it has not: all three new reads are
+    # `mechanism_reach.findings` spelling `by_reading.get('guarded'/'partial', {})` again at two
+    # more clauses, so the site count rises and the *ruling* count holds. That gap is what
+    # `READS['default']` and `READS['defaults']` are two numbers for.
+    assert "133 read(s) in 22 tool(s); 3 reached one hop" in out
     assert "2 of 424" in out                              # the rate the named default hid
     assert "REMOVED, and pinned so the reading outlives the fix" in out
     assert "<-- collides" in out                       # the one that stays, printed as such

@@ -205,9 +205,22 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: defs with nothing about the eight. #294's nine-rows-none-run and this one's five-run-eight-
 #: refuse are the two shapes that most need `--pane backlog` read beside them, and in opposite
 #: directions: there the pins over-report the refusal and here they under-report it.
+#: **128 -> 129 and 21 -> 22 with [#305](https://github.com/aseeber/PyFiji/issues/305), on
+#: seven rows of which seven refuse and no module is added.** The pins move by exactly one
+#: each and both of them are the *same* def — `commands._refuse`, a two-line helper whose whole
+#: body raises the sentence out of `NOT_TRANSCRIBED`. That is `gel_analyzer._refuse`'s shape and
+#: the third module to take it.
+#:
+#: Read beside #288's line above, this is the reading these two pins exist for. There, eight
+#: refusals cost **zero** whole-body refusals because `MENU_GAPS` entries are sentences in a
+#: dict; here, seven refusals cost **one**, and it is one because the seven share a helper
+#: rather than because six of them are cheaper. **So neither pin counts refused rows and the
+#: ratio between them counts nothing at all** — what `WHOLE_BODY_REFUSALS` measures is how many
+#: *functions* exist only to decline, and a ticket that declines seven rows through one helper
+#: moves it as far as a ticket that declines one.
 MODULES = 118               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 128         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 21    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 129         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 22    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

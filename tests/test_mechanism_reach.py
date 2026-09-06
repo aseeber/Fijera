@@ -96,14 +96,78 @@ def test_an_incomplete_walk_looks_more_discriminating_than_a_complete_one():
 
     `partial` is this walk with its own three completions removed — no constructor spans, no
     one-line method bodies, no inherited entry methods. It rules out **more** than `guarded`
-    does on every mechanism, which is the whole point: the apparent discrimination of a static
-    reachability reading is a measure of the walk's blindness, not of ij1's structure. So a
-    future reach table that *does* separate the mechanisms is evidence about the tool, and this
-    is the assertion that says so.
+    does on every **broad** mechanism, which is the whole point: the apparent discrimination of
+    a static reachability reading is a measure of the walk's blindness, not of ij1's structure.
+    So a future reach table that *does* separate the mechanisms is evidence about the tool, and
+    this is the assertion that says so.
+
+    **`NARROW` is the exception and [#305](https://github.com/aseeber/PyFiji/issues/305)
+    measured it.** A mechanism the graph pins to a single row has nothing for the completions
+    to buy, so the honest assertion there is `partial == guarded` — which is *stronger* than
+    the inequality, not an exemption from it, and is asserted below as an equality rather than
+    skipped. Both halves are checked over the derived set as well as the pinned one, so a
+    mechanism drifting between them fails here.
     """
     per = {(row["reading"], row["mechanism"]): int(row["ruled_out"]) for row in mr.load()}
-    for mechanism in sorted(mr.SITES):
+    sizes = {int(row["of_rows"]) for row in mr.load()}
+    assert len(sizes) == 1, "one population, so `narrow` is one comparison"
+    of_rows = sizes.pop()
+    narrow = {m for m in mr.SITES if per[("guarded", m)] >= of_rows - 1}
+    assert narrow == set(mr.NARROW), (narrow, mr.NARROW)
+    for mechanism in sorted(set(mr.SITES) - narrow):
         assert per[("partial", mechanism)] > per[("guarded", mechanism)], mechanism
+    for mechanism in sorted(narrow):
+        assert per[("partial", mechanism)] == per[("guarded", mechanism)], mechanism
+
+
+def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
+    """The two clauses #305 added, each planted rather than argued.
+
+    `NARROW` exempts its members from one inequality and from the `discrimination` spread, so
+    it is exactly the kind of table that goes wrong silently: an entry nobody derives is an
+    entry that could name anything. Both directions are planted — a name the calibration does
+    not derive, and a derived name the pin does not hold — because the two failures have
+    different consequences. The first over-exempts and the second under-exempts, and only the
+    first would ever be written by hand.
+    """
+    assert mr.NARROW == ("ImageJ.quit",), "this test's premise; re-read the pin before editing"
+
+    monkeypatch.setattr(mr, "NARROW", ("ImageJ.quit", "ij.io.SaveDialog"))
+    over, _ = mr.findings()
+    assert any("NARROW pins" in f for f in over), over
+
+    monkeypatch.setattr(mr, "NARROW", ())
+    under, _ = mr.findings()
+    assert any("NARROW pins" in f for f in under), under
+    # And with the pin emptied, the `discrimination` spread goes back to being dominated by its
+    # narrowest member, which is the failure #305 met: the pin really is what holds that clause
+    # up, rather than being a spare belt beside the derived exemption. (The `partial > guarded`
+    # clause does **not** come back, and that is the design: it excludes on the *derived* set,
+    # so it repairs itself. Only the spread reads the pin.)
+    assert any("discrimination:" in f for f in under), under
+    assert not any("no longer rules out more than" in f for f in under), under
+
+
+def test_a_narrow_mechanism_the_completions_start_reaching_is_a_finding(monkeypatch):
+    """The other new clause, and it is the one that catches a mechanism ceasing to be narrow.
+
+    `partial == guarded` is the whole content of the exemption: if the walk's three completions
+    ever buy something at a `NARROW` site, either the mechanism widened or an edge appeared,
+    and both are readings. Planted by moving the `partial` figure rather than by editing the
+    asset, so the clause is exercised without the digest going red for a second reason.
+    """
+    real = mr.calibrate
+
+    def widened(tree, population=None):
+        rows = real(tree, population)
+        for row in rows:
+            if row["mechanism"] == "ImageJ.quit" and row["reading"] == "partial":
+                row["ruled_out"] = str(int(row["ruled_out"]) - 1)
+        return rows
+
+    monkeypatch.setattr(mr, "calibrate", widened)
+    found, _ = mr.findings()
+    assert any("is NARROW" in f and "ImageJ.quit" in f for f in found), found
 
 
 def test_no_row_backing_class_is_left_without_an_arm(tree):
@@ -565,10 +629,20 @@ def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
     criterion would have been met by a table of zeroes. Two halves, and the second is a property
     of the derivation rather than an observation: `barrier` is a strict subset of `transcribed`, so
     a row cannot stop reaching a mechanism it reached before.
+
+    **`NARROW` is exempt from the first half and not from the second**
+    ([#305](https://github.com/aseeber/PyFiji/issues/305)). `ImageJ.quit` reaches one row at
+    either boundary — the row that names it — so it gains nothing, and that is the mechanism
+    being pinned to its own row rather than the two walks agreeing. The *"boundaries are the
+    same walk"* claim is about mechanisms with room to move, exactly as `partial > guarded`
+    next door is. The second half stays universal, because a strict subset cannot lose a row
+    however narrow the mechanism.
     """
     moved = mr.delta(tree, mr.rows())
     assert len(moved) == len(mr.SITES)
-    assert all(row["gained"] for row in moved), \
+    assert all(row["gained"] for row in moved if row["mechanism"] not in mr.NARROW), \
         "no mechanism gained a row, so the two boundaries are the same walk"
+    assert all(not row["gained"] for row in moved if row["mechanism"] in mr.NARROW), \
+        "a NARROW mechanism gained a row, so it is not pinned to a single one any more"
     assert all(row["lost"] == [] for row in moved), \
         "a row stopped reaching a mechanism, which a strict subset of the old boundary cannot do"
