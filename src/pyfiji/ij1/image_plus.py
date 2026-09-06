@@ -1990,23 +1990,91 @@ class ImagePlus:
         self.roi = None
 
     def set_overlay(self, overlay):
-        """setOverlay(Overlay), ImagePlus.java:3315-3325, minus the canvas.
+        """setOverlay(Overlay), ImagePlus.java:3379-3385 — **and it un-hides.**
 
             this.overlay = overlay;
-            overlay = null;                      // (the parameter, not the field)
-            if (getCanvas()!=null) getCanvas().setOverlay(overlay);
+            setHideOverlay(false);
+            ImageCanvas ic = getCanvas();
+            if (ic!=null)
+                ic.repaintOverlay();
 
-        ij1 also **clears `hideOverlay`** here? It does not — and that absence is worth
-        recording, because it means `setOverlay` on an image whose overlay is hidden installs
-        an overlay nothing will draw. `Duplicator` never sets the flag, so its outputs are
-        always visible; what it *reads* is the source's (`:280`, `:333`, `:390`, `:459`).
+        **This docstring said the opposite for fifty-odd tickets, and the line range it cited
+        was another method's.** The words were *"ij1 also clears `hideOverlay` here? It does
+        not — and that absence is worth recording"*, under `:3315-3325`, which in the pinned
+        1.54p tree is the middle of `flattenImage`. `setOverlay(Overlay)` is at `:3379` and
+        its second statement is `setHideOverlay(false)`.
+        [#288](https://github.com/aseeber/PyFiji/issues/288) found it because
+        `OverlayCommands.addSelection` and `.remove` both end in this call and both have a
+        watched `hideovl` cell — `docs/wayfinder/image-census.pristine.a.tsv:235`.
 
-        A list of `Roi`, per ADR 0007 §6, so there is no `Overlay` object to null out.
+        A prose absence outliving what it described is `tools/silent_arms.py`'s subject and
+        `CONTEXT.md`'s hundred-and-thirteenth caution; what makes this one worse than the
+        `maximum_finder` case that tool was built for is that the sentence was a **positive
+        claim about ij1's source**, checkable by reading four lines, and `line_citations`
+        cannot reach it: its gate 3 wants a string literal in the statement and a docstring's
+        header range carries none.
+
+        `repaintOverlay` is not transcribed — `ui/canvas.py` paints `self.roi` and no overlay
+        at all, which is the display half of ADR 0007 §6 and is
+        [#288](https://github.com/aseeber/PyFiji/issues/288)'s left-behind.
+
+        A list of `Roi`, per ADR 0007 §6, so there is no `Overlay` object to hand a canvas.
         """
-        self.overlay = overlay
+        self.overlay = overlay                                 # :3380
+        self.set_hide_overlay(False)                           # :3381
+
+    def set_hide_overlay(self, hide) -> None:
+        """setHideOverlay, ImagePlus.java:3417-3422 — the writer this field had no row for.
+
+            hideOverlay = hide;
+            ImageCanvas ic = getCanvas();
+            if (ic!=null && ic.getOverlay()!=null)
+                ic.repaint();
+
+        `Image ▸ Overlay ▸ Hide Overlay` and `Show Overlay` are the two rows that call it
+        directly ([#288](https://github.com/aseeber/PyFiji/issues/288),
+        `OverlayCommands.java:275` and `:282`); `setOverlay` above and `toggleOverlay` below
+        are the two that call it in passing, and it was the second pair that made the field
+        wrong rather than merely unwritten.
+
+        NOT TRANSCRIBED: the repaint (`:3419-3421`). `ImageCanvas` here is geometry — it has
+        no `getOverlay` and `ui/canvas.py` draws no overlay — so the guard's second conjunct
+        has nothing to answer and the arm taken is the one that repaints nothing. The
+        observable this row is measured on is the **field**: `hideovl 0>1`, watched by
+        `tools/image_census.py` and by nothing in `command-effects.tsv`, which is why all
+        three of the trio's cells there read `-`.
+        """
+        self.hide_overlay = bool(hide)                         # :3418
+
+    def toggle_overlay(self) -> bool:
+        """toggleOverlay, ImagePlus.java:3428-3444 — `Image ▸ Overlay ▸ Toggle Overlay`.
+
+            if (getOverlay()!=null)
+                setHideOverlay(!hideOverlay);
+            else {
+                RoiManager rm = RoiManager.getInstance();
+                if (rm!=null) { ... }
+            }
+            return hideOverlay;
+
+        **The `else` is the ROI Manager's show-all list and PyFiji reaches it with `rm` null
+        every time**, because there is no `ij.plugin.frame.RoiManager` here at all — which is
+        the state ij1 is in whenever that window is closed, and the arm ij1 then takes is to
+        do nothing and return the field unchanged. Named rather than dropped: the day a ROI
+        Manager lands, this is a branch and not a comment. `Image ▸ Overlay ▸ From ROI
+        Manager` and `To ROI Manager` are the two rows that refuse by naming that class, so
+        the absence is already priced one module over
+        ([#288](https://github.com/aseeber/PyFiji/issues/288)).
+
+        Both arms of the toggle are measured, which is why `image_census.BOTH_ARMS` holds this
+        row and not its two siblings: pristine is `hideovl 0>1` and armed is `1>0`.
+        """
+        if self.overlay is not None:                           # :3429
+            self.set_hide_overlay(not self.hide_overlay)       # :3430
+        return self.hide_overlay                               # :3443
 
     def get_hide_overlay(self) -> bool:
-        """getHideOverlay, ImagePlus.java:3357-3359 — `return hideOverlay`.
+        """getHideOverlay, ImagePlus.java:3424-3426 — `return hideOverlay`.
 
         **`Duplicator` reads it on all four doors and never writes it**, and it is the one
         input that decides whether the overlay travels at all: every copy is guarded by
@@ -2014,9 +2082,10 @@ class ImagePlus:
         to an image with **no** overlay — the hiding is not copied, the overlay is dropped.
         Two rows of the reference differ in nothing else.
 
-        The writer is `Image ▸ Overlay ▸ Hide Overlay` (`setHideOverlay`), which PyFiji has
-        no row for; the field is here because reading it is transcription and inventing
-        `False` at each of the four call sites would not be.
+        The writer is `Image ▸ Overlay ▸ Hide Overlay` (`set_hide_overlay` above), and it
+        landed with that row in [#288](https://github.com/aseeber/PyFiji/issues/288). Before
+        it the field was read on four `Duplicator` doors and written by nothing, which is why
+        `set_overlay`'s missing `setHideOverlay(false)` could sit there unobserved.
         """
         return self.hide_overlay
 
@@ -2937,7 +3006,12 @@ class ImagePlus:
         overlay2 = self.overlay                           # :463
         self.changes = False                              # :464
         self.close()                                      # :465-466, `win.close(); win=null`
-        self.overlay = overlay2                           # :467
+        # `:467` is `setOverlay(overlay2)` and not a field assignment, which was the second
+        # site #288's `set_overlay` finding corrected: ij1's `hide()` therefore **un-hides**
+        # the overlay it puts back, so an image hidden with its overlay hidden comes back
+        # with the overlay showing. Nothing here could observe it until this ticket, because
+        # the field had no writer.
+        self.set_overlay(overlay2)                        # :467
         if unlocked:                                      # :468
             self.unlock()
 

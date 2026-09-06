@@ -630,24 +630,54 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     #158 retired one. The pair is worth a line because neither is a piece of ij1 that PyFiji
     has not reached yet: the first is a widget nobody has built and the second is a field ADR
     0007 chose to keep on the `ImagePlus`. A mechanism can be this project's own decision.
+
+    **42 with [#288](https://github.com/aseeber/PyFiji/issues/288)**, on top of #307's 34, and
+    eight join at once from `ij.plugin.OverlayCommands` — the largest single arrival this queue
+    has had, ahead of #294's nine only because one of that class's rows shares a label with a
+    popup. The same commit took **six** rows out of the backlog, so #307's arithmetic repeats
+    with the ratio inverted: there fourteen left and three joined, here six left and eight
+    joined, and both are the ninety-fourth caution's point that a class being transcribed moves
+    rows into this queue exactly when the arms left over stop somewhere else.
+
+    **And they add four mechanisms in one commit, where #307's two was the previous record.**
+    `MECHANISM_NAMES` goes from eleven entries to fifteen: `ij.gui.ImageRoi`,
+    `ImagePlus.flatten`, `ij.plugin.frame.RoiManager` and `ij.gui.RoiProperties`. Two of the
+    eight rows needed no new name at all — `List Elements` and `Measure Overlay` both end in a
+    displayed `ResultsTable`, declared since this queue existed — so eight rows cost four names
+    and the queue's *mechanism* count grows more slowly than its row count for the first time.
+
+    **The interesting half is which rows did NOT join.** `Hide Overlay`, `Show Overlay` and
+    `Toggle Overlay` each call `RoiManager.getInstance()` and each run, because a null manager
+    is the state ij1 is in whenever that window is closed and the arm it then takes is the one
+    PyFiji takes. So one absent class blocks two rows of this class and is merely *named* by
+    three others, which is a distinction `--pane mechanism` cannot draw and this docstring can.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 34, (
+    assert sum(counts) == len(live) == 42, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
-    # class's own file, and the docstring says why. Four classes have a row in the queue and
-    # seven files are cited: `IJ.java` for `SimpleCommands`' `getDirectory` rows,
-    # `Editor.java` for every `NewPlugin` row (#294), `ImagePlus.java` for `Edit > Paste` (#304).
+    # class's own file, and the docstring says why. Five classes have a row in the queue and
+    # twelve files are cited: `IJ.java` for `SimpleCommands`' `getDirectory` rows,
+    # `Editor.java` for every `NewPlugin` row (#294), `ImagePlus.java` for `Edit > Paste` (#304)
+    # and again for `Flatten` (#288), `RoiProperties.java` for `Overlay Options...` (#288).
+    #
+    # **`ImageRoi.java` and `RoiManager.java` are named in three of #288's sentences and are
+    # NOT in this set**, and that is the rule working rather than a gap: those sentences cite
+    # `OverlayCommands.java` for the line the arm stops at, and name the absent class without a
+    # line because there is no line of it to point a reader at -- PyFiji has none of it. A
+    # sentence citing `ImageRoi.java:27` would be sending a reader to a constructor nobody here
+    # has read.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
                        "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
-                       "ImageProcessor.java", "IJ.java"}, sources
+                       "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
+                       "RoiProperties.java"}, sources
 
 
 # ---------------------------------------------------------------------------

@@ -208,7 +208,16 @@ WINDOW = 4
 #: above the LARGER of the two parts (103) on purpose: either marker failing alone leaves the
 #: other's count below it, so the clause fires on losing half the population rather than only on
 #: losing nearly all of it. **Not** pinned to 146, which would go red on every docstring added.
-POPULATION_FLOOR = 120
+#:
+#: **145 with [#288](https://github.com/aseeber/PyFiji/issues/288)**, and the move is forced
+#: rather than chosen: that ticket's module carries eleven block sites, `block` went 116 -> 127,
+#: and the invariant above -- *above the larger of the two parts* -- is asserted by
+#: `tests/test_silent_arms.py::test_the_population_floor_sits_above_either_marker_alone`, which
+#: is what went red. So this number is not a ratchet somebody tightens; it is a derived bound
+#: that a growing corpus pushes up, and the test is the derivation. Set above 127 with the same
+#: headroom the original had over 103 -- about a sixth -- so an ordinary ticket's docstrings do
+#: not move it again.
+POPULATION_FLOOR = 145
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
@@ -248,15 +257,45 @@ POPULATION_FLOOR = 120
 #: `Internal Clipboard` runs for a rectangular selection and refuses for a round one. Neither is
 #: a silent arm — both raise, both name what is missing — and the count is an upper bound
 #: because nothing here reads whether the arm named is the arm a click takes.
-ROW_EXPOSURE = 47
+#:
+#: **47 -> 52 with [#288](https://github.com/aseeber/PyFiji/issues/288), and the five are the
+#: five that RAN.** `ij1/overlay_commands.py` backs thirteen labels and names six absences;
+#: eight of the thirteen are `MENU_GAPS` entries and so are *declared*, which is what this
+#: pin subtracts. So a class that refused eight of its thirteen rows moved this number by the
+#: other five, and reading the delta as *"five new blind rows"* is right — reading it as *"the
+#: eight are covered"* would be the mistake the pin exists to prevent, because they are
+#: covered by a different instrument (`command_survey --pane mechanism`) and not by silence.
+#:
+#: One of the six absences is the shape #195's own defect had and the inverse of it:
+#: `RoiManager.getInstance()` is named three times over — in `hide`, in `show` and in
+#: `ImagePlus.toggleOverlay` — and every one of the three arms *runs*, because a null manager
+#: is the state ij1 is in with the window closed. `add_selection`'s composite gate is the one
+#: absence in that module that raises instead, and it raises on the one ROI shape where the
+#: missing state decides the outcome. Both are in the docstrings; neither is countable here.
+ROW_EXPOSURE = 52
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
 #: is still walking into it. If one of these falls to zero the gate has no specimen and the
 #: clause it protects has quietly become an assertion about nothing.
+#:
+#: **`subject` went 8 -> 9 with [#288](https://github.com/aseeber/PyFiji/issues/288)**, and
+#: the new rejection is the gate's own shape rather than a new one:
+#: `overlay_commands.py`'s item on `ij.gui.RoiProperties` names `IJ.altKeyDown()` in its
+#: reason and the module calls `alt_key_down()` live. The live call is the *guard the absence
+#: sits behind*, which is the largest single family this gate rejects -- an item that says
+#: *"this call is missing, and here is the test that keeps PyFiji from reaching it"* names two
+#: calls and is about one.
+#:
+#: **It was briefly 10 in that ticket's own working tree**, and the second candidate went away
+#: for a reason worth recording rather than for a rewording: `OverlayCommands.remove`'s
+#: `ic.setShowAllList(null)` was first transcribed as `if imp.get_canvas() is not None: pass`,
+#: which called the guard live and put its item here. The line went, because a guard whose
+#: whole body is absent decides nothing -- so a candidate arriving at this gate was, that once,
+#: a reading worth taking rather than a false positive to pin.
 GATED = {
     "bounded": 5,
-    "subject": 8,
+    "subject": 9,
     "corrected": 1,
     "arity": 0,
 }

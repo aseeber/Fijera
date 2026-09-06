@@ -710,6 +710,32 @@ MECHANISM_NAMES = (
     # and closing it is an architectural change rather than a transcription. Named for the
     # field rather than for `ij.process.ImageProcessor`, which PyFiji builds a great deal of.
     ("a processor-level threshold", r"processor-level threshold"),
+    # [#288](https://github.com/aseeber/PyFiji/issues/288)'s four, over eight of
+    # `ij.plugin.OverlayCommands`' thirteen rows. Two of them answer two rows each, which is
+    # the first time this table has had an entry that is not one row's, and it is why the
+    # sentences are indirected through `overlay_commands.NOT_TRANSCRIBED` rather than written
+    # twice: `Add Image...` and `Image to Selection...` are one class apart from each other
+    # and `From ROI Manager` and `To ROI Manager` are one window apart.
+    #
+    # **The other two of the class's eight refusals need no entry here**, and that is worth
+    # recording rather than looking like an omission: `List Elements` and `Measure Overlay`
+    # both name `a displayed ResultsTable`, which has been declared since the mechanism queue
+    # existed, so eight refusals cost four names.
+    ("ij.gui.ImageRoi", r"ij\.gui\.ImageRoi"),
+    # Named for the method, which is `GenericDialog.addSlider`'s precedent and for the same
+    # reason: `ij.ImagePlus` is a class PyFiji builds three thousand lines of, so naming it
+    # would price the whole data model at one row. What is absent is the *canvas* the method
+    # installs on itself for seventeen lines (`ImagePlus.java:3220-3238`) — and that canvas
+    # is `flatteningCanvas`, a private field, so #290's ruling applies exactly: a site set
+    # naming it would find no node in ij1's class graph and go red on every clause.
+    ("ImagePlus.flatten", r"ImagePlus\.flatten"),
+    ("ij.plugin.frame.RoiManager", r"ij\.plugin\.frame\.RoiManager"),
+    # `Image ▸ Overlay ▸ Overlay Options...`. **Not `ij.gui.RoiDefaultsDialog`**, which backs
+    # two rows of its own ([#302](https://github.com/aseeber/PyFiji/issues/302)) and is a
+    # different class in the same package: `OverlayCommands.options` constructs
+    # `RoiProperties("Overlay Options", imp, roi)` (`:413`), and the title is what selects the
+    # four overlay-wide checkboxes that decide this row's measured cell.
+    ("ij.gui.RoiProperties", r"ij\.gui\.RoiProperties"),
 )
 
 
