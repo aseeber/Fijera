@@ -123,7 +123,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "378359c5e2b4721efc8f0fd3afaa013ee03f8b4ef4393ac6291233f53b7bd64e"
+DIGEST = "00bd2b8d1621f7df9f836f8900541b6839104ae4969dad67f40cac256c640bbb"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -817,10 +817,15 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "identity arm",
         "the guarded write was skipped",
         "Animator.java:317-319; ImagePlus.java:1967-1971",
-        "Assert the non-identity arm against ij1's source, no new instrument: drive `previous` with "
-        "the current slice >1 and assert `img.slice`/`img.pos` decrement (Animator.java:316 into "
-        "ImagePlus.java:1972-1980), and assert the clamp separately at slice 1 "
-        "(Animator.java:317-318). The measured `Next Slice [>]` cell stands as the...",
+        "ANSWERED by #303, both halves, in the port and against ij1's source rather than by a "
+        "re-drive: `tests/test_stack_window.py` drives `previous` at slice 5 and asserts "
+        "`img.slice`/`img.pos` decrement to 4 and 1,4,1, and drives it at slice 1 for the clamp "
+        "(Animator.java:317-318). One correction the port made to the ruling below, and it is "
+        "about ImagePlus and not about this row: `setSlice`'s `n>=1 && n<=stack.size()` guard "
+        "(:1971) was MISSING from PyFiji, unobservably, until `Animator.run`'s :30-38 branch was "
+        "built -- that branch calls setSlice(getCurrentSlice()-1) with no clamp of its own, so "
+        "`previous` on an image PyFiji has not shown is setSlice(0). Assert the non-identity arm "
+        "against ij1's source, no new instrument. The measured `Next Slice [>]` cell stands as the...",
         "`prefs.options2=2` in the fixture leaves `Prefs.reverseNextPreviousOrder` false "
         "(Prefs.java:591), so `previous` takes `previousSlice()` (Animator.java:74), which decrements "
         "slice 1 to 0 and then clamps it back to 1 at :317-318 before `swin.showSlice(1)`; "
@@ -831,10 +836,14 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "identity arm",
         "wrote back what was there",
         "Animator.java:384-388; GenericDialog.java:1195-1204",
-        "Assert the other arm from source: pass `slice=<n != current>` so GenericDialog.java:1197 "
-        "finds the key, and assert `img.slice`/`img.pos` move through ImagePlus.java:1972-1980; "
-        "assert the macro-default path (:1203-1204) returns the current slice. Cheapest measured "
-        "upgrade: re-drive this row under #155's recorded-defaults mode...",
+        "ANSWERED by #303, in the port: `tests/test_stack_window.py` drives the row with the "
+        "field left alone and asserts the identity, then types a 7 into it -- which is what "
+        "GenericDialog.java:1203's `text==original` test separates -- and asserts `img.slice`/"
+        "`img.pos` move to 7 and 1,7,1. The macro-default path is asserted by the first of the "
+        "two. One thing the port found that this ruling does not name: the range is in the "
+        "FIELD LABEL and nowhere else (Animator.java:384), so a 99 reaches setSlice and is "
+        "dropped by ImagePlus.java:1971 -- the row neither clamps nor complains. Cheapest "
+        "measured upgrade, still unpaid: re-drive this row under #155's recorded-defaults mode...",
         "The non-hyperstack arm builds `Set Slice` with its numeric field defaulted to `slice`, which "
         "`Animator.java:41` set to `imp.getCurrentSlice()`; the options string carries no `slice=` "
         "term, so `Macro.getValue` at GenericDialog.java:1197 returns the field's own text and "

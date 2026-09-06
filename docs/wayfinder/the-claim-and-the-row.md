@@ -105,6 +105,15 @@ about the population it counted over, and that is the half nobody writes down.**
 | 13 | `url_opener.py` | the same denominator | never true | §4 |
 | 14 | `tests/test_folder_opener.py` | the same denominator | never true | §4 |
 
+> **Defects 1–4 are one row, and [#303](https://github.com/aseeber/PyFiji/issues/303) built it.**
+> All four said `Animation Options...` was waiting on something, and each correction #153 made
+> replaced *"needs `GenericDialog`"* with *"`Animator.run`'s `options` branch raises"* — a true
+> sentence about a row that has since stopped raising, so all four were corrected again. That is
+> the shape this section is about arriving one turn later: a claim sharpened onto the real gap is
+> still a claim with an expiry, and the only difference is that the second wording named a branch
+> a build ticket had to touch. The test at row 4 is gone entirely, replaced by assertions against
+> `command-effects.tsv`'s cell.
+
 **Five sentences said `GenericDialog` was absent three weeks after it landed, in five
 files, and every one of them was about one menu row.** That is #96's finding restated with a
 number on it: a comment about a class's behaviour, placed anywhere but where the behaviour is,

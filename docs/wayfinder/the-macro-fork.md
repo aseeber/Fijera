@@ -1614,3 +1614,50 @@ needs no launch.
 **Not corrected in the asset**, for §20's reason: `needs a reading` describes what the *walk*
 could resolve, and the walk's answer has not changed. What has changed is that somebody has now
 read it, and the place a reading lives is here.
+
+## 22. `no fork site` upheld once, and `one arm of two` where the second arm never returns (#303)
+
+§20 refuted a `no fork site`. Transcribing `ij.plugin.Animator`'s four remaining rows
+([#303](https://github.com/aseeber/PyFiji/issues/303)) puts three more of them under the same
+pressure and **all three hold** — which is worth a section only because of *why* they hold, since
+one of the three shows a dialog and the refuted row did not.
+
+**`Set Slice...` shows a `GenericDialog` and is still `no fork site`, and the reason is the widget
+kind.** `macro-fork.tsv:181` says `no fork site` for a row whose whole body is
+`gd.addNumericField("Slice (1-"+nSlices+"):", slice, 0)` and `imp.setSlice((int)gd.getNextNumber())`
+(`Animator.java:383-388`). That looks like §7's dialog families and is not one:
+`getNextNumber` passes **the widget's own text** as `Macro.getValue`'s default
+(`GenericDialog.java:1195-1197`), so a key the options string does not carry is answered by the
+field, and a click that presses OK without typing reaches the identical value. Six of
+`GenericDialog`'s seven readers behave this way and `getNextBoolean` is the one that does not —
+it reads `cb.getState()` and **discards it** (`:1340-1354`). So the fork is not *"a dialog"*, it is
+*"a reader that throws its widget away"*, and this row has none.
+
+Reproduced through the shipped transcription rather than argued: `tests/test_stack_window.py`
+drives the row with the field untouched and gets `command-effects.tsv:181`'s empty cell, then types
+a 7 into the field — the one thing `:1203`'s `text == original` test separates — and the slice
+moves. Same code, two answers, no `IJ.isMacro()` anywhere in the path.
+
+**`Animation Options...` is `one arm of two` and both arms are already measured, in two assets
+that have never been read together.** `macro-fork.tsv:195` names the two `checkbox` sites at
+`doOptions:239-240` and stops there, as §8's vocabulary asks it to. What the tree also holds:
+
+| asset | arm | what it recorded |
+| --- | --- | --- |
+| `command-effects.tsv:195` | checkboxes all clear | `img.cal` fps `0 > 60`, `OK`, **3 ms** |
+| `recorded-defaults.tsv:35` | the click's own recorded arguments, `speed=60 first=1 last=17 start` | `img.slice=1>4`, `stopped=animation`, **TIMED OUT at 300033 ms** |
+
+**That is the largest arm-gap anywhere in this reference and the fork asset's verdict does not
+carry it.** `one arm of two` is a true statement about a row whose unmeasured arm writes one number
+and about a row whose unmeasured arm **never returns**, and the two are not the same risk to a
+port. `Animation Options...` is the second: *Start Animation* is drawn ticked (`:226`,
+`swin!=null && !swin.getAnimate()`), the macro arm reads it clear because no key can match, and the
+click arm reaches `startAnimation` at `:262-263`, whose loop exits only when another thread clears
+the flag. So the difference between the arms is not a value — it is whether the row terminates.
+
+**Not a correction to the asset, for §20's reason.** The verdict describes what the walk resolved
+and the walk is right. What is missing is a *severity*, and the vocabulary has no column for one;
+the honest form of that finding is this table, joined by a build ticket that had to answer the row
+and therefore had to read both files. `#155`'s recorded-defaults mode is the instrument that took
+the second row, and this is the first time its `TIMED OUT` has been read as evidence about a fork
+rather than as an instrument's own failure.

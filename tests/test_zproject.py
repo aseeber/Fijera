@@ -1255,9 +1255,13 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
 def test_the_animator_rows_keep_their_own_registration_rather_than_a_refusal():
     """Registered last and only into gaps, so the better message wins.
 
-    `Set Slice...` names the unbuilt *branch* of `Animator.run`; `NotBuilt` could only
-    name the class. Two of the six actually run, which is the other half of why the
-    order matters.
+    (~~*"`Set Slice...` names the unbuilt branch of `Animator.run`; `NotBuilt` could only
+    name the class. Two of the six actually run"*~~ until
+    [#303](https://github.com/aseeber/PyFiji/issues/303), which built the other four.) The
+    registration order is what this asserts and it still matters for the same reason: the
+    gap table would have filed all six under `NotBuilt`, which names a class, and the
+    module's own entry names the method — so the rule *"only into gaps"* is what let a
+    per-argument answer outrank a per-class one while four of the six were still unbuilt.
     """
     factory, arg = executer.COMMANDS["Set Slice..."]
     from pyfiji.ij1.animator import Animator
