@@ -273,11 +273,19 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     A row that stopped raising while staying marked would be a red asterisk on a working row,
     which is the over-marking direction; a row that started raising while unmarked is caught
     by the test below for 105 of the 176 and named as residue for the rest.
+
+    **The floor was `> 300` and [#303](https://github.com/aseeber/PyFiji/issues/303) walked
+    through it at 297.** It is a floor rather than a pin because the *only* direction it can
+    move in is down — every ticket in map #140's queue unmarks rows and none marks them — so a
+    round number here is a countdown, and the four rows that crossed it were an ordinary build
+    ticket rather than anything about marking. Lowered to `> 250` and it will be walked through
+    again; what the guard is actually for is a defect that empties `_marked_paths` or leaves it
+    at a handful, which would otherwise turn the assertion below into a green over nothing.
     """
     win, leaves, _commands = _tree()
     drawn = _marked_paths(win)
     by_path = {r["path"]: r for r in leaves}
-    assert len(drawn) > 300, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    assert len(drawn) > 250, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     assert ran == [], f"{len(ran)} marked rows do not refuse when clicked: {ran}"
     del win

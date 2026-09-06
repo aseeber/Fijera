@@ -68,6 +68,14 @@ Two ij1 classes dispatch a menu argument into a branch PyFiji has not transcribe
 | `ij.plugin.Converter` (`Converter.java:38-41`) | 9 `Image ▸ Type` | `8-bit` (#59), `32-bit` (#92) | **7** |
 | `ij.plugin.Animator` (`Animator.java:44-81`) | 6 `Image ▸ Stacks` | `start`, `stop` | **4** |
 
+> **The table above is #141's state and has moved twice since**, in both directions, which is
+> what the bucket it created is for. [#224](https://github.com/aseeber/PyFiji/issues/224) added a
+> third class — `ij.plugin.Options`, six of seven labels — taking eleven rows to seventeen, and
+> [#303](https://github.com/aseeber/PyFiji/issues/303) built `Animator`'s four and took it to
+> **thirteen**, the first fall. So `Animator` is off this table entirely and two classes are on
+> it. The live figure is `tests/test_menus.py`'s `UNBUILT_ARMS`, derived beside the pin from the
+> declarations themselves; this section is the incident, not the count.
+
 **Measured by clicking, not by reading.** All eleven were driven through `executer.run` with an
 image in front and all eleven raised `NotTranscribed` naming the ij1 method. The reason that
 matters is that the eleven were *created* by a confident reading of a class name, so a second

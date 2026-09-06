@@ -1921,6 +1921,32 @@ USE_FILE_CHOOSER_BIT = Bit(
          "#33's lesson, and this note is where a later reader meets it.",
 )
 
+REVERSE_NEXT_PREVIOUS_ORDER_BIT = Bit(
+    "REVERSE_NEXT_PREVIOUS_ORDER", 5, "Prefs.reverseNextPreviousOrder", loaded=True,
+    default=False,
+    note="Prefs.java:58 for the constant, `:164` for the field, `:591` for the load, "
+         "`:625` for the save, in `options2`. **The declaration carries no initialiser**, "
+         "so the field's own default is Java's `false` and the loaded default agrees with "
+         "it: `defaultOptions` on a non-Mac platform is `USE_FILE_CHOOSER` alone (`:584`), "
+         "which is bit 1, and the team's `prefs.options2=2` is exactly that bit. Both "
+         "readings say false.\n"
+         "\n"
+         "It is here because [#303](https://github.com/aseeber/PyFiji/issues/303) built "
+         "the two rows that read it. `Animator.run` consults it at `:63` and `:71` and it "
+         "is the **only** consumer in the whole of ij1 outside the checkbox that sets it "
+         "(`Options.java:44`/`:80`, *\"Reverse CZT order of \\\">\\\" and \\\"<\\\"\"*) and "
+         "one save-and-restore pair in `ImagePlus.java:2175-2178`. With the bit clear "
+         "`Next Slice [>]` takes `nextSlice()` and with it set it takes `changeSlice(1)` — "
+         "two different methods, and on a plain stack the visible difference is that "
+         "`changeSlice` stops a running animation first (`Animator.java:329-330`) where "
+         "`nextSlice` steps under it.\n"
+         "\n"
+         "The reference read the clear arm, which is what makes the measured cell "
+         "`img.slice=1>2` a reading of `nextSlice` and not of `changeSlice`: "
+         "`docs/wayfinder/empty-cells.tsv`'s `Previous Slice [<]` row already says so in "
+         "as many words, and it says it about the sibling row rather than about this bit.",
+)
+
 AUTO_RUN_EXAMPLES_BIT = Bit(
     "AUTO_RUN_EXAMPLES", 6, "Prefs.autoRunExamples", loaded=True, default=False,
     note="Prefs.java:58 for the constant, `:592` for the load, in `options2`. **The "
@@ -1979,8 +2005,8 @@ OPTIONS_BITS: tuple[Bit, ...] = (
 #: bit of `options2` that was not in this tuple would be masked against `options` —
 #: silently, and with an answer that is sometimes right. `USE_FILE_CHOOSER` at
 #: position 1 would have read `ANTIALIASING`'s bit out of the wrong word.
-OPTIONS2_BITS: tuple[Bit, ...] = (USE_FILE_CHOOSER_BIT, AUTO_RUN_EXAMPLES_BIT,
-                                  NON_BLOCKING_DIALOGS_BIT)
+OPTIONS2_BITS: tuple[Bit, ...] = (USE_FILE_CHOOSER_BIT, REVERSE_NEXT_PREVIOUS_ORDER_BIT,
+                                  AUTO_RUN_EXAMPLES_BIT, NON_BLOCKING_DIALOGS_BIT)
 
 #: The four bits of the team's `prefs.options` that differ from ij1's default,
 #: none of which is loaded. Their arithmetic is asserted in the test suite:
