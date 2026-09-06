@@ -309,6 +309,26 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     measured, character for character, and `tests/test_rank_filters.py::test_the_wrong_depth_
     arm_is_an_error_and_not_an_exception` asserts the same string from the other end. An
     unanswerable cell is not an unevidenced row.
+
+    **The tenth and eleventh arrived together with
+    [#327](https://github.com/aseeber/PyFiji/issues/327)**, and they are the sharpest case
+    this list has of the sentence above. `Analyze > Summarize` and `Analyze > Clear Results`
+    are built, and each one's cell is `rtn`, `rthead` and `rt` -- the three observables
+    `command_effects.js` reads off `Analyzer.getResultsTable()`. None of the three is in
+    `PRODUCED`, so both rows are *blind* to this instrument as well as unanswerable, and the
+    blind list goes six to eight.
+
+    And both cells are checked, character for character, by
+    `tests/test_analyzer.py::test_summarize_reproduces_the_measured_cell` and its `clear`
+    partner -- which recompute the harness's own SHA-256 over `getRowAsString` and compare the
+    eight hex characters. So this is the second reason to read the `blind` list rather than
+    the total, and it is stronger than `Remove NaNs...`'s: there the unanswerable key carried
+    evidence for something else, here it carries evidence for *itself*, graded elsewhere.
+
+    What would make `PRODUCED` grow to cover them is not a gap being closed but a decision:
+    this instrument would have to seed the system table the way `command_effects.js:2234-2239`
+    does before every comparison, which is a per-row precondition it does not have and #327
+    did not add.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -328,15 +348,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 9, "built rows with an unanswerable key in their cell"
-    assert sorted(blind) == ["Concatenate...", "Copy to System", "Gel Analyzer Options...",
-                             "Image Sequence...", "Merge Channels...", "Remove NaNs..."], (
-        "and six with nothing answerable beside it")
+    assert len(unanswerable) == 11, "built rows with an unanswerable key in their cell"
+    assert sorted(blind) == ["Clear Results", "Concatenate...", "Copy to System",
+                             "Gel Analyzer Options...", "Image Sequence...",
+                             "Merge Channels...", "Remove NaNs...", "Summarize"], (
+        "and eight with nothing answerable beside it")
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
     assert list(shapes.values()).count(("log", "threw", "wins")) == 4, (
-        "four of the six are one shape — a window and a log line")
+        "four of the eight are one shape — a window and a log line")
     assert shapes["Gel Analyzer Options..."] == ("prefs",), "and this one is not that shape"
+    assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 2, (
+        "and two are #327's, the system results table read three ways")
 
 
 @pytest.mark.parametrize("which", ["a", "b"])

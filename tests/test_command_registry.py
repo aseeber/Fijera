@@ -678,6 +678,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     product is the naming. The ninety-fourth caution's arithmetic has a zero case, and it is
     what a class blocked entirely below itself looks like from this end.
 
+    **52 with [#327](https://github.com/aseeber/PyFiji/issues/327), and it is the third
+    shape: a class that put rows in this queue and took rows out of the backlog on the same
+    commit.** `ij.plugin.filter.Analyzer` has five rows; two run, and the other three refuse on
+    two names, both of them new. Every arrival before this one was at an end — #305 added seven
+    refusals and moved nothing, #328 added one refusal and named nothing, #307 moved fourteen
+    out while three joined. This one adds two rows to the queue and moves two out of the
+    backlog, which is what a class blocked in *half* of itself looks like from this end.
+
+    **The queue counts rows and the gap table counts labels, and here they part company.**
+    Two of the three refusing rows are the same label: `Measure`, drawn at `Analyze > Measure`
+    and at `<roipopup> > Measure`, answered by one `MENU_GAPS` entry. `live_refusals()` is
+    keyed by label, so it says 52 where the partition in `test_menus.py` says 53 — and that
+    test now carries the addend explaining it. Neither number is wrong; they were equal for six
+    tickets because no declined label had ever been drawn twice.
+
     **50 with [#328](https://github.com/aseeber/PyFiji/issues/328), and it is the other zero
     case.** Ten rows of `ij.plugin.filter.RankFilters` arrived and exactly **one** joined this
     queue: `Remove Outliers...`, on `GenericDialog.addSlider`, which #307 had already declared
@@ -691,7 +706,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 50, (
+    assert sum(counts) == len(live) == 52, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -722,13 +737,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # builds sixteen hundred lines of and `ij.process.ImageStatistics` is a class it has none
     # of. Both are named in the sentence; neither is given a line. `ImageRoi.java`'s case, for
     # the second and third time.
+    #
+    # **Nineteen files as of #327**, and its two are the rule read from the *other* side for
+    # the first time. `Analyzer.java` is the refusing class's own file, cited by both of its
+    # sentences for the lines the arms stop at. `ResultsTable.java` is the new shape: the
+    # mechanism `Analyze > Measure` waits on is a **method of a class PyFiji builds eleven
+    # hundred lines of**, and it is given a line anyway — `:859-862` — where
+    # `GenericDialog.addSlider` and `ImagePlus.flatten` were named without one. The difference
+    # is that those two name a *widget* and a *canvas* PyFiji has no version of, and this one
+    # names four statements a reader of `ij1/results_table.py` can put side by side with the
+    # dense model that cannot run them. A line is owed when the reader has something to
+    # compare it to.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
                        "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
-                       "FileSaver.java", "ImageJ.java", "RankFilters.java"}, sources
+                       "FileSaver.java", "ImageJ.java", "RankFilters.java",
+                       "Analyzer.java", "ResultsTable.java"}, sources
 
 
 # ---------------------------------------------------------------------------

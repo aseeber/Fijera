@@ -272,7 +272,20 @@ POPULATION_FLOOR = 145
 #: is the state ij1 is in with the window closed. `add_selection`'s composite gate is the one
 #: absence in that module that raises instead, and it raises on the one ROI shape where the
 #: missing state decides the outcome. Both are in the docstrings; neither is countable here.
-ROW_EXPOSURE = 52
+#:
+#: **52 -> 54 with [#327](https://github.com/aseeber/PyFiji/issues/327), and the arithmetic
+#: holds a fifth time**: `ij1/analyzer.py` backs five rows and names eleven absences; three of
+#: the five are `MENU_GAPS` entries — two labels, one of them at two paths — so the two that
+#: run are the two that arrive here. `Summarize` and `Clear Results`.
+#:
+#: Worth the line, because it is the cleanest case this pin has had: **both exposed rows
+#: complete, and every absence named beside them is on an arm neither of them takes.** The
+#: save prompt inside `resetCounter` is unreachable because two of its six conjuncts are false
+#: for want of a `TextPanel` and an `ImageJ` instance; `rt.show`'s window half is reached and
+#: does nothing; the other nine sit in the two refusing arms. So the upper bound is doing
+#: exactly what its docstring says — counting rows that *could* be silent, on a module where
+#: the reading says neither is — and `docs/wayfinder/analyzer-arms.md` §3 is that reading.
+ROW_EXPOSURE = 54
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

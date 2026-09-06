@@ -233,9 +233,24 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: function whose entire purpose on a 16- or 32-bit image is to decline, and it is invisible
 #: to both pins because it declines by *calling* `_refuse` rather than by raising. A fifth
 #: shape, and the one that says these pins count raisers and not refusals.
-MODULES = 119               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 131         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 23    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **119 -> 121, 131 -> 132 and 23 -> 24 with
+#: [#327](https://github.com/aseeber/PyFiji/issues/327), on five rows of which two run.**
+#: Two modules for one class, which no ticket here has done before: `ij1/analyzer.py` and
+#: `ij1/measurements.py`, the interface of twenty-four constants `Analyzer` implements and
+#: three other ij1 classes read. `plugin_filter.py` is the precedent -- ij1 keeps a
+#: filter's flags in the interface rather than in the filter, and folding them into the
+#: first class that reads them loses the fact that the next class reads the same numbers.
+#:
+#: The single new refusing def is `analyzer._refuse`, the fifth module to take the
+#: two-line helper shape, and it is again the whole of the `WHOLE_BODY_REFUSALS` move.
+#: **`analyzer.set_default_headings` is the case to notice here** and it is #328's fifth
+#: shape a second time from the other side: a public static whose entire body is
+#: `_refuse("measure")` -- a function that exists only to decline -- and it is invisible
+#: to both pins because it declines by *calling* the helper. Two tickets running, two
+#: instances, so that shape is now the rule rather than the anecdote.
+MODULES = 121               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 132         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 24    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
