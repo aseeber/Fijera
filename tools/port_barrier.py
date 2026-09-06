@@ -218,9 +218,24 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: ratio between them counts nothing at all** — what `WHOLE_BODY_REFUSALS` measures is how many
 #: *functions* exist only to decline, and a ticket that declines seven rows through one helper
 #: moves it as far as a ticket that declines one.
-MODULES = 118               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 129         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 22    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **118 -> 119, 129 -> 131 and 22 -> 23 with
+#: [#328](https://github.com/aseeber/PyFiji/issues/328), on ten rows of which nine run.** The
+#: first ticket to move all three pins at once, and the first whose *built* rows outnumber its
+#: refused ones by nine to one — so read against the two lines above, this is the third shape:
+#: #294 was nine rows and none ran, #288 was five run and eight refused, this is nine run and
+#: one refused, and the pins move by roughly the same amount for all three.
+#:
+#: The two new refusing defs are `rank_filters._refuse` — the same two-line helper shape as
+#: `commands._refuse` and `gel_analyzer._refuse`, and the fourth module to take it, which is
+#: the whole of the `WHOLE_BODY_REFUSALS` move — and `RankFilters.run`, whose refusal is a
+#: guard on an arm that runs (`:202-203` resets from a snapshot the caller may not have given
+#: it). `set_display_range` is **not** one of them and is the case worth noticing: it is a
+#: function whose entire purpose on a 16- or 32-bit image is to decline, and it is invisible
+#: to both pins because it declines by *calling* `_refuse` rather than by raising. A fifth
+#: shape, and the one that says these pins count raisers and not refusals.
+MODULES = 119               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 131         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 23    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

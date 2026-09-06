@@ -1,0 +1,15 @@
+key	value
+jar	ij-1.54p.jar
+threads.fieldInit	0
+threads.getThreads	24
+threads.availableProcessors	24
+prefs.bsBackground	true
+prefs.ijPrefsSizeBefore	0
+prefs.ijPrefsSizeAfter	0
+prefs.propsSizeBefore	0
+prefs.propsSizeAfter	0
+prefs.loaded	false
+specimens	9
+rows	459
+rows.ok	459
+rows.threw	0
