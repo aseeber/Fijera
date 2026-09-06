@@ -561,12 +561,24 @@ POPULATION = {
     # and `prefs.loaded` are the two cells that say whether the measurement is committable.
     #
     # Read off `python tools/join_keys.py` after the flag landed, not added up by hand.
-    "sites": 94,
-    "groups": 69,
-    "files": 31,
+    # 94 -> 95 with [#328](https://github.com/aseeber/PyFiji/issues/328), and it moves the same
+    # three figures as #307's line above and for the same reason, one `--measure` flag later:
+    # `rank_filters_survey.read_env` keys `rank-filters-env.tsv` on `key`, a new group in a file
+    # that had no join over a table nothing else reads. **Two tickets in a row have moved these
+    # three by exactly one each, and both were a reference growing a flag** — which is what a
+    # population pin is for: the shape is now predictable enough to say what the next one will
+    # cost before it is written.
+    #
+    # Read off `python tools/join_keys.py` after the flag landed, not added up by hand.
+    "sites": 95,
+    "groups": 70,
+    "files": 32,
     "accumulators": 5,
-    "measured": 64,
-    "tables": 64,
+    # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
+    # ticket's `image-math-env.tsv` was already a table this population counted, and
+    # `rank-filters-env.tsv` is new to the tree.
+    "measured": 65,
+    "tables": 65,
     "colliding": 1,
 }
 
@@ -654,6 +666,15 @@ KEYED = (
     Keyed('qt_origins', 'predict', ('key',), 'subjects', '', 'live',
           "built from PyFiji's own QMenus, keyed on the index path the model assigns ",
           'and never on a label -- the rule, applied'),
+    # [#328](https://github.com/aseeber/PyFiji/issues/328)'s reference has a `--measure` flag
+    # for the reason #307's does, and `measure` reads back the env table it has just written to
+    # decide whether the run is committable. Two cells decide it and both are this class's:
+    # `rows.threw`, and `prefs.loaded` — which matters more here than anywhere, because
+    # `RankFilters` reads *two* preferences at field-initialisation time and a JVM that had
+    # loaded `IJ_Prefs.txt` would have measured this machine's thread count and background
+    # polarity into every digest. Third instance of `convert32_survey`'s shape.
+    Keyed('rank_filters_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')",
+          '', 'asset:rank-filters-env.tsv'),
     Keyed('recorded_defaults', 'check', ('label',), 'mfk.load()', '', 'asset:macro-fork.tsv'),
     Keyed('recorded_defaults', 'effects_by_label', ('label',), '_read_tsv(path)', '',
           'asset:command-effects.tsv'),

@@ -224,11 +224,20 @@ def test_the_population_is_four_times_the_tickets_figure():
     a file that held no join at all, over a table nothing else keys. It exists because that
     reference grew a `--measure` flag, and a run that rewrites a committed asset has to be able
     to refuse to — `rows.threw` and `prefs.loaded` are the two cells it reads back to decide.
+
+    94/31/69 -> 95/32/70 with [#328](https://github.com/aseeber/PyFiji/issues/328), and it is
+    the paragraph above repeated line for line one ticket later:
+    `rank_filters_survey.read_env`, a new group, in a file that held no join, over a table
+    nothing else keys, because that reference grew a `--measure` flag too. **Two consecutive
+    tickets moving the same three figures by one each for the same structural reason is what
+    this pin is for** — the shape is now predictable enough to say what the next `--measure`
+    flag will cost before anybody writes it, which is the opposite of the #223/#220 collision
+    the paragraphs above record.
     """
     found = jk.sites()
-    assert len(found) == 94
-    assert len({s.tool for s in found}) == 31
-    assert len(jk.groups(found)) == 69
+    assert len(found) == 95
+    assert len({s.tool for s in found}) == 32
+    assert len(jk.groups(found)) == 70
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -808,7 +817,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "94 sites in 31 file(s), 69 groups" in out
+    assert "95 sites in 32 file(s), 70 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

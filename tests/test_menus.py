@@ -79,7 +79,8 @@ import pytest
 
 from pyfiji.ij1 import (browser_launcher, clipboard, commands, executer, filters3d,
                         gel_analyzer, image_math, imagej, lut_applier, menus, new_plugin,
-                        options, overlay_commands, prefs, simple_commands, thresholder, zoom)
+                        options, overlay_commands, prefs, rank_filters, simple_commands,
+                        thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2905,6 +2906,16 @@ OVERLAY_COMMANDS_ROWS = (len(overlay_commands.MENU_ROWS) + len(overlay_commands.
 #: `ImageCanvas.ROI_POPUP_ROWS` changes, the arithmetic breaks instead of staying plausible.
 OVERLAY_COMMANDS_POPUP_ROWS = (("Add to Overlay", "Add Selection..."),)
 
+#: [#328](https://github.com/aseeber/PyFiji/issues/328)'s ten, and the widest **built** split
+#: any term in this arithmetic has made: nine onto `runs` and one onto `NeedsMechanism`.
+#: `GEL_ANALYZER_ROWS`' shape (`MENU_ROWS` + `MENU_GAPS`, the class leaving `NotBuilt` entire)
+#: with its ratio inverted — that one was three built and four refused.
+#:
+#: The pair is written out rather than `10` for `OVERLAY_COMMANDS_POPUP_ROWS`' reason: the day
+#: the slider lands, `Remove Outliers...` moves from the second dict to the first and this
+#: total is expected **not** to move, which is a property a literal could not express.
+RANK_FILTERS_ROWS = (len(rank_filters.MENU_ROWS) + len(rank_filters.MENU_GAPS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -3899,6 +3910,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # there is no matching addition below: seven rows moved and
                                   # `counted["runs"]` does not change.
                                   - len(commands.MENU_GAPS)
+                                  # **`- RANK_FILTERS_ROWS` as of
+                                  # [#328](https://github.com/aseeber/PyFiji/issues/328)**,
+                                  # ten rows off `NotBuilt` and nine onto `runs`. The largest
+                                  # *built* term this arithmetic has taken — `IMAGE_MATH_ROWS
+                                  # _307` is bigger at seventeen and split 14/3, and
+                                  # `SIMPLE_COMMANDS_ROWS` bigger still and split 4/20. Nine of
+                                  # ten is the best ratio any class has posted here, and the
+                                  # tenth is a widget rather than a corner of ij1.
+                                  - RANK_FILTERS_ROWS
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -3981,6 +4001,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # registration and not about clicks.
                                + len(overlay_commands.BUILT_LABELS)
                                + len(OVERLAY_COMMANDS_POPUP_ROWS)
+                               # **`BUILT_LABELS` a sixth time, equal a sixth time, and the
+                               # ratio is `overlay_commands`' inverted**: nine of ten labels
+                               # run and one refuses, where that class ran five of thirteen.
+                               # Same rule underneath both — a class that refuses at the *row*
+                               # leaves `MENU_ROWS` clean whichever way the split falls — and
+                               # `UNBUILT_ARMS` is untouched a sixth time. `Variance...` and
+                               # `Top Hat...` are in `BUILT_LABELS` while each carries a
+                               # `NotTranscribed` reachable on a 16- or 32-bit image, which is
+                               # `Add Selection...`'s point a third time.
+                               + len(rank_filters.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4119,7 +4149,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: whole submenu group as a subset. Nothing about it is a coincidence a reader should generalise
 #: — it is two rows in one place — but it is the shape `test_the_unit_beats_the_three_it_was
 #: _chosen_over` measures, and it moved the submenu rival's score by three.
-BACKLOG_GROUPS = 68
+#: **68 → 67 with [#328](https://github.com/aseeber/PyFiji/issues/328)**, the first cause again
+#: and from a class ticket again, so #304's *"first"* above is now a pair rather than a one-off.
+#: `Process > Filters @ specimen-dependent` held six rows and `ij.plugin.filter.RankFilters`
+#: backs all six; every one of them runs, so the group is gone. Its `Process > Noise` sibling
+#: does not go — three rows there, and `Remove Outliers...` stays — which is exactly #304's
+#: asymmetry: a class scattered across two submenus empties the group it owns entirely and
+#: leaves the one it only shares a survivor with.
+#:
+#: **What is new is that a group emptying and a submenu ticket *appearing* happened on the same
+#: commit.** `Process > Noise @ invariant` gains a ticket line of its own (see `TICKETS_BY_
+#: SUBMENU`) because its surviving row stopped being owned by a class ticket, while
+#: `Process > Filters @ specimen-dependent` stops existing. Groups and tickets move in opposite
+#: directions here, which #304's entry below flagged as the case where the two counts can
+#: disagree in direction — this is that case with both halves visible at once.
+BACKLOG_GROUPS = 67
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -4224,7 +4268,21 @@ BACKLOG_GROUPS = 68
 #: So four tickets in a row found the residue somewhere the source does not advertise and the
 #: fifth found it exactly where the source says it is; what stayed constant is that the split
 #: between the two came from the *reference* and not from the reading.
-BACKLOG_ROWS = 315
+#:
+#: **315 → 306 with [#328](https://github.com/aseeber/PyFiji/issues/328)**, nine of ten, and it
+#: is the **largest ratio any class ticket has posted** — the mirror of #288's line above, and
+#: the two are worth reading as a pair because they are the same shape of ticket at opposite
+#: ends. `ij.plugin.filter.RankFilters`' ten rows all left `NotBuilt`; **one** stayed, as
+#: `NeedsMechanism`, so `--pane tickets` shrinks this ticket from ten rows to one rather than
+#: dropping it.
+#:
+#: **The residue is not a sixth place — it is #307's, exactly.** `Remove Outliers...` waits on
+#: `GenericDialog.addSlider`, the same unbuilt widget `Process ▸ Math ▸ Gamma...` has waited on
+#: since #307, which is the first time a class ticket's residue has landed somewhere another
+#: ticket's already was. That is what a mechanism queue is *for*: the six residues before this
+#: one each named something new, and the seventh named something with a queue entry already, so
+#: the day the slider lands two classes' last rows turn green together.
+BACKLOG_ROWS = 306
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -4686,9 +4744,24 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: class still *owes*, and a row waiting on a named mechanism is owed by that mechanism's ticket
 #: rather than by this one. That is the mechanism queue's whole purpose and #290's four rows are
 #: the precedent; what #304 adds is that it can take a class's line off the queue entirely.
+#: **94, and 71 → 70 → and 23 → 24, with [#328](https://github.com/aseeber/PyFiji/issues/328)
+#: — the total does not move and both halves do.** A seventh way, and the only one so far that
+#: is invisible to the figure everybody reads. `ij.plugin.filter.RankFilters @ all tiers` is
+#: gone, which is #295's sixth way: nine of its ten rows run. Its tenth does not, and that row
+#: — `Process ▸ Noise ▸ Remove Outliers...`, invariant — is now the class's *only* backlog row,
+#: so the class stops **spanning** (one row cannot sit in two `(submenu, tier)` groups) and
+#: stops **measuring** (the row is invariant), which are `ticket_rule`'s two tests. The row is
+#: therefore rekeyed under `Process ▸ Noise @ invariant`, a submenu ticket that did not exist
+#: before.
+#:
+#: So a class ticket was finished *and* a submenu ticket was created by the same commit, and
+#: `TICKETS` is the one number that cannot see it. #304's entry above says the submenu figure
+#: not moving is the signature of a class ticket being finished rather than rekeyed; this is
+#: the case that signature was waiting for — **a class ticket finished all but one row, and
+#: the remainder rekeyed**. Read the two halves, never the total.
 TICKETS = 94
-TICKETS_BY_CLASS = 71
-TICKETS_BY_SUBMENU = 23
+TICKETS_BY_CLASS = 70
+TICKETS_BY_SUBMENU = 24
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -4916,9 +4989,26 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # ticket moving the rival's second axis while moving neither axis of the other two, which
     # is what a partly-finished spanning class looks like: the class still spans, the groups
     # still exist, and two of the pairs between them no longer have a row to couple.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (68, 129)
+    #
+    # **[#328](https://github.com/aseeber/PyFiji/issues/328) moves both rivals and the chosen
+    # rule stays at 0 for the eighth time running: 68/129 -> 67/123 and 85/20 -> 84/19.**
+    # `ij.plugin.filter.RankFilters`' ten rows sat in **two** `(submenu, tier)` groups —
+    # `Process > Filters @ specimen-dependent` and `Process > Noise @ invariant` — and nine of
+    # them ran. **Six residual pairs off the first rival is the largest single fall that figure
+    # has taken**, and one of the two groups empties outright.
+    #
+    # The second rival loses one ticket and one pair, and the mechanism is #304's exactly:
+    # `spanning` is derived from the *backlog*, so once nine rows are built the survivor
+    # (`Remove Outliers...`) leaves the class inside a single submenu, the class stops spanning,
+    # and its `(RankFilters, invariant)` key is replaced by `Process > Noise @ invariant`. What
+    # separates the two cases is what the replacement key costs: #304's `Edit @ invariant`
+    # already existed, so a ticket vanished; here it did not, so one vanishes and one appears
+    # and the *net* is still -1 because the class had two keys and now has none. Two commits,
+    # one rule, and the arithmetic only agrees by accident — which is the argument for a rule
+    # whose key does not depend on a derived property.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (67, 123)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (85, 20)
+                 else (r["submenu"], r["tier"])) == (84, 19)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

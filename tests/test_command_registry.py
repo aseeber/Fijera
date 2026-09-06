@@ -677,13 +677,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     moved **zero**, because none of the seven arms is transcribable and the ticket's whole
     product is the naming. The ninety-fourth caution's arithmetic has a zero case, and it is
     what a class blocked entirely below itself looks like from this end.
+
+    **50 with [#328](https://github.com/aseeber/PyFiji/issues/328), and it is the other zero
+    case.** Ten rows of `ij.plugin.filter.RankFilters` arrived and exactly **one** joined this
+    queue: `Remove Outliers...`, on `GenericDialog.addSlider`, which #307 had already declared
+    for `Process ▸ Math ▸ Gamma...`. So where #305 added seven refusals and four names, this
+    added one refusal and **no name at all** — the queue grows by a row and its head does not
+    move. Read beside #305's paragraph, the two are the arithmetic's ends: a class blocked
+    entirely below itself, and a class blocked in one dialog widget.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 49, (
+    assert sum(counts) == len(live) == 50, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -706,13 +714,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # a line further down. `ImageJ.java` and `ImageWindow.java` are named for their line and
     # `FileOpener.java` is not named at all -- PyFiji has no line of `FileOpener` to point a
     # reader at, which is `ImageRoi.java`'s case above arriving a second time.
+    #
+    # **Seventeen files as of #328**, and its one is the rule's plainest case: `Remove
+    # Outliers...`'s sentence cites `RankFilters.java` three times — `:127` and `:132` for the
+    # two sliders and `:128-131` for the statistics behind the second one's bound — and cites
+    # nothing else with a line, because `GenericDialog.addSlider` is a method of a class PyFiji
+    # builds sixteen hundred lines of and `ij.process.ImageStatistics` is a class it has none
+    # of. Both are named in the sentence; neither is given a line. `ImageRoi.java`'s case, for
+    # the second and third time.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
                        "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
-                       "FileSaver.java", "ImageJ.java"}, sources
+                       "FileSaver.java", "ImageJ.java", "RankFilters.java"}, sources
 
 
 # ---------------------------------------------------------------------------

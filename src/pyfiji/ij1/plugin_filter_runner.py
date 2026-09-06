@@ -62,12 +62,17 @@ the **flags** and not from anything the filter said (`:264`), so a filter that c
 pixels it never received. Here that raises, because it is a contract error rather than a
 divergence.
 
-**Two of the four transcribed filters have narrower `run` signatures and are not widened
-here.** `image_math.run(plane)` and `gaussian_blur.run(plane, roi, snapshot)` are
-unreachable through this class today — both refuse inside `show_dialog`, one step earlier
-— so widening them would add parameters nothing passes, which is Speculative Generality
-at the exact seam this module exists to define. `reachable_filters` below is the list that
-is asserted, so the day one of those dialogs lands, the test says what has to move.
+**All six transcribed filters take the contract now, and this paragraph used to say two of
+four did not.** It read: *"`image_math.run(plane)` and `gaussian_blur.run(plane, roi,
+snapshot)` are unreachable through this class today — both refuse inside `show_dialog`,
+one step earlier — so widening them would add parameters nothing passes."* #145 built
+`GaussianBlur.show_dialog` and #307 widened `ImageMath.run`, and
+[#328](https://github.com/aseeber/PyFiji/issues/328) added `RankFilters` with nine rows
+that reach `run` from a click. The Speculative Generality argument was right when it was
+made and the answer to it arrived from the other direction: the parameters stopped being
+speculative because the dialogs landed. Kept as a correction rather than deleted, because
+`REACHABLE_FILTERS` below is where the same claim rotted a second time and the pair is the
+reading.
 
 WHAT IS BUILT AND WHAT IS NAMED
 ===============================
@@ -156,12 +161,21 @@ from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
-#: The filters this class can drive today, by module-qualified name. **Asserted, not
-#: documented**: `maximum_finder.MaximumFinder` is the only one whose `run` takes the
-#: keyword contract this module defines, and the other three refuse one step earlier
-#: inside `show_dialog`. A test compares this against every transcribed `ij/plugin/filter`
-#: class, so a filter that grows a dialog without widening its `run` fails here rather
-#: than at a click.
+#: The first filter this class could drive, by module-qualified name — and **the sentence
+#: that used to be here was a claim this tuple has outlived**. It said
+#: `maximum_finder.MaximumFinder` was *the only one* whose `run` takes the keyword contract
+#: this module defines and that the other three refused earlier inside `show_dialog`. That
+#: stopped being true when #145 built `GaussianBlur.show_dialog` and #307 widened
+#: `ImageMath.run`, and [#328](https://github.com/aseeber/PyFiji/issues/328) is the fifth:
+#: `rank_filters.RankFilters.run(plane, *, roi, mask, snapshot)` is the contract exactly.
+#:
+#: Nothing derives from this tuple — its one reader is the literal assertion in
+#: `tests/test_plugin_filter_runner.py`, which is why the sentence could rot without a
+#: ratchet noticing. Left at one entry rather than grown to five, because *"the filters
+#: this class can drive"* is now `executer.COMMANDS` filtered by `is_filter`, which that
+#: same test computes from the registry and asserts at 28 rows; a hand-kept second list of
+#: the same fact is what went stale here in the first place. Corrected rather than deleted
+#: so the next reader sees which claim failed and how.
 REACHABLE_FILTERS = ("pyfiji.ij1.maximum_finder.MaximumFinder",)
 
 
