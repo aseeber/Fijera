@@ -84,6 +84,16 @@ general:
 That is why no amount of further engineering rescues the transitive half, and it is the reason
 this tool exists as a measurement rather than as the table #166 asked for.
 
+**With one exception, and [#305](https://github.com/aseeber/PyFiji/issues/305) measured it.**
+The claim above is about mechanisms the walk can be blind *about*. `ImageJ.quit` has one
+reaching row in the whole population, so `guarded` rules out 421 of 422 and `partial` rules out
+the same 421 — the completions buy nothing because there was nothing to buy. `NARROW` names
+that shape, and for its members the assertion is `partial == guarded` rather than
+`partial > guarded`, which is the stronger of the two claims and not a softening of it. The
+sentence to keep is that **a spread taken as `max - min` measures its narrowest member**: two
+of this tool's inequalities fired on the commit that added the nineteenth mechanism, and no
+edge in the graph had moved.
+
 
 THE TWO CASES THAT DECIDE IT
 =============================
@@ -238,7 +248,15 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: OverlayCommands`' eight refusals bar the two that name a `ResultsTable`. Four at once is
 #: the largest single move this table has had, and it is what a class whose rows span four
 #: absent collaborators costs.
-DIGEST = "3618a4a7c5780a6312010272742c48516cbaca9f0a6f0f62168ff02d33100aab"
+#:
+#: Moved again by [#305](https://github.com/aseeber/PyFiji/issues/305), which added the
+#: sixteenth through nineteenth — `ij.gui.ImageWindow.close`, `ij.io.FileOpener`,
+#: `ImageJ.quit` and `IJ.selectWindow`, over six of `ij.plugin.Commands`' seven unbuilt rows.
+#: Four at once again, and it equals rather than beats #288's move for a reason worth the
+#: line: **there four absent collaborators were four subsystems, here they are four methods
+#: of one** — lifecycle. So the table's growth rate says nothing about how scattered a class
+#: is, which is exactly what `docs/wayfinder/commands-lifecycle.md` §2 is about.
+DIGEST = "24baad6efaa62c94f4e744341c7e4546e42a6d3ae376e1eac7b72e741acaabff"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -383,7 +401,65 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.gui.RoiProperties": frozenset({
         ("ij.gui.RoiProperties", "showDialog"),               # RoiProperties.java:64
     }),
+    # `File ▸ Close` and `File ▸ Close All`,
+    # [#305](https://github.com/aseeber/PyFiji/issues/305). **One method, and the one method
+    # is the point**: `ImageWindow`'s other 60-odd are the frame, the canvas and the sliders,
+    # and PyFiji builds a great deal of that (`ij1/image_window.py`, `ui/image_window.py`).
+    # What no file here has is the *teardown* — the save prompt, the `removeWindow` and the
+    # location write-back — so the site is `close` alone and naming the class would have
+    # priced two windows PyFiji already draws at two rows.
+    "ij.gui.ImageWindow.close": frozenset({
+        ("ij.gui.ImageWindow", "close"),                      # ImageWindow.java:415
+    }),
+    # `File ▸ Revert`, same ticket. **The constructor as well as the method**, and here that
+    # is not the usual instinct but a reading: `revert` is `new FileOpener(fi).revertToSaved
+    # (this)` on one line (`ImagePlus.java:2317`), so a walk reaching the method reaches the
+    # constructor and vice versa — seeding both costs nothing and states that the row needs
+    # the class rather than one of its methods. Which is true of this entry and of no other:
+    # PyFiji has no line of `FileOpener`, where `ij1/opener.py` is `ij.io.Opener`, a
+    # different class in the same package.
+    "ij.io.FileOpener": frozenset({
+        ("ij.io.FileOpener", "<init>"),                       # FileOpener.java:40
+        ("ij.io.FileOpener", "revertToSaved"),                # FileOpener.java:335
+    }),
+    # `File ▸ Quit`, same ticket. **`quit` and not `run`**, even though `quit`'s whole body is
+    # four lines that start a thread and the work is in `ImageJ.run` (`:824-854`): `run` is in
+    # `ENTRY_FALLBACK` above, so seeding it would make every class that inherits an entry
+    # method read as reaching this mechanism. `quit` is the name `Commands.java:45` calls and
+    # it is the only caller of that thread there is.
+    "ImageJ.quit": frozenset({
+        ("ij.ImageJ", "quit"),                                # ImageJ.java:700
+    }),
+    # `Window ▸ Put Behind [tab]`, same ticket. **Both overloads**, for
+    # `GenericDialog.addSlider`'s reason: `WindowManager.putBehind` calls the `int` form
+    # (`:516`) and the rest of ij1 overwhelmingly calls the `String` one, so a walk seeded on
+    # only the `int` would read a class that reaches window selection everywhere as reaching
+    # none. The walk is keyed on the method name, so the two overloads are one site — written
+    # once, said here.
+    "IJ.selectWindow": frozenset({
+        ("ij.IJ", "selectWindow"),                            # IJ.java:1575,1618
+    }),
 }
+
+#: The mechanisms the **graph itself** pins to a single row, so that no boundary and no
+#: completion can move them. Derived below from the calibration —
+#: `guarded` ruling out all but one of `of_rows` — and pinned here so that a second one is a
+#: finding rather than a silent exemption. Both directions are checked, which is `SITES`' own
+#: rule and `NO_FAITHFUL_FORM`'s.
+#:
+#: **`ImageJ.quit` is the first, and it arrived with
+#: [#305](https://github.com/aseeber/PyFiji/issues/305).** `ij.ImageJ.quit` has one caller in
+#: the whole of the population's reach — `Commands.run`'s `quit` arm, which is `File ▸ Quit`
+#: itself — so `guarded` rules out 421 of 422 and `partial` rules out the same 421. That is
+#: not this walk being complete; it is a mechanism with nothing to be blind about.
+#:
+#: Two of this tool's inequalities assumed no such mechanism existed and both fired on the
+#: commit that added it, which is the reading worth keeping: **`max - min` over a set of
+#: mechanisms measures the narrowest member, not the boundary.** The `partial > guarded`
+#: clause is repaired by making the claim *sharper* for a narrow mechanism rather than
+#: skipping it — `partial == guarded` exactly, asserted — and the `discrimination` clause by
+#: taking the spread over the broad ones and saying so in the finding.
+NARROW = ("ImageJ.quit",)
 
 #: The two site classes #150 read by hand when it measured *"a class over-counts the arm"* — a
 #: modal **question**, as against the `IJ.error`/`IJ.showMessage` notice its second failure mode
@@ -1326,20 +1402,29 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
     # #166's §4: *a static walk's apparent discrimination is a measure of its own incompleteness*.
     # `sealed` was the one reading that escaped it, and #193 measured the escape as the defect: a
     # boundary that sealed where the port still refuses. Sealed correctly, `sealed` spreads across
-    # the seven mechanisms by about as much as `guarded` does, and sealed at `transcribed` it
+    # the mechanisms by about as much as `guarded` does, and sealed at `transcribed` it
     # spreads by hundreds. Asserted as an **inequality** rather than a count, like
     # `partial > guarded` next door, so it survives the port landing a module.
+    #
+    # **Over `SITES` minus `NARROW`, and [#305](https://github.com/aseeber/PyFiji/issues/305) is
+    # why.** `max - min` cannot tell a boundary that sharpens the reading from a mechanism that
+    # was never broad: the barrier reading is 358 rows for fifteen of the nineteen and 359, 361,
+    # 362 for three more, and `ImageJ.quit`'s **1** drags `min` down by 357 without a single
+    # edge having moved. Measured, both boundaries, in the ticket's comment. Excluding it is not
+    # a weakening: `NARROW` is pinned by name and re-derived from the calibration below, so a
+    # second narrow mechanism is a finding rather than a silent exemption.
+    broad = sorted(set(SITES) - set(NARROW))
     reach = {}
     for boundary in (transcribed, barrier):
         per = []
-        for mechanism in sorted(SITES):
+        for mechanism in broad:
             per.append(sum(1 for r in population if r["klass"] in tree.paths
                            and tree.witness(r["klass"], r["arg"], mechanism, sealed=True,
                                             boundary=boundary) is not None))
         reach[boundary] = max(per) - min(per)
     if reach[barrier] >= reach[transcribed]:
-        findings.append(f"discrimination: sealing at the barrier spreads the {len(SITES)} "
-                     f"mechanisms by "
+        findings.append(f"discrimination: sealing at the barrier spreads the {len(broad)} "
+                     f"broad mechanisms by "
                      f"{reach[barrier]} rows and sealing at `transcribed` by "
                      f"{reach[transcribed]}. #193's whole result is that the discrimination was "
                      f"the incompleteness: fixing the boundary should *flatten* the reading, "
@@ -1392,13 +1477,35 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
     #: way the clause below goes quiet and the run reads as though the comparison HELD. Unlike
     #: the `class` reading three lines up, whose empty default makes its clause fire, these two
     #: are caught today only by the re-derivation clause further down -- a different subject.
+    #
+    # **Split by `NARROW` since #305**, because the two halves are different claims and only one
+    # of them is #166's. A broad mechanism must move: an incomplete walk looks more
+    # discriminating than a complete one, so `partial` rules out strictly more. A mechanism the
+    # graph pins to its own row cannot move, and asserting `partial == guarded` for it is a
+    # *stronger* statement than the inequality was -- it says the completions bought exactly
+    # nothing there, which is why the exemption is safe.
+    of_rows = max((int(row["of_rows"]) for row in calibration), default=0)
+    narrow = {m for m in SITES
+              if by_reading.get("guarded", {}).get(m, 0) >= of_rows - 1}
+    if narrow != set(NARROW):
+        findings.append(f"NARROW pins {sorted(NARROW)} and the calibration derives "
+                        f"{sorted(narrow)} -- a mechanism the graph pins to a single row is "
+                        f"exempt from two of this tool's inequalities, so the set is pinned in "
+                        f"both directions and this is the direction that fired")
     worse = {m for m, n in by_reading.get("partial", {}).items()
-             if n <= by_reading.get("guarded", {}).get(m, 0)}
+             if m not in narrow and n <= by_reading.get("guarded", {}).get(m, 0)}
     if worse:
         findings.append(f"the `partial` reading no longer rules out more than `guarded` on "
                         f"{sorted(worse)} -- the finding is that an *incomplete* walk looks more "
                         f"discriminating than a complete one, and that is what these two columns "
                         f"are for")
+    unmoved = {m for m in narrow
+               if by_reading.get("partial", {}).get(m) != by_reading.get("guarded", {}).get(m)}
+    if unmoved:
+        findings.append(f"{sorted(unmoved)} is NARROW -- pinned to a single row, so the walk's "
+                        f"three completions must buy exactly nothing there -- and `partial` and "
+                        f"`guarded` now disagree. Either the mechanism stopped being narrow or a "
+                        f"completion started reaching it, and both are readings")
     if ASSET.exists():
         text = ASSET.read_text(encoding="utf-8")
         if digest(text) != DIGEST:

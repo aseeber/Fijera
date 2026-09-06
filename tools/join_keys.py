@@ -503,11 +503,21 @@ REMOVED = (
 # `default_sites` the site count; they differ because `check_sweep` reads `seen.get(mine, {})` on
 # two lines. `escapes` is the residue the ONE hop does not follow, and every one of them today is
 # a builtin -- so a growth in it is a second hop arriving, which is a finding.
+#
+# **130 -> 133 and 12 -> 15 with [#305](https://github.com/aseeber/PyFiji/issues/305), and
+# `defaults` does not move.** All three new sites are `mechanism_reach.findings` reading
+# `by_reading.get('guarded', {})` and `by_reading.get('partial', {})` at two more clauses -- the
+# same two identities `MISSES` already rules, spelled again on new lines. So the ticket added
+# three reads and no ruling, which is the one shape the gap between `default` and `defaults`
+# exists to make visible: a site count rising while a group count holds means an existing hazard
+# was *repeated*, not that a new one appeared. Both of the new clauses inherit the silence the
+# two rulings describe, and the `partial` one's wording covers it exactly -- a miss makes the
+# clause go quiet rather than fire.
 READS = {
-    "reads": 130,
+    "reads": 133,
     "index": 93,
     "branch": 25,
-    "default": 12,
+    "default": 15,
     "defaults": 11,
     "files": 22,
     "hops": 3,
