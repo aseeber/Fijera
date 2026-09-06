@@ -293,6 +293,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
 
     Derived over the whole reference rather than listed, so a ninth row of this shape arriving
     makes the docstring's claim fail here instead of quietly becoming untrue.
+
+    **The ninth arrived with [#328](https://github.com/aseeber/PyFiji/issues/328), and it did
+    exactly what the sentence above predicted.** `Process ▸ Noise ▸ Remove NaNs...` is built,
+    and its measured cell is `wins=Results|Log; log=RankFilters: "Remove NaNs" requires a
+    32-bit image` — the fourth row of the `("log", "threw", "wins")` shape and the second
+    reason to read the `blind` list rather than the total.
+
+    It is also the most useful of the nine, because the key this instrument cannot answer is
+    carrying the evidence for something else: ADR 0014's harness drove that row on an 8-bit
+    specimen, so what it recorded is `setup`'s wrong-depth arm (`RankFilters.java:95`) — the
+    one arm `tools/rank_filters_reference.js` deliberately does **not** call, because in ij1 it
+    is a `MessageDialog` and a `jjs` oracle that opened one would take the `desktop` lock. So
+    the arm the purpose-built reference had to leave out is the arm the *effect* reference
+    measured, character for character, and `tests/test_rank_filters.py::test_the_wrong_depth_
+    arm_is_an_error_and_not_an_exception` asserts the same string from the other end. An
+    unanswerable cell is not an unevidenced row.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -312,14 +328,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 8, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 9, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Concatenate...", "Copy to System", "Gel Analyzer Options...",
-                             "Image Sequence...", "Merge Channels..."], (
-        "and five with nothing answerable beside it")
+                             "Image Sequence...", "Merge Channels...", "Remove NaNs..."], (
+        "and six with nothing answerable beside it")
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 3, (
-        "three of the four are one shape — a window and a log line")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 4, (
+        "four of the six are one shape — a window and a log line")
     assert shapes["Gel Analyzer Options..."] == ("prefs",), "and this one is not that shape"
 
 

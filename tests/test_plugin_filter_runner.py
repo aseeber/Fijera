@@ -334,7 +334,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
     it with a message about flags.
     """
-    from pyfiji.ij1 import image_math
+    from pyfiji.ij1 import image_math, rank_filters
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -350,18 +350,25 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # moved here is not the discriminator but how many rows reach it. A `PlugIn` answering
     # this predicate would be handed to the runner and fail inside it about flags.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
-        image_math.MENU_ROWS), (
+        image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
         "whose *work* is another class's, so is_filter picking it is what sends the row "
         "through the runner and gets the two lines (:116-118, :122-123) that separate its "
-        "cell from Make Binary's — and ImageMath's other fourteen as of #307")
-    assert len(filters) == 19
+        "cell from Make Binary's — ImageMath's other fourteen as of #307, and RankFilters' "
+        "nine as of #328")
+    # **28 as of [#328](https://github.com/aseeber/PyFiji/issues/328)**, and the shape of this
+    # set has changed rather than only its size: two classes now supply 25 of the 28 between
+    # them, so the three named literals are no longer the interesting part of the assertion —
+    # the two `MENU_ROWS` are, and both are read off their module for the reason the note
+    # above gives. Neither table is spelled twice.
+    assert len(filters) == 28
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.
     assert set(image_math.MENU_GAPS).isdisjoint(filters)
+    assert set(rank_filters.MENU_GAPS).isdisjoint(filters)
     assert pfr.REACHABLE_FILTERS == ("pyfiji.ij1.maximum_finder.MaximumFinder",)
 
 

@@ -1320,6 +1320,31 @@ GEL_HSCALE = Key(
          "as its vertical twin and the same reason.",
 )
 
+BS_BACKGROUND = Key(
+    ".bs.background", True,
+    load="RankFilters.java:35 and BackgroundSubtracter.java:50, static field initialisers",
+    save="Prefs.java:674-680, savePluginPrefs — every dotted key round-trips",
+    timing=CLASS_LOAD,
+    parse=parse_bool,
+    note="**One key, two classes, and neither of them owns it.** "
+         "`BackgroundSubtracter.java:50` reads it into `staticLightBackground` and "
+         "`:119` writes it back from the dialog; `RankFilters.java:35` reads the same "
+         "name into its own `lightBackground` field and **never writes it** — so "
+         "`Process ▸ Filters ▸ Top Hat...` opens with whatever `Subtract Background...` "
+         "last agreed to, and cannot change it. Shared by name and by nothing else "
+         "([#328](https://github.com/aseeber/PyFiji/issues/328)).\n"
+         "\n"
+         "It decides nothing for a *click* on either row, which is the part worth "
+         "recording: `RankFilters.showDialog:138` offers the checkbox at "
+         "`lastLightBackground`, a separate static defaulting to `false` (`:41`), and "
+         "`dialogItemChanged:185` overwrites the field from that checkbox before `run` "
+         "reads it. So the preference reaches the pixels only through the API door, "
+         "`rank(ip, radius, TOP_HAT, ...)`, where the caller passes the boolean itself. "
+         "Measured as `true` on a preference-free JVM — the reference's env table records "
+         "it as `prefs.bsBackground` for exactly this reason, since a run that had loaded "
+         "the team's file would have measured the team's background polarity.",
+)
+
 DIV_BY_ZERO_VALUE = Key(
     "div-by-zero", float("inf"),
     load="FloatBlitter.java:14-18, a static initialiser BLOCK",
