@@ -741,6 +741,27 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         *given*. Not sharpenable and not droppable, which is the same conclusion by a third
         route.
 
+    **Eight to nine with [#327](https://github.com/aseeber/PyFiji/issues/327)**, and the one
+    it adds is the **fourth** shape again — a capitalised menu word that a new module gave a
+    class's name:
+
+      * `Measurements` arrives from `Analyze ▸ Set Measurements...`, whose sentence names the
+        row it belongs to and nothing else by that name. `ij1/measurements.py` did not exist
+        when the sentence was written; it is `ij.measure.Measurements`, the interface of
+        twenty-four bits that dialog sets, and it was added by the same ticket. So this is
+        `Overlay`'s and `Options`' collision a third time, and it now has a rule worth
+        stating: **a row whose menu label is a plural English noun is one module away from
+        this set**, because `plugin_filter.py`'s precedent says an interface of constants gets
+        a file of its own and ij1 names those interfaces after what they configure.
+      * **Three other names were candidates and none of them is here**, which is the part
+        worth reading: `ij.plugin.filter.Analyzer` and `Analyzer.drawLabels` both appeared in
+        `ij.plugin.OverlayCommands`' rulings the moment `ij1/analyzer.py` landed, and both
+        were **corrected in the sentence** rather than admitted here. The first had become
+        ADR 0018's lie outright — `Measure Overlay` said it waited for a class PyFiji now
+        builds, when what it waits for is the window — and the second was a method name where
+        the file line beside it says the same thing. Sharpening was available for those two
+        and is not available for `Measurements`, which is the distinction this set keeps.
+
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
@@ -749,7 +770,8 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     assert ca.owed_by_a_prose_ruling() == frozenset({
         "Results" + "Table", "IJ." + "getDirectory",
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
-        "Over" + "lay", "Opt" + "ions", "File" + "Info"})
+        "Over" + "lay", "Opt" + "ions", "File" + "Info",
+        "Measure" + "ments"})
 
     ex = ca._executer()
     monkeypatch.setitem(ex.MECHANISM_GAPS, "Fonts...",

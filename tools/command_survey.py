@@ -671,7 +671,19 @@ MECHANISM_NAMES = (
     ("a modal message box", r"modal message box"),
     ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
     ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),
-    ("a displayed ResultsTable", r"ResultsTable"),
+    # **The pattern was the bare class name until
+    # [#327](https://github.com/aseeber/PyFiji/issues/327), and a bare class name cannot
+    # survive a second mechanism in the same file.** `Analyze > Measure` refuses on
+    # `ResultsTable.setDefaultHeadings` -- a *method* of the class, not the window over it --
+    # and `r"ResultsTable"` swallowed it whole, putting a seventh row under this name and
+    # leaving the new one undeclared with the pane still green on the count. Both of the
+    # phrases below are ones every one of this entry's six sentences already used; nothing
+    # was reworded to fit the tightening, which is what made it safe to make.
+    #
+    # Read it as this table's own version of #290's ruling: a mechanism is named for what a
+    # row waits on, and *the class the method lives in* is not that when PyFiji builds
+    # eleven hundred lines of the class.
+    ("a displayed ResultsTable", r"displayed ResultsTable|system ResultsTable"),
     # [#290](https://github.com/aseeber/PyFiji/issues/290), and **`ij.plugin.PlotsCanvas` was
     # very nearly a ninth entry beside it.** `Analyze ▸ Gels`' three plot rows want two things
     # — a line profile, and an `ImageCanvas` subclass whose `mousePressed` accumulates peak
@@ -763,6 +775,33 @@ MECHANISM_NAMES = (
     ("ij.io.FileOpener", r"ij\.io\.FileOpener"),
     ("ImageJ.quit", r"ImageJ\.quit"),
     ("IJ.selectWindow", r"IJ\.selectWindow"),
+    # [#327](https://github.com/aseeber/PyFiji/issues/327)'s two, over three of
+    # `ij.plugin.filter.Analyzer`'s five rows -- `Measure` is one label at two paths, so the
+    # two names answer three rows and one of them twice.
+    #
+    # **Neither of them is `ij.process.ImageStatistics`, and that is the ticket's finding.**
+    # Three other tickets name the statistics engine as what stands between PyFiji and a
+    # measurement, and reading `Analyzer.java` from the top agrees with them. Running it does
+    # not: `measure`'s *first* statement is `rt.getColumnHeading(LAST_HEADING)` and its
+    # consequence two lines later is `rt.setDefaultHeadings()`, which writes thirty-eight
+    # heading strings into a table that has no columns. `ij1/results_table.py` is dense by
+    # decision and its header named this door as the one a sparse model would be needed for;
+    # the engine is the *second* gate and is named in `analyzer.py`'s header rather than
+    # here, because a name in this table with no row refusing on it is dead vocabulary.
+    #
+    # Named for the method, which is `GenericDialog.addSlider`'s and `ImagePlus.flatten`'s
+    # precedent and for their reason: `ij.measure.ResultsTable` is a class PyFiji builds
+    # eleven hundred lines of, so naming it would price the whole file at one row -- and
+    # would collide with the entry above, which is how the tightening two hundred lines up
+    # came to be made.
+    ("ResultsTable.setDefaultHeadings", r"ResultsTable\.setDefaultHeadings"),
+    # `Analyze > Set Measurements...`, and it is `GenericDialog.addSlider`'s shape exactly:
+    # a row whose whole body is a dialog, stopped by the one widget of that dialog
+    # `ij1/generic_dialog.py` has not built. Every other call in `doSetDialog` -- `setInsets`,
+    # `addChoice`, `addNumericField`, `addHelp`, and the three `getNext*` readers that take
+    # the answers back -- is already there, which is what makes this a widget rather than a
+    # dialog.
+    ("GenericDialog.addCheckboxGroup", r"addCheckboxGroup"),
 )
 
 

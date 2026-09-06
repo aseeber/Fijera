@@ -304,8 +304,21 @@ def test_the_read_keys_are_the_thirteen_the_decisions_name():
     `Analyzer.precision`'s static initialiser (`Analyzer.java:42`), which
     `ResultsTable.init` raises a new table to *if it is higher* than 3 — so a file saying 5
     puts five decimals in every fractional cell of a saved CSV and a file saying 1 changes
-    nothing. It is also the first with no PyFiji class behind it: there is no `Analyzer`, so
-    the key **is** the initialiser (#122).
+    nothing. It said *"the first with no PyFiji class behind it: there is no `Analyzer`, so
+    the key **is** the initialiser"* from #122 until
+    [#327](https://github.com/aseeber/PyFiji/issues/327) built one. It is the initialiser's
+    **input** now, `analyzer.precision` is the field, and the difference is observable:
+    `Analyzer.setPrecision` moves that field at run time, so a preference could decide only the
+    first table of a session where the field decides every one after it.
+
+    **The fourteenth is `measurements`, and it arrived with the same ticket and from two lines
+    above `precision` in the same class** (`Analyzer.java:40`). That is the failure mode a
+    registry of *cited* keys has, stated plainly: the key PyFiji had made the key it lacked
+    look accounted for, because both sit in one static-initialiser block and only one of them
+    had a reader. It is `Analyzer.systemMeasurements` -- which numbers `Analyze > Measure`
+    takes, whether they are limited to the threshold, whether the row carries a label -- and
+    its default of 19 (`AREA+MEAN+MIN_MAX`) is what puts four columns in a fresh install's
+    Results table from three bits.
 
     A list rather than a count, deliberately: a build ticket that adds a read key has to name it
     here, which is how the ADR's decision stays a decision rather than a number that drifts.
@@ -314,7 +327,7 @@ def test_the_read_keys_are_the_thirteen_the_decisions_name():
     assert read == {"roicolor", "showcolor", "fcolor", "bcolor", "menu.size",
                     "gui.scale", "dir.image",
                     "new.type", "new.fill", "new.width", "new.height", "new.slices",
-                    "precision"}
+                    "measurements", "precision"}
 
 
 def test_every_persisted_key_cites_both_ends_and_a_timing():

@@ -77,10 +77,10 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (browser_launcher, clipboard, commands, executer, filters3d,
-                        gel_analyzer, image_math, imagej, lut_applier, menus, new_plugin,
-                        options, overlay_commands, prefs, rank_filters, simple_commands,
-                        thresholder, zoom)
+from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, executer,
+                        filters3d, gel_analyzer, image_math, imagej, lut_applier, menus,
+                        new_plugin, options, overlay_commands, prefs, rank_filters,
+                        simple_commands, thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2916,6 +2916,25 @@ OVERLAY_COMMANDS_POPUP_ROWS = (("Add to Overlay", "Add Selection..."),)
 #: total is expected **not** to move, which is a property a literal could not express.
 RANK_FILTERS_ROWS = (len(rank_filters.MENU_ROWS) + len(rank_filters.MENU_GAPS))
 
+#: [#327](https://github.com/aseeber/PyFiji/issues/327)'s four *labels*, over five rows.
+#: `GEL_ANALYZER_ROWS`' shape again — the class leaves `NotBuilt` entire, two labels onto
+#: `runs` and two onto `NeedsMechanism` — with one difference no term above it has: one of
+#: the two declined labels is drawn at **two** paths, so this figure is one short of the
+#: rows and `ANALYZER_POPUP_ROWS` below carries the other.
+ANALYZER_ROWS = (len(analyzer.MENU_ROWS) + len(analyzer.MENU_GAPS))
+
+#: The ROI popup row this class answers with a label `ANALYZER_ROWS` has already counted.
+#: One: `<roipopup> > Measure`, which `image_canvas.ROI_POPUP_ROWS` gives no command of its
+#: own so the dispatch falls back to the label. `OVERLAY_COMMANDS_POPUP_ROWS`' shape and
+#: written the same way for the same reason — the day that tuple changes, the arithmetic
+#: breaks instead of staying plausible.
+#:
+#: **It is the first popup row here to land on a *refusing* label rather than a built one.**
+#: `Add to Overlay` runs, so #288's term only had to move `NotBuilt`; this one moves
+#: `NotBuilt` and `NeedsMechanism` together, which is why the mechanism assertion below
+#: stopped being an equality against `MECHANISM_GAPS` alone.
+ANALYZER_POPUP_ROWS = (("Measure", None),)
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -3919,6 +3938,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # ten is the best ratio any class has posted here, and the
                                   # tenth is a widget rather than a corner of ij1.
                                   - RANK_FILTERS_ROWS
+                                  # **`- ANALYZER_ROWS - len(ANALYZER_POPUP_ROWS)` as of
+                                  # [#327](https://github.com/aseeber/PyFiji/issues/327)**,
+                                  # five rows off `NotBuilt` and two onto `runs`. The term
+                                  # that needs the popup addend, because
+                                  # `ij.plugin.filter.Analyzer` draws `Measure` twice and
+                                  # answers both from one registry entry.
+                                  - ANALYZER_ROWS - len(ANALYZER_POPUP_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4011,6 +4037,9 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `NotTranscribed` reachable on a 16- or 32-bit image, which is
                                # `Add Selection...`'s point a third time.
                                + len(rank_filters.BUILT_LABELS)
+                               # #327's two, and no popup addend on this side: the row the
+                               # ROI popup draws twice is one of the two that *refuse*.
+                               + len(analyzer.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4058,7 +4087,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # assembled from each module's own `MENU_GAPS` — a module naming a label Fiji's command
     # table has not got would grow the table without growing the bucket, and this is what sees
     # that.
-    assert counted["NeedsMechanism"] == len(executer.MECHANISM_GAPS), (
+    # **`+ len(ANALYZER_POPUP_ROWS)` as of
+    # [#327](https://github.com/aseeber/PyFiji/issues/327), and the addend is the finding
+    # rather than a repair.** This was an equality for six tickets because every declined
+    # label was drawn once; `Measure` is drawn at `Analyze > Measure` and at
+    # `<roipopup> > Measure`, and one `MENU_GAPS` entry answers both. So the two sides count
+    # different things and always did — the table is keyed by label and the bucket by row —
+    # and they agreed only while the two happened to coincide. The addend is spelled as the
+    # popup tuple rather than as `1` so that a second such row breaks the arithmetic instead
+    # of being absorbed.
+    assert counted["NeedsMechanism"] == (len(executer.MECHANISM_GAPS)
+                                        + len(ANALYZER_POPUP_ROWS)), (
         "every mechanism gap a command module names is a row of the bare tree, and every "
         "NeedsMechanism row here is one of them — no install, so no script: entries")
     # **Two mechanisms where there was one, which is what a further entry naming something
@@ -4282,7 +4321,12 @@ BACKLOG_GROUPS = 67
 #: ticket's already was. That is what a mechanism queue is *for*: the six residues before this
 #: one each named something new, and the seventh named something with a queue entry already, so
 #: the day the slider lands two classes' last rows turn green together.
-BACKLOG_ROWS = 306
+#: **306 -> 304 with [#327](https://github.com/aseeber/PyFiji/issues/327)**, and the two
+#: are `Analyze > Summarize` and `Analyze > Clear Results` — the whole of a five-row class
+#: ticket, whose other three refuse by naming a mechanism and so stay here. The
+#: ninety-fourth caution again, and the sharpest case of it yet: the ticket is *finished*
+#: by `destination_check` and moves this number by two of its five rows.
+BACKLOG_ROWS = 304
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

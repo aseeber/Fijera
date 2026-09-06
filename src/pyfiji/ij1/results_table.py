@@ -115,28 +115,42 @@ starts with a header row and no row numbers whatever the file says, and only
 `init()` (`:88-94`) raises a new table's precision to `Analyzer.getPrecision()` if that is
 higher than 3, and `Analyzer.precision` is `Prefs.getInt("precision", 3)`
 (`Analyzer.java:42`) — a static field initialiser, so it is the file's value at class load
-and nothing else's. PyFiji has no `Analyzer`; `prefs.PRECISION` is that initialiser, read
-here, and the team's file says 3. `docs/wayfinder/results-table-env.tsv` records the value
-the reference did *not* depend on, because every table in it calls `set_precision`
-explicitly.
+and nothing else's. `prefs.PRECISION` is that initialiser's input, the team's file says 3,
+and `docs/wayfinder/results-table-env.tsv` records the value the reference did *not* depend
+on, because every table in it calls `set_precision` explicitly.
+
+**The read went through `prefs.PRECISION` directly until
+[#327](https://github.com/aseeber/PyFiji/issues/327) built `Analyzer`**, and the swap is
+not cosmetic: `Analyzer.setPrecision` moves the field at run time, so a preference could
+decide only the first table of a session where the field decides every one after it.
 
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **The window, and everything that reaches it.** `show`, `update`, `addResults`,
-    `updateResults`, `getResultsWindow`, `getActiveTable`, `getResultsTable()`'s two static
-    forms, `setIsResultsTable`, `selectRow`. All of them want a `TextWindow` or
-    `Analyzer`'s process-wide accumulator, and ADR 0020's #96 addendum leaves both in map
-    #77's fog with the Log window. This is the boundary the word *format* buys.
-  * **`Analyzer` itself** — `getPrecision` is read as the preference above; `getMeasurements`,
-    `resetCounter` and the `LABELS` bit that `MaximumFinder`'s `COUNT` output needs have no
-    stand-in and are what that output still refuses on.
+  * **The window, and everything that reaches it.** `update`, `addResults`,
+    `updateResults`, `getResultsWindow`, `getActiveTable`, `selectRow`, and the second half
+    of `show`. All of them want a `TextWindow`, and ADR 0020's #96 addendum leaves it in
+    map #77's fog with the Log window. This is the boundary the word *format* buys.
+    **`show`, `setIsResultsTable` and `getResultsTable()`'s static form left this bullet
+    with [#327](https://github.com/aseeber/PyFiji/issues/327)**, and the reason is worth
+    keeping: they were declined as *window* methods and only one of the three is. `show`'s
+    first thirteen lines write `title`, `showRowNumbers` and `isResultsTable` and arm
+    `Analyzer`'s unsaved-measurements flag, all without a panel; the static
+    `getResultsTable()` is a one-line delegate to `analyzer.get_results_table`. Grouping
+    them under *the window* priced four model writes at a `TextWindow` nobody was going to
+    build. See `show` for where the line actually falls.
+  * **`Analyzer` itself** — arrived with #327 and is no longer in this list.
+    `analyzer.get_precision()` is the ambient value `init` reads, `get_measurements()` and
+    `reset_counter()` are built, and what `MaximumFinder`'s `COUNT` output still refuses on
+    is the displayed table rather than the accumulator behind it.
   * **`applyMacro`, `getColumnAsVariables`, `setColumn`, `getHeadingsAsVariableNames`**
     (`:1453-1574`) — the `Table.*` macro functions, which need `ij.macro.Interpreter`.
-  * **`sort`, `deleteRow`, `deleteRows`, `deleteColumn`, `renameColumn`, `reset`,
+  * **`sort`, `deleteRows`, `deleteColumn`, `renameColumn`,
     `clone`, `toString`, `getTableAsImage`, `createTableFromImage`, `update`,
     `setValues`, `getColumnAsStrings`, `disableRowLabels`, `saveAndRename`, `save`.** No
-    caller here. `save` is `saveAs` wrapped in a `catch` that calls `IJ.error`, which is
+    caller here. **`reset` and `deleteRow` left this list with #327**: `Analyze > Clear
+    Results` is the first and `Analyzer.clearSummary` is the second, and both had been
+    sitting in a bullet whose whole justification was that nobody asked. `save` is `saveAs` wrapped in a `catch` that calls `IJ.error`, which is
     what `open2` does on the other side and is built there because the plugin calls it.
   * **`addValue(int,double)` and `setHeading`, the two doors that can leave a column
     *hole*.** ij1 pre-allocates 150 heading slots and finds a free column by scanning for
@@ -147,9 +161,10 @@ NOT TRANSCRIBED, each named rather than dropped
   * **`addColumns()`, `maxRows`, and the doubling** (`:161-177`, `:138-155`). An allocation
     strategy. The one place it is nearly observable is `NaNEmptyCells`, which ij1 applies
     to the *newly allocated half* rather than per row; here the fill is chosen per appended
-    cell, so a table whose flag changed mid-fill would differ. Nothing sets the flag —
-    `Analyzer` is its only caller in ij1 — and `set_nan_empty_cells` is built so the
-    `gaps` row of the reference has a stated default rather than an implicit one.
+    cell, so a table whose flag changed mid-fill would differ. `analyzer` is the only
+    caller ij1 has and now the only one here, and it sets the flag from the
+    `NaN_EMPTY_CELLS` measurement bit at every constructor and at `set_results_table` —
+    always before a column exists, which is the order that makes the two models agree.
   * **`MAX_COLUMNS`'s 150 and `TABLE_FULL`.** The constant is exported because it is public
     API; nothing enforces it, since `addColumns` is what grew past it and is not here.
   * **`getColumnHeadings`'s `headingSet` workaround** (`:645-651`). It repairs a bug in
@@ -515,6 +530,14 @@ class ResultsTable:
         self._string_columns: dict[int, list[str]] | None = None   # :64
         self.nan_empty_cells = False                         # :65
         self._quote_commas = False                           # :66
+        #: `:62`. Once `showRowNumbers` has been *called*, `show("Results")` stops turning
+        #: row numbers on for itself — so a table someone explicitly set to `False` before
+        #: displaying it keeps that answer, and one that was never asked gets `True`.
+        self._show_row_numbers_set = False
+        self.title: str | None = None                        # :67
+        self._column_deleted = False                         # :68
+        #: `:71`, and **public** in ij1 — `clone` copies it (`:1411`) and `show` sets it.
+        self.is_results_table = False
         #: `:70`, and `Prefs.dontSaveHeaders` is one of the eleven bits `loadOptions` no
         #: longer reads — so this is `True` at every process start however the file is set.
         self.save_column_headers = not prefs.bit(prefs.DONT_SAVE_HEADERS_BIT)
@@ -527,10 +550,21 @@ class ResultsTable:
         """`init()`, `:88-94`.
 
         `Analyzer.getPrecision()` is `Prefs.getInt("precision", 3)` read at class load
-        (`Analyzer.java:42`), and PyFiji has no `Analyzer` — so the preference is read
-        directly and named as standing in for that initialiser. The `>` is ij1's: a
-        preference *below* 3 does not lower a new table."""
-        p = prefs.get(prefs.PRECISION)                       # :89
+        (`Analyzer.java:42`). The `>` is ij1's: a preference *below* 3 does not lower a new
+        table.
+
+        **This read went to `prefs.PRECISION` directly until
+        [#327](https://github.com/aseeber/PyFiji/issues/327)**, and named itself as standing
+        in for an `Analyzer` PyFiji did not have. It has one now, and the substitution was
+        not free: `Analyzer.setPrecision` moves that field at run time — `Set Measurements...`
+        is its ij1 caller and a macro is another — so a preference could only ever decide
+        the *first* table of a session where the field decides every one after it too.
+
+        Imported inside the method because `analyzer` imports this module at its top; see
+        `analyzer._system_rt` for the placement that makes the cycle resolve."""
+        from . import analyzer
+
+        p = analyzer.get_precision()                         # :89
         if p > self.precision:                               # :90-91
             self.precision = p
         # `:92-93` fills `decimalPlaces[]` with AUTO_FORMAT. Here a column is created with
@@ -609,10 +643,26 @@ class ResultsTable:
         """`getLastColumn()`, `:1035-1037`."""
         return len(self._columns) - 1
 
-    def get_column_heading(self, column: int) -> str:
-        """`getColumnHeading(int)`, `:692-696`."""
+    def get_column_heading(self, column: int) -> str | None:
+        """`getColumnHeading(int)`, `:692-696` — ij1's own *"or null if the column is
+        empty"*.
+
+        **The one place the dense model is visible from outside, and
+        [#327](https://github.com/aseeber/PyFiji/issues/327) is the caller that made it
+        so.** ij1 indexes a 150-slot array, so any column at or above the last used one
+        answers null; this list is parallel to `_columns`, so the same index was an
+        `IndexError`. `Analyzer.measure` asks for `LAST_HEADING`, which is 37
+        (`ResultsTable.java:41`), on tables that have two columns — and every table PyFiji
+        can build has fewer than 38.
+
+        Answering None above the last column is not a special case for that caller: it is
+        what ij1's array holds at every one of those indices, on every table, and the
+        header's *"invisible through the doors that are built"* was true only while no door
+        read a heading it had not written."""
         if column < 0 or column >= MAX_COLUMNS:
             raise ValueError(f"Index out of range: {column}")
+        if column >= len(self._headings):                    # ij1's null array slot
+            return None
         return self._headings[column]
 
     def get_headings(self) -> list[str]:
@@ -881,23 +931,41 @@ class ResultsTable:
     def set_nan_empty_cells(self, nan_empty_cells: bool):
         """`setNaNEmptyCells(boolean)`, `:883-885` — what an *unwritten* cell reads as.
 
-        `Analyzer` is its only caller in ij1 and PyFiji has none, so this exists to give
-        the reference's `gaps` case a stated default rather than an implicit one. Set it
-        before the columns are made: ij1 applies it at allocation and here at append, and
-        that is the one place the dense model and the doubling one could differ."""
+        `analyzer` is its only caller, in ij1 and here: three constructors and
+        `set_results_table`, each passing the `NaN_EMPTY_CELLS` measurement bit. Set it
+        before the columns are made — ij1 applies it at allocation and here at append, and
+        that is the one place the dense model and the doubling one could differ, which is
+        why every one of those four call sites is on a table with no columns yet."""
         self.nan_empty_cells = nan_empty_cells
 
     def show_row_numbers(self, show_numbers=_OMITTED):
         """`showRowNumbers(boolean)` (`:887-896`) as a setter and `showRowNumbers()`
         (`:898-900`) as a getter — one name in ij1, told apart by arity.
 
-        ij1's setter refuses for the process-wide `Results` table with a beep and a status
-        line (`:888-892`); PyFiji has neither that table nor a status bar on this path, so
-        the guard has nothing to test and is named rather than written."""
+        **The refusal at `:888-892` is written now, and it was named rather than written
+        for a reason that was half wrong.** ij1 beeps and puts *"Standard "Results" table
+        always has row numbers"* on the status bar when something asks the **process-wide**
+        table to stop numbering; the old note here said PyFiji had neither that table nor a
+        status bar on this path, and the status bar has been here all along. What arrived
+        with [#327](https://github.com/aseeber/PyFiji/issues/327) is the table —
+        `analyzer.get_results_table()` — so the guard has an identity to test against, and
+        turning row numbers off on the system table is a beep rather than a field write.
+
+        Note the asymmetry: only `False` is refused. `show_row_numbers(True)` on the system
+        table is allowed, which is how `Analyzer`'s static block and its no-argument
+        constructor turn numbering on at all."""
+        from . import analyzer
+        from .ij import IJ
+
         if show_numbers is _OMITTED:
             return self._show_row_numbers
+        if not show_numbers and self is analyzer.get_results_table():   # :888-892
+            IJ.beep()
+            IJ.show_status('Standard "Results" table always has row numbers')
+            return None
         self._show_row_numbers = show_numbers                # :893
         self.base_row_number = 1                             # :894
+        self._show_row_numbers_set = True                    # :895
         return None
 
     def show_row_indexes(self, show_indexes: bool):
@@ -970,6 +1038,132 @@ class ResultsTable:
             if i != last_column:
                 out.append(self.delimiter)
         return "".join(out)
+
+    # ------------------------------------------------ emptying, and the window's edge
+
+    def reset(self):
+        """`reset()`, `:1019-1032` — every column, heading, label and flag back to a fresh
+        table's, in place.
+
+        Built for [#327](https://github.com/aseeber/PyFiji/issues/327): `Analyze > Clear
+        Results` is `Analyzer.resetCounter`, whose whole effect on the table is this one
+        call. It is **not** a new `ResultsTable` — the object's identity survives, which
+        matters because `analyzer.get_results_table()` hands that identity out and a
+        plugin holding a reference goes on holding the live table.
+
+        `maxRows = 100` (`:1021`) is the allocation half and has no dense equivalent.
+        `precision`, `delimiter`, `showRowNumbers` and `rowLabelHeading` are **not** reset
+        by ij1 and are not reset here: a cleared Results table keeps its row numbers, which
+        is why `command-effects.tsv`'s cell for this row reads a heading line of `" ,"`
+        rather than an empty one."""
+        self.counter = 0                                     # :1020
+        self._headings = []                                  # :1024
+        self._columns = []                                   # :1023
+        self._keep = []                                      # :1025
+        self._decimal_places = []                            # :1026
+        self._row_labels = None                              # :1029
+        self._string_columns = None                          # :1030
+        self._column_deleted = False                         # :1031
+
+    def delete_row(self, row_index: int):
+        """`deleteRow(int)`, `:967-988` — shift every column up one and decrement.
+
+        Out-of-range is a silent return and not an error (`:968-969`), which is ij1's and
+        is what makes `Analyzer.clearSummary`'s four-times loop safe to write without a
+        bound.
+
+        ij1 shifts the values left and leaves a stale copy in the slot the counter no
+        longer reaches; the dense model has no slot past the counter, so a `del` is the
+        same table. The **row label** is nulled before the shift (`:971`) — visible only if
+        the shift is interrupted, which it cannot be."""
+        if self.counter == 0 or row_index < 0 or row_index > self.counter - 1:  # :968
+            return
+        if self._row_labels is not None:                     # :970-974
+            del self._row_labels[row_index]
+        for column in self._columns:                         # :975-986
+            del column[row_index]
+        if self._string_columns is not None:                 # :979-985
+            for values in self._string_columns.values():
+                if len(values) == self.counter:
+                    del values[row_index]
+        self.counter -= 1                                    # :987
+
+    def column_deleted(self) -> bool:
+        """`columnDeleted()`, `:1582-1584`.
+
+        Only `deleteColumn` sets it and only `reset` clears it, so it is False for the
+        whole of a PyFiji session — `deleteColumn` is named in the header. Built because
+        `Analyzer.displayResults` reads it as its first statement (`Analyzer.java:847`)."""
+        return self._column_deleted
+
+    def set_is_results_table(self, is_results_table: bool):
+        """`setIsResultsTable(boolean)`, `:1685-1687`."""
+        self.is_results_table = is_results_table
+
+    def get_title(self) -> str | None:
+        """`getTitle()`, `:1576-1580`.
+
+        **Lazy, and it names the system table by identity**: a table with no title that
+        *is* the accumulator becomes `"Results"` the first time anything asks. Any other
+        untitled table answers None, and `Analyzer.summarize`'s last line passes that None
+        straight back into `show`, which turns it into `"Results"` again (`:1068-1069`).
+        """
+        from . import analyzer
+
+        if self.title is None and self is analyzer.get_results_table():   # :1577-1578
+            self.title = "Results"
+        return self.title
+
+    def show(self, window_title: str | None = None):
+        """`show(String)`, `:1065-1140` — **the model half of it**, to the window's edge.
+
+        The header declines *"the window, and everything that reaches it"*, and this method
+        is where that boundary actually falls rather than where the class does. Its first
+        thirteen lines are state, not display, and three of them are observable without a
+        `TextPanel` ever existing:
+
+          * `title = windowTitle` (`:1070`), which `getTitle` above hands back.
+          * `showRowNumbers(true)` **unless something has already set it** (`:1074-1075`),
+            which is the whole reason a table displayed as `"Results"` grows the leading
+            `" ,"` column in `command-effects.tsv`'s `rthead`.
+          * `isResultsTable = true` (`:1076`), and then `Analyzer.setResultsTable(this)`
+            for a table that was not the accumulator and
+            `Analyzer.setUnsavedMeasurements(true)` for a non-empty one (`:1093-1096`).
+            The second is one of the six conjuncts of `Clear Results`' save prompt, so a
+            table that was only ever *shown* still arms it.
+
+        **`IJ.getTextPanel()` is where it stops** (`:1083`), and that call *creates* the
+        Results window in ij1 rather than finding it (`IJ.java:539-546`). ij1's own
+        `tp==null` early return at `:1084` is not this absence: it fires when there is no
+        `ImageJ` instance at all, and taking it here would skip the three writes above,
+        which a running ij1 with a window never skips. So PyFiji does what ij1 does when
+        the panel exists and declines only the appending.
+
+        The non-`"Results"` arm (`:1097-1139`) makes a `ij.text.TextWindow` outright and
+        has no model half to keep; `GraphicsEnvironment.isHeadless()` at `:1066` is not
+        transcribed, because PyFiji is never headless in the sense that tests — ADR 0001
+        pins a windowing target.
+        """
+        from . import analyzer
+        from .ij import IJ
+
+        if window_title is None:                             # :1068-1069
+            window_title = "Results"
+        self.title = window_title                            # :1070
+        if window_title != "Results" and self is analyzer.get_results_table():   # :1071
+            IJ.log("ResultsTable.show(): the system ResultTable should only be "
+                   'displayed in the "Results" window.')     # :1072
+        if window_title == "Results":                        # :1073-1077
+            if not self._show_row_numbers_set:               # :1074-1075
+                self.show_row_numbers(True)
+            self.is_results_table = True                     # :1076
+            # `:1078-1092` — `getColumnHeadings` into `IJ.setColumnHeadings`, and the
+            # one-row append when the panel is exactly one line behind. Both are the panel.
+            if self is not analyzer.get_results_table():     # :1093-1094
+                analyzer.set_results_table(self)
+            if self.size() > 0:                              # :1095-1096
+                analyzer.set_unsaved_measurements(True)
+        # `:1097-1139` — the `ij.text.TextWindow` arm. Named in the header.
 
     # -------------------------------------------------------------- the file pair
 

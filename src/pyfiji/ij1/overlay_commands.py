@@ -691,15 +691,17 @@ NOT_TRANSCRIBED = {
              "Image > Overlay > List Elements fills with sixteen columns per overlay ROI "
              "and shows (OverlayCommands.java:445-473). ij1/results_table.py builds the "
              "format and declines the TextWindow side by name"),
-    "measure": ("a displayed ResultsTable for ij.plugin.filter.Analyzer, which "
+    "measure": ("a displayed ResultsTable for the Results window, which "
                 "Image > Overlay > Measure Overlay drives once per overlay element through "
-                "IJ.run(imp, \"Measure\", \"\") (OverlayCommands.java:75, :86) -- the "
-                "process-wide accumulator ij1/results_table.py names beside the window"),
+                "IJ.run(imp, \"Measure\", \"\") (OverlayCommands.java:75, :86). The "
+                "process-wide accumulator arrived with #327 and is ij1/analyzer.py; the "
+                "window it has to be in did not, and Analyze > Measure itself refuses "
+                "one method above the statistics"),
     "options": ("ij.gui.RoiProperties, the stroke, fill, group, name and position dialog "
                 "that Image > Overlay > Overlay Options... opens over this class's "
                 "defaultRoi (OverlayCommands.java:413). Its Overlay Options title adds four "
                 "overlay-wide checkboxes, and the one that decides the row's measured cell "
-                "is Analyzer.drawLabels(false) at RoiProperties.java:245"),
+                "is the drawLabels(false) at RoiProperties.java:245"),
 }
 
 MENU_GAPS = {
