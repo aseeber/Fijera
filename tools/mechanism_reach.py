@@ -231,7 +231,14 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: [#307](https://github.com/aseeber/PyFiji/issues/307), which added the tenth and eleventh
 #: mechanisms — `GenericDialog.addSlider` and a processor-level threshold — so the asset went
 #: from nine rows to eleven and the digest with it. Re-derive with `--write`, never by hand.
-DIGEST = "fdada82d47339cb63f228de5e534f002eb3743df031856d11bd9fccdff52555a"
+#:
+#: Moved again by [#288](https://github.com/aseeber/PyFiji/issues/288), which added the
+#: twelfth through fifteenth in one commit — `ij.gui.ImageRoi`, `ImagePlus.flatten`,
+#: `ij.plugin.frame.RoiManager` and `ij.gui.RoiProperties`, all of `ij.plugin.
+#: OverlayCommands`' eight refusals bar the two that name a `ResultsTable`. Four at once is
+#: the largest single move this table has had, and it is what a class whose rows span four
+#: absent collaborators costs.
+DIGEST = "3618a4a7c5780a6312010272742c48516cbaca9f0a6f0f62168ff02d33100aab"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -334,6 +341,47 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "a processor-level threshold": frozenset({
         ("ij.process.ImageProcessor", "getMinThreshold"),     # ImageProcessor.java:792
         ("ij.process.ImageProcessor", "getMaxThreshold"),     # ImageProcessor.java:797
+    }),
+    # `Image ▸ Overlay ▸ Add Image...` and `Edit ▸ Selection ▸ Image to Selection...`,
+    # [#288](https://github.com/aseeber/PyFiji/issues/288). The constructor alone: the two
+    # setters below it are what the dialog's opacity and zero-transparent fields reach
+    # (`OverlayCommands.java:238-239`), and a walk that reached the class at all reached them,
+    # so seeding on three would have said nothing the one says.
+    "ij.gui.ImageRoi": frozenset({
+        ("ij.gui.ImageRoi", "<init>"),                        # ImageRoi.java:20,27
+    }),
+    # `Image ▸ Overlay ▸ Flatten`, same ticket. **Both methods, and the second is not the
+    # first's caller.** `flatten()` renders one plane into a new RGB `ImagePlus`;
+    # `flattenStack()` walks the stack and writes back into the image it was given, and
+    # `OverlayCommands.flatten` picks between them on `IJ.setupDialog`'s answer (`:328-345`).
+    # A site set holding only `flatten` would read a class that reaches the stack arm as
+    # reaching nothing.
+    "ImagePlus.flatten": frozenset({
+        ("ij.ImagePlus", "flatten"),                          # ImagePlus.java:3211
+        ("ij.ImagePlus", "flattenStack"),                     # ImagePlus.java:3252
+    }),
+    # `Image ▸ Overlay ▸ From ROI Manager` and `To ROI Manager`, same ticket. **The two
+    # getters and the two movers, and `<init>` is deliberately not among them.**
+    # `toRoiManager` constructs a manager when there is none (`:378-379`), so a constructor
+    # site would be reached by that row and not by its sibling; what both rows need is the
+    # window's *contents*, and `getInstance`/`getInstance2` are how every caller in ij1 asks
+    # whether there are any. `getInstance2` is the arm that opens a hidden manager for a
+    # macro, which is why it is a second name and not an alias.
+    "ij.plugin.frame.RoiManager": frozenset({
+        ("ij.plugin.frame.RoiManager", "getInstance"),        # RoiManager.java:2081
+        ("ij.plugin.frame.RoiManager", "getInstance2"),       # RoiManager.java:2094
+        ("ij.plugin.frame.RoiManager", "moveRoisToOverlay"),  # RoiManager.java:2686
+        ("ij.plugin.frame.RoiManager", "setOverlay"),         # RoiManager.java:2902
+    }),
+    # `Image ▸ Overlay ▸ Overlay Options...`, same ticket. `showDialog` and not `<init>`,
+    # which is the one place this table's usual instinct is wrong: `RoiProperties`'
+    # constructor is four assignments and a title test (`RoiProperties.java:36-52`) and
+    # decides nothing, while every widget, every read-back and the `Analyzer.drawLabels`
+    # write that is this row's measured cell are inside `showDialog` (`:64-411`). A class
+    # whose constructor is free and whose method is the mechanism is the inverse of
+    # `ij.io.SaveDialog` above, so the two entries have opposite shapes on purpose.
+    "ij.gui.RoiProperties": frozenset({
+        ("ij.gui.RoiProperties", "showDialog"),               # RoiProperties.java:64
     }),
 }
 

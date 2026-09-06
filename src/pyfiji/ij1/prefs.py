@@ -898,6 +898,24 @@ def bit(b: Bit) -> bool:
 #: other arm should be able to say so.
 disable_undo: bool = False
 
+#: `Prefs.keepArrowSelections` (`Prefs.java:158`) — `disable_undo`'s shape exactly, one field
+#: over, and it earns its own line for the same reason: **a plain `public static boolean`
+#: with no load line, no save line and no bit in either options word.** It never reaches
+#: `IJ_Prefs.txt` in either direction, so `Key` and `Bit` are both the wrong shape for it.
+#:
+#: One writer in the whole of ij1 and it is a checkbox: `ArrowToolOptions.java:52`, from
+#: *"Keep after adding to overlay"* (`:34`). That row is `Edit ▸ Options ▸ Arrow Tool...`,
+#: which PyFiji does not build — so `False`, ij1's own declared value, is what every session
+#: here has and what an ij1 session that never opened that dialog has.
+#:
+#: One reader, and it is the reason this is not simply omitted:
+#: `OverlayCommands.java:157`'s four-way `if` deletes the selection after adding it to the
+#: overlay, and `roi instanceof Arrow && !Prefs.keepArrowSelections` is one of the four
+#: disjuncts. With the field absent, `ij1/overlay_commands.add_selection` would have had to
+#: invent a constant at the call site, which is the shape `disable_undo`'s own note refuses.
+#: [#288](https://github.com/aseeber/PyFiji/issues/288).
+keep_arrow_selections: bool = False
+
 #: `Prefs.blackBackground` (`Prefs.java:76`), **read through `bit()` and not as a field**,
 #: because it *is* a bit: `loadOptions` sets it from bit 4 at `:560` and `saveOptions`
 #: writes it back at `:606`.

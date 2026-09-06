@@ -1,0 +1,714 @@
+"""TRANSCRIPTION — ij/plugin/OverlayCommands.java, the fourteen rows of #288.
+
+Twelve `Image > Overlay` rows, `Edit > Selection > Image to Selection...` and the
+`<roipopup>` row `Add to Overlay`, which is not a fourteenth command: the popup's label and
+its action command differ (`ImageCanvas.addPopupItem("Add to Overlay", "Add Selection...")`,
+`ImageCanvas.java:774` here, `command_survey.py:413`), so building `Add Selection...`
+answers both. `Image > Overlay > Labels...` is `ij.plugin.OverlayLabels` and is another
+ticket's row; `createOverlay` below is the one line of it this class reaches.
+
+**Five run and eight refuse**, and the split is not the one a reading of the class from the
+top would give. Nine of the thirteen arms are three lines or fewer; what decides them is
+what each of those lines *reaches* -- a ROI Manager, an `ImageRoi`, a `RoiProperties`
+dialog, a `TextWindow` -- and four of those five collaborators are absent here for reasons
+older than this ticket.
+
+  add      Add Selection... + <roipopup> Add to Overlay   runs
+  hide     Hide Overlay                                   runs
+  show     Show Overlay                                   runs
+  remove   Remove Overlay                                 runs
+  toggle   Toggle Overlay                                 runs
+  image    Add Image...              ij.gui.ImageRoi
+  image-roi Image to Selection...    ij.gui.ImageRoi
+  flatten  Flatten                   ImagePlus.flatten
+  from     From ROI Manager          ij.plugin.frame.RoiManager
+  to       To ROI Manager            ij.plugin.frame.RoiManager
+  list     List Elements             a displayed ResultsTable
+  measure  Measure Overlay           a displayed ResultsTable
+  options  Overlay Options...        ij.gui.RoiProperties
+
+THE FINDING: `setOverlay` UN-HIDES, AND `image_plus` SAID IN PROSE THAT IT DOES NOT
+==================================================================================
+`ImagePlus.setOverlay(Overlay)` is four statements (`ImagePlus.java:3379-3385`) and the
+second is `setHideOverlay(false)`. `image_plus.set_overlay` had three of the four and a
+docstring asserting the missing one was absent from ij1 -- *"ij1 also clears `hideOverlay`
+here? It does not"* -- under a line range, `:3315-3325`, that is the middle of
+`flattenImage`. Both halves are corrected in the same commit.
+
+**It could not have been found by reading `Duplicator`, which is the only caller that had
+one.** `hideOverlay` had no writer in PyFiji at all: this class holds three of its four
+call sites (`hide`, `show`, and `setOverlay` via `add_selection`/`remove`) and `ImagePlus.
+toggleOverlay` the fourth, so the field was read on four `Duplicator` doors and set by
+nothing, and a `set_overlay` that failed to clear it cleared a flag that was already false.
+The oracle that makes it visible is `docs/wayfinder/image-census.pristine.a.tsv`'s
+`hideovl` column, which #173 added for exactly the hide/show/toggle trio.
+
+The same correction reaches `ImagePlus.hide`: its `:467` is `setOverlay(overlay2)` and was
+transcribed as a field assignment, so ij1's `hide()` un-hides an overlay it puts back and
+PyFiji's did not.
+
+THE READING `macro-fork.tsv` ASKED FOR ON `Add Selection...`
+============================================================
+`docs/wayfinder/macro-fork.tsv:236` records this row's verdict as **`needs a reading`** --
+the only one of the class's thirteen with that verdict -- over four sites:
+`get-options@:101`, `macro-running@:102`, `get-options@:137`, `macro-running@:137`. Both
+its arm columns say `unread`. The reading, taken here:
+
+* **`:102`'s arm is macro-only by construction.** `macroOptions!=null && IJ.macroRunning()
+  && macroOptions.indexOf("remove")!=-1` clears the whole overlay; the first two conjuncts
+  are false at a click, and the third is a keyword no clicked gesture can supply. So
+  `Image > Overlay > Add Selection...` can *remove* an overlay only from a macro.
+* **`:137`'s arm is `IJ.altKeyDown() || (IJ.macroRunning() && Macro.getOptions()!=null)`**,
+  which is a click **with alt held** or any macro call at all. It opens `RoiProperties`,
+  and -- the part that matters for the reference -- it then writes three of `defaultRoi`'s
+  fields from whatever came back. So a macro-driven `Add Selection...` moves this class's
+  static, and a plain click does not.
+* **The reference cannot tell the two arms apart, and that is why the verdict was
+  `needs a reading` rather than a cell.** `command_effects.ovlStr`
+  (`tools/command_effects.js:1237-1245`) records `size` and then `getType() + ":" + bounds`
+  per element -- and every field `RoiProperties` can move on the added ROI is a stroke
+  colour, a fill colour, a stroke width or a position. None is watched. The recorded cell
+  `img.ovl=1;0:4,4,8,8 > 2;0:4,4,8,8;0:32,32,16,16` (`command-effects.tsv:235`) is therefore
+  what **both** arms produce, and `undo=1>7` is `Undo.OVERLAY_ADDITION` on both. PyFiji's
+  clicked arm reproduces it; the alt arm refuses by name inside the built row, which is
+  `clipboard.show_system_clipboard`'s shape and `executer.ROW_DECLARATIONS`' rule that what
+  puts a label in `BUILT_LABELS` is that the click the reference recorded completes.
+
+`Roi.isDrawingTool()` IS `return false;` AND THE REAL BODY IS COMMENTED OUT
+==========================================================================
+`Roi.java:2323-2326`:
+
+    public boolean isDrawingTool() {
+        //return cornerDiameter>0;
+        return false;
+    }
+
+Two of this class's methods gate their default-stroke block on `!roi.isDrawingTool()`
+(`:126`, `:402`), so in 1.54p **the gate is dead and the block always runs** -- including
+for a rounded-rectangle ROI, which is the one the commented-out body would have excluded.
+Transcribed as the constant it is, cited, rather than as a call to a predicate `ij1/roi.py`
+would then have to carry: a method whose only honest body is `return False` is a fact about
+this version of ij1, and writing it as a `Roi` method would make it look like a property of
+the selection.
+
+WHAT EACH REFUSAL NAMES, AND WHY NONE OF THEM IS `NotBuilt`
+===========================================================
+All eight are `MENU_GAPS`, i.e. `NeedsMechanism` -- *"PyFiji has no {arg} yet"* -- and not
+`NotBuilt`, for `gel_analyzer`'s reason: the class is transcribed from today, so *"ij1
+answers this row with ij.plugin.OverlayCommands"* would be a lie about all eight.
+
+* **`ij.gui.ImageRoi`** (`Add Image...`, `Image to Selection...`). An ROI whose pixels are
+  another image's, composited at an opacity (`ImageRoi.java`). `roi_decoder` already refuses
+  its subtype by name (`SUBTYPE_IMAGE`, `roi_decoder._REFUSED_SUBTYPE`), so the class is
+  named the same way from both directions. `docs/wayfinder/image-census.pristine.a.tsv:123`
+  is the cell: the row installs `ImageRoi/name=second/stroke=0xff000000` over the existing
+  selection, and its note says the type it reports is `RECTANGLE` -- which is why
+  `command-effects.tsv:125` records the row as moving nothing.
+* **`ImagePlus.flatten`** (`Flatten`). Named for the method and not for a class, which is
+  `GenericDialog.addSlider`'s precedent: what is missing is a canvas that paints the
+  overlay and the selection over the displayed image into an ARGB buffer
+  (`ImagePlus.java:3220-3238`), and `image_plus.get_canvas` already names this row as the
+  place its `flatteningCanvas` arm goes. `clipboard.transfer_data` and
+  `rgb_stack_merge` name the same absence from their own call sites.
+* **`ij.plugin.frame.RoiManager`** (`From ROI Manager`, `To ROI Manager`). The one gap of
+  the four with a **measured refusal on ij1's own side**: `command-effects.tsv:239` records
+  `From ROI Manager` as `THREW` with the log line *"ROI Manager is not open"*, because the
+  reference's Fiji had no manager either. So ij1's answer to that row under this project's
+  own measurement conditions and PyFiji's answer differ in the sentence and not in the
+  outcome.
+* **`ij.gui.RoiProperties`** (`Overlay Options...`). A twelve-widget dialog over a ROI's
+  stroke, fill, group, name and position, plus -- for this title alone -- four overlay-wide
+  checkboxes. `image-census.pristine.a.tsv:245` is its cell and it moves two terms
+  neither the dialog's caller nor its ROI carries: `Analyzer.drawLabels(false)` and
+  `overlay.drawBackgrounds(true)` (`RoiProperties.java:245-246`). The first is
+  `image_census.LEAK_TERM` -- a process-wide static this row sets and `reset()` cannot
+  restore, poisoning every row after it in the census walk.
+* **`a displayed ResultsTable`** (`List Elements`, `Measure Overlay`). `results_table.py`
+  builds the format and declines the window by name in its own header; `listRois`
+  (`:425-474`) ends in `rt.show("Overlay Elements"+title)` and `measure` (`:55-97`) is a
+  loop of `IJ.run(imp, "Measure", "")`, which wants `ij.plugin.filter.Analyzer`'s
+  process-wide accumulator on top of the window. Both rows' recorded cells are window
+  cells: `wins=Results>Results|Overlay Elements of s.tif` for the first
+  (`command-effects.tsv:243`) and `-` for the second, whose only element fails
+  `measure`'s own centroid-containment guard at `:83` (`empty_cells.py:1077`).
+
+NOT TRANSCRIBED, and each is an absence this module reaches rather than one it skips:
+
+* **`RoiManager.getInstance()` in `hide`, `show` and `ImagePlus.toggleOverlay`.** Three
+  calls, all of the shape `rm = getInstance(); if (rm!=null) ...`, and PyFiji has no such
+  class, so `rm` is null on every one. That is not a divergence: it is the state ij1 is in
+  whenever the ROI Manager window is closed, and the arm ij1 then takes is the one taken
+  here. Named because the day a manager lands these are three branches. The rows that
+  **cannot** take the null arm and be faithful are `From ROI Manager` and `To ROI Manager`,
+  and those two refuse.
+* **`ImageCanvas.setShowAllList(null)` in `remove`** (`:295-297`). Guarded on
+  `imp.getCanvas()!=null`, and `image_plus.get_canvas` returns the window's canvas, which is
+  `ij1/image_canvas.ImageCanvas` -- geometry, with no show-all list, because the list is the
+  ROI Manager's. So the call is unreachable for the same reason as the three above and the
+  guard is transcribed rather than the call.
+* **`Roi.getStroke()`** as a method. `roi.py` records that a zero `stroke_width` *is*
+  `getStroke()==null` (`Roi.java:2112-2129`), so `:127` and `:403` read the field.
+* **`RoiProperties` inside `add_selection`** (`:138-146`). The alt arm; see the reading
+  above.
+* **`imp.draw()`** at `measure`'s `:95` -- inside a refused row.
+"""
+from __future__ import annotations
+
+from pyfiji.ij1 import (macro, overlay as overlay_module, prefs, roi as roi_module,
+                        roi_decoder, undo)
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+
+#: `OverlayCommands.defaultRoi`, the static at `:18` and its initialiser at `:21-24`:
+#:
+#:     defaultRoi = new Roi(0, 0, 1, 1);
+#:     defaultRoi.setPosition(1); // set stacks positions by default
+#:
+#: **The comment is the whole of the class's default behaviour on a stack**: `set_position`
+#: below asks `defaultRoi.getPosition()!=0` and nothing else, so a 1x1 rectangle nobody ever
+#: sees is what decides whether an added selection is pinned to the current slice.
+#:
+#: Two writers, both refused here and both named where they are: `options()` replaces the
+#: whole object (`:415`), and `add_selection`'s alt arm writes three of its fields
+#: (`:141-145`). So this holds ij1's initialised value for the life of a PyFiji session,
+#: which is what ij1 holds for the life of a session where neither door was opened.
+#:
+#: A module-level object rather than a class attribute because ij1's is `private static` and
+#: a class attribute on `OverlayCommands` would be reachable as `self.default_roi`, which is
+#: the one spelling that makes a static look like per-instance state.
+default_roi = roi_module.Roi(0, 0, 1, 1)                       # :22
+default_roi.set_position(1)                                    # :23
+
+
+def create_overlay():
+    """`OverlayLabels.createOverlay()`, OverlayLabels.java:116-118 — `defaultOverlay.duplicate()`.
+
+    **An empty list, and the reduction is exact rather than convenient.** ij1's
+    `defaultOverlay` is `new Overlay()` at `OverlayLabels.java:13` and holds no ROIs ever;
+    `duplicate()` copies the ROIs (none) and the label, font and background properties
+    through `create()` (`Overlay.java:186-203`), which is `ij1/overlay.duplicate`'s own note.
+    ADR 0007 §6 declines those properties, so what survives the duplication here is the empty
+    list.
+
+    **The one writer of those properties is `Image > Overlay > Labels...`**
+    (`OverlayLabels.run:37-42`), a row on `ij.plugin.OverlayLabels` that PyFiji does not
+    build -- so `defaultOverlay` cannot have been moved, and the properties this drops are
+    the ones ij1 would also have at their defaults. The day that row lands, ADR 0007 §6 is
+    the decision that has to move, not this function.
+
+    Called from `add_selection` only, at `:152-153`, and reached whenever the image has no
+    overlay yet or the selection is named `new-overlay`.
+    """
+    return overlay_module.duplicate([])                        # OverlayLabels.java:117
+
+
+def set_position(imp, roi):
+    """OverlayCommands.setPosition, OverlayCommands.java:253-271 — which plane the ROI claims.
+
+        int stackSize = imp.getStackSize();
+        if (roi.hasHyperStackPosition() && imp.isHyperStack()) return;
+        if (roi.getPosition()>0 && stackSize>1) return;
+        boolean setPos = defaultRoi.getPosition()!=0;
+        if (setPos && stackSize>1) {
+            if (imp.isHyperStack()||imp.isComposite()) {
+                boolean compositeMode = imp.isComposite() && ((CompositeImage)imp).getMode()==IJ.COMPOSITE;
+                int channel = !compositeMode||imp.getNChannels()==stackSize?imp.getChannel():0;
+                if (imp.getNSlices()>1) roi.setPosition(channel, imp.getSlice(), 0);
+                else if (imp.getNFrames()>1) roi.setPosition(channel, 0, imp.getFrame());
+            } else
+                roi.setPosition(imp.getCurrentSlice());
+        }
+
+    **`setPos` is read off `defaultRoi` and the whole method is a no-op on a single-plane
+    image**, both of which matter for what a reader expects: an added selection on a
+    one-slice image carries no position at all, and one on a stack is pinned to the slice it
+    was added from unless `Overlay Options...` has cleared the default.
+
+    **The `channel` expression is a double negative and it is not `getChannel()`.**
+    `!compositeMode || nChannels==stackSize ? getChannel() : 0` gives **0** -- meaning *every
+    channel* -- for exactly one shape: a composite in COMPOSITE mode whose channel count is
+    less than its stack size, i.e. a real multi-channel hyperstack being viewed with the
+    channels merged. Every other shape pins the channel. A transcription that read it as
+    "the current channel" would differ only there, and only on an image PyFiji can build.
+
+    `imp.isComposite()` is `imp.composite` here and `getMode()` is `imp.display_mode`, which
+    is `duplicator._composite_mode`'s pair of fields; ADR 0007 made the composite a mode on
+    the `ImagePlus` rather than a subclass.
+
+    NOT TRANSCRIBED: nothing. The `nSlices>1`/`nFrames>1` pair has no `else`, so a hyperstack
+    with one slice and one frame leaves the position alone -- ij1's own gap, kept.
+    """
+    stack_size = imp.stack_size()                              # :254
+    if roi.hyperstack_position and imp.is_hyperstack():        # :255-256
+        return
+    if roi.position > 0 and stack_size > 1:                    # :257-258
+        return
+    set_pos = default_roi.position != 0                        # :259
+    if set_pos and stack_size > 1:                             # :260
+        if imp.is_hyperstack() or imp.composite:               # :261
+            composite_mode = (imp.composite                    # :262
+                              and imp.display_mode == COMPOSITE_MODE)
+            channel = (imp.position[0] if not composite_mode   # :263
+                       or imp.n_channels == stack_size else 0)
+            if imp.n_slices > 1:                               # :264-265
+                roi.set_position(channel, imp.position[1], 0)
+            elif imp.n_frames > 1:                             # :266-267
+                roi.set_position(channel, 0, imp.position[2])
+        else:                                                  # :268-269
+            roi.set_position(imp.current_slice)
+
+
+#: `IJ.COMPOSITE`, IJ.java's display-mode constant, as `:262` compares against it.
+#: `composite_image.COMPOSITE` is the same 1 and is imported lazily there to keep this
+#: module's import graph off `CompositeImage`; spelled once, here, so `set_position` reads
+#: as ij1's line rather than as a magic number.
+COMPOSITE_MODE = 1
+
+#: `Roi.lineWidth`, `Roi.java:73`'s `protected static int lineWidth = 1`, read through
+#: `Line.getWidth()` (`Line.java:605-607`) at `:129` and `:405`.
+#:
+#: **1 in every PyFiji session, and 1 in every ij1 session that never moved it.** Its five
+#: writers are `Edit > Options > Line Width...` (`Options.java:104`), the `Line Width`
+#: adjuster window, `GelAnalyzer:368`, `Roi.abortPaste:1794` and the macro function at
+#: `Functions.java:2959` -- and PyFiji has none of them: `ij1/options.py:94` refuses the
+#: first by naming `Line.setWidth`, the second is a `PlugInFrame`, `gel_analyzer`'s three
+#: plot rows refuse, and there is no interpreter.
+#:
+#: Held here rather than in `ij1/roi.py` because this module holds its only two readers and
+#: a static with no writer in the class that declares it would read as a `Roi` field. The
+#: term it gates is `Line.getWidth()>1 && defaultRoi.getStrokeColor()!=null`, so at 1 the
+#: whole right-hand disjunct is false and `:129`/`:405` reduce to `strokeColor==null`.
+LINE_WIDTH = 1
+
+
+def _apply_default_stroke(roi):
+    """`:126-133`, which is byte-for-byte `:402-409` — the default-stroke block, twice.
+
+        if (!roi.isDrawingTool()) {
+            if (roi.getStroke()==null)
+                roi.setStrokeWidth(defaultRoi.getStrokeWidth());
+            if (roi.getStrokeColor()==null || Line.getWidth()>1&&defaultRoi.getStrokeColor()!=null)
+                roi.setStrokeColor(defaultRoi.getStrokeColor());
+            if (roi.getFillColor()==null)
+                roi.setFillColor(defaultRoi.getFillColor());
+        }
+
+    One function for two identical blocks in ij1: `addSelection` and `options` each write it
+    out, and the second is inside a refused row, so the sharing costs nothing today and is
+    what stops the two drifting when it does not.
+
+    `!roi.isDrawingTool()` is `Roi.java:2323-2326`'s `return false;` -- the module docstring
+    has it -- so the block is unconditional. The three inner tests are not: with
+    `default_roi` untouched, `getStrokeWidth()` is 0.0, `getStrokeColor()` is None and
+    `getFillColor()` is None, so every assignment writes back what was already there and the
+    block is invisible in the reference. It is transcribed for the day `Overlay Options...`
+    lands, which is the door that makes `default_roi` carry anything else.
+    """
+    if roi.stroke_width == 0.0:                                # :127, getStroke()==null
+        roi.set_stroke_width(default_roi.stroke_width)         # :128
+    if (roi.stroke_color is None                               # :129
+            or (LINE_WIDTH > 1 and default_roi.stroke_color is not None)):
+        roi.stroke_color = default_roi.stroke_color            # :130
+    if roi.fill_color is None:                                 # :131
+        roi.fill_color = default_roi.fill_color                # :132
+
+
+def add_selection():
+    """OverlayCommands.addSelection, OverlayCommands.java:99-160 — `Image > Overlay > Add
+    Selection...`, and the `<roipopup>` row `Add to Overlay`.
+
+    Four outcomes and the reference records the fourth:
+
+      * a macro whose options contain `remove` -> the whole overlay goes (`:102-105`);
+      * no selection **and** an overlay -> a two-widget `GenericDialog` offering to remove it
+        (`:107-119`);
+      * no selection and no overlay -> `IJ.error` (`:120-123`);
+      * a selection -> cloned, defaulted, positioned, appended, `Undo.OVERLAY_ADDITION`.
+
+    **`Undo.setup` is the last statement and `imp.setOverlay` the one before it**, which is
+    the order the reference's two watched terms come out in: `undo=1>7` and
+    `img.ovl=1;0:4,4,8,8 > 2;0:4,4,8,8;0:32,32,16,16` (`command-effects.tsv:235`, both
+    specimens). `OVERLAY_ADDITION` is one of the two tags `Undo.reset` refuses to clear
+    (`Undo.java:109-110`), so the slot this row leaves behind survives a reset -- which
+    `ij1/undo.py` transcribed before any row could produce one.
+
+    **The clone is taken twice and only one copy is used.** `:124` clones the image's ROI and
+    `:149` clones *that* into `roiClone`, which is then read by nothing -- ij1's own dead
+    local, kept out of the transcription because reproducing an unread variable would be
+    reproducing a typo. The first clone is load-bearing: without it the overlay would hold
+    the image's live selection and `deleteRoi` below would empty it.
+
+    **`newOverlay` is a name and not a flag.** `:147-148` reads the ROI's name and starts a
+    fresh overlay when it is exactly `new-overlay` -- a string a user can only set through
+    `Edit > Selection > Properties...`, so the door is another class's row and the test is
+    transcribed rather than reachable.
+
+    NOT TRANSCRIBED:
+
+    * **`RoiProperties` at `:138-146`** -- the alt arm, refused by name below. Reached by
+      `IJ.altKeyDown()`, which is false for every PyFiji gesture (`ij.IJ.alt_key_down`), or
+      by a macro, which PyFiji has no interpreter for. The refusal is inside the built row,
+      which is `clipboard.show_system_clipboard`'s shape.
+    * **`roi instanceof ImageRoi` at `:157`** -- `SUBTYPE_IMAGE` is one of the three subtypes
+      `roi_decoder` refuses (`roi_decoder._REFUSED_SUBTYPE`), and `Add Image...`, the only
+      row that makes one, refuses too. So no `Roi` reaching here can be one and the disjunct
+      is false rather than skipped.
+    """
+    imp = IJ.get_image()                                       # :100
+    if imp is None:
+        return
+    macro_options = macro.get_options()                        # :101
+    if (macro_options is not None and IJ.macro_running()       # :102
+            and "remove" in macro_options):
+        imp.set_overlay(None)                                  # :103
+        return                                                 # :104
+    roi = imp.roi                                              # :106
+    if roi is None and imp.overlay is not None:                # :107
+        _remove_existing_dialog(imp)
+        return                                                 # :118
+    if roi is None:                                            # :120
+        IJ.error("This command requires a selection.")         # :121
+        return                                                 # :122
+    roi = roi.clone()                                          # :124
+    overlay = imp.overlay                                      # :125
+    _apply_default_stroke(roi)                                 # :126-133
+    set_position(imp, roi)                                     # :134
+    if IJ.alt_key_down() or (IJ.macro_running()                # :137
+                             and macro.get_options() is not None):
+        raise NotTranscribed(
+            "PyFiji has no ij.gui.RoiProperties for alt+Add Selection...: ij1 opens the "
+            "\"Add to Overlay\" form of that dialog (OverlayCommands.java:138-139) and then "
+            "writes the stroke colour, stroke width, fill colour and position it returns "
+            "into this class's defaultRoi static (:141-145). The unmodified click runs; see "
+            "the reading of macro-fork.tsv:236 in this module's header")
+    name = roi.name                                            # :147
+    new_overlay = name is not None and name == "new-overlay"   # :148
+    # `:149`'s second clone, `roiClone`, is read by nothing. See the docstring.
+    if roi.stroke_color is None and roi.fill_color is None:    # :150
+        roi.stroke_color = roi_module.ROI_COLOR                # :151, Roi.getColor()
+    if overlay is None or new_overlay:                         # :152
+        overlay = create_overlay()                             # :153
+    overlay.append(roi)                                        # :154, Overlay.add
+    imp.set_overlay(overlay)                                   # :155
+    # `:156`'s `brushRoi` and `:157`'s four-way test. See `_delete_after_add`.
+    if _delete_after_add(roi):                                 # :157
+        imp.delete_roi()                                       # :158
+    undo.Undo.setup(undo.OVERLAY_ADDITION, imp)                # :159
+
+
+def _delete_after_add(roi) -> bool:
+    """`:156-157` — whether adding the selection to the overlay also clears it.
+
+        boolean points = roi instanceof PointRoi && ((PolygonRoi)roi).getNCoordinates()>1;
+        boolean brushRoi = roi.getType()==Roi.COMPOSITE && Toolbar.getToolId()==Toolbar.OVAL
+                           && Toolbar.getBrushSize()>0;
+        if (points || (roi instanceof ImageRoi) || (roi instanceof Arrow&&!Prefs.keepArrowSelections) || brushRoi)
+
+    Four disjuncts and PyFiji can answer three of them:
+
+    * **`points`** is a multi-point selection, `type==POINT` with more than one coordinate.
+      A single point is *kept*, which is the asymmetry the `getNCoordinates()>1` half is for.
+    * **`ImageRoi`** cannot occur here; see `add_selection`'s docstring.
+    * **`Arrow`** is `SUBTYPE_ARROW` (`roi_decoder.py:203`), which `ij1/roi.py` carries
+      because an arrow reports `LINE` and is otherwise indistinguishable from one.
+      `prefs.keep_arrow_selections` is the other half and is `False` here for the reason its
+      own note gives: ij1's declared value, with `Edit > Options > Arrow Tool...` the only
+      writer and PyFiji not building it.
+    * **`brushRoi`** is the one that cannot be answered, and it **raises** rather than
+      guessing. Its three conjuncts are a `COMPOSITE` ROI, the oval tool selected, and a
+      brush size above zero -- and PyFiji's `ij1/toolbar.py` is a painter with no selected
+      tool and no brush size, so the last two are unreadable. The first is readable and is
+      the gate: for any ROI that is not `COMPOSITE` the conjunction is false whatever the
+      toolbar says, so only a composite selection reaches the raise. That is
+      `CONTEXT.md`'s hundred-and-thirteenth caution taken at the narrowest place it can be
+      taken -- an absence that decides an observable gets a refusal, and one that cannot gets
+      the arm named in prose.
+    """
+    points = roi.type == roi_module.POINT and len(roi.xs) > 1  # :136
+    if roi.type == roi_module.COMPOSITE:                       # :156, brushRoi's first term
+        raise NotTranscribed(
+            "PyFiji has no toolbar selection state for OverlayCommands' brushRoi test "
+            "(OverlayCommands.java:156): a COMPOSITE selection is deleted after being added "
+            "to the overlay when the oval tool is current and its brush size is above zero, "
+            "and ij1/toolbar.py draws the toolbar without holding either. A non-composite "
+            "selection cannot satisfy the first conjunct, so this is the only ROI the "
+            "absence decides")
+    arrow = roi.subtype == roi_decoder.SUBTYPE_ARROW           # :157
+    return points or (arrow and not prefs.keep_arrow_selections)
+
+
+def _remove_existing_dialog(imp):
+    """`:107-119` — no selection, but an overlay: offer to remove it.
+
+        GenericDialog gd = new GenericDialog("No Selection");
+        gd.addMessage("\"Overlay>Add\" requires a selection.");
+        gd.setInsets(15, 40, 0);
+        gd.addCheckbox("Remove existing overlay", false);
+        gd.showDialog();
+        if (gd.wasCanceled()) return;
+        if (gd.getNextBoolean()) {
+            Undo.setup(Undo.OVERLAY, imp);
+            imp.setOverlay(null);
+        }
+
+    **The tag is `OVERLAY` and not `OVERLAY_ADDITION`**, which is the same pair `remove`
+    below uses and the opposite of the one the successful add uses. ADR 0010's table counts
+    five sites for the pair and four of them are in this class.
+
+    `setInsets(15, 40, 0)` is transcribed because a `GenericDialog`'s insets decide its
+    layout and `dialogpos` is a measured surface here; the message's escaped quotes are
+    ij1's own.
+
+    Not a refusal: no selection with an overlay present is a state a click reaches, and this
+    dialog is ij1's answer to it. The row is still built.
+    """
+    from pyfiji.ij1.generic_dialog import GenericDialog
+
+    gd = GenericDialog("No Selection")                         # :108
+    gd.add_message("\"Overlay>Add\" requires a selection.")    # :109
+    gd.set_insets(15, 40, 0)                                   # :110
+    gd.add_checkbox("Remove existing overlay", False)          # :111
+    gd.show_dialog()                                           # :112
+    if gd.was_canceled:                                        # :113
+        return
+    if gd.get_next_boolean():                                  # :114
+        undo.Undo.setup(undo.OVERLAY, imp)                     # :115
+        imp.set_overlay(None)                                  # :116
+
+
+def hide():
+    """OverlayCommands.hide, OverlayCommands.java:273-278 — `Image > Overlay > Hide Overlay`.
+
+        ImagePlus imp = IJ.getImage();
+        imp.setHideOverlay(true);
+        RoiManager rm = RoiManager.getInstance();
+        if (rm!=null) rm.runCommand("show none");
+
+    `docs/wayfinder/image-census.pristine.a.tsv:235` is the whole assertion: `hideovl 0>1`
+    and nothing else moves, on an image that has an overlay and a selection. The armed arm
+    (`image-census.armed.a.tsv:235`) is `1>1` -- a second Hide moves nothing, which is what
+    separates this row from `Toggle Overlay` and is why `image_census.HIDE_TRIO` exists.
+
+    `command-effects.tsv:237` records this row as moving nothing at all, and that is a gap in
+    that reference rather than a disagreement: `hideOverlay` is not one of its watched keys.
+    #173 added the four keys that see it.
+
+    NOT TRANSCRIBED: `RoiManager.getInstance()` at `:276-277`; see the module docstring.
+    """
+    imp = IJ.get_image()                                       # :274
+    if imp is None:
+        return
+    imp.set_hide_overlay(True)                                 # :275
+
+
+def show():
+    """OverlayCommands.show, OverlayCommands.java:280-290 — `Image > Overlay > Show Overlay`.
+
+        imp.setHideOverlay(false);
+        if (imp.getOverlay()==null) {
+            RoiManager rm = RoiManager.getInstance();
+            if (rm!=null && rm.getCount()>1) {
+                if (!IJ.isMacro()) rm.toFront();
+                rm.runCommand("show all with labels");
+            }
+        }
+
+    **The `getOverlay()==null` arm is the ROI Manager's and this row's cell is the other
+    one.** With an overlay present ij1 stops after the first statement, which is what both
+    census arms record: pristine `hideovl 0>0` (a `false` written over a `false`, so the row
+    moves nothing at all) and armed `1>0`.
+
+    `docs/wayfinder/the-sixth-door.tsv` reads all thirteen of this class's rows against
+    `:280-288` and finds `:286`'s `!IJ.isMacro()` guard unreached by any of them -- the
+    manager is never open under the harness, so `rm!=null` fails one line earlier.
+
+    NOT TRANSCRIBED: `RoiManager.getInstance()` at `:284-288`; see the module docstring. **The
+    `getOverlay()==null` test at `:283` is kept where `remove`'s `getCanvas()!=null` is not**,
+    and the difference is what each guard asks about: this one asks about the image's own
+    overlay, which PyFiji has entirely, so the branch is a live reading with an absent body --
+    the day a ROI Manager lands it needs no other change here. `remove`'s asks whether a canvas
+    exists in order to reach a field that canvas has not got, so there the guard and the call
+    are one absence and keeping the guard would assert a reachability nothing can use.
+    """
+    imp = IJ.get_image()                                       # :281
+    if imp is None:
+        return
+    imp.set_hide_overlay(False)                                # :282
+    if imp.overlay is None:                                    # :283
+        pass                                                   # :284-289, the manager's arm
+
+
+def remove():
+    """OverlayCommands.remove, OverlayCommands.java:292-301 — `Image > Overlay > Remove Overlay`.
+
+        ImagePlus imp = WindowManager.getCurrentImage();
+        if (imp!=null) {
+            ImageCanvas ic = imp.getCanvas();
+            if (ic!=null) ic.setShowAllList(null);
+            Undo.setup(Undo.OVERLAY, imp);
+            imp.setOverlay(null);
+        }
+
+    **`WindowManager.getCurrentImage()` and not `IJ.getImage()`**, so this is one of the two
+    rows of the class that is silent with nothing open rather than showing *"There are no
+    images open"*. `options` is the other. Transcribed as ij1 wrote it: the two getters
+    differ in exactly that dialog and `IJ.getImage`'s own docstring records why the
+    difference is observable.
+
+    `command-effects.tsv:241` is the cell: `undo=1>10` and `img.ovl=1;0:4,4,8,8>none`, both
+    specimens. Tag 10 is `Undo.OVERLAY`, and it is set **before** the overlay is cleared --
+    the order matters because `Undo.setup` records the image and not the overlay, so a
+    reversed pair would still pass this cell and fail a future undo.
+
+    NOT TRANSCRIBED: **`:295-297` entire — the guard as well as its body.** `ic.setShowAllList
+    (null)` is the ROI Manager's show-all list, and `ij1/image_canvas.ImageCanvas` has no such
+    field; with the body absent the guard decides nothing, so keeping `if imp.get_canvas() is
+    not None: pass` would have been a line that reads as transcription and asserts a
+    reachability nothing here can use. `show`'s `getOverlay()==null` is the opposite case and
+    keeps its guard, because that one asks about the image's own overlay -- a live reading with
+    an absent body. Here the guard and the call are one absence.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    imp = WindowManager.current_image                          # :293
+    if imp is not None:                                        # :294
+        undo.Undo.setup(undo.OVERLAY, imp)                     # :298
+        imp.set_overlay(None)                                  # :299
+
+
+def toggle():
+    """OverlayCommands.toggle, OverlayCommands.java:303-307 — `Image > Overlay > Toggle Overlay`.
+
+        ImagePlus imp = IJ.getImage();
+        if (imp!=null) imp.toggleOverlay();
+
+    Three lines, and all of the behaviour is `ImagePlus.toggleOverlay`
+    (`ImagePlus.java:3428-3444`), which this ticket transcribed with the row.
+
+    **The `imp!=null` test after `IJ.getImage()` is ij1's and is not redundant here**: PyFiji
+    diverges from `IJ.getImage` by returning `None` where ij1 exits the JVM, so every caller
+    in this module carries the same guard and this one is ij1's own.
+
+    Both census arms move: pristine `hideovl 0>1`, armed `1>0`. `image_census.BOTH_ARMS`
+    holds this row for that reason and its ruling asked for the second reading by name --
+    *"a second toggle in the same JVM gives 1->0"*.
+    """
+    imp = IJ.get_image()                                       # :304
+    if imp is not None:                                        # :305
+        imp.toggle_overlay()                                   # :306
+
+
+class OverlayCommands:
+    """`ij.plugin.OverlayCommands`, the `PlugIn` — OverlayCommands.java:16-53."""
+
+    def run(self, arg):
+        """OverlayCommands.run, OverlayCommands.java:26-53 — thirteen arms, five built.
+
+        **The ladder has no `else`**, so an argument none of the thirteen matches does
+        nothing at all in ij1 -- the shape `clipboard.Clipboard.run` found on `spaste`. Here
+        the terminal raise names it, because every unbuilt argument refuses at the row
+        (`MENU_GAPS`) and so cannot reach this method: a fourteenth argument arriving here
+        would be a registry defect and not an ij1 behaviour.
+
+        `image` and `image-roi` are two arms into one method (`addImage(false)` and
+        `addImage(true)`), which is why the class has thirteen rows and twelve bodies.
+        """
+        if arg == "add":                                       # :27-28
+            add_selection()
+        elif arg == "hide":                                    # :35-36
+            hide()
+        elif arg == "show":                                    # :37-38
+            show()
+        elif arg == "remove":                                  # :39-40
+            remove()
+        elif arg == "toggle":                                  # :41-42
+            toggle()
+        else:
+            raise NotTranscribed(
+                f"ij.plugin.OverlayCommands has no built arm for {arg!r}. ij1's ladder "
+                f"(OverlayCommands.java:26-53) tests thirteen arguments and PyFiji builds "
+                f"five; the other eight refuse at the row rather than here, so this raise "
+                f"is reachable only from an argument ij1 has no arm for either -- and ij1's "
+                f"ladder has no else, so its answer to one is silence")
+
+
+#: The five rows a click runs, `label -> argument`. Every label is an `IJ_Props.txt` value
+#: with its accelerator stripped by `Menus`: `overlay01` is `"Add Selection...[b]"` and the
+#: command-table key has no bracket, which is `clipboard.MENU_ROWS`' note on `[V]`.
+#:
+#: `<roipopup> > Add to Overlay` is **not** a sixth entry. A popup item's label is not its
+#: command -- `ImageCanvas.addPopupItem("Add to Overlay", "Add Selection...")` -- so the row
+#: is answered by the entry above it, which `tests/test_main_window.py:414-425` already
+#: asserts in both directions.
+MENU_ROWS = {
+    "Add Selection...": "add",                                 # overlay01, Ctrl+B
+    "Hide Overlay": "hide",                                    # overlay03
+    "Show Overlay": "show",                                    # overlay04
+    "Remove Overlay": "remove",                                # overlay07
+    "Toggle Overlay": "toggle",                                # overlay08
+}
+
+MENU_COMMAND = OverlayCommands
+
+#: All five of `MENU_ROWS`, for `clipboard.BUILT_LABELS`' reason: the rows this class does
+#: not run are in `MENU_GAPS` and not in `MENU_ROWS`, so there is nothing to exclude.
+#:
+#: **`Add Selection...` carries two refusals inside it and is still built** -- the alt arm's
+#: `RoiProperties` and `_delete_after_add`'s composite gate. The rule
+#: `executer.ROW_DECLARATIONS` states is that what puts a label here is that the click the
+#: reference recorded completes, and it does: `command-effects.tsv:235`'s selection is a
+#: rectangle, so neither refusal is on its path.
+BUILT_LABELS = ("Add Selection...", "Hide Overlay", "Show Overlay", "Remove Overlay",
+                "Toggle Overlay")
+
+#: The eight rows that refuse, `label -> mechanism`. Bare noun phrases, because
+#: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
+#: `NOT_TRANSCRIBED` so the click and any future macro door say the same words, which is
+#: `gel_analyzer.MENU_GAPS`' arrangement.
+NOT_TRANSCRIBED = {
+    "image": ("ij.gui.ImageRoi, the ROI whose pixels are another image's, which "
+              "Image > Overlay > Add Image... constructs from a chosen window and adds to "
+              "the overlay at an opacity (OverlayCommands.java:235-249). ij1/roi_decoder.py "
+              "refuses the same class from the file side, as SUBTYPE_IMAGE"),
+    "image-roi": ("ij.gui.ImageRoi, which Edit > Selection > Image to Selection... installs "
+                  "as the image's selection rather than into its overlay "
+                  "(OverlayCommands.java:235-241). It reports its type as RECTANGLE, which "
+                  "is why the row's command-effects cell is empty and "
+                  "image-census.pristine.a.tsv:123 is its reference"),
+    "flatten": ("ImagePlus.flatten, which paints the displayed image, its overlay and its "
+                "selection into an ARGB buffer through a flatteningCanvas "
+                "(ImagePlus.java:3220-3238) -- Java2D drawing, which "
+                "docs/wayfinder/canvas-pixels.md is about. image_plus.get_canvas names this "
+                "row as the place that canvas goes, and clipboard.transfer_data and "
+                "rgb_stack_merge name the same absence from their own call sites"),
+    "from": ("ij.plugin.frame.RoiManager, whose stored ROIs Image > Overlay > "
+             "From ROI Manager moves onto the image (OverlayCommands.java:356-367). ij1 "
+             "itself answers this row with \"ROI Manager is not open\" whenever the window "
+             "is closed, which is what command-effects.tsv:239 recorded as THREW"),
+    "to": ("ij.plugin.frame.RoiManager, which Image > Overlay > To ROI Manager creates if "
+           "absent and hands the whole overlay to (OverlayCommands.java:377-383)"),
+    "list": ("a displayed ResultsTable for the Overlay Elements window, which "
+             "Image > Overlay > List Elements fills with sixteen columns per overlay ROI "
+             "and shows (OverlayCommands.java:445-473). ij1/results_table.py builds the "
+             "format and declines the TextWindow side by name"),
+    "measure": ("a displayed ResultsTable for ij.plugin.filter.Analyzer, which "
+                "Image > Overlay > Measure Overlay drives once per overlay element through "
+                "IJ.run(imp, \"Measure\", \"\") (OverlayCommands.java:75, :86) -- the "
+                "process-wide accumulator ij1/results_table.py names beside the window"),
+    "options": ("ij.gui.RoiProperties, the stroke, fill, group, name and position dialog "
+                "that Image > Overlay > Overlay Options... opens over this class's "
+                "defaultRoi (OverlayCommands.java:413). Its Overlay Options title adds four "
+                "overlay-wide checkboxes, and the one that decides the row's measured cell "
+                "is Analyzer.drawLabels(false) at RoiProperties.java:245"),
+}
+
+MENU_GAPS = {
+    "Add Image...": NOT_TRANSCRIBED["image"],
+    "Image to Selection...": NOT_TRANSCRIBED["image-roi"],
+    "Flatten": NOT_TRANSCRIBED["flatten"],
+    "From ROI Manager": NOT_TRANSCRIBED["from"],
+    "To ROI Manager": NOT_TRANSCRIBED["to"],
+    "List Elements": NOT_TRANSCRIBED["list"],
+    "Measure Overlay": NOT_TRANSCRIBED["measure"],
+    "Overlay Options...": NOT_TRANSCRIBED["options"],
+}

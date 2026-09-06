@@ -707,6 +707,25 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         `test_command_registry`'s `sources` set says every live refusal cites the file its arm
         stops in.
 
+    **Five to seven with [#288](https://github.com/aseeber/PyFiji/issues/288)**, and the two
+    it adds are a **fourth** shape — the one this docstring's own third paragraph named as
+    unreachable and was wrong about:
+
+      * `Overlay` and `Options` arrive out of `ij.plugin.OverlayCommands`' eight refusals, and
+        neither sentence is naming a class. They are **menu path words** — *"which
+        Image > Overlay > Add Image... constructs"*, *"that Image > Overlay > Overlay
+        Options... opens"* — exactly the `Folder`/`Show`/`Image` shape above, except that
+        `ij1/overlay.py` and `ij1/options.py` both exist, so `transcribes` says yes where it
+        said no for the other three. The paragraph above reads *"an English word a menu path
+        capitalised … cannot reach a finding"*, and that held only while no menu word
+        collided with a module name.
+      * Two at once from one ticket, because `Image > Overlay` is a submenu whose own name is
+        a class this project builds and whose rows include one called `Overlay Options...`.
+        Sharpening is possible here and is refused for the same reason as the other five:
+        dropping the path from the sentence would leave a reader who pasted a refusal into an
+        issue unable to say which row raised it, and the path is the only part of a
+        `NeedsMechanism` message that identifies the row at all.
+
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
@@ -714,7 +733,8 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
         "Results" + "Table", "IJ." + "getDirectory",
-        "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus"})
+        "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
+        "Over" + "lay", "Opt" + "ions"})
 
     ex = ca._executer()
     monkeypatch.setitem(ex.MECHANISM_GAPS, "Fonts...",
