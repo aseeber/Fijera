@@ -577,14 +577,24 @@ def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch
     it would be quiet: a sample-image row that started waiting on a mechanism would refuse
     on the click and never appear in the queue. Planted rather than asserted, because the
     only honest way to test an inert branch is to make it non-inert.
+
+    The planted row is counted **against the live total** rather than against a literal, since
+    [#305](https://github.com/aseeber/PyFiji/issues/305): `ij.io.SaveDialog` had held exactly
+    one real row since this queue existed and now holds two — `File ▸ Save As ▸ Tiff...` and
+    `File ▸ Save`. A pinned `2` here was therefore measuring the queue's shape rather than the
+    plant, which is not what this test is about; `+ 1` is.
     """
     from pyfiji.ij1 import executer as ex
 
     assert ex.OPEN_SAMPLES_GAPS == {}, "no longer empty; this test's premise needs re-reading"
+    before = sum(1 for s in cs.live_refusals().values()
+                 if cs.mechanism_named(s) == "ij.io.SaveDialog")
+    assert before, "nothing names the mechanism this plant reuses, so it would prove nothing"
     monkeypatch.setattr(ex, "OPEN_SAMPLES_GAPS", {"Blobs (25K)": "ij.io.SaveDialog"})
     live = cs.live_refusals()
     assert live.get("Blobs (25K)") == "ij.io.SaveDialog"
-    assert sum(1 for s in live.values() if cs.mechanism_named(s) == "ij.io.SaveDialog") == 2
+    assert sum(1 for s in live.values()
+               if cs.mechanism_named(s) == "ij.io.SaveDialog") == before + 1
 
 
 def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
@@ -651,13 +661,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     is the state ij1 is in whenever that window is closed and the arm it then takes is the one
     PyFiji takes. So one absent class blocks two rows of this class and is merely *named* by
     three others, which is a distinction `--pane mechanism` cannot draw and this docstring can.
+
+    **49 with [#305](https://github.com/aseeber/PyFiji/issues/305)**, on top of #288's 42, and
+    the seven that join are `ij.plugin.Commands`' whole unbuilt half — every row of one class,
+    which no arrival before this has been. It ties #288's four-mechanism record and the
+    similarity ends there: #288's four were four subsystems and these four are **four methods
+    of one**, so `ij.gui.ImageWindow.close`, `ij.io.FileOpener`, `ImageJ.quit` and
+    `IJ.selectWindow` are the first entries in this vocabulary that a reader could group. Two
+    of the seven rows needed no new name — `Save` joins `ij.io.SaveDialog`, which had held one
+    row since the queue existed, and `Startup Macros...` joins the largest entry there is —
+    so the queue's head grows to 13 without a mechanism being added to it.
+
+    **And this is the first arrival that took nothing out of the backlog at all.** #307 moved
+    fourteen rows out while three joined here and #288 moved six while eight joined; this one
+    moved **zero**, because none of the seven arms is transcribable and the ticket's whole
+    product is the naming. The ninety-fourth caution's arithmetic has a zero case, and it is
+    what a class blocked entirely below itself looks like from this end.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 42, (
+    assert sum(counts) == len(live) == 49, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -672,12 +698,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # line because there is no line of it to point a reader at -- PyFiji has none of it. A
     # sentence citing `ImageRoi.java:27` would be sending a reader to a constructor nobody here
     # has read.
+    #
+    # **Sixteen files as of #305**, and its four are the same rule read in the direction that
+    # makes it interesting: `Commands.java` is cited by five of that class's seven sentences
+    # because five of the arms stop in ij1's *caller* rather than in the callee, and
+    # `ImageWindow.java`, `FileSaver.java` and `ImageJ.java` are cited by the ones that stop
+    # a line further down. `ImageJ.java` and `ImageWindow.java` are named for their line and
+    # `FileOpener.java` is not named at all -- PyFiji has no line of `FileOpener` to point a
+    # reader at, which is `ImageRoi.java`'s case above arriving a second time.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
                        "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
-                       "RoiProperties.java"}, sources
+                       "RoiProperties.java", "Commands.java", "ImageWindow.java",
+                       "FileSaver.java", "ImageJ.java"}, sources
 
 
 # ---------------------------------------------------------------------------

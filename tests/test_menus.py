@@ -77,9 +77,9 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (browser_launcher, clipboard, executer, filters3d, gel_analyzer,
-                        image_math, imagej, lut_applier, menus, new_plugin, options,
-                        overlay_commands, prefs, simple_commands, thresholder, zoom)
+from pyfiji.ij1 import (browser_launcher, clipboard, commands, executer, filters3d,
+                        gel_analyzer, image_math, imagej, lut_applier, menus, new_plugin,
+                        options, overlay_commands, prefs, simple_commands, thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -3887,6 +3887,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `RUNNING_ROWS` instead of beside a term.
                                   - OVERLAY_COMMANDS_ROWS
                                   - len(OVERLAY_COMMANDS_POPUP_ROWS)
+                                  # **`- len(commands.MENU_GAPS)` as of
+                                  # [#305](https://github.com/aseeber/PyFiji/issues/305)**, and
+                                  # it is the second `MENU_GAPS` term here after #294's — but
+                                  # from a module that *already had* a `MENU_ROWS`, which #294's
+                                  # did not. So this is the first class to appear on both sides
+                                  # of this arithmetic across two tickets: three of its labels
+                                  # were credited to `runs` by #33, #61 and #93, and the other
+                                  # seven come off `NotBuilt` here without one of them joining
+                                  # them. That is why the term is spelled `MENU_GAPS` and why
+                                  # there is no matching addition below: seven rows moved and
+                                  # `counted["runs"]` does not change.
+                                  - len(commands.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

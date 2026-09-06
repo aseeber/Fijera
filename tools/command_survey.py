@@ -736,6 +736,33 @@ MECHANISM_NAMES = (
     # `RoiProperties("Overlay Options", imp, roi)` (`:413`), and the title is what selects the
     # four overlay-wide checkboxes that decide this row's measured cell.
     ("ij.gui.RoiProperties", r"ij\.gui\.RoiProperties"),
+    # [#305](https://github.com/aseeber/PyFiji/issues/305)'s four, over six of
+    # `ij.plugin.Commands`' seven unbuilt rows — the seventh, `Startup Macros...`, ends in an
+    # `Editor` and so needed no name at all, which is #288's *"eight refusals cost four
+    # names"* one class further on.
+    #
+    # **All four are lifecycle and that is the ticket's finding**, so they are worth reading
+    # as a block rather than one at a time: a window leaving the screen, a file being written,
+    # a file being read back, an application ending. `ij.plugin.Commands` is the only class in
+    # this table whose whole gap is one subsystem, where `SimpleCommands`' twenty arms reach
+    # eight (`docs/wayfinder/commands-lifecycle.md` §2).
+    #
+    # Named for the **method** in three of the four, which is `ImagePlus.flatten`'s precedent
+    # and for its reason: `ij.gui.ImageWindow`, `ij.ImageJ` and `ij.IJ` are all classes PyFiji
+    # builds a great deal of, so naming any of them would price a whole file at one or two
+    # rows. `ij.io.FileOpener` is the exception and is named for the class because PyFiji has
+    # no line of it — `ij1/opener.py` is `ij.io.Opener`, a different class in the same package,
+    # and #302's `RoiDefaultsDialog`/`RoiProperties` note is the same distinction.
+    #
+    # `ij.gui.ImageWindow.close` is the first entry here to answer **two** rows from one
+    # absence where neither row is the other's popup: `File ▸ Close` needs the save prompt
+    # inside it and `File ▸ Close All` provably cannot reach that prompt
+    # (`Commands.java:124-125` clears `changes` first), so the two rows want different halves
+    # of one method and the mechanism is the method.
+    ("ij.gui.ImageWindow.close", r"ImageWindow\.close"),
+    ("ij.io.FileOpener", r"ij\.io\.FileOpener"),
+    ("ImageJ.quit", r"ImageJ\.quit"),
+    ("IJ.selectWindow", r"IJ\.selectWindow"),
 )
 
 

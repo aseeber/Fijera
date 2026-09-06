@@ -37,7 +37,7 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import fixture                                                    # noqa: E402
 
-from pyfiji.ij1 import executer, image_plus, menus, prefs
+from pyfiji.ij1 import commands, executer, image_plus, menus, prefs
 from pyfiji.ij1.calibration import Calibration
 from pyfiji.ij1.commands import Commands
 from pyfiji.ij1.converter import Converter
@@ -640,11 +640,26 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     was written and the fixture was not, so `conftest._no_leaked_dialog_door` is that fixture
     now. A test that enumerates *unbuilt* arms is one built arm away from driving the
     application, and this is the shape of what happens then.
+
+    **[#305](https://github.com/aseeber/PyFiji/issues/305) split the list in two and neither
+    half got smaller.** Seven of the eight now refuse by *naming the mechanism they wait on*
+    rather than by naming this class's own line, which is `NeedsMechanism`'s wording reaching
+    a class door — so the arms still raise and the message they raise is a different claim.
+    `ij` is the one left on the old wording, and it is the argument with no menu row: nothing
+    is waiting behind it, so it has no mechanism to name and falls to `run`'s terminal raise.
+
+    That makes the loop below the sharper of the two shapes this file has had. The old one
+    asked *"does an unbuilt arm raise"*; this asks *"does each arm raise with the sentence its
+    own row would give"*, which is the property `tests/test_commands.py` asserts from the other
+    end by comparing the two doors' strings. An arm that got built still fails here, and an arm
+    that started refusing with somebody else's sentence now fails too.
     """
-    for arg in ("close", "close-all", "save", "quit", "revert", "ij", "tab",
-                "startup"):
-        with pytest.raises(NotTranscribed, match="Commands.run"):
+    for arg in ("close", "close-all", "save", "quit", "revert", "tab", "startup"):
+        with pytest.raises(NotTranscribed, match="PyFiji has no ") as raised:
             Commands().run(arg)
+        assert str(raised.value) == f"PyFiji has no {commands.NOT_TRANSCRIBED[arg]} yet"
+    with pytest.raises(NotTranscribed, match="Commands.run"):
+        Commands().run("ij")
 
 
 def test_an_unregistered_label_is_still_a_silent_no_op():
