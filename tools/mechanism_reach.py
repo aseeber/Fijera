@@ -256,7 +256,16 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: line: **there four absent collaborators were four subsystems, here they are four methods
 #: of one** — lifecycle. So the table's growth rate says nothing about how scattered a class
 #: is, which is exactly what `docs/wayfinder/commands-lifecycle.md` §2 is about.
-DIGEST = "24baad6efaa62c94f4e744341c7e4546e42a6d3ae376e1eac7b72e741acaabff"
+#:
+#: Moved again by [#327](https://github.com/aseeber/PyFiji/issues/327), which added the
+#: twentieth and twenty-first — `ResultsTable.setDefaultHeadings` and
+#: `GenericDialog.addCheckboxGroup`, over three of `ij.plugin.filter.Analyzer`'s five rows.
+#: **Two names for a five-row class, and the interesting half is which name is absent**:
+#: `ij.process.ImageStatistics`, which PyFiji has no line of and which three other tickets
+#: name, is not in `SITES` because no row refuses on it. `Analyze > Measure` stops two
+#: methods above it, in a table PyFiji already builds eleven hundred lines of, and a name
+#: here with no live refusal is dead vocabulary by this table's own rule.
+DIGEST = "5e7cc4de510308177281c12cacb6af30ca77b34d669af7c7e99bd32b1b5448fa"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -438,6 +447,26 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # once, said here.
     "IJ.selectWindow": frozenset({
         ("ij.IJ", "selectWindow"),                            # IJ.java:1575,1618
+    }),
+    # `Analyze > Measure` and the ROI popup's, [#327](https://github.com/aseeber/PyFiji/issues/327).
+    # **One method and deliberately not two.** The absence behind this row is the *indexed*
+    # column pair — `setDefaultHeadings` writing 38 heading slots and `addValue(int,double)`
+    # writing through them — and only the first of the two can be a site here. The walk is
+    # keyed on the method name, exactly as `IJ.selectWindow`'s note says, and `addValue` is
+    # also the String door every table in ij1 is filled through: seeding on it would report a
+    # mechanism reached by nearly every row that touches a table, which is the opposite of
+    # what this row waits on. `setDefaultHeadings` has two callers in the whole tree and both
+    # are in `Analyzer`.
+    "ResultsTable.setDefaultHeadings": frozenset({
+        ("ij.measure.ResultsTable", "setDefaultHeadings"),    # ResultsTable.java:859
+    }),
+    # `Analyze > Set Measurements...`, same ticket, and `GenericDialog.addSlider`'s shape:
+    # named for the widget method because `ij.gui.GenericDialog` is a class PyFiji builds
+    # most of. **Both overloads are one site**, for `IJ.selectWindow`'s reason — the
+    # four-argument form is what `doSetDialog` calls twice (`Analyzer.java:170`, `:180`) and
+    # the five-argument one adds column headings nothing in the population uses.
+    "GenericDialog.addCheckboxGroup": frozenset({
+        ("ij.gui.GenericDialog", "addCheckboxGroup"),         # GenericDialog.java:620,632
     }),
 }
 

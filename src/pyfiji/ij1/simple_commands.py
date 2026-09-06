@@ -22,7 +22,8 @@ twenty arms reach straight out of this class into a mechanism ADR 0014 counts se
        4  `Desktop.open` — `ij1/outside.py`, built by #158   showdirImageJ/Luts/Macros/Plugins
        3  `IJ.getDirectory`'s unbuilt arms                   showdirHome/Image/Temp
        4  `IJ.runMacroFile` — the macro language             display, invert, search, measure
-       4  a live `ResultsTable` and its window               import, table, itor, rtoi
+       3  a live `ResultsTable` and its window               import, table, itor
+       1  `ResultsTable.getTableAsImage` alone               rtoi
        2  a non-image top-level window                       fonts, interactive
        1  `IJ.showMessage` — a modal message box             about
        1  `ij.plugin.ControlPanel`'s tree window             opencp
@@ -121,10 +122,17 @@ NOT_TRANSCRIBED = {
     "about": "a modal message box for IJ.showMessage (SimpleCommands.java:131-134)",
     "install": ("ij.plugin.BrowserLauncher, which IJ.runPlugIn would reach "
                 "(SimpleCommands.java:127)"),
-    "itor": ("a system ResultsTable and ResultsTable.createTableFromImage "
+    # Both sentences led with *a system ResultsTable* until
+    # [#327](https://github.com/aseeber/PyFiji/issues/327) built one
+    # (`analyzer.get_results_table`), which made the first conjunct of each a claim
+    # about a thing PyFiji has. What is still absent is a static apiece, and for `itor`
+    # the window as well -- so the two rows, which read as one gap, are now two.
+    "itor": ("ResultsTable.createTableFromImage and then a displayed ResultsTable for "
+             "the show(\"Results\") it hands the table to "
              "(SimpleCommands.java:172-174)"),
-    "rtoi": ("a system ResultsTable and ResultsTable.getTableAsImage "
-             "(SimpleCommands.java:178-185)"),
+    "rtoi": ("ResultsTable.getTableAsImage, the one method between a system "
+             "ResultsTable -- which analyzer.get_results_table() has been since #327 "
+             "-- and the image this row shows (SimpleCommands.java:178-185)"),
     "display": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:ShowAllLuts') "
                 "(SimpleCommands.java:44)"),
     "missing": "a modal message box for IJ.showMessage (SimpleCommands.java:195-199)",

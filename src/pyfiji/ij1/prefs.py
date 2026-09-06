@@ -1667,14 +1667,47 @@ NEW_SLICES = Key(
          "bad input — measured in `docs/wayfinder/new-image-dialog.tsv`'s `clamp` group.",
 )
 
+MEASUREMENTS = Key(
+    "measurements", 19,
+    load="Analyzer.java:39, a static field initialiser",
+    save="Analyzer.java:987, via Prefs.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="`Analyzer.systemMeasurements`, the twenty-four-bit word every measuring "
+         "command in ij1 reads — which numbers `Analyze ▸ Measure` takes, "
+         "whether they are limited to the threshold, whether the row carries a label, "
+         "and whether the selection is added to the overlay. It sits three lines above "
+         "`PRECISION` in the same class and had no entry here until "
+         "[#327](https://github.com/aseeber/PyFiji/issues/327), which is the shape "
+         "this registry exists to prevent: a key PyFiji cites is a key PyFiji records, "
+         "and one of a pair of adjacent initialisers is easy to miss precisely because "
+         "the other is present.\n"
+         "\n"
+         "**The default is neither a round number nor `ALL_STATS`**: it is "
+         "`AREA+MEAN+MIN_MAX` = 19 (`Analyzer.java:39`), three bits of twenty-four, "
+         "and it is what decides that a fresh install measures into the columns "
+         "`Area`, `Mean`, `Min` and `Max` — four headings from three bits, because "
+         "`MIN_MAX` is one bit and two columns. The team`s file is silent on this key, "
+         "so the default is the whole story for them, and it is the word "
+         "`docs/wayfinder/command-effects.tsv` recorded `Measure` writing.\n"
+         "\n"
+         "`Analyze ▸ Set Measurements...` is the writer (`Analyzer.java:203-215`); "
+         "PyFiji refuses that row on one absent widget, so the file`s value stands for "
+         "a whole session unless something calls `analyzer.set_measurements`.",
+)
+
 PRECISION = Key(
     "precision", 3,
     load="Analyzer.java:42, a static field initialiser",
-    save="Analyzer.java:990, via Prefs.savePreferences",
+    save="Analyzer.java:989, via Prefs.savePreferences",
     timing=CLASS_LOAD,
     parse=parse_int,
-    note="`Analyzer.precision`, and PyFiji has no `Analyzer` — so this key IS that "
-         "initialiser. Its one reader here is `ResultsTable.init` "
+    note="`Analyzer.precision`, and this key is that initialiser`s **input**: "
+         "`ij1/analyzer.py` reads it once at import and holds the field, which is what "
+         "`Analyzer.setPrecision` moves and `Analyzer.getPrecision` hands back. This "
+         "note read *PyFiji has no Analyzer, so this key IS that initialiser* until "
+         "[#327](https://github.com/aseeber/PyFiji/issues/327). Its one reader here is "
+         "`ResultsTable.init` "
          "(`ResultsTable.java:88-94`), which raises a new table's precision to it *only "
          "if it is higher* than the table's own 3, so a file saying 1 leaves a new table "
          "at 3 and a file saying 5 moves it. That decides how many decimals every "
@@ -1683,9 +1716,11 @@ PRECISION = Key(
          "places — and why `tools/results_table_reference.js` sets the precision "
          "explicitly on every table rather than inheriting it.\n"
          "\n"
-         "`Analyze ▸ Set Measurements...` is the writer (`Analyzer.java:226`, `:1012`); "
-         "PyFiji has neither that dialog nor the `Analyzer` field, so the file's value is "
-         "the whole story here.",
+         "`Analyze ▸ Set Measurements...` is the writer (`Analyzer.java:230-236`), "
+         "and `:1003-1008` is the clamp behind it — which clamps at both ends where "
+         "`ResultsTable.setPrecision` one call away clamps only above. PyFiji refuses "
+         "that row on one absent widget, so the file's value stands for a whole "
+         "session unless something calls `analyzer.set_precision`.",
 )
 
 REGISTRY: tuple[Key, ...] = (
@@ -1695,7 +1730,7 @@ REGISTRY: tuple[Key, ...] = (
     FULL_RANGE_16BIT_INVERSIONS, AUTO_CONTRAST,
     OPEN_GRAYSCALE_JPEGS_AS_RGB, DEFAULT_16BIT_RANGE, DIR_IMAGE,
     NEW_TYPE, NEW_FILL, NEW_WIDTH, NEW_HEIGHT, NEW_SLICES,
-    PRECISION,
+    MEASUREMENTS, PRECISION,
 )
 
 # ---------------------------------------------------------------------------

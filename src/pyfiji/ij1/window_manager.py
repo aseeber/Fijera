@@ -179,6 +179,77 @@ class WindowManagerState:
         if imp not in self._images:
             self._images.append(imp)
 
+    # -- the ID pair, WindowManager.java:160-179 and :237-258 ---------------
+    def get_id_list(self):
+        """`getIDList()`, `:160-179` — ij1's own *"Returns a list of the IDs of open
+        images. Returns null if no image windows are open."*
+
+        **None and not an empty list**, which is the whole of this method's interface:
+        every one of its nine callers in ij1 tests for null first, and
+        `Analyzer.doSetDialog` is one of them (`Analyzer.java:153`) — a *"Redirect to:"*
+        choice with the single entry `None` is what a null buys.
+
+        `Interpreter.getBatchModeImageIDs()` (`:162`) is the second half of the list and
+        is a **named absence**: `macro.is_batch_mode` exists but PyFiji has no interpreter
+        holding undisplayed images, so the batch half is empty and the sum is `nWindows`.
+        `ij1/image_plus.py`'s `show()` names the same gap from the other side.
+
+        Built for [#327](https://github.com/aseeber/PyFiji/issues/327), so that
+        `Analyze > Set Measurements...` refuses on a widget rather than on a list.
+        """
+        if not self._images:                                  # :164-165
+            return None
+        return [imp.id for imp in self._images]               # :166-170
+
+    def get_image(self, image_id):
+        """`getImage(int)`, `:237-258` — ij1's own *"For IDs less than zero, returns the
+        ImagePlus with the specified ID. ... For IDs greater than zero, returns the Nth
+        ImagePlus. Returns null if the ID is zero."*
+
+        **One argument, two meanings, decided by its sign** (`:238-239`), and the sign is
+        not a flag anybody passes deliberately: every `ImagePlus` ID is negative
+        (`ImagePlus.java:166-168`, `ID = --currentID`), so a positive number can only have
+        come from a caller counting from one. `Analyzer.doSetDialog` passes
+        `redirectTarget`, which is 0 until the dialog sets it — and 0 is the third meaning,
+        *nothing*.
+
+        `Interpreter.getBatchModeImage` (`:242`) is the same named absence `get_id_list`
+        has. The `getCurrentImage()` fallback at `:254-256` is transcribed: an image whose
+        window has gone but which is still current answers here, which is how a redirect
+        target survives its own window.
+        """
+        if image_id > 0:                                      # :238-239
+            image_id = self.get_nth_image_id(image_id)
+        if image_id == 0 or not self._images:                 # :240-241
+            return None
+        imp = None
+        for imp2 in self._images:                             # :246-253
+            if image_id == imp2.id:
+                imp = imp2
+                break
+        imp2 = self.current_image                             # :254
+        if imp is None and imp2 is not None and imp2.id == image_id:   # :255-256
+            return imp2
+        return imp                                            # :257
+
+    def get_nth_image_id(self, n):
+        """`getNthImageID(int)`, `:262-278` — ij1's own *"Returns zero if n<=0 or n greater
+        than the number of open image windows."*
+
+        One-based, and the zero it returns for a bad index is what `get_image` above reads
+        as *nothing* rather than as an error.
+
+        **Two arms that agree, and the batch one is the named absence.** `:264-269` walks
+        `getIDList()` and `:270-277` walks the window list; with no interpreter holding
+        undisplayed images the two lists are the same list, so the arm PyFiji takes is
+        `:271-276` and the other would answer identically if it were reachable.
+        """
+        if n <= 0:                                            # :263
+            return 0
+        if n > len(self._images):                             # :271
+            return 0
+        return self._images[n - 1].id                         # :272-274
+
     def remove_image(self, imp):
         """removeWindow, WindowManager.java:410-433 — reduced to the image half.
 

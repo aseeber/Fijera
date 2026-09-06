@@ -1,0 +1,529 @@
+"""One class, five rows, four floors — #327.
+
+`ij.plugin.filter.Analyzer` is the process-wide `ResultsTable` and the four `setup` arms
+that reach it. Two of the four run on the day the class arrives, because what they need is
+`ij.measure.ResultsTable` and PyFiji has had that since #96;
+`docs/wayfinder/analyzer-arms.md` is the reading.
+
+WHY THIS FILE **CAN** END IN WHOLE-CELL COMPARISONS WHERE #305's COULD NOT
+=========================================================================
+`tests/test_commands.py` opens by saying that seven refusals cannot be checked against
+`command-effects.tsv`, because a refused row produces no cell and *"asserting that PyFiji
+does nothing would pass with the module deleted"*. Two of this class's rows are not
+refusals, and the reference's three table observables — `rtn`, `rthead` and the `rt`
+digest — are all things PyFiji can compute from the same seeded table.
+
+So `test_summarize_reproduces_the_measured_cell` and its `clear` partner recompute the
+harness's own digest, `sha256(join("|", getRowAsString(i)))[:8]`, and compare it to the
+eight hex characters in the committed row. That is the strongest shape available without a
+launch: an expectation that cannot move with its subject, because it was recorded off a
+running Fiji before this module existed.
+
+The other three rows are checked the three ways #305 established — against ij1's own
+source sliced out of the tree, against the reference's metadata, and against the registry
+in both directions.
+"""
+from __future__ import annotations
+
+import hashlib
+import pathlib
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                        # noqa: E402
+
+from pyfiji.ij1 import analyzer, executer, measurements, menus, prefs   # noqa: E402
+from pyfiji.ij1.results_table import ResultsTable                  # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+
+#: `pyfiji_rows()` answers `(leaves, commands)`, and it must run before
+#: `menus.get_commands()` in any test — `prefs.load()` raises `PrefsLoadedTooLate`
+#: once a key has been served from its default, and the boot inside it is what puts
+#: the file in front of the first read.
+
+IJ1 = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+       / "ImageJ-1.54p" / "ij")
+JAVA = (IJ1 / "plugin" / "filter" / "Analyzer.java").read_text(encoding="utf-8")
+RT_JAVA = (IJ1 / "measure" / "ResultsTable.java").read_text(encoding="utf-8")
+
+#: `setup`'s body alone, `Analyzer.java:91-108`, sliced rather than transcribed for
+#: `test_commands.RUN_BODY`'s reason: an upgrade that moves an arm fails here instead of
+#: leaving a stale sentence behind.
+SETUP_BODY = JAVA.split("public int setup(String arg, ImagePlus imp)")[1].split(
+    "public void run(ImageProcessor ip)")[0]
+
+#: `summarize`'s body, `:888-927`.
+SUMMARIZE_BODY = JAVA.split("public void summarize() {")[1].split("\n\t}")[0]
+
+#: `resetCounter`'s body, `:938-960`.
+RESET_COUNTER_BODY = JAVA.split(
+    "public synchronized static boolean resetCounter() {")[1].split("\n\t}")[0]
+
+#: `doSetDialog`'s body, `:149-231`.
+DO_SET_DIALOG_BODY = JAVA.split("void doSetDialog() {")[1].split(
+    "\tvoid setOptions(GenericDialog gd)")[0]
+
+ROWS = {r["label"]: r for r in cs.effects()}
+
+#: The five backlog paths #327 owns, off the issue body's own marker. Written out rather
+#: than re-derived so that a row silently leaving the menu is a failure here too.
+OWNED_PATHS = (
+    "<roipopup> > Measure",
+    "Analyze > Clear Results",
+    "Analyze > Measure",
+    "Analyze > Set Measurements...",
+    "Analyze > Summarize",
+)
+
+
+def dstr(text):
+    """`tools/command_effects.js:678-682` — `dstr`, SHA-256 of the UTF-8 bytes, first
+    eight hex characters. Written here rather than imported because the harness is
+    JavaScript; if the two ever disagree the committed cells are the arbiter."""
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:8]
+
+
+def seed_system_table():
+    """`tools/command_effects.js:2234-2239`, the pre-state every cell of the effect
+    reference was measured from:
+
+        var rt = new ResultsTable();
+        rt.incrementCounter(); rt.addValue("X", 1); rt.addValue("Y", 2);
+        rt.incrementCounter(); rt.addValue("X", 3); rt.addValue("Y", 4);
+        Analyzer.setResultsTable(rt);
+        rt.show("Results");
+
+    The `show` is not decoration: it is what turns row numbers on and arms
+    `unsavedMeasurements`, and both are visible in the cells below.
+    """
+    rt = ResultsTable()
+    rt.increment_counter(); rt.add_value("X", 1); rt.add_value("Y", 2)
+    rt.increment_counter(); rt.add_value("X", 3); rt.add_value("Y", 4)
+    analyzer.set_results_table(rt)
+    rt.show("Results")
+    return rt
+
+
+def observe():
+    """`command_effects.js:1603-1617`'s three table keys, computed off PyFiji."""
+    rt = analyzer.get_results_table()
+    body = "".join(rt.get_row_as_string(i) + "|" for i in range(rt.size()))
+    return {"rtn": str(rt.size()),
+            "rthead": rt.get_column_headings().replace("\t", ","),
+            "rt": dstr(body)}
+
+
+def cell(label, key, specimen="a"):
+    """The `key=value` this row's `after_<specimen>` recorded, or None."""
+    after = ROWS[label][f"after_{specimen}"]
+    for part in after.split("; "):
+        name, _, value = part.partition("=")
+        if name.strip() == key:
+            return value
+    return None
+
+
+@pytest.fixture(autouse=True)
+def _restore_statics():
+    """The accumulator and the two preferences are process-wide, exactly as ij1's are, so
+    a test that moves one moves it for the file. Restored rather than reset, because
+    `_load_statics` is the only thing that can put the preference-derived pair back where
+    a fresh session found them."""
+    yield
+    analyzer.set_results_table(None)
+    analyzer._load_statics()
+
+
+# ---------------------------------------------------------------------------
+# The two rows that run, against the cells a running Fiji recorded
+# ---------------------------------------------------------------------------
+
+def test_the_seeded_table_is_the_reference_pre_state():
+    """Before asserting either row, assert the *starting point* — otherwise a matching
+    `after` digest could be two errors cancelling. The pre-state's digest is in the cell
+    too, as `rt=768f60f7` in the `pre_a` column's own `rt=2` neighbourhood: `obs_a` writes
+    it as the left half of `rt=768f60f7>...`."""
+    seed_system_table()
+    seen = observe()
+    assert seen["rtn"] == "2"
+    assert seen["rthead"] == " ,X,Y"
+    assert seen["rt"] == "768f60f7"
+    for label in ("Summarize", "Clear Results", "Measure"):
+        assert ROWS[label]["obs_a"].split("rt=")[-1].split(">")[0] == "768f60f7"
+
+
+def test_show_results_is_what_turns_the_row_number_column_on():
+    """The leading `" ,"` of every `rthead` in the reference is not a `ResultsTable`
+    default — `new ResultsTable()` has `showRowNumbers` false. `show("Results")` sets it
+    (`ResultsTable.java:1074-1075`), and only if nothing has set it already."""
+    rt = ResultsTable()
+    assert rt.show_row_numbers() is False
+    assert rt.get_column_headings() == ""
+    rt.show("Results")
+    assert rt.show_row_numbers() is True
+    assert rt.title == "Results"
+    assert rt.is_results_table is True
+
+
+def test_summarize_reproduces_the_measured_cell():
+    """`Analyze > Summarize`, `command-effects.tsv` — `rtn=6`, `rthead=" ,Label,X,Y"`,
+    `rt=88a55eb0`, and the same on both specimens, which is what its `invariant` tier
+    says."""
+    seed_system_table()
+    a = analyzer.Analyzer()
+    a.setup("sum", None)
+    seen = observe()
+    for key in ("rtn", "rthead", "rt"):
+        assert seen[key] == cell("Summarize", key, "a"), key
+        assert seen[key] == cell("Summarize", key, "b"), key
+    assert seen["rt"] == "88a55eb0"
+
+
+def test_clear_results_reproduces_the_measured_cell():
+    """`Analyze > Clear Results` — `rtn=0`, `rthead=" ,"`, `rt=e3b0c442`, which is the
+    digest of the empty string and so is the one value in the table a reader can check by
+    hand."""
+    seed_system_table()
+    a = analyzer.Analyzer()
+    a.setup("clear", None)
+    seen = observe()
+    for key in ("rtn", "rthead", "rt"):
+        assert seen[key] == cell("Clear Results", key, "a"), key
+        assert seen[key] == cell("Clear Results", key, "b"), key
+    assert seen["rt"] == dstr("")
+
+
+def test_clear_keeps_the_row_number_column_that_it_empties():
+    """`reset()` clears columns, headings and labels and leaves `showRowNumbers`,
+    `precision` and `delimiter` alone (`ResultsTable.java:1019-1032` names no such field).
+    That is why the measured `rthead` is `" ,"` and not `""` — the one-character
+    difference between *cleared* and *new*."""
+    seed_system_table()
+    analyzer.Analyzer().setup("clear", None)
+    rt = analyzer.get_results_table()
+    assert rt.size() == 0
+    assert rt.get_headings() == []
+    assert rt.show_row_numbers() is True
+    assert rt.get_column_headings() == " \t"
+    assert ResultsTable().get_column_headings() == ""
+
+
+def test_summarize_sd_is_the_sample_divisor_and_the_naive_form():
+    """Two decisions in one line (`:922`), and neither is guessable from the word *SD*.
+
+        Math.sqrt((sum2[col]-sum[col]*sum[col]/n)/(n-1))
+
+    `n-1`, so two rows divide by one; and the accumulated square rather than the mean, so
+    it is the one-pass form. Checked against a hand computation over the seeded table:
+    `X` is 1 and 3, so the sample SD is sqrt(2)."""
+    assert "(n-1)" in SUMMARIZE_BODY
+    assert "sum2[col]-sum[col]*sum[col]/n" in SUMMARIZE_BODY
+    seed_system_table()
+    analyzer.Analyzer().setup("sum", None)
+    rt = analyzer.get_results_table()
+    assert rt.get_label(3) == "SD"
+    assert rt.get_value("X", 3) == pytest.approx(2 ** 0.5)
+    assert rt.get_value("Y", 3) == pytest.approx(2 ** 0.5)
+    assert rt.get_value("X", 2) == pytest.approx(2.0)      # Mean
+    assert rt.get_value("X", 4) == pytest.approx(1.0)      # Min
+    assert rt.get_value("X", 5) == pytest.approx(3.0)      # Max
+
+
+def test_summarize_is_what_creates_the_label_column():
+    """`rthead` goes ` ,X,Y` to ` ,Label,X,Y` across this one row, and nothing in
+    `summarize` adds a column: the four `setLabel` calls do it, because `setLabel` on a
+    table with no row labels makes them (`ResultsTable.java:294-297`). Which is also why
+    `first` (`:898`) is 0 on the way in and would be 1 on a second run."""
+    rt = seed_system_table()
+    assert rt.get_headings() == ["X", "Y"]
+    analyzer.Analyzer().setup("sum", None)
+    assert rt.get_headings() == ["Label", "X", "Y"]
+
+
+def test_summarize_on_a_summarised_table_is_a_no_op():
+    """`:889` returns when the last row is labelled `Max`, which is the only marker ij1
+    has for the block it appends. So the row is idempotent by accident of the label rather
+    than by a flag, and a measurement whose own label were `Max` would suppress it."""
+    seed_system_table()
+    analyzer.Analyzer().setup("sum", None)
+    first = observe()
+    analyzer.Analyzer().setup("sum", None)
+    assert observe() == first
+
+
+def test_summarize_under_two_rows_returns_and_over_zero_rows_raises():
+    """`:892-893` returns for `n<2`. But the guard *above* it reads
+    `rt.getLabel(rt.size()-1)`, and ij1's `getLabel` throws for `row<0`
+    (`ResultsTable.java:543-544`) — so `Summarize` on an **empty** table is an exception
+    ij1's `Executer` swallows, not a no-op. Transcribed rather than guarded, because a
+    guard would be PyFiji answering where ij1 throws."""
+    rt = ResultsTable()
+    rt.increment_counter(); rt.add_value("X", 1)
+    analyzer.set_results_table(rt)
+    analyzer.Analyzer().setup("sum", None)
+    assert rt.size() == 1                                  # :892-893, returned
+
+    analyzer.set_results_table(None)
+    assert "row<0||row>=size()" in RT_JAVA.replace(" ", "")
+    with pytest.raises(ValueError):
+        analyzer.Analyzer().setup("sum", None)
+
+
+# ---------------------------------------------------------------------------
+# The prompt the reference could not reach
+# ---------------------------------------------------------------------------
+
+def test_the_save_prompt_has_six_conjuncts_and_the_harness_falsified_one():
+    """`:945`. The cell for `Clear Results` is `OK` with `ms=1`, which it could only be if
+    the `YesNoCancelDialog` never showed — `docs/agents/measuring.md:281` says that dialog
+    has no macro escape, so a harness that reached it would have hung rather than recorded.
+
+    What falsified it is the driver: `command_effects.js` runs each command on a thread
+    named `Run$_cef`, so `IJ.macroRunning()` is true, which fires **two** of the six
+    conjuncts — `setup`'s own write at `:102-103` and `resetCounter`'s `macro` term."""
+    conjuncts = RESET_COUNTER_BODY.split("if (")[1].split(") {")[0]
+    assert conjuncts.count("&&") == 5
+    for term in ("counter>0", "lineCount>0", "unsavedMeasurements", "!macro",
+                 "ij!=null", "!ij.quitting()"):
+        assert term in conjuncts
+    assert "if (IJ.macroRunning())" in SETUP_BODY
+    assert "unsavedMeasurements = false" in SETUP_BODY
+    assert 'new Thread(body, "Run$_cef")' in (
+        pathlib.Path(__file__).resolve().parent.parent
+        / "tools" / "command_effects.js").read_text(encoding="utf-8")
+    assert ROWS["Clear Results"]["outcome_a"] == "OK"
+
+
+def test_showing_a_non_empty_table_is_what_arms_the_prompt():
+    """`ResultsTable.show("Results")` calls `Analyzer.setUnsavedMeasurements(true)` for any
+    non-empty table (`ResultsTable.java:1095-1096`), so the prompt is armed by *displaying*
+    measurements and not only by taking them. The harness's own setup does it, which is why
+    the `!macro` term was the one that had to be false."""
+    assert "Analyzer.setUnsavedMeasurements(true)" in RT_JAVA
+    analyzer.set_unsaved_measurements(False)
+    seed_system_table()
+    assert analyzer._unsaved_measurements is True
+
+
+def test_clear_results_takes_the_no_prompt_arm_for_a_reason_of_pyfijis_own():
+    """PyFiji reaches the recorded outcome by a third route, and the row is built rather
+    than refused because of it: `lineCount` reads a `TextPanel` that does not exist, so the
+    second conjunct is false however the first and third read. Driven with the flag *set*
+    and no macro running, which is the state a click would arrive in."""
+    seed_system_table()
+    analyzer.set_unsaved_measurements(True)
+    assert analyzer.reset_counter() is True
+    assert analyzer.get_counter() == 0
+    assert analyzer._unsaved_measurements is False
+
+
+# ---------------------------------------------------------------------------
+# The three rows that refuse
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("label", ["Measure", "Set Measurements..."])
+def test_the_two_gap_labels_are_the_command_tables_own(label):
+    """Both directions: the label is one the menu really draws, and the registry answers
+    it with `NeedsMechanism` rather than with the class."""
+    cs.pyfiji_rows()
+    assert label in menus.get_commands()
+    assert executer.COMMANDS[label][0].__name__ == "NeedsMechanism"
+    assert executer.MECHANISM_GAPS[label] in analyzer.NOT_TRANSCRIBED.values()
+
+
+def test_measure_is_one_label_at_two_paths():
+    """`Analyze > Measure` and the ROI popup's are two backlog rows and one `MENU_GAPS`
+    entry, because `image_canvas.ROI_POPUP_ROWS` gives the popup item no command of its own
+    and the dispatch falls back to the label."""
+    rows, _ = cs.pyfiji_rows()
+    paths = sorted(r["path"] for r in rows if r["label"] == "Measure")
+    assert paths == ["<roipopup> > Measure", "Analyze > Measure"]
+    assert sum(1 for k in analyzer.MENU_GAPS if k == "Measure") == 1
+
+
+@pytest.mark.parametrize("key", sorted(analyzer.NOT_TRANSCRIBED))
+def test_every_gap_sentence_names_exactly_one_declared_mechanism(key):
+    """The mechanism queue's own rule, asserted per sentence rather than only in aggregate
+    — `command_survey.MECHANISM_NAMES`' patterns have to stay disjoint, and this ticket is
+    the one that found them not to be."""
+    sentence = analyzer.NOT_TRANSCRIBED[key]
+    matched = [name for name, pattern in cs.MECHANISM_NAMES
+               if re.search(pattern, sentence)]
+    assert len(matched) == 1, matched
+    assert not sentence.endswith(".")
+
+
+def test_the_measure_sentence_names_the_floor_and_not_the_engine():
+    """The finding, asserted as a property of the sentence: it names
+    `ResultsTable.setDefaultHeadings` and **not** `ij.process.ImageStatistics`, because the
+    row stops two methods above the engine. `docs/wayfinder/analyzer-arms.md` §2."""
+    sentence = analyzer.NOT_TRANSCRIBED["measure"]
+    assert "setDefaultHeadings" in sentence
+    assert "ImageStatistics" not in sentence
+    assert "ImageStatistics" in analyzer.__doc__
+    assert cs.mechanism_named(sentence) == "ResultsTable.setDefaultHeadings"
+
+
+def test_measure_reaches_set_default_headings_before_it_reaches_a_statistic():
+    """Against ij1's source, in statement order: `measure` reads `LAST_HEADING`, `reset`
+    writes the default headings, and only then does anything ask the image for a number."""
+    body = JAVA.split("public void measure() {")[1].split("\n\t}")[0]
+    reset_body = JAVA.split("\tboolean reset() {")[1].split("\n\t}")[0]
+    assert body.index("getColumnHeading(ResultsTable.LAST_HEADING)") < body.index(
+        "imp.getStatistics(measurements)")
+    assert "reset()" in body
+    assert "rt.setDefaultHeadings()" in reset_body
+    assert "LAST_HEADING=37" in RT_JAVA.replace(" ", "")
+
+
+def test_set_measurements_stops_at_a_widget_and_nothing_earlier():
+    """Every call `doSetDialog` makes before its first `addCheckboxGroup` is one
+    `ij1/generic_dialog.py` or `ij1/window_manager.py` has. Two of fourteen are absent, and
+    they are the same two."""
+    before = DO_SET_DIALOG_BODY.split("addCheckboxGroup")[0]
+    assert "WindowManager.getIDList()" in before
+    assert "WindowManager.getImage(" in before
+    assert "new GenericDialog(" in before
+    assert DO_SET_DIALOG_BODY.count("addCheckboxGroup") == 2
+    from pyfiji.ij1.window_manager import WindowManagerState
+    wm = WindowManagerState()
+    assert wm.get_id_list() is None
+    assert wm.get_image(0) is None
+    assert wm.get_nth_image_id(1) == 0
+    from pyfiji.ij1 import generic_dialog
+    for method in ("set_insets", "add_choice", "add_numeric_field", "add_help",
+                   "get_next_boolean", "get_next_choice_index", "get_next_number"):
+        assert hasattr(generic_dialog.GenericDialog, method), method
+    assert not hasattr(generic_dialog.GenericDialog, "add_checkbox_group")
+
+
+@pytest.mark.parametrize("key", sorted(analyzer.NOT_TRANSCRIBED))
+def test_the_class_door_and_the_row_door_say_the_same_words(key):
+    """`gel_analyzer.NOT_TRANSCRIBED`'s contract: a macro reaching the class and a click
+    reaching the row get one sentence, not two."""
+    with pytest.raises(NotTranscribed) as raised:
+        analyzer._refuse(key)
+    assert str(raised.value) == f"PyFiji has no {analyzer.NOT_TRANSCRIBED[key]} yet"
+
+
+def test_the_public_static_that_only_declines():
+    """`Analyzer.setDefaultHeadings()` (`:1032-1034`) is one line and it is the sparse
+    heading write. It is public API, so it declines by name rather than being absent — and
+    it declines with `Measure`'s sentence, because it is `Measure`'s floor with nothing
+    above it."""
+    with pytest.raises(NotTranscribed) as raised:
+        analyzer.set_default_headings()
+    assert "setDefaultHeadings" in str(raised.value)
+
+
+# ---------------------------------------------------------------------------
+# The statics, the preferences, and the two claims this ticket retired
+# ---------------------------------------------------------------------------
+
+def test_the_measurement_default_is_three_bits_and_four_columns():
+    """`Analyzer.java:40` is `Prefs.getInt(MEASUREMENTS, AREA+MEAN+MIN_MAX)`, which is 19 —
+    and the reference's `Measure` cell reads `rthead= ,Area,Mean,Min,Max`, four headings
+    from three bits, because `MIN_MAX` is one bit and two columns."""
+    assert prefs.MEASUREMENTS.default == 19
+    assert (measurements.AREA + measurements.MEAN + measurements.MIN_MAX) == 19
+    assert "Prefs.getInt(MEASUREMENTS,AREA+MEAN+MIN_MAX)" in JAVA.replace(" ", "")
+    assert analyzer.get_measurements() == 19
+    assert cell("Measure", "rthead", "a") == " ,Area,Mean,Min,Max"
+
+
+def test_the_two_aliased_measurement_pairs():
+    """`Measurements.java:6-9`. Each pair is one bit ij1 renamed and kept the old name for,
+    so a dialog checkbox labelled *Shape descriptors* clears a bit a plugin set as
+    `CIRCULARITY`."""
+    assert measurements.CIRCULARITY == measurements.SHAPE_DESCRIPTORS == 8192
+    assert measurements.SLICE == measurements.STACK_POSITION == 0x100000
+    assert measurements.ALL_STATS == 1043199
+    for absent in ("LIMIT", "LABELS", "INVERT_Y", "STACK_POSITION",
+                   "SCIENTIFIC_NOTATION", "ADD_TO_OVERLAY", "NaN_EMPTY_CELLS"):
+        assert not (measurements.ALL_STATS & getattr(measurements, absent)), absent
+
+
+def test_precision_is_a_field_now_and_not_only_a_preference():
+    """The claim `prefs.PRECISION` retired. `ResultsTable.init` raises a new table's
+    precision to `Analyzer.getPrecision()` (`ResultsTable.java:88-94`), and that is a field
+    `setPrecision` moves at run time — so a preference could decide only the first table of
+    a session where the field decides every one after it."""
+    assert ResultsTable().precision == 3
+    analyzer.set_precision(7)
+    assert ResultsTable().precision == 7
+    analyzer.set_precision(-4)
+    assert analyzer.get_precision() == 0                   # :1010, clamped at both ends
+    analyzer.set_precision(40)
+    assert analyzer.get_precision() == 9                   # :1011
+
+
+def test_the_system_table_refuses_to_stop_numbering_its_rows():
+    """The claim `results_table.py` retired. `showRowNumbers(false)` beeps and returns for
+    the process-wide table (`ResultsTable.java:888-892`) — and only for `false`, which is
+    how `Analyzer`'s static block turns numbering on at `:55`."""
+    system = seed_system_table()
+    assert system is analyzer.get_results_table()
+    assert system.show_row_numbers() is True
+    system.show_row_numbers(False)
+    assert system.show_row_numbers() is True               # refused
+    private = ResultsTable()
+    private.show_row_numbers(True)
+    private.show_row_numbers(False)
+    assert private.show_row_numbers() is False             # allowed
+
+
+def test_get_column_heading_answers_none_above_the_last_column():
+    """The dense model's one visible edge, and `Analyzer.measure` is what made it visible.
+    ij1 indexes a 150-slot array and answers null; PyFiji's list is parallel to the columns,
+    so index 37 of a two-column table used to raise."""
+    rt = ResultsTable()
+    rt.increment_counter(); rt.add_value("X", 1)
+    assert rt.get_column_heading(0) == "X"
+    assert rt.get_column_heading(37) is None
+    with pytest.raises(ValueError):
+        rt.get_column_heading(150)
+
+
+def test_set_results_table_never_leaves_the_accumulator_none():
+    """`:1051-1052` — `null` means *a fresh empty one*, not *none*, so
+    `get_results_table()` is never None and a plugin holding the old object keeps holding a
+    live table."""
+    before = analyzer.get_results_table()
+    analyzer.set_results_table(None)
+    after = analyzer.get_results_table()
+    assert after is not None and after is not before
+    assert after.size() == 0
+
+
+def test_the_four_arms_return_what_ij1_returns():
+    """Three of the four are `DONE`, so only `Measure` ever reaches `run(ip)` — and its
+    `NO_CHANGES` is why a measurement leaves no undo behind."""
+    from pyfiji.ij1 import plugin_filter
+    seed_system_table()
+    a = analyzer.Analyzer()
+    assert a.setup("sum", None) == plugin_filter.DONE
+    assert a.setup("clear", None) == plugin_filter.DONE
+    assert a.setup("", None) == plugin_filter.DOES_ALL + plugin_filter.NO_CHANGES
+    with pytest.raises(NotTranscribed):
+        a.setup("set", None)
+    assert "DOES_ALL+NO_CHANGES" in SETUP_BODY.replace(" ", "")
+
+
+def test_the_five_owned_rows_are_all_still_shown_and_none_is_unbuilt():
+    """#327's destination criterion, as a test rather than only as a tool run: every path
+    the issue owns is still a row, and none of them is in a bucket somebody still has to
+    build."""
+    ours, commands = cs.pyfiji_rows()
+    # Membership and then a subscript, never `.get` with a default: `tools/join_keys.py`
+    # sweeps the tree for lossy joins and its ruling is that a *test* must not join the
+    # population it is asserting over. A `rows.get(path, {})` here reads as a default-kind
+    # lookup to that scan and puts this file in its census.
+    backlog = {r["path"]: r["bucket"] for r in cs.backlog_rows(ours, commands)}
+    shown = {r["path"] for r in ours}
+    for path in OWNED_PATHS:
+        assert path in shown, path
+        if path in backlog:
+            assert backlog[path] == "NeedsMechanism", path
