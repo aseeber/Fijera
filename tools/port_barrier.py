@@ -192,8 +192,21 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: exactly like a stub, and the two are not the same thing. `WHOLE_BODY_REFUSALS` holding at 21
 #: is what separates them, and it is the number to read beside this one.
 #: (Merged after #294 rather than before it, so its two refusing defs sit on 123, not 120.)
-MODULES = 117               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 125         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **117 -> 118 and 125 -> 128 with [#288](https://github.com/aseeber/PyFiji/issues/288), on
+#: fourteen rows of which eight refuse — and `WHOLE_BODY_REFUSALS` does not move.** That
+#: combination has not appeared before and it is the whole reading: the eight refusals are
+#: `MENU_GAPS` entries, which are *sentences in a dict* and not defs at all, so they are
+#: invisible to every pin here. What the three new refusing defs are is the opposite kind —
+#: `overlay_commands.OverlayCommands.run`'s terminal arm and two guards inside methods that
+#: run: `add_selection`'s alt/`RoiProperties` door and `_delete_after_add`'s composite gate.
+#:
+#: So this ticket built five rows and refused eight, and these numbers say +1 module and +3
+#: defs with nothing about the eight. #294's nine-rows-none-run and this one's five-run-eight-
+#: refuse are the two shapes that most need `--pane backlog` read beside them, and in opposite
+#: directions: there the pins over-report the refusal and here they under-report it.
+MODULES = 118               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 128         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 21    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

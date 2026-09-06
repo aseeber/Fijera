@@ -1547,3 +1547,70 @@ as a *positive* claim inherits the scope of whatever derived it, and nothing in 
 that scope — the row says `no fork site`, not `no fork site in ij.plugin.Clipboard`. §8's
 paragraph arguing the verdict is *stronger* evidence than `one arm of two` is true only inside the
 bound, and this is the first row measured to sit outside it.
+## 21. `needs a reading` was a real request, and this is one taken (#288)
+
+§20 refuted a verdict. This section does the other thing the vocabulary allows and nothing had
+done yet: it **answers** one. Transcribing `ij.plugin.OverlayCommands`
+([#288](https://github.com/aseeber/PyFiji/issues/288)) had to, because the row carrying the
+verdict is one of the five that ticket built.
+
+**The row and the request.** `docs/wayfinder/macro-fork.tsv:236` records
+`Image ▸ Overlay ▸ Add Selection...` as `needs a reading`, with four sites and both arm columns
+`unread`:
+
+    arg:get-options@OverlayCommands.addSelection:101
+    arg:macro-running@OverlayCommands.addSelection:102
+    arg:get-options@OverlayCommands.addSelection:137
+    arg:macro-running@OverlayCommands.addSelection:137
+
+Two families, two lines, and it is the only one of the class's thirteen rows not resting at
+`no fork site` or `one arm of two`. §16's rule names what that verdict is: *"the resting state,
+decided by nothing"* — the tool declining to speak. Four sites over two lines is the shape it
+declines on, because `get-options` and `macro-running` appear **conjoined** at both and the walk
+attributes each family separately.
+
+**The reading.** The two lines are two different forks and only one of them is about the arm a
+cell records.
+
+* **`:102` decides whether the row *removes* the overlay.**
+  `macroOptions!=null && IJ.macroRunning() && macroOptions.indexOf("remove")!=-1` — three
+  conjuncts, and the third is a keyword no gesture can supply. So the arm exists for a macro and
+  for nothing else, and a click can never reach it.
+* **`:137` decides whether `ij.gui.RoiProperties` opens.** `IJ.altKeyDown() || (IJ.macroRunning()
+  && Macro.getOptions()!=null)` — so **every** macro-driven call of this row opens that dialog,
+  reads it back, and writes three fields of the class's `defaultRoi` static (`:141-145`). A plain
+  click opens nothing.
+
+**So the reference recorded the macro arm, and its cell is the same either way.** That is the
+part worth having in this document, because it is a bound on what the effect reference can settle
+rather than a fact about this row. `command_effects.ovlStr`
+(`tools/command_effects.js:1237-1245`) serialises an overlay as its size and then `getType()` and
+the bounds of each element:
+
+    s += ";" + ov.get(i).getType() + ":" + b.x + "," + b.y + "," + b.width + "," + b.height;
+
+and every field `RoiProperties` can move on the ROI being added is a stroke colour, a fill colour,
+a stroke width or a position. **None is watched.** The recorded cell
+`img.ovl=1;0:4,4,8,8 > 2;0:4,4,8,8;0:32,32,16,16` and `undo=1>7` are therefore what both arms
+produce, which is why the tier reads `invariant` and why no re-take could have filled the arm
+columns in.
+
+**The verdict was right and the instrument was right, and neither could finish.** `needs a
+reading` is not `unmeasured` — it says a human has to look, and here what the human finds is that
+the sites are real, the arms differ in ij1, and the reference is blind to the difference. That
+combination has a name in §8's terms it did not have a row for: a fork whose arms are
+**observably identical under the watched keys**. It is not `arms coincide`, which is 0 and means
+the arms are the same *code*; the arms here are different code with the same footprint.
+
+**The residue, and it is one key away.** `:102`'s arm and the dialog's *yes* at `:115-116` both
+clear the overlay, and they differ in the **undo slot**: the macro arm is a bare `setOverlay
+(null)` and the dialog's sets `Undo.OVERLAY` first. `undo` *is* a watched key, so the fork would
+have been visible — to a reference that drove this row with no selection. The sweep's
+precondition always has one, so the arm that discriminates is the arm nothing drove.
+`tests/test_overlay_commands.py::test_the_macro_only_remove_arm_is_reachable_and_leaves_no_undo`
+drives it through the port instead, on both doors, which is the cheapest form of the re-take and
+needs no launch.
+
+**Not corrected in the asset**, for §20's reason: `needs a reading` describes what the *walk*
+could resolve, and the walk's answer has not changed. What has changed is that somebody has now
+read it, and the place a reading lives is here.

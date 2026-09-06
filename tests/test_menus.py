@@ -78,8 +78,8 @@ import zipfile
 import pytest
 
 from pyfiji.ij1 import (browser_launcher, clipboard, executer, filters3d, gel_analyzer,
-                        image_math, imagej, lut_applier, menus, new_plugin, options, prefs,
-                        simple_commands, thresholder, zoom)
+                        image_math, imagej, lut_applier, menus, new_plugin, options,
+                        overlay_commands, prefs, simple_commands, thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2887,6 +2887,24 @@ IMAGE_MATH_RUNS_307 = len(image_math.BUILT_LABELS) - len(IMAGE_MATH_BEFORE_307)
 #: `SIMPLE_COMMANDS_ROWS`, whose two are 24 and 4.
 THRESHOLDER_ROWS = len(thresholder.MENU_ROWS) + len(lut_applier.MENU_ROWS)
 
+#: Every *label* `ij.plugin.OverlayCommands` backs —
+#: [#288](https://github.com/aseeber/PyFiji/issues/288), derived for `SIMPLE_COMMANDS_ROWS`'
+#: reason. Thirteen: five built and eight refusing.
+#:
+#: **The class backs fourteen rows and thirteen labels, and this is the first term here where
+#: those two numbers differ for a reason other than `Duplicate...`'s.** `<roipopup> > Add to
+#: Overlay` is a popup item whose *action command* is `Add Selection...`
+#: (`ImageCanvas.java:774`), so the fourteenth row is answered by a label already in this
+#: count. `Duplicate...` reaches the same arithmetic by the same route and the running
+#: literals below already carry its second row, which is why `OVERLAY_COMMANDS_POPUP_ROWS`
+#: below is a separate term rather than folded in.
+OVERLAY_COMMANDS_ROWS = (len(overlay_commands.MENU_ROWS) + len(overlay_commands.MENU_GAPS))
+
+#: The popup rows this class answers with a label `OVERLAY_COMMANDS_ROWS` has already counted.
+#: One: `<roipopup> > Add to Overlay`. Written as the pair rather than as `1` so that the day
+#: `ImageCanvas.ROI_POPUP_ROWS` changes, the arithmetic breaks instead of staying plausible.
+OVERLAY_COMMANDS_POPUP_ROWS = (("Add to Overlay", "Add Selection..."),)
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -3856,6 +3874,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It is `_307` and not the plain `len` because this class
                                   # has been through here before; see that constant.
                                   - IMAGE_MATH_ROWS_307
+                                  # **`- OVERLAY_COMMANDS_ROWS - len(OVERLAY_COMMANDS_POPUP
+                                  # _ROWS)` as of
+                                  # [#288](https://github.com/aseeber/PyFiji/issues/288)**,
+                                  # and it is the first term here that needs a second
+                                  # summand for a *row that has no label of its own*. The
+                                  # class leaves `NotBuilt` entire, thirteen labels over
+                                  # fourteen rows: `<roipopup> > Add to Overlay` sends
+                                  # `Add Selection...`, so it moves with a label already
+                                  # counted. `Duplicate...` has the same shape and predates
+                                  # this arithmetic, which is why its second row sits inside
+                                  # `RUNNING_ROWS` instead of beside a term.
+                                  - OVERLAY_COMMANDS_ROWS
+                                  - len(OVERLAY_COMMANDS_POPUP_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -3925,6 +3956,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # clean however many rows it has, and `UNBUILT_ARMS` is
                                # untouched again.
                                + IMAGE_MATH_RUNS_307
+                               # **`BUILT_LABELS` a fifth time and the equality holds a fifth
+                               # time**, plus the popup row that shares one of the five
+                               # labels. What this class adds is the *ratio*: five of its
+                               # thirteen labels run and eight refuse, where every class
+                               # above it ran the majority of its rows. A class that refuses
+                               # at the row leaves `MENU_ROWS` clean however lopsided the
+                               # split, so `UNBUILT_ARMS` is untouched a fifth time — and
+                               # `Add Selection...` is in `BUILT_LABELS` while carrying two
+                               # `NotTranscribed` raises inside it, which is `clipboard`'s
+                               # point made again and the reason the equality is about
+                               # registration and not about clicks.
+                               + len(overlay_commands.BUILT_LABELS)
+                               + len(OVERLAY_COMMANDS_POPUP_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4148,7 +4192,27 @@ BACKLOG_GROUPS = 68
 #: `Macro...` names a piece of ij1. So a class ticket's residue can be a decision this repo
 #: made rather than a corner of the source, and no amount of reading `ImageMath.java` would
 #: have predicted two of the three.
-BACKLOG_ROWS = 321
+#:
+#: **321 → 315 with [#288](https://github.com/aseeber/PyFiji/issues/288)**, six of fourteen,
+#: and it is the **smallest ratio any class ticket has posted** — the first where the residue
+#: is larger than the fall. `ij.plugin.OverlayCommands`' fourteen rows all left `NotBuilt`;
+#: eight stayed as `NeedsMechanism`, so `--pane tickets` shrinks this ticket from fourteen
+#: rows to eight rather than dropping it.
+#:
+#: **The residue is a fifth place and it is the plainest of the five: four whole collaborator
+#: classes.** #158's was another class, #290's a guard, #304's a callee, #307's this repo's
+#: own architecture — and each of those was something a reading of the class's source would
+#: have missed. This one is the opposite: `OverlayCommands.java` names `ImageRoi`,
+#: `RoiManager`, `RoiProperties` and `ImagePlus.flatten` in as many words, and the count was
+#: readable off the imports. What made it worth a ticket anyway is that reading the class
+#: cannot tell you *which* of the thirteen arms those four block, because three of them are
+#: reached through a `!=null` guard whose false arm is the one every PyFiji session takes —
+#: `hide`, `show` and `toggle` all name `RoiManager` and all three run.
+#:
+#: So four tickets in a row found the residue somewhere the source does not advertise and the
+#: fifth found it exactly where the source says it is; what stayed constant is that the split
+#: between the two came from the *reference* and not from the reading.
+BACKLOG_ROWS = 315
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -4349,15 +4413,26 @@ def test_no_row_in_the_backlog_reads_as_never_measured(app):
         assert inventory[path]["klass"].startswith("sc.fiji.compat."), path
         assert path not in {r["path"] for r in backlog}, path
 
-    # The three rows the join moved, by name and with the class they were missing. `moved_nothing`
+    # The rows the join moved, by name and with the class they were missing. `moved_nothing`
     # is the independent half: it comes from the reference's own `after_a`/`after_b` cells rather
     # than from the tier, so it says the join landed on a *measurement* and not just on a row —
     # and it reproduces #165's own table, where two of the three had moved something and
     # `ROI Properties... ` had not.
+    #
+    # **Three became two with [#288](https://github.com/aseeber/PyFiji/issues/288)**, and the
+    # one that left is the one that says the join is still doing its work.
+    # `<roipopup> > Add to Overlay` was the join's first repair and had no inventory entry at
+    # all; it left the backlog without ever having a row of its own built, because the label
+    # its click sends is `Add Selection...` and that one runs now. #295 emptied one of these
+    # the same way and the sibling test below records the shape: this population is the work
+    # that is left, so every row ticket shrinks it. What is asserted is therefore the pair
+    # that remains **and** that the third is gone for the right reason — out of the backlog
+    # and answered by a built label, rather than out of the join.
     moved = {r["label"]: (r["klass"], r["arg"], r["tier"], r["moved_nothing"])
              for r in backlog if r["path"].startswith("<roipopup> > ")}
-    assert moved["Add to Overlay"] == (
-        "ij.plugin.OverlayCommands", "add", "invariant", False)
+    assert "Add to Overlay" not in moved
+    factory, _entry = executer.COMMANDS["Add Selection..."]
+    assert executer.is_built(factory, "Add Selection...")
     assert moved["Add to ROI Manager"] == (
         "ij.plugin.Selection", "add", "invariant", False)
     assert moved["ROI Properties... "] == (
@@ -4423,11 +4498,18 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     assert len(leaves) - len(by_label) == 42
 
     at_path = command_survey.popup_at_path()
-    # The three rows whose label is in **neither** reference are the visible half of #165 and
-    # are asserted by name one test up. Excluded here rather than folded in, because a lookup
-    # that returns nothing and one that returns the wrong row are the two absences again.
+    # The rows whose label is in **neither** reference are the visible half of #165 and are
+    # asserted by name one test up. Excluded here rather than folded in, because a lookup that
+    # returns nothing and one that returns the wrong row are the two absences again.
+    #
+    # **Three became two with [#288](https://github.com/aseeber/PyFiji/issues/288)**, which is
+    # this docstring's own *"every row ticket shrinks it"* arriving on the population above
+    # rather than on the collision list below. `<roipopup> > Add to Overlay` left because the
+    # label its click sends, `Add Selection...`, is built — so the row is out of the backlog
+    # while its label is still in neither reference. The defect #165 named is unchanged and
+    # has one fewer row to show it on.
     missing = {r["path"] for r in backlog if r["label"] not in by_label}
-    assert missing == {"<roipopup> > ROI Properties... ", "<roipopup> > Add to Overlay",
+    assert missing == {"<roipopup> > ROI Properties... ",
                        "<roipopup> > Add to ROI Manager"}
     collided = [(r["path"], by_label[r["label"]], by_path[at_path.get(r["path"], r["path"])])
                 for r in backlog if r["path"] not in missing
@@ -4812,7 +4894,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # neither of them, which is the #151 re-keying hazard on the rule that was **not** chosen.
     # The chosen rule is still 0 residual pairs and the ranking is unchanged for the sixth time
     # running.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (68, 131)
+    #
+    # **[#288](https://github.com/aseeber/PyFiji/issues/288) moves the first rival and nothing
+    # else: 68/131 -> 68/129, 85/20 unchanged, 0 residual pairs for the seventh time running.**
+    # `ij.plugin.OverlayCommands` keeps eight rows in the backlog, so no ticket closes on any
+    # rule and the ticket counts hold — but its rows sat in four `(submenu, tier)` groups and
+    # the six that left emptied none of them, so what falls is the coupling and not the queue.
+    # Six built rows and two fewer residual pairs is the *first* time this test has recorded a
+    # ticket moving the rival's second axis while moving neither axis of the other two, which
+    # is what a partly-finished spanning class looks like: the class still spans, the groups
+    # still exist, and two of the pairs between them no longer have a row to couple.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (68, 129)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
                  else (r["submenu"], r["tier"])) == (85, 20)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
