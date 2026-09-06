@@ -18,7 +18,8 @@ from PySide6.QtCore import Qt                                  # noqa: E402
 from PySide6.QtWidgets import QApplication                     # noqa: E402
 
 import recording_painter                                       # noqa: E402
-from pyfiji.ij1 import animator, executer, image_window, prefs  # noqa: E402
+from pyfiji.ij1 import (animator, calibration, executer,        # noqa: E402
+                        image_window, prefs)
 from pyfiji.ij1.ij import IJ                                   # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed          # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus                    # noqa: E402
@@ -36,9 +37,15 @@ def _clean(app):
 
     `animator.reset()` is the one that matters: `_animation_rate` stands in for a
     Java static read once, so a test that set `fps` would leak its rate into the next.
+
+    **`calibration.reset()` joined it at #303**, and it is the same argument one module
+    over: `Animation Options...` writes `Calibration.loopBackAndForth`, every `Calibration`
+    built afterwards is seeded from it, and a leak would give a *later* test's fresh image a
+    `loop` it never asked for. #222's shape, and the leak would be silent.
     """
     prefs.reset()
     animator.reset()
+    calibration.reset()
     WindowManager.reset()
     IJ.statuses.clear()
     IJ.logs.clear()
@@ -48,6 +55,7 @@ def _clean(app):
     yield
     prefs.reset()
     animator.reset()
+    calibration.reset()
 
 
 def stack(n=17, w=16, h=16):
@@ -326,32 +334,380 @@ def test_clicking_the_play_pause_icon_runs_start_animation(app):
     assert thread is None or not thread.is_alive()
 
 
-def test_the_modifier_click_asks_for_animation_options_and_is_refused_by_name(app):
-    """`Animation Options...` refuses at `Animator.run`'s `options` branch, not lying.
+# ---------------------------------------------------------------------------
+# The four rows #303 built — `next`, `previous`, `set`, `options`
+#
+# Every assertion below is against a committed cell rather than against a reading.
+# `docs/wayfinder/command-effects.tsv:179-181,195` is the sweep's arm for all four,
+# `docs/wayfinder/empty-cells.tsv` is where two of them say *why* their cell is empty
+# and name the assertion the port owes instead, and
+# `docs/wayfinder/recorded-defaults.tsv:35` is the only measurement of the other arm
+# of `Animation Options...` — the one that never returned.
+# ---------------------------------------------------------------------------
 
-    ~~*"needs `GenericDialog`"*~~ until #153, which is the sharpest of that sentence's four
-    copies: the assertion eleven lines down has said `match="Animator.run"` the whole time,
-    so this docstring disagreed with its own test rather than with a table somewhere else.
+def shown(imp):
+    """The row's own precondition: a stack in a `StackWindow`, current in the manager.
 
-    The refusal path is `executer`'s: a status line saying *"Not built yet"* and a log
-    line naming the ij1 method. Registered rather than absent, because an unregistered
-    label makes a click do nothing and give no reason.
+    Not a convenience. `Animator.run`'s `:30-38` branch is taken on `win==null` and is a
+    **different answer** for three of these four rows, so a test that forgot to open a
+    window would be driving the other arm and would still pass some of the time.
     """
-    assert "Animation Options..." in executer.COMMANDS
-    # A current image first: `run`'s own `IJ.getImage()` (`:24`) refuses before the
-    # dispatch, so without one this would pass for the wrong reason.
-    WindowManager.set_current_image(stack())
-    with pytest.raises(NotTranscribed, match="Animator.run"):
+    MainWindow().open_image(imp, show=False)
+    WindowManager.set_current_image(imp)
+    assert imp.win is not None, "the branch under test is the one with a window"
+    return imp
+
+
+def accept_defaults(seen):
+    """A `show_listener` that presses OK, appending each dialog it was handed.
+
+    The click arm, and it is the arm the reference could not take: `command_effects.js`
+    drives every row under a non-empty options string, so `GenericDialog.getNextBoolean`
+    answers `isMatch(options, key+" ")` and every checkbox of every dialog in that run
+    read **false** whatever the box was drawn with.
+    """
+    def listener(gd):
+        seen.append(gd)
+    return listener
+
+
+def typed(index, text):
+    """A `show_listener` that types into one numeric field before pressing OK.
+
+    A field whose text differs from `default_text` is exactly what `getNextNumber`'s
+    `:1203` branch tests, so this is the only way to reach the parse from a click.
+    """
+    return lambda gd: setattr(gd.number_field[index], "text", text)
+
+
+def ticked(index):
+    """A `show_listener` that ticks one checkbox before pressing OK."""
+    return lambda gd: setattr(gd.checkbox[index], "state", True)
+
+
+def captions(gd):
+    """Every `Label` cell's text, in the order the dialog builds them."""
+    return [c.text for c in gd.cells if c.kind == "Label"]
+
+
+def test_next_slice_reproduces_the_measured_cell_and_previous_reproduces_its_silence(app):
+    """`command-effects.tsv:179-180`, both rows, one specimen shape.
+
+    `Next Slice [>]` is `img.slice=1>2; img.pos=1,1,1>1,2,1` and `Previous Slice [<]` is
+    `-`, on both the 17-slice 8-bit and the 16-slice 16-bit specimen. The pair is the
+    whole point: they are the same method in two directions and only one of them can move
+    from slice 1, so a transcription that clamped the wrong end reproduces one cell and
+    not the other.
+    """
+    imp = shown(stack())
+    executer.run("Next Slice [>]")
+    assert imp.current_slice == 2                       # img.slice=1>2
+    assert imp.position == (1, 2, 1)                    # img.pos=1,1,1>1,2,1
+    imp.set_slice(1)
+    executer.run("Previous Slice [<]")
+    assert imp.current_slice == 1 and imp.position == (1, 1, 1)   # `-`
+
+
+def test_previous_slice_moves_when_it_is_not_at_the_bound_which_is_the_owed_assertion(app):
+    """`docs/wayfinder/empty-cells.tsv`'s `Previous Slice [<]` row asks for exactly this.
+
+    Its `owed` column: *"drive `previous` with the current slice >1 and assert
+    `img.slice`/`img.pos` decrement (Animator.java:316 into ImagePlus.java:1972-1980), and
+    assert the clamp separately at slice 1 (Animator.java:317-318)"*. The cell is empty
+    because the reference could only ever drive the identity arm — its precondition puts
+    every specimen at slice 1 — so the non-identity arm has no measurement anywhere and
+    ij1's source is the reference. Both halves are here; the clamp half is the test above.
+    """
+    imp = shown(stack())
+    imp.set_slice(5)
+    executer.run("Previous Slice [<]")
+    assert imp.current_slice == 4 and imp.position == (1, 4, 1)
+
+
+def test_next_slice_pins_at_the_last_and_does_not_wrap_the_way_the_loop_does(app):
+    """`:288-289` against `:198-205` — one class, two answers at the end of the stack."""
+    imp = shown(stack(n=4))
+    imp.set_slice(4)
+    executer.run("Next Slice [>]")
+    assert imp.current_slice == 4, "the row pins; only the animation loop wraps"
+
+
+def test_set_slice_writes_back_its_own_default_which_is_why_that_cell_is_empty(app):
+    """`command-effects.tsv:181` is `-`, and `empty-cells.tsv` says the arm is an identity.
+
+    Driven the way the sweep drove it — the dialog accepted with its field untouched — and
+    then driven the way the owed assertion asks, with the field answering something else.
+    The default is `slice`, which `Animator.run` set from `getCurrentSlice()` at `:41`.
+    """
+    from pyfiji.ij1 import generic_dialog
+
+    imp = shown(stack())
+    seen = []
+    generic_dialog.show_listener = accept_defaults(seen)
+    executer.run("Set Slice...")
+    assert imp.current_slice == 1, "the default is the current slice, so this is a no-op"
+    assert seen[0].title == "Set Slice"                          # :383
+    # The owed assertion: *"pass `slice=<n != current>` … and assert `img.slice`/`img.pos`
+    # move"*. The field is what a click types into, so setting its text is the click.
+    generic_dialog.show_listener = typed(0, "7")
+    executer.run("Set Slice...")
+    assert imp.current_slice == 7 and imp.position == (1, 7, 1)
+
+
+def test_set_slices_label_carries_the_range_and_the_range_is_not_a_check(app):
+    """`:384` — *"Slice (1-17):"* is a caption. An out-of-range answer is dropped by
+    `ImagePlus.setSlice`'s own guard (`ImagePlus.java:1971`), silently and without a clamp,
+    which is the guard #303 added there."""
+    from pyfiji.ij1 import generic_dialog
+
+    imp = shown(stack())
+    seen = []
+    generic_dialog.show_listener = accept_defaults(seen)
+    executer.run("Set Slice...")
+    assert captions(seen[0]) == ["Slice (1-17):"]
+    generic_dialog.show_listener = typed(0, "99")
+    executer.run("Set Slice...")
+    assert imp.current_slice == 1, "neither clamped nor complained; nothing happened"
+    assert imp.position == (1, 1, 1)
+
+
+def test_set_slice_cancelled_moves_nothing(app):
+    """`:386` — the guard, and the arm the dismisser takes on a real Fiji."""
+    from pyfiji.ij1 import generic_dialog
+    from pyfiji.ij1 import macro
+
+    imp = shown(stack())
+    imp.set_slice(3)
+    generic_dialog.show_listener = lambda gd: setattr(gd, "was_canceled", True)
+    executer.run("Set Slice...")
+    assert imp.current_slice == 3
+    macro.reset_abort()                # reading `was_canceled` aborts; see its docstring
+
+
+def test_animation_options_reproduces_the_measured_cell_under_the_sweeps_own_arm(app):
+    """`command-effects.tsv:195` — `img.cal=1,1,1,pixel,0,0,20 > 1,1,1,pixel,60,0,20`.
+
+    One calibration write and nothing else, on both specimens, in 3 ms. The arm is the
+    macro one: the sweep's options string carries no key this dialog declares, so both
+    numeric fields answer their own text and both checkboxes answer **false** — including
+    *Start Animation*, which ij1 draws **ticked**. That false is the whole reason the cell
+    is three milliseconds long rather than five minutes.
+
+    The 60 is the team's `fps` preference, not ij1's 7.0 default, which is the divergence
+    this module's rate test already pins from the other end.
+    """
+    import threading
+
+    from pyfiji.ij1 import macro
+
+    prefs._file["fps"] = "60.0"
+    animator.reset()
+    imp = shown(stack())
+    cut_off_after(imp, 1)     # nothing should reach `_loop`; this is what says so
+    assert imp.calibration.fps == 0.0
+    # **The thread has to be named `Run$_…` or the options table is written and unread**
+    # (`Macro.java:86-95`), and the dialog would then reach `show_listener` — which the
+    # `_no_leaked_dialog_door` fixture leaves `None`, so the failure would name the
+    # listener rather than the thread. `tests/test_new_image.py` carries the same note.
+    saved = threading.current_thread().name
+    threading.current_thread().name = "Run$_test_stack_window"
+    macro.set_options("path=" + "o.tif ")   # the sweep's door: non-empty, no key of ours
+    try:
         executer.run("Animation Options...")
+    finally:
+        macro.set_options(None)
+        threading.current_thread().name = saved
+    assert imp.calibration.fps == 60.0           # img.cal's fifth term, 0 > 60
+    assert imp.get_animate() is False, "the box read false, so the row returned"
+    assert imp.current_slice == 1, "and nothing animated"
+    # `:252-253` writes the range back to zero once it is the whole stack, so the pair the
+    # dialog *showed* as 1 and 17 is 0 and 0 again.
+    assert (animator._first_frame, animator._last_frame) == (0, 0)
+
+
+def test_animation_options_start_ticked_is_the_arm_that_timed_out(app):
+    """`recorded-defaults.tsv:35` — `speed=60 first=1 last=17 start`, **TIMED OUT** at
+    300033 ms with `stopped=animation` and `img.slice=1>4`.
+
+    Re-driving the row with the click's own recorded arguments is the only measurement of
+    this arm anywhere, and what it measured is a row that never returns: `:262-263` calls
+    `startAnimation`, whose loop exits only when another thread clears the flag. So this
+    test cuts it off the way every other loop test in this file does, and the assertion is
+    that the loop ran at all.
+    """
+    from pyfiji.ij1 import generic_dialog
+
+    prefs._file["fps"] = "1000.0"
+    animator.reset()
+    imp = shown(stack(n=4))
+    seen = cut_off_after(imp, 3)
+    generic_dialog.show_listener = accept_defaults([])
+    executer.run("Animation Options...")
+    assert seen == [2, 3, 4], seen
+    assert imp.calibration.fps == 1000.0         # `:260-261`, the static written through
+
+
+def test_animation_options_ticks_start_only_when_there_is_a_window_not_animating(app):
+    """`:226` — `swin!=null && !swin.getAnimate()`, which is the box's *drawn* state.
+
+    Under the sweep's arm the drawn state is discarded, so this is the click arm's
+    question and it has two answers. The already-animating one is the interesting half:
+    ij1 draws the box clear so that OK on the options of a running animation does not
+    start a second loop on top of the first.
+    """
+    from pyfiji.ij1 import generic_dialog
+
+    prefs._file["fps"] = "1000.0"
+    animator.reset()
+    imp = shown(stack())
+    # `cut_off_after` because the box under test is drawn **ticked**, so accepting the
+    # defaults starts the animation — which is this row's other arm and is the one that
+    # timed out on the real Fiji. Every test in this file that can reach `_loop` needs it.
+    cut_off_after(imp, 1)
+    seen = []
+    generic_dialog.show_listener = accept_defaults(seen)
+    executer.run("Animation Options...")
+    assert [c.text for c in seen[0].checkbox] == ["Loop Back and Forth",
+                                                  "Start Animation"]
+    assert [c.state for c in seen[0].checkbox] == [False, True]
+    assert captions(seen[0]) == ["Speed (0.1-1000 fps):", "First Frame:", "Last Frame:"]
+    imp.set_animate(True)
+    try:
+        seen.clear()
+        executer.run("Animation Options...")
+        assert [c.state for c in seen[0].checkbox] == [False, False], "already animating"
+    finally:
+        imp.set_animate(False)
+
+
+def test_animation_options_is_the_only_writer_of_the_loop_static(app):
+    """`:254-255` — `cal.loop` **and** `Calibration.setLoopBackAndForth`, two stores.
+
+    The field is this image's and the static is the seed for every `Calibration` built
+    after it (`Calibration.java:31-32`), so ticking the box changes the image in front of
+    you and every image opened later, and changes no other image already open. That is why
+    `calibration.py` carries a `default_factory` rather than a default.
+    """
+    from pyfiji.ij1 import generic_dialog
+
+    prefs._file["fps"] = "1000.0"
+    animator.reset()
+    imp = shown(stack())
+    cut_off_after(imp, 1)             # *Start Animation* is drawn ticked; see above
+    before = ImagePlus.from_array("before", np.zeros((3, 4, 4), np.uint8))
+    try:
+        generic_dialog.show_listener = ticked(0)
+        executer.run("Animation Options...")
+        assert imp.calibration.loop is True
+        assert calibration.loop_back_and_forth() is True
+        assert calibration.Calibration().loop is True, "a Calibration built after it"
+        assert before.calibration.loop is False, "and none built before it"
+    finally:
+        calibration.reset()          # belt and braces; `_clean` does it too
+
+
+def test_the_unshown_stack_takes_run_s_other_branch_for_all_three_of_its_rows(app):
+    """`:30-38`, which this class called unreachable until #303 built the arms.
+
+    `WindowManager.set_current_image` on an image nothing opened is exactly the state that
+    reaches it, and it is a **different answer** rather than a shortcut:
+
+      * `next` and `previous` go straight to `ImagePlus.setSlice` (`:33,35`) — no decade
+        step, no clamp, and none of `StackWindow.setSlice`'s locked-image beep;
+      * `set` opens no dialog at all, because the branch matches every argument but
+        `options` and only two of them have an `if` inside it.
+
+    The `previous`-at-slice-1 case is the one that made `ImagePlus.setSlice`'s missing
+    range guard observable: it is `setSlice(0)`, which ij1 drops at `ImagePlus.java:1971`
+    and PyFiji stored — leaving `position` at `(1, 0, 1)`, a triple no `stack_index` can
+    produce.
+    """
+    imp = stack()
+    WindowManager.set_current_image(imp)
+    assert imp.win is None
+    executer.run("Next Slice [>]")
+    assert imp.current_slice == 2 and imp.position == (1, 2, 1)
+    imp.set_slice(1)
+    executer.run("Previous Slice [<]")
+    assert imp.current_slice == 1 and imp.position == (1, 1, 1)
+    # No listener is installed, so a dialog would raise rather than block (#93's fixture).
+    executer.run("Set Slice...")
+    assert imp.current_slice == 1
+
+
+def test_the_reversed_preference_swaps_the_method_and_a_running_animation_pauses(app):
+    """`:63,71` into `changeSlice`, and `:329-330` is what makes it more than a rename.
+
+    `Prefs.reverseNextPreviousOrder` is bit 5 of `options2` and the team's file has bit 1
+    alone, so the reference measured `nextSlice` and this arm has no cell. What it does
+    differently on a plain stack is stop a running animation instead of stepping under it,
+    and the product test at `:329` is what makes a one-axis stack that case.
+    """
+    imp = shown(stack())
+    prefs._file["prefs.options2"] = str(1 << 5)
+    assert prefs.bit(prefs.REVERSE_NEXT_PREVIOUS_ORDER_BIT) is True
+    executer.run("Next Slice [>]")
+    assert imp.current_slice == 2, "same step as `nextSlice` while nothing is animating"
+    imp.set_animate(True)
+    executer.run("Next Slice [>]")
+    assert imp.get_animate() is False, "the running animation was stopped, not stepped"
+    assert imp.current_slice == 2, "and the slice stayed where it was"
+
+
+def test_both_arms_of_animation_options_are_measured_in_two_assets_that_disagree_in_cost():
+    """`docs/wayfinder/the-macro-fork.md` §22's table, pinned rather than only written.
+
+    `macro-fork.tsv` calls this row `one arm of two` and stops there, which is true of a row
+    whose unmeasured arm writes one number and of a row whose unmeasured arm **never
+    returns**. This one is the second, and the evidence for both halves was already in the
+    tree in two files nothing had read together: the sweep's arm at 3 ms with one calibration
+    write, and #155's recorded-defaults re-drive at 300033 ms with `stopped=animation`.
+
+    Whichever of the four cells moves first is a finding, and a re-take that gives the second
+    arm a bounded time has to come here and to §22.
+    """
+    import csv
+    import pathlib
+
+    wayfinder = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
+
+    def row_for(name, label):
+        with open(wayfinder / name, encoding="utf-8", newline="") as fh:
+            for row in csv.DictReader(fh, delimiter="\t"):
+                if row["label"] == label:
+                    return row
+        raise AssertionError(f"{label} is gone from {name}")
+
+    fork = row_for("macro-fork.tsv", "Animation Options...")
+    assert fork["verdict"] == "one arm of two"
+    assert fork["families"] == "checkbox"
+    effects = row_for("command-effects.tsv", "Animation Options...")
+    assert effects["outcome_a"] == "OK" and int(effects["ms_a"]) < 100
+    assert effects["after_a"] == "img.cal=1,1,1,pixel,60,0,20"
+    recorded = row_for("recorded-defaults.tsv", "Animation Options...")
+    assert recorded["rec_a"] == "speed=60 first=1 last=17 start"
+    assert recorded["outcome_a"] == "TIMED OUT" and int(recorded["ms_a"]) > 300000
+    assert "stopped=animation" in recorded["after_a"]
+    # And the port takes both arms, which is what makes the join a claim about PyFiji rather
+    # than about two files: the two tests above this one drive them.
+    assert "Animation Options..." in animator.BUILT_LABELS
 
 
 @pytest.mark.parametrize("label", ["Next Slice [>]", "Previous Slice [<]",
-                                   "Set Slice..."])
-def test_animators_other_three_rows_refuse_by_name(app, label):
-    """`stacks03`-`stacks05`, registered and unbuilt. Each names its own ij1 site."""
-    WindowManager.set_current_image(stack())
-    with pytest.raises(NotTranscribed, match="Animator.java"):
+                                   "Set Slice...", "Animation Options..."])
+def test_the_four_rows_refuse_a_hyperstack_by_naming_their_own_branch(app, label):
+    """`_hyperstack_fog`, over the six `isDisplayedHyperStack()` sites this class has.
+
+    An over-refusal on purpose and never a wrong answer: the test is
+    `ImagePlus.is_hyperstack` — more than three axes — where ij1's asks whether the window
+    is showing more than one scrollbar, so the set refused here is a superset of the set
+    ij1 branches on. The module header says why the window's own flag is not available to
+    ask instead.
+    """
+    imp = shown(hyperstack())
+    with pytest.raises(NotTranscribed, match="Animator."):
         executer.run(label)
+    del imp
 
 
 def test_the_rate_is_the_teams_preference_and_not_ij1s_default(app):
@@ -461,12 +817,19 @@ def test_a_single_image_and_a_locked_stack_are_both_refused(app):
 
 def test_a_hyperstack_animation_refuses_rather_than_animating_the_wrong_axis(app):
     """Two of `startAnimation`'s three branches are this map's fog, and the raise is
-    reachable: the fixture folder imported whole *is* a hyperstack."""
+    reachable: the fixture folder imported whole *is* a hyperstack.
+
+    **One of six sites since #303**, which is why the message names the method: the four
+    rows that ticket built have five more `isDisplayedHyperStack()` branches between them
+    and they all raise through `_hyperstack_fog`, so a match on the shared words alone
+    would no longer say which arm refused. (~~`match="hyperstack branches"`~~, the plural
+    that was this raise's own wording while it was the only one.)
+    """
     win = MainWindow()
     imp = hyperstack()
     win.open_image(imp, show=False)
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed, match="hyperstack branches"):
+    with pytest.raises(NotTranscribed, match=r"Animator\.startAnimation's displayed-"):
         animator.Animator().run("start")
 
 

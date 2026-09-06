@@ -248,9 +248,22 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `_refuse("measure")` -- a function that exists only to decline -- and it is invisible
 #: to both pins because it declines by *calling* the helper. Two tickets running, two
 #: instances, so that shape is now the rule rather than the anecdote.
+#:
+#: **132 -> 131 and 24 -> 25 with [#303](https://github.com/aseeber/PyFiji/issues/303), and the
+#: first pin moving *down* while a ticket built four rows.** The two figures move in opposite
+#: directions because the same edit does both: `animator` gained one whole-body refusing def
+#: (`_hyperstack_fog`, the sixth module to take the helper shape) and lost **two** inline ones —
+#: `run`'s `else: raise`, which the dispatch no longer needs, and `start_animation`'s hyperstack
+#: raise, which now calls the helper. Net -1 refusing defs, +1 whole-body.
+#:
+#: Worth reading rather than counting: **the number of refusals a click can reach went up, not
+#: down.** One helper is called from six sites where two inline raises stood, so this pin is a
+#: count of *defs that raise* and never of arms that refuse — the fifth module's entry above
+#: made the same point from the other side, where a declining function was invisible to both
+#: pins. A ticket that folds N raises into one helper reads here as progress and is not.
 MODULES = 121               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 132         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 24    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 131         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 25    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

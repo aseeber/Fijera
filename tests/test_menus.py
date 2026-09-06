@@ -2807,8 +2807,15 @@ RUNNING_ROWS = 51
 #:
 #: A literal here for `SILENT_ROW_RATCHET`'s reason, and a derivation beside it at the assertion:
 #: read off the declarations alone it would be a tautology, and the whole point is that a ticket
-#: which builds one of the seventeen — or adds an eighteenth — has to come here and say so.
-UNBUILT_ARMS = 17
+#: which builds one of the thirteen — or adds a fourteenth — has to come here and say so.
+#:
+#: **Seventeen became thirteen with [#303](https://github.com/aseeber/PyFiji/issues/303), and it
+#: is the first time this number has gone *down*.** Both moves before it were a class arriving;
+#: this one is `ij.plugin.Animator`'s four `Image ▸ Stacks` rows being built, which is the
+#: sentence above describing what would happen if a ticket ever did it. It takes a whole module
+#: out of the bucket — `animator.BUILT_LABELS` is now all of its `MENU_ROWS` — so the derivation
+#: below drops a key rather than lowering one, and only `converter` and `options` are left.
+UNBUILT_ARMS = 13
 
 #: Every row `ij.plugin.SimpleCommands` backs — the whole of
 #: [#147](https://github.com/aseeber/PyFiji/issues/147), and the largest number of rows any one
@@ -4052,24 +4059,26 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
         "#224, which is one row of seven and the other six join the tenth bucket; "
         "all eight Image > Zoom rows as of #295, which is the first class here whose "
         "every argument has a branch; every other running row predates them "
-        "— less #141's eleven, now seventeen, which never ran and were counted")
+        "— less #141's eleven, seventeen at its peak and thirteen since #303 built "
+        "Animator's four, which never ran and were counted")
     # **The tenth bucket, and asserted three ways because one would be a tautology.** The
     # count, the two classes by name, and the number derived from the declarations themselves.
     #
     # The derivation is what says `classify_row` plumbs `BUILT_LABELS` through to the *rows*
     # rather than merely reading it: eleven labels have to be eleven rows, and a label backing
     # two rows or none would break the equality while leaving both sides individually right.
-    # The names are what makes a fourth class arriving a deliberate edit — `Converter`,
-    # `Animator` and, since #224, `Options` are the only three ij1 classes PyFiji has
-    # transcribed that dispatch a menu argument into an unbuilt branch, and a `BUILT_LABELS`
-    # shrinking is a finding.
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 17
+    # The names are what makes a third class arriving a deliberate edit — `Converter` and,
+    # since #224, `Options` are the only two ij1 classes PyFiji has transcribed that dispatch
+    # a menu argument into an unbuilt branch, and a `BUILT_LABELS` shrinking is a finding.
+    # **`Animator` was the third and #303 finished it**, which is why the dict below has two
+    # keys rather than a zero: the comprehension filters `v` out, so a module leaving this
+    # bucket leaves the derivation entirely and the count is the only thing that records it.
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 13
     per_module = {m.__name__.rsplit(".", 1)[-1]:
                   len(m.MENU_ROWS) - len(m.BUILT_LABELS)
                   for m in executer.command_modules()
                   if len(getattr(m, "MENU_ROWS", None) or {}) > 1}
-    assert {k: v for k, v in per_module.items() if v} == {"animator": 4, "converter": 7,
-                                                         "options": 6}
+    assert {k: v for k, v in per_module.items() if v} == {"converter": 7, "options": 6}
     assert sum(per_module.values()) == UNBUILT_ARMS
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
@@ -4202,7 +4211,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: `Process > Filters @ specimen-dependent` stops existing. Groups and tickets move in opposite
 #: directions here, which #304's entry below flagged as the case where the two counts can
 #: disagree in direction — this is that case with both halves visible at once.
-BACKLOG_GROUPS = 67
+#:
+#: **67 → 66 with [#303](https://github.com/aseeber/PyFiji/issues/303)**, and the cause is the
+#: first one a third time: `Image > Stacks > Animation  @ invariant` held exactly one row —
+#: `Animation Options...` — and it runs, so the group is gone. Its `Image > Stacks` sibling
+#: does not go, for #328's reason exactly: three of that group's rows are `ij.plugin.Animator`'s
+#: and the rest are not, so the class empties the submenu it owns alone and leaves the shared
+#: one standing. Three class tickets in a row have now moved this number by emptying a
+#: single-class group, which is what a `(submenu, tier)` key does that a class key would not.
+BACKLOG_GROUPS = 66
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -4326,7 +4343,22 @@ BACKLOG_GROUPS = 67
 #: ticket, whose other three refuse by naming a mechanism and so stay here. The
 #: ninety-fourth caution again, and the sharpest case of it yet: the ticket is *finished*
 #: by `destination_check` and moves this number by two of its five rows.
-BACKLOG_ROWS = 304
+#:
+#: **304 -> 300 with [#303](https://github.com/aseeber/PyFiji/issues/303)**, four of four,
+#: and it is the **first class ticket with no residue at all** — every row it owned runs, so
+#: `--pane tickets` drops the ticket rather than shrinking it, and this number falls by
+#: exactly the row count for the first time since the promise `--pane tickets` prints was
+#: written. Seven tickets in a row had left something behind and each was worth reading;
+#: this one is worth reading for the opposite reason.
+#:
+#: **What made a residue avoidable here is that the four rows were not `NotBuilt`.** Every
+#: class ticket above began with a class PyFiji had never read, so its rows arrived carrying
+#: whatever its collaborators cost. `ij.plugin.Animator` was **half transcribed** — #38 built
+#: `start` and `stop` and declared the other four in `BUILT_LABELS`' complement — so these
+#: four sat in the survey's `an unbuilt arm` bucket, which by that bucket's own definition is
+#: *one more branch of a class already here*. A bucket that says the work is bounded turns
+#: out to have been telling the truth, which is the one thing about it nothing had tested.
+BACKLOG_ROWS = 300
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -4803,8 +4835,25 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: not moving is the signature of a class ticket being finished rather than rekeyed; this is
 #: the case that signature was waiting for — **a class ticket finished all but one row, and
 #: the remainder rekeyed**. Read the two halves, never the total.
-TICKETS = 94
-TICKETS_BY_CLASS = 70
+#: **94 → 93, and 70 → 69 with 23 → 24 held, with
+#: [#303](https://github.com/aseeber/PyFiji/issues/303)** — the sixth way a third time, and the
+#: cleanest instance of it yet. `ij.plugin.Animator @ all tiers` disappears because **all four**
+#: of its rows run, so `TICKETS_BY_CLASS` falls and `TICKETS_BY_SUBMENU` does not move.
+#:
+#: That is #304's signature and #328's counter-case settled against each other. #304 said a
+#: class ticket being *finished* shows up as the submenu figure holding still; #328 then
+#: finished a class and created a submenu ticket on the same commit, because its one surviving
+#: row had to be rekeyed. Here there is no survivor to rekey — the first class ticket to leave
+#: this queue with **nothing** behind it since #295 — so the two halves move exactly as the
+#: signature predicts, and this is the case that tells the two apart.
+#:
+#: `Image > Stacks @ invariant` was already a submenu ticket before this and still is: three of
+#: `Animator`'s four rows sat in that group beside rows of other classes, and the group keeps
+#: its line because those other rows are still owed. Only `Image > Stacks > Animation ` emptied
+#: (see `BACKLOG_GROUPS`), and a group that was wholly a class ticket's never earned a line to
+#: lose — #304's precedence rule, holding for a third commit.
+TICKETS = 93
+TICKETS_BY_CLASS = 69
 TICKETS_BY_SUBMENU = 24
 
 
@@ -4908,8 +4957,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # `spans` alone earned it a ticket and finishing it takes one off both counts. Two
     # consecutive row tickets have now been spanning classes, which is what the generated queue
     # picks first and is therefore expected rather than lucky.
+    #
+    # 66 → 65 with [#303](https://github.com/aseeber/PyFiji/issues/303), gap still 28, and the
+    # same signature a **third** time: `ij.plugin.Animator`'s four backlog rows span
+    # `Image > Stacks` and `Image > Stacks > Animation `, all four invariant — so `spans` alone
+    # is the clause that earned it a ticket, `measures` never applied, and finishing it takes
+    # exactly one off both counts. Three consecutive class tickets have now been spanning
+    # classes with the `measures` clause idle, so what this pair keeps demonstrating is that the
+    # queue's own ranking picks the wide ones first and the second clause is still waiting to be
+    # the sole reason for the ticket at the top.
     assert TICKETS - len(span_only) == 28, "computed, because writing it down went stale twice"
-    assert len(span_only) == 66
+    assert len(span_only) == 65
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -5050,9 +5108,24 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # and the *net* is still -1 because the class had two keys and now has none. Two commits,
     # one rule, and the arithmetic only agrees by accident — which is the argument for a rule
     # whose key does not depend on a derived property.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (67, 123)
+    #
+    # **[#303](https://github.com/aseeber/PyFiji/issues/303) moves both rivals by one apiece and
+    # the chosen rule stays at 0 for the ninth time running: 67/123 -> 66/122 and 84/19 ->
+    # 83/19.** `ij.plugin.Animator`'s four rows sat in two `(submenu, tier)` groups and **all
+    # four** ran, so this is the first entry in this comment with no survivor anywhere in it.
+    #
+    # What that buys is a clean reading of the second rival, which the two entries above could
+    # only give with a re-keying mixed in. The class had exactly **one** key —
+    # `(Animator, invariant)`, because every row is invariant — and finishing every row removes
+    # it with nothing to replace it: one ticket off, and no ticket on. **The residual pairs do
+    # not move at all**, which is the half worth noticing: a residual pair is a coupling between
+    # a class and a `(submenu, tier)` group, and this class's only group of its own emptied
+    # while the group it shared kept every row it had from other classes. So a rival that loses
+    # a whole ticket can lose no coupling, and the two figures are measuring different things
+    # even when they move together — which is what the first rival's -1/-1 here hides.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (66, 122)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (84, 19)
+                 else (r["submenu"], r["tier"])) == (83, 19)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

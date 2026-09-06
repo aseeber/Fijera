@@ -443,10 +443,20 @@ def test_every_label_outside_built_labels_refuses_by_name():
     network the way `Cache Sample Images ` does. The built complement is asserted by each
     module's own ticket, against measured cells.
 
-    **The pin is 17 and was 11**, because [#224](https://github.com/aseeber/PyFiji/issues/224)
-    added `ij1/options.py` with one of its seven labels built. It rises whenever a module
-    arrives holding more arms than a ticket builds, which is the normal shape here — and it
-    is a pin rather than a `> 0` precisely so that arriving is a decision somebody wrote down.
+    **The pin is 13, was 17, and this is the first time it has gone *down*.**
+    [#224](https://github.com/aseeber/PyFiji/issues/224) took it from 11 to 17 by adding
+    `ij1/options.py` with one of its seven labels built; every move before that was upward
+    too, because a module arrives holding more arms than a ticket builds and that is the
+    normal shape here. [#303](https://github.com/aseeber/PyFiji/issues/303) built
+    `ij.plugin.Animator`'s remaining four arms, so `animator` leaves this set **entirely** —
+    the first multi-label module whose `BUILT_LABELS` is all of `MENU_ROWS`.
+
+    Which is worth saying because the assertion one test up gets weaker for that module and
+    not stronger: an empty complement is nothing to click, so `animator`'s claim about its
+    own arms is now carried by `tests/test_stack_window.py` against measured cells, and the
+    four `NotTranscribed` raises still inside those arms are hyperstack branches this test
+    could never have reached anyway. It is a pin rather than a `> 0` precisely so that a
+    module arriving — or leaving — is a decision somebody wrote down.
     """
     from pyfiji.ij1.image_plus import ImagePlus
     from pyfiji.ij1.shortfall import NotTranscribed
@@ -454,7 +464,7 @@ def test_every_label_outside_built_labels_refuses_by_name():
 
     refusing = [(m.__name__, label) for m in _multi_label_modules()
                 for label in m.MENU_ROWS if label not in m.BUILT_LABELS]
-    assert len(refusing) == 17, f"the per-arm backlog moved: {sorted(refusing)}"
+    assert len(refusing) == 13, f"the per-arm backlog moved: {sorted(refusing)}"
     for name, label in refusing:
         imp = ImagePlus.from_array("s", np.zeros((3, 8, 8), np.uint8))
         WindowManager.set_current_image(imp)

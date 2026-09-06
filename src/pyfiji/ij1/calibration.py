@@ -23,7 +23,7 @@ here is the whole of what a signed 16-bit image needs.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import numpy as np
 
@@ -57,6 +57,38 @@ UNKNOWN = 0
 #: `IJ.angstromSymbol` (`IJ.java:58`) — `'Å'`, the Latin-1 letter and **not**
 #: U+212B ANGSTROM SIGN. Only `sanitize_unit` reads it.
 ANGSTROM_SYMBOL = "Å"
+
+
+#: `Calibration.loopBackAndForth`, `Calibration.java:31` — `private static boolean`, and it
+#: is the seed for every **new** `Calibration`'s `loop` field (`:32`) rather than a value any
+#: existing one re-reads. So setting it changes the images opened after it and none of the
+#: images already open, which is ij1's and is why the two are separate storage here as well.
+#:
+#: Its one setter is `setLoopBackAndForth` (`:518-520`) and its one caller is
+#: `Animator.doOptions` (`Animator.java:255`), built by
+#: [#303](https://github.com/aseeber/PyFiji/issues/303). (~~*"That row's `options` branch of
+#: `animator.Animator.run` raises, so the static can never be anything but false yet and is
+#: not transcribed"*~~ — true for as long as the row was unbuilt, and #303 is the ticket that
+#: built it. The field below was already here because `Animator`'s loop reads it.)
+_loop_back_and_forth = False
+
+
+def set_loop_back_and_forth(loop):
+    """Calibration.setLoopBackAndForth, Calibration.java:518-520."""
+    global _loop_back_and_forth
+    _loop_back_and_forth = bool(loop)
+
+
+def loop_back_and_forth():
+    """The static's current value. Not ij1's — its field is read by an initialiser."""
+    return _loop_back_and_forth
+
+
+def reset():
+    """Not ij1's. A static a menu row writes outlives the row that wrote it, which is
+    [#222](https://github.com/aseeber/PyFiji/issues/222)'s shape, so the one door that
+    writes it (`Animation Options...`) needs one that puts it back."""
+    set_loop_back_and_forth(False)
 
 
 def sanitize_unit(unit):
@@ -94,14 +126,15 @@ class Calibration:
     pixel_depth: float = 1.0
     frame_interval: float = 0.0
     fps: float = 0.0
-    #: Calibration.java:32 — `public boolean loop = loopBackAndForth`, seeded from a
-    #: **static** (`:31`) whose only setter is `setLoopBackAndForth` (`:518-520`),
-    #: called from `Animation Options...` alone (`Animator.java:255`). That row's
-    #: `options` branch of `animator.Animator.run` raises, so the static can never be
-    #: anything but false yet and
-    #: is not transcribed; this field is here because `Animator`'s loop reads it
-    #: (`:126,158,199`) and a branch with no field is a branch that cannot be tested.
-    loop: bool = False
+    #: Calibration.java:32 — `public boolean loop = loopBackAndForth`, seeded from the
+    #: **static** above whose only setter is `setLoopBackAndForth` (`:518-520`), called
+    #: from `Animation Options...` alone (`Animator.java:255`). A `default_factory` and
+    #: not a default, because ij1's is a field initialiser and reads the static **per
+    #: construction**: an image opened before the checkbox is ticked keeps its own
+    #: `loop` and one opened after gets the new value. A plain `= _loop_back_and_forth`
+    #: would freeze the class-definition-time value, which is the one reading that is
+    #: wrong in both directions.
+    loop: bool = field(default_factory=loop_back_and_forth)
     x_origin: float = 0.0
     y_origin: float = 0.0
     z_origin: float = 0.0

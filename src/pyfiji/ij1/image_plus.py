@@ -1485,7 +1485,33 @@ class ImagePlus:
         `getChannelLut(channel)` **raises** for an out-of-range channel where the no-argument
         form clamps, which is why the guard at `:2007` is there rather than being redundant
         with `set_position`'s own clamp.
+
+        **`:1971`'s range guard is a guard and not a clamp**, and until
+        [#303](https://github.com/aseeber/PyFiji/issues/303) it was missing here. ij1 wraps
+        the whole body in `if (n>=1 && n<=stack.size())` and does *nothing at all* — no
+        store, no repaint — for an index outside it. PyFiji stored it: `set_current_slice`
+        writes `currentSlice` unclamped by design (that is ij1's, `:1824`), so `setSlice(0)`
+        left `_current_slice` at 0 **and** wrote `position` to `[1, 0, 1]` through the
+        one-axis-spans-the-stack arm, a triple no `stack_index` can produce. Reading
+        `current_slice` repaired the index on the way out (`:1816-1820`) and left the triple
+        wrong, so the two stores disagreed until something called `set_position`.
+        Unobservable while nothing called this method out of range, and `Animator.run`'s
+        `:30-38` branch is what calls it out of range: `Previous Slice [<]` on an image
+        PyFiji has not shown is `setSlice(getCurrentSlice()-1)`, which at slice 1 is
+        `setSlice(0)`. `image_window.show_slice` has carried the same test (`:219`) all
+        along, which is why the `StackWindow` arm of that row never showed it.
+
+        Not transcribed, and named here rather than left silent: `:1967`'s early return —
+        `stack==null || (n==currentSlice && ip!=null)` — repaints and skips the body. Every
+        `ImagePlus` here always has a processor and ADR 0007 leaves no null stack, so the
+        arm PyFiji would take is the `n==currentSlice` one, and the difference between
+        taking it and falling through is that the fall-through re-installs the composite
+        channel LUT below before repainting. Both end at the same repaint with the same
+        `currentSlice`, and `get_channel_lut` for an unchanged channel returns what is
+        already there.
         """
+        if not 1 <= n <= self.stack_size():               # :1971
+            return
         self.set_current_slice(n)                         # :1995
         from pyfiji.ij1.composite_image import COMPOSITE, get_channel_lut
 
