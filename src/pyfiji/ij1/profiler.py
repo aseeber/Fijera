@@ -1,0 +1,336 @@
+"""TRANSCRIPTION — ij/plugin/Profiler.java, the whole class and neither of its two rows.
+
+113 lines, two arguments, and **both rows refuse on a mechanism something else already
+declared** — so [#325](https://github.com/aseeber/PyFiji/issues/325) costs the mechanism
+vocabulary nothing and moves two rows out of `NotBuilt`:
+
+    arg     row                             stops at              mechanism, and who declared it
+    plot    Analyze > Plot Profile          :38 new ProfilePlot   ij.gui.ProfilePlot        (#290)
+    set     Edit > Options > Plots...       :71 addCheckboxGroup  GenericDialog.addCheckboxGroup (#327)
+
+`plot` becomes the **fourth** live refusal on `ij.gui.ProfilePlot`, beside `Analyze ▸ Gels`'
+`Plot Lanes`, `Re-plot Lanes` and `Label Peaks`; `set` becomes the **second** on
+`GenericDialog.addCheckboxGroup`, beside `Analyze ▸ Set Measurements...`.
+
+THE FINDING: PAYING `addCheckboxGroup` DOES NOT MAKE `Plots...` WORK
+====================================================================
+`docs/wayfinder/analyzer-arms.md` prices `GenericDialog.addCheckboxGroup` as *"the
+second-cheapest of the four"* mechanisms `Analyze` waits on, and the mechanism queue's promise
+is *green the day it lands*. **That promise is false for this row, and it is measured rather
+than argued.** `doOptions` makes sixteen `gd.` calls before `:71` — `:52-68`, twenty-one
+statements in all counting the four state reads it opens with — and the dialog they build
+cannot be laid out:
+
+    measurer                          first spanning cell to overflow        needs / has
+    ij1's own advances, Dialog 12     the `---------- Plot Defaults ---------` message   166 / 132 px
+    7 px per character                the same message                        252 / 136 px
+    0 px for every string             `Draw ticks`, on setInsets(5,20,0)'s
+                                      20 px left inset                         39 /  38 px
+
+So `generic_dialog.arrange_grid` raises `GridBagLayout's column-growth pass` — #324's
+mechanism, declared for `Process ▸ FFT ▸ FFT Options...` — under every measurer, including one
+that says every string is zero pixels wide. `tests/test_profiler.py` asserts all three.
+
+**And the cause is a different one from #324's.** `arrange_grid`'s docstring explains that
+refusal by *"a dialog with no `addNumericField`, `addStringField` or `addChoice` in it has no
+single-column cell at all and both columns come out 0 px wide"* — which is true of both rows
+that reached it before this one and is **not** why this dialog fails. `Plots...` calls
+`addNumericField` five times, both columns have real width, and a 33-character message spanning
+them still does not fit. That paragraph now says so; the sufficient cause was being read as the
+necessary one.
+
+WHAT THE REFERENCE SAYS ABOUT `Plot Profile`, WHICH IS THAT THE MECHANISM IS ON ITS PATH
+========================================================================================
+`docs/wayfinder/command-effects.tsv`'s cell for `Plot Profile` is the strongest evidence
+available with no launch on the critical path, and it settles the row before PyFiji is
+involved. Both specimens' preconditions carry `roi=32,32,16,16` — a rectangle — so both take
+`getPlot`'s *second* arm, and both cells record a third image titled `Plot of s` at 696x405
+(`img.w=696; img.h=405; front=Plot of s; nwin=2>3`). There is no measured arm of this row that
+does not construct a `ProfilePlot`.
+
+The consequence is the one worth writing down: **the arm PyFiji can run is the arm nothing
+measured.** `getPlot:33-37`'s *Line or rectangular selection required* needs a selection that
+is neither a line nor a rectangle, and no committed cell has one — the two specimens are
+rectangles and `command-effects.tsv` has one precondition per row. So `:32-37` is transcription
+carrying a citation, not a reproduction carrying a digest, and this paragraph is the label on it.
+
+WHAT IS NOT TRANSCRIBED BELOW EACH REFUSAL, AND THE TWO MEASURED WRITES PYFIJI THEREFORE MISSES
+===============================================================================================
+`run:24-28` — `plot.setPlotMaker(this)`, `plot.show()`, and the `"Label"` property write that
+records whether a rectangle was averaged vertically or horizontally. Unreachable: `get_plot`
+returns `None` or raises, so nothing here can hold a `Plot`.
+
+`doOptions:69-110` — the checkbox group's two arrays, `addHelp`, `showDialog`, and the
+statements that read the dialog back. `docs/wayfinder/static-writers.tsv` row 13 and
+`tools/empty_cells.py`'s ruling for this row both measured what those statements do on the
+reference's macro arm, and they agree on **two** writes: `:86` sets `PlotWindow.noTicks` false
+to true, and `:96` sets `PlotWindow.interpolate` true to false. Both are `getNextBoolean`
+discarding a checkbox's default under macro options
+([#144](https://github.com/aseeber/PyFiji/issues/144)), which is why the row's cell is empty —
+no watched preference key can see a `PlotWindow` static, and `PlotWindow.savePreferences` only
+runs at quit.
+
+**PyFiji reproduces neither**, and that is this refusal's whole cost. `:71` is two statements
+above `showDialog` (`:73`), which is where every write in this method sits behind the
+`wasCanceled` guard at `:74-75`; the first of them is `:82` and the two measured ones are
+`:86` and `:96`. So a scripted click here refuses where ij1's moves two flags. Named rather
+than worked around, because a transcription that skipped `addCheckboxGroup` to reach the
+writes would be inventing the widget order `getNextBoolean` reads positionally.
+
+`:109-110` is `Recorder.recordString`, guarded by `!Recorder.scriptMode()`. PyFiji has no macro
+recorder — `concatenator.py` and `clipboard.py` carry the same absence — and it is below the
+refusal twice over.
+
+ONE THING THE CLASS DOES THAT IS EASY TO READ AS A BUG AND IS NOT
+=================================================================
+`firstTime` is an **instance** field (`:9`) and `Executer` builds a new `Profiler` per click, so
+it is true on every click a menu can make. Its two readers are `:18-19`, which re-derives
+`plotVertically` from the preference plus the Alt key, and `:34-35`, which gates the error. What
+makes it look wrong is `:21`, `firstTime = false` — placed *after* `getPlot()` and before the
+null test, so it only matters to the **other** caller: `PlotWindow`'s live-plot thread calls
+`getPlot()` again through `PlotMaker`, and on those calls `firstTime` is false, so a selection
+the user has since deleted silently stops updating the plot instead of raising an error dialog
+per frame. A per-click transcription cannot show that, and dropping the field would make the
+live-plot arm wrong when it lands.
+"""
+from __future__ import annotations
+
+from pyfiji.ij1 import plot_window, prefs, profile_plot, roi as roi_module
+from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+
+#: `Plot.MIN_FRAMEWIDTH` / `MIN_FRAMEHEIGHT`, `Plot.java:146,148` — and **the only two members
+#: of `ij.gui.Plot` this file needs**, which is why they are here rather than in a `plot.py`
+#: holding two constants out of 4440 lines. `generic_dialog.DARK_GRAY` is the precedent for
+#: hosting a foreign constant at the site that reads it, with the citation attached.
+#:
+#: `Profiler.java:78-79` is their only use outside `Plot.java` in the whole 1.54p tree, and
+#: `Plot.getMinimumSize` (`:518-519`) is the other: it adds four margins to them, which is what
+#: makes them the *frame* rather than the window and reconciles 160x90 here with the
+#: reference's 696x405 plot.
+#:
+#: They are below this row's refusal (`:71`) and are declared anyway, for the reason
+#: `profile_plot.MIN_WIDTH` gives: a later reader finding them absent would have to guess
+#: whether that was a reading or an oversight.
+MIN_FRAMEWIDTH = 160
+MIN_FRAMEHEIGHT = 90
+
+#: The mechanism each of the two arguments waits on, keyed by the argument `Executer` sends —
+#: `options.NOT_TRANSCRIBED`'s shape, and `MENU_GAPS` below is derived from it so the class
+#: door and the row door cannot say different sentences.
+#:
+#: **Both sentences name a mechanism `command_survey.MECHANISM_NAMES` already had**, which is
+#: the whole of this ticket's cost to that vocabulary: `ij.gui.ProfilePlot` since #290 and
+#: `GenericDialog.addCheckboxGroup` since #327.
+#:
+#: **Neither sentence spells `GridBagLayout's column-growth pass`, and it is a rule rather
+#: than a choice.** `tests/test_command_registry.py`'s
+#: `test_the_patterns_are_disjoint_over_every_live_refusal` requires *exactly one* entry of
+#: `MECHANISM_NAMES` to match each live refusal, so a sentence naming two mechanisms is red
+#: whichever one `mechanism_named` picks. A row is filed under what it **waits on**, which
+#: here is the widget; the layout absence behind it is the module docstring's finding and
+#: `tests/test_profiler.py`'s assertion, and `set`'s second clause points at that test
+#: without spelling the pattern. #324 put the same fact the same way — `FFT`'s statistics
+#: engine is named in `ij1/fft.py`'s header and not in a refusal.
+NOT_TRANSCRIBED = {
+    "plot": "ij.gui.ProfilePlot, for the profile Plot Profile constructs at "
+            "Profiler.java:38 and then asks for a Plot — and both specimens' preconditions "
+            "carry a rectangular selection, so there is no measured arm of this row that "
+            "misses the constructor",
+    "set": "GenericDialog.addCheckboxGroup, for the Vertical/Interpolate/Live grid "
+           "Profiler.doOptions:71 builds with rows=2, columns=2 — and paying it will not "
+           "make this row work, because the sixteen gd. calls above it build a "
+           "dialog generic_dialog.arrange_grid cannot lay out under any measurer, which "
+           "tests/test_profiler.py measures under three",
+}
+
+
+def _refuse(key: str):
+    """One raiser, so the class door and the row door say the same sentence.
+
+    `fft._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value to
+    `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
+    inside the method body is how the two drift.
+    """
+    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+
+
+def plot_defaults_dialog():
+    """`doOptions`' widget statements, Profiler.java:47-68 — the dialog up to the refusal.
+
+    **A function of its own where ij1 has one method**, and it is `generic_dialog.layout`'s
+    own seam for `generic_dialog.layout`'s own reason: *"separate from `show_dialog` so it can
+    be asserted with no toolkit installed."* The module docstring's finding is a statement
+    about this dialog's **geometry**, and a geometry inside a method that raises two statements
+    later cannot be measured. Splitting it is what makes the claim testable; the statement
+    order is ij1's, unchanged, and `do_options` below is the only caller that matters to a
+    click.
+
+    Returns `(gd, ymin, ymax)`. `fixedScale` (`:49`) is not returned because it is derived from
+    the pair and stored nowhere — see `profile_plot`'s docstring for why the checkbox *is* the
+    two numbers.
+
+    Every read here is a static that a row two submenus away wrote, and there are four owners:
+    `profile_plot` for the y-axis pair, `plot_window` for five of its ten fields, and
+    `prefs.vertical_profile` / `prefs.auto_live_plots` — the last two below `:68` and named in
+    the docstring rather than read, since `addCheckboxGroup` is where they are passed.
+    """
+    ymin = profile_plot.get_fixed_min()                            # :47
+    ymax = profile_plot.get_fixed_max()                            # :48
+    gd = GenericDialog("Plot Defaults")                            # :51
+    gd.set_insets(4, 0, 0)                                         # :52
+    gd.add_message("---------- Plot Defaults ---------")           # :53
+    # `:54-55` pass `0` decimal places; `:56` takes the two-argument overload and lets
+    # `addNumericField` decide, so it is the one field on this dialog whose displayed
+    # precision ij1 does not spell out. All three values are `int` in ij1 and are read back
+    # through `(int)getNextNumber()`, so the decimals only ever reach the screen.
+    gd.add_numeric_field("Width:", plot_window.plot_width(), 0)    # :54
+    gd.add_numeric_field("Height:", plot_window.plot_height(), 0)  # :55
+    gd.add_numeric_field("Font size:",
+                         plot_window.get_default_font_size())      # :56
+    gd.set_insets(5, 20, 0)                                        # :57
+    # `:58` is `addCheckbox("Draw grid lines", !PlotWindow.noGridLines)`, **commented out in
+    # ij1** — so `PlotWindow.noGridLines` is a documented *"To set, use Edit/Options/Plots"*
+    # field that this dialog has not set since somebody disabled its widget.
+    # `plot_window`'s table carries it.
+    gd.add_checkbox("Draw_ticks", not plot_window.no_ticks)        # :59
+    gd.add_checkbox("Auto-close", plot_window.get_auto_close())    # :60
+    gd.add_checkbox("List values", plot_window.list_values)        # :61
+    gd.set_insets(15, 0, 0)                                        # :62
+    gd.add_message("------- Profile Plot Options -------")         # :63
+    gd.set_insets(5, 20, 0)                                        # :64
+    # `:65` — the tick is *derived* and not stored: `fixedScale = ymin!=0.0 || ymax!=0.0`
+    # (`:49`), inlined here because the only other reader of that name is `:50`'s
+    # `wasFixedScale` snapshot, which is below the refusal.
+    gd.add_checkbox("Fixed y-axis scale", ymin != 0.0 or ymax != 0.0)   # :49, :65
+    gd.add_numeric_field("Minimum Y:", ymin, 2)                    # :66
+    gd.add_numeric_field("Maximum Y:", ymax, 2)                    # :67
+    gd.set_insets(10, 20, 0)                                       # :68
+    return gd, ymin, ymax
+
+
+class Profiler:
+    """Profiler, Profiler.java:7-113. `PlugIn` **and `PlotMaker`**, and the second interface
+    is why `getPlot` and `getSourceImage` are public: `PlotWindow`'s live-plot thread calls
+    them, not `run`. `plot_window.py` holds the field that arms that thread
+    (`prefs.auto_live_plots`, read at `PlotWindow.java:269`) and nothing here can start it.
+    """
+
+    def __init__(self):
+        self.imp = None                                            # :8
+        #: `:9`, and **an instance field** — see the module docstring for what `:21` is for
+        #: and why a per-click transcription cannot show it.
+        self.first_time = True
+        self.plot_vertically = False                               # :10
+
+    def run(self, arg):
+        """run(String), Profiler.java:12-29.
+
+        Two arms and no `else`: `set` returns at `:15` and everything else is the plot. There
+        is no argument table to be wrong about — `Executer` sends `set` or `plot` and an
+        unknown argument would take the plot arm, which is ij1's own behaviour rather than a
+        simplification (`:13`'s test is on the string and nothing re-tests it).
+        """
+        if arg == "set":                                           # :13
+            self.do_options()                                      # :14
+            return                                                 # :15
+        self.imp = IJ.get_image()                                  # :17
+        if self.first_time:                                        # :18
+            # `IJ.alt_key_down` is false for every PyFiji gesture (`ij.py` says so at the
+            # accessor), so the preference decides this alone here where ij1 has two terms.
+            self.plot_vertically = (prefs.vertical_profile
+                                    or IJ.alt_key_down())          # :19
+        plot = self.get_plot()                                     # :20
+        self.first_time = False                                    # :21
+        if plot is None:                                           # :22
+            return                                                 # :23
+        # `:24-28` — not transcribed, and the module docstring says what it does. The raise
+        # is a guard rather than a transcription: `get_plot` answers `None` or refuses, so
+        # this line is unreachable today, and it is what fails if `ij.gui.ProfilePlot` lands
+        # and somebody returns a `Plot` from it without bringing `:24-28` along. Silent
+        # success is the failure mode worth spending a line on — `Plot Profile` would then
+        # show nothing and report nothing.
+        raise AssertionError(
+            "Profiler.run reached :24 with a plot: get_plot has gained a return value and "
+            "Profiler.java:24-28 (setPlotMaker, show, the Label property) is not transcribed")
+
+    def get_plot(self):
+        """getPlot, Profiler.java:31-40 — `PlotMaker`'s method, and the row's whole guard.
+
+        Three admitted selections and PyFiji can only ever see two of them: `roi.isLine()` is
+        `roi.is_line()` (`Roi.java:2311-2313`, a range that **includes `ANGLE`**), `RECTANGLE`
+        is the type, and `roi instanceof RotatedRectRoi` has no counterpart — PyFiji has no
+        `RotatedRectRoi`, so that disjunct is false here and would be false in ij1 for every
+        selection PyFiji can make. A named absence rather than an omission: a rotated
+        rectangle is a `PolygonRoi` subclass, so it reports `POLYGON` and the first two
+        disjuncts reject it, which means the missing term is the whole of what admits it.
+
+        **`firstTime` gates the error and not the return** (`:34-36`): a second call with no
+        selection returns `null` silently. That is the live-plot arm, and it is the module
+        docstring's paragraph on `:21`.
+        """
+        roi = self.imp.roi                                         # :32
+        if roi is None or not (roi.is_line()                       # :33
+                               or roi.type == roi_module.RECTANGLE):
+            if self.first_time:                                    # :34
+                # No committed cell reaches this: both specimens carry a rectangle. The
+                # module docstring is the label on that.
+                IJ.error("Plot Profile",
+                         "Line or rectangular selection required")  # :35
+            return None                                            # :36
+        _refuse("plot")                                             # :38-39
+
+    def get_source_image(self):
+        """getSourceImage, Profiler.java:42-44 — `PlotMaker`'s other method, `return imp`.
+
+        Transcribed rather than skipped because it is the half of `PlotMaker` that has no
+        mechanism behind it: a live plot asks the maker which image to re-read, and that
+        answer is one field. The interface's *other* method is `get_plot` above, which
+        refuses — so this is the only member of `PlotMaker` PyFiji can honour.
+        """
+        return self.imp                                             # :43
+
+    def do_options(self):
+        """doOptions, Profiler.java:46-111 — `Edit ▸ Options ▸ Plots...`, to `:71`.
+
+        Sixteen `gd.` calls in `plot_defaults_dialog` above, then
+        `addCheckboxGroup(2, 2, {"Vertical", "Interpolate", "Live"}, {Prefs.verticalProfile,
+        PlotWindow.interpolate, Prefs.autoLivePlots})` at `:69-71`, which PyFiji has not got.
+
+        **The dialog is built and then thrown away**, which is not waste: building it is what
+        makes the module docstring's geometry finding a measurement rather than a reading, and
+        the three static reads it performs are the row's own reads. `generic_dialog` builds no
+        widgets and touches no toolkit until `layout`, so a discarded `GenericDialog` costs a
+        list of `Cell`s.
+
+        Nothing is written before the raise, and nothing in ij1 is written before `:73`
+        either: `showDialog` is two statements below this call and the `wasCanceled` guard
+        at `:74-75` is above every assignment in the method. ij1's macro arm then moves two
+        `PlotWindow` statics at `:86` and `:96`, which the module docstring names; a PyFiji
+        click leaves all eleven of the dialog's settings where it found them.
+        """
+        plot_defaults_dialog()                                      # :47-68
+        _refuse("set")                                              # :69-71
+
+
+# ---------------------------------------------------------------------------
+# Row declarations — executer.ROW_DECLARATIONS
+# ---------------------------------------------------------------------------
+
+#: Every label this class answers, keyed to the argument the command table sends. Read off
+#: `docs/wayfinder/command-inventory.tsv`, where the argument is the props value.
+#:
+#: **Not `MENU_ROWS`**, and there is no `MENU_COMMAND` here either: `MENU_ROWS` is the table of
+#: labels a click *runs*, and neither of these does. `gel_analyzer` is the precedent for a
+#: class whose unbuilt rows are `MENU_GAPS` and absent from `MENU_ROWS` entirely, and #141's
+#: rule is what makes the split matter — a label in `MENU_ROWS` with a reachable
+#: `NotTranscribed` is a row whose *measured* arm runs, and this class has neither.
+LABELS = {
+    "Plot Profile": "plot",             # IJ_Props.txt, Analyze
+    "Plots...": "set",                  # IJ_Props.txt, Edit > Options
+}
+
+#: Both rows, and both mechanisms. Derived from `NOT_TRANSCRIBED` through `LABELS` rather than
+#: typed again, so a sentence edited in one place cannot be stale in the other.
+MENU_GAPS = {label: NOT_TRANSCRIBED[arg] for label, arg in LABELS.items()}

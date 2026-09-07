@@ -79,8 +79,8 @@ import pytest
 
 from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, executer, fft,
                         filters3d, gel_analyzer, hotkeys, image_math, imagej, lut_applier,
-                        menus, new_plugin, options, overlay_commands, prefs, rank_filters,
-                        simple_commands, thresholder, zoom)
+                        menus, new_plugin, options, overlay_commands, prefs, profiler,
+                        rank_filters, simple_commands, thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -3995,6 +3995,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # nothing on either specimen is one of the two that refuse.
                                   # See the constant.
                                   - FFT_ROWS
+                                  # **`- len(profiler.MENU_GAPS)` as of
+                                  # [#325](https://github.com/aseeber/PyFiji/issues/325)**,
+                                  # two rows off `NotBuilt` and **none** onto `runs`, so
+                                  # there is no matching addition below and
+                                  # `counted["runs"]` does not change. The third
+                                  # `MENU_GAPS` term here after #294's and #305's, and
+                                  # the one that shows what that spelling is *for*:
+                                  # `new_plugin` had nine rows on one mechanism and
+                                  # `commands` seven beside three rows already running,
+                                  # and this has two rows on two mechanisms **neither of
+                                  # which it declared** -- #290's and #327's. A class can
+                                  # leave `NotBuilt` entire without costing the
+                                  # mechanism vocabulary anything.
+                                  - len(profiler.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
