@@ -185,11 +185,15 @@ accounting — #163's, #185's and #190's own reason:
   `Options.reset`. **Closed on 2026-08-22**, and it moved `macro-fork.tsv`'s own figures rather
   than anything here. One thing it found is worth a reader of *this* file knowing: four line shapes
   are not branch conditions and were being read as guards — a negated test, an assignment's
-  right-hand side, a test passed as an argument, and a test in a comment. `_edges` below reads its
-  guard with `pattern.search`, so it carries all four, plus the first-literal-of-a-disjunction
-  reading `macro_fork._guard_tests` now fixes. Here they are still harmless in the direction that
-  matters — a guard only narrows a candidate list this tool publishes as saturated — but a query
-  that ever *excluded* on one would want `_guard_tests`.
+  right-hand side, a test passed as an argument, and a test in a comment. `_edges` below read its
+  guard with `pattern.search`, so it carried all four, plus the first-literal-of-a-disjunction
+  reading `macro_fork._guard_tests` fixes — and this paragraph used to end *"here they are still
+  harmless in the direction that matters, but a query that ever excluded on one would want
+  `_guard_tests`."* **[#306](https://github.com/aseeber/PyFiji/issues/306) is that query
+  arriving**, four tickets after the sentence was written: `check`'s `second-reading:` clause
+  excludes on a guard, `Hotkeys.java:18` is a disjunction, and `Add Shortcut by Name... ` read as
+  unable to reach the very line its refusal names. `_edges` borrows `_guard_tests` now, so all
+  five readings are shared with `macro_fork` and none of them is this file's own.
 
 WHAT `--check` ASSERTS, AND WHAT IT CANNOT
 ===========================================
@@ -265,7 +269,19 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: name, is not in `SITES` because no row refuses on it. `Analyze > Measure` stops two
 #: methods above it, in a table PyFiji already builds eleven hundred lines of, and a name
 #: here with no live refusal is dead vocabulary by this table's own rule.
-DIGEST = "5e7cc4de510308177281c12cacb6af30ca77b34d669af7c7e99bd32b1b5448fa"
+#:
+#: Moved again by [#306](https://github.com/aseeber/PyFiji/issues/306), which added the
+#: twenty-second and twenty-third — `a menu bar that gains a row after the build` and
+#: `Menus.uninstallPlugin`, over three of `ij.plugin.Hotkeys`' seven rows. **Both are
+#: `ij.Menus`, and this is the first time one file has supplied two entries at once**; both
+#: went straight into `NARROW`, which is the second thing that had never happened. The reading
+#: is that the two are ij1's only run-time writers of a menu, so the walk finds them from
+#: nowhere else — a narrow mechanism is not a small one, it is one with few callers.
+#: That commit moved the digest **twice**, and the second move is the one worth reading: the two
+#: new mechanisms cost one re-derivation, and `_edges` borrowing `macro_fork._guard_tests`
+#: (below) cost the other — every reading in the asset, because a guard read as one literal
+#: where ij1 wrote two is a lost edge on every arm that has one.
+DIGEST = "738febb3421bf8b9e957fae17a3d30b199cf891c2803c91edf113f33d4400b79"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -468,6 +484,28 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "GenericDialog.addCheckboxGroup": frozenset({
         ("ij.gui.GenericDialog", "addCheckboxGroup"),         # GenericDialog.java:620,632
     }),
+    # `Plugins > Shortcuts > Add Shortcut... ` and `Add Shortcut by Name... `,
+    # [#306](https://github.com/aseeber/PyFiji/issues/306). **The one entry whose site is a
+    # method PyFiji has transcribed in full**, and `a floating paste selection` is the
+    # precedent for that being allowed: the mechanism is what the transcription cannot
+    # produce, not a line it has not got. `menus.install_plugin` writes the `MenuItem`, the
+    # `pluginsTable` entry and the accelerator code exactly as `Menus.java:1504-1522` does;
+    # `ui/main_window` read the tree before any of it and never reads it again. So this is
+    # the site the walk can see, and the mechanism is named for the effect.
+    #
+    # `installPlugin` alone, and not `Menus.addPlugInItem` beside it: the second is how the
+    # bar is *built*, reached by every row there is at startup, and seeding on it would
+    # report a mechanism reached by the whole population.
+    "a menu bar that gains a row after the build": frozenset({
+        ("ij.Menus", "installPlugin"),                        # Menus.java:1479
+    }),
+    # `Plugins > Shortcuts > Remove Shortcut...`, same ticket. **One method with one caller
+    # in the tree**, and that caller is `Hotkeys.removeHotkey` (`:117`) — the narrowest site
+    # set here, which is what `NARROW` below is for. Not `Menus.savePlugins`, which is the
+    # other reader of `pluginsPrefs` and runs at shutdown rather than on this row.
+    "Menus.uninstallPlugin": frozenset({
+        ("ij.Menus", "uninstallPlugin"),                      # Menus.java:1529
+    }),
 }
 
 #: The mechanisms the **graph itself** pins to a single row, so that no boundary and no
@@ -488,7 +526,32 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
 #: clause is repaired by making the claim *sharper* for a narrow mechanism rather than
 #: skipping it — `partial == guarded` exactly, asserted — and the `discrimination` clause by
 #: taking the spread over the broad ones and saying so in the finding.
-NARROW = ("ImageJ.quit",)
+#:
+#: **[#306](https://github.com/aseeber/PyFiji/issues/306) added the second and third, and they
+#: arrived for a different reason from the first.** `ImageJ.quit` is narrow because one row
+#: calls it; `Menus.installPlugin` and `Menus.uninstallPlugin` are narrow because the two rows
+#: that call them are the *only* rows in ij1 that can — `Plugins ▸ Shortcuts`' own two, since
+#: nothing else in the tree adds or removes a menu row at run time. So a third of this tuple is
+#: now a submenu rather than a command, and the reading holds: a mechanism whose ij1 callers
+#: are countable on one hand is a mechanism this walk has nothing to be blind about.
+NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
+          "a menu bar that gains a row after the build")
+
+#: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
+#: the row**, and this constant is where the difference shows: it was `1` from
+#: [#305](https://github.com/aseeber/PyFiji/issues/305), when every narrow mechanism had one of
+#: each, and [#306](https://github.com/aseeber/PyFiji/issues/306) needed `2` because
+#: `Hotkeys.java:18` is `arg.equals("install") || arg.equals("install2")` — **one** branch
+#: calling `installHotkey` **once**, which the effect reference happens to carry two labels for.
+#: A mechanism the graph pins to one arm cannot move whatever the completions do, and how many
+#: menu rows ij1 hangs off that arm is not the graph's business.
+#:
+#: Raising it by one could in principle sweep in a mechanism that reaches two *different* arms
+#: and so genuinely owes `partial > guarded`. Nothing is taken on trust: `NARROW` above is
+#: pinned in both directions against the derived set, so a fourth member is a finding on the
+#: commit that creates it rather than a silent exemption. At `2` the derived set is exactly the
+#: three named — measured, not assumed.
+NARROW_REACH = 2
 
 #: The two site classes #150 read by hand when it measured *"a class over-counts the arm"* — a
 #: modal **question**, as against the `IJ.error`/`IJ.showMessage` notice its second failure mode
@@ -725,11 +788,31 @@ class Tree:
     def _edges(self) -> dict[tuple[str, str], dict[tuple[tuple[str, str], str | None], int]]:
         """`(class, method) -> {((target class, target method), guard): line}`.
 
-        The guard is the `kind:literal` test on the row's own argument that is active **at
-        that line**, from `macro_fork`'s vocabulary, or `None` for a call no argument gates.
-        Per statement and not per method, which is the half [#179](
-        https://github.com/aseeber/PyFiji/issues/179) is about; a signature line is never read
-        for calls, which is the half [#190](https://github.com/aseeber/PyFiji/issues/190) is.
+        The guard is **every** `kind:literal` test on the row's own argument that is active
+        **at that line**, as one guard's alternatives, from `macro_fork`'s vocabulary — or
+        `None` for a call no argument gates. Per statement and not per method, which is the
+        half [#179](https://github.com/aseeber/PyFiji/issues/179) is about; a signature line
+        is never read for calls, which is the half
+        [#190](https://github.com/aseeber/PyFiji/issues/190) is.
+
+        **`macro_fork._guard_tests` and not `pattern.search`, since
+        [#306](https://github.com/aseeber/PyFiji/issues/306)**, and the module docstring's
+        §`sealed` note is where that change was predicted: reading only the *first* literal of
+        a disjunction *"is still harmless in the direction that matters — a guard only narrows
+        a candidate list this tool publishes as saturated — but a query that ever excludes on
+        one would want `_guard_tests`."* `check`'s `second-reading:` clause is exactly such a
+        query, and it fired: `Hotkeys.java:18` is
+        `arg.equals("install") || arg.equals("install2")`, so `Add Shortcut by Name... ` read
+        as unable to reach a line ij1 admits it to, and the port's ruling for that row read as
+        contradicted by a walk that had lost the edge. One guard admitting either alternative
+        is what ij1 does; `_guard_tests` is `macro_fork`'s answer to the same question and
+        borrowing it is what keeps the two tools from disagreeing about what a guard *is*.
+
+        The borrowed reading also **drops** four line shapes that are not branch conditions — a
+        negated test, an assignment's right-hand side, a test passed as an argument, and one
+        inside a comment. Dropping a guard makes its call free, so that direction widens reach
+        and cannot hide a gate, which is this walk's standing rule for a reading it is unsure
+        of.
 
         The local-type reading is deliberately loose in one direction: a `Type name` anywhere
         in the file types `name.method(` everywhere in it, so a shadowed local can invent an
@@ -751,15 +834,15 @@ class Tree:
                 node = (klass, name)
                 pattern = (mf._arg_test(params.get(name, set()) | stored)
                            if name in mf._GUARD_OWNERS else None)
-                active: str | None = None
+                active: tuple[str, ...] | None = None
                 mode: tuple[str, int] | None = None
                 depth = 0
                 for k in range(lo - 1, min(hi, len(lines))):
                     line, lineno = lines[k], k + 1
                     body = inline if inline is not None and lineno == lo else line
-                    test = pattern.search(body) if pattern else None
+                    test = mf._guard_tests(body, pattern)
                     if test:
-                        active = f"{test.group('kind')}:{test.group('lit')}"
+                        active = test
                     if lineno != lo or inline is not None:
                         for target in self._targets(klass, body, types):
                             out[node].setdefault((target, active), lineno)
@@ -957,14 +1040,27 @@ def _reach(graph: dict[str, set[str]], seed: str) -> set[str]:
     return seen
 
 
-def admits(guard: str | None, arg: str) -> bool:
-    """Whether a `kind:literal` guard lets a row with argument `arg` through.
+def admits(guard, arg: str) -> bool:
+    """Whether a guard lets a row with argument `arg` through.
 
     An unguarded call admits every row. The four kinds are `macro_fork._ARG_TEST_TAIL`'s, and
     an unknown kind admits — widening, which is the direction that cannot hide a gate.
+
+    **A guard is a tuple of alternatives and any one of them admits**
+    ([#306](https://github.com/aseeber/PyFiji/issues/306)), because
+    `arg.equals("install") || arg.equals("install2")` is one branch condition and not two.
+    A single `kind:literal` string is still accepted so that a caller — or a test — can ask
+    about one alternative on its own; `_edges` never produces one.
     """
     if guard is None:
         return True
+    if not isinstance(guard, str):
+        return any(_admits_one(one, arg) for one in guard)
+    return _admits_one(guard, arg)
+
+
+def _admits_one(guard: str, arg: str) -> bool:
+    """One `kind:literal` alternative of a guard, against one row's argument."""
     kind, _, literal = guard.partition(":")
     if kind == "equals":
         return literal == arg
@@ -1515,7 +1611,7 @@ def findings(tree: Tree | None = None) -> tuple[list[str], bool]:
     # nothing there, which is why the exemption is safe.
     of_rows = max((int(row["of_rows"]) for row in calibration), default=0)
     narrow = {m for m in SITES
-              if by_reading.get("guarded", {}).get(m, 0) >= of_rows - 1}
+              if by_reading.get("guarded", {}).get(m, 0) >= of_rows - NARROW_REACH}
     if narrow != set(NARROW):
         findings.append(f"NARROW pins {sorted(NARROW)} and the calibration derives "
                         f"{sorted(narrow)} -- a mechanism the graph pins to a single row is "

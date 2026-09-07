@@ -112,7 +112,7 @@ def test_an_incomplete_walk_looks_more_discriminating_than_a_complete_one():
     sizes = {int(row["of_rows"]) for row in mr.load()}
     assert len(sizes) == 1, "one population, so `narrow` is one comparison"
     of_rows = sizes.pop()
-    narrow = {m for m in mr.SITES if per[("guarded", m)] >= of_rows - 1}
+    narrow = {m for m in mr.SITES if per[("guarded", m)] >= of_rows - mr.NARROW_REACH}
     assert narrow == set(mr.NARROW), (narrow, mr.NARROW)
     for mechanism in sorted(set(mr.SITES) - narrow):
         assert per[("partial", mechanism)] > per[("guarded", mechanism)], mechanism
@@ -130,9 +130,11 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     different consequences. The first over-exempts and the second under-exempts, and only the
     first would ever be written by hand.
     """
-    assert mr.NARROW == ("ImageJ.quit",), "this test's premise; re-read the pin before editing"
+    assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
+                         "a menu bar that gains a row after the build"), (
+        "this test's premise; re-read the pin before editing")
 
-    monkeypatch.setattr(mr, "NARROW", ("ImageJ.quit", "ij.io.SaveDialog"))
+    monkeypatch.setattr(mr, "NARROW", mr.NARROW + ("ij.io.SaveDialog",))
     over, _ = mr.findings()
     assert any("NARROW pins" in f for f in over), over
 
