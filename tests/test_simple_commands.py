@@ -48,8 +48,8 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import (executer, image_plus, macro, outside,      # noqa: E402
-                        simple_commands, undo)
+from pyfiji.ij1 import (browser_launcher, executer, image_plus,    # noqa: E402
+                        macro, outside, simple_commands, undo)
 from pyfiji.ij1.ij import IJ, get_directory, unbuilt_directory_arm  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
@@ -68,8 +68,15 @@ BUILT = (("Rename...", "rename", "invariant"),
 #: reference that filled one of them fails here rather than silently weakening a test.
 IDENTITY_ARM = ("Rename...", "Set Label...", "Reset...")
 
-JAVA = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
-        / "ImageJ-1.54p" / "ij" / "plugin" / "SimpleCommands.java").read_text(encoding="utf-8")
+IJ1SRC = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+          / "ImageJ-1.54p" / "ij")
+
+JAVA = (IJ1SRC / "plugin" / "SimpleCommands.java").read_text(encoding="utf-8")
+
+#: `ij/IJ.java`, for the one claim in this module that is about **another** class's constant.
+#: Read rather than quoted because the copy #289 deleted agreed with a quotation and not with
+#: the source — see `test_the_documentation_stem_has_one_spelling_and_it_is_ijs`.
+JAVA_IJ = (IJ1SRC / "IJ.java").read_text(encoding="utf-8")
 
 #: `run`'s body alone, `SimpleCommands.java:20-62`. Sliced rather than searched whole — see
 #: `test_the_dispatch_answers_every_argument_ij1s_own_chain_does` for what the whole file
@@ -576,13 +583,181 @@ def test_two_arms_are_reachable_from_a_macro_and_from_no_menu_row():
     `install` is `Help ▸ Installation...` in stock ImageJ and Fiji's `IJ_Props.txt` does not
     carry it; `missing` is a macOS notice `ImageJ.java` raises by hand. Neither is one of the
     24 rows, and both answer.
+
+    **`install` used to refuse and the refusal was false**, which is
+    [#289](https://github.com/aseeber/PyFiji/issues/289)'s finding: the sentence named
+    `ij.plugin.BrowserLauncher` and `browser_launcher.py:153` transcribes that class in full.
+    So this test asserted the falsehood — `match="BrowserLauncher"` — and passed, because a
+    refusal test asks what a sentence *says* and never whether it is true.
     """
-    for arg, mechanism in (("install", "BrowserLauncher"), ("missing", "modal message box")):
-        with pytest.raises(NotTranscribed, match=re.escape(mechanism)):
-            simple_commands.SimpleCommands().run(arg)
+    with pytest.raises(NotTranscribed, match="modal message box"):
+        simple_commands.SimpleCommands().run("missing")             # :195-199
+    # The arm that runs leaves ij1's own URL at the door, so it is asserted on the handoff
+    # rather than on an absence. `BrowserLauncher`'s Windows arm is `rundll32` (`:91-95`).
+    before = len(outside.HANDOFFS)
+    simple_commands.SimpleCommands().run("install")                 # :120-127
+    assert len(outside.HANDOFFS) == before + 1
+    handoff = outside.HANDOFFS[-1]
+    assert handoff.argv[-1] == "http://imagej.net/ij/docs/install/windows.html"
+    assert handoff.cite.startswith("BrowserLauncher.java")
     assert simple_commands.ABOUT_PLUGINS_MESSAGE.endswith("/plugins/jar-demo.html")
     # `"\n \n"` is ij1's paragraph spacing in an AWT message box (`:133`), kept verbatim.
     assert "\n \n" in simple_commands.ABOUT_PLUGINS_MESSAGE
+
+
+def test_the_installation_chain_is_ij1s_three_arms_and_not_this_machines_one():
+    """`:121-126`, and the comment that used to sit on it was false in both directions.
+
+    It said *"`isMacintosh` and `isLinux` are not transcribed — `ij.py` has `is_windows`
+    alone"*. `ij.py` has all three (`:737`, `:755`, `:776`), and `is_linux`'s own docstring
+    names `SimpleCommands.showDirectory` as its reader — an arm two hundred lines below the
+    comment denying the predicate existed, **in this same file**, which is
+    `docs/wayfinder/the-claim-and-the-row.md` §5's *disagreed with the same file* shape.
+
+    Driven through the predicates rather than read off the source, so the three arms are
+    asserted as *behaviour*: each platform gets ij1's own page and a fourth gets the
+    directory listing `:119-127`'s missing `else` leaves.
+    """
+    #: What `:120-126` hands to `:127`. Recorded at the seam rather than read off
+    #: `outside.HANDOFFS`, because the macOS arm never reaches a handoff — `open_url` refuses
+    #: at `BrowserLauncher.java:89-90` — and the URL that arm builds is the one the deleted
+    #: comment claimed could not be built.
+    handed = []
+
+    pages = {"is_macintosh": "osx.html", "is_windows": "windows.html",
+             "is_linux": "linux.html", None: ""}
+    for live, page in pages.items():
+        with pytest.MonkeyPatch.context() as mp:
+            # **On the singleton and not on its class**, which is `test_browser_launcher.py:52`'s
+            # idiom and is load-bearing rather than stylistic. `monkeypatch.setattr(IJ, ...)`
+            # reads the old value with `getattr`, finds the *bound method* on the class, and
+            # restores **that** onto the instance -- so a file which patches `IJ` this way
+            # leaves `IJ.__dict__` holding the predicate for the rest of the session, and an
+            # instance attribute shadows any later `setattr(type(IJ), ...)`. The first draft
+            # here patched the class, passed alone, and failed in the suite behind
+            # `test_browser_launcher.py`. Patching the instance works either way.
+            for name in pages:
+                if name is not None:
+                    mp.setattr(IJ, name, lambda n=name: n == live)
+            mp.setattr(browser_launcher.BrowserLauncher, "run",
+                       lambda self, the_url: handed.append(the_url))
+            simple_commands.SimpleCommands().run("install")
+        assert handed[-1] == "http://imagej.net/ij/docs/install/" + page
+    # The fourth key is `None`: `:119-127` has no `else`, so a platform that is none of the
+    # three gets the directory itself and the browser renders a listing. Transcribed rather
+    # than defended against, and it is the last row of the loop above.
+    assert handed[-1].endswith("/docs/install/")
+    assert len(handed) == 4
+
+
+def test_the_macintosh_arm_refuses_with_the_sentence_the_owning_class_wrote():
+    """The one platform on which `install` still refuses, and the sentence is not this
+    module's.
+
+    `BrowserLauncher.openURL`'s macOS arm is `IJ.runMacro("exec('open', getArgument())")`
+    (`BrowserLauncher.java:89-90`) — the interpreter — and `BrowserLauncher.run` catches
+    `OSError` only, so `NotTranscribed` propagates through it.
+
+    That is `MECHANISM_GAPS`' #95 narrowing arriving **by deletion**: the refusal a Mac user
+    reads now belongs to the class whose arm cannot run instead of to the class that called
+    it, and `simple_commands` names no mechanism for `install` at all.
+    """
+    assert "install" not in simple_commands.NOT_TRANSCRIBED
+    with pytest.MonkeyPatch.context() as mp:
+        # On the singleton, for the reason the test above gives at length.
+        mp.setattr(IJ, "is_macintosh", lambda: True)
+        mp.setattr(IJ, "is_mac_osx", lambda: True)
+        with pytest.raises(NotTranscribed, match=re.escape(browser_launcher.MAC_ARM_GAP)):
+            simple_commands.SimpleCommands().run("install")
+
+
+def test_the_documentation_stem_has_one_spelling_and_it_is_ijs():
+    """`IJ.URL2`, and this module used to keep a second copy of it that was wrong three ways.
+
+        IJ_URL2 = "https://imagej.net/ij"    # `IJ.URL2`, `IJ.java:29`
+
+    `IJ.java:48` is the constant and holds `http://imagej.net/ij`; `IJ.java:29` is a blank
+    line; and the copy's stated reason — *"`ij.py` has no other use for it yet"* — was false
+    when written. `gel_analyzer.py` had found two of the three and deferred the pair to
+    *"whichever ticket sweeps it"*, which was
+    [#289](https://github.com/aseeber/PyFiji/issues/289).
+
+    **Not cosmetic**: `ABOUT_PLUGINS_MESSAGE` is declared as the whole of
+    `About This Submenu...`, one of #289's sixteen rows, so the row's text was wrong by a
+    scheme. Asserted against ij1's own line rather than against a literal here, so a copy
+    cannot come back and agree with the test.
+    """
+    line = JAVA_IJ.splitlines()[47]                                  # IJ.java:48, 0-based
+    assert "URL2" in line and "http://imagej.net/ij" in line
+    assert JAVA_IJ.splitlines()[28].strip() == "", "IJ.java:29 is the citation that was wrong"
+    assert simple_commands.URL2 == "http://imagej.net/ij"
+    assert not hasattr(simple_commands, "IJ_URL2"), "one spelling of the stem, and it is ij.py's"
+    assert simple_commands.ABOUT_PLUGINS_MESSAGE.startswith("Plugins packaged")
+    assert "https://" not in simple_commands.ABOUT_PLUGINS_MESSAGE
+
+
+def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
+    """**The oracle #289 was missing, over every sentence this module can raise.**
+
+    `claim_audit.owed_by_a_prose_ruling()` asks exactly this question and asks it of the two
+    **row-keyed** tables (`claim_audit.py:691`), which is where `install`'s false refusal hid:
+    an arm no menu row can reach is in neither, so nothing in the tree read its sentence.
+    Every other oracle is keyed the same way — `command_survey.live_refusals()` reads
+    `MECHANISM_GAPS`, and `claim_audit.audit` exempts any claim about a row a live gap table
+    carries (`:965-966`).
+
+    So the corpus here is this module's tables *whole*, `install` and `missing` included, and
+    the reading is `claim_audit.names_pyfiji_transcribes` — the same three parts
+    (`PROSE_IDENT`, `_split_target`, `transcribes`) whose agreement is the measurement, lifted
+    out by #289 so a per-module test can take it without reimplementing them.
+
+    This is the derived form of the hand-written `assert not ca.transcribes(...)`
+    [#306](https://github.com/aseeber/PyFiji/issues/306) added for `Menus.uninstallPlugin` and
+    [#327](https://github.com/aseeber/PyFiji/issues/327)'s for `add_checkbox_group` — the only
+    two of that shape in the tree. Derived rather than hand-written because the population is
+    the table, and a hand-written pair cannot notice a *fifteenth* sentence being added.
+
+    **Two names are credited and both are exempt with a reason**, which is the shape the
+    census in `tests/test_claim_audit.py` uses: an exemption without a line is how a defect
+    gets waved through.
+    """
+    exempt = {
+        # The class/arm gap #153 ruled on: PyFiji has `ij.get_directory` and three of its ten
+        # arms are what these rows are short of. The sentence is already sharpened to the arm
+        # (`DIRECTORY_ARM_GAPS` reads `ij._UNBUILT_ARMS` rather than restating it), and
+        # excluding it would need a rule that reads granularity out of English.
+        "IJ.getDirectory",
+        # Named as the thing PyFiji **has** in order to say what is still missing over it.
+        # #327 built `analyzer.get_results_table`, so all four sentences say *a displayed*
+        # ResultsTable, and `command_survey.MECHANISM_NAMES` tightened its pattern to
+        # `displayed ResultsTable|system ResultsTable` for the same reason.
+        "ResultsTable",
+    }
+    import claim_audit as ca
+
+    sentences = (dict(simple_commands.NOT_TRANSCRIBED)
+                 | dict(simple_commands.DIRECTORY_ARM_GAPS))
+    credited = {}
+    for key, sentence in sentences.items():
+        for name in ca.names_pyfiji_transcribes(sentence):
+            credited.setdefault(name, set()).add(key)
+    assert set(credited) == exempt, (
+        "a sentence names something PyFiji transcribes: "
+        + "; ".join(f"{n} in {sorted(credited[n])}"
+                    for n in sorted(set(credited) - exempt)))
+    # Pinned in the other direction too, so an exemption cannot outlive the sentence that
+    # earned it — ADR 0014's fifteenth caution, one table down.
+    assert exempt <= set(credited), "an exemption no sentence needs is dead vocabulary"
+    # And the corpus really is wider than the row-keyed one the tool reads, which is the whole
+    # premise. `missing` carries no label, so `MENU_GAPS` cannot see its sentence and neither
+    # can any tool that reads `MECHANISM_GAPS`; `install` was the second of the pair and left
+    # the table by *running*, which is why the population this guards is one smaller than the
+    # one that hid the defect.
+    assert "missing" in sentences
+    assert "missing" not in simple_commands.MENU_GAPS
+    assert "install" not in sentences and "install" not in simple_commands.MENU_GAPS
+    row_keyed = set(simple_commands.MENU_GAPS.values())
+    assert sentences["missing"] not in row_keyed
 
 
 def test_an_unknown_argument_does_nothing_and_does_not_raise(staged):

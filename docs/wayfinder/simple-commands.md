@@ -213,8 +213,123 @@ python tools/command_survey.py --pane tickets --check
 python -m pytest tests/test_simple_commands.py
 ```
 
-39 tests. The whole-cell comparison for `Remove Slice Labels` runs on both specimens and matches
-the committed digests exactly; the digests are also **derived** (`dstr("|null" * 17)` and
-`* 16`) so a coincidence cannot pass. The three empty cells are asserted as a difference of two
-28-key readings, with the pre-reading asserted non-empty first — without that the comparison
-would be `"" == ""` and would have watched nothing.
+41 tests (39 when #147 landed; #289 added four and retired none). The whole-cell comparison for
+`Remove Slice Labels` runs on both specimens and matches the committed digests exactly; the
+digests are also **derived** (`dstr("|null" * 17)` and `* 16`) so a coincidence cannot pass. The
+three empty cells are asserted as a difference of two 28-key readings, with the pre-reading
+asserted non-empty first — without that the comparison would be `"" == ""` and would have
+watched nothing.
+
+## 10. #289 came to check the sixteen, found them discharged, and found four false claims past four different blind spots
+
+**[#289](https://github.com/aseeber/PyFiji/issues/289)** is the generated row ticket over the
+sixteen labels this class still refuses. Its destination oracle was **green before the iteration
+touched it** — all sixteen refuse by a mechanism `command_survey --check` recognises, which
+`.claude/ralph/destination_check.py`'s `DISCHARGED_IN_PLACE` counts as discharged. It is the
+**only** open row ticket for which that is true: graded against the oracle, 1 of 29, with the
+other 28 holding `NotBuilt` or `an unbuilt arm` rows. #289 predates
+[#309](https://github.com/aseeber/PyFiji/issues/309), which taught the emitter to stop raising a
+ticket that would pass on arrival; it is that fix's single grandfathered survivor.
+
+**Three iterations in a row read it that way and skipped it**, writing *"#289 IS STILL OPEN AND
+STILL A NO-OP CLOSE"* into the loop's own progress log once each. The reading was right about
+the rows and wrong about the ticket: **a green destination oracle is a statement about sixteen
+labels, not about the eight hundred lines of prose behind them, and no ratchet reads that prose
+for truth.** The third of those notes is #327's, and it adds *"one more reason to be closed
+rather than worked: two of its sentences were rewritten here"* — #327 being also the ticket that
+**created** one of the stale claims, by rewriting the two `NOT_TRANSCRIBED` sentences and
+leaving the docstring thirty lines under one of them still saying *"PyFiji has no system Results
+table"*.
+
+So the ticket's work was not the rows. It was reading the class to check the claim — and the
+reading found **four false sentences**.
+
+| | the claim | why it was false |
+| --- | --- | --- |
+| 1 | `IJ_URL2 = "https://imagej.net/ij"`, citing `IJ.java:29` | `IJ.java:48` is the constant and it is `http://`; `:29` is a **blank line**; and its stated reason — *"`ij.py` has no other use for it yet"* — was false when written, because `ij.py:75` defines `URL2` and two modules import it |
+| 2 | `NOT_TRANSCRIBED["install"]`: *"PyFiji has no `ij.plugin.BrowserLauncher`"* | `browser_launcher.py:153` transcribes the class in full and four `Help` rows run through it |
+| 3 | *"`isMacintosh` and `isLinux` are not transcribed — `ij.py` has `is_windows` alone"* | all three exist (`ij.py:737`, `:755`, `:776`), and `is_linux`'s own docstring names `SimpleCommands.showDirectory` as its reader — an arm two hundred lines below the comment, **in this file** |
+| 4 | *"a method rather than an inline `raise` at each of the **eleven** sites"* | there were **fifteen** on the commit that wrote it (`beded33`) — never true, not drift |
+
+Two of them were **known and handed over**. `gel_analyzer.py:447-453` had found the scheme and
+the citation of (1) and deferred them in as many words — *"the pair belongs to whichever ticket
+sweeps it"* — and the ticket that swept it was a row ticket over sixteen labels, which is exactly
+what that deferral was for. And (4) is quoted verbatim in
+`docs/wayfinder/the-claim-and-the-row.md` §2 as a specimen of a number whose **noun** is wrong
+(*"call sites, not entries"*); the noun was right and the number was not, which is the case that
+measurement did not consider.
+
+### `install` runs now, and `IJ.runPlugIn` was never the gap
+
+`installation` is `:119-128`: a three-arm platform chain and
+`IJ.runPlugIn("ij.plugin.BrowserLauncher", url)`. Every part of it is here.
+`lut_applier.py:157-162` is the precedent for the last line — *"ij1 resolves the class by name
+through the command table's reflection; PyFiji resolves it by import"* — so sharpening the
+refusal to name `IJ.runPlugIn` would have replaced one false sentence with another. The arm is
+two lines and a chain, and **no row moves**, because `install` is not in Fiji's command table.
+
+**On a Mac it still refuses and the sentence is not this class's.** `open_url` raises
+`browser_launcher.MAC_ARM_GAP` at `BrowserLauncher.java:89-90` and `BrowserLauncher.run` catches
+`OSError` only. That is `MECHANISM_GAPS`' #95 narrowing arriving *by deletion*: the refusal a Mac
+user reads moved to the class whose arm cannot run.
+
+### Four defects, four different blind spots, and every one of them was already written down
+
+The tempting summary — *the rowless arms are the hole* — is wrong, and the four are worth
+reading as a set because each went past a **different** documented gap. This repository had
+named all four and left them open on purpose; what it had not had was a specimen of each in one
+file.
+
+| | why no ratchet saw it | where that gap is recorded |
+| --- | --- | --- |
+| 1 | *"`ij.py` has no other use for it yet"* is a claim in a verb `claim_audit` does not gate | `the-claim-and-the-row.md` §8: *"the gate covers the two verbs that name a wait and not the many that imply one"* |
+| 2 | rowless, so outside **every** oracle over a refusal sentence | §8's *"the gate is per row"* — and the **first real defect that shape has produced** |
+| 3 | `silent_arms` is built for this defect and the site did not wear its convention | `silent_arms`' one gated clause, verbatim |
+| 4 | a count in a shape `prose_pins` does not read, whose looser form §2 measured and refused | `the-claim-and-the-row.md` §2, three widths, 0 real |
+
+**(2) is the row-keyed one.** Every instrument over a refusal sentence asks the question of a
+label: `command_survey.live_refusals()` reads `executer.MECHANISM_GAPS`, which
+`register_menu_rows` fills from each module's `MENU_GAPS`, and `report_mechanism_queue` then
+grades the sentence against `MECHANISM_NAMES` — a **name table**, so a stale sentence still
+matches its pattern and the pane stays green. `claim_audit.owed_by_a_prose_ruling()` iterates
+the same two tables (`claim_audit.py:691`). And `claim_audit.audit` exempts any claim about a
+row a live gap table carries (`:965-966`), which is how the `results_to_image` docstring — false
+since #327 — survived as well. §8 predicted it exactly: *"the gate is per row, so a claim about
+a mechanism with no row is invisible … the population that could hide a defect there is not
+bounded by anything here"*, and #171 bounded only the row-keyed half, at 28 tokens and 2
+credited.
+
+**(3) is the sharpest, because the tool was built for it.** `tools/silent_arms.py`'s single
+gated clause is *"a site names an ij1 call as absent, and the same module CALLS that call,
+live"* — a word-for-word description of a comment saying `ij.py` has no `is_linux` two hundred
+lines above `show_directory`, which calls it. It missed on two counts, both mechanical: the site
+carried neither marker (`NOT TRANSCRIBED`, `named absence`), and it spelled the absent calls
+`` `isMacintosh` `` and `` `isLinux` `` where `NAMED_CALL` requires the argument list its
+`arity` gate needs. **A convention-driven sweep cannot see a site that does not wear the
+convention**, and that is a property of every marker-based instrument here, not a defect in
+this one.
+
+**#289 bounded the other half of (2)**, and the derivation is a reading rather than a tool:
+taking every module-level string in `pyfiji.*` that carries a `Class.java:NN` citation and
+subtracting the row-keyed tables gives **18 sentences over 7 modules**
+(`browser_launcher`, `gel_analyzer`, `ij`, `new_plugin`, `options`, `rank_filters`,
+`simple_commands`), naming **10 identifiers `claim_audit.transcribes` credits**. Nine are
+legitimate — a class named as a *condition* (`ByteProcessor`, `ColorProcessor`), as a *reader*
+(`DICOM`), or as *where a field lives* (`ImageProcessor`) — and one was a defect: `install`'s.
+
+That corpus rule is derived but not complete: `ij._UNBUILT_ARMS` has ten sentences and only one
+carries a `.java:` citation, so it enters with one member. Widening `owed_by_a_prose_ruling`'s
+corpus is a **decision** [#171](https://github.com/aseeber/PyFiji/issues/171) spent a whole
+ticket refusing designs for, and it is not a row ticket's to take. What #289 leaves is the
+number and the function: `claim_audit.names_pyfiji_transcribes(sentence)` is the per-sentence
+reading lifted out of `owed_by_a_prose_ruling` with no behaviour change, so the next ticket
+widens a corpus rather than reimplementing `PROSE_IDENT`, `_split_target` and `transcribes` —
+three parts whose agreement *is* the measurement.
+
+`tests/test_simple_commands.py::test_no_sentence_this_module_raises_names_something_pyfiji_transcribes`
+takes that reading over this module's tables **whole**, `missing` included, and pins the two
+credited names in both directions with a line on each. It is the derived form of the
+hand-written `assert not ca.transcribes(...)` that
+[#306](https://github.com/aseeber/PyFiji/issues/306) and #327 added for one mechanism apiece —
+the only two of that shape in the tree — and it is derived because a hand-written pair cannot
+notice a fifteenth sentence being added.

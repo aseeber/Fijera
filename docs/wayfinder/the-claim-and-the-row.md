@@ -39,6 +39,15 @@ because the false positives are not distant — they are adjacent:
   collection of the same name. `BUILT_LABELS` exists in **nine** modules at five distinct
   lengths, so a backticked bare name does not identify a collection at all.
 * `simple_commands.NOT_TRANSCRIBED`' says *"the eleven sites"* — call sites, not entries.
+
+  > **AND THE NUMBER WAS ALSO WRONG, WHICH THIS READING DID NOT ASK.**
+  > [#289](https://github.com/aseeber/PyFiji/issues/289) counted `self.refuse("` on `beded33`,
+  > the commit that wrote the sentence: **fifteen**. So this specimen is not a false positive at
+  > all — the noun is right, *call sites* is what it counts, and the count was never true. It is
+  > §4's *"a count is also a claim about the population it counted over"* with the population
+  > correct and the arithmetic wrong, which is the one combination neither §2 nor §4 considered.
+  > The sentence is **deleted rather than corrected**, which is this section's own prescription;
+  > the specimen is kept here because the reading it records is the reading #289 corrected.
 * `auto_thresholder.METHODS`' says `Thresholder.methods[0]` — an index.
 
 The number's **noun** is the axis, and no rule reads nouns. That is #152's `fiji_hooks.py:137`
@@ -192,6 +201,33 @@ be destroyed.**
 * **The gate is per row, so a claim about a mechanism with no row is invisible.** Six of the
   twenty residue sites are that shape and every one was correct, so nothing is owed today —
   but the population that could hide a defect there is not bounded by anything here.
+
+  > **THE OTHER HALF IS BOUNDED BY [#289](https://github.com/aseeber/PyFiji/issues/289), AND IT
+  > HAD A DEFECT IN IT.** #171's bound below is over the **row-keyed** tables, which is the only
+  > corpus every instrument here reads: `MECHANISM_GAPS` is filled from each module's
+  > `MENU_GAPS`, a table of labels, and `owed_by_a_prose_ruling` iterates it. A refusal raised by
+  > an arm **no menu row can carry** is in neither table, and `audit`'s own row exemption
+  > (`:965-966`) cannot reach it either — so this bullet's *"not bounded by anything here"* was
+  > about exactly that population.
+  >
+  > Taking every module-level string in `pyfiji.*` that carries a `Class.java:NN` citation and
+  > subtracting the row-keyed tables gives **18 sentences over 7 modules** — `browser_launcher`,
+  > `gel_analyzer`, `ij`, `new_plugin`, `options`, `rank_filters`, `simple_commands` — naming
+  > **10 identifiers `transcribes` credits**. Nine are legitimate for the reasons the census
+  > below already records; the tenth was `simple_commands`' `install` saying *"PyFiji has no
+  > `ij.plugin.BrowserLauncher`"* over a class `browser_launcher.py:153` transcribes in full and
+  > four rows run through. **First real defect this shape has produced**, and no `--check` in the
+  > tree could see it.
+  >
+  > The corpus rule is derived and **not complete**: `ij._UNBUILT_ARMS` has ten sentences and one
+  > carries a `.java:` citation, so it enters with one member. Widening
+  > `owed_by_a_prose_ruling`'s corpus stays #171's decision to take, because that ticket refused
+  > several designs for it after measuring them and a row ticket choosing one in an hour is how a
+  > false green gets made. What #289 leaves is the number above and
+  > `claim_audit.names_pyfiji_transcribes(sentence)` — the per-sentence reading lifted out of
+  > `owed_by_a_prose_ruling` with no behaviour change, so the widening is a corpus and not a
+  > reimplementation of the three parts whose agreement is the measurement.
+  > `docs/wayfinder/simple-commands.md` §10.
 
   > **BOUNDED BY [#171](https://github.com/aseeber/PyFiji/issues/171), and the bound is two.**
   > That ticket asked whether `MENU_GAPS` should carry a machine-readable mechanism beside its
