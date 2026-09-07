@@ -444,13 +444,26 @@ class GelAnalyzer:
         came through this dialog; `plotLanes` re-clamps at `:319-320` for the value that
         came from a hand-edited file. Only the first is reachable from here.
 
-        `gd.addHelp` takes `IJ.URL2+"/docs/menus/analyze.html#gels"`. **`ij.URL2` is
-        `http://imagej.net/ij` (`IJ.java:48`), and `simple_commands.IJ_URL2` is
-        `https://imagej.net/ij` citing `IJ.java:29`** — a scheme and a citation apart from
-        the constant this reads. Named rather than fixed here, for the reason
-        `simple_commands.MENU_ROWS` gives about `menus.py`'s citation drift: half a tree
-        agreeing is worse than none of it, and the pair belongs to whichever ticket sweeps
-        it.
+        `gd.addHelp` takes `IJ.URL2+"/docs/menus/analyze.html#gels"`, and this comment used to
+        end by naming a divergence and deferring it:
+
+        > **`ij.URL2` is `http://imagej.net/ij` (`IJ.java:48`), and `simple_commands.IJ_URL2`
+        > is `https://imagej.net/ij` citing `IJ.java:29`** — a scheme and a citation apart
+        > from the constant this reads. Named rather than fixed here … the pair belongs to
+        > whichever ticket sweeps it.
+
+        **[#289](https://github.com/aseeber/PyFiji/issues/289) is that ticket and there is no
+        pair now.** `simple_commands.IJ_URL2` is deleted rather than corrected — that module
+        joins `URL2` live, the way `image_calculator.py:198` and `:466` below already do — so
+        the stem has one spelling and neither the scheme nor the citation can drift again.
+        `IJ.java:29` was a blank line; `IJ.java:48` is the constant, and `folder_opener`'s and
+        `maximum_finder`'s `HELP_URL` comments both already cited it correctly.
+
+        **Deferring it worked, and that is worth keeping.** The ticket that swept it was a
+        *row* ticket over sixteen `SimpleCommands` labels, and it found this note because it
+        was reading the module the note names — which is what *"belongs to whichever ticket
+        sweeps it"* is for. `docs/wayfinder/the-claim-and-the-row.md` §8's residue is the
+        general form.
         """
         global options, uncalibrated_od, label_with_percentages, invert_peaks
         global vertical_scale_factor, horizontal_scale_factor

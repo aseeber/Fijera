@@ -658,6 +658,34 @@ PROSE_IDENT = re.compile(r"\b((?:[a-z][A-Za-z0-9_]*\.)*[A-Z][A-Za-z0-9_]*"
                          r"(?:\.[a-z][A-Za-z0-9_]*)?)\b")
 
 
+def names_pyfiji_transcribes(sentence: str) -> frozenset[str]:
+    """The identifier-shaped tokens in **one** prose ruling that `transcribes` answers yes for.
+
+    `owed_by_a_prose_ruling` is this over the two row-keyed tables, and that is the whole of
+    the difference. Split out by [#289](https://github.com/aseeber/PyFiji/issues/289), which
+    needed the same reading over a corpus those tables do not reach: a refusal sentence raised
+    by an arm **no menu row can carry**. `simple_commands`' `install` was one, it named
+    `ij.plugin.BrowserLauncher` as absent, `browser_launcher.py:153` transcribes that class in
+    full, and no instrument in this tree could see it — every oracle over a refusal sentence
+    is keyed by a label. `docs/wayfinder/the-claim-and-the-row.md` §8 predicted the shape and
+    could not bound the population; #289 measured it at **18 sentences over 7 modules naming
+    10 credited identifiers**, one of them that defect.
+
+    **No behaviour changes here and that is deliberate.** This is the body of the loop below,
+    lifted so a per-module test can take the same reading without reimplementing
+    `PROSE_IDENT`, `_split_target` and `transcribes` — three parts whose agreement is the
+    measurement. Widening the *corpus* is a decision #171 spent a whole ticket refusing
+    designs for, so it stays that ticket's to take; what #289 leaves is the function and the
+    number.
+    """
+    owed = set()
+    for name in PROSE_IDENT.findall(sentence):
+        split = _split_target(name)
+        if split is not None and transcribes(*split):
+            owed.add(name)
+    return frozenset(owed)
+
+
 @functools.lru_cache(maxsize=1)
 def owed_by_a_prose_ruling() -> frozenset[str]:
     """The residue #171 leaves: classes a prose ruling owes and this file cannot see.
@@ -692,10 +720,7 @@ def owed_by_a_prose_ruling() -> frozenset[str]:
         for mechanism in table.values():
             if " " not in mechanism:
                 continue
-            for name in PROSE_IDENT.findall(mechanism):
-                split = _split_target(name)
-                if split is not None and transcribes(*split):
-                    owed.add(name)
+            owed |= names_pyfiji_transcribes(mechanism)
     return frozenset(owed)
 
 
