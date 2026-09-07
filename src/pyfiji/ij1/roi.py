@@ -290,6 +290,27 @@ class Roi:
         """
         return self.type in (LINE, POLYLINE, FREELINE, ANGLE, POINT)
 
+    def is_line(self):
+        """`Roi.isLine`, Roi.java:2311-2313 — `type>=LINE && type<=ANGLE`.
+
+            return type>=LINE && type<=ANGLE;
+
+        `is_line_or_point` above already spelled this union out in prose and then folded
+        `POINT` in, so the four types were reachable here and the predicate ij1 actually
+        names was not. A **range and not a set**, `is_area`'s shape one family over: the
+        four constants are contiguous (`LINE` 5 to `ANGLE` 8) and `POINT` at 10 is
+        deliberately outside it.
+
+        One caller so far and it decides a refusal rather than a pixel:
+        `Profiler.getPlot:33` admits a line, a rectangle or a `RotatedRectRoi`, and
+        anything else gets *Line or rectangular selection required*
+        ([#325](https://github.com/aseeber/PyFiji/issues/325)). `ANGLE` being inside the
+        range is what makes an angle tool selection a plottable profile in ij1, which is
+        not obvious from the menu and is why this is transcribed as the range rather than
+        as the three line types a reader would guess.
+        """
+        return LINE <= self.type <= ANGLE
+
     def size(self):
         """`Roi.size()`, Roi.java:2697-2699 — `getFloatPolygon().npoints`.
 

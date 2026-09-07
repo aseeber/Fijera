@@ -193,6 +193,23 @@ something PyFiji *has*.
 > `GenericDialog.java` will not either — it is in `arrange_grid`, one directory over, whose
 > own comment had said *"nothing measured reaches that"*. `Image ▸ Overlay ▸ Add Selection...`
 > had been reaching it since #288 on a row this table counts as running.
+>
+> **60 rows on 25 mechanisms with [#325](https://github.com/aseeber/PyFiji/issues/325), and it
+> adds a *second* row of the seventh kind while sharpening what that kind is.**
+> `Edit ▸ Options ▸ Plots...` reaches the same `arrange_grid` refusal — but it calls
+> `addNumericField` five times, so both of its columns have real width and the explanation
+> above (*"this dialog has no field"*) is not why it fails. A 33-character message spanning two
+> fielded columns needs 166 px where they give 132; with every string measured at zero it is
+> `setInsets(5, 20, 0)`'s left inset, 39 px against 38. So the zero-width case was one way in
+> rather than the way in, and the residue is *the layout* rather than *the missing field*.
+>
+> That row's own gap, though, is one widget earlier: it stops at
+> `GenericDialog.addCheckboxGroup`, which is where the queue's unit shows its limit. **This
+> queue counts rows waiting on a mechanism and cannot say which of them the mechanism would
+> free** — `Plots...` will still refuse the day that widget lands, exactly as #324's
+> `ij.process.FHT` leaves `Process ▸ FFT ▸ FFT` one `getStats()` short. Two of the 25 names now
+> carry such a row, and both say so per row in the module rather than in the count.
+> `docs/wayfinder/profiler-rows.md` §3.
 
 Folding the eleven into `NotBuilt` would make the total right and the **shape** invisible, which
 is the error being corrected rather than a nicety: the two are different amounts of work, and the

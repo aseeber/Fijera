@@ -582,7 +582,7 @@ def arrange_grid(cells, measure):
     `CONTEXT.md`'s twelfth caution is about lines that do nothing while their comment
     claims a mechanism; a guessed one is worse.
 
-    **Two rows reach it, and the first of the two has been reaching it since #288.**
+    **Three rows reach it, and the first has been reaching it since #288.**
     ij1 gives every widget `gridwidth = 2` except a label/field pair, so a dialog with
     no `addNumericField`, `addStringField` or `addChoice` in it has no single-column
     cell at all and both columns come out 0 px wide:
@@ -594,12 +594,28 @@ def arrange_grid(cells, measure):
 
     The first is on a row `overlay_commands.BUILT_LABELS` names and #288's own docstring
     calls *"still built"*; the second refuses by name, and #324 is what declared
-    `GridBagLayout's column-growth pass` in `command_survey.MECHANISM_NAMES`. So the
-    raise below is not a hypothetical guard any more, and closing it is a ticket rather
-    than a line: it needs a **measured** dialog geometry, and no committed reference has
-    one — `docs/wayfinder/dialog-position.md` measures dialogs that all have fields.
-    `tests/test_fft.py` asserts both rows against it, in the direction that fails when
-    somebody fixes either.
+    `GridBagLayout's column-growth pass` in `command_survey.MECHANISM_NAMES`.
+
+    **That explanation is sufficient and it is not necessary**, which
+    [#325](https://github.com/aseeber/PyFiji/issues/325) measured on the third row:
+
+        Edit ▸ Options ▸ Plots...            `profiler.plot_defaults_dialog` — five
+                                             `addNumericField`s, so both columns have real
+                                             width, and a 33-character message spanning
+                                             them still needs 166 px against their 132
+
+    So a dialog can have labelled fields, columns of real width and a spanning cell that
+    does not fit; the zero-width case was one way in rather than the way in. That row's
+    refusal is measurer-independent for the same reason the other two are — under a
+    measurer that returns 0 for every string it is `Draw ticks` on `setInsets(5, 20, 0)`'s
+    20 px left inset that overflows, 39 px against 38.
+
+    So the raise below is not a hypothetical guard any more, and closing it is a ticket
+    rather than a line: it needs a **measured** dialog geometry, and no committed reference
+    has one — `docs/wayfinder/dialog-position.md` measures dialogs that all have fields,
+    and it measures none that overflow. `tests/test_fft.py` asserts the first two rows
+    against it and `tests/test_profiler.py` the third under all three measurers, in the
+    direction that fails when somebody fixes any of them.
 
     Returns `(client_width, client_height)`, with each cell's `x/y/w/h` filled in.
     """

@@ -661,6 +661,14 @@ def test_add_selections_no_selection_dialog_reaches_the_same_absence():
     somebody fixes either half, and says which. The struck sentence stays in
     `generic_dialog.arrange_grid` with #324 beside it, and the corrected paragraph naming both
     rows is asserted here too — a correction with no oracle is the next stale sentence.
+
+    **The count in that paragraph moved from two to three with
+    [#325](https://github.com/aseeber/PyFiji/issues/325)**, and this test is where it was
+    caught: `Edit ▸ Options ▸ Plots...` reaches the same refusal with five labelled
+    fields in its dialog, so the *cause* this paragraph gives — no single-column cell, both
+    columns 0 px wide — turned out to be sufficient and not necessary. The two rows named
+    here are still the two that reach it that way, which is why the assertion below is on
+    the header and on both spellings rather than on the number alone.
     """
     generic_dialog.measurer = lambda: crude
     generic_dialog.show_listener = lambda gd: None
@@ -668,8 +676,10 @@ def test_add_selections_no_selection_dialog_reaches_the_same_absence():
         overlay_commands._remove_existing_dialog(None)
     assert "Add Selection..." in overlay_commands.BUILT_LABELS
     doc = " ".join(generic_dialog.arrange_grid.__doc__.split())
-    assert "Two rows reach it" in doc
+    assert "Three rows reach it" in doc, (
+        "#325 added Edit > Options > Plots... -- see this test's docstring")
     assert "_remove_existing_dialog" in doc and "show_dialog" in doc
+    assert "sufficient and it is not necessary" in doc
     assert '(~~*"Nothing measured reaches that' in doc, (
         "the struck claim, kept rather than deleted -- docs/wayfinder/the-drifting-"
         "citation.md's rule")

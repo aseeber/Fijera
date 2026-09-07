@@ -289,9 +289,24 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: click can reach and one of them is a transcription of ij1's own failure rather than a
 #: refusal of PyFiji's — a distinction these three counts are not built to draw, and the
 #: reason `NotTranscribed` is the only thing they look for.
-MODULES = 123               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 133         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 27    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **123 -> 126, 133 -> 134 and 27 -> 28 with
+#: [#325](https://github.com/aseeber/PyFiji/issues/325)**, and the +3 is the **largest single
+#: move `MODULES` has taken** — every entry above it is +1 or +2. (The pins moving by
+#: different amounts is not new: #288 went +1 and +3, and #221 +2, +1 and +1.) Three files
+#: arrive and only one of them raises: `ij1/profiler.py` takes the two-line `_refuse` shape a
+#: ninth time, and `ij1/plot_window.py` and `ij1/profile_plot.py` hold static state and
+#: refuse nothing at all.
+#:
+#: **Two modules that add nothing to either raise pin is the shape worth noticing**, because it
+#: is the shape a partial transcription of a class has: both are the *preference state* of a
+#: class whose window is a declared mechanism, and neither has an arm to refuse in. The
+#: paragraph six entries up warns that folding N raises into one helper reads here as progress
+#: and is not; this is the converse and it is honest — the tree gained two files' worth of ij1
+#: and no refusal, because what those files transcribe is complete.
+MODULES = 126               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 134         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 28    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
