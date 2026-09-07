@@ -33,6 +33,7 @@ import argparse
 import pathlib
 import subprocess
 import sys
+import time
 import tempfile
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
@@ -74,10 +75,24 @@ def already_emitted():
     re-emitting a ticket that is already closed would put resolved rows back on the frontier
     for an iteration to rediscover and a merge gate to wave through.
     """
-    ok, out = gh("issue", "list", "--state", "all", "--limit", "800",
-                 "--json", "number,body")
+    # One request, about 1.5 MB and a minute long, and GitHub resets it roughly one time in
+    # three -- "wsarecv: An existing connection was forcibly closed by the remote host" and
+    # "stream ID 1; CANCEL; received from peer", measured 2026-09-07 as two failures in four
+    # hand runs, after two campaigns in a row died here before their first iteration. A read
+    # can be retried without consequence. The issue *writes* below are never retried: a
+    # second attempt after an ambiguous failure is a duplicate ticket.
+    for attempt in range(4):
+        ok, out = gh("issue", "list", "--state", "all", "--limit", "800",
+                     "--json", "number,body")
+        if ok:
+            break
+        if attempt < 3:
+            last = (out.strip().splitlines() or ["(no output)"])[-1][:100]
+            print(f"  issue list failed (attempt {attempt + 1} of 4), retrying: {last}",
+                  file=sys.stderr)
+            time.sleep(5 * 2 ** attempt)
     if not ok:
-        raise SystemExit("could not read existing issues:\n" + out)
+        raise SystemExit("could not read existing issues after 4 attempts:\n" + out)
     import json
     seen = {}
     for issue in json.loads(out):
