@@ -48,7 +48,9 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import executer, hotkeys, menus, prefs, z_projector    # noqa: E402
+from pyfiji.ij1 import (executer, hotkeys, menus, prefs,           # noqa: E402
+                        window_organizer, z_projector)
+from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -496,6 +498,15 @@ def test_a_delegating_row_is_built_and_raises_its_targets_ruling(starred):
     *target* row's answer: `Z Project...` is built and runs, and the other two raise the
     sentence their own rows raise, which `executer.report_shortfall` reports under #99's rule
     that a message names the raiser when that is not the row.
+
+    **`*Tile` crossed from one arm of this test to the other at
+    [#326](https://github.com/aseeber/PyFiji/issues/326), and nothing in `ij1/hotkeys.py`
+    moved.** That ticket built `ij.plugin.WindowOrganizer`, so `Window ▸ Tile` stopped
+    refusing and this row stopped refusing with it. The `else` arm below was written by #306
+    naming one target class and saying *"if a second lands, extend the arm below"* — the
+    second landed from another class's ticket, which is the delegation claim demonstrated
+    rather than asserted: a row whose whole behaviour is another row's tracks that row without
+    an edit here.
     """
     factory, arg = executer.COMMANDS[starred]
     assert factory is hotkeys.Hotkeys and arg == DELEGATED[starred]
@@ -510,5 +521,14 @@ def test_a_delegating_row_is_built_and_raises_its_targets_ruling(starred):
             executer.Executer(DELEGATED[starred]).run()
         assert str(mine.value) == str(theirs.value)
     else:
-        assert target[0] is z_projector.ZProjector, (
-            "the one target that is built; if a second lands, extend the arm below")
+        assert target[0] in (z_projector.ZProjector,
+                             window_organizer.WindowOrganizer), (
+            "the built targets; if a third lands, extend this tuple")
+        # Driven rather than asserted from the class: a built target has to answer the click,
+        # and `*Tile`'s does so through `WindowManager.getIDList()` returning None — which is
+        # `IJ.noImage`, not a `NotTranscribed`. `*Z Project...` needs an image and refuses
+        # without one, so only the arm that can run with nothing open is driven here.
+        if target[0] is window_organizer.WindowOrganizer:
+            IJ.logs.clear()
+            hotkeys.Hotkeys().run(arg)
+            assert IJ.logs == ["<<error>> No Image: There are no images open"]

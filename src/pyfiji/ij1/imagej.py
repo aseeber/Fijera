@@ -175,3 +175,41 @@ def item_state_changed(label, checked):
     # `WindowManager.activateWindow`, which is not on this map, and the second is the command
     # layer the caller already has.
     return False
+
+
+#: `IJ.getInstance().toFront()`'s far end, installed by `ui/main_window`. The seam shape is
+#: `image_plus.show_listener`'s and the reason is the same one: `ij1/` holds no toolkit, so
+#: the only thing it can do with the main window is ask the application to raise it.
+to_front_listener = None
+
+
+def to_front():
+    """`ImageJ.toFront()` — `java.awt.Window.toFront` on the main window, and nothing else.
+
+    **This is `IJ.getInstance()` collapsed into the one thing PyFiji's callers do with it.**
+    ij1's `getInstance()` returns the `ImageJ` frame or null (`IJ.java:212-214`) and is called
+    all over ij1 for a dozen different reasons; what `ij1/` reaches it for is **two sites, both
+    in one class, both a raise** — `WindowOrganizer.showImageJ`'s whole body is
+    `if (ij!=null) ij.toFront()` (`WindowOrganizer.java:165-169`) and `showAll` ends on the
+    same call (`:185`). So PyFiji names the *action* rather than the frame; an `ImageJ` object
+    that existed only to be raised would be a field with a single reader, and the day a second
+    kind of caller lands is the day it earns one.
+
+    **The null arm is the unset listener**, and it is not decorative: ij1's `getInstance()`
+    is null under `--headless` and in any JVM that never built the frame, and PyFiji's
+    equivalent is a `ij1/` driven by the test suite with no `MainWindow`. Both mean *no
+    main window to raise*, and both return without doing anything — which is why this is a
+    quiet return where `gui.max_window_bounds` raises. A missing screen rectangle has no
+    answer; a missing main window has ij1's own.
+
+    **Nothing in the JVM can see this happen**, which is `docs/wayfinder/empty-cells.tsv`'s
+    row for `Window ▸ Main Window [enter]`: #172 drove that row twice per arm with the main
+    window genuinely behind the specimen and every one of `getActiveWindow()`,
+    `getFocusedWindow()`, per-window `isVisible`/`isShowing`/`isActive`/`isFocused` and the
+    `getWindows()` array's length *and order* read identically before and after. `toFront`
+    is a request to the native window manager; the answer comes back on the screen and not
+    through an accessor. That is why the row's measured cell is empty and why this method
+    has nothing to return.
+    """
+    if to_front_listener is not None:                   # IJ.java:213, `if (ij!=null)`
+        to_front_listener()

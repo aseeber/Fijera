@@ -136,8 +136,14 @@ def new_non_blocking_dialog(title, imp):
          calling thread until OK or Cancel**, which is what makes the swap safe at all: a
          filter's `showDialog` resumes at the same statement with the same fields read.
       2. `WindowManager.addWindow(this)` on the event queue (`:26-33`), so the dialog gets
-         a Window-menu row. PyFiji has no non-image window registry at all — it is the
-         mechanism 84 rows wait on — and this arm never asks for one.
+         a Window-menu row. This arm never asks for one, which is what makes the difference
+         unreachable — and it is worth being exact about *which* half PyFiji lacks, because
+         [#326](https://github.com/aseeber/PyFiji/issues/326) built one of the two.
+         `WindowManager.add_window` and `get_all_non_image_windows` exist since that ticket,
+         because `Window ▸ Show All` walks the list; what is still absent is the
+         `Menus.insertWindowMenuItem` half and, behind it, *a non-image top-level window* —
+         the mechanism 84 rows wait on, which is a window class and never a `Vector`.
+         (~~*"PyFiji has no non-image window registry at all"*~~ — true when #145 wrote it.)
       3. A `WindowListener` on the image window so closing the image cancels the dialog
          (`:34-45`), removed in `dispose` (`:77-81`).
       4. `windowActivated` → `toFront()` + `WindowManager.setWindow(this)` (`:96-100`).
@@ -190,3 +196,42 @@ def new_non_blocking_dialog(title, imp):
             "prefs.options2=2 selects; clear Edit > Options > Misc > "
             "'Non-blocking filter dialogs' to take it")
     return generic_dialog.GenericDialog(title)                       # :292
+
+
+#: `GUI.getMaxWindowBounds(Component)`'s answer for **the main window's screen**, supplied
+#: by whoever owns a toolkit. `ui/main_window` installs it; `None` until it does, which is
+#: `image_plus.show_listener`'s arrangement and its reason — `ij1/` names no Qt, and a
+#: default here would be a screen rectangle nobody measured.
+max_window_bounds_listener = None
+
+
+def max_window_bounds():
+    """`GUI.getMaxWindowBounds(IJ.getInstance())`, GUI.java:60-122 — the work area.
+
+    **No argument, where ij1 has one**, and the argument is the whole of what this
+    reduction gives up. ij1's composite is per-*component*: it reads
+    `component.getGraphicsConfiguration()` for the screen that component is on and falls
+    back to the default device when the component is null (`:84`). Every call site
+    `ij1/` reaches today passes `IJ.getInstance()` — the main window — so PyFiji's seam
+    answers for that one component and the fallback branch is unreachable rather than
+    unbuilt. A second screen makes the two disagree, and `ij1/gui.py`'s docstring already
+    records that the second monitor on this desktop sits at x=2560.
+
+    Everything else about the composite is the caller's, as the module docstring says:
+    `GraphicsConfiguration.getBounds()` shrunk by `Toolkit.getScreenInsets()`, which
+    `QScreen.availableGeometry()` was measured to report identically — `0,0 2560x1392`
+    from both toolkits, with a 48 px taskbar at the bottom.
+
+    Built for [#326](https://github.com/aseeber/PyFiji/issues/326), whose
+    `Window ▸ Cascade` and `Window ▸ Tile` are the first rows to need the rectangle
+    **before** they have a window to ask (`WindowOrganizer.java:31,133`). Every earlier
+    reader had one: `ui/image_window` caches it at construction and
+    `ui/generic_dialog` reads Qt directly.
+
+    Returns `(x, y, w, h)`, the tuple `center` takes as `bounds`.
+    """
+    if max_window_bounds_listener is None:
+        raise RuntimeError(
+            "gui.max_window_bounds_listener is unset. Install ui/main_window "
+            "or a test double before asking ij1/ for a screen rectangle")
+    return max_window_bounds_listener()

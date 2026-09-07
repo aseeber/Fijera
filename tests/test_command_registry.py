@@ -718,9 +718,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     joined are the same class in the same commit and neither half is a majority.
     Also the first where a *third* of a class's rows leave by **delegation** rather than by
     transcription: `*Z Project...`, `*Tile` and `*PNG...` are `Executer` under another label,
-    so two of the three go on refusing — with their *target* rows' sentences, which are counted
-    somewhere else in this queue and not here. A row can leave the backlog and still refuse
-    when what refuses is not it.
+    so two of the three went on refusing — with their *target* rows' sentences, which are
+    counted somewhere else in this queue and not here. A row can leave the backlog and still
+    refuse when what refuses is not it.
+
+    **56 still, after [#326](https://github.com/aseeber/PyFiji/issues/326), and the row that
+    stopped refusing was never in this queue.** `Window ▸ Tile` was `NotBuilt` and not
+    `NeedsMechanism`, so building `ij.plugin.WindowOrganizer` took four rows out of the backlog
+    and none out of here — and it silently un-refused `*Tile` one class over, because that row
+    is `Executer` under another label and follows whatever its target does. Two of the three
+    delegated rows go on refusing became one, with nothing in `ij1/hotkeys.py` edited to make
+    it so. That is the sharpest thing the delegation shape has shown: this queue's head is a
+    fact about targets, and a delegating row's entry in it belongs to somebody else's ticket.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0

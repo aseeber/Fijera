@@ -281,7 +281,24 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: new mechanisms cost one re-derivation, and `_edges` borrowing `macro_fork._guard_tests`
 #: (below) cost the other — every reading in the asset, because a guard read as one literal
 #: where ij1 wrote two is a lost edge on every arm that has one.
-DIGEST = "738febb3421bf8b9e957fae17a3d30b199cf891c2803c91edf113f33d4400b79"
+#:
+#: Moved by [#326](https://github.com/aseeber/PyFiji/issues/326) **with no vocabulary change at
+#: all** — 23 mechanisms in and 23 out, and the only lines that differ are the twenty `sealed`
+#: rows, each by exactly ten in the same direction (357/65 -> 347/75 against an unchanged
+#: population of 422). `calibrate`'s docstring is where this is expected: `sealed` asks what
+#: PyFiji has built and is computed rather than pinned for that reason.
+#:
+#: **The ten rows are the same ten for every mechanism, and they are named** in
+#: `docs/wayfinder/organizer-rows.md` §5 — nine `ij.plugin.frame.*` rows plus `Threads`, each of
+#: which calls `WindowManager.addWindow(this)` in its own constructor (`Channels.java:59` and
+#: eight like it; `ThreadLister.java:22` reaches it through `ij.text.TextWindow`). #326 built
+#: `WindowManager.add_window`, so all ten walks now stop there before reaching any mechanism
+#: site. Worth reading rather than counting: `add_window` omits `Menus.insertWindowMenuItem` in
+#: a **comment**, and `barrier` above asks only whether a `NotTranscribed` is reachable — so
+#: half of ij1's two statements reads as a whole barrier, and every one of the ten still
+#: refuses one call further in. The verdict did not move; only the citation did, which is this
+#: file's own ruling about what a query derives.
+DIGEST = "e6c36e1e7109900d29e9730b3581cf262a6f90328a9ed7242558cebf1632aa32"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

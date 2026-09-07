@@ -71,6 +71,18 @@ class ImageWindow(QWidget):
         #: A frame size `Zoom.setZoom` forced, or `None` while the layout decides —
         #: the same field and the same reason as `image_window.ImageWindow.set_bounds`.
         self._forced = None
+        #: The three `java.awt` calls #326 added, queued for the GUI thread. `None`/`False`
+        #: means nothing is owed; each is consumed by the slot that applies it, so a second
+        #: emit for an unrelated reason cannot re-move or re-raise the window. `set_bounds`
+        #: writes `_pending_move` too — see there.
+        #:
+        #: The last two are **public** and the first is not, because their readers differ:
+        #: `_pending_move` is consumed by this widget's own `_geometry_changed`, and the
+        #: other two by `MainWindow._front`, which is one slot for every window the `front`
+        #: signal can carry and reads them off whichever object arrives.
+        self._pending_move = None
+        self.pending_front = False
+        self.pending_state = None
         self.canvas.fit(int(iw * mag), int(ih * mag))
         self._place()
         self.setStyleSheet(
@@ -171,7 +183,28 @@ class ImageWindow(QWidget):
         marshal().geometry.emit(self.imp)
 
     def set_bounds(self, x, y, width, height):
-        """`setBounds` — move and force a size, then lay out. See the ij1 twin."""
+        """`setBounds` — move and force a size, then lay out. See the ij1 twin.
+
+        **The move was declared here and never performed until #326.** This method wrote
+        `frame_origin`, `_geometry_changed` never called Qt's `move`, and `_place` overwrote
+        the field from `self.pos()` on the next layout — so the window stayed where it was
+        and `bounds()` agreed with it, which is why nothing read wrong.
+
+        **Two callers, and only one of them made it a no-op.** `set_size` passes
+        `*self.frame_origin` — literally the current origin — and that is the path
+        `Zoom.setZoom`'s area-selection branch takes (`Zoom.java:222`, `win.setSize`, not
+        `setBounds`). `maximize` is the other, and it passes `maximum_bounds`' rectangle,
+        whose origin is `xloc, maxWindow.y` and is generally **not** where the window is. So
+        `Image ▸ Zoom ▸ Maximize` resized this window and never moved it, where ij1's
+        `setLocationAndSize(rect.x, rect.y, …)` (`ImageWindow.java:727-731`) does both — and
+        `image_window.ImageWindow`, the other implementation of #295's protocol, moved
+        correctly the whole time, because its `set_bounds` is an assignment to `self.x`.
+        A divergence between two implementations of one protocol, on a row that runs.
+
+        `set_location` needed a real move, all three callers now share one, and the
+        docstring's first sentence is true for the first time.
+        """
+        self._pending_move = (x, y)
         self.frame_origin = (x, y)
         self._forced = (width, height)
         marshal().geometry.emit(self.imp)
@@ -186,6 +219,52 @@ class ImageWindow(QWidget):
         `image_window.MIN_FRAME_WIDTH` is where the measurement that says so lives.
         """
         self.set_bounds(*self.frame_origin, width, height)
+
+    # -- java.awt, as ij.plugin.WindowOrganizer sees it (#326) --------------
+    def set_location(self, x, y):
+        """`java.awt.Component.setLocation(int,int)` — move, and leave the size alone.
+
+        **The move is pending until the GUI thread takes it**, and it is a field rather
+        than a call for the same reason `pack` emits: `Window ▸ Cascade` runs on a
+        command's thread and Qt will not have a widget moved there. `_geometry_changed`
+        applies it.
+
+        `frame_origin` is written here as well as queued, so `bounds()` — which a command
+        may read on the next line, and `tile_windows` does — reports where the window is
+        going rather than where it was. That is the same mirror `_place` maintains for the
+        size, and the same reason: the arithmetic is the answer, not the widget.
+        """
+        self._pending_move = (x, y)
+        self.frame_origin = (x, y)
+        marshal().geometry.emit(self.imp)
+
+    def to_front(self):
+        """`java.awt.Window.toFront()` — raise, through the Marshal.
+
+        Carries `WindowManager.toFront`'s un-iconify (`WindowManager.java:642-643`) as
+        well, because the guard is `getState()==Frame.ICONIFIED` and only this end can
+        read it: minimising is the window manager's doing and nothing tells `ij1/` about
+        it. See `ij1/window_manager.to_front` for why the pair is split here and not
+        there.
+        """
+        self.pending_front = True
+        marshal().front.emit(self)
+
+    def set_extended_state(self, state):
+        """`java.awt.Frame.setExtendedState(int)`, with `NORMAL` as the only caller's value.
+
+        **It rides the `front` signal and does not raise anything**, which is the whole of
+        why the far end reads two flags off this widget instead of acting on the signal
+        alone. `WindowOrganizer` calls this and then `setLocation` (`:142` then `:156`,
+        `:111` then `:112`), never this alone; a slot that raised on every emit would
+        reorder every window a `Tile` un-maximises before it has moved it.
+
+        A frameless `QWidget` can still be maximised by the window manager — nothing on
+        this window offers it, which is why the state is restored rather than assumed
+        clear.
+        """
+        self.pending_state = state
+        marshal().front.emit(self)
 
     def maximize(self):
         """`ImageWindow.maximize`, ImageWindow.java:575-581 — with this window's insets.
@@ -202,9 +281,18 @@ class ImageWindow(QWidget):
         self.pack()                                       # :730
 
     def _geometry_changed(self, imp):
-        """`pack()`/`setBounds`'s far end. One signal, every window."""
+        """`pack()`/`setBounds`/`setLocation`'s far end. One signal, every window.
+
+        The move goes **first** and is consumed, so a later `pack` from a zoom does not
+        drag the window back to wherever the last explicit move put it — `_place` reads
+        `self.pos()` back into `frame_origin` and a user who dragged the window would
+        otherwise see it jump on the next repaint.
+        """
         if imp is not self.imp:
             return
+        if self._pending_move is not None:
+            self.move(*self._pending_move)
+            self._pending_move = None
         c = self.canvas.state
         self.canvas.fit(c.dst_width, c.dst_height)
         if self._forced is None:

@@ -272,7 +272,20 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: arguments to `_refuse` and hands every other one to `Executer`, so it has no terminal raise
 #: at all — the first module in this tree whose command class cannot fail to answer. `commands`
 #: has the opposite shape one file over and its `else` is the reason.
-MODULES = 122               # .py files under src/pyfiji that parse
+#: **122 -> 123 with [#326](https://github.com/aseeber/PyFiji/issues/326), and the other two do
+#: not move at all** — a module arrives and neither refusal pin follows it.
+#: `ij1/window_organizer.py` transcribes all 189 lines of `ij.plugin.WindowOrganizer` with no
+#: `raise NotTranscribed` anywhere in it, because all four of the class's arms are built and the
+#: three things it does not transcribe are each unreachable rather than refused:
+#: `imp.setIJMenuBar`'s two readers are a macOS branch and a wait inside `show()`, and
+#: `tileWindows`' plot guard tests for a class PyFiji does not have.
+#:
+#: **It is the third module in the package that declares menu rows and raises nothing**, not the
+#: first — `ij1/zoom.py` and `ij1/writer.py` are the other two, and `plugins.py` has the property
+#: without the rows. So the shape a class ticket leaving no residue makes here is *a module that
+#: moves `MODULES` and nothing else*, and that shape has a precedent; what #326 adds is the first
+#: time it arrives with the class's whole file transcribed rather than the reachable part of one.
+MODULES = 123               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 132         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 26    # of those, the ones `claim_audit.refusing_functions` also sees
 
