@@ -916,6 +916,30 @@ disable_undo: bool = False
 #: [#288](https://github.com/aseeber/PyFiji/issues/288).
 keep_arrow_selections: bool = False
 
+#: `Prefs.verticalProfile` (`Prefs.java:128`) — `disable_undo`'s shape a third time: **a plain
+#: `public static boolean` with no load line, no save line and no bit in either options word.**
+#: It never reaches `IJ_Prefs.txt` in either direction, so `Key` and `Bit` are both the wrong
+#: shape for it, and `False` — ij1's own declared value — is what every session has.
+#:
+#: Its writers and readers are the pair that makes it worth a name here rather than a literal:
+#: `Profiler.doOptions:95` is the only writer a click can reach (`Functions.java:2986` is the
+#: macro interpreter putting back what `:2947` saved), and it is read at `Profiler.run:19` and
+#: `RoiManager.java:1306` as the left disjunct of `Prefs.verticalProfile||IJ.altKeyDown()`. So
+#: it decides whether `Analyze ▸ Plot Profile` averages a rectangle's columns or its rows, from
+#: a checkbox two submenus away — the shape `options.py`'s header calls a setting that leaves
+#: its own submenu. [#325](https://github.com/aseeber/PyFiji/issues/325).
+vertical_profile: bool = False
+
+#: `Prefs.autoLivePlots` (`Prefs.java:193`) — the same shape, and the one of the two whose
+#: single reader is inside the mechanism itself: `PlotWindow.java:269`,
+#: `if (Prefs.autoLivePlots && bgThread==null)`, which starts the background thread that
+#: re-plots on every selection change. `Profiler.doOptions:97` is its only writer.
+#:
+#: **So this field is written by a row PyFiji can reach and read by nothing PyFiji has** — the
+#: split `options.py` states as a rule: storing the value ij1 stores is the row's job and
+#: having a reader for it is the other row's. [#325](https://github.com/aseeber/PyFiji/issues/325).
+auto_live_plots: bool = False
+
 #: `Prefs.blackBackground` (`Prefs.java:76`), **read through `bit()` and not as a field**,
 #: because it *is* a bit: `loadOptions` sets it from bit 4 at `:560` and `saveOptions`
 #: writes it back at `:606`.
@@ -1244,6 +1268,101 @@ IMPORT_SEQUENCE_DIR = Key(
          "options. So only a real click reaches the write — which is why #41's "
          "reference run read the key at entry and at exit and found it unchanged, "
          "and why that reading is an assertion rather than a precaution.",
+)
+
+#: `PlotWindow.PREFS_WIDTH` / `PREFS_HEIGHT`, `PlotWindow.java:27-28` — the plot frame's
+#: default size, and the two of `Edit ▸ Options ▸ Plots...`' nine settings that round-trip.
+#:
+#: Read in `PlotWindow`'s static initialiser (`:108-109`) and written by
+#: `PlotWindow.savePreferences` (`:781-782`), so `persisted` is true of both and it is *true*.
+#: That is worth saying out loud because it is not true of `PLOT_OPTIONS` below, which
+#: `persisted` also calls true — see that key's note for the one place this registry's own
+#: property is too coarse. [#325](https://github.com/aseeber/PyFiji/issues/325).
+PLOT_WIDTH = Key(
+    "pp.width", 600,
+    load="PlotWindow.java:108, in the static initialiser",
+    save="PlotWindow.java:781, PlotWindow.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="`PlotWindow.WIDTH` is 600 (`:24`) and is the default the read passes. **The "
+         "static initialiser has a guard PyFiji cannot take**: `:111-113` puts both back to "
+         "600x340 when `plotWidth>screen.width && plotHeight>screen.height`, and "
+         "`IJ.getScreenSize` is not transcribed — so a file whose pp.width and pp.height "
+         "both exceed the monitor is read here where ij1 would discard it. An `&&`, so one "
+         "oversized dimension is kept by ij1 too; `ij1/plot_window.py` carries the absence.",
+)
+
+PLOT_HEIGHT = Key(
+    "pp.height", 340,
+    load="PlotWindow.java:109, in the static initialiser",
+    save="PlotWindow.java:782, PlotWindow.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="`PlotWindow.HEIGHT` is 340 (`:25`). Half of the one guard `PLOT_WIDTH`'s note "
+         "names, and the reference's own plot is 696x405 including its margins "
+         "(`command-effects.tsv`, `Plot Profile`: `img.w=696; img.h=405`) — so the two keys "
+         "are the *frame* and not the window, which is what `Plot.getMinimumSize` at "
+         "`Plot.java:518-519` says by adding four margins to them.",
+)
+
+PLOT_FONT_SIZE = Key(
+    "pp.fontsize", 14,
+    load="PlotWindow.java:52, a static field initialiser",
+    save="PlotWindow.java:783, via PlotWindow.getDefaultFontSize()",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="`FPS`'s shape exactly — a field initialiser rather than a line in the static "
+         "block, so it is read whenever the class loads and not in the block's order. "
+         "`PlotWindow.FONT_SIZE` is 14 (`:26`). The third and last of the nine settings "
+         "`Edit ▸ Options ▸ Plots...` writes that survives a restart.",
+)
+
+#: `PlotWindow.OPTIONS`, `PlotWindow.java:66` — six named bits, and **the one written is not
+#: the one read.**
+#:
+#: `SAVE_X_VALUES=1, AUTO_CLOSE=2, LIST_VALUES=4, INTERPOLATE=8, NO_GRID_LINES=16,
+#: NO_TICKS=32` (`:67-72`). The static initialiser reads the word once and masks exactly one
+#: bit out of it — `autoClose = (options&AUTO_CLOSE)!=0` (`:106-107`) — and
+#: `savePreferences` builds a **fresh local** word containing exactly one bit, and it is a
+#: different one: `if (!interpolate) options |= INTERPOLATE` (`:784-786`). Nothing else in
+#: `PlotWindow.java` reads or writes either the field or the key.
+#:
+#: So the round trip is empty in both directions. `interpolate` is written and never read
+#: back, `autoClose` is read from a bit nothing writes, and the other four bits are named
+#: constants no statement mentions again. `AUTO_CLOSE` is 2 while the read's own default is
+#: `SAVE_X_VALUES` = 1, so a machine with no prefs file and a machine whose last session
+#: unticked *Interpolate* (word = 8) both start with `autoClose` false — the same answer the
+#: declaration gives.
+#:
+#: **`Key.persisted` says true here and means nothing**, which is this registry's own
+#: property meeting a key it was not shaped for: `persisted` asks whether the key has a load
+#: site and a save site, and this one has both while carrying zero settings across a
+#: restart. The property is right about the file and wrong about the settings, and the
+#: distinction only exists because the load and the save disagree about *which bits*.
+#:
+#: A bitfield with bits on one side only is not new here — `Bit.loaded` is that record and
+#: `INERT_DIFFERENCES` names four of `prefs.options`'. What is new is that this key has
+#: **nothing in the middle**: `prefs.options` also has bits that round-trip, so a setting can
+#: survive it. `docs/wayfinder/profiler-rows.md` §4 and
+#: [#325](https://github.com/aseeber/PyFiji/issues/325).
+#:
+#: **Not `Bit`s**, deliberately. `bit()` above picks its word off membership in
+#: `OPTIONS_BITS`/`OPTIONS2_BITS`, so a `Bit` for `AUTO_CLOSE` would be masked against
+#: `prefs.options` — silently, and against a real bit of it (`INTERPOLATE`, position 1's
+#: neighbourhood). These six are `PlotWindow`'s own private constants and they live in
+#: `ij1/plot_window.py` where ij1 declares them.
+PLOT_OPTIONS = Key(
+    "pp.options", 1,
+    load="PlotWindow.java:106, in the static initialiser",
+    save="PlotWindow.java:786, PlotWindow.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The default the read passes is `SAVE_X_VALUES` (1), not 0 — so an install with "
+         "no file reads 1 and masks `AUTO_CLOSE` (2) out of it to false. DECLARED "
+         "DIVERGENCE on the write half and it is ADR 0011's: PyFiji never runs "
+         "`Prefs.savePreferences`, so the one bit ij1 commits at quit is one PyFiji leaves "
+         "alone. That divergence costs nothing measurable here, because the bit ij1 writes "
+         "is one ij1 never reads.",
 )
 
 #: `GelAnalyzer.OPTIONS`, `GelAnalyzer.java:17` — the three `Analyze ▸ Gels` flags packed

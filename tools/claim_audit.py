@@ -714,6 +714,16 @@ def owed_by_a_prose_ruling() -> frozenset[str]:
     than as what is missing (`ImagePlus`, and ADR 0007 is why), and a refusing class citing its
     own arm's line in ij1's source (`ImageMath`). None is the prose shape #171 turned this on
     for, and `tests/test_claim_audit.py` holds the census with a line on each.
+
+    **And it can move with no sentence being written**, which
+    [#325](https://github.com/aseeber/PyFiji/issues/325) measured and which is a property of
+    this derivation rather than of any ruling: the loop below asks `transcribes` about the
+    names in *today's* tables, so a module that transcribes part of a class puts **every**
+    refusal naming that class into this set at once. `ij1/profile_plot.py` holds
+    `ij.gui.ProfilePlot`'s two static fields and neither of the members
+    `mechanism_reach.SITES` names, and four rulings — three of them another module's —
+    joined on that commit without one of them changing. So a reader who finds a name here
+    should ask which of the two moved, the sentence or the tree.
     """
     owed: set[str] = set()
     for table in (_executer().MECHANISM_GAPS, _executer().OPEN_SAMPLES_GAPS):
