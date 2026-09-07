@@ -123,7 +123,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "00bd2b8d1621f7df9f836f8900541b6839104ae4969dad67f40cac256c640bbb"
+DIGEST = "a13d6b211bb9a09002a1b7a2b66265da2bc1513952ea1e345154fd425403d922"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -1196,10 +1196,17 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "the fork's other arm",
         "a checkbox read false",
         "FFT.java:51-56,506,515-516; GenericDialog.java:1347-1350",
-        "Measure the other arm, not this one: re-drive the row through #155's re-drive machinery with "
-        "`do path=<tmp>/o.tif` (and separately `raw`, `fourier`, `complex`, `reuse`) and record that "
-        "cell. macro-fork.tsv already tiers this row `checkbox` / `one arm of two` with sites at "
-        "FFT.showDialog:497-506, so the row's evidence closes...",
+        "READ AGAIN BY #324, WHICH TRANSCRIBED THE CLASS AND FOUND THE ARM THIS RULING WANTS MEASURED "
+        "IS NOT THE ONE THAT BLOCKS: the row refuses in PyFiji before either arm, on GridBagLayout's "
+        "column-growth pass, because every widget of this dialog is gridwidth 2 and none of its "
+        "fields is a label/field pair (ij1/fft.py's header, ij1/generic_dialog.py:604-619). So the "
+        "prescription stands but its priority is second — the mechanism has to land before a "
+        "measured `do path=` cell can be compared to anything. Still worth taking: re-drive through "
+        "#155's machinery with `do path=<tmp>/o.tif` (and separately `raw`, `fourier`, `complex`, "
+        "`reuse`) and record that cell; macro-fork.tsv already tiers this row `checkbox` / `one arm "
+        "of two` with sites at FFT.showDialog:497-506. What #324 did close is the *empty* half: the "
+        "macro arm is transcribed and reproduces this cell, since GenericDialog.show_dialog returns "
+        "at :1509-1512 before it lays anything out. tests/test_fft.py asserts both halves.",
         "With Macro.getOptions() non-null every checkbox is read from the options string, which "
         "carries only `path=`, so getNextBoolean returns false (GenericDialog.java:1347-1350); "
         "`iDoFFT` is false at FFT.java:516 and run() returns at :56 without transforming anything. "

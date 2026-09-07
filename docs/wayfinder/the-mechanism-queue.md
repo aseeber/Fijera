@@ -59,6 +59,34 @@ Read the live table off `--pane mechanism`, never off this one: the vocabulary i
 enforced, so a mechanism paid and a mechanism created both go red on the commit that does it, and
 #158's commit did both.
 
+> **The vocabulary reached 25 with [#324](https://github.com/aseeber/PyFiji/issues/324)**, and
+> its second name is the first entry in it that is **not an ij1 class or method at all**:
+> `GridBagLayout's column-growth pass`. Every widget of `Process ▸ FFT ▸ FFT Options...` is
+> transcribed and every answer it reads back is a `getNextBoolean` `ij1/generic_dialog.py` has;
+> what it cannot do is place them, because ij1 gives a checkbox and a message `gridwidth = 2`
+> and only a label/field pair makes a single-column cell — so a dialog with no field has two
+> zero-width columns and `arrange_grid` refuses on the first spanning cell.
+>
+> That matters to §3's own subject, which is how a mechanism gets *sited*: this one has no
+> node in ij1's class graph, so `mechanism_reach.SITES` names `GenericDialog.addCheckbox` as
+> an **admitted substitute** and says so at length. #290 met the same situation and answered
+> it by leaving the gap in prose; that was available there because the row named a second
+> mechanism with a real site, and here the layout is the row's *only* refusal — a `MENU_GAPS`
+> sentence naming nothing the table declares fails `command_survey --check`. So the choice was
+> a site that over-reports or a row left `NotBuilt` with its reading unwritten.
+>
+> The other of #324's two, `ij.process.FHT`, is the ordinary shape and carries an ordinary
+> warning: **its row will not run the day the mechanism lands, and its sentence says so out
+> loud.** Whether an earlier entry is in the same position is not claimed here — nothing
+> derives it, and the pane's own closing line already says this queue counts rows that *run*
+> and not rows that are gated.
+> `pad` reads `ImageStatistics.getStatistics(ip, MEAN, null)` for a padded border's
+> fill value (`FFT.java:348`) and `doForwardTransform` reads `ps.getStats().mean` two
+> statements after the window is shown (`:289`), so `ij.process.ImageStatistics` gates
+> `Process ▸ FFT ▸ FFT` from behind the transform. The queue's *one row here is one row that
+> runs the day that mechanism lands* is a floor and not a promise, and this row is where that
+> was written down rather than left to be discovered.
+
 **Why this and not rows-gated: a row that refuses by name has already had its arm read**, once,
 by whoever transcribed it, and the mechanism it waits on is recorded where the row lives. So the
 ranking needs no scan and no judgement. Rows-gated needs both, and ADR 0014's #106 addendum is
