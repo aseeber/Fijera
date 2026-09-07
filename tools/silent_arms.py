@@ -252,7 +252,15 @@ WINDOW = 4
 #: that a growing corpus pushes up, and the test is the derivation. Set above 127 with the same
 #: headroom the original had over 103 -- about a sixth -- so an ordinary ticket's docstrings do
 #: not move it again.
-POPULATION_FLOOR = 145
+#: **168 with [#326](https://github.com/aseeber/PyFiji/issues/326)**, forced the same way: that
+#: ticket's `window_organizer.py`, with its edits to `hotkeys.py`, `window_manager.py`,
+#: `image_plus.py` and `ui/command_finder.py`, took `block` 141 -> 144 and `inline` 47 -> 50,
+#: and 144 is one short of 145, so the next docstring anywhere would have moved it. Set above
+#: 144 with the same headroom -- about a sixth -- for the same reason. The branch first derived
+#: 145 block sites and went red on this clause in the merge gate; the 145th was an item in that
+#: module's block describing an arm that IS transcribed and read live, `titlebarHeight`'s Mac
+#: test, which was never an absence and now lives only in the function's own docstring.
+POPULATION_FLOOR = 168
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
@@ -320,7 +328,15 @@ POPULATION_FLOOR = 145
 #: does nothing; the other nine sit in the two refusing arms. So the upper bound is doing
 #: exactly what its docstring says — counting rows that *could* be silent, on a module where
 #: the reading says neither is — and `docs/wayfinder/analyzer-arms.md` §3 is that reading.
-ROW_EXPOSURE = 54
+#: **54 -> 58 with [#326](https://github.com/aseeber/PyFiji/issues/326), and the arithmetic
+#: holds a sixth time**: `ij1/window_organizer.py` backs four rows -- `Show All`, `Cascade`,
+#: `Tile` and `Main Window [enter]` -- names three absences, and all four rows run, so all four
+#: arrive here. Each absence is on an arm none of the four takes: `setIJMenuBar` is a field
+#: written by two arms and read by nothing on this platform's live path, the unfrozen-plot
+#: guard needs a `PlotWindow` no caller can hand it, and `getImagePlus`'s only use is the
+#: first. `docs/wayfinder/organizer-rows.md` is that reading. This pin moved in the merge gate
+#: rather than in the ticket: the branch shipped with it at 54 and the gate refused it.
+ROW_EXPOSURE = 58
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

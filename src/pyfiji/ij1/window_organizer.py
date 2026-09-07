@@ -90,9 +90,6 @@ NOT TRANSCRIBED, and each for its own reason
   wait on and this is the window class behind it.
 * **`win.getImagePlus()`** (`:117`, `:160`), whose only use at both sites is the
   `setIJMenuBar` above. Not adding it keeps the window protocol at twelve methods.
-* **`titlebarHeight`'s Mac arm** (`:12`), `IJ.isMacintosh()?40:20`. Read live rather than
-  pinned — `IJ.is_macintosh()` is a call here, so a Mac gets 40 and the arithmetic moves
-  with it. It is the one platform term in the file.
 """
 from __future__ import annotations
 
@@ -117,7 +114,7 @@ def titlebar_height():
     is built per invocation (`Executer` constructs the plugin each run), so reading it per
     call is the same value at the same moments. A method rather than a module constant
     because `IJ.is_macintosh()` is a live read and a constant would freeze whichever
-    platform imported this module first.
+    platform imported this module first. It is the one platform term in the file.
 
     It is added to every window's *height* in `tile_windows` and to nothing in
     `cascade_windows`, which is the asymmetry ij1's own two methods have: tiling budgets
