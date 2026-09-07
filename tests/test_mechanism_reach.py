@@ -129,9 +129,18 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     not derive, and a derived name the pin does not hold — because the two failures have
     different consequences. The first over-exempts and the second under-exempts, and only the
     first would ever be written by hand.
+
+    **Three to four with [#308](https://github.com/aseeber/PyFiji/issues/308)**, and the fourth
+    is what `NARROW_REACH`'s own note said raising that constant to `2` might one day admit:
+    `java.awt.print.PrinterJob` reaches `ij.plugin.filter.Printer`'s `setup` and `print` arms,
+    two different arms rather than one branch carrying two labels. It does **not** owe
+    `partial > guarded` — `guarded`, `partial` and `sealed` all read 420 of 422 — so the
+    stronger equality the exemption rests on holds, and `test_a_narrow_mechanism_the_
+    completions_start_reaching_is_a_finding` below is the clause that would say if it stopped.
     """
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
-                         "a menu bar that gains a row after the build"), (
+                         "a menu bar that gains a row after the build",
+                         "java.awt.print.PrinterJob"), (
         "this test's premise; re-read the pin before editing")
 
     monkeypatch.setattr(mr, "NARROW", mr.NARROW + ("ij.io.SaveDialog",))

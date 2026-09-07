@@ -11,6 +11,12 @@ GenericDialog.addSlider	method	421	1	422
 GenericDialog.addSlider	guarded	420	2	422
 GenericDialog.addSlider	partial	369	53	422
 GenericDialog.addSlider	sealed	350	72	422
+GenericDialog.enableYesNoCancel	name	322	100	422
+GenericDialog.enableYesNoCancel	class	422	0	422
+GenericDialog.enableYesNoCancel	method	421	1	422
+GenericDialog.enableYesNoCancel	guarded	420	2	422
+GenericDialog.enableYesNoCancel	partial	367	55	422
+GenericDialog.enableYesNoCancel	sealed	347	75	422
 GridBagLayout's column-growth pass	name	322	100	422
 GridBagLayout's column-growth pass	class	422	0	422
 GridBagLayout's column-growth pass	method	421	1	422
@@ -143,6 +149,12 @@ ij.process.FHT	method	421	1	422
 ij.process.FHT	guarded	420	2	422
 ij.process.FHT	partial	367	55	422
 ij.process.FHT	sealed	349	73	422
+java.awt.print.PrinterJob	name	7	415	422
+java.awt.print.PrinterJob	class	422	0	422
+java.awt.print.PrinterJob	method	2	420	422
+java.awt.print.PrinterJob	guarded	2	420	422
+java.awt.print.PrinterJob	partial	2	420	422
+java.awt.print.PrinterJob	sealed	2	420	422
 the toolbar's macro-tool slots	name	92	330	422
 the toolbar's macro-tool slots	class	422	0	422
 the toolbar's macro-tool slots	method	421	1	422

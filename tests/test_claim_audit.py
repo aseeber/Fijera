@@ -847,6 +847,28 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         four *false* claims survived four documented blind spots; here a set of true claims
         becomes a collision because somebody else's file landed.
 
+    **Seventeen to eighteen with [#308](https://github.com/aseeber/PyFiji/issues/308)**, and
+    the ticket added two sentences of which only one moved this set — which is the finding,
+    because the other one was written the same way.
+
+      * `Printer.pageSetup` is the **fourth** shape a third time, `FFT`'s and
+        `Profiler.doOptions`' instance exactly: the refusing class's own name, appearing in the
+        sentence only inside the citation `Printer.pageSetup:48`, on a commit that also added
+        `ij1/printer.py`. Not sharpenable for their reason — the citation is the one thing in
+        the sentence a reader can open.
+      * **`Printer.print` is cited the same way in the other sentence and is NOT here**, and
+        the reason is an **eighth** shape: `transcribes` asks the module for the *method*, and
+        `ij1/printer.py` calls it `print_image` because ij1's two `print` overloads have no
+        Python spelling and the name is a builtin besides. So this set is sensitive to
+        PyFiji's own naming and not only to the sentence and the tree — a method renamed
+        around a language collision is invisible to it, and the honest answer for
+        `Printer.print(ImagePlus)` is that PyFiji *does* transcribe it.
+      * Recorded rather than fixed. Making `transcribes` follow a rename needs a table of what
+        PyFiji renamed and why, which nothing in this tree keeps, and inventing one here would
+        re-verdict every sentence in both tables. This is one measured instance and no claim
+        about how many others there are; `ij1/printer.py`'s own docstring is where the rename
+        is stated, so the next reader of this paragraph has somewhere to start.
+
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
@@ -860,7 +882,12 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Measure" + "ments", "Comm" + "ands",
         "Menus." + "installPlugin", "Menus." + "getCommands",
         "ResultsTable." + "show",
-        "Profiler." + "doOptions", "ij.gui." + "Profile" + "Plot"})
+        "Profiler." + "doOptions", "ij.gui." + "Profile" + "Plot",
+        "Printer." + "pageSetup"})
+    assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
+        "the census paragraph above says this name is absent because ij1/printer.py renamed "
+        "the method around a Python builtin; if it has arrived, either the module gained a "
+        "`print` or `transcribes` learned to follow a rename, and the paragraph is stale")
 
     ex = ca._executer()
     monkeypatch.setitem(ex.MECHANISM_GAPS, "Fonts...",

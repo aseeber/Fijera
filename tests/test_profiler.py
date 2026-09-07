@@ -258,10 +258,16 @@ def test_arrange_grids_docstring_now_says_the_cause_was_not_necessary():
     in the same place as `test_fft`'s: `Edit ▸ Options ▸ Roi Defaults...` is the fourth row to
     reach the raise. This ticket's own sentence — *sufficient and it is not necessary* — is
     what that row confirms from a third fielded dialog, and it is asserted here unchanged.
+
+    **Four to five with [#308](https://github.com/aseeber/PyFiji/issues/308)**, whose row is
+    the second fielded dialog to reach the raise after this one — `File ▸ Page Setup...` has an
+    `addNumericField` and refuses on a checkbox spanning its two columns. So *sufficient and
+    not necessary* now has two instances rather than one, which is what turns it from a
+    correction into a rule; the assertion on that phrase below is unchanged and is the point.
     """
     doc = generic_dialog.arrange_grid.__doc__
-    assert "**Four rows reach it" in doc, (
-        "#302 added Edit > Options > Roi Defaults... -- see this test's docstring")
+    assert "**Five rows reach it" in doc, (
+        "#308 added File > Page Setup... -- see this test's docstring")
     assert "sufficient and it is not necessary" in doc
     assert "profiler.plot_defaults_dialog" in doc
     assert "166 px against their 132" in doc

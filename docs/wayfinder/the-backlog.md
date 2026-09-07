@@ -228,6 +228,32 @@ something PyFiji *has*.
 > `report_mechanism_queue`'s docstring is the account and
 > `tests/test_roi_defaults.py` pins which labels they are. Counting rows there means grading a
 > projection of `classify_row`, so the wording moved and the derivation did not.
+>
+> **63 labels on 27 mechanisms with [#308](https://github.com/aseeber/PyFiji/issues/308), and
+> the seventh kind's *fourth* row is the one that shows the kind has a boundary.**
+> `File ▸ Page Setup...` reaches the same `arrange_grid` refusal as the three above — and it is
+> the first of the four whose dialog a **zero-width measurer lays out**, at 52x199. So *"the
+> verdict does not depend on the measurer"* was a claim about four dialogs rather than about the
+> raise, and #302's one-pixel margin was the warning rather than the floor. What overflows here
+> is `Center on page` at 124 px against 107, on two columns that come entirely from
+> `addNumericField("Scale:", scaling, 0, 3, "%")` — a six-character label and a field that
+> `GenericDialog.java:184` narrows to one column.
+>
+> **And this row's own gap is one statement earlier *only sometimes*, which no earlier residue
+> here has been.** `Printer.pageSetup` reads the current image at `:35`; with one open it stops
+> at `gd.enableYesNoCancel(" OK ", "Print")` (`:48`) and with none open it never reaches that
+> call at all. Both specimens of the effect reference carry an image, so the row is filed under
+> the widget — and the queue's limit is sharper here than at #325's row, because paying that
+> widget moves the row from one refusal to the other **and makes the geometry worse**: ij1's
+> three-button row for this dialog is 149 px where PyFiji's two-button row is 111, against the
+> same 107 px of columns. Three of the 27 names now carry a row that still refuses after the
+> name is paid, and this is the first where the evidence is a second arm of the row itself.
+>
+> The other name, `java.awt.print.PrinterJob`, is the seventh kind's **opposite**: not a residue
+> a reader would look for in the wrong file, but a row whose whole body is a subsystem outside
+> the JVM. `docs/wayfinder/the-scope-floor.md` §2 had already ruled it *buildable* — `QPrinter`
+> exists — and §5 separates that from the effect reference declining to drive it, so it is a
+> mechanism rather than a `NoFaithfulForm` ruling. `docs/wayfinder/printer-rows.md`.
 
 Folding the eleven into `NotBuilt` would make the total right and the **shape** invisible, which
 is the error being corrected rather than a nicety: the two are different amounts of work, and the

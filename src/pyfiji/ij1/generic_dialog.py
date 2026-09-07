@@ -577,12 +577,15 @@ def arrange_grid(cells, measure):
 
     Where a spanning cell is wider than the columns it spans, real `GridBagLayout`
     grows them. (~~*"Nothing measured reaches that — the button panel is 111 px inside
-    a 226 px span"*~~ until [#324](https://github.com/aseeber/PyFiji/issues/324).) So
-    rather than invent a distribution rule and dress it as transcription, it raises.
-    `CONTEXT.md`'s twelfth caution is about lines that do nothing while their comment
-    claims a mechanism; a guessed one is worse.
+    a 226 px span"*~~ until [#324](https://github.com/aseeber/PyFiji/issues/324) struck
+    the first half and [#308](https://github.com/aseeber/PyFiji/issues/308) the second:
+    on `File ▸ Page Setup...` the button panel is 111 px inside a **107 px** span, so the
+    very cell that sentence chose to show nothing reaches the growth pass is over the
+    line itself.) So rather than invent a distribution rule and dress it as
+    transcription, it raises. `CONTEXT.md`'s twelfth caution is about lines that do
+    nothing while their comment claims a mechanism; a guessed one is worse.
 
-    **Four rows reach it, and the first has been reaching it since #288.**
+    **Five rows reach it, and the first has been reaching it since #288.**
     ij1 gives every widget `gridwidth = 2` except a label/field pair, so a dialog with
     no `addNumericField`, `addStringField` or `addChoice` in it has no single-column
     cell at all and both columns come out 0 px wide:
@@ -625,12 +628,34 @@ def arrange_grid(cells, measure):
     geometry more than ever. `tests/test_roi_defaults.py` pins each margin rather than the
     verdict.
 
+    **The fifth arrived with [#308](https://github.com/aseeber/PyFiji/issues/308) and it is
+    where "measurer-independent" stops holding at all:**
+
+        File ▸ Page Setup...                 `printer.page_setup_dialog` — five or six
+                                             checkboxes over the two columns of one
+                                             `addNumericField`, `Center on page` needing
+                                             124 px where they give 107
+
+    **A zero-width measurer lays this one out**, at 52x199, where all four above still refuse
+    under it. So the verdict *does* depend on the measurer here, and the four earlier rows are
+    the reason that reads as a change rather than a discovery: their spanning cells carry
+    insets or sit over zero-width columns, and this dialog's carry neither — strings are the
+    whole of its overflow. #302's one-pixel margin was the warning; this is the row that spends
+    it, and the honest form of the claim is now *four dialogs refuse under every measurer and a
+    fifth refuses under the two that measure text*.
+
+    Its **button panel** is over the line too, at 111 px against the same 107 — the sentence at
+    the top of this docstring, on the very next dialog — and ij1's own is worse: `Page Setup...`
+    calls `enableYesNoCancel(" OK ", "Print")`, which relabels OK and adds a third button, for
+    149 px. `tests/test_printer.py` pins all four numbers.
+
     So the raise below is not a hypothetical guard any more, and closing it is a ticket
     rather than a line: it needs a **measured** dialog geometry, and no committed reference
     has one — `docs/wayfinder/dialog-position.md` measures dialogs that all have fields,
     and it measures none that overflow. `tests/test_fft.py` asserts the first two rows
-    against it and `tests/test_profiler.py` the third under all three measurers, in the
-    direction that fails when somebody fixes any of them.
+    against it, `tests/test_profiler.py` the third under all three measurers and
+    `tests/test_printer.py` the fifth under all three, in the direction that fails when
+    somebody fixes any of them.
 
     Returns `(client_width, client_height)`, with each cell's `x/y/w/h` filled in.
     """
