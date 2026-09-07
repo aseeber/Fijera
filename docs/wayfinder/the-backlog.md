@@ -210,6 +210,24 @@ something PyFiji *has*.
 > `ij.process.FHT` leaves `Process ▸ FFT ▸ FFT` one `getStats()` short. Two of the 25 names now
 > carry such a row, and both say so per row in the module rather than in the count.
 > `docs/wayfinder/profiler-rows.md` §3.
+>
+> **61 labels on 25 mechanisms with [#302](https://github.com/aseeber/PyFiji/issues/302), and
+> the unit in that sentence is the finding.** `Edit ▸ Options ▸ Roi Defaults...` is the seventh
+> kind's *third* row and the column-growth pass's *second* queue entry, which are different
+> numbers because `Edit ▸ Options ▸ Plots...` is filed under the widget it waits on and not
+> under the layout behind it. It also refuses **by one pixel** — 214 px against 213 on ij1's own
+> advances, where #324's row was 90 against 0 and #325's 166 against 132 — so *"the verdict
+> does not depend on the measurer"* is true for a third time and is a much weaker claim than
+> it was the first two: widen the dialog's 15-column `Name:` field by one column and it fits
+> at `Dialog 12` while still failing a crude and a zero measurer.
+>
+> And the queue's own total says `labels` now rather than `rows`, because this row is a label
+> at **two** paths — the menu bar's and the ROI popup's. `Analyze ▸ Measure` already was one,
+> so the pane's promise (*one row here is one row that runs the day that mechanism lands*) was
+> undercounting by one before this ticket and undercounts by two after it;
+> `report_mechanism_queue`'s docstring is the account and
+> `tests/test_roi_defaults.py` pins which labels they are. Counting rows there means grading a
+> projection of `classify_row`, so the wording moved and the derivation did not.
 
 Folding the eleven into `NotBuilt` would make the total right and the **shape** invisible, which
 is the error being corrected rather than a nicety: the two are different amounts of work, and the

@@ -30,6 +30,7 @@ import math
 from dataclasses import dataclass, replace
 
 from pyfiji.ij1 import prefs
+from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.painter import Painter
 
 # Roi.java:51-52 — the type constants, all eleven on two lines. (This comment used
@@ -74,21 +75,300 @@ RESIZING = 2
 NORMAL = 3
 MOVING_HANDLE = 4
 
-# Roi.java:72 — `protected static Color ROIColor =
+# Roi.java:71 — `protected static Color ROIColor =
 #                    Prefs.getColor(Prefs.ROICOLOR, Color.yellow);`
+# (`:72` until #302, which read the line while building the setter below. `:72` is
+# `pasteMode`, and `prefs.ROICOLOR`'s own `load` had `:71` right all along.)
 # A *preference* with yellow as its default, and one that genuinely persists:
 # live load through Prefs.getColor (Prefs.java:809) and live save at
 # Prefs.java:499. Read through the registry rather than hard-coded, so the seam
 # is where it will be needed; `prefs` reads no file yet, so the value is still
 # the default — which the team's own install keeps (roicolor=#FFFF00).
 #
-# Note ij1 reads it in a *static initialiser*, so a mid-session change does not
-# reach ROIs already made. That is ij1's behaviour, not an accident to fix.
+# Note ij1 reads it in a *static initialiser*, so a change to the *file* mid-session
+# does not reach the field and a Fiji already running keeps the colour it launched
+# with. That is ij1's behaviour, not an accident to fix.
+#
+# **A change to the field is the other direction and it does reach every ROI.**
+# `Roi.java:1302` picks `ROIColor` up at *draw* time — `strokeColor!=null?strokeColor:
+# ROIColor` — so `Roi.setColor` below repaints selections that already exist, and
+# `prefs.ROICOLOR`'s own note has said so since the key was written. The sentence above
+# used to read "a mid-session change does not reach ROIs already made", which is true of
+# the file and false of the field; #302 is the ticket that built the setter and had to
+# tell the two apart.
 #
 # Static, solid, 1 px. ij1 has NO "marching ants": there is no dash pattern and
 # no timer anywhere in Roi's drawing path, so animating the outline would itself
 # be the fidelity bug. This is trap #1 in the UI inventory.
 ROI_COLOR = prefs.get(prefs.ROICOLOR)
+
+# ---------------------------------------------------------------------------
+# The statics `Edit ▸ Options ▸ Roi Defaults...` writes — Roi.java:77-83
+# ---------------------------------------------------------------------------
+# Six module globals where ij1 has six private statics, and `ROI_COLOR` above is the
+# seventh. `roi_defaults_dialog` (#302) reads five of the seven before it builds anything
+# — every one but `group_color`, which only `set_default_group` writes and only ij1's
+# constructors read — and **nothing that runs writes any of them**: that row refuses on the
+# dialog's geometry, so what is here is the *state* half of a class whose writer is named
+# rather than built.
+#
+# `defaultGroup` and `defaultStrokeWidth` have no reader in PyFiji at all, and that is
+# recorded rather than hidden. In ij1 both are read by the two `Roi` constructors
+# (`:171,177-179` and `:225,233-235`) to give a new selection its group, its group colour
+# and its stroke width; PyFiji's `Roi` is a dataclass with a `stroke_width` and **no
+# `group` field**, so the group has nowhere to land yet. `options.py`'s ruling is the
+# precedent and the reason this is the faithful arrangement: *"writing the value ij1
+# writes is the row's job, and having a reader for it is the other row's job. A row that
+# refused to store a setting because nothing consumed it would be less faithful, not
+# more."*
+
+#: `Roi.defaultGroup` (`:77`) — "zero is no specific group", ij1's own comment.
+default_group: int = 0
+
+#: `Roi.groupColor` (`:78`), which `setDefaultGroup` recomputes and the constructors read.
+#: `None` is ij1's — an uninitialised `Color` static — and it is what a session that has
+#: never opened the dialog has.
+group_color: tuple[int, int, int] | None = None
+
+#: `Roi.defaultStrokeWidth` (`:79`). A `double`, and 0.0 rather than 1.0: `defaultStrokeWidth()`
+#: at `:1386-1390` is the one that substitutes a width, not this field.
+default_stroke_width: float = 0.0
+
+#: `Roi.groupNamesString` (`:81`) — the whole of the 255 group names as one comma-delimited
+#: string, read from the preference **at class load**, which is what this module-level call
+#: is. `prefs.GROUP_NAMES` carries the citations and the note that the team's file has no
+#: such line, so this is `None` on this desktop.
+group_names_string = prefs.get(prefs.GROUP_NAMES)
+
+#: `Roi.groupNames` (`:82`) — the same names split, built lazily by `get_group_name` and
+#: **thrown away** by `save_group_names`. Two representations of one fact, and which one is
+#: live is the whole of `get_group_names`' behaviour.
+group_names: list[str] | None = None
+
+#: `Roi.groupNamesChanged` (`:83`). Read by `get_group_names` and cleared there.
+group_names_changed = False
+
+
+def get_color():
+    """`Roi.getColor()`, Roi.java:1949-1951 — `return ROIColor`."""
+    return ROI_COLOR
+
+
+def set_color(c):
+    """`Roi.setColor(Color)`, Roi.java:1937-1943 — `ROIColor = c`, and one line of ij1.
+
+    **Reaches every selection and neither of the two toolbar icons that show the same
+    colour**, which is the divergence #302 found and could not close from this file.
+    `ij1/toolbar.py` does `from pyfiji.ij1.roi import ROI_COLOR` at import and resolves
+    the value *into* its op tables there — `TOOL_ICONS[7]`'s `("C", ROI_COLOR)` for the
+    wand, and `_point_ops`, which builds both point icons — so a rebind here cannot move
+    them, and repainting draws the colour the process launched with.
+
+    That is exactly the pair `RoiDefaultsDialog.java:50-51` repaints
+    (`Toolbar.repaintTool(Toolbar.POINT)`, `(WAND)`), so the two lines of ij1 that exist to
+    make this write visible on the toolbar are the two PyFiji cannot honour. The op
+    vocabulary already has the shape a fix would take — slot 19's dropper carries
+    `("C", "FG")` and `("C", None)`, sentinels `draw_toolbar` resolves at *draw* time — so
+    what is wanted is `("C", "ROI")` beside them plus a repaint hook, and not a rebuild of
+    the tables. That is a ticket of its own and it belongs to whoever wants the toolbar to
+    follow the colour; `tests/test_roi_defaults.py` measures the divergence rather than
+    asserting it is harmless.
+
+    The readers this *does* reach all resolve the global at call time: `Roi.color`
+    (`:1302`'s fallback), `draw_roi`, and `overlay_commands`' `Add Selection...`.
+    """
+    global ROI_COLOR
+    ROI_COLOR = c                                                # :1942
+
+
+def get_default_stroke_width():
+    """`Roi.getDefaultStrokeWidth()`, Roi.java:1786-1788."""
+    return default_stroke_width
+
+
+def set_default_stroke_width(width):
+    """`Roi.setDefaultStrokeWidth(double)`, Roi.java:1791-1796 — three statements, and the
+    two PyFiji cannot make are both unreachable from the identity arm.
+
+    `Line.setWidth(1)` for a width above 1 (`:1793-1794`) has no counterpart: PyFiji has no
+    `ij.gui.Line` class — a line is a `Roi` with `type == LINE` — so `Line.lineWidth` and
+    `Line.widthChanged` (`Line.java`'s statics, set together at `setWidth`'s last two
+    lines) do not exist here. It is a **named absence and not a refusal**, because the
+    clamp is what makes it unreachable: ij1 caps this field at 0 from below and only a
+    value *above 1* takes that branch, so a dialog accepted at its own default of 0 never
+    reaches it. `docs/wayfinder/empty-cells.tsv`'s ruling for the row is that arm.
+
+    `resetDefaultHandleSize()` (`:1795`) is a **memo clear that cannot change an answer**,
+    which is why nothing here models `defaultHandleSize`. `getDefaultHandleSize`
+    (`:1414-1431`) derives its size from `Prefs.getGuiScale()` **only** — the local
+    `defaultWidth` starts at 1.0 and is overwritten from the scale, never from this field —
+    so with ADR 0001 pinning `gui.scale` at 1.0 the recomputation returns 7 every time.
+    ij1's other caller of the same clear is `Prefs.setGuiScale` (`Prefs.java:731`), which is
+    the one that can move it, and `handle_size_for`'s docstring already says 7 is pinned.
+    """
+    global default_stroke_width
+    default_stroke_width = 0.0 if width < 0.0 else float(width)   # :1792
+
+
+def get_default_group():
+    """`Roi.getDefaultGroup()`, Roi.java:1799-1801."""
+    return default_group
+
+
+def set_default_group(group):
+    """`Roi.setDefaultGroup(int)`, Roi.java:1810-1815 — and it sets a *colour* too.
+
+    ij1's own javadoc: *"Sets the group value assigned to newly created ROIs, and also sets
+    the default ROI color to the group color."* Two fields from one argument, which is why
+    `group_color` exists here at all.
+
+    Raises `ValueError` where ij1 raises `IllegalArgumentException` (`:1811-1812`) — the
+    range is 0..255 inclusive, and it is *not* the range `get_group_name` answers `None`
+    outside of: that one starts at 1, thirteen lines away in the same class, and the
+    difference is what makes group 0 nameable-by-default and unnameable-in-fact.
+    """
+    global default_group, group_color
+    if group < 0 or group > 255:                                 # :1811
+        raise ValueError(f"Invalid group: {group}")              # :1812
+    default_group = group                                        # :1813
+    group_color = get_group_color(group)                         # :1814
+
+
+def get_group_color(group):
+    """`Roi.getGroupColor(int)`, Roi.java:1900-1918 — the ROI colour for group 0 and the
+    **Glasbey LUT** for every other group.
+
+    Group 0 is `ROIColor` and needs nothing (`:1902`). Above 0, ij1 reads
+    `IJ.getDir("luts") + "Glasbey.lut"` through `LutLoader.openLut("noerror:" + path)`,
+    caches the result in a static, retries the lower-case spelling, and logs *"LUT not
+    found"* if both miss — then takes `glasbeyLut.getRGB(group)` as the colour.
+
+    **PyFiji has the directory and not the loader.** `IJ.get_directory("luts")` is built
+    (#70, `ij.py:228-232`) and answers this desktop's install path; `ij.plugin.LutLoader`
+    is not transcribed at all, and `ij1/lut.py` is `ij/process/LUT.java` — the palette
+    object — with no file reader in it. So the branch is named where it is wanted rather
+    than guessed at: a colour invented for group 3 would be a confident wrong answer of
+    the kind `roi_decoder` refuses to give.
+
+    Reached only from `set_default_group` here, which the `Roi Defaults...` refusal sits
+    above. ij1's other caller is the *instance* `setGroup` (`:1892`), which has no
+    counterpart because PyFiji's `Roi` has no `group` field — see the block comment above.
+    """
+    if group > 0:                                                # :1903
+        raise NotTranscribed(
+            "PyFiji has no ij.plugin.LutLoader.openLut, which is how "
+            "Roi.getGroupColor:1904-1915 turns a group above 0 into a colour: it opens "
+            "IJ.getDir(\"luts\")+\"Glasbey.lut\" (that directory IS built, ij.py:228-232) "
+            "and takes entry `group` of the palette. ij1/lut.py is LUT.java, the palette "
+            "object, and reads no file")
+    return ROI_COLOR                                             # :1902, :1917
+
+
+def get_group_name(group_number):
+    """`Roi.getGroupName(int)`, Roi.java:1823-1836 — five ways to answer `None`.
+
+    The **1-based** index is the trap: names are stored `groupNames[groupNumber-1]`
+    (`:1832`), so group 1 is entry 0 and group 0 has no entry at all — it is rejected by
+    the range test at `:1824`, which is `<1`, not `<0`. An empty string is `None` too
+    (`:1835`), so a group whose name was cleared reads exactly like one that never had one.
+
+    Splits `groupNamesString` on the way past (`:1828-1829`) and leaves the list in
+    `group_names`, which is what makes this a *lazy* reader rather than a pure one.
+    """
+    global group_names
+    if group_number < 1 or group_number > 255:                   # :1824-1825
+        return None
+    if group_names is None and group_names_string is None:       # :1826-1827
+        return None
+    if group_names is None:                                      # :1828
+        group_names = group_names_string.split(",")              # :1829
+    if group_number > len(group_names):                          # :1830-1831
+        return None
+    name = group_names[group_number - 1]                         # :1832
+    if name is None:                                             # :1833-1834
+        return None
+    return name if len(name) > 0 else None                       # :1835
+
+
+def set_group_name(group_number, name):
+    """`Roi.setGroupName(int, String)`, Roi.java:1838-1854 — the **only** thing that sets
+    `groupNamesChanged` true, and therefore the only way `get_group_names` ever flushes.
+
+    (`save_group_names` has a second caller that needs no flag at all —
+    `RoiDefaultsDialog:41`, guarded by that class's own `nameChanges`. So the flag gates the
+    *getter's* save and not the save.)
+
+    Three ways to get a list, in ij1's order: allocate `groupNumber` empty slots when
+    neither representation exists (`:1841-1842`), split the string when only that exists
+    (`:1843-1844`), and grow a short list to fit (`:1845-1850`). The grow keeps the old
+    entries and leaves the new tail `None`, which `save_group_names` writes as `""`.
+
+    Out of range is a **silent return** (`:1839-1840`) where `set_default_group` raises —
+    two range tests on the same 1..255 in the same class, one throwing and one not. Group 0
+    is out of range here, so *"0 = no group"* can never be stored as a name.
+
+    Reached from `RoiDefaultsDialog:65`, which is below that row's refusal — so this is the
+    arm `docs/wayfinder/empty-cells.tsv` asks somebody to re-drive (*"drive the row with
+    `group=1 name=foo` and assert prefs reads `+group.names=...`"*), and PyFiji can now walk
+    it from a test even though the row cannot.
+    """
+    global group_names, group_names_changed
+    if group_number < 1 or group_number > 255:                   # :1839-1840
+        return
+    if group_names_string is None and group_names is None:       # :1841
+        group_names = [None] * group_number                      # :1842
+    if group_names is None:                                      # :1843
+        group_names = group_names_string.split(",")              # :1844
+    if group_number > len(group_names):                          # :1845-1850
+        group_names = group_names + [None] * (group_number - len(group_names))
+    group_names[group_number - 1] = name                         # :1852
+    group_names_changed = True                                   # :1853
+
+
+def save_group_names():
+    """`Roi.saveGroupNames()`, Roi.java:1856-1871 — the one write in this class that
+    reaches a preference, and it **discards the list**.
+
+    `groupNames = null` at `:1869` is not tidying: it is what makes `get_group_name` split
+    the string again on the next read, so the string is the truth after a save and the list
+    is the truth before one. A `None` entry is written as `""` (`:1861-1863`), which
+    `get_group_name` then reads back as `None` — the round trip is lossy in name only.
+
+    `prefs.set` is session-scoped (ADR 0011 rules writing the file out), so PyFiji's half of
+    `Prefs.set(NAMES_KEY, ...)` is the value being in force for this session and not on
+    disk. `prefs.GROUP_NAMES` is the key and carries that whole argument.
+    """
+    global group_names_string, group_names
+    if group_names is None:                                      # :1857-1858
+        return
+    group_names_string = ",".join(                               # :1859-1868
+        "" if name is None else name for name in group_names)
+    group_names = None                                           # :1869
+    prefs.set(prefs.GROUP_NAMES, group_names_string)             # :1870
+
+
+def get_group_names():
+    """`Roi.getGroupNames()`, Roi.java:1874-1879 — a getter that **saves**.
+
+    If a name changed and the list is still live it calls `save_group_names` first
+    (`:1875-1876`), so asking for the names is what flushes them to the preference — and
+    the flag is cleared whether or not that happened (`:1877`). `RoiDefaultsDialog:16`
+    calls this to snapshot the names before showing its dialog, which means the snapshot
+    itself can write.
+    """
+    global group_names_changed
+    if group_names_changed and group_names is not None:          # :1875
+        save_group_names()                                       # :1876
+    group_names_changed = False                                  # :1877
+    return group_names_string                                    # :1878
+
+
+def set_group_names(names):
+    """`Roi.setGroupNames(String)`, Roi.java:1882-1885 — the string, and **`groupNames =
+    null`** so the next read re-splits it. `RoiDefaultsDialog:34`'s undo on Cancel."""
+    global group_names_string, group_names
+    group_names_string = names                                   # :1883
+    group_names = None                                           # :1884
 
 
 @dataclass

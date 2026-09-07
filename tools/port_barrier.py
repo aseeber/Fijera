@@ -304,8 +304,25 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: paragraph six entries up warns that folding N raises into one helper reads here as progress
 #: and is not; this is the converse and it is honest — the tree gained two files' worth of ij1
 #: and no refusal, because what those files transcribe is complete.
-MODULES = 126               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 134         # defs with a reachable-in-body `raise NotTranscribed`
+#: **126 -> 127 and 134 -> 137 with
+#: [#302](https://github.com/aseeber/PyFiji/issues/302), and `WHOLE_BODY_REFUSALS` does not
+#: move at all** — the first entry here for which the third pin holds still while the second
+#: moves by three. One file arrives (`ij1/roi_defaults_dialog.py`) and the three raises sit in
+#: two: `get_color_name`'s missing capitalised-name table and `dialog_item_changed`'s missing
+#: toolbar icon there, and `roi.get_group_color`'s missing LUT loader in a module that has been
+#: here since the appearance spec was absorbed out of the prototype and had **no
+#: `NotTranscribed` of its own until now** (its one raise is `set_position`'s `TypeError`, a
+#: transcription of ij1's own arity error). None is a whole body, so none is an address
+#: `claim_audit.refusing_functions` can answer at.
+#:
+#: **And not one of the three is the row's own refusal**, which is the shape worth keeping.
+#: `Edit ▸ Options ▸ Roi Defaults...` refuses in `generic_dialog.arrange_grid` — already
+#: counted, and reached from a *third* dialog with this ticket — so a reader tracking this pin
+#: to find why a row does not run would find three absences and miss the one that stops it.
+#: The nine `_refuse`-helper modules above have the converse problem (N arms, one raise); this
+#: is a module whose raises and whose row's answer are in different files entirely.
+MODULES = 127               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 137         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 28    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
