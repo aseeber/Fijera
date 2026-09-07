@@ -103,6 +103,35 @@ enforced, so a mechanism paid and a mechanism created both go red on the commit 
 > derived, both are named per row, and `tests/test_roi_defaults.py` pins which labels are
 > the second kind so a third cannot arrive silently.
 
+> **The vocabulary reached 27 with [#308](https://github.com/aseeber/PyFiji/issues/308)**, whose
+> two names are `GenericDialog.enableYesNoCancel` and `java.awt.print.PrinterJob`, one for each
+> of `ij.plugin.filter.Printer`'s two rows. Two names for two rows is the worst ratio this queue
+> has been handed — #328 paid one for ten, #324 two for five, #325 and #302 none for two apiece —
+> and the reason is that **neither name had a row to be declared for before**. `java.awt.print`
+> is named by exactly one class in the pinned tree and it is this one; `enableYesNoCancel` has
+> seven call sites in five files and only this one is in the population.
+>
+> The second is the **second** entry here that is not an ij1 class or method, after
+> `GridBagLayout's column-growth pass` above, and `mechanism_reach.SITES` sites it the other way
+> round: there the substitute is a *call* that over-reports across every dialog, here it is the
+> ij1 method whose own body is the subsystem (`Printer.print`), reached by this class's two rows
+> and nothing else. It is the fourth member of that tool's `NARROW` and the first to arrive as
+> two *arms* rather than one branch — the case `NARROW_REACH`'s note said raising the constant
+> might one day admit — and it does not owe `partial > guarded`, which the calibration measures.
+>
+> **And the *"will not run the day the mechanism lands"* warning now has a third name and its
+> plainest instance.** `File ▸ Page Setup...` refuses at `enableYesNoCancel`
+> (`Printer.java:48`) with an image open and, with none open, never reaches that call and
+> refuses in `arrange_grid` one statement later instead. So the row demonstrates the warning on
+> its own second arm rather than through a separate construction — and paying the widget makes
+> the geometry *worse*, because the three-button row it adds measures 149 px against the
+> dialog's 107 px of columns where PyFiji's two-button row measures 111.
+>
+> Which arm the row is filed under is a reading of the reference and not a preference:
+> `command-effects.tsv:88` records both specimens with an image open, so the arm that reaches
+> the widget is the arm that was measured. `tests/test_printer.py` asserts both arms, so the
+> filing can be re-argued against something rather than re-decided.
+
 **Why this and not rows-gated: a row that refuses by name has already had its arm read**, once,
 by whoever transcribed it, and the mechanism it waits on is recorded where the row lives. So the
 ranking needs no scan and no judgement. Rows-gated needs both, and ADR 0014's #106 addendum is

@@ -884,6 +884,45 @@ MECHANISM_NAMES = (
     # [#288](https://github.com/aseeber/PyFiji/issues/288)'s and #324 does not re-verdict it;
     # it is recorded here so the second row on this name is a re-reading and not a discovery.
     ("GridBagLayout's column-growth pass", r"column-growth pass"),
+    # `File > Page Setup...`, [#308](https://github.com/aseeber/PyFiji/issues/308), and it is
+    # the entry the row above should be read beside: **the same dialog refuses twice and the
+    # two refusals are on two arms of one click.** `Printer.pageSetup` reads the current image
+    # at `:35`; with one open it reaches `gd.enableYesNoCancel(" OK ", "Print")` at `:48` and
+    # stops there, and with none open `:47`'s test is false and `:49`'s `showDialog` reaches
+    # the pass above instead. Both specimens of the effect reference are on the first arm
+    # (`command-effects.tsv:88` carries `img=` in both preconditions), so the row is filed
+    # here.
+    #
+    # **Named for the method and not for the button**, which is #327's rule: the No button is
+    # one of two things `enableYesNoCancel(String,String)` does (`GenericDialog.java:1140-1144`
+    # relabels OK as well), and `ij1/generic_dialog._add_buttons` has carried *the No button*
+    # as a named absence since #37 without anything waiting on it. What waits on it is the
+    # method.
+    #
+    # **This entry's row will not run the day this mechanism lands either**, and that is now
+    # the third name in this table with the property `ij.process.FHT` was the first to state
+    # out loud. It is the first one where a *second arm of the same row* is the evidence
+    # rather than a separate construction: `tests/test_printer.py` lays the dialog out with
+    # the three-button row `enableYesNoCancel` would give it and it is 42 px over its columns
+    # where PyFiji's two-button row is 4 px over.
+    ("GenericDialog.enableYesNoCancel", r"enableYesNoCancel"),
+    # `File > Print...`, same ticket. **The one row in the backlog whose whole body is a
+    # subsystem outside the JVM**, and the only ij1 class in the pinned tree that names
+    # `java.awt.print` at all -- `grep -rl "java.awt.print\|PrinterJob" ij/` answers with
+    # `ij/plugin/filter/Printer.java` and nothing else, which is
+    # `docs/wayfinder/the-scope-floor.md` §2's grep re-run.
+    #
+    # **A mechanism and not a ruling, decided elsewhere and followed here.** That same
+    # document ruled the row *buildable* -- *"`QPrinter` exists"* -- and §5 separates it from
+    # the four rows ADR 0014 says the effect reference cannot drive, which is a property of
+    # the instrument. So `NO_FAITHFUL_FORM` is the wrong table for it and this one is right.
+    #
+    # **The second name here whose site is not an ij1 class**, after the growth pass two
+    # entries up, and `mechanism_reach.SITES` resolves it the same way: the site is the ij1
+    # method whose body *is* the subsystem, `ij.plugin.filter.Printer.print`. Naming
+    # `java.awt.print.PrinterJob` there would have no node in the class graph, which #290
+    # measured as a reading that goes red rather than quiet.
+    ("java.awt.print.PrinterJob", r"java\.awt\.print\.PrinterJob"),
 )
 
 

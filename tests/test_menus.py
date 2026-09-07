@@ -79,9 +79,9 @@ import pytest
 
 from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, executer, fft,
                         filters3d, gel_analyzer, hotkeys, image_math, imagej, lut_applier,
-                        menus, new_plugin, options, overlay_commands, prefs, profiler,
-                        rank_filters, roi_defaults_dialog, simple_commands, thresholder,
-                        zoom)
+                        menus, new_plugin, options, overlay_commands, prefs, printer,
+                        profiler, rank_filters, roi_defaults_dialog, simple_commands,
+                        thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -4042,6 +4042,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # is drawn twice.
                                   - ROI_DEFAULTS_ROWS
                                   - len(ROI_DEFAULTS_POPUP_ROWS)
+                                  # **`- len(printer.MENU_GAPS)` as of
+                                  # [#308](https://github.com/aseeber/PyFiji/issues/308)**,
+                                  # two rows off `NotBuilt` and none onto `runs` — the fifth
+                                  # `MENU_GAPS` term, and #325's shape with the vocabulary
+                                  # arithmetic reversed. There a class left `NotBuilt` entire
+                                  # on two mechanisms **neither of which it declared**; here it
+                                  # leaves entire on two it declares **both** of, which is the
+                                  # only combination of those two facts this arithmetic has not
+                                  # already had. Both are `File`'s, so no popup addend: this
+                                  # class draws each of its labels once.
+                                  - len(printer.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
