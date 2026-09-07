@@ -1125,6 +1125,40 @@ ROICOLOR = Key(
          "the default (roicolor=#FFFF00), measured back as #FFFF00.",
 )
 
+GROUP_NAMES = Key(
+    ".group.names", None,
+    load="Roi.java:81 via Prefs.get(NAMES_KEY, null), Prefs.java:265-270",
+    save="Roi.java:1870, Prefs.set(NAMES_KEY, groupNamesString) at "
+         "Prefs.java:226-233 — not Prefs.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_string,
+    note="The 255 ROI group names, one comma-delimited string — `Roi.groupNamesString`, "
+         "read once at class load and written back by `Roi.saveGroupNames`.\n"
+         "\n"
+         "**The first key in this registry that is both dotted and read.** `Prefs.set` "
+         "stores under `KEY_PREFIX + key` (`Prefs.java:41, :232`), so the file's line is "
+         "`.group.names` and the name ij1's source spells is `group.names`; the fourteen "
+         "read keys before it are all undotted, and the dotted keys before it carry "
+         "evidence rather than a parser. `dotted` above is the property that says which "
+         "namespace it lives in.\n"
+         "\n"
+         "**The second key here whose writer is not the quit-time save**, which is why "
+         "`save` cites `Roi.java:1870` and not `Prefs.java:5xx`: a group rename reaches "
+         "the file the moment `saveGroupNames` runs. `gui.scale` is the other — "
+         "`Prefs.setGuiScale` calls `set` at `Prefs.java:730` — so the pair is a "
+         "*shape* rather than a one-off, and every other key in the registry is written "
+         "by `Prefs.savePreferences` or a delegate it calls at quit. It still "
+         "reaches nothing here — `set` is session-scoped by ADR 0011 — and the whole path "
+         "is below `Edit ▸ Options ▸ Roi Defaults...`' refusal anyway "
+         "([#302](https://github.com/aseeber/PyFiji/issues/302)).\n"
+         "\n"
+         "Absent from the team's own file (`docs/wayfinder/ij-prefs-fixture.txt` has "
+         "`.bioformats.groupFiles` and `.bioformats.ungroupFiles` and no `.group.names`), "
+         "so the value in force on this desktop is the `None` ij1's own default gives — "
+         "and `Roi.getGroupName` answers `None` for all 255 groups until something names "
+         "one.",
+)
+
 SHOW_ALL_COLOR = Key(
     "showcolor", (0, 255, 255),
     load="ImageCanvas.java:50 via Prefs.getColor",
@@ -1843,7 +1877,7 @@ PRECISION = Key(
 )
 
 REGISTRY: tuple[Key, ...] = (
-    ROICOLOR, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
+    ROICOLOR, GROUP_NAMES, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
     USE_INVERTING_LUT,
     DO_SCALING, CALIBRATE_CONVERSIONS, WEIGHTED_COLOR,
     FULL_RANGE_16BIT_INVERSIONS, AUTO_CONTRAST,

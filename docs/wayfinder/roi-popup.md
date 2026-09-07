@@ -10,6 +10,17 @@ The answers, in one AFK launch and no clicks: eight rows, **yes it should**, and
 measured behaviour whichever it is. All eight are built, all eight answer, and the surface
 is under both ratchets.
 
+> **"Built" in that sentence is the map's sense and not `executer.is_built`'s**, and the two
+> read the same word differently — noted by
+> [#302](https://github.com/aseeber/PyFiji/issues/302), which discharged one of these rows
+> and had to tell them apart. Here it means what §4 says: every one of the eight is a second
+> door onto a bar row PyFiji already draws, so the surface adds no commands and the
+> missing-row ratchet stays at 0. `is_built` asks whether a *click* runs something, and by
+> that reading most of these rows are in the backlog — six of the eight as this is written,
+> which is a reading off `--pane backlog`'s two `<roipopup>` groups rather than a pin, and
+> which falls as tickets discharge them. Both sentences are true of different questions;
+> only the second one moves.
+
 ## 1. The eight rows
 
 `docs/wayfinder/roi-popup.tsv`, written by `tools/roi_popup_reference.js` off the real
