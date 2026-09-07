@@ -669,6 +669,13 @@ def test_add_selections_no_selection_dialog_reaches_the_same_absence():
     columns 0 px wide — turned out to be sufficient and not necessary. The two rows named
     here are still the two that reach it that way, which is why the assertion below is on
     the header and on both spellings rather than on the number alone.
+
+    **Three to four with [#302](https://github.com/aseeber/PyFiji/issues/302)**, and the
+    fourth is what the paragraph's *other* generality had left: `Edit ▸ Options ▸ Roi
+    Defaults...` overflows by **one pixel** on ij1's own advances where the two rows before
+    it overflowed by 90 and 34. So *"the overflowing cell moves with the font and the verdict
+    does not"* now covers a dialog that in ij1 is barely wider than its columns, and the
+    paragraph says so. Same assertion shape, one numeral on.
     """
     generic_dialog.measurer = lambda: crude
     generic_dialog.show_listener = lambda gd: None
@@ -676,8 +683,9 @@ def test_add_selections_no_selection_dialog_reaches_the_same_absence():
         overlay_commands._remove_existing_dialog(None)
     assert "Add Selection..." in overlay_commands.BUILT_LABELS
     doc = " ".join(generic_dialog.arrange_grid.__doc__.split())
-    assert "Three rows reach it" in doc, (
-        "#325 added Edit > Options > Plots... -- see this test's docstring")
+    assert "Four rows reach it" in doc, (
+        "#302 added Edit > Options > Roi Defaults... -- see this test's docstring")
+    assert "roi_defaults_dialog" in doc
     assert "_remove_existing_dialog" in doc and "show_dialog" in doc
     assert "sufficient and it is not necessary" in doc
     assert '(~~*"Nothing measured reaches that' in doc, (

@@ -252,9 +252,16 @@ def test_arrange_grids_docstring_now_says_the_cause_was_not_necessary():
     `test_fft.py` does the same thing one sentence up — it asserts the struck-through
     *"Nothing measured reaches that"* — and the reason is the same: a docstring that explains
     a refusal by a cause the refusal does not need is a sentence a reader will trust.
+
+    **The count in that heading went three to four with
+    [#302](https://github.com/aseeber/PyFiji/issues/302)**, which is the same ratchet firing
+    in the same place as `test_fft`'s: `Edit ▸ Options ▸ Roi Defaults...` is the fourth row to
+    reach the raise. This ticket's own sentence — *sufficient and it is not necessary* — is
+    what that row confirms from a third fielded dialog, and it is asserted here unchanged.
     """
     doc = generic_dialog.arrange_grid.__doc__
-    assert "**Three rows reach it" in doc
+    assert "**Four rows reach it" in doc, (
+        "#302 added Edit > Options > Roi Defaults... -- see this test's docstring")
     assert "sufficient and it is not necessary" in doc
     assert "profiler.plot_defaults_dialog" in doc
     assert "166 px against their 132" in doc
