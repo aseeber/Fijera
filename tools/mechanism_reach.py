@@ -320,7 +320,22 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: half of ij1's two statements reads as a whole barrier, and every one of the ten still
 #: refuses one call further in. The verdict did not move; only the citation did, which is this
 #: file's own ruling about what a query derives.
-DIGEST = "89ca35441958541c2afd975c97a13fa549a2b7457c198f3bdc2ef703c9e1dbf1"
+#:
+#: Moved again by [#308](https://github.com/aseeber/PyFiji/issues/308), which added the
+#: twenty-sixth and twenty-seventh — `GenericDialog.enableYesNoCancel` and
+#: `java.awt.print.PrinterJob`, over both of `ij.plugin.filter.Printer`'s rows. **The second is
+#: the fourth member of `NARROW`, and it is the case `NARROW_REACH`'s own note said raising the
+#: constant to `2` might one day sweep in.** That note reads *"could in principle sweep in a
+#: mechanism that reaches two different arms and so genuinely owes `partial > guarded`"* — and
+#: this is exactly such a mechanism, `setup` and `print` being two arms of one class, and it
+#: **does not owe it**: `guarded`, `partial` and `sealed` all read 420, so the completions buy
+#: nothing here either. The hazard the constant was raised under has now arrived once and not
+#: bitten, which is a measurement about that constant and not a licence to raise it again.
+#:
+#: The other half of the pair is the ordinary case beside it: `enableYesNoCancel` has seven
+#: call sites in five files outside `GenericDialog`, one of them in the population, and reads
+#: 2/55/65 like every other widget-shaped entry here.
+DIGEST = "c4a6ef6d04d002060c4868f366617c7a7928a296716f9d2b01609dab08916028"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -581,6 +596,42 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "GridBagLayout's column-growth pass": frozenset({
         ("ij.gui.GenericDialog", "addCheckbox"),              # GenericDialog.java:534,542
     }),
+    # `File > Page Setup...`, [#308](https://github.com/aseeber/PyFiji/issues/308). **Both
+    # overloads are one site**, for `IJ.selectWindow`'s reason — the walk is keyed on the
+    # method name, and the no-argument form at `GenericDialog.java:1121-1123` is a call to the
+    # two-argument one. `Printer.java:48` calls the second.
+    #
+    # A narrow site by construction rather than by choice: `enableYesNoCancel(String,String)`
+    # has seven call sites in five files outside `GenericDialog` itself, and only one of them
+    # is in the population. That is `Menus.uninstallPlugin`'s shape, and the reason it is
+    # worth stating is the opposite of the entry below — this mechanism's absence is a widget
+    # a `GenericDialog` either has or has not got, so a walk that finds the call has found the
+    # gap.
+    "GenericDialog.enableYesNoCancel": frozenset({
+        ("ij.gui.GenericDialog", "enableYesNoCancel"),        # GenericDialog.java:1121,1139
+    }),
+    # `File > Print...`, same ticket. **The second entry whose mechanism has no node in ij1's
+    # class graph**, after the growth pass above, and the substitute is a different shape:
+    # there the site is a *call* that over-reports, here it is the ij1 method whose own body
+    # is the subsystem. `ij/plugin/filter/Printer.java` is the only file in the pinned tree
+    # that names `java.awt.print` at all, so the class graph's node for `Printer.print` is as
+    # close to `PrinterJob` as any walk of ij1 can get.
+    #
+    # **It over-reports in the other direction from the growth pass and that is worth having
+    # said.** `addCheckbox` is reached by rows the mechanism does not block; `Printer.print`
+    # is reached by both of this class's rows and by nothing else — `Page Setup...` gets there
+    # through `:63-66`'s `Print` button, which is a real edge and an arm the reference never
+    # took. So the walk reads two rows where one refuses on it, and the row it adds is the one
+    # whose *other* button is this row. `a menu bar that gains a row after the build` is the
+    # precedent for a site reached without being the whole mechanism.
+    #
+    # The walk is keyed on the method name, so `print(ImagePlus)` at `:69` and the `Printable`
+    # callback `print(Graphics,PageFormat,int)` at `:83` are one site. That is correct here
+    # for once rather than a concession: the callback is what the job calls back, so a row
+    # that reaches either has reached the print subsystem.
+    "java.awt.print.PrinterJob": frozenset({
+        ("ij.plugin.filter.Printer", "print"),                # Printer.java:69,83
+    }),
 }
 
 #: The mechanisms the **graph itself** pins to a single row, so that no boundary and no
@@ -610,7 +661,15 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
 #: now a submenu rather than a command, and the reading holds: a mechanism whose ij1 callers
 #: are countable on one hand is a mechanism this walk has nothing to be blind about.
 NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
-          "a menu bar that gains a row after the build")
+          "a menu bar that gains a row after the build",
+          # [#308](https://github.com/aseeber/PyFiji/issues/308)'s, and the fourth. Its site is
+          # `ij.plugin.filter.Printer.print`, whose only callers in the tree are that class's
+          # own two arms — so `guarded` rules out 420 of 422 and the two rows it leaves are
+          # `Print...`, which refuses on it, and `Page Setup...`, which reaches it through the
+          # `Print` button at `Printer.java:63-66` on an arm the reference never took. Two arms
+          # rather than one branch, which is what `NARROW_REACH`'s note anticipated; `partial`
+          # and `sealed` still read 420, so the stronger `partial == guarded` claim holds.
+          "java.awt.print.PrinterJob")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
 #: the row**, and this constant is where the difference shows: it was `1` from
@@ -624,8 +683,16 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
 #: Raising it by one could in principle sweep in a mechanism that reaches two *different* arms
 #: and so genuinely owes `partial > guarded`. Nothing is taken on trust: `NARROW` above is
 #: pinned in both directions against the derived set, so a fourth member is a finding on the
-#: commit that creates it rather than a silent exemption. At `2` the derived set is exactly the
-#: three named — measured, not assumed.
+#: commit that creates it rather than a silent exemption.
+#:
+#: **The fourth member arrived with [#308](https://github.com/aseeber/PyFiji/issues/308) and it
+#: is that case exactly** — `java.awt.print.PrinterJob`, reached by `Printer`'s `setup` arm and
+#: by its `print` arm, two different arms and not one branch with two labels. It does **not**
+#: owe `partial > guarded`: all three of `guarded`, `partial` and `sealed` read 420, so the
+#: completions bought nothing there and the stronger equality holds. The paragraph above is
+#: left standing rather than rewritten, because what it names is still the hazard; what has
+#: changed is that the hazard has now been met once and measured, and one instance is not a
+#: reason to raise the constant again.
 NARROW_REACH = 2
 
 #: The two site classes #150 read by hand when it measured *"a class over-counts the arm"* — a

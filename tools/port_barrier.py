@@ -335,9 +335,21 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: without the rows. So the shape a class ticket leaving no residue makes here is *a module that
 #: moves `MODULES` and nothing else*, and that shape has a precedent; what #326 adds is the first
 #: time it arrives with the class's whole file transcribed rather than the reachable part of one.
-MODULES = 128               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 137         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 28    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **128 -> 129, 137 -> 138 and 28 -> 29 with
+#: [#308](https://github.com/aseeber/PyFiji/issues/308)** — one file (`ij1/printer.py`), one
+#: raise, and all three pins moving by exactly one, which is the plainest entry this list has.
+#: The `_refuse` two-liner a tenth time, and its two callers are the class's two arms.
+#:
+#: **The interesting half is a raise that is not here and is a row's answer.** `Page Setup...`
+#: refuses twice — at `_refuse("setup")` when an image is open, which this pin counts, and in
+#: `generic_dialog.arrange_grid` when none is, which it counted already for three other rows.
+#: So the second arm of a row that *is* in `MENU_GAPS` costs this pin nothing, which is #302's
+#: paragraph above arriving from the other side: there the row's own answer was in a file these
+#: counts do not attribute it to, here it is in *two* files and only one of them is the class's.
+MODULES = 129               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 138         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 29    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

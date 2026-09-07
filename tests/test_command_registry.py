@@ -775,13 +775,33 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     delegated rows go on refusing became one, with nothing in `ij1/hotkeys.py` edited to make
     it so. That is the sharpest thing the delegation shape has shown: this queue's head is a
     fact about targets, and a delegating row's entry in it belongs to somebody else's ticket.
+
+    **63 with [#308](https://github.com/aseeber/PyFiji/issues/308), and it is #325's
+    zero-name case inverted exactly.** `ij.plugin.filter.Printer` has two rows, both land
+    here, and **both names are new** — `GenericDialog.enableYesNoCancel` and
+    `java.awt.print.PrinterJob`. Two rows and two names, where #305's seven rows cost four,
+    #288's eight cost four, #324's five cost two, and #325's and #302's two apiece cost none.
+    The reason is not that the class is hard — it is 154 lines and every statement of
+    `pageSetup` is transcribed —
+    but that **nothing else in ij1 reaches either mechanism from a backlog row**, so neither
+    name could have been declared earlier by anybody.
+
+    **And the promise this queue makes is now false on three names, with the third proving
+    it on a second arm of its own row.** `Page Setup...` refuses at `enableYesNoCancel`
+    (`Printer.java:48`) when an image is open, which is both specimens of the effect
+    reference; with no image open it never reaches that call and stops one statement later
+    in `generic_dialog.arrange_grid` instead. So paying `enableYesNoCancel` moves this row
+    from one refusal to the other, and makes the geometry *worse* — the three-button row it
+    would add measures 149 px against the dialog's 107 px of columns where PyFiji's
+    two-button row measures 111. `ij.process.FHT` (#324) and `GenericDialog.addCheckboxGroup`
+    (#325) needed a second construction to show this; this one needs a second click.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 61, (
+    assert sum(counts) == len(live) == 63, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -863,7 +883,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the reason #324's paragraph gives: the pinned tree has no line of AWT. So the two
     # sentences on that mechanism now cite two different files and neither cites the
     # mechanism, which is the shape of a residue that lives *outside* ij1 — the only one of
-    # the 25 names with that property.
+    # the 25 names with that property until #308 added the second, below.
+    #
+    # **Twenty-five files as of #308, and its two rows add one file between them while its two
+    # sentences cite three.** `Printer.java` is the refusing class's own, cited by both — at
+    # `:48` for the widget and at `:70` for the print job. The other two are already here:
+    # `GenericDialog.java:1139-1145` and `:1535` for what `enableYesNoCancel` does, which is
+    # the first time this set's usual rule (*the file of the mechanism it names is absent*) has
+    # been broken by a sentence with a line to point at — `enableYesNoCancel` is three
+    # statements in a class `ij1/generic_dialog.py` transcribes 1700 lines of, so a reader can
+    # open them and see what is missing. `Print...`' sentence is the converse and is the second
+    # name in the vocabulary whose mechanism lives outside ij1 entirely: it cites
+    # `Printer.java` and names `java.awt.print.PrinterJob` with no file, for the reason #324's
+    # paragraph gives about AWT.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -873,7 +905,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
                        "Analyzer.java", "ResultsTable.java",
                        "Hotkeys.java", "Menus.java", "FFT.java",
-                       "Profiler.java", "RoiDefaultsDialog.java"}, sources
+                       "Profiler.java", "RoiDefaultsDialog.java", "Printer.java"}, sources
 
 
 # ---------------------------------------------------------------------------
