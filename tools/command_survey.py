@@ -802,6 +802,28 @@ MECHANISM_NAMES = (
     # the answers back -- is already there, which is what makes this a widget rather than a
     # dialog.
     ("GenericDialog.addCheckboxGroup", r"addCheckboxGroup"),
+    # [#306](https://github.com/aseeber/PyFiji/issues/306)'s two, over three of
+    # `ij.plugin.Hotkeys`' seven rows -- `Add Shortcut... ` and `Add Shortcut by Name... `
+    # share the first, because the two labels differ only in how their dialog asks for a
+    # command and converge on the same `Menus.installPlugin` call (`Hotkeys.java:71`).
+    #
+    # **The first entry is named for an effect and not for a method, and it is the only one
+    # here whose ij1 method PyFiji has already transcribed.** `menus.install_plugin` does
+    # every write `Menus.installPlugin` does, including `menu.add(item)` at `:1520`; what
+    # PyFiji cannot do is *show* the result, because `ui/main_window._build_menus` walks the
+    # tree once and `executer.register_menu_rows` registers once, both before any click. So
+    # the gap is neither the class nor the method but the moment: ij1's `Menu` is the widget
+    # and PyFiji's is a model something already read. Naming `Menus.installPlugin` would
+    # price a function this project ships and Fiji's own `*recent commands` row uses.
+    ("a menu bar that gains a row after the build", r"menu bar that gains a row"),
+    # The second is `Remove Shortcut...`'s, and the pair is worth reading together: they are
+    # the two doors ij1 has to a post-build menu and they are **not** halves of one thing.
+    # `uninstallPlugin` never touches a menu at all -- it removes one element from
+    # `Menus.pluginsPrefs` (`Menus.java:1531-1538`), which is why the row's own dialog says
+    # the shortcut is not gone until ImageJ restarts. Named for the method, which is
+    # `ImagePlus.flatten`'s precedent: `ij.Menus` is a class PyFiji builds three thousand
+    # lines of, and this is the one public method of it with no transcription.
+    ("Menus.uninstallPlugin", r"Menus\.uninstallPlugin"),
 )
 
 

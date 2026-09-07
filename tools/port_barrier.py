@@ -261,9 +261,20 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: count of *defs that raise* and never of arms that refuse — the fifth module's entry above
 #: made the same point from the other side, where a declining function was invisible to both
 #: pins. A ticket that folds N raises into one helper reads here as progress and is not.
-MODULES = 121               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 131         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 25    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **121 -> 122, 131 -> 132 and 25 -> 26 with
+#: [#306](https://github.com/aseeber/PyFiji/issues/306)**, and all three moves are one file:
+#: `ij1/hotkeys.py`, whose only raiser is `_refuse` — the seventh module to take the two-line
+#: helper shape, and the fourth ticket running to add exactly one whole-body refusing def and
+#: nothing else. That shape is now this pin's normal case rather than its interesting one.
+#:
+#: What is worth noticing here is what did **not** move: `hotkeys.run` dispatches four
+#: arguments to `_refuse` and hands every other one to `Executer`, so it has no terminal raise
+#: at all — the first module in this tree whose command class cannot fail to answer. `commands`
+#: has the opposite shape one file over and its `else` is the reason.
+MODULES = 122               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 132         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 26    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

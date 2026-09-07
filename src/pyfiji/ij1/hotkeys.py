@@ -1,0 +1,354 @@
+"""TRANSCRIPTION — ij/plugin/Hotkeys.java, the seven rows of `Plugins ▸ Shortcuts`.
+
+`Hotkeys` is the class behind every row of that submenu bar one: `IJ_Props.txt`'s
+`shortcuts01`, `02`, `03` and `05` are `ij.plugin.Hotkeys("install")`, `("install2")`,
+`("remove")` and `("list")`, and `shortcuts04` is `ij.plugin.CommandLister("shortcuts")`,
+which is [#338](https://github.com/aseeber/PyFiji/issues/338)'s row and not this class's.
+The other three rows are the **install's** — `plugin00`, `plugin01` and `plugin02` of the
+team's `IJ_Prefs.txt`, read back by `Menus.installPlugins` at startup as `*Z Project...`,
+`*Tile` and `*PNG...`, each an `ij.plugin.Hotkeys("<a command name>")`
+(`docs/wayfinder/ij-prefs-audit.md:31-33`).
+
+WHAT #306 FOUND: THREE OF THE SEVEN ROWS ARE NOT THIS CLASS'S BEHAVIOUR
+======================================================================
+`run`'s ladder is four `equals` tests and an `else`, and the `else` is two lines:
+`new Executer(arg); e.run();`. So a row installed by `Add Shortcut...` is a **label
+bound to another label**, and everything it does is the other row's. The effect
+reference says so rather than this docstring inferring it: `*Z Project...`
+(`command-effects.tsv:386`) recorded `nimg=2>3`, `titles=…|MAX_s.tif` and
+`img.px=d3ad2131>e37aeaca` — `Image ▸ Stacks ▸ Z Project...`'s own cell; `*PNG...`
+(`:388`) wrote `o.tif` as PNG bytes; and `*Tile` (`:387`) moved one image window and
+nothing else. Three rows, three target commands, and not one observable that belongs to
+`Hotkeys`.
+
+That is why those three are declared through `MENU_ANY_ARGUMENT` below rather than
+through a `MENU_ROWS` table: their label *and* their argument come out of an install,
+which is the one shape `executer.ANY_ARGUMENT` exists for
+([#181](https://github.com/aseeber/PyFiji/issues/181)). `*Z Project...` runs end to end
+here, because `Z Project...` is built. `*Tile` and `*PNG...` reach `Executer` and are
+refused by **their target rows'** rulings — `ij.plugin.WindowOrganizer("tile")`
+([#326](https://github.com/aseeber/PyFiji/issues/326)) and
+`ij.plugin.filter.Writer("png")` — which `executer.report_shortfall` says in the shape
+[#99](https://github.com/aseeber/PyFiji/issues/99) built for exactly this: *the sentence
+names the raiser when that is not the row*. Counting either of them as unbuilt would put
+one gap in the backlog twice.
+
+FIVE THINGS ONLY READING THE SOURCE SAYS
+========================================
+1. **`getAvailableShortcuts` builds a `CommandLister` and throws the answer away.**
+   `:156` is `String[] existingShortcuts = (new CommandLister()).getShortcuts();` and
+   `existingShortcuts` is never read again — the four loops under it ask
+   `Menus.shortcutInUse` instead, which reads `Menus.shortcuts` directly. The
+   constructor is not a side effect either: `CommandLister.getShortcuts` walks
+   `Menus.getShortcuts()` and `Menus.getMacroShortcuts()` into a fresh `Vector`
+   (`CommandLister.java:43-52`). So the class behind `List Shortcuts` is *constructed*
+   by this one and decides nothing in it, and #338's row is not underneath any of these
+   seven. Asserted in `test_the_command_lister_at_156_decides_nothing`.
+
+2. **`:145`'s `!shortcuts.contains(cmd)` is a test on the VALUES.**
+   `java.util.Hashtable.contains` is `containsValue` — `containsKey` is the other one —
+   and `Menus.shortcuts` is `code -> label`, so the test asks *does this command already
+   have a shortcut* and not *is this string a key code*. The choice `Add Shortcut...`
+   offers therefore omits every command that already has one, matched **by label**: a
+   command whose accelerator came from a props-file `[b]` is out of the list on the
+   strength of its own name.
+
+3. **`Add Shortcut by Name...`' measured cell is a THROW, and the three-probe ladder is
+   why.** Under macro options `showDialog` returns without showing and `getNextString`
+   gives `""` (`GenericDialog.java:1509-1512`), so `:49-59` probes `""`, then `" "`,
+   then `"..."`, finds none of the three in `Menus.getCommands()`, restores `command` to
+   `""` and calls `IJ.error("Command not found:\\n \\n   " + "\\"\\"")`. That call carries a
+   **title**, so `IJ.error` aborts the macro (`IJ.java:843,852`) — which is the
+   `threw=java.lang.RuntimeException: Macro canceled` in `command-effects.tsv:382`, and
+   it is ij1 doing what it is told rather than the harness failing. The row's other arm,
+   the one a click takes, is the one nothing has measured.
+
+4. **`installPlugin` and `uninstallPlugin` are not two halves of one thing.** Install
+   adds a live `MenuItem` with its accelerator (`Menus.java:1504-1521`) and *then*
+   appends a receipt to `pluginsPrefs` (`:1524`); uninstall touches **only**
+   `pluginsPrefs` (`:1531-1538`), which is why `removeHotkey`'s own dialog says
+   *"Shortcuts are not removed\\nuntil ImageJ is restarted"* (`:98`). Two rows, two
+   mechanisms, and neither waits on the other.
+
+5. **`Remove Shortcut...`'s reference removes `*PNG...` and not the first entry
+   installed.** `options-census.pristine.a.tsv` reads `n=4>n=3` on the `shortcuts` term,
+   which is `Menus.pluginsPrefs` itself; under macro options `gd.addChoice("Shortcut:",
+   shortcuts, "")` selects nothing (`java.awt.Choice.select` is a no-op for an absent
+   item) so `getNextChoice` returns index 0, and `getShortcuts` sorts
+   `CASE_INSENSITIVE_ORDER` — which puts `*PNG...` ahead of `*recent commands`, `*Tile`
+   and `*Z Project...`. That reading is #174's and PyFiji can already produce the list it
+   turns on: `get_shortcuts()` below is the whole of `:182-196`, so what this row waits
+   on is the removal and not the choice.
+
+NOT TRANSCRIBED
+===============
+* `IJ.register(Hotkeys.class)` (`:28`) — ij1's guard against its own class loader
+  unloading a class whose statics matter, which is `command`/`shortcut` at `:14-15`.
+  Python has no unloading to guard against; `url_opener` and `analyzer` decline it in
+  the same words.
+* `installHotkey` (`:31-86`) and `removeHotkey` (`:88-125`) — the two dialogs. Both
+  arms refuse by naming their mechanism; `NOT_TRANSCRIBED` below is where the two
+  sentences live, and the helpers each of them would call (`get_available_shortcuts`,
+  `get_shortcuts`) are transcribed, because a refusal is worth more when it names the
+  one thing missing than when it stands in front of a method nobody has read.
+"""
+from __future__ import annotations
+
+from functools import cmp_to_key
+
+from pyfiji.ij1 import menus
+from pyfiji.ij1.folder_opener import compare_ignore_case
+from pyfiji.ij1.results_table import ResultsTable
+from pyfiji.ij1.shortfall import NotTranscribed
+
+#: `Hotkeys.java:145` — the length above which a command is not offered as a shortcut
+#: target. A raw number in ij1 with no name and no comment; kept as one here so that the
+#: three conditions of that line read as three tests rather than as one with a constant
+#: buried in it.
+MAX_COMMAND_LENGTH = 35
+
+#: The three character ranges `getAvailableShortcuts` walks, in ij1's own order —
+#: `'0'`-`'9'` (`:157`), `'a'`-`'z'` (`:162`), `'A'`-`'Z'` (`:167`). Order is load-bearing
+#: and nothing sorts afterwards: the dialog's default is `shortcuts[0]`, so it is the
+#: first *free* digit that a macro-driven `Add Shortcut...` installs on.
+DIGITS = "0123456789"
+LOWERCASE = "abcdefghijklmnopqrstuvwxyz"
+UPPERCASE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+
+#: `Hotkeys.java:172` — `for (int i = 1; i<=12; i++)`, so `F1` through `F12` and not the
+#: `F1`-`F24` that `:77`'s error message promises. The message is ij1's and it is wrong
+#: about its own dialog: `Menus.validShortcut` accepts any `F` plus one or two characters
+#: (`Menus.java:1630`), so `F24` installs by name and `Menus.convertShortcutToCode` then
+#: returns 0 for it — a row with no accelerator at all.
+FUNCTION_KEYS = 12
+
+#: What each unbuilt argument is waiting on, in `run`'s own order — the four menu rows
+#: [#306](https://github.com/aseeber/PyFiji/issues/306) discharged by name. Read by
+#: `MENU_GAPS` for all four and raised directly by `run` for a caller that arrives at the
+#: class rather than at the row, so a macro, a click and a Python call get the same words:
+#: `commands.NOT_TRANSCRIBED`'s contract and `gel_analyzer.NOT_TRANSCRIBED`'s before it.
+#:
+#: **Three sentences for four arguments**, because `install` and `install2` differ only in
+#: how the dialog asks for the command — a `Choice` over `getAllCommands()` or a
+#: `StringField` — and converge on the same `Menus.installPlugin` call at `:71`. That is
+#: the opposite of `Commands`' seven, where four mechanisms served seven rows because the
+#: arms scattered; here two rows share one because they are the same arm twice.
+NOT_TRANSCRIBED = {
+    "install": ("a menu bar that gains a row after the build, which is what "
+                "Menus.installPlugin's menu.add(item) is on a live java.awt.Menu. Every "
+                "write of that method is transcribed (menus.install_plugin, "
+                "Menus.java:1479-1526) — the menu.add(item) at :1520, the pluginsTable "
+                "entry at :1522, the accelerator code at :1508 or :1511 — and what no part of "
+                "PyFiji can do is show the result: ui/main_window._build_menus walks "
+                "menus.menu_bar() once and executer.register_menu_rows() registers once, "
+                "both before any click, so a row added afterwards draws nothing, binds no "
+                "key and would reach else_branch if it were ever clicked. Fiji's own "
+                "*recent commands calls the same function and does appear, because "
+                "fiji_hooks installs it before that walk"),
+    "remove": ("Menus.uninstallPlugin, which takes a shortcut's receipt out of "
+               "Menus.pluginsPrefs and touches nothing else (Menus.java:1529-1543, where "
+               ":1534's cmd.contains(command) is the line that decides). That Vector is "
+               "the one menus.install_plugin names at :1523-1524 and deliberately does "
+               "not keep, because PyFiji writes no preferences — so this row is not the "
+               "install row's other half: removeHotkey's own dialog says the shortcut is "
+               "not removed until a restart (Hotkeys.java:98), and the menu it leaves "
+               "alone is the one Add Shortcut... is waiting for"),
+    "list": ("a displayed ResultsTable for the Commands window, which listCommands hands "
+             "its table to at rt.show(\"Commands\") (Hotkeys.java:136) — the non-Results "
+             "arm of ResultsTable.show (ResultsTable.java:1097-1139), an ij.text.TextWindow "
+             "built outright with no model half to keep. Everything above that line is "
+             "here: commands_table below fills one Command and one Plugin cell per row out "
+             "of Menus.getCommands(), and results_table.add_value writes both as strings"),
+}
+NOT_TRANSCRIBED["install2"] = NOT_TRANSCRIBED["install"]
+
+
+def _refuse(key):
+    """The mechanism sentence for one argument, raised.
+
+    A function rather than an inline `raise` at each site, so `NOT_TRANSCRIBED` is the
+    one place a mechanism is named and `tests/test_hotkeys.py` can walk it. The wording
+    is `executer.NeedsMechanism.run`'s, so the class door and the row door are one string
+    apart rather than two sentences apart — `commands._refuse`'s reason, and the same
+    shape.
+    """
+    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+
+
+class Hotkeys:
+    """Hotkeys, Hotkeys.java:11-198. `run(arg)` dispatches on the argument."""
+
+    def run(self, arg):
+        """Hotkeys.run, Hotkeys.java:17-29 — four `equals` tests and a catch-all.
+
+        **The `else` is the arm that matters and it is the only one with no test.**
+        Every argument that is not one of the four named ones is a *command name*, and
+        the two lines under it hand it back to the dispatcher a menu click came from. So
+        this class answers every argument there is, which is the claim
+        `MENU_ANY_ARGUMENT` below makes and the reason it can be made here where
+        `ij.plugin.filter.ImageMath` cannot make it.
+
+        `IJ.register(Hotkeys.class)` at `:28` runs on all five paths, including the two
+        that returned early inside `installHotkey`. Named in the header, not transcribed.
+        """
+        if arg in ("install", "install2"):               # :18-19
+            _refuse(arg)
+        elif arg == "remove":                            # :20-21
+            _refuse("remove")
+        elif arg == "list":                              # :22-23
+            self.list_commands()
+        else:
+            # Imported here rather than at the top because `executer` imports this
+            # module: `command_modules()` walks the package to register rows, so a
+            # top-level import would be a cycle through the registry rather than through
+            # a transcription. `Executer.run` is the same method a click takes.
+            from pyfiji.ij1.executer import Executer
+
+            e = Executer(arg)                            # :25
+            e.run()                                      # :26
+
+    def list_commands(self):
+        """Hotkeys.listCommands, Hotkeys.java:127-137 — the table, then the window.
+
+        Split in two: `commands_table` is `:128-135` and this is `:136-137`, which is
+        the split the refusal is on. ij1 has one method; giving the rows their own name
+        is what lets `tests/test_hotkeys.py` read the table this row would show without
+        the window that shows it, and `commands.open` set the precedent for naming a
+        span ij1 leaves inline.
+        """
+        commands_table()                                 # :128-135
+        _refuse("list")                                  # :136
+
+
+def commands_table() -> ResultsTable:
+    """`Hotkeys.listCommands`' rows, Hotkeys.java:128-135 — one per command.
+
+    Two string columns and nothing else: `Command` is the label and `Plugin` is the
+    command table's own entry for it, which is the `ij.plugin.X("arg")` spelling for an
+    ij1 row, a `command:` or `script:` prefix for one of the bridge's, and a bare class
+    name for a jar plugin's. `ResultsTable.addValue(String,String)` writes NaN into the
+    numeric column and the text beside it (`ResultsTable.java:261-262`), so every cell
+    of this table is a string cell and `getValue` on either column is NaN by
+    construction.
+
+    `classes.get(commands[i])` cannot miss: `get_all_commands` filters the *same*
+    dictionary this line then reads, so the null `addValue` would have to handle does
+    not arise here — ij1's own arrangement, not a guard PyFiji dropped.
+    """
+    commands = get_all_commands()                        # :128
+    classes = menus.get_commands()                       # :129
+    rt = ResultsTable()                                  # :130
+    for command in commands:                             # :131
+        rt.increment_counter()                           # :132
+        rt.add_value("Command", command)                 # :133
+        rt.add_value("Plugin", classes.get(command))     # :134
+    return rt
+
+
+def get_all_commands() -> list[str]:
+    """Hotkeys.getAllCommands, Hotkeys.java:139-152 — what `Add Shortcut...` offers.
+
+    Four filters on `Menus.getCommands()`' keys, and the fourth is the one worth
+    reading: `!shortcuts.contains(cmd)` is `Hashtable.contains`, which tests **values**,
+    and `Menus.shortcuts` is `code -> label` — so a command that already has an
+    accelerator is out of the list, matched by its label. The other three drop the
+    installed shortcuts themselves (`*`), the labels ij1 pads with a leading space, and
+    anything 35 characters or longer.
+
+    The enumeration is a `Hashtable`'s, so its order is unspecified and nothing here
+    depends on it: `:150` sorts the result.
+    """
+    v = []
+    command_table = menus.get_commands()                 # :141
+    shortcuts = menus.shortcuts()                        # :142
+    installed = set(shortcuts.values())
+    for cmd in command_table:                            # :143-144
+        if (not cmd.startswith("*") and not cmd.startswith(" ")   # :145
+                and len(cmd) < MAX_COMMAND_LENGTH and cmd not in installed):
+            v.append(cmd)                                # :146
+    return sorted(v, key=cmp_to_key(compare_ignore_case))    # :150
+
+
+def get_available_shortcuts() -> list[str]:
+    """Hotkeys.getAvailableShortcuts, Hotkeys.java:154-180 — and `:156` is dead.
+
+        String[] existingShortcuts = (new CommandLister()).getShortcuts();
+
+    is the whole of `CommandLister`'s part in this class: assigned, never read, and the
+    four loops below ask `Menus.shortcutInUse` instead. Header finding 1 is that reading
+    and this is where it is not transcribed — there is nothing to transcribe, because a
+    local nothing reads decides nothing.
+
+    Unsorted, and in ij1's order: digits, then lower case, then upper case, then `F1`
+    through `F12`. `Menus.shortcutInUse` maps an upper-case letter to its code **plus
+    200** (`Menus.java:1587`), so `a` and `A` are two shortcuts and this list can hold
+    both.
+    """
+    v = []
+    for c in DIGITS + LOWERCASE + UPPERCASE:             # :157, :162, :167
+        if not menus.shortcut_in_use(c):                 # :159, :164, :169
+            v.append(c)
+    for i in range(1, FUNCTION_KEYS + 1):                # :172
+        shortcut = "F" + str(i)                          # :173
+        if not menus.shortcut_in_use(shortcut):          # :174
+            v.append(shortcut)
+    return v
+
+
+def get_shortcuts() -> list[str] | None:
+    """Hotkeys.getShortcuts, Hotkeys.java:182-196 — the installed rows, or `None`.
+
+    Every command table key beginning with `*`, sorted case-insensitively — and `None`
+    rather than an empty list for a table with none, which is the value `removeHotkey`
+    tests at `:90` before it builds any dialog at all.
+
+    **Not `CommandLister.getShortcuts`**, which shares the name and answers a different
+    question: that one walks `Menus.getShortcuts()` and `Menus.getMacroShortcuts()` and
+    returns `shortcut\\tcommand` pairs for **every** accelerator in the bar
+    (`CommandLister.java:43-52`). This one returns labels, and only of rows somebody
+    installed. Two methods, one name, one file apart.
+    """
+    v = []
+    command_table = menus.get_commands()                 # :184
+    for cmd in command_table:                            # :185-186
+        if cmd.startswith("*"):                          # :187
+            v.append(cmd)                                # :188
+    if not v:                                            # :190-191
+        return None
+    return sorted(v, key=cmp_to_key(compare_ignore_case))    # :194
+
+
+#: `executer.ANY_ARGUMENT`'s second entry, and the claim it makes is the one that table
+#: requires: **`run` answers every argument an entry can carry.** Four arguments have a
+#: test and everything else takes the `else` at `:24-27`, which is `Executer` — so there
+#: is no argument this class can be handed that falls off the end of the ladder, which is
+#: a stronger form of the claim than `browser_launcher`'s and true for the same reason it
+#: is false for `ImageMath`: the catch-all is ij1's own.
+#:
+#: Declared rather than a `MENU_ROWS` table because three of the seven rows have a label
+#: *and* an argument that belong to an install — `*Z Project...`, `*Tile` and `*PNG...`
+#: are `plugin00`-`plugin02` of the team's `IJ_Prefs.txt`, and a fresh install has none of
+#: them. The four rows the vendored `IJ_Props.txt` does spell are all in `MENU_GAPS`
+#: below, which `executer.register_menu_rows` reads **before** it reaches this, so the
+#: two declarations partition the seven rather than competing for them.
+MENU_ANY_ARGUMENT = "ij.plugin.Hotkeys"
+MENU_COMMAND = Hotkeys
+
+#: The four rows that refuse, `label -> mechanism`
+#: ([#306](https://github.com/aseeber/PyFiji/issues/306)). Bare noun phrases, because
+#: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
+#: `NOT_TRANSCRIBED` so the click and the class door say the same words, which is
+#: `commands.MENU_GAPS`' arrangement.
+#:
+#: **The trailing spaces on two of these labels are load-bearing**, and they are
+#: `IJ_Props.txt`'s own: `shortcuts01="Add Shortcut... "` and
+#: `shortcuts02="Add Shortcut by Name... "` both end in one, so `COMMANDS` is keyed with
+#: it and a table written without it would register two rows nothing can click.
+#: `Remove Shortcut...` and `List Commands` have none. Measured off `menus.get_commands()`
+#: rather than assumed, in `test_the_four_gap_labels_are_the_command_tables_own`.
+MENU_GAPS = {
+    "Add Shortcut... ": NOT_TRANSCRIBED["install"],
+    "Add Shortcut by Name... ": NOT_TRANSCRIBED["install2"],
+    "Remove Shortcut...": NOT_TRANSCRIBED["remove"],
+    "List Commands": NOT_TRANSCRIBED["list"],
+}

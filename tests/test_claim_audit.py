@@ -762,6 +762,35 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         the file line beside it says the same thing. Sharpening was available for those two
         and is not available for `Measurements`, which is the distinction this set keeps.
 
+    **Nine to thirteen with [#306](https://github.com/aseeber/PyFiji/issues/306)**, the largest
+    single move this set has had, and three of the four are a **sixth** shape: a name a ruling
+    gives as *the thing PyFiji already has*, which is the ruling's own argument rather than an
+    aside in it.
+
+      * `Menus.installPlugin` and `Menus.getCommands` arrive from `Plugins ▸ Shortcuts`' four
+        refusals, and both are named to be **denied** as the gap. *"Every write of that method
+        is transcribed … what no part of PyFiji can do is show the result"* is what makes
+        `Add Shortcut...`'s mechanism an effect rather than a method, and a sentence that
+        dropped the name would be claiming the method is missing by silence. `ResultsTable.show`
+        is the same move for `List Commands`, at the arm rather than the class — `show`'s
+        `"Results"` half is built and its `TextWindow` half is not.
+      * So this set now holds names for *both* answers to `transcribes`, and the reason is the
+        same one it was opened with: it counts what a sentence names and PyFiji has, and a
+        refusal that says **why** a transcribed method is not enough has to name it to say so.
+        Not sharpenable in the direction the other five were: there the name could go and the
+        sentence survive, here the name is the sentence.
+      * `Commands` is the fourth and it is the fourth *shape* again — a capitalised word that a
+        window title and two ij1 classes share. `rt.show("Commands")` is `Hotkeys.java:136`
+        verbatim, and `ij.plugin.Commands` (`ij1/commands.py`) and `ij.plugin.frame.Commands`
+        are two different classes, neither of them this window. Sharpening it means dropping
+        ij1's own call from the sentence, which is `Overlay`'s and `Options`' refusal a fourth
+        time.
+      * **One name was sharpened away rather than admitted**: the same sentence read *"not
+        removed until ImageJ restarts"* and now reads *"until a restart"*, because `ij.ImageJ`
+        is a class this project builds and the citation `Hotkeys.java:98` carries the dialog's
+        exact words anyway. That is the #327 test again — take the sharpening where it is
+        available, admit the name where it is not.
+
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
@@ -771,7 +800,9 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Results" + "Table", "IJ." + "getDirectory",
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
-        "Measure" + "ments"})
+        "Measure" + "ments", "Comm" + "ands",
+        "Menus." + "installPlugin", "Menus." + "getCommands",
+        "ResultsTable." + "show"})
 
     ex = ca._executer()
     monkeypatch.setitem(ex.MECHANISM_GAPS, "Fonts...",
