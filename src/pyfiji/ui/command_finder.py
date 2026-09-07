@@ -20,6 +20,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QHeaderView,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from pyfiji.ij1 import command_finder, imagej
+from pyfiji.ij1.window_manager import WindowManager
+from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 
 
@@ -83,6 +85,56 @@ class CommandFinderWindow(QWidget):
         self._repopulate("")
         self.resize(command_finder.TABLE_WIDTH,
                     self.sizeHint().height())
+        #: `MainWindow._front` reads these off whatever `Marshal.front` carries. See
+        #: `ui/image_window.ImageWindow.__init__`.
+        self.pending_front = False
+        self.pending_state = None
+
+    # -- CommandFinder.java:476-488, the frame's two overrides (#326) -------
+    def showEvent(self, e):
+        """`setVisible(boolean)`'s `if (visible) WindowManager.addWindow(this)` (`:477-480`).
+
+        **ij1 registers from `setVisible` and not from the constructor**, which is a
+        distinction PyFiji had no way to make until it had a list to register in: the
+        anonymous `JFrame` at `:476` overrides `setVisible` for this one line. So a finder
+        that was built and never shown is not in the `Window` menu and `Window ▸ Show All`
+        does not raise it — and this window is built lazily and kept
+        (`MainWindow._open_command_finder`), so the two moments really are different.
+
+        `showEvent` rather than an override of `show()`, because `show()` is not the only
+        way a `QWidget` becomes visible and `setVisible(true)` is ij1's own hook.
+        """
+        super().showEvent(e)
+        WindowManager.add_window(self)                     # :479
+
+    def hideEvent(self, e):
+        """`dispose()`'s `WindowManager.removeWindow(this)` (`:483-488`).
+
+        **PyFiji hides where ij1 disposes**, and the difference is the window's lifetime
+        rather than the registration: ij1's `dispose` also nulls `frame` so the next search
+        rebuilds it, and `search` above already records why one window that re-queries is
+        the same visible result. The registration half is the same either way — a finder
+        nobody can see is a finder `Show All` must not raise — and it is the half
+        [#326](https://github.com/aseeber/PyFiji/issues/326) needs.
+
+        `Prefs.set("command-finder.close", closeWhenRunning)` (`:485`) is the other half of
+        `dispose` and is not here: `closeWhenRunning` is one of the two checkboxes
+        `ij1/command_finder.py` names as absent, so there is no state to save.
+        """
+        super().hideEvent(e)
+        WindowManager.remove_window(self)                  # :484
+
+    def to_front(self):
+        """`java.awt.Window.toFront()` — what `Window ▸ Show All` does to a registered window.
+
+        The same seam as `ui/image_window.ImageWindow.to_front` and for the same reason:
+        `WindowOrganizer.showAll` runs on a command's thread. This window has no
+        `set_extended_state` because nothing calls it — `WindowManager.toFront` carries the
+        un-iconify inside `to_front` (see `ij1/window_manager.to_front`) and the two
+        organiser rows that call `setExtendedState` walk image windows only.
+        """
+        self.pending_front = True
+        marshal().front.emit(self)
 
     def search(self, text):
         """Put a query in the prompt, as `run(initialSearch)` does (`:562-563`).

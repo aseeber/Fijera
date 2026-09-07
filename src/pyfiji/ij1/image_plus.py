@@ -2846,6 +2846,24 @@ class ImagePlus:
         """
         return self.win is not None
 
+    def get_window(self):
+        """ImagePlus.getWindow, ImagePlus.java:930-932 — `return win;`, and no more.
+
+        The field has been here since #39 and was read only by `is_visible` and
+        `get_canvas`, both of which reach through it. `ij.plugin.WindowOrganizer` is the
+        first caller that wants the window *itself*
+        ([#326](https://github.com/aseeber/PyFiji/issues/326)): its `getWindow(int id)`
+        (`WindowOrganizer.java:124-130`) is `WindowManager.getImage(id)` and then this,
+        and the `null` it can return is the whole reason all four arms test for one.
+
+        **Held opaquely, exactly as `show()` says.** What comes back satisfies the
+        nine-method protocol `ij1/image_window.ImageWindow` and
+        `ui/image_window.ImageWindow` both implement (#295) — neither is the other's
+        approximation — so a command can move it and raise it without `ij1/` knowing
+        which one it has.
+        """
+        return self.win
+
     def get_canvas(self):
         """ImagePlus.getCanvas, ImagePlus.java:948-950.
 

@@ -766,6 +766,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     **narrower**: this one misses by a single pixel on ij1's own advances (214 against 213)
     where `FFT Options...` missed by 90 and `Plots...` by 34. A mechanism whose queue entries
     include a one-pixel overflow is a mechanism whose price nobody can read off this table.
+
+    **61 still, after [#326](https://github.com/aseeber/PyFiji/issues/326), and the row that
+    stopped refusing was never in this queue.** `Window ▸ Tile` was `NotBuilt` and not
+    `NeedsMechanism`, so building `ij.plugin.WindowOrganizer` took four rows out of the backlog
+    and none out of here — and it silently un-refused `*Tile` one class over, because that row
+    is `Executer` under another label and follows whatever its target does. Two of the three
+    delegated rows go on refusing became one, with nothing in `ij1/hotkeys.py` edited to make
+    it so. That is the sharpest thing the delegation shape has shown: this queue's head is a
+    fact about targets, and a delegating row's entry in it belongs to somebody else's ticket.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0

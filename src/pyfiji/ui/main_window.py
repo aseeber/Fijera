@@ -14,7 +14,7 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
-from pyfiji.ij1 import (executer, image_canvas, image_plus, imagej,
+from pyfiji.ij1 import (executer, gui, image_canvas, image_plus, imagej,
                         macro_installer, menus)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
@@ -276,6 +276,22 @@ class MainWindow(QWidget):
         # line. See `_show_image`.
         image_plus.show_listener = self._show_image
         self.marshal.show_image.connect(self._open_shown_image)
+
+        # The sixth seam, and the first that raises a window rather than making or
+        # changing one: `java.awt.Window.toFront` and `Frame.setExtendedState`, which
+        # `ij.plugin.WindowOrganizer`'s four `Window` rows call from a command's own
+        # thread (#326). One slot for every window the signal can carry — see
+        # `ui/command_thread.Marshal.front` on why the payload is the widget.
+        self.pending_front = False
+        self.pending_state = None
+        self.marshal.front.connect(self._front)
+        # `IJ.getInstance().toFront()`. The main window is its own target, so this is the
+        # one `front` emitter that is also its receiver.
+        imagej.to_front_listener = self.to_front
+        # `GUI.getMaxWindowBounds(IJ.getInstance())`. `Window ▸ Cascade` and `Window ▸ Tile`
+        # need the work area before they have a window to ask for it; every earlier reader
+        # had one. `ij1/gui.max_window_bounds` says why the seam takes no component.
+        gui.max_window_bounds_listener = self._max_window_bounds
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -869,6 +885,66 @@ class MainWindow(QWidget):
         self.command_finder.search(query)
         self.command_finder.show()
         self.command_finder.raise_()
+
+    # -- java.awt.Window.toFront's far end, for #326 ------------------------
+    def _front(self, target):
+        """`Frame.setExtendedState` then `Window.toFront`, on the GUI thread.
+
+        **One slot and no filter**, which is what carrying the widget buys: `repaint`,
+        `geometry`, `sliders_enabled` and `animate` each compare an `ImagePlus` at their far
+        end because every window is listening to all four, and this one is handled once, here,
+        for the object that asked for it.
+
+        Both flags are read off `target` and cleared here, so the state and the raise are
+        applied exactly as often as they were requested. `set_extended_state` and
+        `to_front` each emit, so a `Window ▸ Tile` step arrives as two calls — the first
+        un-maximises without reordering anything, and the second raises. That is
+        `WindowOrganizer.java:111-116`'s own order.
+
+        `isMinimized()` is `WindowManager.toFront`'s `getState()==Frame.ICONIFIED`
+        (`WindowManager.java:642-643`), asked here because this is the only place it can be
+        asked: minimising is the window manager's doing and it tells `ij1/` nothing.
+        """
+        if target.pending_state is not None:
+            # `Frame.NORMAL` is the only value any caller passes — see
+            # `ij1/image_window.NORMAL` — and `WindowNoState` is Qt's word for it.
+            target.setWindowState(Qt.WindowNoState)
+            target.pending_state = None
+        if target.pending_front:
+            target.pending_front = False
+            if target.isMinimized():
+                target.showNormal()
+            target.raise_()
+            target.activateWindow()
+
+    def to_front(self):
+        """`ImageJ.toFront()` — `imagej.to_front_listener`'s far end.
+
+        A command's thread reaches this, so it emits rather than raising directly; the
+        main window is both the emitter and the receiver of that one hop, which is the
+        only asymmetry in the seam.
+        """
+        self.pending_front = True
+        self.marshal.front.emit(self)
+
+    def _max_window_bounds(self):
+        """`gui.max_window_bounds_listener`'s far end — this window's screen's work area.
+
+        `QScreen.availableGeometry()`, which `ij1/gui.py` records as the same rectangle
+        AWT's `GraphicsConfiguration.getBounds()` shrunk by `Toolkit.getScreenInsets()`
+        reports: `0,0 2560x1392` on this desktop, with a 48 px taskbar at the bottom.
+
+        Read live rather than cached, unlike `ui/image_window`'s, and the difference is
+        the thread: that one is read in a constructor because `canEnlarge` asks for it
+        from a command, and this one is already on a command's thread when it is asked.
+        **`screen()` on a `QWidget` is a read of the widget's screen association**, which
+        Qt allows off the GUI thread as a property read; the value moves only when the
+        window is dragged to another monitor, which is `GUI.getMaxWindowBounds`'s own
+        per-component answer arriving by a different route.
+        """
+        scr = self.screen() or QApplication.primaryScreen()
+        g = scr.availableGeometry()
+        return g.x(), g.y(), g.width(), g.height()
 
     def show_startup_status(self):
         """`ImageJ.java:247`'s line, shown once when the window opens.
