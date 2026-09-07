@@ -490,6 +490,17 @@ def test_every_label_the_loop_answered_records_the_entry_it_read():
     and so still belonging in the record. That row exists only when an install is read, so the
     old form would have gone on passing here and failed only under `--ijpath`; the fix is to
     assert the property the record actually has.
+
+    **And the narrower claim under it went the same way with
+    [#306](https://github.com/aseeber/PyFiji/issues/306).** That line read *"on the bare tree
+    the record is still all refusals … `ANY_ARGUMENT`'s only row needs an install"*, and it was
+    true only while `ij.plugin.BrowserLauncher` was the sole declaring class. `ij.plugin.Hotkeys`
+    is the second, and its three rows come from a **preferences file** rather than from an
+    install directory — `plugin00`-`plugin02` of `IJ_Prefs.txt`, which the `prefs.load()` two
+    lines down reads on any machine that has one. So the sentence was not merely narrow, it was
+    reading *"needs an install"* as *"needs `--ijpath`"*, and this desktop has been one edit away
+    from falsifying it since #181. What is asserted now is the property that holds under both:
+    a recorded label that is **not** a refusal is a label some `ANY_ARGUMENT` class claims.
     """
     prefs.reset()
     prefs.load()
@@ -501,9 +512,13 @@ def test_every_label_the_loop_answered_records_the_entry_it_read():
     assert set(executer.DERIVED_FROM) <= set(executer.COMMANDS)
     assert all(executer.DERIVED_FROM[label] == table[label]
                for label in executer.DERIVED_FROM)
-    # On the bare tree the record is still all refusals, and saying so is what keeps the
-    # #181 branch from quietly widening: `ANY_ARGUMENT`'s only row needs an install.
-    assert all(factory in executer.REFUSALS
-               for factory, _arg in (executer.COMMANDS[label]
-                                     for label in executer.DERIVED_FROM))
+    # Every recorded label is a refusal or an `ANY_ARGUMENT` row, and saying so is what keeps
+    # the #181 branch from quietly widening. Derived from the declaration rather than pinned to
+    # a count: a third declaring class needs no edit here, and a *fourth* kind of non-refusal
+    # entry — which would mean a branch of the loop had started registering rows it did not
+    # derive from `ANY_ARGUMENT` — fails.
+    ran = {label for label in executer.DERIVED_FROM
+           if executer.COMMANDS[label][0] not in executer.REFUSALS}
+    assert all(executer.COMMANDS[label][0] in set(executer.ANY_ARGUMENT.values())
+               for label in ran), sorted(ran)
     assert executer.DERIVED_FROM[THE_RULED_ROW] == table[THE_RULED_ROW]

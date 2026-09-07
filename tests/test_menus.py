@@ -78,8 +78,8 @@ import zipfile
 import pytest
 
 from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, executer,
-                        filters3d, gel_analyzer, image_math, imagej, lut_applier, menus,
-                        new_plugin, options, overlay_commands, prefs, rank_filters,
+                        filters3d, gel_analyzer, hotkeys, image_math, imagej, lut_applier,
+                        menus, new_plugin, options, overlay_commands, prefs, rank_filters,
                         simple_commands, thresholder, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -2942,6 +2942,21 @@ ANALYZER_ROWS = (len(analyzer.MENU_ROWS) + len(analyzer.MENU_GAPS))
 #: stopped being an equality against `MECHANISM_GAPS` alone.
 ANALYZER_POPUP_ROWS = (("Measure", None),)
 
+#: `ij.plugin.Hotkeys`' rows, [#306](https://github.com/aseeber/PyFiji/issues/306) — and the
+#: **first term here that cannot be written as two `len()`s**, because three of the seven rows
+#: have no entry in either table. `*Z Project...`, `*Tile` and `*PNG...` are the team install's
+#: `plugin00`-`plugin02` keys, and `hotkeys.py` claims them through `MENU_ANY_ARGUMENT` — the
+#: declaration `executer.ANY_ARGUMENT` exists for, whose whole point is a row whose label *and*
+#: argument belong to an install and so can be in no module's table.
+#:
+#: So the literal is a pin on the survey rather than a reading of the module, and the split
+#: below is derived from it: `HOTKEYS_ROWS - len(hotkeys.MENU_GAPS)` is the three, which is what
+#: `--pane tickets` counts for `ij.plugin.Hotkeys @ all tiers` less the four this class declines.
+#: Read the seven off `.venv/Scripts/python.exe tools/command_survey.py --pane tickets`; it is
+#: the one figure on this line a `len()` cannot re-derive, and `browser_launcher`'s five rows
+#: are the precedent for that being how an `ANY_ARGUMENT` class has to be counted.
+HOTKEYS_ROWS = 7
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -3952,6 +3967,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `ij.plugin.filter.Analyzer` draws `Measure` twice and
                                   # answers both from one registry entry.
                                   - ANALYZER_ROWS - len(ANALYZER_POPUP_ROWS)
+                                  # **`- HOTKEYS_ROWS` as of
+                                  # [#306](https://github.com/aseeber/PyFiji/issues/306)**,
+                                  # seven rows off `NotBuilt`, three onto `runs` and four onto
+                                  # `NeedsMechanism`. The first term here whose class declares
+                                  # `MENU_ANY_ARGUMENT` since that declaration existed, so it
+                                  # is the first that cannot be spelled as two `len()`s — see
+                                  # the constant.
+                                  - HOTKEYS_ROWS
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4047,6 +4070,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # #327's two, and no popup addend on this side: the row the
                                # ROI popup draws twice is one of the two that *refuse*.
                                + len(analyzer.BUILT_LABELS)
+                               # **#306's three, and the first term on this side that is
+                               # neither a `BUILT_LABELS` nor a `MENU_ROWS`.** `hotkeys`
+                               # declares `MENU_ANY_ARGUMENT`, so its built rows are whatever
+                               # the command table hands it that `MENU_GAPS` has not claimed —
+                               # which is a subtraction rather than a table, and the reason
+                               # `HOTKEYS_ROWS` is a pin. `browser_launcher` reached this side
+                               # with a `BUILT_LABELS` beside its `MENU_ANY_ARGUMENT`; this
+                               # class has none, because there is no label to list: two of the
+                               # three rows exist only on the team's install and the third is
+                               # `*Z Project...`.
+                               #
+                               # **And all three of them RUN while two of them refuse**, which
+                               # no term here has done before. `Hotkeys.run`'s `else` is
+                               # `new Executer(arg); e.run()`, so `*Tile` and `*PNG...` are
+                               # transcribed rows that reach the rulings of `Window > Tile` and
+                               # `File > Save As > PNG...` — counted in *those* rows' buckets,
+                               # not twice here. `Add Selection...`'s point a fourth time, and
+                               # the sharpest: here the raise is not even in this class.
+                               + (HOTKEYS_ROWS - len(hotkeys.MENU_GAPS))
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4219,7 +4261,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: and the rest are not, so the class empties the submenu it owns alone and leaves the shared
 #: one standing. Three class tickets in a row have now moved this number by emptying a
 #: single-class group, which is what a `(submenu, tier)` key does that a class key would not.
-BACKLOG_GROUPS = 66
+#:
+#: **66 → 65 with [#306](https://github.com/aseeber/PyFiji/issues/306)**, and the cause is the
+#: first one a fourth time — but the group that emptied is the only one on this list that no
+#: fresh install has. `Plugins > Shortcuts @ specimen-dependent` held exactly three rows,
+#: `*Z Project...`, `*Tile` and `*PNG...`, and all three are `plugin00`-`plugin02` of the team's
+#: `IJ_Prefs.txt`. So a whole `(submenu, tier)` group came into existence because of one
+#: machine's preferences file and has now gone because a two-line `else` was transcribed. Its
+#: `Plugins > Shortcuts @ invariant` sibling does not go — `List Shortcuts` is
+#: `ij.plugin.CommandLister`'s and the four rows this ticket declined are still in it — which is
+#: #328's asymmetry a third time, with the twist that the tier rather than the submenu is what
+#: separates the class's own group from the shared one.
+BACKLOG_GROUPS = 65
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -4358,7 +4411,23 @@ BACKLOG_GROUPS = 66
 #: four sat in the survey's `an unbuilt arm` bucket, which by that bucket's own definition is
 #: *one more branch of a class already here*. A bucket that says the work is bounded turns
 #: out to have been telling the truth, which is the one thing about it nothing had tested.
-BACKLOG_ROWS = 300
+#:
+#: **300 -> 297 with [#306](https://github.com/aseeber/PyFiji/issues/306)**, three of seven, and
+#: the residue is a **sixth** place: not a collaborator class, a guard, a callee, an architecture
+#: or a widget, but a *moment*. `Menus.installPlugin` is transcribed line for line and
+#: `Add Shortcut...` still cannot work, because `ui/main_window` reads ij1's menu tree once and
+#: the row this command adds arrives after the reading. So the residue here is the only one of
+#: the six that a reader of `ij1/` cannot find at all — nothing in `Hotkeys.java` or
+#: `Menus.java` is missing, and the two rows wait on when PyFiji looks rather than on what it
+#: has.
+#:
+#: **And the three that fall are the first to fall by delegation.** `Hotkeys.run`'s `else` is
+#: `new Executer(arg); e.run()`, so `*Z Project...`, `*Tile` and `*PNG...` are rows whose whole
+#: behaviour is another row's; two of the three still refuse, with the sentences of
+#: `Window > Tile` and `File > Save As > PNG...`. This number therefore falls by three rows that
+#: a user can click and be refused on — which is not a defect in the number: those two gaps are
+#: counted, once, under the rows that own them. The alternative was counting one gap twice.
+BACKLOG_ROWS = 297
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -4852,8 +4921,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: its line because those other rows are still owed. Only `Image > Stacks > Animation ` emptied
 #: (see `BACKLOG_GROUPS`), and a group that was wholly a class ticket's never earned a line to
 #: lose — #304's precedence rule, holding for a third commit.
-TICKETS = 93
-TICKETS_BY_CLASS = 69
+#: **93 → 92 with [#306](https://github.com/aseeber/PyFiji/issues/306)** — the sixth way a
+#: fourth time, and the first instance where the class ticket leaves with **more** rows behind
+#: it than in front. `ij.plugin.Hotkeys @ all tiers` disappears with three of seven rows run and
+#: four still in the backlog as `NeedsMechanism`; #304's `Edit ▸ Paste` is the precedent and this
+#: is that shape at four rows rather than one.
+#:
+#: `Plugins ▸ Shortcuts @ invariant` was a submenu ticket before this and still is — it holds
+#: `List Shortcuts`, whose class is `ij.plugin.CommandLister` and whose ticket is #338 — so the
+#: submenu figure does not move either, and #304's signature reads correctly for a fourth time
+#: while both of its halves stand still.
+TICKETS = 92
+TICKETS_BY_CLASS = 68
 TICKETS_BY_SUBMENU = 24
 
 
@@ -4966,8 +5045,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # classes with the `measures` clause idle, so what this pair keeps demonstrating is that the
     # queue's own ranking picks the wide ones first and the second clause is still waiting to be
     # the sole reason for the ticket at the top.
+    #
+    # 65 → 64 with [#306](https://github.com/aseeber/PyFiji/issues/306), gap still 28, and the
+    # same signature a **fourth** time — with the one detail that makes this instance say
+    # something the other three could not. `ij.plugin.Hotkeys`' seven rows sit in **one**
+    # submenu, `Plugins ▸ Shortcuts`, so it is not a spanning class by path at all; it spans by
+    # *tier*, three specimen-dependent rows beside four invariant ones. `spans` reads
+    # `(submenu, tier)` groups and not submenus, which is why it fired, and this is the first
+    # class ticket in the queue that a submenu-keyed rule would never have raised.
     assert TICKETS - len(span_only) == 28, "computed, because writing it down went stale twice"
-    assert len(span_only) == 65
+    assert len(span_only) == 64
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -5123,9 +5210,25 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # while the group it shared kept every row it had from other classes. So a rival that loses
     # a whole ticket can lose no coupling, and the two figures are measuring different things
     # even when they move together — which is what the first rival's -1/-1 here hides.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (66, 122)
+    #
+    # **[#306](https://github.com/aseeber/PyFiji/issues/306) moves the first rival by one and
+    # the second by two, and the chosen rule stays at 0 for the tenth time running: 66/122 ->
+    # 65/121 and 83/19 -> 81/18.** `ij.plugin.Hotkeys`' seven rows sat in two `(submenu, tier)`
+    # groups of **one** submenu — `Plugins > Shortcuts` at both tiers — and three ran, so the
+    # specimen-dependent group empties and the invariant one keeps the four rows this ticket
+    # declined plus a fifth that was never this class's.
+    #
+    # **The second rival falling by two is the reading here, and it is the sharpest instance of
+    # #304's mechanism in this comment.** That rule keys a spanning class by `(klass, tier)`, so
+    # this class held **two** tickets while it spanned. Its three built rows are the whole of
+    # one group, so it stops spanning; its four survivors then key by submenu to
+    # `Plugins > Shortcuts @ invariant` — a key that **already existed**, for `List Shortcuts`.
+    # Two tickets off and none on, against the chosen rule's one. A rule that keys on a derived
+    # property loses two lines where the class had one line's worth of work left, which is the
+    # argument this whole test is for.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (65, 121)
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (83, 19)
+                 else (r["submenu"], r["tier"])) == (81, 18)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

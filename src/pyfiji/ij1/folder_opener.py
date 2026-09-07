@@ -299,11 +299,18 @@ def rank(data):
     TimSort too, which is why this is a plain sort of indices and not a tie-break.
     """
     return sorted(range(len(data)), key=cmp_to_key(
-        lambda i, j: _compare_ignore_case(data[i], data[j])))
+        lambda i, j: compare_ignore_case(data[i], data[j])))
 
 
-def _compare_ignore_case(s1, s2):
-    """String.CASE_INSENSITIVE_ORDER — upper, then lower, then the length."""
+def compare_ignore_case(s1, s2):
+    """String.CASE_INSENSITIVE_ORDER — upper, then lower, then the length.
+
+    Public since [#306](https://github.com/aseeber/PyFiji/issues/306), which gave it a
+    second caller: `ij.plugin.Hotkeys` sorts two of its lists with
+    `Arrays.sort(list, String.CASE_INSENSITIVE_ORDER)` (`Hotkeys.java:150,194`) where
+    `Tools.rank` above spells the same order as `compareToIgnoreCase`. One comparator,
+    two ij1 spellings, and the second one is what decides which shortcut
+    `Remove Shortcut...` offers first."""
     for c1, c2 in zip(s1, s2):
         u1, u2 = c1.upper(), c2.upper()
         if u1 != u2:

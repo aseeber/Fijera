@@ -710,13 +710,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     added one refusal and **no name at all** — the queue grows by a row and its head does not
     move. Read beside #305's paragraph, the two are the arithmetic's ends: a class blocked
     entirely below itself, and a class blocked in one dialog widget.
+
+    **56 with [#306](https://github.com/aseeber/PyFiji/issues/306), and it is #327's third
+    shape at its most lopsided.** `ij.plugin.Hotkeys` has seven rows: **three** leave the
+    backlog and **four** join this queue, on two new names and one that has been here since the
+    queue existed. So this is the first arrival where the rows that left and the rows that
+    joined are the same class in the same commit and neither half is a majority.
+    Also the first where a *third* of a class's rows leave by **delegation** rather than by
+    transcription: `*Z Project...`, `*Tile` and `*PNG...` are `Executer` under another label,
+    so two of the three go on refusing — with their *target* rows' sentences, which are counted
+    somewhere else in this queue and not here. A row can leave the backlog and still refuse
+    when what refuses is not it.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 52, (
+    assert sum(counts) == len(live) == 56, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -758,6 +769,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # names four statements a reader of `ij1/results_table.py` can put side by side with the
     # dense model that cannot run them. A line is owed when the reader has something to
     # compare it to.
+    #
+    # **Twenty-one files as of #306**, and `Menus.java` is the first file cited by a sentence
+    # for a method PyFiji has transcribed *in full*. `ResultsTable.java` above was cited
+    # because a reader could compare four statements with a dense model that cannot run them;
+    # `Menus.java:1479-1526` is cited because a reader can compare `menus.install_plugin` with
+    # it and find **nothing** missing — which is the ruling. So the rule holds and its reason
+    # inverts: a line is owed when the reader has something to compare it to, whether the
+    # comparison comes out short or level. `Hotkeys.java` is the ordinary case beside it, the
+    # refusing class's own file cited for the lines three of its four arms stop at.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -765,7 +785,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
-                       "Analyzer.java", "ResultsTable.java"}, sources
+                       "Analyzer.java", "ResultsTable.java",
+                       "Hotkeys.java", "Menus.java"}, sources
 
 
 # ---------------------------------------------------------------------------
