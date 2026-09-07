@@ -816,6 +816,37 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         class. That is #327's test a third time — take the sharpening where it is available,
         admit the name where it is not.
 
+    **Fifteen to seventeen with [#325](https://github.com/aseeber/PyFiji/issues/325)**, and the
+    two are the fourth shape and a **seventh** — and the seventh is the first member this set
+    has gained without anybody writing a sentence for it.
+
+      * `Profiler.doOptions` is the **fourth** shape and `FFT`'s instance of it exactly, one
+        ticket later: the name is the refusing class's own, and it appears in the sentence only
+        inside the citation `Profiler.doOptions:71` — the widget the row stops at.
+        `ij1/profiler.py` arrived on the same commit as the sentence, so the collision is the
+        module's and not the ruling's, and sharpening it means dropping the one thing in the
+        sentence a reader can open.
+      * `ij.gui.ProfilePlot` is the **seventh** shape, and **no ruling changed to put it here.**
+        It is a mechanism `command_survey.MECHANISM_NAMES` has carried since
+        [#290](https://github.com/aseeber/PyFiji/issues/290) and **four** rulings name it —
+        `Analyze ▸ Gels`' three and `Analyze ▸ Plot Profile`. What moved is the tree:
+        `ij1/profile_plot.py` transcribes the class's two static y-axis fields and its three
+        accessors, and **neither of the two members `mechanism_reach.SITES` names** (`<init>`
+        and `getProfile`). So `transcribes` now says yes about a class PyFiji has a hundred
+        lines of and none of the plotting of.
+      * The rule that follows is worth having, because it fires without warning: **a module
+        that transcribes a class's static state puts every refusal naming that class into this
+        set at once**, whether or not the ticket that added the module wrote any of them.
+        `ij1/plot_window.py` landed on the same commit and did not do it, for the only reason
+        that matters here — no refusal names `PlotWindow`.
+      * Not sharpenable by the ticket that caused it: three of the four rulings are
+        `ij1/gel_analyzer.py`'s and the name is the key `MECHANISM_NAMES`' pattern is written
+        against, so moving it to `ProfilePlot.<init>` is #290's to take and would re-verdict
+        another ticket's rows. Not droppable either — it is what all four rows wait on. This is
+        [#289](https://github.com/aseeber/PyFiji/issues/289)'s finding run backwards: there,
+        four *false* claims survived four documented blind spots; here a set of true claims
+        becomes a collision because somebody else's file landed.
+
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
@@ -828,7 +859,8 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
         "Measure" + "ments", "Comm" + "ands",
         "Menus." + "installPlugin", "Menus." + "getCommands",
-        "ResultsTable." + "show"})
+        "ResultsTable." + "show",
+        "Profiler." + "doOptions", "ij.gui." + "Profile" + "Plot"})
 
     ex = ca._executer()
     monkeypatch.setitem(ex.MECHANISM_GAPS, "Fonts...",

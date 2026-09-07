@@ -290,7 +290,22 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: refusal of PyFiji's — a distinction these three counts are not built to draw, and the
 #: reason `NotTranscribed` is the only thing they look for.
 #:
-#: **123 -> 124 with [#326](https://github.com/aseeber/PyFiji/issues/326), and the other two do
+#: **123 -> 126, 133 -> 134 and 27 -> 28 with
+#: [#325](https://github.com/aseeber/PyFiji/issues/325)**, and the +3 is the **largest single
+#: move `MODULES` has taken** — every entry above it is +1 or +2. (The pins moving by
+#: different amounts is not new: #288 went +1 and +3, and #221 +2, +1 and +1.) Three files
+#: arrive and only one of them raises: `ij1/profiler.py` takes the two-line `_refuse` shape a
+#: ninth time, and `ij1/plot_window.py` and `ij1/profile_plot.py` hold static state and
+#: refuse nothing at all.
+#:
+#: **Two modules that add nothing to either raise pin is the shape worth noticing**, because it
+#: is the shape a partial transcription of a class has: both are the *preference state* of a
+#: class whose window is a declared mechanism, and neither has an arm to refuse in. The
+#: paragraph six entries up warns that folding N raises into one helper reads here as progress
+#: and is not; this is the converse and it is honest — the tree gained two files' worth of ij1
+#: and no refusal, because what those files transcribe is complete.
+#:
+#: **126 -> 127 with [#326](https://github.com/aseeber/PyFiji/issues/326), and the other two do
 #: not move at all** — a module arrives and neither refusal pin follows it.
 #: `ij1/window_organizer.py` transcribes all 189 lines of `ij.plugin.WindowOrganizer` with no
 #: `raise NotTranscribed` anywhere in it, because all four of the class's arms are built and the
@@ -303,9 +318,9 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: without the rows. So the shape a class ticket leaving no residue makes here is *a module that
 #: moves `MODULES` and nothing else*, and that shape has a precedent; what #326 adds is the first
 #: time it arrives with the class's whole file transcribed rather than the reachable part of one.
-MODULES = 124               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 133         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 27    # of those, the ones `claim_audit.refusing_functions` also sees
+MODULES = 127               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 134         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 28    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

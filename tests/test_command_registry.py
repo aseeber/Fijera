@@ -733,7 +733,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     layout of a dialog with no labelled field in it. A `silent` cell says the harness's arm
     moved nothing and says nothing at all about what the row costs.
 
-    **58 still, after [#326](https://github.com/aseeber/PyFiji/issues/326), and the row that
+    **60 with [#325](https://github.com/aseeber/PyFiji/issues/325), and it is the zero-name
+    case at its other extreme.** `ij.plugin.Profiler` has two rows and **both** land here,
+    on `ij.gui.ProfilePlot` from #290 and `GenericDialog.addCheckboxGroup` from #327 —
+    so the queue grows by two and its head does not move. #328's paragraph above is the
+    comparison: one row of ten joined there and two of two here, and neither ticket named a
+    mechanism.
+
+    What the ticket found instead is about a *promise* this queue makes rather than about
+    its length. `Plots...` will not turn green the day `addCheckboxGroup` lands, because the
+    dialog `Profiler.doOptions` builds above that call cannot be laid out under any
+    measurer — measured, in `tests/test_profiler.py`, under three. `ij.process.FHT` was
+    #324's instance of exactly that, so two names in this table now carry a row that will
+    still refuse after the name is paid. A queue whose unit is *rows waiting on a
+    mechanism* cannot say which of them the mechanism would actually free, and these two
+    are why it is worth saying per row in the module.
+
+    **60 still, after [#326](https://github.com/aseeber/PyFiji/issues/326), and the row that
     stopped refusing was never in this queue.** `Window ▸ Tile` was `NotBuilt` and not
     `NeedsMechanism`, so building `ij.plugin.WindowOrganizer` took four rows out of the backlog
     and none out of here — and it silently un-refused `*Tile` one class over, because that row
@@ -747,7 +763,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 58, (
+    assert sum(counts) == len(live) == 60, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -810,6 +826,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # and the two `.py` citations that sentence does carry (`ij1/generic_dialog.py:604-619`)
     # are this regex's complement working as designed: it looks for ij1's files, and the
     # absence here is PyFiji's own.
+    #
+    # **Twenty-three files as of #325, and its two arrivals cite exactly one file between
+    # them.** Both sentences point at `Profiler.java` — the refusing class's own, at
+    # `:38` for the constructor and at `:71` for the widget — and neither cites the file
+    # of the mechanism it names. `ProfilePlot.java` is absent because the row stops at the
+    # constructor and the line worth opening is on the *calling* side; `GenericDialog.java`
+    # is already here and is not cited again, because `addCheckboxGroup` is named as a
+    # method rather than at a line. So this ticket adds one file for two rows where #305
+    # added none for seven and #306 added two for four: the number counts *files a reader
+    # can open*, and it moves with what a sentence is written to show rather than with how
+    # many rows arrive.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -818,7 +845,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
                        "Analyzer.java", "ResultsTable.java",
-                       "Hotkeys.java", "Menus.java", "FFT.java"}, sources
+                       "Hotkeys.java", "Menus.java", "FFT.java",
+                       "Profiler.java"}, sources
 
 
 # ---------------------------------------------------------------------------
