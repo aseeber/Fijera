@@ -85,6 +85,19 @@ class Marshal(QObject):
     #: is eager and the read is not (#304).
     clipboard_write = Signal(object)
     clipboard_read = Signal(object)
+    #: `(QWidget)` — `java.awt.Window.toFront()`, for
+    #: [#326](https://github.com/aseeber/PyFiji/issues/326)'s four `Window` rows.
+    #:
+    #: **The payload is the widget and not the `ImagePlus`**, which every other window
+    #: signal here carries, and the reason is that this seam has three kinds of emitter:
+    #: an image window, the registered non-image windows `WindowManager` holds, and the
+    #: main window itself (`WindowOrganizer.java:176,183,185`). Two of those have no
+    #: `ImagePlus` to be filtered on, so the filter that `repaint`, `geometry` and
+    #: `animate` each run at the far end — `if imp is not self.imp: return` — has nothing
+    #: to compare. Sending the target instead means one slot on the main window and no
+    #: filter at all, which is what a signal whose emitter already knows its receiver
+    #: should look like.
+    front = Signal(object)
 
     def __init__(self):
         super().__init__()

@@ -38,6 +38,11 @@ TEXT_GAP = 11
 IMAGE_WINDOW_BG = (255, 255, 255)
 IMAGE_WINDOW_FG = (0, 0, 0)
 
+# `java.awt.Frame.NORMAL` — the extended state with neither the ICONIFIED nor the
+# MAXIMIZED bit set, so it is 0 rather than a flag. `ij.plugin.WindowOrganizer` is the
+# only caller here and it passes nothing else (`WindowOrganizer.java:111,142`).
+NORMAL = 0
+
 
 def initial_mag(img_w, img_h, screen_w, screen_h, xbase=0, ybase=0):
     """ImageWindow.setLocationAndSize, the fitting loop at ImageWindow.java:224-228:
@@ -767,6 +772,14 @@ class ImageWindow:
         initial_magnification()  `getInitialMagnification`, :253-255
         pack()                   `ImageLayout.preferredLayoutSize`, applied
         maximize()               `:575-581`
+        set_location(x, y)       `java.awt.Component.setLocation` — move, keep the size
+        to_front()               `java.awt.Window.toFront`
+        set_extended_state(s)    `java.awt.Frame.setExtendedState`
+
+    **The last three arrived with [#326](https://github.com/aseeber/PyFiji/issues/326)** —
+    `ij.plugin.WindowOrganizer` is the first command that moves a window it did not open,
+    and all three are `java.awt` rather than `ImageWindow`, which is why none of them has a
+    line number in ij1's own file.
 
     **The state is the frame's origin and the selectors, and nothing else** — every
     size question is arithmetic over the canvas's `dst_width`/`dst_height` and the
@@ -791,6 +804,13 @@ class ImageWindow:
         #: `None` while the frame is whatever the layout says; a `(w, h)` while
         #: `setBounds`/`setSize` is overruling it. See `set_bounds`.
         self._forced = None
+        #: How many times `to_front` has been called. `java.awt.Window` keeps no such
+        #: field — this class has no screen to raise anything on, so the call is recorded
+        #: instead. See `to_front`.
+        self.fronted = 0
+        #: `java.awt.Frame.getExtendedState()`, which starts `NORMAL` for a frame nobody
+        #: has maximised.
+        self.extended_state = NORMAL
 
     # -- the protocol ------------------------------------------------------
     def get_canvas(self):
@@ -917,6 +937,46 @@ class ImageWindow:
         is the only call in the zoom ladder that asks for one small enough to meet it.
         """
         self.set_bounds(self.x, self.y, max(width, MIN_FRAME_WIDTH), height)
+
+    # -- java.awt, as ij.plugin.WindowOrganizer sees it (#326) --------------
+    def set_location(self, x, y):
+        """`java.awt.Component.setLocation(int,int)` — move, and **do not touch the size**.
+
+        The distinction from `set_bounds` is the whole of why this is a separate method:
+        `set_bounds` forces a size the layout then stops deciding (see its docstring), and
+        `WindowOrganizer` deliberately does not — it moves each window and lets it keep
+        whatever the layout gave it, then shrinks the *canvas* if the frame is still too
+        wide for its tile (`WindowOrganizer.java:112-115`). A `set_bounds(x, y, *size)`
+        here would read identically today and freeze the frame the moment `zoomOut` packed
+        it smaller.
+        """
+        self.x, self.y = x, y
+
+    def to_front(self):
+        """`java.awt.Window.toFront()` — **counted, because there is nothing else to do**.
+
+        This class models a window without a screen, so raising it can only be recorded.
+        The counter is not decoration: `showAll` raises every image window and `tileWindows`
+        and `cascadeWindows` raise each one they move (`WindowOrganizer.java:116,157,176`),
+        and a test with no toolkit has no other way to tell "the row walked the list" from
+        "the row returned early". `ui/image_window.ImageWindow.to_front` is the arm that
+        reaches a screen.
+
+        **What the count is not is an oracle for Fiji.** #172 measured `toFront` as
+        invisible to every in-JVM accessor — see `imagej.to_front` — so this number can be
+        checked against PyFiji's own transcription and never against a reference cell.
+        """
+        self.fronted += 1
+
+    def set_extended_state(self, state):
+        """`java.awt.Frame.setExtendedState(int)` — `NORMAL` un-maximises and un-iconifies.
+
+        `WindowOrganizer` calls it with `Frame.NORMAL` and nothing else, on every window it
+        is about to place (`:111`, `:142`), because a maximised frame ignores `setLocation`.
+        Recorded here for the same reason `to_front` is: the state of a window nobody is
+        showing is whatever it was last told.
+        """
+        self.extended_state = state
 
 
 def cascade_base(main_bounds, max_window, img_w):

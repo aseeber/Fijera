@@ -37,10 +37,19 @@ class WindowManagerState:
     """The bits of `ij.WindowManager` a command reaches for.
 
     NOT transcribed: the `Frame`/`Window` bookkeeping, the front-window search,
-    the ID table, `getIDList`, the non-image window list, and `getWindowCount`.
-    All of it is about AWT windows, and the `Window` menu — the one surface that
-    needs it — is still fog on the map. What is here is the current-image
-    question, which is the only thing `Converter` asks.
+    `getWindowCount`, and `activateWindow` — the `Window` menu's own rows, which are
+    still fog on the map. What *is* here grew twice past the current-image question
+    `Converter` asks: `getIDList`/`getImage`/`getNthImageID` for
+    [#327](https://github.com/aseeber/PyFiji/issues/327), and the non-image list —
+    `add_window`, `remove_window`, `get_all_non_image_windows` — for
+    [#326](https://github.com/aseeber/PyFiji/issues/326).
+
+    (~~*"NOT transcribed: … the ID table, `getIDList`, the non-image window list"*~~ —
+    the ID table half went stale the day #327 landed it three methods below the sentence
+    saying so, which is what a not-transcribed list costs when it is written as prose
+    rather than derived. `tools/silent_arms.py`'s markers do not reach it: this is a class
+    docstring's aside, not a named absence, and the sweep's population is the sites that
+    wear the convention.)
     """
 
     def __init__(self):
@@ -55,6 +64,10 @@ class WindowManagerState:
         #: `_consume_check_for_duplicate_name` does that, which is why this is a **one-shot**
         #: and not a mode. Added by #93, whose row is one of the six writers.
         self.check_for_duplicate_name = False
+        #: `nonImageList`, `WindowManager.java:20` — ij1's own *"list of non-image windows
+        #: (Frames and Dialogs)"*. A `list` because ij1's is a `Vector` and #172 measured
+        #: that the duplicate matters; see `get_all_non_image_windows`.
+        self._non_image: list = []
 
     # -- WindowManager.getCurrentImage, WindowManager.java:96-105 ----------
     @property
@@ -353,12 +366,122 @@ class WindowManagerState:
         """
         return self.get_unique_name(name) if self.is_duplicate_name(name) else name
 
+    # -- the non-image list, WindowManager.java:20,208-218,294-303,394-398 ---
+    def add_window(self, win):
+        """`addWindow(Window)`, WindowManager.java:294-303 — the **else** arm only.
+
+            if (win==null) return;
+            else if (win instanceof ImageWindow) addImageWindow((ImageWindow)win);
+            else { Menus.insertWindowMenuItem(win); nonImageList.add(win); }
+
+        The `ImageWindow` arm is `set_current_image`'s branch, which this class already
+        collapses into one method — see there. What is here is the other one, and it has
+        **two statements where PyFiji builds one**: `Menus.insertWindowMenuItem` (`:300`)
+        gives the window a row in the `Window` menu, and PyFiji's menu tree is walked once
+        at build time by `ui/main_window._build_menus` — the same moment
+        [#306](https://github.com/aseeber/PyFiji/issues/306) named as what
+        `Plugins ▸ Shortcuts ▸ Add Shortcut...` waits on, arriving here from the other
+        direction. So a registered window is reachable by `Window ▸ Show All` and does not
+        yet get a row of its own.
+
+        Built for [#326](https://github.com/aseeber/PyFiji/issues/326):
+        `WindowOrganizer.showAll` walks `getAllNonImageWindows()` between the image windows
+        and the main window (`WindowOrganizer.java:180-184`), and with no list that middle
+        loop would have been a silence rather than a walk.
+
+        **`ij.plugin.CommandFinder` is the one caller PyFiji has**, and it registers from
+        inside `setVisible` rather than from its constructor (`CommandFinder.java:476-481`)
+        — which is why `ui/command_finder.py` calls this on show and not on build.
+        """
+        if win is None:                                       # :295
+            return
+        if win not in self._non_image:                        # `Vector.add`, :301
+            self._non_image.append(win)
+        # `:299`'s `else` is the arm this method is; `:296-297`'s `ImageWindow` arm is
+        # `set_current_image`'s, and an `ImagePlus`'s window never arrives here.
+
+    def remove_window(self, win):
+        """`removeWindow(Window)`, WindowManager.java:390-404 — the registry half of its else.
+
+            int index = nonImageList.indexOf(win);
+            ImageJ ij = IJ.getInstance();
+            if (index>=0) {
+                Menus.removeWindowMenuItem(index);
+                nonImageList.removeElement(win);
+            }
+            if (win!=null && win==frontTable) ...
+
+        The `Menus` call at `:397` is the counterpart of `add_window`'s `:300` and is absent
+        for the same reason. `:394`'s `indexOf` is what `:396` tests, so a window that never
+        registered is a quiet no-op — which is the arm `ui/command_finder`'s `hideEvent` takes
+        whenever a finder is hidden twice.
+
+        Not transcribed: `:400-401`'s `frontTable` clear, which is `WindowManager`'s
+        front-window search — this class's docstring names it as absent and it has no reader
+        here — and `:403`'s `setWindow(null)`, the same absence one field over.
+        `remove_image` above is the image half and is a different method in ij1 as well as
+        here; `:391-392`'s `ImageWindow` arm is what routes to it.
+        """
+        if win in self._non_image:                            # :394, :396
+            self._non_image.remove(win)                       # :398
+
+    def get_all_non_image_windows(self):
+        """`getAllNonImageWindows()`, WindowManager.java:208-218 — the registered windows.
+
+        ij1 walks the `Vector` into an `ArrayList` (`:210-214`) and copies that into an array
+        (`:215-217`); a tuple is both steps. **Its one filter is `win instanceof Window`**, and
+        it is inert here for the reason ij1 needs it there: the field is declared as a raw
+        `Vector` (`:20`) so Java cannot promise its members are `Window`s, and `add_window`
+        above is the only thing that puts anything in. **It is a list and not a set**, which
+        #172 measured rather than assumed:
+        two `Control Panel...` invocations leave two showing frames, because
+        `ControlPanel.java:715` builds a new one per call — see
+        `docs/wayfinder/the-window-census.md` §3.
+
+        Never `None`, where `get_id_list` is: ij1 returns a zero-length array here and its
+        one caller in `WindowOrganizer` still tests for null (`:181`), which is a guard
+        against a method that cannot take the branch.
+        """
+        return tuple(self._non_image)                         # :209-217
+
     def reset(self):
         """Not ij1's — there is no way to empty ij1's window list, because
         quitting the application is how ij1 does it. Tests need one."""
         self._images.clear()
         self._current = None
         self._temp.clear()
+        self._non_image.clear()
+
+
+def to_front(win):
+    """`WindowManager.toFront(Window)`, WindowManager.java:640-645 — un-iconify, then raise.
+
+        if (window==null) return;
+        if (window instanceof Frame && ((Frame)window).getState()==Frame.ICONIFIED)
+            ((Frame)window).setState(Frame.NORMAL);
+        window.toFront();
+
+    **A module function and not a method**, because ij1's is static and takes the window
+    rather than reading the manager's state — it touches neither `imageList` nor
+    `nonImageList`, so putting it on `WindowManagerState` would imply a relationship it
+    does not have. `WindowOrganizer.showAll` is its only caller here (`:176`, `:183`).
+
+    ij1 has two overloads (`:633-638` for `Frame`, `:640-645` for `Window`) and they differ
+    only in the cast Java needs; Python needs neither, so this is both.
+
+    **`:642-643`'s un-iconify is inside `to_front` and not here**, and the reason is a read
+    rather than a preference. The guard is `getState()==Frame.ICONIFIED` — a question about
+    a state the *window manager* changes without telling anyone, so only the object holding
+    the toolkit can answer it, and only on the thread that owns the widget. The protocol
+    carries the write (`set_extended_state`) and not the read, so the two-line sequence
+    lives at the one end that can take it: `ui/image_window.ImageWindow.to_front` restores a
+    minimised window inside its marshalled slot, and `image_window.ImageWindow.to_front` has
+    no screen to be minimised on. Splitting it the other way would need a `get_extended_state`
+    every implementation would have to mirror and nothing would keep true.
+    """
+    if win is None:                                           # :641
+        return
+    win.to_front()                                            # :642-644
 
 
 #: The module-level instance. See `ij.py`'s docstring.

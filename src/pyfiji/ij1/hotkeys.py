@@ -25,13 +25,20 @@ That is why those three are declared through `MENU_ANY_ARGUMENT` below rather th
 through a `MENU_ROWS` table: their label *and* their argument come out of an install,
 which is the one shape `executer.ANY_ARGUMENT` exists for
 ([#181](https://github.com/aseeber/PyFiji/issues/181)). `*Z Project...` runs end to end
-here, because `Z Project...` is built. `*Tile` and `*PNG...` reach `Executer` and are
-refused by **their target rows'** rulings — `ij.plugin.WindowOrganizer("tile")`
-([#326](https://github.com/aseeber/PyFiji/issues/326)) and
-`ij.plugin.filter.Writer("png")` — which `executer.report_shortfall` says in the shape
+here, because `Z Project...` is built. `*PNG...` reaches `Executer` and is refused by
+**its target row's** ruling — `ij.plugin.filter.Writer("png")` — which
+`executer.report_shortfall` says in the shape
 [#99](https://github.com/aseeber/PyFiji/issues/99) built for exactly this: *the sentence
-names the raiser when that is not the row*. Counting either of them as unbuilt would put
-one gap in the backlog twice.
+names the raiser when that is not the row*. Counting it as unbuilt would put one gap in
+the backlog twice.
+
+**`*Tile` stopped being one of those and nothing here changed to make it so.**
+[#326](https://github.com/aseeber/PyFiji/issues/326) built `ij.plugin.WindowOrganizer`'s
+four arms, so this row now moves windows end to end for the second of the three — and the
+whole of what that demonstrates is the claim above it: a label whose behaviour is another
+label's follows that label without a line of this module being touched. (~~*"`*Tile` and
+`*PNG...` reach `Executer` and are refused by their target rows' rulings"*~~ was true when
+#306 wrote it and is now true of one row.)
 
 FIVE THINGS ONLY READING THE SOURCE SAYS
 ========================================

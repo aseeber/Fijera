@@ -81,7 +81,7 @@ from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, execute
                         filters3d, gel_analyzer, hotkeys, image_math, imagej, lut_applier,
                         menus, new_plugin, options, overlay_commands, prefs, printer,
                         profiler, rank_filters, roi_defaults_dialog, simple_commands,
-                        thresholder, zoom)
+                        thresholder, window_organizer, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -4042,6 +4042,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # is drawn twice.
                                   - ROI_DEFAULTS_ROWS
                                   - len(ROI_DEFAULTS_POPUP_ROWS)
+                                  # **`- len(window_organizer.MENU_ROWS)` as of
+                                  # [#326](https://github.com/aseeber/PyFiji/issues/326)**,
+                                  # four rows off `NotBuilt` and **four** onto `runs`, so the
+                                  # term is the same `len` on both sides. `- len(zoom.MENU_ROWS)`
+                                  # is the same shape and the only other one here — eight of
+                                  # eight where this is four of four — which is worth saying
+                                  # because #328's nine of ten was written up as the best ratio
+                                  # any class had posted and it was not: `Zoom` had posted a
+                                  # whole one two tickets earlier. What this class adds beside
+                                  # `Zoom` is the size of its file: 189 lines transcribed
+                                  # entire, against a `Zoom` whose unreached arms are named
+                                  # rather than built.
+                                  - len(window_organizer.MENU_ROWS)
                                   # **`- len(printer.MENU_GAPS)` as of
                                   # [#308](https://github.com/aseeber/PyFiji/issues/308)**,
                                   # two rows off `NotBuilt` and none onto `runs` — the fifth
@@ -4180,6 +4193,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # of ij1 and it is inside this class's own refusal, so the
                                # module names that absence in prose and puts no raise there.
                                + len(fft.BUILT_LABELS)
+                               # **`BUILT_LABELS` an eighth time and the equality holds an
+                               # eighth — and here it holds because the class has no split
+                               # at all.** #326's four rows all run: `window_organizer
+                               # .BUILT_LABELS` is the whole of its `MENU_ROWS`, it declares
+                               # no `MENU_GAPS`, and `UNBUILT_ARMS` is untouched a ninth
+                               # time. So the term is the same number in all three spellings,
+                               # which `zoom` above it already was — the two of them are this
+                               # arithmetic's only classes with nothing to split, and the
+                               # equality is a property of a class whose every argument has a
+                               # branch rather than of where a split was drawn.
+                               + len(window_organizer.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4372,7 +4396,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: `ij.plugin.CommandLister`'s and the four rows this ticket declined are still in it — which is
 #: #328's asymmetry a third time, with the twist that the tier rather than the submenu is what
 #: separates the class's own group from the shared one.
-BACKLOG_GROUPS = 65
+#:
+#: **65 → 64 with [#326](https://github.com/aseeber/PyFiji/issues/326)**, and the cause is the
+#: first one a *fifth* time — and #328's asymmetry a fourth, with the two halves supplied by
+#: **one class each rather than by one class and a crowd**. `Window @ specimen-dependent` held
+#: exactly `Cascade` and `Tile`, both `ij.plugin.WindowOrganizer`'s, and both run, so the group
+#: is gone. `Window @ invariant` held `Show All` and `Main Window [enter]` — also this class's,
+#: also running — and it stays, on the strength of `Put Behind [tab]` alone: one row, whose
+#: class is `ij.plugin.Commands` and whose sentence is #305's `NeedsMechanism`. So a submenu
+#: that is *entirely* one class's at one tier survives at the other tier by a single row of
+#: another class, which is the narrowest margin any of these five entries has turned on.
+BACKLOG_GROUPS = 64
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -4543,7 +4577,20 @@ BACKLOG_GROUPS = 65
 #: needing 279 px where its columns give 0). That row is #288's and #324 does not re-verdict
 #: it, so this number falls by three and not by two — which is the honest reading and not a
 #: rounding: the second row on that mechanism is a re-reading somebody else owns.
-BACKLOG_ROWS = 294
+#:
+#: **294 -> 290 with [#326](https://github.com/aseeber/PyFiji/issues/326)**, four of four, and
+#: **no residue at all** — the second such class ticket by #303's own count, which claimed to be
+#: the first. What makes it the cheaper of the two is that `ij.plugin.WindowOrganizer` is 189 lines with
+#: no collaborator it does not already have: the arithmetic is its own, the window protocol
+#: #295 built already carried nine of the twelve methods it needs, and the one thing it asks
+#: for that PyFiji lacked — `nonImageList` — is a `Vector` and not a window class, so building
+#: it costs nothing the thirteen rows waiting on *a non-image top-level window* are waiting for.
+#:
+#: **And the reference it owed was already committed**, which is the finding rather than the
+#: count: `Cascade` and `Tile` are the specimen-dependent tier, and
+#: `command-effects.tsv:415-416` plus `image_window.frame_size` close the arithmetic between
+#: them with no launch. See `src/pyfiji/ij1/window_organizer.py`.
+BACKLOG_ROWS = 290
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -5047,8 +5094,14 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: `List Shortcuts`, whose class is `ij.plugin.CommandLister` and whose ticket is #338 — so the
 #: submenu figure does not move either, and #304's signature reads correctly for a fourth time
 #: while both of its halves stand still.
-TICKETS = 92
-TICKETS_BY_CLASS = 68
+#: **92 → 91 with [#326](https://github.com/aseeber/PyFiji/issues/326)**, and the class half is
+#: the only one that moves — `ij.plugin.WindowOrganizer @ all tiers` goes with all four rows
+#: run and nothing behind it. Its rows were all in `Window`, a submenu with no other backlog
+#: row at either tier, so unlike #303's and #306's this ticket empties a *class* line without
+#: touching any submenu line, in either direction. That is the third distinct shape #304's
+#: precedence rule has been read at, and the quietest.
+TICKETS = 91
+TICKETS_BY_CLASS = 67
 TICKETS_BY_SUBMENU = 24
 
 
@@ -5169,8 +5222,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # *tier*, three specimen-dependent rows beside four invariant ones. `spans` reads
     # `(submenu, tier)` groups and not submenus, which is why it fired, and this is the first
     # class ticket in the queue that a submenu-keyed rule would never have raised.
+    #
+    # 64 → 63 with [#326](https://github.com/aseeber/PyFiji/issues/326), gap still 28, and the
+    # same signature a **fifth** time — #306's detail again, in a class whose two tiers sit in
+    # one submenu that has no other backlog class at either. `ij.plugin.WindowOrganizer` spans
+    # by tier the way `Hotkeys` does: `Show All` and `Main Window [enter]` are invariant,
+    # `Cascade` and `Tile` are specimen-dependent, and every one of them is in `Window`. So the
+    # `measures` clause is idle for the fifth consecutive class ticket, and is still waiting to
+    # be the sole reason for one.
     assert TICKETS - len(span_only) == 28, "computed, because writing it down went stale twice"
-    assert len(span_only) == 64
+    assert len(span_only) == 63
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -5342,9 +5403,24 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # Two tickets off and none on, against the chosen rule's one. A rule that keys on a derived
     # property loses two lines where the class had one line's worth of work left, which is the
     # argument this whole test is for.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (65, 121)
+    #
+    # **[#326](https://github.com/aseeber/PyFiji/issues/326) moves the first rival by one and
+    # the second by one, and the chosen rule stays at 0 for the eleventh time running: 65/121
+    # -> 64/120 and 81/18 -> 80/18.** `ij.plugin.WindowOrganizer`'s four rows were the whole
+    # of `Window` at both tiers, so this is the **only** entry in this comment where all three
+    # rules agree on the size of the move: one ticket off each, no residue, no re-keying and no
+    # coupling. A class whose rows are one submenu's entire backlog is the case the three rules
+    # cannot be told apart on — which is worth recording because every other entry above is an
+    # argument built on a disagreement, and this one shows what their agreement looks like.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (64, 120)
+    # **#326 moves the second rival by two where it moves the first and the chosen rule by
+    # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
+    # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
+    # off against the chosen rule's one. The difference from #306 is that nothing keys back —
+    # there is no survivor to fall through to a submenu key — so the residual-pair count falls
+    # with it rather than standing still.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (81, 18)
+                 else (r["submenu"], r["tier"])) == (79, 17)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

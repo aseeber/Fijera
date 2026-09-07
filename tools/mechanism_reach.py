@@ -299,6 +299,28 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: expensive**: the class's `silent` one, which is the opposite of what `--pane tier`'s
 #: predicate suggests about a row that moved nothing on either specimen.
 #:
+#: Moved by [#326](https://github.com/aseeber/PyFiji/issues/326) **with no vocabulary change at
+#: all** — 25 mechanisms in and 25 out, and the only lines that differ are twenty-two of the
+#: twenty-five `sealed` rows: twenty-one by exactly ten in the same direction (`RoiManager`'s
+#: 357/65 -> 347/75 against an unchanged population of 422) and `a displayed ResultsTable` by
+#: nine (359/63 -> 350/72). That nine was already the branch's reading against `50f0516`,
+#: before #324 landed, so it is not the merge's doing; why one of the ten was already sealed
+#: for that one mechanism is a reading owed and not taken here. The three that do not move
+#: -- `ImageJ.quit` (1/421), `Menus.uninstallPlugin` (1/421) and `a menu bar that gains a row
+#: after the build` (2/420) -- read the same in all four trees. `calibrate`'s docstring is where this is expected: `sealed` asks what
+#: PyFiji has built and is computed rather than pinned for that reason.
+#:
+#: **The ten rows are the same ten for every mechanism that moved by ten, and they are named** in
+#: `docs/wayfinder/organizer-rows.md` §5 — nine `ij.plugin.frame.*` rows plus `Threads`, each of
+#: which calls `WindowManager.addWindow(this)` in its own constructor (`Channels.java:59` and
+#: eight like it; `ThreadLister.java:22` reaches it through `ij.text.TextWindow`). #326 built
+#: `WindowManager.add_window`, so all ten walks now stop there before reaching any mechanism
+#: site. Worth reading rather than counting: `add_window` omits `Menus.insertWindowMenuItem` in
+#: a **comment**, and `barrier` above asks only whether a `NotTranscribed` is reachable — so
+#: half of ij1's two statements reads as a whole barrier, and every one of the ten still
+#: refuses one call further in. The verdict did not move; only the citation did, which is this
+#: file's own ruling about what a query derives.
+#:
 #: Moved again by [#308](https://github.com/aseeber/PyFiji/issues/308), which added the
 #: twenty-sixth and twenty-seventh — `GenericDialog.enableYesNoCancel` and
 #: `java.awt.print.PrinterJob`, over both of `ij.plugin.filter.Printer`'s rows. **The second is
@@ -313,7 +335,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: The other half of the pair is the ordinary case beside it: `enableYesNoCancel` has seven
 #: call sites in five files outside `GenericDialog`, one of them in the population, and reads
 #: 2/55/65 like every other widget-shaped entry here.
-DIGEST = "86cc931f9220f2ec5e890edb5d2e79d4c3be1e1f43162eb9b0e8fbfb5ca3fda2"
+DIGEST = "c4a6ef6d04d002060c4868f366617c7a7928a296716f9d2b01609dab08916028"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
