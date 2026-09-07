@@ -11,6 +11,12 @@ GenericDialog.addSlider	method	421	1	422
 GenericDialog.addSlider	guarded	420	2	422
 GenericDialog.addSlider	partial	369	53	422
 GenericDialog.addSlider	sealed	360	62	422
+GridBagLayout's column-growth pass	name	322	100	422
+GridBagLayout's column-growth pass	class	422	0	422
+GridBagLayout's column-growth pass	method	421	1	422
+GridBagLayout's column-growth pass	guarded	420	2	422
+GridBagLayout's column-growth pass	partial	380	42	422
+GridBagLayout's column-growth pass	sealed	372	50	422
 IJ.getDirectory's unbuilt arms	name	405	17	422
 IJ.getDirectory's unbuilt arms	class	422	0	422
 IJ.getDirectory's unbuilt arms	method	421	1	422
@@ -131,6 +137,12 @@ ij.plugin.frame.RoiManager	method	421	1	422
 ij.plugin.frame.RoiManager	guarded	420	2	422
 ij.plugin.frame.RoiManager	partial	367	55	422
 ij.plugin.frame.RoiManager	sealed	357	65	422
+ij.process.FHT	name	14	408	422
+ij.process.FHT	class	422	0	422
+ij.process.FHT	method	421	1	422
+ij.process.FHT	guarded	420	2	422
+ij.process.FHT	partial	367	55	422
+ij.process.FHT	sealed	359	63	422
 the toolbar's macro-tool slots	name	92	330	422
 the toolbar's macro-tool slots	class	422	0	422
 the toolbar's macro-tool slots	method	421	1	422

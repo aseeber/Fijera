@@ -280,8 +280,19 @@ different facts arriving as one string.
 
 ## Absences, each named at its site
 
-`GridBagLayout`'s column-growth pass, which neither measured dialog reaches and which
-**raises** rather than guessing a distribution rule; ~~`GUI.centerOnImageJScreen`, whose
+~~`GridBagLayout`'s column-growth pass, which neither measured dialog reaches~~ — **two
+menu rows reach it, and [#324](https://github.com/aseeber/PyFiji/issues/324) is where that
+was found. ij1 gives every widget `gridwidth = 2` except a label/field pair
+(`GenericDialog.java:558` for a checkbox), so a dialog with no `addNumericField`,
+`addStringField` or `addChoice` has no single-column cell at all and both columns come out
+0 px wide: `Process ▸ FFT ▸ FFT Options...` (one message, six checkboxes, 90 px needed) and
+`Image ▸ Overlay ▸ Add Selection...`' no-selection dialog (one message, one checkbox, 279 px
+needed), which has been reaching it since [#288](https://github.com/aseeber/PyFiji/issues/288)
+on a row `overlay_commands.BUILT_LABELS` still names. The first is
+`command_survey.MECHANISM_NAMES`' `GridBagLayout's column-growth pass` from #324 and is the
+only backlog row declared against it; closing the gap wants a **measured** dialog geometry,
+and every dialog [`dialog-position.md`](dialog-position.md) measures has fields in it** —
+and which **raises** rather than guessing a distribution rule; ~~`GUI.centerOnImageJScreen`, whose
 measured position is `1149,301` — an x that is exactly `(2560-262)//2` on the monitor at the
 desktop origin and a y that is not the screen centre, so the *rule* is unmeasured~~ —
 **settled by [#42](https://github.com/aseeber/PyFiji/issues/42): the vertical divisor is

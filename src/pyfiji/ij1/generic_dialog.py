@@ -576,10 +576,30 @@ def arrange_grid(cells, measure):
     dialogs, and reproduces **every** measured coordinate of the ZProjection one.
 
     Where a spanning cell is wider than the columns it spans, real `GridBagLayout`
-    grows them. Nothing measured reaches that — the button panel is 111 px inside a
-    226 px span — so rather than invent a distribution rule and dress it as
-    transcription, it raises. `CONTEXT.md`'s twelfth caution is about lines that do
-    nothing while their comment claims a mechanism; a guessed one is worse.
+    grows them. (~~*"Nothing measured reaches that — the button panel is 111 px inside
+    a 226 px span"*~~ until [#324](https://github.com/aseeber/PyFiji/issues/324).) So
+    rather than invent a distribution rule and dress it as transcription, it raises.
+    `CONTEXT.md`'s twelfth caution is about lines that do nothing while their comment
+    claims a mechanism; a guessed one is worse.
+
+    **Two rows reach it, and the first of the two has been reaching it since #288.**
+    ij1 gives every widget `gridwidth = 2` except a label/field pair, so a dialog with
+    no `addNumericField`, `addStringField` or `addChoice` in it has no single-column
+    cell at all and both columns come out 0 px wide:
+
+        Image ▸ Overlay ▸ Add Selection...   `overlay_commands._remove_existing_dialog`
+                                             — one message, one checkbox, 279 px needed
+        Process ▸ FFT ▸ FFT Options...       `fft.FFT.show_dialog` — one message, six
+                                             checkboxes, 90 px needed
+
+    The first is on a row `overlay_commands.BUILT_LABELS` names and #288's own docstring
+    calls *"still built"*; the second refuses by name, and #324 is what declared
+    `GridBagLayout's column-growth pass` in `command_survey.MECHANISM_NAMES`. So the
+    raise below is not a hypothetical guard any more, and closing it is a ticket rather
+    than a line: it needs a **measured** dialog geometry, and no committed reference has
+    one — `docs/wayfinder/dialog-position.md` measures dialogs that all have fields.
+    `tests/test_fft.py` asserts both rows against it, in the direction that fails when
+    somebody fixes either.
 
     Returns `(client_width, client_height)`, with each cell's `x/y/w/h` filled in.
     """
@@ -606,7 +626,7 @@ def arrange_grid(cells, measure):
         if spans[id(cell)] == 1:
             w = sizes[id(cell)][0] + cell.insets[1] + cell.insets[3]
             col_w[cols[id(cell)]] = max(col_w[cols[id(cell)]], w)
-    for cell in cells:                                  # the growth ij1 never needs
+    for cell in cells:                                  # the growth two rows now need
         span = spans[id(cell)]
         if span > 1:
             need = sizes[id(cell)][0] + cell.insets[1] + cell.insets[3]

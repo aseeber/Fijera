@@ -824,6 +824,66 @@ MECHANISM_NAMES = (
     # `ImagePlus.flatten`'s precedent: `ij.Menus` is a class PyFiji builds three thousand
     # lines of, and this is the one public method of it with no transcription.
     ("Menus.uninstallPlugin", r"Menus\.uninstallPlugin"),
+    # [#324](https://github.com/aseeber/PyFiji/issues/324)'s one, over one of
+    # `ij.plugin.FFT`'s five rows -- and the reason it is only one is worth recording: three of
+    # the class's other four rows never reach the transform, and
+    # `docs/wayfinder/command-effects.tsv:316-323` said so before the module existed.
+    # `Inverse FFT` and `Redisplay Power Spectrum` both end at `imp.getProperty("FHT")`
+    # answering null (`FFT.java:91-93`, `:451-453`) and both were measured as `THREW` with
+    # that error's own log line; `Swap Quadrants` is four crops and four inserts; and
+    # `FFT Options...` is a dialog whose own absence is the entry below. So five rows cost two
+    # names and only one of them is the class's own subject.
+    #
+    # **Named for the class, which two entries above are named for a method to avoid --
+    # and here the class is the right unit because PyFiji has no line of it.** That is
+    # `ij.io.FileOpener`'s distinction exactly: `ij1/float_processor.py` is
+    # `ij.process.FloatProcessor`, the class `FHT` extends, and it is a *different class in
+    # the same package* rather than a partial transcription of this one.
+    #
+    # **This entry's row will not run the day this mechanism lands, and the sentence says so
+    # out loud** -- which is the point of writing it down rather than leaving the queue's
+    # standing promise to be read as one. Whether any earlier entry here is in the same
+    # position is not claimed: nothing derives it, and
+    # `report_mechanism_queue`'s own closing line already says the queue counts rows that run
+    # and not rows that are gated. `pad` reads
+    # `ImageStatistics.getStatistics(ip, MEAN, null)` for a padded border's fill value
+    # (`:348`) and `doForwardTransform` reads `ps.getStats().mean` two statements after the
+    # window is shown (`:289`), so `ij.process.ImageStatistics` gates the row behind the
+    # transform. It is named in `ij1/fft.py`'s header rather than here, for this table's own
+    # rule and #327's reading of it: a name here with no row refusing on it first is dead
+    # vocabulary, and every sentence that reaches the engine reaches the transform earlier.
+    ("ij.process.FHT", r"ij\.process\.FHT"),
+    # `Process > FFT > FFT Options...`, same ticket, and **it is the one this table did not
+    # expect**: the class's `silent` row, the one the generated body called *cheaper than
+    # its row count suggests*, is the one whose absence had never been named. Every widget
+    # of that dialog is transcribed and every answer it takes back is a `getNextBoolean`
+    # `ij1/generic_dialog.py` has. What it cannot do is place them: ij1 gives a checkbox and
+    # a message `gridwidth = 2` (`GenericDialog.java:558`), only a label/field pair makes a
+    # single-column cell, and `arrange_grid` takes a column's width from the widest
+    # single-column cell in it -- so a dialog with no `addNumericField`, `addStringField` or
+    # `addChoice` has two zero-width columns and the first spanning cell refuses by name
+    # (`generic_dialog.py:604-619`).
+    #
+    # **Named for the pass, which is the phrase five other places in the tree already use**,
+    # rather than for a class: `java.awt.GridBagLayout` is not in ij1's class graph, so
+    # `mechanism_reach.SITES` would have no node to point at and #290's ruling would make
+    # the reading red rather than quiet.
+    #
+    # **The site over-reports and that is stated rather than hidden.** `SITES` names
+    # `GenericDialog.addCheckbox`, which every dialog with a checkbox *beside a field*
+    # reaches and is not blocked by; what blocks a row is the absence of the field, and no
+    # walk of ij1's classes can be seeded on a call that is not made. `a menu bar that gains
+    # a row after the build` is the precedent for a site that is reached without being the
+    # whole mechanism, and the alternative here was #290's -- leave the gap in prose -- which
+    # is not available, because this is a row's *only* refusal and prose cannot discharge it.
+    #
+    # **`Image > Overlay > Add Selection...` reaches the same absence today and is called
+    # built**, which `arrange_grid`'s own *"the growth ij1 never needs"* says cannot happen:
+    # `overlay_commands.py:467-470`'s `No Selection` dialog is one message and one checkbox
+    # and needs 279 px where its columns give 0. That row is
+    # [#288](https://github.com/aseeber/PyFiji/issues/288)'s and #324 does not re-verdict it;
+    # it is recorded here so the second row on this name is a re-reading and not a discovery.
+    ("GridBagLayout's column-growth pass", r"column-growth pass"),
 )
 
 
