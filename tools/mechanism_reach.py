@@ -298,7 +298,29 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: over ten rows, #328 — and #324's is two over five. **What is new here is which row was
 #: expensive**: the class's `silent` one, which is the opposite of what `--pane tier`'s
 #: predicate suggests about a row that moved nothing on either specimen.
-DIGEST = "a9a394862c452d47675813ea434d08195ec52d5be148aa5d1f059325093a82a7"
+#:
+#: Moved by [#326](https://github.com/aseeber/PyFiji/issues/326) **with no vocabulary change at
+#: all** — 25 mechanisms in and 25 out, and the only lines that differ are twenty-two of the
+#: twenty-five `sealed` rows: twenty-one by exactly ten in the same direction (`RoiManager`'s
+#: 357/65 -> 347/75 against an unchanged population of 422) and `a displayed ResultsTable` by
+#: nine (359/63 -> 350/72). That nine was already the branch's reading against `50f0516`,
+#: before #324 landed, so it is not the merge's doing; why one of the ten was already sealed
+#: for that one mechanism is a reading owed and not taken here. The three that do not move
+#: -- `ImageJ.quit` (1/421), `Menus.uninstallPlugin` (1/421) and `a menu bar that gains a row
+#: after the build` (2/420) -- read the same in all four trees. `calibrate`'s docstring is where this is expected: `sealed` asks what
+#: PyFiji has built and is computed rather than pinned for that reason.
+#:
+#: **The ten rows are the same ten for every mechanism that moved by ten, and they are named** in
+#: `docs/wayfinder/organizer-rows.md` §5 — nine `ij.plugin.frame.*` rows plus `Threads`, each of
+#: which calls `WindowManager.addWindow(this)` in its own constructor (`Channels.java:59` and
+#: eight like it; `ThreadLister.java:22` reaches it through `ij.text.TextWindow`). #326 built
+#: `WindowManager.add_window`, so all ten walks now stop there before reaching any mechanism
+#: site. Worth reading rather than counting: `add_window` omits `Menus.insertWindowMenuItem` in
+#: a **comment**, and `barrier` above asks only whether a `NotTranscribed` is reachable — so
+#: half of ij1's two statements reads as a whole barrier, and every one of the ten still
+#: refuses one call further in. The verdict did not move; only the citation did, which is this
+#: file's own ruling about what a query derives.
+DIGEST = "89ca35441958541c2afd975c97a13fa549a2b7457c198f3bdc2ef703c9e1dbf1"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

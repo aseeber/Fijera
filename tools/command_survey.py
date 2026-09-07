@@ -3231,7 +3231,13 @@ OBSERVABLE_KEYS = (
     "img.prop", "img.fi", "img.mag", "img.win")
 
 #: The keys `snapshot` can answer. The other 13 name state PyFiji has not built:
-#: `wins`/`roiman` (no non-image window list), `log` — which PyFiji *does* have as
+#: `wins`/`roiman` (**there is a non-image window list as of
+#: [#326](https://github.com/aseeber/PyFiji/issues/326) and it holds the Command Finder; what
+#: it does not hold is anything the reference's launch had — `wins=Results` in every committed
+#: cell — so producing the key would answer it with a different window and compare a name
+#: against a name it can never equal. An empty answer and a refusal are not the same reading,
+#: and the refusal is the honest one. ~~*"no non-image window list"*~~ was the reason until
+#: that ticket and is now the wrong half of a true conclusion), `log` — which PyFiji *does* have as
 #: `IJ.logs` and which is deliberately left out because the reference caps and folds
 #: it in a shape nothing has needed yet — `rtn`/`rthead`/`rt` (no `ResultsTable`),
 #: and `sysclip` — the OS clipboard, which #156 added to the
