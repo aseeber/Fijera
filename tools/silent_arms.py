@@ -61,6 +61,41 @@ this is a claim about what is missing that is no longer true.
 That is the gated clause. The rest of the run is a census, because the honest verdicts are
 readings and `stale` is the only one that derives.
 
+**AND IT HAS MISSED ONE, MEASURED — the clause was right and the site did not wear the
+convention.** [#289](https://github.com/aseeber/PyFiji/issues/289) found
+`simple_commands.installation` carrying the comment *"`isMacintosh` and `isLinux` are not
+transcribed -- `ij.py` has `is_windows` alone"* two hundred lines above `show_directory`, which
+**calls `IJ.is_linux()`**. That is this clause's sentence word for word, and it went past on two
+mechanical counts:
+
+* the site carried **neither marker** -- neither `BLOCK_MARKER` nor `INLINE_MARKER` -- so
+  `prose_spans` never clipped it into the corpus at all;
+* it spelled the absent calls `` `isMacintosh` `` and `` `isLinux` ``, and `NAMED_CALL` requires
+  the argument list because the `arity` gate needs one.
+
+Neither is a defect in this tool and both are worth writing down, because the general form is
+the ceiling on every marker-based sweep in this tree: **a convention-driven instrument cannot
+see a site that does not wear the convention**, so its population is the sites that opted in and
+never the sites that exist. `CORPUS` and `DOMAIN` pin where the marker *is*; nothing can pin
+where it is owed. #289 did not widen either -- a rule inferring an absence claim from arbitrary
+prose is the shape `claim_audit`'s own docstring records refusing at three widths -- and the
+honest note is that every site this run reads is a site that wrote the marker. Read the count
+off the run, never off this line.
+
+**AND #289 PAID THE OTHER HALF OF THE HALVES RULE ON THE WAY.** Its first draft of the two
+bullets above spelled both markers literally -- here, and in
+`src/pyfiji/ij1/simple_commands.py`, which is **inside `CORPUS`**. So the prose describing the
+census *joined* it, and the move is measured in both directions: this run read **189** named
+absences with that paragraph in the tree and **188** with the two literals replaced by the
+symbol names. One site, added by the sentence explaining the number.
+`test_neither_marker_is_spelled_in_this_file_or_in_the_tools_source` caught this file's half
+immediately; nothing caught the other, because a new site in the transcription tree is exactly
+what this tool is built to find and cannot distinguish from a real one. The markers are declared
+in halves for the *first* reason and the second is now measured: **a site cannot describe a
+sweep in the sweep's own words**, which is `range_citations`' [#235](
+https://github.com/aseeber/PyFiji/issues/235) defect in a second tool. Refer to `BLOCK_MARKER`
+and `INLINE_MARKER` by name, never by value, in any file under `CORPUS`.
+
 FOUR GATES, AND EACH OWES A SPECIMEN
 ====================================
 

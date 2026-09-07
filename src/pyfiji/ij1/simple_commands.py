@@ -75,20 +75,62 @@ non-identity arm is asserted separately against ij1's source rather than against
 specimen-dependent, its `img.labels` digest differs between the two specimens
 (`fd546989` and `a1a43b6f`), and it is reproduced exactly.
 
-TWO ARMS THAT NO PyFiji ROW CAN REACH, TRANSCRIBED ANYWAY
-========================================================
+TWO ARMS THAT NO PyFiji ROW CAN REACH, AND THEY ARE WHERE THE ROT WAS
+=====================================================================
 `install` (`:33-34`) and `missing` (`:45-46`) are in the dispatch and in no menu. `install`
 is `Help ▸ Installation...` in stock ImageJ and Fiji's `IJ_Props.txt` does not carry it;
 `missing` is a macOS Path Randomization notice `ImageJ.java` raises by hand. Both are
-reachable from a macro, so the arms are here and refuse by name — dropping them would make
-`run`'s chain disagree with ij1's for an argument a script can still pass.
+reachable from a macro, so the arms are here — dropping them would make `run`'s chain
+disagree with ij1's for an argument a script can still pass.
+
+**[#289](https://github.com/aseeber/PyFiji/issues/289) came to check the sixteen rows, found
+them all discharged, and found four false claims in this file instead. Two of the four are in
+`installation` — the arm below — and it now runs.**
+
+The four are worth reading as a set, because they went past **four different** blind spots and
+this repository had already written down every one of them and left it open on purpose:
+
+* `IJ_URL2`'s reason for existing, *"`ij.py` has no other use for it yet"* — a claim about
+  another module, in a verb `claim_audit` deliberately does not gate. `the-claim-and-the-row.md`
+  `the-claim-and-the-row.md` §8's *"The verbs"* bullet: *"the honest summary is that the gate
+  covers the two verbs that name a wait and not the many that imply one."*
+* `install`'s refusal, which named `ij.plugin.BrowserLauncher` as absent — **rowless, so
+  outside every oracle over a refusal sentence**, all of which are keyed by a label:
+  `command_survey.live_refusals()` reads `executer.MECHANISM_GAPS`, which
+  `register_menu_rows` fills from `MENU_GAPS`; `claim_audit.owed_by_a_prose_ruling()` — the one
+  derivation in the tree that asks whether a ruling names something PyFiji **has** — iterates
+  the same two tables (`claim_audit.py:691`); and `claim_audit.audit` exempts any claim about a
+  row a live gap table carries (`:965-966`). §8's *"The gate is per row, so a claim about a
+  mechanism with no row is invisible"* predicted it and could not bound
+  the population; #289 bounded it at **18 such sentences over 7 modules, naming 10 identifiers
+  `claim_audit.transcribes` credits, one of which was this defect** — the first real one the
+  shape has produced.
+* the comment claiming `ij.py` had no `is_linux`, two hundred lines above `show_directory`,
+  which **calls it**. `tools/silent_arms.py` exists for exactly this: its one gated clause is
+  *"a site names an ij1 call as absent, and the same module CALLS that call, live."* It missed
+  this because the site wore neither of that tool's two markers — `silent_arms.BLOCK_MARKER`
+  and `silent_arms.INLINE_MARKER`, named here and **never spelled**, because this file is
+  inside its `CORPUS` and a site quoting a marker joins the census it is describing — and
+  because it spelled the absent calls as `` `isMacintosh` `` and `` `isLinux` `` where
+  `silent_arms.NAMED_CALL` requires the argument list its `arity` gate needs.
+* *"each of the eleven sites"*, which was fifteen when it was written — a count in a shape
+  `prose_pins` does not read, and whose looser form `the-claim-and-the-row.md` §2 measured at
+  three widths and **refused**, at 0 real positives.
+
+So the lesson is not about rowless arms. It is that a claim goes unchecked here for the reason
+its *sentence* is shaped, not for the reason its subject is — and this class had one specimen
+of each. `tests/test_simple_commands.py` closes the second of the four over this module's
+tables whole, rowless arms included, which is the derived form of the hand-written
+`assert not ca.transcribes(...)`
+[#306](https://github.com/aseeber/PyFiji/issues/306) added for one mechanism. The other three
+are fixed and not gated.
 """
 from __future__ import annotations
 
 import pathlib
 
-from pyfiji.ij1 import generic_dialog, image_plus, outside, undo
-from pyfiji.ij1.ij import IJ, get_directory, unbuilt_directory_arm
+from pyfiji.ij1 import browser_launcher, generic_dialog, image_plus, outside, undo
+from pyfiji.ij1.ij import IJ, URL2, get_directory, unbuilt_directory_arm
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `choices`, `SimpleCommands.java:17` — a **static**, so the dialog opens on whatever was
@@ -120,8 +162,16 @@ NOT_TRANSCRIBED = {
                "(SimpleCommands.java:24)"),
     "table": "Opener.openTable and a displayed ResultsTable (SimpleCommands.java:26)",
     "about": "a modal message box for IJ.showMessage (SimpleCommands.java:131-134)",
-    "install": ("ij.plugin.BrowserLauncher, which IJ.runPlugIn would reach "
-                "(SimpleCommands.java:127)"),
+    # **`install` was here and it was a false refusal**, removed by
+    # [#289](https://github.com/aseeber/PyFiji/issues/289). Its sentence was
+    #
+    #     ij.plugin.BrowserLauncher, which IJ.runPlugIn would reach (SimpleCommands.java:127)
+    #
+    # and `NotTranscribed` prefixes every one of these with *"PyFiji has no "*, so the arm
+    # was telling a macro caller that PyFiji has no `ij.plugin.BrowserLauncher`.
+    # `browser_launcher.py:153` transcribes that class in full and four `Help` rows run
+    # through it. The arm runs now — see `installation`.
+
     # Both sentences led with *a system ResultsTable* until
     # [#327](https://github.com/aseeber/PyFiji/issues/327) built one
     # (`analyzer.get_results_table`), which made the first conjunct of each a claim
@@ -251,11 +301,20 @@ class SimpleCommands:
     def refuse(arg):
         """The mechanism sentence for one argument, raised.
 
-        A method rather than an inline `raise` at each of the eleven sites, because
-        `NOT_TRANSCRIBED` is then the single place a mechanism is named and
-        `tests/test_simple_commands.py` can walk it. The four arms below that have a body
-        worth transcribing call this at the line they stop on, so the citation in the
-        sentence is the line and not the arm.
+        A method rather than an inline `raise` at every call site, because `NOT_TRANSCRIBED`
+        is then the single place a mechanism is named and `tests/test_simple_commands.py` can
+        walk it. The four arms below that have a body worth transcribing call this at the line
+        they stop on, so the citation in the sentence is the line and not the arm.
+
+        **This said *"each of the eleven sites"* and there were fifteen on the commit that
+        wrote it** — `beded33`, [#147](https://github.com/aseeber/PyFiji/issues/147). Not
+        drift: never true. `docs/wayfinder/the-claim-and-the-row.md` §2 quotes this very
+        sentence as a specimen of a number whose **noun** is wrong (*"call sites, not
+        entries"*) and reads it as a false positive for a counting rule; the noun was right
+        and the number was not, which is the case that measurement did not consider. So the
+        number is deleted rather than corrected, which is §2's own prescription — *"write
+        'read it off `len()`' and stop"*. Fourteen today, and nothing should have to know
+        that.
         """
         raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[arg]} yet")
 
@@ -529,7 +588,8 @@ class SimpleCommands:
         self.refuse("fonts")                                        # :66
 
     def installation(self):
-        """installation, SimpleCommands.java:119-128 — three platform arms and no menu row.
+        """installation, SimpleCommands.java:119-128 — three platform arms, no menu row, and
+        **it runs**.
 
             String url = IJ.URL2+"/docs/install/";
             if (IJ.isMacintosh()) url += "osx.html";
@@ -544,16 +604,44 @@ class SimpleCommands:
 
         No row carries `install` in Fiji's command table. The arm is here because a macro can
         pass the argument — see the module docstring's last section.
+
+        **This arm refused until [#289](https://github.com/aseeber/PyFiji/issues/289), for two
+        reasons, and both of them were false when they were written.** It is worth reading them
+        together, because the pair is that ticket's whole finding: they sat in the one part of
+        this file no instrument reads.
+
+        * Its refusal named `ij.plugin.BrowserLauncher` as the thing PyFiji has not got.
+          `browser_launcher.py:153` is the class, `:162` its `run`, and four `Help` rows have
+          been running through it since [#158](https://github.com/aseeber/PyFiji/issues/158).
+        * The comment on the chain said *"`isMacintosh` and `isLinux` are not transcribed —
+          `ij.py` has `is_windows` alone"*. `ij.py` has all three (`:737`, `:755`, `:776`), and
+          `is_linux`'s own docstring names **`SimpleCommands.showDirectory`** as its reader —
+          which is two hundred lines below the comment denying it exists, in this file.
+
+        `IJ.runPlugIn("ij.plugin.BrowserLauncher", url)` is resolved **by import** rather than
+        by reflection, which is `lut_applier.py:157-162`'s precedent for the same line shape:
+        *"ij1 resolves the class by name through the command table's reflection; PyFiji
+        resolves it by import."* So `IJ.runPlugIn` is not a mechanism this arm waits on, and a
+        sharpened refusal naming it would have been a second false sentence rather than a fix.
+
+        **On a Mac it still refuses, and the sentence is the right one.** `open_url` raises
+        `browser_launcher.MAC_ARM_GAP` at `BrowserLauncher.java:89-90` — the macro
+        interpreter — and `BrowserLauncher.run` catches `OSError` only, so it propagates. That
+        is `MECHANISM_GAPS`' #95 narrowing arriving by deletion: the refusal a Mac user reads
+        now belongs to the class that owns the arm instead of to the class that called it.
         """
-        url = IJ_URL2 + "/docs/install/"                            # :120
-        # `isMacintosh` and `isLinux` are not transcribed — `ij.py` has `is_windows` alone,
-        # because every reference row in this repository was measured on Windows and a
-        # platform test with no measurement behind it is a guess. So the chain here is the
-        # one arm that can be checked, and the two that cannot are named rather than
-        # invented: on this machine `:123-124` is the live branch.
-        if IJ.is_windows():                                         # :123-124
+        url = URL2 + "/docs/install/"                               # :120
+        # All three platform predicates are `ij.py`'s and all three are transcribed, so the
+        # chain is ij1's rather than the one arm this machine takes. On the branch ADR 0001
+        # pins, `:123-124` is live and the other two are not — which is a property of the
+        # machine and not of the port, and is the difference the deleted comment got wrong.
+        if IJ.is_macintosh():                                       # :121-122
+            url += "osx.html"
+        elif IJ.is_windows():                                       # :123-124
             url += "windows.html"
-        self.refuse("install")                                      # :127, with `url` built
+        elif IJ.is_linux():                                         # :125-126
+            url += "linux.html"
+        browser_launcher.BrowserLauncher().run(url)                 # :127
 
     def about_plugins_help(self):
         """aboutPluginsHelp, SimpleCommands.java:130-135 — `Help ▸ About Plugins ▸ About This
@@ -600,11 +688,21 @@ class SimpleCommands:
                 return;
             }
 
-        **PyFiji has no system Results table, so `getResultsTable()` has no answer at all** —
-        not an empty one. That is why this refuses rather than transcribing the error arm:
-        an arm that reports *"the Results table is empty"* when there is no such table would
-        be a true sentence for a false reason, and a user would go looking for a table to
-        fill.
+        **This paragraph said *"PyFiji has no system Results table, so `getResultsTable()` has
+        no answer at all — not an empty one"*, and
+        [#327](https://github.com/aseeber/PyFiji/issues/327) made it false**:
+        `analyzer.get_results_table` (`analyzer.py:316`) is the singleton and `:324` says it
+        never returns `None`. The `NOT_TRANSCRIBED` sentence above was rewritten by that
+        ticket and this docstring under it was not, which is
+        [#153](https://github.com/aseeber/PyFiji/issues/153)'s *copies move apart* at a
+        distance of thirty lines — and it survived because `claim_audit`'s row gate exempts
+        every claim about a row a live gap table carries (`claim_audit.py:965-966`), which is
+        this row exactly.
+
+        What is actually left is the second half of ij1's guard and then the image:
+        `rt.size()==0` is answerable, and `getTableAsImage` is not. So the arm still refuses,
+        one method later than it used to, and the error arm is *reachable* rather than
+        hypothetical — a table that really is empty gets ij1's own `IJ.error`.
 
         The reference measured the *success* arm — a 2x2 32-bit image titled `Results Table`,
         from the two-row table the precondition leaves in front — which is the arm that needs
@@ -843,19 +941,36 @@ class SimpleCommands:
         self.refuse("search")                                       # :116
 
 
-#: `IJ.URL2`, `IJ.java:29` — the documentation host `installation` and two message texts
-#: build URLs against. Here rather than in `ij.py` because these three sites are its only
-#: readers in the tree and `ij.py` has no other use for it yet.
-IJ_URL2 = "https://imagej.net/ij"
-
 #: `aboutPluginsHelp`'s message body, `SimpleCommands.java:132-134` — the whole of the row
 #: once a modal message box exists. Newlines and the lone space on the third line are ij1's:
 #: `"\\n \\n"` is how it spaces a paragraph in an AWT message, and a transcription that
 #: normalised it would change what the box looks like.
+#:
+#: **The stem is `ij.URL2` and this module used to keep its own copy of it**, which is the
+#: `IJ_URL2` [#289](https://github.com/aseeber/PyFiji/issues/289) deleted:
+#:
+#:     IJ_URL2 = "https://imagej.net/ij"    # `IJ.URL2`, `IJ.java:29`
+#:
+#: Wrong three ways at once, and `gel_analyzer.py:447-453` had already found two of them and
+#: named the sweep it was waiting for. `IJ.java:48` is `URL2` and holds
+#: `"http://imagej.net/ij"`; `IJ.java:29` is a **blank line**; and the reason the copy gave for
+#: existing — *"`ij.py` has no other use for it yet"* — was false when it was written, because
+#: `ij.py:75` **is** where `URL2` lives and `browser_launcher.py:72` and
+#: `image_calculator.py:62` both import it from there.
+#:
+#: So the copy is not corrected, it is **removed**: joining the stem live is what
+#: `image_calculator.py:198` and `gel_analyzer.py:466` do, and what
+#: `folder_opener.HELP_URL`'s own comment gives as the thing to avoid — *"joining it here
+#: would put a second spelling of the stem in a second module"*. A scheme cannot drift out
+#: of a constant that is not there.
+#:
+#: **And it was not cosmetic.** This message is declared below as the whole of
+#: `About This Submenu...`, one of #289's sixteen rows, so the row's own text was wrong by a
+#: scheme for as long as the copy stood.
 ABOUT_PLUGINS_MESSAGE = (
     "Plugins packaged as JAR files can add entries\n"
     "to this submenu. There is an example at\n \n"
-    + IJ_URL2 + "/plugins/jar-demo.html")
+    + URL2 + "/plugins/jar-demo.html")
 
 #: The four rows a click **runs**, `label -> argument`. Arguments come from
 #: `IJ_Props.txt` except `rename`, which `Menus.addMenuBar` installs by hand
