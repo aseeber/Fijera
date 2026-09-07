@@ -180,6 +180,20 @@ something PyFiji *has*.
 | `NeedsMechanism` | 1 | `Tiff...` on `ij.io.SaveDialog` |
 | `NotIj1` | 0 | — |
 
+> **`NeedsMechanism` is the bucket that grew, and by
+> [#324](https://github.com/aseeber/PyFiji/issues/324) it holds 58 rows on 25 mechanisms** —
+> read the live pair off `tools/command_survey.py --pane mechanism`, which derives both; this
+> section is the incident. What #324 adds to the *shape* this table is about is a seventh kind
+> of residue beside the six this section has named, and it is the first of the seven that is
+> not in ij1 at all. `Process ▸ FFT ▸ FFT Options...`
+> is a dialog whose every widget `ij1/generic_dialog.py` builds and whose every answer it
+> reads back; what stops it is `java.awt.GridBagLayout`'s column-growth pass, because ij1
+> gives every widget `gridwidth = 2` except a label/field pair and this dialog has no field.
+> So a reader looking for the gap in `FFT.java` will not find it, and a reader looking in
+> `GenericDialog.java` will not either — it is in `arrange_grid`, one directory over, whose
+> own comment had said *"nothing measured reaches that"*. `Image ▸ Overlay ▸ Add Selection...`
+> had been reaching it since #288 on a row this table counts as running.
+
 Folding the eleven into `NotBuilt` would make the total right and the **shape** invisible, which
 is the error being corrected rather than a nicety: the two are different amounts of work, and the
 cheaper one is the one a queue should be able to see.

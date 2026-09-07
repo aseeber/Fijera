@@ -272,9 +272,26 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: arguments to `_refuse` and hands every other one to `Executer`, so it has no terminal raise
 #: at all — the first module in this tree whose command class cannot fail to answer. `commands`
 #: has the opposite shape one file over and its `else` is the reason.
-MODULES = 122               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 132         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 26    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **122 -> 123, 132 -> 133 and 26 -> 27 with
+#: [#324](https://github.com/aseeber/PyFiji/issues/324)**, and all three moves are one file
+#: again: `ij1/fft.py`, whose only raiser is `_refuse` — the eighth module to take the
+#: two-line helper shape, and the fifth ticket running to add exactly one whole-body refusing
+#: def and nothing else. Five arms of the class call it and none of them raises inline, so
+#: the pin above says +1 where the tree gained five refusals: the paragraph two entries up
+#: is about exactly this reading and it holds a fifth time.
+#:
+#: **What is worth noticing here is a raise this pin cannot see at all**, and it is not a
+#: `_refuse` call. `FFT.do_complex_inverse_transform` raises `AttributeError` on purpose —
+#: `stack.getSliceLabel(1).equals("Real")` (`FFT.java:540`) calls a method *on the label*,
+#: which is null for any two-slice stack nothing labelled, so ij1 throws
+#: `NullPointerException` there before the guard it looks like can return. `new_image.py`'s
+#: ruling is that an `AttributeError` stands in for one. So this module has two raises a
+#: click can reach and one of them is a transcription of ij1's own failure rather than a
+#: refusal of PyFiji's — a distinction these three counts are not built to draw, and the
+#: reason `NotTranscribed` is the only thing they look for.
+MODULES = 123               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 133         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 27    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

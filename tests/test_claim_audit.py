@@ -791,12 +791,38 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         exact words anyway. That is the #327 test again — take the sharpening where it is
         available, admit the name where it is not.
 
+    **Thirteen to fifteen with [#324](https://github.com/aseeber/PyFiji/issues/324)**, and the
+    two are one of each of the shapes above — the fourth and the sixth, which is #306's own
+    mixture and not a new one.
+
+      * `GenericDialog.show_dialog` is the **sixth** shape, `Menus.installPlugin`'s exactly and
+        for its reason: `FFT Options...`' ruling names it to say that the *macro* arm of the
+        dialog runs — *"GenericDialog.show_dialog returns at :1509-1512 before it lays anything
+        out, which is the empty cell the reference recorded"* — so the name is the sentence's
+        argument for why the refusal is about a **layout** and not about a widget. Dropping it
+        would leave the ruling claiming a dialog PyFiji cannot show at all, which is false and
+        is the thing the empty cell disproves. Not sharpenable in the direction the first five
+        were.
+      * `FFT` is the **fourth** shape and the tightest instance of it this set has: the name is
+        the refusing class's own, and it appears in the sentence only inside the citations
+        `FFT.java:101`, `:348` and `:289` — the three lines the row's two absences sit on.
+        Sharpening it means dropping ij1's file name from a sentence whose whole content is
+        where in that file the row stops, which is `Overlay`'s and `Options`' refusal a fifth
+        time. `ij1/fft.py` is what makes it a collision at all, and it arrived on the same
+        commit as the sentence.
+      * **One name was available to sharpen and was**: the same ruling's *"and no field of it
+        supplies"* clause names `ij1/generic_dialog.arrange_grid` rather than
+        `GenericDialog`, because the missing thing is PyFiji's own layout pass and not ij1's
+        class. That is #327's test a third time — take the sharpening where it is available,
+        admit the name where it is not.
+
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
+        "FF" + "T", "GenericDialog." + "show_dialog",
         "Results" + "Table", "IJ." + "getDirectory",
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",

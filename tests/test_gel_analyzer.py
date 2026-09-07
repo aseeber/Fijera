@@ -329,6 +329,25 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     this instrument would have to seed the system table the way `command_effects.js:2234-2239`
     does before every comparison, which is a per-row precondition it does not have and #327
     did not add.
+
+    **Three more arrived with [#324](https://github.com/aseeber/PyFiji/issues/324)** —
+    `Swap Quadrants`, `Inverse FFT` and `Redisplay Power Spectrum`. All three are the
+    `("log", "threw", "wins")` shape, which goes four to six; the first of the three is
+    **not** blind, because its cell carries `img.px` beside the three keys and that one is
+    produced.
+
+    Read the split rather than the total, because it is the cleanest statement of what this
+    list means. `Swap Quadrants` is graded here on the key that matters —
+    `test_swap_quadrants_reproduces_the_measured_cell` compares
+    `command_survey.stack_digest` against the cell's own eight hex characters — and the three
+    keys it cannot answer are the *absence* of a log line and the *absence* of a throw, which
+    is `Remove NaNs...`' case with the sign flipped. The other two rows' whole measured
+    behaviour **is** the log line: both are `IJ.error("FFT", "Frequency domain image
+    required")`, so a cell with nothing answerable in it is exactly the right cell for them,
+    and `tests/test_fft.py::test_the_two_frequency_domain_rows_are_the_measured_error` asserts
+    that string on both specimens from the other end. Four rows in three tickets have now
+    demonstrated the docstring's claim, and none of them has been a reason to widen
+    `PRODUCED`.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -348,15 +367,20 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 11, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 14, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Clear Results", "Concatenate...", "Copy to System",
-                             "Gel Analyzer Options...", "Image Sequence...",
-                             "Merge Channels...", "Remove NaNs...", "Summarize"], (
-        "and eight with nothing answerable beside it")
+                             "Gel Analyzer Options...", "Image Sequence...", "Inverse FFT",
+                             "Merge Channels...", "Redisplay Power Spectrum",
+                             "Remove NaNs...", "Summarize"], (
+        "and ten with nothing answerable beside it")
+    # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
+    # asserting it here rather than in prose is what keeps the split a reading: its cell
+    # carries `img.px` beside the three keys this instrument cannot answer.
+    assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 4, (
-        "four of the eight are one shape — a window and a log line")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 6, (
+        "six of the ten are one shape — a window and a log line")
     assert shapes["Gel Analyzer Options..."] == ("prefs",), "and this one is not that shape"
     assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 2, (
         "and two are #327's, the system results table read three ways")

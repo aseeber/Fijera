@@ -77,7 +77,7 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, executer,
+from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, executer, fft,
                         filters3d, gel_analyzer, hotkeys, image_math, imagej, lut_applier,
                         menus, new_plugin, options, overlay_commands, prefs, rank_filters,
                         simple_commands, thresholder, zoom)
@@ -2957,6 +2957,18 @@ ANALYZER_POPUP_ROWS = (("Measure", None),)
 #: are the precedent for that being how an `ANY_ARGUMENT` class has to be counted.
 HOTKEYS_ROWS = 7
 
+#: `ij.plugin.FFT`'s five rows, [#324](https://github.com/aseeber/PyFiji/issues/324) —
+#: `GEL_ANALYZER_ROWS`' shape a fourth time: the class leaves `NotBuilt` entire, three labels
+#: onto `runs` and two onto `NeedsMechanism`, with no popup addend because none of the five is
+#: drawn twice.
+#:
+#: Two `len()`s rather than `5` for `RANK_FILTERS_ROWS`' reason, and here the day it moves is
+#: nameable in both directions: `FFT` crosses when `ij.process.FHT` lands *and* the statistics
+#: engine behind it does, and `FFT Options...` crosses the day `arrange_grid` grows a column.
+#: Either way this total is expected **not** to move, which is a property a literal could not
+#: express.
+FFT_ROWS = (len(fft.MENU_ROWS) + len(fft.MENU_GAPS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -3975,6 +3987,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # is the first that cannot be spelled as two `len()`s — see
                                   # the constant.
                                   - HOTKEYS_ROWS
+                                  # **`- FFT_ROWS` as of
+                                  # [#324](https://github.com/aseeber/PyFiji/issues/324)**,
+                                  # five rows off `NotBuilt`, three onto `runs` and two onto
+                                  # `NeedsMechanism`, and the split is the inverse of what its
+                                  # ticket's `silent` column implied: the one row that moved
+                                  # nothing on either specimen is one of the two that refuse.
+                                  # See the constant.
+                                  - FFT_ROWS
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4089,6 +4109,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # not twice here. `Add Selection...`'s point a fourth time, and
                                # the sharpest: here the raise is not even in this class.
                                + (HOTKEYS_ROWS - len(hotkeys.MENU_GAPS))
+                               # #324's three, and `UNBUILT_ARMS` is untouched again — the
+                               # `per_module` dict asserted below does not gain an `fft` key,
+                               # because neither of this class's two refusals is an arm: both
+                               # are `MENU_GAPS` entries, so both read `NeedsMechanism`.
+                               # One of the three carries a `NotTranscribed` a click can
+                               # reach — `Inverse FFT`, down either of its two special-case
+                               # branches — which is `Add Selection...`'s point a fifth time.
+                               # `Redisplay Power Spectrum` is the counter-case and the more
+                               # interesting one: its unbuilt half is *provably* unreachable,
+                               # because `setProperty("FHT", ..)` has one writer in the whole
+                               # of ij1 and it is inside this class's own refusal, so the
+                               # module names that absence in prose and puts no raise there.
+                               + len(fft.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4427,7 +4460,23 @@ BACKLOG_GROUPS = 65
 #: `Window > Tile` and `File > Save As > PNG...`. This number therefore falls by three rows that
 #: a user can click and be refused on — which is not a defect in the number: those two gaps are
 #: counted, once, under the rows that own them. The alternative was counting one gap twice.
-BACKLOG_ROWS = 297
+#: **297 -> 294 with [#324](https://github.com/aseeber/PyFiji/issues/324)**, three of five, and
+#: the residue is two rows on two mechanisms — one of them a **seventh** place, and it is not
+#: in ij1 at all. `FFT` waits on `ij.process.FHT`, which is the ordinary shape: a class the
+#: pinned tree has and this one has not. `FFT Options...` waits on `java.awt.GridBagLayout`'s
+#: column-growth pass, which is neither a collaborator class, a guard, a callee, an
+#: architecture, a widget nor a moment: every widget of that dialog is transcribed and every
+#: answer it reads back is a `getNextBoolean` PyFiji has, and what is missing is the *layout*
+#: of a dialog with no labelled field in it. So the residue is outside the tree a reader of
+#: `ij1/` would search — one directory over, in `ij1/generic_dialog.arrange_grid`, whose own
+#: comment calls that growth *"the growth ij1 never needs"* and is falsified by this row.
+#:
+#: **`Image > Overlay > Add Selection...` reaches the same absence and is called built**
+#: (`overlay_commands.py:467-470`, a `No Selection` dialog of one message and one checkbox
+#: needing 279 px where its columns give 0). That row is #288's and #324 does not re-verdict
+#: it, so this number falls by three and not by two — which is the honest reading and not a
+#: rounding: the second row on that mechanism is a re-reading somebody else owns.
+BACKLOG_ROWS = 294
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
