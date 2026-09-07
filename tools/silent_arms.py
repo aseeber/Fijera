@@ -328,15 +328,32 @@ POPULATION_FLOOR = 168
 #: does nothing; the other nine sit in the two refusing arms. So the upper bound is doing
 #: exactly what its docstring says — counting rows that *could* be silent, on a module where
 #: the reading says neither is — and `docs/wayfinder/analyzer-arms.md` §3 is that reading.
-#: **54 -> 58 with [#326](https://github.com/aseeber/PyFiji/issues/326), and the arithmetic
-#: holds a sixth time**: `ij1/window_organizer.py` backs four rows -- `Show All`, `Cascade`,
+#: **54 -> 57 with [#324](https://github.com/aseeber/PyFiji/issues/324), and the arithmetic
+#: holds a sixth time**: `ij1/fft.py` backs five rows and names four absences; two of the five
+#: are `MENU_GAPS` entries, so the three that run are the three that arrive here.
+#: `Inverse FFT`, `Redisplay Power Spectrum` and `Swap Quadrants`.
+#:
+#: Worth the line, because the three sit at three different distances from the absences named
+#: beside them and this pin cannot tell them apart. `Swap Quadrants` names none on its own arm
+#: at all — the only place its module mentions the transform engine is a paragraph explaining
+#: an ij1 line that is *omitted*, `swapQuadrants(ImageStack)`'s dead `new FHT(new
+#: FloatProcessor(1, 1))`. `Inverse FFT` names two, on the two special-case branches its
+#: measured arm runs past. `Redisplay Power Spectrum` names one **in prose with no raise
+#: behind it**, because `setProperty("FHT", ..)` has one writer in the whole of ij1 and it is
+#: inside this class's own refusal, so the arm is provably unreachable rather than merely
+#: unreached — and a `NotTranscribed` there would be `CONTEXT.md`'s twelfth caution exactly.
+#: So the upper bound counts three rows as possibly silent where the reading says one of them
+#: has nothing to be silent about; `docs/wayfinder/fft-rows.md` §5 is that reading.
+#:
+#: **57 -> 61 with [#326](https://github.com/aseeber/PyFiji/issues/326), and the arithmetic
+#: holds a seventh time**: `ij1/window_organizer.py` backs four rows -- `Show All`, `Cascade`,
 #: `Tile` and `Main Window [enter]` -- names three absences, and all four rows run, so all four
 #: arrive here. Each absence is on an arm none of the four takes: `setIJMenuBar` is a field
 #: written by two arms and read by nothing on this platform's live path, the unfrozen-plot
 #: guard needs a `PlotWindow` no caller can hand it, and `getImagePlus`'s only use is the
 #: first. `docs/wayfinder/organizer-rows.md` is that reading. This pin moved in the merge gate
 #: rather than in the ticket: the branch shipped with it at 54 and the gate refused it.
-ROW_EXPOSURE = 58
+ROW_EXPOSURE = 61
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

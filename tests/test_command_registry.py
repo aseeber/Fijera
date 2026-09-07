@@ -718,11 +718,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     joined are the same class in the same commit and neither half is a majority.
     Also the first where a *third* of a class's rows leave by **delegation** rather than by
     transcription: `*Z Project...`, `*Tile` and `*PNG...` are `Executer` under another label,
-    so two of the three went on refusing — with their *target* rows' sentences, which are
-    counted somewhere else in this queue and not here. A row can leave the backlog and still
-    refuse when what refuses is not it.
+    so two of the three go on refusing — with their *target* rows' sentences, which are counted
+    somewhere else in this queue and not here. A row can leave the backlog and still refuse
+    when what refuses is not it.
 
-    **56 still, after [#326](https://github.com/aseeber/PyFiji/issues/326), and the row that
+    **58 with [#324](https://github.com/aseeber/PyFiji/issues/324), and it is #327's third
+    shape at its least lopsided.** `ij.plugin.FFT` has five rows: **three** leave the backlog
+    and **two** join this queue, on two names, both new. What makes it worth a paragraph is
+    not the split but *which* row is on which side. The class's expensive-looking rows are the
+    three that left — two of them refuse in ij1 itself, with one error line the reference
+    recorded on both specimens, and the third is four crops and four inserts — and the row
+    the generated ticket flagged as *silent*, `FFT Options...`, is one of the two that
+    joined. It is a dialog whose every widget `ij1/generic_dialog.py` builds, stopped by the
+    layout of a dialog with no labelled field in it. A `silent` cell says the harness's arm
+    moved nothing and says nothing at all about what the row costs.
+
+    **58 still, after [#326](https://github.com/aseeber/PyFiji/issues/326), and the row that
     stopped refusing was never in this queue.** `Window ▸ Tile` was `NotBuilt` and not
     `NeedsMechanism`, so building `ij.plugin.WindowOrganizer` took four rows out of the backlog
     and none out of here — and it silently un-refused `*Tile` one class over, because that row
@@ -736,7 +747,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 56, (
+    assert sum(counts) == len(live) == 58, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -787,6 +798,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # inverts: a line is owed when the reader has something to compare it to, whether the
     # comparison comes out short or level. `Hotkeys.java` is the ordinary case beside it, the
     # refusing class's own file cited for the lines three of its four arms stop at.
+    #
+    # **Twenty-two files as of #324, and its one arrival is the ordinary case beside a
+    # sentence that adds no file at all.** `FFT.java` is the refusing class's own, cited by
+    # `FFT`'s sentence for the three lines its arm stops at and for the two the statistics
+    # engine sits on. `FFT Options...`' sentence cites `GenericDialog.java:558` — already in
+    # this set — for a checkbox's `gridwidth`, and names `java.awt.GridBagLayout`'s
+    # column-growth pass with **no** file and no line, because there is no ij1 file to point
+    # a reader at: AWT is not ij1. That is `ImageRoi.java`'s rule arriving from a third
+    # direction — not *"PyFiji has no line of it"* but *"the pinned tree has no line of it"* —
+    # and the two `.py` citations that sentence does carry (`ij1/generic_dialog.py:604-619`)
+    # are this regex's complement working as designed: it looks for ij1's files, and the
+    # absence here is PyFiji's own.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -795,7 +818,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
                        "Analyzer.java", "ResultsTable.java",
-                       "Hotkeys.java", "Menus.java"}, sources
+                       "Hotkeys.java", "Menus.java", "FFT.java"}, sources
 
 
 # ---------------------------------------------------------------------------
