@@ -582,7 +582,7 @@ def arrange_grid(cells, measure):
     `CONTEXT.md`'s twelfth caution is about lines that do nothing while their comment
     claims a mechanism; a guessed one is worse.
 
-    **Three rows reach it, and the first has been reaching it since #288.**
+    **Four rows reach it, and the first has been reaching it since #288.**
     ij1 gives every widget `gridwidth = 2` except a label/field pair, so a dialog with
     no `addNumericField`, `addStringField` or `addChoice` in it has no single-column
     cell at all and both columns come out 0 px wide:
@@ -609,6 +609,21 @@ def arrange_grid(cells, measure):
     refusal is measurer-independent for the same reason the other two are — under a
     measurer that returns 0 for every string it is `Draw ticks` on `setInsets(5, 20, 0)`'s
     20 px left inset that overflows, 39 px against 38.
+
+    **The fourth arrived with [#302](https://github.com/aseeber/PyFiji/issues/302) and it
+    is where "measurer-independent" stops being comfortable:**
+
+        Edit ▸ Options ▸ Roi Defaults...     `roi_defaults_dialog.roi_defaults_dialog` — a
+                                             27-character message behind `setInsets(2, 50, 5)`,
+                                             needing 214 px where a label and a 15-column
+                                             field give 213
+
+    **One pixel** on ij1's own advances, against 19 at 7 px per character and 22 at zero. The
+    verdict holds under all three and the *reason* it holds under the first is a rounding
+    away from vanishing — so this raise is now the answer for a dialog that in ij1 is barely
+    wider than its columns as well as for two that are far wider, and a fix wants a measured
+    geometry more than ever. `tests/test_roi_defaults.py` pins each margin rather than the
+    verdict.
 
     So the raise below is not a hypothetical guard any more, and closing it is a ticket
     rather than a line: it needs a **measured** dialog geometry, and no committed reference

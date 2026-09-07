@@ -1,0 +1,465 @@
+"""TRANSCRIPTION — ij/gui/RoiDefaultsDialog.java, the whole class and neither of its two rows.
+
+81 lines, **one argument and two rows** — the label is on the menu bar at
+`Edit ▸ Options ▸ Roi Defaults...` and on the ROI popup at `<roipopup> ▸ Roi Defaults...`,
+where `ImageCanvas.addRoiPopupMenu` passes a `null` action command so the popup row sends
+the label itself (`docs/wayfinder/roi-popup.md` §1). One `MENU_GAPS` entry therefore answers
+both, and [#302](https://github.com/aseeber/PyFiji/issues/302) costs the mechanism vocabulary
+nothing:
+
+    row                                 stops at                mechanism, and who declared it
+    Edit > Options > Roi Defaults...    :32 gd.showDialog()      GridBagLayout's column-growth
+    <roipopup> > Roi Defaults...        :32 gd.showDialog()          pass                (#324)
+
+It is that name's **second** entry in the mechanism queue, beside
+`Process ▸ FFT ▸ FFT Options...` (#324) — and the **fourth** dialog `arrange_grid` refuses,
+after `Image ▸ Overlay ▸ Add Selection...` (#288, on a row the survey counts as running),
+that one, and `Edit ▸ Options ▸ Plots...` (#325). Two different numbers, and the gap between
+them is the queue's unit: `Plots...` is filed under the widget it waits on
+(`GenericDialog.addCheckboxGroup`) and reaches the same layout two statements later, which
+#325 measured and this row confirms from a third dialog. No Fiji was launched and no
+reference was built: `command-effects.tsv`, `docs/wayfinder/empty-cells.tsv`'s ruling and
+`macro-fork.tsv`'s row already held everything either row needed.
+
+THE FINDING: THE REFUSAL SURVIVES BY ONE PIXEL ON THE FONT PYFIJI ACTUALLY DRAWS
+===============================================================================
+`generic_dialog.arrange_grid` refuses this dialog under all three measurers, and the margin
+is not the same order of magnitude as the two rows before it. The spanning cell is
+`addMessage("Color predefined if group>0", null, Color.gray)` at `:30`, whose `setInsets(2,
+50, 5)` one line above adds a 50 px left inset to its own advance plus a `Label`'s 14 px of
+peer padding:
+
+    measurer                          needs / columns give     margin   what sets the columns
+    ij1's own advances, Dialog 12       214 / 213 px             1 px    `Stroke width:` 84,
+                                                                        `Name:`'s field 129
+    7 px per character                  253 / 234 px            19 px    the same two
+    0 px for every string                64 /  42 px            22 px    the insets alone
+
+**One pixel**, and #324's and #325's rows had 90 and 34. So *"the verdict does not depend on
+the measurer"* is true here and is a much weaker statement than it was for either of them:
+the `real` column is a knife edge, and two of the three inputs to it are load-bearing. Widen
+`Name:` from 15 columns to 16 and `col_w[1]` goes 129 → 136 and this dialog fits under ij1's
+own advances while still failing the other two; shorten the message by one character and it
+fits. `tests/test_roi_defaults.py` asserts all three margins rather than only the verdict,
+which is the direction that fails if `fonts.java_string_bounds_width` moves by a pixel.
+
+**And it is the only one of the four where a single cell is over the line.** `arrange_grid`
+raises on the first spanning cell it reaches, so the count behind the raise is invisible from
+the message — and it is one here, under ij1's advances and under the crude measurer alike.
+In `Image ▸ Overlay ▸ Add Selection...` and `Process ▸ FFT ▸ FFT Options...` it is
+**every** spanning cell the dialog has, which needs no counting: both of their columns are
+0 px wide, which is #324's whole explanation, and any cell needing a positive width beats
+zero. `Plots...` puts its second message and a checkbox over the line beside the one #325
+named. So this dialog is the first whose columns are wide enough for all but one cell to
+fit, which is why *"widen it a little"* looks like a fix here and is not one: under the zero
+measurer the OK/Cancel panel `_add_buttons` builds is over the line too, at 43 px against
+the same 42, and fixing the message alone would move this refusal rather than remove it.
+
+WHAT THE REFERENCE SAYS, WHICH IS THAT THE MEASURED ARM MOVED NOTHING AND MEANT IT
+=================================================================================
+`docs/wayfinder/command-effects.tsv`'s cell for `Edit ▸ Options ▸ Roi Defaults...` is `OK`
+with every term unchanged on both specimens, `prefs=-` among them, and
+`docs/wayfinder/empty-cells.tsv` rules it the **identity arm**: *"wrote back what was
+there"*. That ruling is the one asset that reads this class's listener, and it is worth
+quoting rather than re-deriving:
+
+  * the listener **does** run on the measured arm — `showDialog:1509-1512` disposes under
+    macro options and `dispose -> finalizeRecording:1577-1580` calls
+    `dialogItemChanged(gd, null)` once;
+  * every read gives the field's own default back: `getNextChoice` returns the name of the
+    colour already in `Roi.ROIColor`, `getNextNumber` returns the bare `0.0` static, and
+    `group == currentGroup` sends `:57` down the `else` arm, where the name field's text
+    already equals `getGroupName(group)`;
+  * `Roi.setColor`, `setDefaultStrokeWidth` and `setDefaultGroup` reach **no watched
+    preference key at all** — they are unwatched statics — so even a moving colour would
+    leave the cell empty;
+  * the one watched write in the class is `Roi.saveGroupNames`' `Prefs.set` at
+    `Roi.java:1870`, and reaching it needs `nameChanges`, which needs a group *rename*.
+
+So the cell is empty because ij1 did nothing observable, not because the instrument was
+looking elsewhere — and the arm that would prove the instrument was watching is the re-drive
+that ruling asks for (`group=1 name=foo`). `roi.set_group_name` and `roi.save_group_names`
+are built, so `tests/test_roi_defaults.py` walks that path in Python and shows what the
+preference would hold: `,,foo` for a name on group 3.
+
+**And `macro-fork.tsv`'s `no fork site` for this row is the same conclusion from a second
+instrument** — a *decided* answer rather than an absence, in that document's own words. Its
+rule is that five of `GenericDialog`'s seven readers are not a fork at all, because
+`getNextChoice`, `getNextNumber` and `getNextString` all take `Macro.getValue(options,
+label, <the widget's own text>)` and so hand back the click's answer for any key the
+options string does not name. `getNextBoolean` is the exception that makes forks, and **this
+dialog has no checkbox**: a Choice, two numeric fields and a string field are exactly the
+kinds whose arms coincide. So the identity arm is not a coincidence of the harness's
+options string — for this dialog the two arms of #144's fork read the same values by
+construction, and the only thing that separates them in PyFiji is the geometry.
+
+TWO STATICS THIS ROW WRITES THAT NOTHING IN PYFIJI READS, AND ONE THAT MISSES THE TOOLBAR
+=========================================================================================
+`roi.py`'s new block carries the argument in full. `default_group` and
+`default_stroke_width` are stored and read by nothing: in ij1 the two `Roi` constructors
+read them, and PyFiji's `Roi` is a dataclass with no `group` field. That is `options.py`'s
+ruling applied — storing the value is this row's job, having a reader is another row's.
+
+The one that is a **divergence rather than a gap** is the colour. `roi.set_color` rebinds a
+module global that `Roi.color`, `draw_roi` and `overlay_commands` all resolve at call time,
+so it reaches every selection exactly as `Roi.java:1302` does — and it reaches neither of
+the two toolbar icons drawn in the same colour, because `ij1/toolbar.py` imports `ROI_COLOR`
+and resolves it *into* its op tables at import (`TOOL_ICONS[7]`, `_point_ops`). Those two
+icons are precisely what `:50-51` repaints. See `roi.set_color` for the shape a fix takes:
+closing it is a ticket rather than a line, it is not this row's — paying it would not make
+this row work — and the divergence is measured in `tests/test_roi_defaults.py` rather than
+asserted to be harmless.
+
+WHAT IS NOT TRANSCRIBED
+=======================
+`dialogItemChanged` below `:49`, which is where the repaint is and where this stops. What
+that leaves out is `:53`'s `setDefaultStrokeWidth`, `:54`'s group read, `:55-56`'s
+`getStringFields()`/`nameField` pair — `generic_dialog` has no accessor for the string
+fields, one list away from the `string_field` it keeps — and `:57-68`'s two-armed
+group-or-rename branch. Every one of them is below the row's refusal twice over: a click
+never reaches the listener at all, because `show_dialog` raises in `layout()` before
+`dispose()` can call it.
+
+**And #325's *"nothing is written before the raise"* does not hold here**, which is worth
+saying rather than implying: `Roi.setColor` at `:48` is *above* `:49`, so the listener moves
+a static before it stops. What it writes on the measured arm is the colour the dialog was
+opened with — the identity arm's own value — so the write is observable only as a rebind of
+`roi.ROI_COLOR` to what it already held, and `tests/test_roi_defaults.py` drives the *other*
+arm (`color=red`) to show that the write is real rather than claiming nothing happened.
+
+`Toolbar.repaintTool` is not transcribed anywhere in PyFiji: `ui/toolbar.py` repaints the
+whole strip from `paintEvent` and has no per-tool region, which is the *other* half of why
+`:50-51` cannot be honoured and the half that is cheap to fix.
+"""
+from __future__ import annotations
+
+from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.shortfall import NotTranscribed
+
+#: `Colors.colors`, `ij/plugin/Colors.java:14` — the thirteen names the Choice offers, in
+#: ij1's order, which is *not* alphabetical and is what `getNextChoice` reads back
+#: positionally.
+#:
+#: **Hosted here rather than in a `colors.py`**, which is `profiler.MIN_FRAMEWIDTH`'s
+#: precedent — a foreign constant declared at the site that reads it, with the citation
+#: attached — and deliberately not a transcription of `ij.plugin.Colors`. That class is 324
+#: lines and `command-inventory.tsv` gives it exactly one row, `Edit ▸ Options ▸ Colors...`,
+#: which is a different ticket's; what this row needs out of it is one array and two static
+#: methods (`getColorName`'s pair of overloads and `getColor`), about fifty lines.
+COLOR_NAMES = ("red", "green", "blue", "magenta", "cyan", "yellow", "orange", "black",
+               "white", "gray", "lightgray", "darkgray", "pink")
+
+#: The `Color` constants `get_color_name` compares against, in `COLOR_NAMES`' order —
+#: `java.awt.Color`'s thirteen public statics as RGB. The three greys are the triple worth
+#: reading rather than assuming: `gray` is 128 (not 127), `lightGray` 192 and `darkGray` 64,
+#: which are not evenly spaced.
+#:
+#: **These are declared from `java.awt.Color` and eleven of the thirteen have no oracle in
+#: this repository**, which is stated rather than left to look measured. Two do: `yellow` is
+#: `prefs.ROICOLOR`'s own default and the team's file records `roicolor=#FFFF00`, and
+#: `darkGray` is written down twice already (`generic_dialog.DARK_GRAY`,
+#: `image_window.py:351`). Yellow is the only one on any path a PyFiji session reaches today
+#: — `get_color_name` is called once, on `Roi.getColor()`, and a wrong triple there would
+#: show the Choice's default instead of the colour's name. Measuring the other eleven means
+#: asking a JVM for them, which is a launch, and no row here needs it.
+AWT_COLORS = ((255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 0, 255), (0, 255, 255),
+              (255, 255, 0), (255, 200, 0), (0, 0, 0), (255, 255, 255), (128, 128, 128),
+              (192, 192, 192), (64, 64, 64), (255, 175, 175))
+
+#: `Color.gray`, the third argument of `:30`'s `addMessage`. Named rather than spelled at
+#: the call, so the `AWT_COLORS` entry and the message colour cannot drift apart.
+GRAY = AWT_COLORS[COLOR_NAMES.index("gray")]
+
+#: `Color.yellow` — `:47`'s default colour and `Roi.ROIColor`'s own (`Roi.java:71`), which is
+#: why an unnamed colour survives one trip through this dialog only if it is already yellow.
+#:
+#: A constant rather than `_awt("yellow")` at `:47`'s call site, and `tools/line_citations.py`
+#: is the reason: ij1 writes `Color.yellow` there and the quoted name only at `:18`, so a
+#: string literal on that statement is a citation naming a line that does not hold it. The
+#: fix the tool wants is to stop passing the literal, not to move the citation.
+YELLOW = AWT_COLORS[COLOR_NAMES.index("yellow")]
+
+
+def get_color_name(color, default_name):
+    """`Colors.getColorName(Color, String)`, Colors.java:80-104 — the two overloads.
+
+    **The capitalisation branch is the interesting half.** `:82` reads the *default's* first
+    character and, if it is upper case, answers out of a second table (`colors2`, `:15`)
+    whose entries are `Red`, `Green`, … `lightGray`, `darkGray` — so the case of the
+    fallback decides the case of the answer, and two of the thirteen are camel-cased rather
+    than capitalised. `RoiDefaultsDialog:18` passes `"yellow"`, so this row takes the
+    lower-case table and `colors2` is a **named absence**: transcribing it would add a
+    table with no reader, and the branch that would use it is one `Character.isUpperCase`
+    away for whoever needs it.
+
+    `null` is answered before anything else (`:81`), which matters because `Roi.getColor()`
+    can be `null` in ij1 — `setColor(null)` is reachable from a macro — and the Choice then
+    shows the default rather than nothing.
+
+    An unnamed colour falls through all thirteen tests to `defaultName` (`:103`), so a
+    teammate whose `roicolor` preference is some arbitrary hex opens this dialog on
+    `yellow` and accepting it **changes their selection colour**. That is ij1's, not a
+    simplification: the dialog offers thirteen names and has no way to show a fourteenth
+    colour.
+    """
+    if color is None:                                            # :81
+        return default_name
+    if default_name and default_name[0].isupper():               # :82
+        raise NotTranscribed(
+            "PyFiji has no Colors.colors2 (Colors.java:15), the capitalised name table "
+            "Colors.getColorName:89 selects when the default name starts upper case; "
+            "RoiDefaultsDialog:18 passes the lower-case yellow and no other caller here "
+            "is built, so the table would have no reader")
+    for name, rgb in zip(COLOR_NAMES, AWT_COLORS):               # :90-102
+        if tuple(color) == rgb:
+            return name
+    return default_name                                          # :103
+
+
+def roi_defaults_dialog():
+    """`showDialog`'s widget statements, RoiDefaultsDialog.java:16-30 — the dialog and the
+    snapshot, up to the `addDialogListener` its caller makes and the `gd.showDialog()` that
+    refuses.
+
+    **A function of its own where ij1 has one method**, for `profiler.plot_defaults_dialog`'s
+    reason: the module docstring's finding is a statement about this dialog's *geometry*, and
+    a geometry inside a method that raises one statement later cannot be measured.
+    `generic_dialog.layout` is the seam that makes it assertable with no toolkit installed.
+
+    Returns `(gd, snapshot)`, where `snapshot` is `(group_names, color, stroke_width, group)`
+    — the four locals `:16-20` take before anything is shown and `:34-37` puts back on
+    Cancel. `cname` and `gname` are not in it: both are derived, and both are already in the
+    dialog as a selected index and a field's text.
+
+    `strokeWidth` is an **`int`** in ij1 (`:20` casts) and the field is stored with 0 decimal
+    places, so a session whose default stroke width is 1.5 opens this dialog on `1` and
+    accepting it writes 1.0 back. The cast is transcribed and the snapshot keeps the cast
+    value, exactly as `:36` restores it — so Cancel does not restore 1.5 either.
+    """
+    group_names = roi_module.get_group_names()                   # :16
+    color = roi_module.get_color()                               # :17
+    cname = get_color_name(color, "yellow")                      # :18
+    group = roi_module.get_default_group()                       # :19
+    stroke_width = int(roi_module.get_default_stroke_width())    # :20
+    gname = _group_name(group)                                   # :21
+    gd = GenericDialog("ROI Defaults")                           # :22
+    gd.add_choice("Color:", COLOR_NAMES, cname)                  # :23
+    gd.add_numeric_field("Stroke width:", stroke_width, 0, 3, "")   # :24
+    gd.set_insets(18, 0, 5)                                      # :25
+    gd.add_numeric_field("Group:", group, 0, 3, "")              # :26
+    gd.set_insets(2, 0, 5)                                       # :27
+    gd.add_string_field("Name:", gname, 15)                      # :28
+    gd.set_insets(2, 50, 5)                                      # :29
+    gd.add_message("Color predefined if group>0", None, GRAY)    # :30
+    return gd, (group_names, color, stroke_width, group)
+
+
+def _group_name(group):
+    """`getGroupName(int)`, RoiDefaultsDialog.java:72-79 — the *display* name, and it is a
+    different function from `Roi.getGroupName` it wraps.
+
+    Three answers where `Roi`'s has two: group 0 is the literal string `"0 = no group"`
+    (`:74-75`), an unnamed group in range is `"unnamed"` (`:76-77`), and anything named is
+    its name. So the field is never empty, which is what makes `:63-64`'s comparison —
+    *has the user typed something different?* — well defined on a fresh session.
+
+    The 0 branch is why `Roi.setGroupName`'s silent out-of-range return matters: `"0 = no
+    group"` reaches `:65` as a proposed name for group 0 whenever the user edits the field
+    without changing the group, and `Roi.setGroupName` drops it.
+    """
+    gname = roi_module.get_group_name(group)                     # :73
+    if group == 0:                                               # :74
+        return "0 = no group"                                    # :75
+    if gname is None:                                            # :76
+        return "unnamed"                                         # :77
+    return gname                                                 # :78
+
+
+class RoiDefaultsDialog:
+    """RoiDefaultsDialog, RoiDefaultsDialog.java:8-81. `PlugIn` **and `DialogListener`**,
+    which is the whole of its shape: the dialog writes nothing on the way out, and every
+    setting it changes is written by the listener as the user types.
+
+    So `wasCanceled` at `:33` is an *undo* rather than a skip — the four restores at
+    `:34-37` put back what the listener has already been changing — and a class that read
+    its fields after OK instead would not need `nameChanges` at all.
+    """
+
+    def __init__(self):
+        #: `:9`. An **instance** field, and `Executer` builds a new dialog per click, so it
+        #: is false on every click a menu can make. Its one reader is `:40`, and its one
+        #: writer is `:66` — inside the listener, below this row's refusal.
+        self.name_changes = False
+
+    def run(self, arg):
+        """run(String), RoiDefaultsDialog.java:11-13 — `showDialog()`, and the argument is
+        never read.
+
+        `IJ_Props.txt`'s `options15` entry is a bare class name, so `Executer` sends `""`;
+        the popup row sends no argument either. One arm, no table to be wrong about.
+        """
+        self.show_dialog()                                       # :12
+
+    def show_dialog(self):
+        """showDialog, RoiDefaultsDialog.java:15-42 — and it refuses at `:32`.
+
+        The raise comes out of `generic_dialog.layout`, not from a `_refuse` here, and that
+        is deliberate: the mechanism is the layout's own and a second spelling of it in this
+        file is how the two drift. `MENU_GAPS` below names the same absence for the click.
+
+        `:33-41` is transcribed and unreachable today, which is the ordinary state of a
+        branch below a refusal (`animator.py` is the precedent, and the ticket that found
+        one of those branches *live*). Two things about it are worth keeping:
+
+        * the Cancel restore is **four calls and not five** — `groupNames`, colour, stroke
+          width, group. Nothing restores `groupNamesChanged`, so a rename made and then
+          cancelled leaves that flag set and the next `Roi.getGroupNames()` from anywhere
+          flushes the restored string back to the preference. ij1's, transcribed.
+        * `saveGroupNames` on the OK path (`:40-41`) is guarded by `nameChanges` only, so
+          the row's one watched preference write happens exactly when a name was edited.
+        """
+        gd, snapshot = roi_defaults_dialog()                     # :16-30
+        gd.add_dialog_listener(self)                             # :31
+        gd.show_dialog()                                         # :32
+        group_names, color, stroke_width, group = snapshot
+        # `was_canceled` is a property here where ij1's is a method — `generic_dialog`'s
+        # choice, and the only reason this line does not read like the Java.
+        if gd.was_canceled:                                      # :33
+            roi_module.set_group_names(group_names)              # :34
+            roi_module.set_color(color)                          # :35
+            roi_module.set_default_stroke_width(stroke_width)    # :36
+            roi_module.set_default_group(group)                  # :37
+            return                                              # :38
+        if self.name_changes:                                    # :40
+            roi_module.save_group_names()                        # :41
+
+    def dialog_item_changed(self, gd, event):
+        """dialogItemChanged, RoiDefaultsDialog.java:44-70 — as far as `:48`, and then the
+        toolbar.
+
+        Reached only under macro options, where `GenericDialog.show_dialog` disposes without
+        laying anything out and `finalize_recording` calls this once with a `None` event.
+        A click never gets here: `layout()` raises first. Both arms of #144's fork therefore
+        answer this row by name, and with *different* names.
+
+        **`Roi.setColor` at `:48` runs before the raise**, so this listener writes a static
+        and then stops; the module docstring says what that is worth on the measured arm and
+        what it is on any other. `:49`'s test — `color.equals(Roi.getColor())` — is a
+        tautology one line after `setColor(color)` assigned it (`Colors.getColor` cannot
+        return null, so not even the NPE arm is live), and ij1 wrote it as a test anyway;
+        transcribed as the unconditional it is, with the raise where the repaint would be.
+
+        The statements below the raise are named in the module docstring, and
+        `gd.getStringFields()` is the one of them that is a PyFiji absence rather than a
+        consequence: `generic_dialog` keeps `string_field` and exposes no accessor, so
+        whoever pays the layout wants that getter too.
+        """
+        # `:45` reads `currentGroup`, and `:57` — below the raise — is its only reader. Named
+        # rather than made: `roi.get_default_group` has no side effect, so a call whose value
+        # is thrown away would read as an effect that is not one.
+        cname = gd.get_next_choice()                             # :46
+        color = get_color(cname, YELLOW)                         # :47
+        roi_module.set_color(color)                              # :48
+        # `:49-52`, and the raise stands where `Toolbar.repaintTool(POINT)` and `(WAND)` do.
+        raise NotTranscribed(
+            "PyFiji has no toolbar icon that re-reads Roi.getColor() after the strip is "
+            "built, which is what RoiDefaultsDialog.java:50-51 repaints: ij1/toolbar.py "
+            "resolves ROI_COLOR into TOOL_ICONS[7] and _point_ops at import, so the wand "
+            "and both point icons keep the colour the process launched with, and "
+            "ui/toolbar.py repaints the whole strip from paintEvent with no per-tool "
+            "region for Toolbar.repaintTool to name")
+
+
+def get_color(name, default_color):
+    """`Colors.getColor(String, Color)`, Colors.java:108-129 — **a `contains` chain, not a
+    lookup**, and the order is what makes it correct.
+
+    ij1 lower-cases the name and then asks `name.contains(colors[i])` in a hand-picked
+    sequence: black, white, red, blue, yellow, green, magenta, cyan, orange, pink, and then
+    grey **last**, with `light`/`dark` nested inside that arm. Nesting is the whole trick —
+    `"lightgray"` and `"darkgray"` both contain `"gray"`, so a flat chain in `COLOR_NAMES`
+    order would answer plain grey for two of the thirteen names the Choice offers. `"grey"`
+    is admitted beside `"gray"` in that arm's own test (`:123`) and is the one spelling that
+    is not in `colors` at all.
+
+    Transcribed as the substring chain rather than collapsed to a dictionary, although the
+    two agree on all thirteen exact names — which is every input *this* row can produce,
+    since the Choice offers nothing else. They part on anything a macro sends: `color=lightblue`
+    is `blue` here and would be the default from a lookup, and `color=greyhound` is grey.
+    `CONTEXT.md`'s twelfth caution is the reason to keep the mechanism rather than the
+    values it happens to produce.
+
+    `:47`'s `defaultColor` is `Color.yellow`, which is also `Roi.ROIColor`'s own default —
+    so a colour with no name survives one round trip through this dialog only if it is
+    already yellow.
+    """
+    if name is None or len(name) < 2:                            # :109-110
+        return default_color
+    name = name.lower()                                          # :111
+    c = default_color                                            # :112
+    if "black" in name:                                          # :113
+        c = _awt("black")
+    elif "white" in name:                                        # :114
+        c = _awt("white")
+    elif "red" in name:                                          # :115
+        c = _awt("red")
+    elif "blue" in name:                                         # :116
+        c = _awt("blue")
+    elif "yellow" in name:                                       # :117
+        c = _awt("yellow")
+    elif "green" in name:                                        # :118
+        c = _awt("green")
+    elif "magenta" in name:                                      # :119
+        c = _awt("magenta")
+    elif "cyan" in name:                                         # :120
+        c = _awt("cyan")
+    elif "orange" in name:                                       # :121
+        c = _awt("orange")
+    elif "pink" in name:                                         # :122
+        c = _awt("pink")
+    elif "gray" in name or "grey" in name:                       # :123
+        if "light" in name:                                      # :124
+            c = _awt("lightgray")
+        elif "dark" in name:                                     # :125
+            c = _awt("darkgray")
+        else:                                                    # :126
+            c = _awt("gray")
+    return c                                                     # :128
+
+
+def _awt(name):
+    """One `AWT_COLORS` entry by its `COLOR_NAMES` name — `Color.<name>` in ij1, where the
+    chain above spells the constant directly. Indexed rather than spelled so the two tables
+    cannot drift, which is the same reason `GRAY` is derived."""
+    return AWT_COLORS[COLOR_NAMES.index(name)]
+
+
+# ---------------------------------------------------------------------------
+# Row declarations — executer.ROW_DECLARATIONS
+# ---------------------------------------------------------------------------
+
+#: The one label this class answers and the argument the command table sends. Read off
+#: `docs/wayfinder/command-inventory.tsv` (`options15="Roi Defaults...",ij.gui.RoiDefaultsDialog`)
+#: and `docs/wayfinder/roi-popup.tsv`, whose row 1 sends the same string because
+#: `addPopupItem`'s third argument is `null`.
+#:
+#: **Not `MENU_ROWS`, and there is no `MENU_COMMAND` either** — `profiler.LABELS` and
+#: `gel_analyzer` are the precedent: `MENU_ROWS` is the table of labels a click *runs*, and
+#: this one does not.
+LABELS = {"Roi Defaults...": ""}
+
+#: One entry, two rows. The sentence names `GridBagLayout's column-growth pass` and
+#: nothing else a `command_survey.MECHANISM_NAMES` pattern matches, which
+#: `tests/test_command_registry.py`'s
+#: `test_the_patterns_are_disjoint_over_every_live_refusal` requires — the toolbar absence
+#: this class also has is *below* this refusal and is named in `dialog_item_changed` rather
+#: than here, which is #324's and #325's own arrangement.
+MENU_GAPS = {
+    "Roi Defaults...":
+        "GridBagLayout's column-growth pass, which is where the ROI Defaults dialog stops: "
+        "RoiDefaultsDialog.java:29-30 spans a 27-character message across both columns "
+        "behind a 50 px left inset, and it does not fit under any measurer — by one pixel "
+        "on ij1's own advances, which tests/test_roi_defaults.py measures under three, "
+        "along with the OK/Cancel panel that joins it over the line under a zero measurer",
+}

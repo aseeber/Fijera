@@ -749,7 +749,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     mechanism* cannot say which of them the mechanism would actually free, and these two
     are why it is worth saying per row in the module.
 
-    **60 still, after [#326](https://github.com/aseeber/PyFiji/issues/326), and the row that
+    **61 with [#302](https://github.com/aseeber/PyFiji/issues/302), and it is the first
+    arrival that moves the queue's *unit* rather than its length.** `ij.gui.RoiDefaultsDialog`
+    has two rows — `Edit ▸ Options ▸ Roi Defaults...` and `<roipopup> ▸ Roi Defaults...` — and
+    they are **one label**, because `ImageCanvas.addRoiPopupMenu` passes a `null` action
+    command and the popup row sends the item's text. So both rows leave `NotBuilt`, both land
+    here, and this number goes up by **one**: `live_refusals` is keyed by label and the
+    assertion below counts the same keys the pane does. `Analyze ▸ Measure` was already such a
+    label, so the pane printed *rows* while counting labels and was undercounting by one before
+    this ticket and by two after it. What moved is the wording, in
+    `command_survey.report_mechanism_queue`, and `tests/test_roi_defaults.py` pins the set of
+    two-path labels so a third arrival is a decision rather than a drift.
+
+    The name it joins is #324's `GridBagLayout's column-growth pass`, its second entry, and
+    the row confirms #325's finding about that promise from a third dialog while making it
+    **narrower**: this one misses by a single pixel on ij1's own advances (214 against 213)
+    where `FFT Options...` missed by 90 and `Plots...` by 34. A mechanism whose queue entries
+    include a one-pixel overflow is a mechanism whose price nobody can read off this table.
+
+    **61 still, after [#326](https://github.com/aseeber/PyFiji/issues/326), and the row that
     stopped refusing was never in this queue.** `Window ▸ Tile` was `NotBuilt` and not
     `NeedsMechanism`, so building `ij.plugin.WindowOrganizer` took four rows out of the backlog
     and none out of here — and it silently un-refused `*Tile` one class over, because that row
@@ -763,7 +781,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 60, (
+    assert sum(counts) == len(live) == 61, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -837,6 +855,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # added none for seven and #306 added two for four: the number counts *files a reader
     # can open*, and it moves with what a sentence is written to show rather than with how
     # many rows arrive.
+    #
+    # **Twenty-four files as of #302, and its one arrival is #324's case repeated exactly.**
+    # `RoiDefaultsDialog.java` is the refusing class's own file, cited at `:29-30` — the
+    # `setInsets` and the `addMessage` that build the cell the layout cannot place — and the
+    # sentence names `GridBagLayout`'s column-growth pass with **no** file and no line, for
+    # the reason #324's paragraph gives: the pinned tree has no line of AWT. So the two
+    # sentences on that mechanism now cite two different files and neither cites the
+    # mechanism, which is the shape of a residue that lives *outside* ij1 — the only one of
+    # the 25 names with that property.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -846,7 +873,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
                        "Analyzer.java", "ResultsTable.java",
                        "Hotkeys.java", "Menus.java", "FFT.java",
-                       "Profiler.java"}, sources
+                       "Profiler.java", "RoiDefaultsDialog.java"}, sources
 
 
 # ---------------------------------------------------------------------------

@@ -320,6 +320,17 @@ def test_the_read_keys_are_the_thirteen_the_decisions_name():
     its default of 19 (`AREA+MEAN+MIN_MAX`) is what puts four columns in a fresh install's
     Results table from three bits.
 
+    **The fifteenth is `.group.names`, and it is the first dotted one**
+    ([#302](https://github.com/aseeber/PyFiji/issues/302)). `Prefs.set` stores under
+    `KEY_PREFIX + key` (`Prefs.java:41,:232`), so ij1's source spells `group.names` and the
+    file's line is `.group.names` — the namespace `Key.dotted` reports, and the one every
+    dotted key in the registry before it sat in *without* a parser, carrying evidence rather
+    than being read. It is also the second key here whose writer is not the quit-time save:
+    `Roi.saveGroupNames` writes it the moment a group is renamed, as `Prefs.setGuiScale`
+    does for `gui.scale`. Its reader is `Roi.groupNamesString`, `roi.py`'s module-level
+    `prefs.get`, and it is absent from the team's own file — so the value in force on this
+    desktop is `None` and `Roi.getGroupName` answers `None` for all 255 groups.
+
     A list rather than a count, deliberately: a build ticket that adds a read key has to name it
     here, which is how the ADR's decision stays a decision rather than a number that drifts.
     """
@@ -327,7 +338,9 @@ def test_the_read_keys_are_the_thirteen_the_decisions_name():
     assert read == {"roicolor", "showcolor", "fcolor", "bcolor", "menu.size",
                     "gui.scale", "dir.image",
                     "new.type", "new.fill", "new.width", "new.height", "new.slices",
-                    "measurements", "precision"}
+                    "measurements", "precision", ".group.names"}
+    assert {k.name for k in prefs.REGISTRY if k.read_from_file and k.dotted} \
+        == {".group.names"}
 
 
 def test_every_persisted_key_cites_both_ends_and_a_timing():

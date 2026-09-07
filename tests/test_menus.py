@@ -80,7 +80,8 @@ import pytest
 from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, executer, fft,
                         filters3d, gel_analyzer, hotkeys, image_math, imagej, lut_applier,
                         menus, new_plugin, options, overlay_commands, prefs, profiler,
-                        rank_filters, simple_commands, thresholder, window_organizer, zoom)
+                        rank_filters, roi_defaults_dialog, simple_commands, thresholder,
+                        window_organizer, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2942,6 +2943,25 @@ ANALYZER_ROWS = (len(analyzer.MENU_ROWS) + len(analyzer.MENU_GAPS))
 #: stopped being an equality against `MECHANISM_GAPS` alone.
 ANALYZER_POPUP_ROWS = (("Measure", None),)
 
+#: [#302](https://github.com/aseeber/PyFiji/issues/302)'s one *label*, over two rows —
+#: `ij.gui.RoiDefaultsDialog`, whose whole class leaves `NotBuilt` with **nothing** onto
+#: `runs`. `len(profiler.MENU_GAPS)`' shape (a `MENU_GAPS`-only module, no matching addition
+#: below) with `ANALYZER_ROWS`' complication: the label is drawn at two paths, so this figure
+#: is one short of the rows and `ROI_DEFAULTS_POPUP_ROWS` carries the other.
+ROI_DEFAULTS_ROWS = len(roi_defaults_dialog.MENU_GAPS)
+
+#: The ROI popup row this class answers with the label `ROI_DEFAULTS_ROWS` has already
+#: counted: `<roipopup> > Roi Defaults...`, which `image_canvas.ROI_POPUP_ROWS` gives no
+#: command of its own, so the dispatch falls back to the label.
+#:
+#: **This is the second such row, and #327 predicted it in as many words.**
+#: `ANALYZER_POPUP_ROWS`' own note says the addend below is *"spelled as the popup tuple
+#: rather than as `1` so that a second such row breaks the arithmetic instead of being
+#: absorbed"* — and it did break it, on the commit that registered this label. So the pair
+#: `Measure`/`Roi Defaults...` is now the population of *refusing labels drawn twice*, which
+#: is also the set `tests/test_roi_defaults.py` pins for the mechanism queue's own unit.
+ROI_DEFAULTS_POPUP_ROWS = (("Roi Defaults...", None),)
+
 #: `ij.plugin.Hotkeys`' rows, [#306](https://github.com/aseeber/PyFiji/issues/306) — and the
 #: **first term here that cannot be written as two `len()`s**, because three of the seven rows
 #: have no entry in either table. `*Z Project...`, `*Tile` and `*PNG...` are the team install's
@@ -4009,6 +4029,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # leave `NotBuilt` entire without costing the
                                   # mechanism vocabulary anything.
                                   - len(profiler.MENU_GAPS)
+                                  # **`- ROI_DEFAULTS_ROWS - len(ROI_DEFAULTS_POPUP_ROWS)`
+                                  # as of
+                                  # [#302](https://github.com/aseeber/PyFiji/issues/302)**,
+                                  # two rows off `NotBuilt` and none onto `runs` — the fourth
+                                  # `MENU_GAPS` term here, and the first that needs a popup
+                                  # addend *and* has no matching addition below. #325's term
+                                  # is the nearest shape and it was one label at one path;
+                                  # #327's is the other half and its label runs nowhere
+                                  # either. So this is the arithmetic's first term where a
+                                  # class leaves `NotBuilt` entire, refuses at the row, and
+                                  # is drawn twice.
+                                  - ROI_DEFAULTS_ROWS
+                                  - len(ROI_DEFAULTS_POPUP_ROWS)
                                   # **`- len(window_organizer.MENU_ROWS)` as of
                                   # [#326](https://github.com/aseeber/PyFiji/issues/326)**,
                                   # four rows off `NotBuilt` and **four** onto `runs`, so the
@@ -4218,8 +4251,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # and they agreed only while the two happened to coincide. The addend is spelled as the
     # popup tuple rather than as `1` so that a second such row breaks the arithmetic instead
     # of being absorbed.
+    # **`+ len(ROI_DEFAULTS_POPUP_ROWS)` as of
+    # [#302](https://github.com/aseeber/PyFiji/issues/302), and it is that prediction firing.**
+    # `Roi Defaults...` is the second declined label drawn twice — `Edit > Options` and the
+    # same ROI popup — so this arithmetic broke on the commit that registered it rather than
+    # absorbing the row, which is exactly what #327's spelling was for. The two addends are
+    # now a *population*: every refusing label the tree draws at more than one path.
+    # `command_survey.report_mechanism_queue` prints `labels` rather than `rows` for the same
+    # reason, and `tests/test_roi_defaults.py` pins the pair from the other side.
     assert counted["NeedsMechanism"] == (len(executer.MECHANISM_GAPS)
-                                        + len(ANALYZER_POPUP_ROWS)), (
+                                        + len(ANALYZER_POPUP_ROWS)
+                                        + len(ROI_DEFAULTS_POPUP_ROWS)), (
         "every mechanism gap a command module names is a row of the bare tree, and every "
         "NeedsMechanism row here is one of them — no install, so no script: entries")
     # **Two mechanisms where there was one, which is what a further entry naming something

@@ -87,6 +87,22 @@ enforced, so a mechanism paid and a mechanism created both go red on the commit 
 > runs the day that mechanism lands* is a floor and not a promise, and this row is where that
 > was written down rather than left to be discovered.
 
+> **And the unit in that sentence was wrong, which
+> [#302](https://github.com/aseeber/PyFiji/issues/302) found and the pane now says.**
+> `live_refusals` is keyed by **label**, so the queue's total counts labels; two of them
+> answer two menu paths each — `Measure` (`Analyze ▸ Measure` and the ROI popup) and
+> `Roi Defaults...` (`Edit ▸ Options` and the same popup) — which makes the total *smaller*
+> than `report_partition`'s `NeedsMechanism` bucket by two. The pane's closing note reads
+> *one label here is one label that runs* now and names the gap; the earlier wording is left
+> standing in the paragraph above rather than edited out of it, per
+> `docs/wayfinder/the-drifting-citation.md`.
+>
+> So the floor above has a second way of being one, and the two pull opposite ways: a
+> mechanism can free **fewer** rows than its entry suggests (`FHT`, `addCheckboxGroup` — the
+> row still refuses afterwards) and it can free **more** (a label at two paths). Neither is
+> derived, both are named per row, and `tests/test_roi_defaults.py` pins which labels are
+> the second kind so a third cannot arrive silently.
+
 **Why this and not rows-gated: a row that refuses by name has already had its arm read**, once,
 by whoever transcribed it, and the mechanism it waits on is recorded where the row lives. So the
 ranking needs no scan and no judgement. Rows-gated needs both, and ADR 0014's #106 addendum is

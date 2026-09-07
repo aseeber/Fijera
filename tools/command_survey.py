@@ -896,7 +896,10 @@ def mechanism_named(sentence):
 
 
 def live_refusals():
-    """`label -> sentence` for every row that is **transcribed and still refuses**.
+    """`label -> sentence` for every label that is **transcribed and still refuses**.
+
+    A label and not a row, which matters twice over and is `report_mechanism_queue`'s
+    paragraph: two of these answer two paths each.
 
     The two live tables, which `tools/claim_audit.py:323` reads for the same reason: they
     are the owners, and anything else naming a mechanism is a copy. `OPEN_SAMPLES_GAPS` is
@@ -951,9 +954,23 @@ def report_mechanism_queue(report):
     day it lands**, and ADR 0014's #106 addendum is the reason to publish it beside nothing
     else: `PlugInFilterRunner` was *"the single largest mechanism at 105 rows"* and landing
     it produced **one** working row.
+
+    **The unit is a label and this printed `rows` until
+    [#302](https://github.com/aseeber/PyFiji/issues/302).** `live_refusals` is keyed by
+    label, and two of its entries are one label at two paths — `Measure`
+    (`Analyze ▸ Measure` and `<roipopup> ▸ Measure`) and `Roi Defaults...`
+    (`Edit ▸ Options` and the same popup). So this total is smaller than
+    `report_partition`'s `NeedsMechanism` bucket by exactly two, and the sentence promising
+    *rows* was already undercounting by one before #302 doubled it. The wording is what
+    moved; the derivation did not, because counting rows here means handing this function
+    the tree and grading a projection of `classify_row`, which
+    `docs/agents/testing-instruments.md` says to think twice about and which is a ticket of
+    its own. `tests/test_roi_defaults.py`'s
+    `test_the_mechanism_queue_is_keyed_by_label_so_two_of_its_entries_are_two_rows` pins the
+    set of offenders rather than the gap, so a third makes somebody decide.
     """
     live = live_refusals()
-    print(f"\n  the mechanism queue -- {len(live)} rows are transcribed and still refuse, "
+    print(f"\n  the mechanism queue -- {len(live)} labels are transcribed and still refuse, "
           f"by the mechanism named:")
     per = collections.Counter()
     unknown = {}
@@ -965,9 +982,12 @@ def report_mechanism_queue(report):
             per[name] += 1
     table([(n, name) for name, n in per.most_common()], [6, 40])
     report.note()
-    report.note("one row here is one row that runs the day that mechanism lands, which is "
-                "not the same as the rows it gates -- see this function's docstring and "
-                "ADR 0014's #150 addendum for the three ways those differ.")
+    report.note("one label here is one label that runs the day that mechanism lands, which "
+                "is not the same as the rows it gates -- see this function's docstring and "
+                "ADR 0014's #150 addendum for the three ways those differ. And a label is "
+                "not always one row: two of these sit at two paths each, so the partition's "
+                "NeedsMechanism bucket is larger than this total by exactly two "
+                "(tests/test_roi_defaults.py pins which two).")
     if unknown:
         report.fail(f"{len(unknown)} refusal(s) name a mechanism `MECHANISM_NAMES` does not",
                     "; ".join(f"{label}: {sentence[:60]}" for label, sentence
