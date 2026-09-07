@@ -190,9 +190,18 @@ def wrong_type(flags, cmd):
         this when the image's own type is *not* among the declared ones, and the `switch`
         at `:387-408` has five cases — so a filter declaring all five is never refused
         and `DOES_ALL` cannot produce a message at all.
-      * `IJ.error(msg)` with a null title means `abortMacro` is **false**
-        (`IJ.java:843`), so the refusal does not abort a macro the way
-        `IJ.error(title, msg)` does. The three other refusals below all pass a title.
+      * **This refusal aborts the macro, and the sentence that stood here said it does
+        not.** It read: *"`IJ.error(msg)` with a null title means `abortMacro` is false
+        (`IJ.java:843`), so the refusal does not abort a macro the way `IJ.error(title,
+        msg)` does."* That reads the two-argument body and stops there. The one-argument
+        overload is `IJ.java:823-829` and its *last statement* is `Macro.abort()`, off any
+        thread that is not JavaScript — so `abortMacro` being false only means the abort
+        happens one frame up instead. **A committed cell measures it**:
+        `command-effects.tsv:284`'s `Erode` on the 16-bit specimen records this very
+        message beside `threw=java.lang.RuntimeException: Macro canceled`. Found by
+        [#351](https://github.com/aseeber/PyFiji/issues/351), whose four rows refuse through
+        the same overload; `docs/wayfinder/edm-rows.md` §6 has the three sites this
+        misreading reached, and `ij.Ij.error` is where the rule itself is stated.
     """
     s = f'"{cmd}" requires an image of type:\n \n'                   # :420
     if flags & plugin_filter.DOES_8G:                                # :421

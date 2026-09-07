@@ -336,6 +336,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     **not** blind, because its cell carries `img.px` beside the three keys and that one is
     produced.
 
+    **Four more arrived at once with [#351](https://github.com/aseeber/PyFiji/issues/351)**, and
+    they take the `("log", "threw", "wins")` shape from six to **ten** — the largest single move
+    this list has taken, and the first time one ticket has added four. `Distance Map`,
+    `Ultimate Points`, `Voronoi` and `Watershed` are built, and every one of their cells is a
+    window, a log line and a throw: `EDM.setup:131`'s `IJ.error("8-bit binary image (0 and 255)
+    required.")` on both reference specimens, with no pixel key at all because nothing moved.
+
+    So this is the third and cleanest reason to read the `blind` list rather than the total, and
+    it is the inverse of `Swap Quadrants`': that row is graded on `img.px` *because* it moved
+    pixels, and these four are graded on `img.px` being **absent** —
+    `tests/test_edm.py::test_every_row_reproduces_the_measured_cell_on_both_specimens` drives
+    the reference's own precondition, recomputes `command_survey.stack_digest`, and asserts it
+    against the digest in `command-effects.a.tsv`'s full census while the merged table's diff
+    stays empty of it. An unanswerable cell can be the strongest evidence a row has, and four
+    rows of one class arriving on this list at once is not a widening of `PRODUCED` either.
+
     Read the split rather than the total, because it is the cleanest statement of what this
     list means. `Swap Quadrants` is graded here on the key that matters —
     `test_swap_quadrants_reproduces_the_measured_cell` compares
@@ -367,20 +383,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 14, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 18, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Clear Results", "Concatenate...", "Copy to System",
-                             "Gel Analyzer Options...", "Image Sequence...", "Inverse FFT",
-                             "Merge Channels...", "Redisplay Power Spectrum",
-                             "Remove NaNs...", "Summarize"], (
-        "and ten with nothing answerable beside it")
+                             "Distance Map", "Gel Analyzer Options...", "Image Sequence...",
+                             "Inverse FFT", "Merge Channels...", "Redisplay Power Spectrum",
+                             "Remove NaNs...", "Summarize", "Ultimate Points", "Voronoi",
+                             "Watershed"], (
+        "and fourteen with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 6, (
-        "six of the ten are one shape — a window and a log line")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 10, (
+        "ten of the fourteen are one shape — a window and a log line")
     assert shapes["Gel Analyzer Options..."] == ("prefs",), "and this one is not that shape"
     assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 2, (
         "and two are #327's, the system results table read three ways")

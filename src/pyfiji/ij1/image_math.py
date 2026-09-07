@@ -444,9 +444,23 @@ class ImageMath:
         with the pixels untouched and *without* setting `canceled`, so a stack's next slice
         tries again and errors again, once per slice.
 
-        **`IJ.error` takes one argument, so its title is null** — and `abortMacro` is
-        `title!=null` (`IJ.java:843`), so a bad binary number in a macro does **not** abort
-        the macro. The two-argument `IJ.error` three arms away, in `setBackgroundToNaN`, does.
+        **`IJ.error` takes one argument, so it aborts the macro — and the reason is not the
+        one this docstring gave for four tickets.** It said `abortMacro` is `title!=null`
+        (`IJ.java:843`) and a null title therefore leaves the macro running. That reads the
+        two-argument body and stops there: the one-argument form is `IJ.java:823-829` and its
+        *last statement* is `Macro.abort()`, unconditionally for any thread that is not
+        JavaScript — which its own javadoc says in as many words, *"If a macro or JavaScript
+        is running, it is aborted"*. The `abortMacro` flag it does not set is only about the
+        two-argument path's own abort three lines earlier, so a bad binary number in a macro
+        cancels it after all. The two-argument `IJ.error` three arms away, in
+        `setBackgroundToNaN`, gets there by the other route.
+
+        Found by [#351](https://github.com/aseeber/PyFiji/issues/351), whose four rows refuse
+        through a one-argument `IJ.error` and whose measured cells all carry
+        `threw=java.lang.RuntimeException: Macro canceled` beside the log line — the cell
+        contradicted the sentence. Nothing about PyFiji's behaviour moved: `ij.error` aborts
+        for a single positional because it lands in `title`, which is the right observable
+        reached by a third route again. `docs/wayfinder/edm-rows.md` §6.
 
         **The base is 2 and `Integer.parseInt` is stricter than a reader expects**: it accepts
         a leading `-`, so `-1` parses to -1 and `and(-1)` is the identity mask, and it rejects
