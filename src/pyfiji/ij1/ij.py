@@ -568,9 +568,24 @@ class Ij:
         both fields. So this raised `ZeroDivisionError` on an ordinary action, and no
         caller before now had passed a zero final index.
 
-        NOT reproduced, and the same javadoc names it: a **negative** `currentIndex`
-        negates the fraction to show a moving dot (`:119, :121-122`). `abs` below
-        flattens that, which predates #39 and stays because nothing shows a dot.
+        **The moving dot is reproduced as of
+        [#321](https://github.com/aseeber/PyFiji/issues/321)**, and it was a named absence
+        here since #39 on a reason that has stopped being true. A **negative**
+        `currentIndex` negates the fraction so that subsequent plugin calls draw as a moving
+        dot (`:119`, `:121-122`, and the javadoc says so at `:114-115`); this docstring said
+        *"`abs` below flattens that ... stays because nothing shows a dot"*, and
+        `ij.plugin.Benchmark` is the caller that does — `showProgress` reports
+        `IJ.showProgress(-counter, ops)` at `Benchmark.java:123` for all 62 of its
+        operations, so the whole of that row's progress reporting was the arm this method
+        threw away. `ij1/progress_bar.show` has handled `progress < 0` since it was written
+        (`:83-90`, `dual_display`), so the flattening was the only thing standing between the
+        two.
+
+        **The order of the two guards is ij1's and it matters**: `wasNegative` is captured
+        before the division and `finalIndex == 0` is tested *after* it, so a zero final index
+        erases the bar whether the current index was negative or not. Java can divide by
+        `0.0` and Python cannot, which is why the zero test happens first here — the outcome
+        is the same because `:124` overwrites whatever `:120-122` computed.
 
         ij1's `setBatchMode(false)` when the two are equal (`:788-789`) has no
         counterpart: PyFiji has no batch mode.
@@ -578,7 +593,10 @@ class Ij:
         if final_index == 0:                                  # :123-124
             self.show_progress(-1.0)
             return
-        self.show_progress((abs(current_index) + 1.0) / abs(final_index))
+        progress = (abs(current_index) + 1.0) / abs(final_index)   # :120
+        if current_index < 0:                                 # :119, :121-122
+            progress = -progress
+        self.show_progress(progress)                          # :125
 
     # -- IJ.beep, IJ.java:920-922 -----------------------------------------
     def beep(self):

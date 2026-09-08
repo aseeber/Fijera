@@ -717,9 +717,16 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
     two of that shape in the tree. Derived rather than hand-written because the population is
     the table, and a hand-written pair cannot notice a *fifteenth* sentence being added.
 
-    **Two names are credited and both are exempt with a reason**, which is the shape the
-    census in `tests/test_claim_audit.py` uses: an exemption without a line is how a defect
-    gets waved through.
+    **Two names became three with [#321](https://github.com/aseeber/PyFiji/issues/321)**, and
+    the arrival is what this oracle is for: that ticket transcribed `ij.plugin.ControlPanel`,
+    so `opencp`'s sentence — which had read *"ij.plugin.ControlPanel's tree window"* — became
+    ADR 0018's lie on a commit that touched no line of this module. The **dotted** name is
+    gone; the bare `ControlPanel` that replaced it is the row's subject and is exempt below
+    for `ImageMath`'s reason.
+
+    Every name credited here is exempt with a reason, which is the shape the census in
+    `tests/test_claim_audit.py` uses: an exemption without a line is how a defect gets waved
+    through.
     """
     exempt = {
         # The class/arm gap #153 ruled on: PyFiji has `ij.get_directory` and three of its ten
@@ -732,6 +739,15 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
         # ResultsTable, and `command_survey.MECHANISM_NAMES` tightened its pattern to
         # `displayed ResultsTable|system ResultsTable` for the same reason.
         "ResultsTable",
+        # #321's, and the **bare** name on purpose. `ij1/control_panel.py` transcribes the
+        # class's `load()` down to `newPanel(root)`, so what `Open as Panel` waits on is the
+        # window and not the class — which is what the reworded sentence says. The dotted
+        # `ij.plugin.ControlPanel` would send a reader after a transcription that exists (ADR
+        # 0018, and `ImageMath`'s precedent); the bare one names the row's subject, which is
+        # the same call `Profiler.doOptions` and `Printer.pageSetup` make in
+        # `tests/test_claim_audit.py`'s census. Not droppable: it is the only word in the
+        # sentence that says which window.
+        "ControlPanel",
     }
     import claim_audit as ca
 

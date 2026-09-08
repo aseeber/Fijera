@@ -24,10 +24,16 @@ twenty arms reach straight out of this class into a mechanism ADR 0014 counts se
        4  `IJ.runMacroFile` — the macro language             display, invert, search, measure
        3  a live `ResultsTable` and its window               import, table, itor
        1  `ResultsTable.getTableAsImage` alone               rtoi
-       2  a non-image top-level window                       fonts, interactive
+       3  a non-image top-level window                       fonts, interactive, opencp
        1  `IJ.showMessage` — a modal message box             about
-       1  `ij.plugin.ControlPanel`'s tree window             opencp
        1  the toolbar's macro-tool slots                     magic
+
+**`opencp` moved onto the window line with
+[#321](https://github.com/aseeber/PyFiji/issues/321)**, which transcribed
+`ij.plugin.ControlPanel` and so made this row's old sentence — the dotted class name — ADR
+0018's lie. It waits on the same thing `fonts` and `interactive` do and now says so; the three
+sentences still differ, because the *window* differs, and `command_survey.MECHANISM_NAMES`
+files all three under one name.
 
 **The seven `showdir` rows were one line of this table until
 [#158](https://github.com/aseeber/PyFiji/issues/158) built the door, and they are two now** —
@@ -188,7 +194,15 @@ NOT_TRANSCRIBED = {
     "missing": "a modal message box for IJ.showMessage (SimpleCommands.java:195-199)",
     "fonts": ("a non-image top-level window for ij.plugin.Text, started on its own thread "
               "(SimpleCommands.java:65-68)"),
-    "opencp": ("ij.plugin.ControlPanel's tree window, which IJ.run would reach "
+    # **The dotted class name is gone as of
+    # [#321](https://github.com/aseeber/PyFiji/issues/321)**, which transcribed
+    # `ij.plugin.ControlPanel` — so *"ij.plugin.ControlPanel's tree window"* became ADR 0018's
+    # lie, a sentence sending a reader after a transcription that exists. Reworded to name the
+    # window, which is what both rows on this class now wait on:
+    # `control_panel.NOT_TRANSCRIBED_SENTENCE` says the same thing at more length, and one
+    # spelling of one mechanism is `LADDER_GAPS["macro"]`'s rule.
+    "opencp": ("a non-image top-level window for ControlPanel's TreePanel, the JFrame its "
+               "load() reaches through newPanel(root) and which IJ.run would reach here "
                "(SimpleCommands.java:191)"),
     "magic": ("MacroInstaller.installFromIJJar and the toolbar's macro-tool slots "
               "(SimpleCommands.java:203-211)"),

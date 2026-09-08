@@ -14,8 +14,8 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
-from pyfiji.ij1 import (executer, gui, image_canvas, image_plus, imagej,
-                        macro_installer, menus)
+from pyfiji.ij1 import (command_finder, executer, gui, image_canvas, image_plus,
+                        imagej, macro_installer, menus)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -292,6 +292,15 @@ class MainWindow(QWidget):
         # need the work area before they have a window to ask for it; every earlier reader
         # had one. `ij1/gui.max_window_bounds` says why the seam takes no component.
         gui.max_window_bounds_listener = self._max_window_bounds
+        # The seventh seam, and the first that opens a window which is **not** an image:
+        # `ij.plugin.CommandFinder`'s `frame = new JFrame("Command Finder")`
+        # (`CommandFinder.java:476-481`), which `Plugins ▸ Utilities ▸ Find Commands...`
+        # reaches from a command's own thread (#321). The far end is
+        # `_open_command_finder`, which Fiji's search field already called — so the row
+        # and the field converge on one window, which is what ij1's own static `frame`
+        # does with its two callers.
+        command_finder.show_listener = self._open_command_finder
+        self.marshal.command_finder.connect(self._open_finder_window)
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -872,19 +881,53 @@ class MainWindow(QWidget):
             act.setChecked(name == label)
 
     def _open_command_finder(self, query):
-        """Open ij1's finder on the field's query, making it once and keeping it.
+        """`command_finder.show_listener` — runs on whatever thread the command is on.
 
-        Fiji opens a SciJava `JDialog` here instead; that divergence is ADR 0013's,
-        and it is the whole of what the boundary between "the widget is in scope" and
-        "its result surface is not" costs on screen.
+        Two callers and one window: Fiji's search field, which calls this on the GUI
+        thread (ADR 0013 — Fiji opens a SciJava `JDialog` there instead, and that
+        divergence is the whole of what the boundary between "the widget is in scope"
+        and "its result surface is not" costs on screen), and
+        `Plugins ▸ Utilities ▸ Find Commands...` since #321, which calls it from a
+        command's own thread. So it emits and waits, `_show_image`'s mechanism for
+        `_show_image`'s reason: a same-thread emit is delivered directly and a
+        cross-thread one is queued, one emit for both of ADR 0009's entry points.
+
+        **It returns the window**, because `ij.plugin.CommandFinder` keeps its frame in a
+        static and tests it on the next click (`CommandFinder.java:437-443`).
+
+        `query` is put in the prompt only when it is not empty, which is ij1's own test at
+        `:438`: an empty initial search leaves an existing finder's prompt alone, and
+        blanking it would lose a query the user typed.
         """
-        from pyfiji.ui.command_finder import CommandFinderWindow
+        box = {"done": threading.Event(), "win": None, "error": None}
+        self.marshal.command_finder.emit((query, box))
+        box["done"].wait()
+        if box["error"] is not None:
+            raise box["error"]
+        return box["win"]
 
-        if self.command_finder is None:
-            self.command_finder = CommandFinderWindow(self)
-        self.command_finder.search(query)
-        self.command_finder.show()
-        self.command_finder.raise_()
+    def _open_finder_window(self, payload):
+        """The GUI-thread end. Always sets the Event, however it goes.
+
+        The `finally` is load-bearing for `_open_shown_image`'s reason: a throw in here
+        would otherwise park the command thread on `wait()` for the rest of the session
+        with nothing on screen to say why.
+        """
+        query, box = payload
+        try:
+            from pyfiji.ui.command_finder import CommandFinderWindow
+
+            if self.command_finder is None:
+                self.command_finder = CommandFinderWindow(self)
+            if query:                                       # CommandFinder.java:438
+                self.command_finder.search(query)
+            self.command_finder.show()
+            self.command_finder.raise_()
+            box["win"] = self.command_finder
+        except BaseException as e:                          # noqa: BLE001
+            box["error"] = e
+        finally:
+            box["done"].set()
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):
