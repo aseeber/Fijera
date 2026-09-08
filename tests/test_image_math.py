@@ -42,7 +42,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import image_math_survey as ims                                     # noqa: E402
 
 from pyfiji.ij1 import byte_processor, color_processor              # noqa: E402
-from pyfiji.ij1 import executer, float_processor, image_math        # noqa: E402
+from pyfiji.ij1 import executer, float_processor, image_math, macro  # noqa: E402
 from pyfiji.ij1 import image_plus, image_processor, short_processor  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed               # noqa: E402
 from pyfiji.ij1.image_processor import Plane                        # noqa: E402
@@ -693,6 +693,12 @@ def test_the_bitwise_arms_parse_base_two_and_leave_the_pixels_alone_when_they_ca
     assert bad.and_value == image_math.DEFAULT_AND_VALUE, "the field is put back (:71)"
     assert bad.canceled is False, (
         "the catch does not set `canceled`, so the next slice of a stack tries again")
+    # **And the macro *is* aborted**, which this file asserted nowhere while the docstring
+    # beside it denied it — the one-argument `IJ.error` ends in `Macro.abort()`
+    # (`IJ.java:828`), whatever `abortMacro` did three lines earlier. #351's four rows refuse
+    # through the same call and their measured cells carry `threw=Macro canceled`, which is
+    # what caught the sentence; `_parse_and_value`'s docstring now says so.
+    assert macro.aborted(), "IJ.java:828, not the abortMacro flag at :843"
 
     # Python's `int(s, 2)` is *looser* than Java's `parseInt`, which is why the parse is
     # written out: these three are values ij1 rejects and Python would accept.

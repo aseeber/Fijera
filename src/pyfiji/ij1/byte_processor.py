@@ -123,6 +123,30 @@ def set_pixels_from_float(pixels32):
     return (float_processor.java_int(value) & 0xFF).astype(np.uint8)             # :1277
 
 
+def is_binary(pixels):
+    """`ByteProcessor.isBinary`, ByteProcessor.java:1281-1288 — **the only override**.
+
+        for (int i=0; i<width*height; i++) {
+            if (pixels[i]!=0 && pixels[i]!=(byte)255)
+                return false;
+        }
+        return true;
+
+    `ImageProcessor.isBinary` is a flat `return false` (`ImageProcessor.java:2841-2844`)
+    and this is the one class that overrides it, so *"8-bit binary"* is one predicate and
+    not two: the bit depth is carried by which override runs, and only this body ever
+    inspects a pixel. `image_processor.is_binary` is that dispatch.
+
+    **A raw loop over the whole array, so neither the roi nor a mask narrows it** — the
+    bound is `width*height` and not the roi rectangle, which is why `EDM.setup`'s guard
+    (`EDM.java:130-133`) refuses a thresholded specimen whose *selection* happens to hold
+    only 0 and 255. And no `ImageStatistics`: `ip.getStatistics()` is nowhere on this path,
+    so a 17-slice stack is judged on its displayed slice alone.
+    """
+    values = np.asarray(pixels)
+    return bool(((values == 0) | (values == 255)).all())
+
+
 def copy_bits(dst, src, xloc, yloc, mode):
     """`ByteProcessor.copyBits`, ByteProcessor.java:488-500 — **the coercion, in full**.
 

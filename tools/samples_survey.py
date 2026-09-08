@@ -490,7 +490,46 @@ DECLINES = (
 #:
 #: The loop's own harness -- #283, #284, #309 and the README -- is +55_452 here (**4%**),
 #: down from #226's 6% and still the population to watch for the reason given there.
-TRACKED_BYTES = 26_036_889
+#:
+#: **14 commits** later (the #307 merge -> the #351 branch, 2026-09-05 -> 2026-09-07) the staged
+#: index is 27_458_609, so **+1_421_720 (+5.5%)** against the recorded figure and +1_419_699
+#: against `a5f3959`'s own tree -- the same ~2 KB gap between the index and `git ls-tree` that the
+#: band above recorded, and for the same reason. Per commit, largest first,
+#: `git ls-tree -r -l <rev>` summed:
+#:
+#:   +295_326  c259968  #328, `RankFilters`: nine of ten rows run, 459 measured cells asserted
+#:   +130_679  this     #351, `EDM`: four rows run, graded by the class's own error bound
+#:   +119_656  9c971b0  #326, `WindowOrganizer`: four rows, zero mechanism names
+#:   +117_469  41ddb8e  #327, `Analyzer`: five rows at two mechanism names
+#:   +114_539  0d372fb  #324, `FFT`: three of five rows never reach the transform
+#:   +107_467  fdb7890  #288, `OverlayCommands`: fourteen rows priced at four absent classes
+#:   +105_037  486a613  #325, `Profiler`: two rows on one already-declared mechanism
+#:    +91_649  56b2921  #308, `Printer`: two rows, two mechanism names
+#:    +90_836  25641ba  #302, `RoiDefaultsDialog`: two rows, a dialog missing the fit by 1 px
+#:    +81_133  fc34abd  #306, `Hotkeys`: seven rows, three of them not this class's behaviour
+#:    +67_635  8a745de  #305, `Commands`: seven refusals on four lifecycle mechanisms
+#:    +57_504  2035608  #303, `Animator`: four rows and the first ticket to leave no residue
+#:    +35_584  50f0516  #289, four false claims past four documented blind spots
+#:     +4_293  2105a02  #313, the merge gate graded a branch cut from a main that had moved
+#:       +892  3c68c6b  #350, the emitter's one read of every issue body gets four attempts
+#:
+#: **This band has the shape the one above it predicted, at twice the concentration.** There the
+#: five row landings were 49% of the growth and the finding was that row landings had become the
+#: population; here **thirteen of the fifteen entries are row landings and they are
+#: +1_414_514, 99.5%** of the band. The loop's own harness is **+5_185, 0.4%** -- #226's 6% and
+#: #307's 4% falling to nothing measurable, because the harness was built once and the campaign
+#: has been spending its nights on rows since.
+#:
+#: **The unit that prices this is the landing and not the row**, which is a correction to the
+#: entry above. It divided 617_308 by 47 rows and got *"about 13 KB a row"*; two of this band's
+#: thirteen landings (#289 and #288 in part) re-verdict rows that were **already** discharged, so
+#: a per-row rate here would divide by a number that is not the work. Per landing it is
+#: **109 KB**, against the band above's 123 KB over five -- so the projection that matters is
+#: over tickets: the queue holds **90** of them, which is roughly 9.8 MB and +36% on today's tree
+#: if every one costs what these thirteen did. The rate itself is the thing to watch, not the
+#: total: a landing that transcribes a class with its tests and its cells has no reason to get
+#: cheaper, and the four bands before this one each said so at a different concentration.
+TRACKED_BYTES = 27_458_609
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

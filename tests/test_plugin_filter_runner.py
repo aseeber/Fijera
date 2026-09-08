@@ -334,7 +334,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
     it with a message about flags.
     """
-    from pyfiji.ij1 import analyzer, image_math, rank_filters
+    from pyfiji.ij1 import analyzer, edm, image_math, rank_filters
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -350,7 +350,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # moved here is not the discriminator but how many rows reach it. A `PlugIn` answering
     # this predicate would be handed to the runner and fail inside it about flags.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
-        image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS), (
+        image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
+        edm.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -370,7 +371,14 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # about them — they *are* `PlugInFilter`s and a `PlugIn` here would fail about flags —
     # which is the reminder that this predicate answers what ij1 dispatches on and not what
     # the row does with a processor.
-    assert len(filters) == 30
+    # **34 as of [#351](https://github.com/aseeber/PyFiji/issues/351)**, and its four are the
+    # first entries here whose `setup` answers `DONE` on *both* reference specimens —
+    # `Analyzer`'s two answer it unconditionally, where `EDM`'s four answer it only for an
+    # image that is not 8-bit binary, which every measured cell was. So the runner is reached
+    # and returns at `PlugInFilterRunner.java:49` for the rows the reference recorded, and
+    # reaches `run` for the binary images `tests/test_edm.py` builds. Four labels off
+    # `edm.MENU_ROWS` rather than typed, for the reason the note above gives.
+    assert len(filters) == 34
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

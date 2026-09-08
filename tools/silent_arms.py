@@ -353,7 +353,26 @@ POPULATION_FLOOR = 168
 #: guard needs a `PlotWindow` no caller can hand it, and `getImagePlus`'s only use is the
 #: first. `docs/wayfinder/organizer-rows.md` is that reading. This pin moved in the merge gate
 #: rather than in the ticket: the branch shipped with it at 54 and the gate refused it.
-ROW_EXPOSURE = 61
+#:
+#: **61 -> 65 with [#351](https://github.com/aseeber/PyFiji/issues/351), and the arithmetic holds
+#: an eighth time**: `ij1/edm.py` backs four rows, names two absences, declares no `MENU_GAPS`,
+#: and all four rows run -- `Distance Map`, `Ultimate Points`, `Watershed` and `Voronoi`.
+#:
+#: Worth the line, because this is the first module on this list whose two absences are both on
+#: arms **no input can reach**, and for two different reasons. `Thread.isInterrupted` is
+#: `_thread_interrupted`, a function that returns `False` because nothing in PyFiji interrupts a
+#: thread, so the arm behind it is unreachable by construction and a test drives it by
+#: monkeypatching the test itself. `byteFromFloat` is unreachable in **ij1**: it has no caller in
+#: the pinned tree, which is why it is absent here rather than raising. So the exposure this pin
+#: counts for these four rows is four rows against zero reachable silence, and it still counts
+#: four -- which is the upper bound behaving exactly as its docstring says, an eighth time.
+#:
+#: What a reader should take from eight consecutive entries all saying *"and every absence is on
+#: an arm the rows do not take"* is not that the pin is useless. It is that the pin is measuring
+#: **module-level** exposure and the readings are all **row-level**: one module docstring naming
+#: one unreachable arm exposes every row that module backs. A pin that rose only when a *reached*
+#: arm was named would need the reachability argument this tool's own NOTE says it does not make.
+ROW_EXPOSURE = 65
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -1339,6 +1339,45 @@ class ImagePlus:
             label = label[:-4]                            # :289-290
         return label[:60]                                 # :291-292
 
+    def short_title(self):
+        """ImagePlus.getShortTitle, ImagePlus.java:1176-1189 — **and the two arms disagree**.
+
+            String title = getTitle().trim();
+            int index = title.lastIndexOf('.');
+            boolean fileName = index>0;
+            if (fileName) {
+                title = title.substring(0, index);
+                title = title.replaceAll(" ","");
+            } else {
+                index = title.indexOf(' ');
+                if (index>-1 && !fileName)
+                    title = title.substring(0, index);
+            }
+
+        **A title that looks like a file name loses its extension and *every* space; one
+        that does not loses everything from its first space on.** So `blobs 2.tif` is
+        `blobs2` and `blobs 2` is `blobs`, which is not the same rule applied twice — it is
+        two rules chosen by whether a dot appears anywhere past index 0. `.tif` alone has
+        its dot at index 0, so `fileName` is false and the whole name survives.
+
+        `lastIndexOf`, so `a.b.tif` keeps `a.b`; and no length test on the tail, so
+        `mask.something` loses `.something` entire. `short_slice_label` above is the
+        neighbouring rule with the 4-character-and-not-a-digit test, and the pair is worth
+        reading together: two extension-strippers in one class that agree on almost nothing.
+
+        One caller, `EDM.run:216` (`edm.EDM.run`), which builds `"EDM of "+shortTitle` for
+        an output window — reachable only through `EDM.setOutputType`, so the title is
+        transcribed and unasserted against a running Fiji. `docs/wayfinder/edm-rows.md` §4.
+        """
+        title = self.title.strip()                          # :1177
+        index = title.rfind(".")                            # :1178
+        if index > 0:                                       # :1179-1182
+            return title[:index].replace(" ", "")
+        index = title.find(" ")                             # :1184-1186
+        if index > -1:
+            return title[:index]
+        return title                                        # :1188
+
     def n_dimensions(self):
         """ImagePlus.getNDimensions, ImagePlus.java:1301-1308 — 2 to 5.
 
@@ -2254,6 +2293,48 @@ class ImagePlus:
         """
         self.min_threshold = NO_THRESHOLD
         self.max_threshold = NO_THRESHOLD
+
+    def set_binary_threshold(self):
+        """ImageProcessor.setBinaryThreshold, ImageProcessor.java:818-829 — the invisible one.
+
+            if (!(this instanceof ByteProcessor)) return;
+            double t1=255.0, t2=255.0;
+            boolean invertedLut = isInvertedLut();
+            if ((invertedLut&&ij.Prefs.blackBackground) || (!invertedLut&&!ij.Prefs.blackBackground)) {
+                t1 = 0.0;
+                t2 = 0.0;
+            }
+            setThreshold(t1, t2, ImageProcessor.NO_LUT_UPDATE);
+
+        The pair `reset_binary_threshold` removes, written from the other end: a degenerate
+        range at one value with `NO_LUT_UPDATE`, so nothing is painted and `is_threshold()`
+        is nonetheless true.
+
+        **The condition is `EDM`'s `background255` spelled a second time** — the same
+        `(invertedLut && blackBackground) || (!invertedLut && !blackBackground)` as
+        `EDM.setup:137`, so the threshold lands on the value the *background* holds and the
+        marked range is the background rather than the objects. Two sites, one rule, and
+        `test_edm` asserts they agree because that is how they would drift.
+
+        The `ByteProcessor` guard is a bit-depth test in class form, as everywhere else in
+        this file; `set_threshold` refuses `COLOR_RGB` on its own account one line in, so
+        the guard here is what keeps a 16-bit image out.
+
+        One caller, `EDM.run:192` (`edm.EDM.run`), the watershed arm — which is why the
+        threshold `Process ▸ Binary ▸ Watershed` leaves behind survives the runner's
+        `resetBinaryThreshold` (`PlugInFilterRunner.java:122-123` skips it for
+        `KEEP_THRESHOLD`, and `watershed` is the one argument that sets that flag).
+        """
+        from pyfiji.ij1.image_processor import NO_LUT_UPDATE
+        from pyfiji.ij1 import prefs
+
+        if self.image_type not in (GRAY8, COLOR_256):        # :820
+            return
+        inverted_lut = self.is_inverted_lut()                # :822
+        background_is_zero = ((inverted_lut and prefs.black_background())
+                              or (not inverted_lut and not prefs.black_background()))
+        value = 0.0 if background_is_zero else 255.0         # :821, :823-826
+        self.set_threshold(value, value, NO_LUT_UPDATE)      # :828
 
     def reset_binary_threshold(self):
         """ImageProcessor.resetBinaryThreshold, ImageProcessor.java:831-838.

@@ -885,6 +885,34 @@ def to_float(plane: Plane, channel: int = 0, fp: "Plane | None" = None) -> Plane
     return set_min_and_max(Plane(pixels, GRAY32), lo, hi)
 
 
+def is_binary(plane: Plane) -> bool:
+    """`isBinary()`, ImageProcessor.java:2841-2844 and **one override**.
+
+        /** Returns 'true' if this is a binary image (8-bit-image with only 0 and 255). */
+        public boolean isBinary() {
+            return false;
+        }
+
+    `ByteProcessor.java:1281-1288` is the only class that overrides it — verified by
+    counting the declarations in the pinned tree, which `test_edm` asserts rather than
+    asks a reader to trust. So a 16-bit, 32-bit or RGB processor answers `false` **without
+    a pixel being read**, and a thresholded 16-bit specimen whose samples happen to be 0
+    and 255 is still not binary.
+
+    `COLOR_256` is `ByteProcessor` with an index palette, so it takes the override too:
+    ij1's `ImagePlus.getProcessor` hands back a `ByteProcessor` for both `GRAY8` and
+    `COLOR_256` (`image_plus.DTYPE`'s two `uint8` types), and the class is what decides.
+
+    One caller, `EDM.setup:130` (`edm.EDM.setup`), and it is a refusal: the four
+    `Process ▸ Binary` rows this project shows all stop here on both reference specimens.
+    """
+    from pyfiji.ij1 import byte_processor
+
+    if plane.image_type not in (GRAY8, COLOR_256):
+        return False
+    return byte_processor.is_binary(plane.pixels)
+
+
 def set_pixels(plane: Plane, channel: int, fp: Plane) -> Plane:
     """`setPixels(int channelNumber, FloatProcessor fp)`, one override per subclass.
 

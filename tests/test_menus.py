@@ -77,11 +77,11 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, executer, fft,
-                        filters3d, gel_analyzer, hotkeys, image_math, imagej, lut_applier,
-                        menus, new_plugin, options, overlay_commands, prefs, printer,
-                        profiler, rank_filters, roi_defaults_dialog, simple_commands,
-                        thresholder, window_organizer, zoom)
+from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, edm, executer,
+                        fft, filters3d, gel_analyzer, hotkeys, image_math, imagej,
+                        lut_applier, menus, new_plugin, options, overlay_commands, prefs,
+                        printer, profiler, rank_filters, roi_defaults_dialog,
+                        simple_commands, thresholder, window_organizer, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -4066,6 +4066,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # already had. Both are `File`'s, so no popup addend: this
                                   # class draws each of its labels once.
                                   - len(printer.MENU_GAPS)
+                                  # **`- len(edm.MENU_ROWS)` as of
+                                  # [#351](https://github.com/aseeber/PyFiji/issues/351)**,
+                                  # four rows off `NotBuilt` and four onto `runs` — the third
+                                  # term of that shape after `zoom` and `window_organizer`,
+                                  # and the first of the three whose class does real
+                                  # arithmetic. What made it available is in the reference
+                                  # rather than in the class: all four cells are `THREW` at
+                                  # one guard, so the rows' measured behaviour is 8 lines of
+                                  # `setup` and the 280 lines under it are graded by the
+                                  # javadoc's own error bound instead.
+                                  - len(edm.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4204,6 +4215,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # equality is a property of a class whose every argument has a
                                # branch rather than of where a split was drawn.
                                + len(window_organizer.BUILT_LABELS)
+                               # **`BUILT_LABELS` a ninth time and the equality holds a
+                               # ninth**, for #326's reason exactly: #351's four rows all
+                               # run, `edm.BUILT_LABELS` is the whole of its `MENU_ROWS`, it
+                               # declares no `MENU_GAPS` and `UNBUILT_ARMS` is untouched a
+                               # tenth time. Three classes with nothing to split now, and
+                               # the third one settles what the pair could not say: the
+                               # equality is not a property of window arrangement being
+                               # easy. `EDM` reaches `MaximumFinder`'s watershed half,
+                               # writes an 8SSEDT distance transform and sets a threshold,
+                               # and still splits nowhere — because nothing it needs is a
+                               # host.
+                               + len(edm.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4590,7 +4613,26 @@ BACKLOG_GROUPS = 64
 #: count: `Cascade` and `Tile` are the specimen-dependent tier, and
 #: `command-effects.tsv:415-416` plus `image_window.frame_size` close the arithmetic between
 #: them with no launch. See `src/pyfiji/ij1/window_organizer.py`.
-BACKLOG_ROWS = 290
+#:
+#: **290 -> 286 with [#351](https://github.com/aseeber/PyFiji/issues/351)**, four of four and no
+#: residue — the third ticket to leave none after #303 and #326, and the first of those three
+#: that was a **submenu** ticket rather than a class one. It is also the first where *every* row
+#: the ticket owned is a refusal in the reference. All four `Process ▸ Binary` EDM cells are
+#: `THREW` at
+#: `EDM.setup:131`'s 8-bit-binary guard on both specimens, so what the reference asserts is 8
+#: lines of the class and the 280 under them are graded by the javadoc's own error bound
+#: (`EDM.java:38-43`) against a brute-force exact distance map. That is the finding: a class
+#: whose rows all refuse in the reference can still be answered by *building*, and the oracle
+#: for the part nothing measured came out of the source rather than off a launch.
+#:
+#: **What made it four rather than one is #107.** `points`, `watershed` and `voronoi` are
+#: `MaximumFinder` applied to the EDM, and #107 built that half — `isEDM` threaded through ten
+#: methods whose only route in was `MaximumFinder.run`'s title test (`:226`), which reads the
+#: literal `"EDM of "`: this class's own `TITLE_PREFIX[0]`, and a string nothing in PyFiji
+#: wrote until now. This is the second entry here where the expensive half was already
+#: committed (#326's was a reference, this one a transcription), and both were found by reading
+#: the tree before the class.
+BACKLOG_ROWS = 286
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -5100,9 +5142,30 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: row at either tier, so unlike #303's and #306's this ticket empties a *class* line without
 #: touching any submenu line, in either direction. That is the third distinct shape #304's
 #: precedence rule has been read at, and the quietest.
-TICKETS = 91
+#: **91 → 90 with [#351](https://github.com/aseeber/PyFiji/issues/351), and it is the *submenu*
+#: half that moves** — 67 held and 24 → 23. A fifth shape: a whole ij1 class is transcribed and
+#: **no class ticket is involved at any point**.
+#:
+#: `ij.plugin.filter.EDM` never had a class ticket: its four rows sit in one submenu at one
+#: tier, so it neither spans nor measures and `ticket_key` files all four under
+#: `Process ▸ Binary @ invariant`. That submenu ticket was those four rows and nothing else,
+#: and building them empties it entire.
+#:
+#: **The class beside it in the same submenu is why the group does not go with the ticket.**
+#: `ij.plugin.filter.Binary` spans — one `Process ▸ Binary` row invariant (`Options...`) and
+#: seven specimen-dependent — so all eight are keyed under its own class ticket and always
+#: were. `Options...` is therefore still in the *group* `Process ▸ Binary @ invariant`
+#: (`BACKLOG_GROUPS` 64, unmoved, one row) while the *ticket* of that name is gone. Two rows of
+#: two classes in one group at one tier, and the queue splits them by class while the groups
+#: keep them together: this is the case that shows the two indexes are not the same list
+#: differently sorted.
+#:
+#: **#304's signature is about which half moves, not about finishing**, and here the half that
+#: moved belongs to no class at all. Read the two halves, never the total — a fourth time, and
+#: the first from the submenu side.
+TICKETS = 90
 TICKETS_BY_CLASS = 67
-TICKETS_BY_SUBMENU = 24
+TICKETS_BY_SUBMENU = 23
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -5230,8 +5293,18 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # `Cascade` and `Tile` are specimen-dependent, and every one of them is in `Window`. So the
     # `measures` clause is idle for the fifth consecutive class ticket, and is still waiting to
     # be the sole reason for one.
+    # 63 → 62 with [#351](https://github.com/aseeber/PyFiji/issues/351), gap still 28 — and the
+    # signature is a **different** one, because neither clause ever fired on
+    # `ij.plugin.filter.EDM` at all. Its four rows are one submenu at one tier, so `spans` is
+    # false, `measures` is false, and the class never held a ticket of its own:
+    # what disappears from both counts is the *submenu* ticket `Process ▸ Binary @ invariant`,
+    # which both rules key identically. So the gap holds at 28 for the one reason the five
+    # entries above could not demonstrate — a ticket the two rules agree about.
+    #
+    # The `measures` clause is therefore still waiting to be the sole reason for a ticket, and
+    # is now six class tickets and one submenu ticket into that wait.
     assert TICKETS - len(span_only) == 28, "computed, because writing it down went stale twice"
-    assert len(span_only) == 63
+    assert len(span_only) == 62
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -5419,8 +5492,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # off against the chosen rule's one. The difference from #306 is that nothing keys back —
     # there is no survivor to fall through to a submenu key — so the residual-pair count falls
     # with it rather than standing still.
+    # **[#351](https://github.com/aseeber/PyFiji/issues/351) moves the second rival by one and
+    # the chosen rule by one, and leaves the first rival standing still — 64/120 unmoved,
+    # 79/17 -> 78/17.** The only entry in this comment where the *first* rival is the one that
+    # cannot see a finished ticket, and the reason is one row: `Options...`.
+    #
+    # `ij.plugin.filter.EDM`'s four rows and `Binary`'s `Options...` share the key
+    # `Process ▸ Binary @ invariant`, so the plain `(submenu, tier)` rule keeps that line for a
+    # row it never had work in and reports 64 either way. The second rival sends `Options...`
+    # to `(Binary, invariant)` because `Binary` spans, so its `Process ▸ Binary @ invariant`
+    # line was the four EDM rows alone and goes with them. Both figures are *right* about their
+    # own rule; what separates them is whether a group's last row belongs to the class the
+    # ticket was about.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (79, 17)
+                 else (r["submenu"], r["tier"])) == (78, 17)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

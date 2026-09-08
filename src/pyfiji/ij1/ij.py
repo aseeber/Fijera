@@ -802,11 +802,41 @@ class Ij:
           `docs/wayfinder/convert32-reference.tsv`'s `error` column reads, so the store has
           to exist here for the comparison to be possible at all.
         * `if (abortMacro) Macro.abort()` where `abortMacro = title!=null` (`:843`, `:852`).
-          So **whether an error aborts is decided by whether it was given a title**, which
-          is not a distinction the call sites advertise: `Converter.convert`'s refusal passes
-          `"Converter"` and aborts, and so does `IJ.noImage`, because that one passes
-          `"No Image"` (`:742-748`) rather than the null title the one-argument overload
-          would give it.
+
+        **AND THE RULE THIS DOCSTRING DREW FROM THE SECOND LINE WAS WRONG FOR FOUR TICKETS**
+        ([#351](https://github.com/aseeber/PyFiji/issues/351)). It said *"whether an error
+        aborts is decided by whether it was given a title"*, and read the two-argument body
+        as the whole of `IJ.error`. It is not: the one-argument overload is `:823-829`, it
+        calls the two-argument one and then aborts **itself**, off any thread whose name does
+        not end `JavaScript` —
+
+            public static void error(String msg) {
+                error(null, msg);
+                if (Thread.currentThread().getName().endsWith("JavaScript"))
+                    throw new RuntimeException(Macro.MACRO_CANCELED);
+                else
+                    Macro.abort();
+            }
+
+        — which its own javadoc states as *"If a macro or JavaScript is running, it is
+        aborted"*. So **an `IJ.error` aborts whether it was given a title or not**, and
+        `abortMacro` decides only *where*: inside the two-argument body, or one frame up in
+        the wrapper. `redirectErrorMessages` is the one thing that flag really gates, at
+        `:847-848`, where an `Open`/`Reader` title cancels the abort it would otherwise have
+        made — and that arm is not transcribed.
+
+        Two committed cells measure it, both through the one-argument overload:
+        `command-effects.tsv:284`'s `Erode` (`plugin_filter_runner.wrong_type`) and `:292`'s
+        `Distance Map` (`edm.EDM.setup`), each recording
+        `threw=java.lang.RuntimeException: Macro canceled` beside its log line.
+
+        **What PyFiji does is right by a different route, and it leaves one shape ij1 cannot
+        make.** The abort below is `title is not None`, so a single positional — which lands
+        in `title` — aborts, and so does a two-argument call: both agree with ij1 on every
+        call this tree makes. The exception is an explicit `IJ.error(None, msg)`, which
+        aborts nothing and corresponds to no ij1 call at all, because ij1's only route to a
+        null title is the wrapper that aborts afterwards. `new_image._size` is the one site
+        that uses it, and its own docstring now says so. `docs/wayfinder/edm-rows.md` §6.
 
         `redirectErrorMessages` (`:845-851`) is not transcribed — it needs a Log window that
         commands can point errors at, and no PyFiji command sets it.
