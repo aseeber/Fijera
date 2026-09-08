@@ -451,25 +451,46 @@ def test_the_one_refusal_names_a_mechanism_that_was_already_declared():
         "contract, and the reason there is one raiser")
 
 
-def test_the_two_final_processing_rows_run_and_refuse_at_the_restretch():
-    """`:83`, `:191-196` and `:843-846` — the row does its whole job and then stops.
+def test_the_two_final_processing_rows_restretch_where_the_early_return_does_not_fire():
+    """`:83`, `:191-196` and `:843-846` — the row does its whole job and then restretches.
 
     `setDisplayRange`'s early return at `:844` is why `Variance...` and `Top Hat...` are
-    built rows rather than refusals: an 8-bit or RGB image never reaches
-    `ContrastEnhancer` at all. A 16- or 32-bit one does, and refuses **after** the
-    filtering, naming a display restretch rather than a filter — `ij.setup_dialog`'s
-    arrangement for `Gaussian Blur...` and a stack.
+    built rows on an 8-bit or RGB image whatever else is missing: neither ever reaches
+    `ContrastEnhancer`, and the identity is asserted on the object rather than on its
+    value, because ij1's `return` writes nothing at all.
+
+    **#358 retired the refusal that used to be the other half of this test.** A 16- or
+    32-bit image reaches `:845`, which was
+    *"PyFiji has no ij.plugin.ContrastEnhancer.stretchHistogram(ip, 0.5) yet"* and is now
+    the method — so the assertion moves from a raise to the range that raise was standing
+    in for. `imp16`'s pixels are half 65535 and half small values, so a 0.5% clip lands
+    inside the data rather than at the ends, which is what makes this a reading of
+    `getMinAndMax` and not of `min()`/`max()`. The cell-for-cell grading of that method is
+    `tests/test_contrast_enhancer.py`'s; this asserts that *this* caller reaches it.
     """
     eight = _plane("plain8")
     assert rf.set_display_range(eight) is eight
     rgb = _plane("rgb")
     assert rf.set_display_range(rgb) is rgb
-    with pytest.raises(NotTranscribed) as caught:
-        rf.set_display_range(_plane("imp16"))
-    assert "ContrastEnhancer.stretchHistogram" in str(caught.value)
-    assert "RankFilters.java:845" in str(caught.value)
-    with pytest.raises(NotTranscribed):
-        rf.set_display_range(_plane("f32"))
+
+    from pyfiji.ij1 import contrast_enhancer as ce
+
+    for name in ("imp16", "f32", "wide32", "nan32"):
+        stretched = rf.set_display_range(_plane(name))
+        assert stretched is not None
+        assert stretched.range() == ce.ContrastEnhancer().stretch_histogram_ip(
+            _plane(name), 0.5).range(), (
+            f"{name}: `:845` is that method with that argument")
+
+    # **The argument and not only the call.** `0.5` is what `:845` passes, and on `imp16` a
+    # different saturated gives a different window — so this fails if the call were
+    # hard-coded to the class's own 0.35 default, which is the mistake a reader of
+    # `defaultSaturated` would make.
+    at_half = rf.set_display_range(_plane("imp16")).range()
+    at_fifty = ce.ContrastEnhancer().stretch_histogram_ip(_plane("imp16"), 50.0).range()
+    assert at_half != at_fifty, (
+        "half of `imp16` is 65535 and the rest is small, so a 25%-per-end clip collapses "
+        "the window where a 0.25%-per-end one does not")
 
     assert rf.RankFilters().setup("variance", None) & plugin_filter.FINAL_PROCESSING
     assert not (rf.RankFilters().setup("tophat", None)

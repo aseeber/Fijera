@@ -171,13 +171,14 @@ NOT_TRANSCRIBED = {
         "because it is the one a walk of ij1's classes can find. The filter itself is "
         "here: rank(plane, radius, OUTLIERS, which, threshold) runs, and the reference's "
         "`outliers` group is 24 rows of it agreeing with ij1"),
-    "stretch": (
-        "ij.plugin.ContrastEnhancer.stretchHistogram(ip, 0.5), which RankFilters.java:845 "
-        "runs after a variance or a top-hat on anything that is not a ByteProcessor or a "
-        "ColorProcessor (:844). The filter has already done its whole job when this is "
-        "reached — what is missing is the display restretch the runner asks for through "
-        "FINAL_PROCESSING (:83, :195)"),
 }
+#: **`"stretch"` was the second entry and [#358](https://github.com/aseeber/PyFiji/issues/358)
+#: retired it.** It named `ij.plugin.ContrastEnhancer.stretchHistogram(ip, 0.5)`, which
+#: `RankFilters.java:845` runs after a variance or a top-hat on anything that is not a
+#: `ByteProcessor` or a `ColorProcessor` — so `Variance...` and `Top Hat...` ran end to end
+#: and then refused on the restretch. `set_display_range` below calls that method now.
+#: Recorded here rather than deleted silently, because the sentence is cited from
+#: `docs/wayfinder/rank-filters.md` and from `tests/test_rank_filters.py`.
 
 
 def _refuse(key: str):
@@ -746,22 +747,16 @@ def _do_filtering(pixels, image_type: int, width: int, height: int, roi, line_ra
 # ---------------------------------------------------------------------------
 
 def _max_value(image_type: int) -> float:
-    """`ImageProcessor.maxValue()` and its two overrides — *the maximum possible value*.
+    """`ImageProcessor.maxValue()` — **moved to `image_processor.max_value` by #358.**
 
-        ImageProcessor.java:2724   255.0     (ByteProcessor and ColorProcessor inherit it)
-        ShortProcessor.java:1255   65535.0
-        FloatProcessor.java:1141   Float.MAX_VALUE
-
-    Read only twice: `:419`'s variance ceiling, where the float arm is `NaN` instead so
-    that `:571`'s comparison is always false, and `:299`'s top-hat offset, which is guarded
-    by `!(ip instanceof FloatProcessor)`. So `Float.MAX_VALUE` is never the answer this
-    function gives, and it raises rather than returning it.
+    Read twice in this class: `:419`'s variance ceiling, where the float arm is `NaN`
+    instead so that `:571`'s comparison is always false, and `:299`'s top-hat offset, which
+    is guarded by `!(ip instanceof FloatProcessor)`. This docstring used to say *"read only
+    twice"* full stop, and it stopped being true when `ij.plugin.ContrastEnhancer` arrived
+    with a third reader (`ContrastEnhancer.java:38`) — so the rule now lives in the module
+    that transcribes the class declaring it, and this is the alias its two call sites keep.
     """
-    if image_type == GRAY16:
-        return 65535.0
-    if image_type in (GRAY8, COLOR_256, COLOR_RGB):
-        return 255.0
-    raise ValueError(f"maxValue() is unreachable for image type {image_type}")
+    return image_processor.max_value(image_type)
 
 
 def is_inverted_lut(plane: Plane) -> bool:
@@ -957,16 +952,25 @@ def set_display_range(plane: Plane) -> Plane:
 
     **The early return is the reason `Variance...` and `Top Hat...` are built rows.** An
     8-bit or RGB image reaches `:844` and stops there, so the two rows run end to end on
-    every specimen ADR 0014 measured; a 16- or 32-bit image reaches `:845` and PyFiji has
-    no `ij.plugin.ContrastEnhancer`, so the row refuses **after** doing its arithmetic,
-    naming the restretch rather than the filter. That is `gaussian_blur`'s arrangement at
-    `ij.setup_dialog` — a row that runs where a click usually lands and refuses by name
-    where it does not — and it is why this is a raise at the site rather than an entry in
-    `MENU_GAPS`, which would price the whole row at a display range.
+    every specimen ADR 0014 measured.
+
+    > **RETIRED (#358).** A 16- or 32-bit image reaches `:845`, and until #358 that was a
+    > `_refuse("stretch")` at the site — *"PyFiji has no
+    > `ij.plugin.ContrastEnhancer.stretchHistogram(ip, 0.5)` yet"* — so the two rows ran
+    > end to end and then refused on the restretch, with the filtered pixels already in
+    > place. `contrast_enhancer.ContrastEnhancer.stretch_histogram_ip` is that method now,
+    > graded cell for cell against `docs/wayfinder/contrast-enhancer-reference.tsv`'s
+    > `stretch2` group, which measures this exact door — the two-argument overload — on
+    > all twelve of that reference's specimens.
+    >
+    > `docs/wayfinder/rank-filters.md`'s pricing table said *"runs, refuses at the
+    > restretch"* for both rows; it says what they do now.
     """
+    from pyfiji.ij1 import contrast_enhancer
+
     if plane.image_type in (GRAY8, COLOR_256, COLOR_RGB):    # :844
         return plane
-    _refuse("stretch")                                       # :845
+    return contrast_enhancer.ContrastEnhancer().stretch_histogram_ip(plane, 0.5)  # :845
 
 
 def show_masks():

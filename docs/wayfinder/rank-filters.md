@@ -75,8 +75,8 @@ measured, and asserts the painting against that.
 | `Median...` | `median` | nothing | runs |
 | `Despeckle` | `despeckle` | **no dialog at all** (`:117-119`) | runs |
 | `Remove NaNs...` | `nan` | `gd.addHelp`, already built | runs |
-| `Variance...` | `variance` | `ContrastEnhancer` on 16- and 32-bit | runs, refuses at the restretch |
-| `Top Hat...` | `tophat` | the same, plus two checkboxes | runs, refuses at the restretch |
+| `Variance...` | `variance` | `ContrastEnhancer` on 16- and 32-bit | runs; restretches since [#358](https://github.com/aseeber/PyFiji/issues/358) |
+| `Top Hat...` | `tophat` | the same, plus two checkboxes | runs; restretches since #358 |
 | `Show Circular Masks...` | `masks` | an `ImageStack` and a window | runs |
 | `Remove Outliers...` | `outliers` | **`GenericDialog.addSlider`, twice** | `NeedsMechanism` |
 
@@ -94,9 +94,18 @@ measured: the reference's `outliers` group is 24 rows of `rank(ip, 2, OUTLIERS, 
 threshold)` over four specimens, both polarities and three thresholds, and PyFiji agrees
 with every cell. What the row cannot do is **ask for its two numbers**. The threshold
 slider's upper bound is `imp.getRawStatistics().stdDev` (`:128-131`), an
-`ij.process.ImageStatistics` nothing in `ij1/` builds — named in the sentence but not as
-the mechanism, because #290's ruling is that the name has to be a node a walk of ij1's
-class graph can find and `addSlider` is the one that decides the row.
+`ij.process.ImageStatistics` nothing in `ij1/` built when #328 wrote this — named in the
+sentence but not as the mechanism, because #290's ruling is that the name has to be a node
+a walk of ij1's class graph can find and `addSlider` is the one that decides the row.
+
+**That ruling is now load-bearing rather than merely defensible**, because
+[#358](https://github.com/aseeber/PyFiji/issues/358) built `image_statistics` and the row
+still refuses. Had the mechanism been filed as `ij.process.ImageStatistics`, #358 would
+have retired a name the row it was filed against still cannot use, and the mechanism
+queue's number would have turned green on a row that does not run. `getRawStatistics` is
+`ImageStatistics.getStatistics(ip, AREA+MEAN+STD_DEV+MODE+MIN_MAX, null)`, whose
+`STD_DEV` bit is one of the two `image_statistics` fills unconditionally — so the *bound*
+is reachable today and the slider is still not.
 
 ### The two that refuse *after* doing their work
 
@@ -110,12 +119,28 @@ new ContrastEnhancer().stretchHistogram(ip, 0.5);
 ```
 
 **The early return is why these are built rows.** An 8-bit or RGB image stops at `:844` and
-the row is complete; a 16- or 32-bit image reaches `:845` and refuses, with the filtered
-pixels already in place and the sentence naming a display restretch rather than a filter.
-That is `Gaussian Blur...`'s arrangement at `ij.setup_dialog` — a row that runs where a
-click usually lands and refuses by name where it does not — and it is why the absence is a
-raise at the site rather than an entry in `MENU_GAPS`, which would have priced a whole row
-at a display range.
+the row is complete.
+
+> **CORRECTION (#358).** This section used to end: *"a 16- or 32-bit image reaches `:845`
+> and refuses, with the filtered pixels already in place and the sentence naming a display
+> restretch rather than a filter."* That was true when #328 wrote it and it is not true
+> now — [#358](https://github.com/aseeber/PyFiji/issues/358) transcribed
+> `ij.plugin.ContrastEnhancer`, so `rank_filters.set_display_range` calls
+> `stretch_histogram_ip(plane, 0.5)` and the two rows complete on all four pixel types.
+>
+> The **reason** the absence was a raise at the site rather than an entry in `MENU_GAPS`
+> outlives the absence, and it is why the retirement cost these rows nothing:
+> `MENU_GAPS` would have priced a whole row at a display range, and the two rows would
+> then have been `NeedsMechanism` in the backlog until #358 landed rather than `runs`
+> from #328. `Gaussian Blur...`'s arrangement at `ij.setup_dialog` is the same shape and
+> is still an absence.
+>
+> The door #358 grades is the two-argument overload this quotation calls —
+> `docs/wayfinder/contrast-enhancer-reference.tsv`'s `stretch2` group is 36 rows of
+> exactly `new ContrastEnhancer().stretchHistogram(ip, saturated)` over twelve specimens,
+> and `tests/test_rank_filters.py`'s
+> `test_the_two_final_processing_rows_restretch_where_the_early_return_does_not_fire` is
+> what says *this* caller reaches it with *that* argument.
 
 ## 3. `minMaxOutliersSign` is one `float` answering three different questions
 

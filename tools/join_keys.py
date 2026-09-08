@@ -570,15 +570,28 @@ POPULATION = {
     # cost before it is written.
     #
     # Read off `python tools/join_keys.py` after the flag landed, not added up by hand.
-    "sites": 95,
-    "groups": 70,
-    "files": 32,
+    # 95 -> 96 with [#358](https://github.com/aseeber/PyFiji/issues/358), which is the same
+    # five figures as #328's line above moving by exactly one each, one `--measure` flag
+    # later: `contrast_enhancer_survey.read_env` keys `contrast-enhancer-env.tsv` on `key`,
+    # a new group in a file that had no join over a table nothing else reads.
+    #
+    # **The prediction above held, and that is the reading.** #328's entry said the shape
+    # was *"now predictable enough to say what the next one will cost before it is
+    # written"*, and this is the next one: three tickets in a row, each a reference growing
+    # a flag, each +1 on `sites`/`groups`/`files` and +1 on `measured`/`tables` when the env
+    # table is new to the tree. So the pin has stopped being a ratchet against surprise here
+    # and become a ratchet against a flag landing *without* its env table — which is the
+    # failure it would now catch, and #307's was the last one it could not have predicted.
+    "sites": 96,
+    "groups": 71,
+    "files": 33,
     "accumulators": 5,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
-    # `rank-filters-env.tsv` is new to the tree.
-    "measured": 65,
-    "tables": 65,
+    # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
+    # as well, so both move again.
+    "measured": 66,
+    "tables": 66,
     "colliding": 1,
 }
 
@@ -597,6 +610,17 @@ KEYED = (
     Keyed('command_survey', 'pane_tier', ('label',), 'rows', '', 'asset:command-effects.tsv'),
     Keyed('command_survey', 'popup_at_path', ('path',), "read_tsv('roi-popup.tsv')",
           "r['kind'] not in STRUCTURAL", 'asset:roi-popup.tsv|nonstructural'),
+    # [#358](https://github.com/aseeber/PyFiji/issues/358)'s reference is #328's shape a
+    # fourth time, and one cell of the env table decides more here than in any of the three:
+    # `analyzer.measurements`. `ij.plugin.filter.Analyzer`'s field initialiser is
+    # `Prefs.getInt("measurements", AREA+MEAN+MIN_MAX)` (`Analyzer.java:40`) and its `LIMIT`
+    # bit is what makes all three `StackStatistics` methods restrict themselves to a
+    # threshold, so a JVM that had loaded `IJ_Prefs.txt` would have measured the team's
+    # measurement word into every `stackstats` row. `prefs.loaded` and `rows.threw` are the
+    # two `measure` refuses on; this third one is joined to PyFiji's own default by
+    # `tests/test_contrast_enhancer.py` rather than only recorded.
+    Keyed('contrast_enhancer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:contrast-enhancer-env.tsv'),
     Keyed('convert32_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')", '',
           'asset:convert32-env.tsv'),
     Keyed('dialogpos_survey', 'pane_residual', ('case', 'what'),
