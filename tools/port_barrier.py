@@ -347,7 +347,14 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: So the second arm of a row that *is* in `MENU_GAPS` costs this pin nothing, which is #302's
 #: paragraph above arriving from the other side: there the row's own answer was in a file these
 #: counts do not attribute it to, here it is in *two* files and only one of them is the class's.
-MODULES = 129               # .py files under src/pyfiji that parse
+#: **129 -> 130 with [#351](https://github.com/aseeber/PyFiji/issues/351)**, and the other two
+#: pins hold: `ij1/edm.py` is the *fourth* module that declares menu rows and raises nothing,
+#: after `zoom.py`, `writer.py` and #326's `window_organizer.py`. What it adds to that shape is
+#: the reason the shape is available at all — the class's own guard is the four rows' whole
+#: measured behaviour, and everything past the guard is arithmetic with no host in it. A module
+#: can only move `MODULES` alone when what it transcribes needs nothing PyFiji lacks; three of
+#: the four so far are window arrangement and one is a distance transform.
+MODULES = 130               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 138         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 29    # of those, the ones `claim_audit.refusing_functions` also sees
 

@@ -171,8 +171,21 @@ def get_size(width: int, height: int) -> int:
     an exception; `createImage`'s only `throw` is the invalid bit depth.
 
     The boundary is measured: 46340² is 2147395600 and passes, 46341² is 2147488281 and does
-    not. `IJ.error` with a **null** title, so it does not abort a macro — see `ij.Ij.error`,
-    where `abortMacro = title!=null`.
+    not.
+
+    **AND THE `IJ.error(None, …)` BELOW IS A DIVERGENCE, NOT A TRANSCRIPTION**
+    ([#351](https://github.com/aseeber/PyFiji/issues/351)). The sentence that stood here said
+    *"`IJ.error` with a null title, so it does not abort a macro"*, reading `abortMacro =
+    title!=null` (`IJ.java:843`) as the whole of the overload. It is not: `NewImage.java:365`
+    calls the **one-argument** `IJ.error`, whose last statement is `Macro.abort()`
+    (`IJ.java:828`), so ij1 aborts the macro here and PyFiji does not. `ij.Ij.error` carries
+    the corrected reading and the two cells that measure it.
+
+    **Left as it is on purpose.** Passing the message as a single positional would fix it in
+    one character, and it would re-verdict `File ▸ New ▸ Image...` — #294's row and its
+    `command-effects` cell — which is that ticket's to move and not this one's. Named here
+    rather than changed, which is `docs/wayfinder/the-claim-and-the-row.md`'s rule for a
+    divergence found from outside the row that owns it.
     """
     size = int(width) * int(height)                       # :363
     if size > float_processor.INT_MAX:                    # :364
