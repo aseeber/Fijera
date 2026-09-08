@@ -771,6 +771,7 @@ class ImageWindow:
         canvas_location()        the canvas's origin inside the frame
         initial_magnification()  `getInitialMagnification`, :253-255
         pack()                   `ImageLayout.preferredLayoutSize`, applied
+        update_image(imp)        `updateImage`, :484-504
         maximize()               `:575-581`
         set_location(x, y)       `java.awt.Component.setLocation` — move, keep the size
         to_front()               `java.awt.Window.toFront`
@@ -888,6 +889,58 @@ class ImageWindow:
         **not** — see `set_bounds`.
         """
         self._forced = None
+
+    def update_image(self, imp):
+        """updateImage, ImageWindow.java:484-504 — the frame re-packs around a resized image.
+
+            if (imp!=this.imp) throw new IllegalArgumentException("imp!=this.imp");
+            this.imp = imp;
+            ic.updateImage(imp);
+            setLocationAndSize(true);
+            if (this instanceof StackWindow) { ... add or remove the band ... }
+            pack();
+
+        `ImagePlus.setStack` is what calls it, and only when the new slices are a
+        different size from the old ones (`ImagePlus.java:879-880`). That is the whole of
+        why `Image ▸ Transform ▸ Bin...`'s recorded frame **grows** as its image shrinks:
+        `frame_size(64, 64, 1.0, (17,))` is `170x146` and `frame_size(32, 32, 1.0, (17,))`
+        is `202x114`, because `small_image_margins` pads anything under `MIN_WIDTH` out to
+        it. `docs/wayfinder/binner-rows.md` §4 is the reading, and both numbers are the
+        cell's (`command-effects.tsv:224`).
+
+        **`this instanceof StackWindow` is a distinction this class does not draw**, so
+        the band block runs unconditionally. ij1 reaches it only for a window that already
+        is a `StackWindow`, because `setStack` **replaces** a plain window with one
+        (`ImagePlus.java:867-873`) before it can get here — and that replacement is the
+        arm `ImagePlus.set_stack` names as absent. Running the block always is the nearer
+        of the two available answers: it ends with the band the replacement would have
+        built, rather than with no band at all.
+
+        `setLocationAndSize(true)`'s own body is a named absence and it is one half of the
+        method rather than all of it. `:245-246` skips the move under `updating`, so the
+        origin is not in question; what is missing is the zoom-out fit at `:220-235`,
+        which reads the cascade statics `xbase`/`ybase` (`:224`) — and those live on
+        `WindowCascade`, which this class does not hold and `place_window` is the function
+        that takes. It changes nothing for an image that got smaller and everything for
+        one that got bigger than the work area, so a row that enlarges an image owes it.
+
+        `repaint()` and the three `maxBounds` lines (`:500-503`) are `java.awt.Frame`'s
+        and have no state here; `extended_state` is the only maximise field this class
+        keeps and `setMaximizedBounds` does not write it.
+        """
+        if imp is not self.imp:                                  # :485-486
+            raise ValueError("imp!=this.imp")
+        self.imp = imp                                           # :487
+        self.canvas.update_image(imp)                            # :488
+        stack_size = imp.stack_size()                            # :492
+        n_scrollbars = len(self.selector_heights)                # :493
+        if stack_size == 1 and n_scrollbars > 0:                 # :494-495
+            self.selector_heights = ()
+        elif stack_size > 1 and n_scrollbars == 0:               # :496-497
+            self.selector_heights = (SELECTOR_HEIGHT,) * len(scrollbar_axes(
+                stack_size, imp.n_channels, imp.n_slices, imp.n_frames,
+                imp.open_as_hyperstack, imp.composite))
+        self.pack()                                              # :499
 
     def maximize(self):
         """maximize, ImageWindow.java:575-581, and `setLocationAndSize`, `:727-731`.
