@@ -57,8 +57,8 @@ it is the assertion that says this file transcribes 8SSEDT and not `scipy`. The 
 figures on the specimens there — how many pixels deviate and by how much — are in
 `docs/wayfinder/edm-rows.md` §2, with the command that re-derives them. **What is still
 owed is a reading of ij1's own output** on those specimens; the guard means no committed
-reference holds one, and `docs/wayfinder/find-maxima.md:221-223` asked for the same thing
-in 2 different words for `MaximumFinder`'s sake.
+reference holds one, and `docs/wayfinder/find-maxima.md:221-223` asked for the same reading
+in its own words for `MaximumFinder`'s sake.
 
 WHAT MAKES THE OTHER THREE ROWS CHEAPER THAN `Distance Map`
 ===========================================================

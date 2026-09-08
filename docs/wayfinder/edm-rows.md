@@ -117,8 +117,9 @@ the assertion a wrong transcription fails first: almost every way to get `edmLin
 `minDist2` wrong moves a *short* distance.
 
 **What is still owed is a reading of ij1's own EDM.** The guard means no committed reference
-holds one, and `docs/wayfinder/find-maxima.md:221-223` asked for the same thing for
-`MaximumFinder`'s sake in 2022's words — #85 built its `edm32` specimen by hand on what
+holds one, and `docs/wayfinder/find-maxima.md:221-223` asked for the same thing in its own
+words for `MaximumFinder`'s sake — *"an EDM from `ij.plugin.filter.EDM` itself rather than a
+hand-built distance transform"* — because #85 built its `edm32` specimen by hand on what
 `find-maxima.md:161-165` records as *"a wrong belief about ij1's EDM"*. A desktop-holding
 iteration can now take that reading against `edm.EDM.make_float_edm` on the five specimens
 above; nothing in this ticket needs it, because the javadoc's bound is falsifiable without
