@@ -260,7 +260,14 @@ WINDOW = 4
 #: 145 block sites and went red on this clause in the merge gate; the 145th was an item in that
 #: module's block describing an arm that IS transcribed and read live, `titlebarHeight`'s Mac
 #: test, which was never an absence and now lives only in the function's own docstring.
-POPULATION_FLOOR = 168
+#: **209 with [#321](https://github.com/aseeber/PyFiji/issues/321)**, forced a third time and by
+#: the largest jump this bound has taken: seven new modules, `block` 144 -> 179 and `inline`
+#: 50 -> 63, so 179 cleared the old floor by eleven. Set above 179 with the same headroom --
+#: about a sixth -- for the third time, and the reason is worth keeping now that it has happened
+#: three times: **this number tracks the corpus and not the defect rate**, so a ticket that adds
+#: modules moves it and a ticket that adds findings does not. What the clause is for is the
+#: *loss* of half the corpus, which no ticket has ever caused.
+POPULATION_FLOOR = 209
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the

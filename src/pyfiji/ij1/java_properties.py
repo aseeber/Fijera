@@ -57,9 +57,9 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 ================================================
 * The **values**, all of them, for the reason above. `PROPERTY_KEYS` is the order and
   `show` is the guard; nothing here reads a property.
-* `:42-50`, the applet arm. `IJ.getApplet()` is permanently null here — `ij1/` has no
-  `getApplet` — so the four applet lines and the early `TextWindow` return are unreachable,
-  the same named absence `thread_lister.run` carries at its `:16`.
+* `:42-50`, the applet arm. `IJ.getApplet()` is permanently null here — this package has no
+  such accessor — so the four applet lines and the early `TextWindow` return are unreachable.
+  `ij1/thread_lister.py` carries the same absence for the same reason, at its own `:16`.
 * `:118-128` and `listMonitors`/`toString` — `GUI.getScreenBounds`, `getMaxWindowBounds` and
   `GraphicsEnvironment.getScreenDevices`. `ij1/gui.py`'s docstring already rules on this
   family: *"the `getScreenBounds` family"* is not transcribed there because the composite is

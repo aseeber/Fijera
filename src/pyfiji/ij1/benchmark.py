@@ -78,8 +78,9 @@ WHAT IS NOT TRANSCRIBED, IN `run`'s OWN ORDER
   decision and has neither, and `rt.show` wants the displayed table
   `ResultsTable.setDefaultHeadings` is declared for
   ([#327](https://github.com/aseeber/PyFiji/issues/327)).
-* `:92` — the closing `IJ.showStatus("!" + ...)`, the one line of this row a user reads at the
-  end.
+* `:92` — the closing status line, the one line of this row a user reads at the end. The
+  *call* is `IJ.show_status`, which this module makes twice; what is not transcribed is the
+  elapsed time and the operation count it reports, both of which are below the refusal.
 """
 from __future__ import annotations
 

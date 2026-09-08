@@ -185,10 +185,23 @@ def stored_list(preference):
 
 
 class Commands:
-    """Commands, Commands.java:9-192. `PlugInFrame` **and three listeners**, and the frame is
-    why `run` refuses: `Executer` builds this class by calling its constructor, so there is no
-    `run` body to reach — `PlugInFrame.run(String)` is empty (`PlugInFrame.java:26-27`) and
-    the work is the construction.
+    """Commands, `ij/plugin/frame/Commands.java` lines 9-192. `PlugInFrame` **and three
+    listeners**, and the frame is why `run` refuses: `Executer` builds this class by calling
+    its constructor, so there is no `run` body to reach — `PlugInFrame.run(String)` is empty
+    (`PlugInFrame.java:26-27`) and the work is the construction.
+
+    **The span is spelled in words rather than in this repo's usual `<Class>.java:A-B` form,
+    and that is the basename collision reaching a third tool.**
+    `tools/range_citations.py` resolves a citation through an index keyed on the **file name**
+    (`_tree_index`, `setdefault`), so the first `Commands.java` `os.walk` finds wins and
+    `ij/plugin/Commands.java` is 175 lines: the citation this class is entitled to reads as
+    `OFF THE END` of a file it is not about. Its `CITE` pattern already *accepts* a package
+    path — `(?:\\b[a-z][a-z0-9_]*/)*` — and discards it, so a qualified citation resolves no
+    better than a bare one, and **a sentence explaining the problem in the ordinary form is
+    itself a finding**, which is how this paragraph came to be written twice.
+    `docs/wayfinder/utilities-rows.md` §7 has it as work left, with `Benchmark.java` as the
+    other basename ij1 duplicates. Every other citation in this file names one line or a range
+    of a file with no twin, so this is the only sentence that had to move.
     """
 
     def run(self, arg):

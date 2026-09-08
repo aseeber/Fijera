@@ -71,9 +71,10 @@ WHAT IS NOT TRANSCRIBED
   `saveProperties` (`:420-435`), `recordGeometry` (`:490-505`) — the window and its
   persistence.
 * `populateNode` (`:148-...`) and `buildTreePath` — the **second** tree builder, which
-  `doRootFromMenus`' own javadoc says it *"bypasses"* (`:110-111`). It sorts
-  `Menus.getCommands()`' keys with `StringSorter.sort` and builds paths from them; nothing in
-  the row's measured arm reaches it.
+  `doRootFromMenus`' own javadoc says it *"bypasses"* (`:110-111`). It sorts the command
+  table's keys with `ij.util.StringSorter.sort` and builds paths from them; the table is what
+  `load` reads at `:74` and PyFiji has it, so what is absent here is the sorter and the path
+  builder. Nothing in the row's measured arm reaches either.
 * `TreePanel` (`:643-1092`), which is two thirds of the file: a `JTree`, a `JFrame`, a
   `MouseListener` and the double-click rule. It is the window.
 """
