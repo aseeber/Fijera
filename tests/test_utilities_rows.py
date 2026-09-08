@@ -1,0 +1,601 @@
+"""`Plugins > Utilities`' eight rows — #321.
+
+**One module for eight classes**, which is not this suite's usual shape and is the ticket's
+unit: `ij.plugin.JavaProperties`, `ThreadLister`, `Benchmark`, `EventListener`,
+`ControlPanel`, `frame.Commands`, `frame.MemoryMonitor` and `CommandFinder` back one submenu
+at one tier (ADR 0014's ticket unit), and the finding is the submenu's rather than any one
+class's — seven of the eight rows end in a top-level window that is not an image, and the
+eighth's window is the only one PyFiji has. A file per class would have put that count in
+none of them.
+
+`docs/wayfinder/utilities-rows.md` is the prose; this is what grades it.
+"""
+import threading
+
+import pytest
+
+from pyfiji.ij1 import (benchmark, command_finder, control_panel, event_listener,
+                        executer, frame_commands, image_plus, java_properties,
+                        memory_monitor, menus, progress_bar, thread_lister)
+from pyfiji.ij1 import ij as ij_module
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
+
+#: The eight rows, their owning module, and what a click gets. Read off `IJ_Props.txt`'s
+#: `utilities*` entries and `docs/wayfinder/command-inventory.tsv`; the assertions below
+#: derive everything else from the registry.
+ROWS = {
+    "Control Panel...": (control_panel, "refuses"),      # utilities01
+    "Find Commands...": (command_finder, "runs"),        # utilities02
+    "Commands...": (frame_commands, "refuses"),          # utilities03
+    "Monitor Events...": (event_listener, "refuses"),    # utilities05
+    "Monitor Memory...": (memory_monitor, "refuses"),     # utilities06
+    "ImageJ Properties": (java_properties, "refuses"),   # utilities12
+    "Threads": (thread_lister, "refuses"),               # utilities13
+    "Benchmark": (benchmark, "refuses"),                 # utilities14
+}
+
+
+# ---------------------------------------------------------------------------
+# The ticket's own criterion: every row discharged
+# ---------------------------------------------------------------------------
+
+def test_all_eight_rows_are_discharged_and_each_is_owned_by_one_module():
+    """#321's acceptance criterion, asked of the registry rather than of a document.
+
+    A row is discharged when it runs or when it refuses by a mechanism — `NotBuilt` is
+    neither, and `NotBuilt` is what all eight said before this ticket.
+    """
+    claimed = executer._register_command_modules()
+    for label, (module, outcome) in ROWS.items():
+        assert claimed.get(label) == module.__name__, label
+        factory = executer.COMMANDS[label][0]
+        if outcome == "runs":
+            assert factory is command_finder.CommandFinder, label
+        else:
+            assert factory is executer.NeedsMechanism, label
+            assert label in executer.MECHANISM_GAPS, label
+    assert not any(executer.COMMANDS[label][0] is executer.NotBuilt
+                   for label in ROWS)
+
+
+def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two():
+    """The ticket's headline, derived: seven refusals, four declared mechanisms, one new.
+
+    The tally is the finding. Four of the seven rows stop at **the same** absence — a window
+    that is not an image — which is why a submenu of eight unrelated classes costs the
+    mechanism vocabulary a single name.
+    """
+    import tools.command_survey as survey
+
+    executer._register_command_modules()
+    named = {label: survey.mechanism_named(executer.MECHANISM_GAPS[label])
+             for label, (_, outcome) in ROWS.items() if outcome == "refuses"}
+    assert named == {
+        "Control Panel...": "a non-image top-level window",
+        "Commands...": "a non-image top-level window",
+        "Monitor Memory...": "a non-image top-level window",
+        "Threads": "a non-image top-level window",
+        "ImageJ Properties": "IJ.getDirectory's unbuilt arms",
+        "Benchmark": "a floating paste selection",
+        "Monitor Events...": "a listener registry",
+    }
+    # And the one that is new here is the one nothing else in the tree names.
+    others = {label: sentence for label, sentence in executer.MECHANISM_GAPS.items()
+              if label not in ROWS}
+    assert not [label for label, sentence in others.items()
+                if survey.mechanism_named(sentence) == "a listener registry"]
+
+
+# ---------------------------------------------------------------------------
+# ij.plugin.ThreadLister
+# ---------------------------------------------------------------------------
+
+def test_print_thread_info_reproduces_javas_line_and_drops_the_field_python_lacks():
+    """`ThreadLister.java:44-47`, both ways round.
+
+    With a priority the line is Java's exactly; with `None` — every thread this runtime has —
+    the `"  Priority: N"` term is gone and nothing else moves. That is the module's ruling
+    made visible rather than argued.
+    """
+    java = thread_lister.print_thread_info("main", 5, False, True, indent="    ")
+    assert java == "    Thread: main  Priority: 5\n"
+    here = thread_lister.print_thread_info("MainThread", None, False, True, indent="    ")
+    assert here == "    Thread: MainThread\n"
+    # The two suffixes, and both at once.
+    assert thread_lister.print_thread_info("t", 1, True, False) == \
+        "Thread: t  Priority: 1 Daemon Not Alive\n"
+    # `if (t == null) return;` writes nothing, so the empty string and not `None`.
+    assert thread_lister.print_thread_info(None, 5, False, True) == ""
+
+
+def test_list_group_ends_its_header_twice_and_indents_four_spaces_a_level():
+    """`ThreadLister.java:62-68` — `println` on a string that already ends in `\\n`.
+
+    So a group header is followed by a blank line and a thread line is not, and each level
+    of recursion adds four spaces. Both are ij1's and neither is obvious from reading the
+    method once.
+    """
+    out = thread_lister.list_group(
+        "system", 10,
+        threads=[("main", 5, False, True)],
+        groups=[("inner", 10, (("worker", 4, True, True),))])
+    assert out == ("Thread Group: system  Max Priority: 10\n\n"
+                   "    Thread: main  Priority: 5\n"
+                   "    Thread Group: inner  Max Priority: 10\n\n"
+                   "        Thread: worker  Priority: 4 Daemon\n")
+    assert thread_lister.list_group(None) == ""
+
+
+def test_a_pyfiji_group_header_is_the_name_alone_and_the_threads_carry_no_priority():
+    """The divergence, over this process's own threads.
+
+    `running_threads()` reports `priority=None` for every thread there is, because a CPython
+    thread has none — so the formatter's output is ij1's shape with one field missing on
+    every line, which is what the module rules and what a text window would show.
+    """
+    threads = thread_lister.running_threads()
+    assert threads, "this process has at least the main thread"
+    assert all(priority is None for _, priority, _, _ in threads)
+    assert {name for name, _, _, _ in threads} >= {threading.main_thread().name}
+    text = thread_lister.list_group("root", threads=threads)
+    assert text.startswith("Thread Group: root\n\n")
+    assert "Priority:" not in text
+    assert "Max Priority:" not in text
+
+
+def test_the_threads_row_refuses_at_its_window_and_names_no_second_mechanism():
+    executer._register_command_modules()
+    with pytest.raises(NotTranscribed) as excinfo:
+        thread_lister.ThreadLister().run("")
+    message = str(excinfo.value)
+    assert "non-image top-level window for ij.text.TextWindow" in message
+    assert message == f"PyFiji has no {executer.MECHANISM_GAPS['Threads']} yet"
+
+
+# ---------------------------------------------------------------------------
+# ij.plugin.JavaProperties
+# ---------------------------------------------------------------------------
+
+def test_show_omits_an_absent_property_and_indents_the_rest_by_two():
+    """`JavaProperties.java:175-179` — the null guard is the whole method.
+
+    A key the property source has not got adds **no line**, which is how ij1 itself leaves
+    `mrj.version` out on a machine that is not a Mac.
+    """
+    assert java_properties.show({"os.arch": "amd64"}, "os.arch") == "  os.arch: amd64"
+    assert java_properties.show({}, "java.version") is None
+
+
+def test_line_separator_is_named_by_its_characters_and_anything_not_cr_reads_lf():
+    """`:29-38`'s two `if/else`s, including the arm that is not a lookup."""
+    assert java_properties.line_separator_line("\r\n") == "  line.separator: <cr><lf>"
+    assert java_properties.line_separator_line("\n") == "  line.separator: <lf>"
+    assert java_properties.line_separator_line("\r") == "  line.separator: <cr>"
+    # Neither character is `\r`, so both else-arms fire and both print `<lf>`.
+    assert java_properties.line_separator_line("ab") == "  line.separator: <lf><lf>"
+
+
+def test_cores_is_singular_at_one_and_a_rectangle_loses_nineteen_characters():
+    assert java_properties.cores(1) == " (1 core)"
+    assert java_properties.cores(24) == " (24 cores)"
+    assert java_properties.to_string((0, 0, 2560, 1392)) == "x=0,y=0,width=2560,height=1392"
+    assert java_properties.to_string(None) == ""
+    # The 19 is `len("java.awt.Rectangle[")`, which is the reading the method encodes.
+    assert len("java.awt.Rectangle[") == 19
+
+
+def test_this_row_reaches_seven_of_ij_get_directorys_ten_unbuilt_arms():
+    """The figure in the module's header, derived from both of its sources.
+
+    `GET_DIR_TITLES` is `:83-93`'s order and the unbuilt set is `ij._UNBUILT_ARMS`'; the
+    intersection is what makes this row the largest reader of that mechanism, and it moves
+    the day an arm is built rather than the day somebody remembers.
+    """
+    assert len(java_properties.GET_DIR_TITLES) == 11
+    assert set(java_properties.UNBUILT_ARMS_REACHED) == {
+        "home", "current", "cwd", "temp", "default", "image", "preferences"}
+    built = [t for t in java_properties.GET_DIR_TITLES
+             if ij_module.unbuilt_directory_arm(t) is None]
+    assert built == ["imagej", "plugins", "macros", "luts"]
+    assert len(java_properties.UNBUILT_ARMS_REACHED) + len(built) == 11
+    assert len(java_properties.UNBUILT_ARMS_REACHED) == 7 < len(ij_module._UNBUILT_ARMS)
+
+
+def test_the_property_keys_are_run_s_order_and_one_of_them_is_mac_only():
+    keys = [key for key, _ in java_properties.PROPERTY_KEYS]
+    assert keys[:3] == ["java.version", "java.vendor", "mrj.version"]
+    assert keys[-1] == "java.io.tmpdir"
+    assert [key for key, cond in java_properties.PROPERTY_KEYS
+            if cond is not None] == ["mrj.version"]
+    assert len(keys) == len(set(keys)) == 18
+
+
+def test_the_properties_row_refuses_on_its_first_statement():
+    executer._register_command_modules()
+    with pytest.raises(NotTranscribed) as excinfo:
+        java_properties.JavaProperties().run("")
+    assert "IJ.getDirectory('home')" in str(excinfo.value)
+    assert str(excinfo.value) == \
+        f"PyFiji has no {executer.MECHANISM_GAPS['ImageJ Properties']} yet"
+
+
+# ---------------------------------------------------------------------------
+# ij.plugin.EventListener
+# ---------------------------------------------------------------------------
+
+def test_the_ij_event_constants_are_the_interfaces_order_and_not_the_switchs():
+    """`IJEventListener.java:8-13` against `EventListener.java:23-48`.
+
+    The switch tests foreground, background, tool, picker, log-window; the constants run
+    foreground, background, **picker, log-window, tool**. A transcription numbered by the
+    arms' order would put `TOOL_CHANGED` at 2, which is `COLOR_PICKER_CLOSED`.
+    """
+    assert (event_listener.FOREGROUND_COLOR_CHANGED,
+            event_listener.BACKGROUND_COLOR_CHANGED,
+            event_listener.COLOR_PICKER_CLOSED,
+            event_listener.LOG_WINDOW_CLOSED,
+            event_listener.TOOL_CHANGED) == (0, 1, 2, 3, 4)
+
+
+def test_the_nine_sentences_this_class_would_log():
+    """`:24-91`, every message builder, including the two that are not `IJ.log`'s shape."""
+    # `Color.getRGB()` carries alpha 255, so `toHexString` is eight characters and the
+    # slice is always the six RGB digits — which is why this takes the packed int.
+    assert event_listener.colour_changed("foreground", 0xFF00FF00) == \
+        "Changed foreground color to #00ff00"
+    assert event_listener.colour_changed("background", 0xFFFFFFFF) == \
+        "Changed background color to #ffffff"
+    assert event_listener.tool_changed("rectangle") == "Switched to the rectangle tool"
+    assert event_listener.tool_changed("Circle_Tool") == "Switched to the Circle_Tool"
+    assert event_listener.color_picker_closed() == "Color picker closed"
+    assert event_listener.log_window_closed_status() == \
+        "Log window closed; EventListener stopped"
+    assert event_listener.image_event("opened", "blobs.gif", True) == \
+        'Image opened: "blobs.gif" (EDT)'
+    assert event_listener.image_event("saved", "s.tif", False) == \
+        'Image saved: "s.tif" (not EDT)'
+    # The sentence says *executed* where the method is `commandExecuting`, and it ends with a
+    # stray ` command` after the closing quote. Both ij1's.
+    assert event_listener.command_executing("8-bit") == \
+        ('Command executed: "8-bit" command', "8-bit")
+    assert event_listener.roi_modified("s.tif", 2) == "ROI modified: s.tif, MOVED"
+    # No `default:` arm, so the initialiser shows; and a null image prints the empty string.
+    assert event_listener.roi_modified("s.tif", 99) == "ROI modified: s.tif, UNKNOWN"
+    assert event_listener.roi_modified(None, 6) == "ROI modified: , DELETED"
+
+
+def test_the_monitor_events_row_refuses_before_the_log_line_it_could_write():
+    """The row's recorded observable is a Log window and one line; `IJ.log` is built.
+
+    So the refusal is four statements above something PyFiji can do, and this asserts that
+    the four registrations are what stops it rather than the line.
+    """
+    executer._register_command_modules()
+    before = len(IJ.logs)
+    with pytest.raises(NotTranscribed) as excinfo:
+        event_listener.EventListener().run("")
+    assert "listener registry" in str(excinfo.value)
+    assert len(IJ.logs) == before, "the refusal is above :19's IJ.log"
+    IJ.log("EventListener started")
+    assert IJ.logs[-1] == "EventListener started", "and the line itself is buildable"
+
+
+# ---------------------------------------------------------------------------
+# ij.plugin.frame.Commands and ij.plugin.frame.MemoryMonitor
+# ---------------------------------------------------------------------------
+
+def test_reset_puts_the_divider_first_and_caps_the_favourites():
+    rows = frame_commands.reset_list()
+    assert rows[0] == frame_commands.DIVIDER
+    assert len(frame_commands.DIVIDER) == 15
+    assert rows[1:] == frame_commands.DEFAULT_COMMANDS
+    assert len(rows) == 12 <= frame_commands.MAX_COMMANDS
+
+
+def test_a_stored_command_list_is_accepted_only_if_a_divider_is_in_its_first_twenty():
+    """`Commands.java:43-57` — the shape test is the whole validation.
+
+    And the truncation applies to the **scan**, so a divider at index 20 of a longer
+    preference is not found and the value is discarded whole.
+    """
+    stored = "Open...,---------------,Blobs"
+    assert frame_commands.stored_list(stored) == \
+        ("Open...", frame_commands.DIVIDER, "Blobs")
+    assert frame_commands.stored_list("Open...,Blobs") == frame_commands.reset_list()
+    assert frame_commands.stored_list(None) == frame_commands.reset_list()
+    late = ",".join(["x"] * frame_commands.MAX_COMMANDS + [frame_commands.DIVIDER])
+    assert frame_commands.stored_list(late) == frame_commands.reset_list()
+
+
+def test_both_plug_in_frame_rows_refuse_on_their_constructors_first_statement():
+    executer._register_command_modules()
+    for module, cls, title in ((frame_commands, frame_commands.Commands, "Commands"),
+                               (memory_monitor, memory_monitor.MemoryMonitor, "Memory")):
+        with pytest.raises(NotTranscribed) as excinfo:
+            cls().run("")
+        assert "ij.plugin.frame.PlugInFrame" in str(excinfo.value)
+        assert f'super("{title}")' in str(excinfo.value)
+        assert module.WINDOW_TITLE == title
+
+
+def test_the_memory_monitors_buffer_is_the_plots_width_plus_one():
+    """`MemoryMonitor.java:12-13,61` — the ring buffer is a pixel per sample.
+
+    So the window holds `WIDTH * LOOP_WAIT_MS` milliseconds of history, which is what makes
+    the 50 ms wait a fact about the plot rather than a throttle.
+    """
+    assert (memory_monitor.WIDTH, memory_monitor.HEIGHT) == (250, 90)
+    assert memory_monitor.LOOP_WAIT_MS == 50
+    assert memory_monitor.DEFAULT_MAX == 20 * 1024 * 1024
+    assert memory_monitor.WINDOW_TITLE != "Monitor Memory..."
+
+
+# ---------------------------------------------------------------------------
+# ij.plugin.ControlPanel
+# ---------------------------------------------------------------------------
+
+def test_the_panels_tree_is_pyfijis_own_menu_bar_keyed_on_the_action_command():
+    """`doRootFromMenus` and `recurseSubMenu` over the tree PyFiji actually builds.
+
+    The root's name is `"Control Panel"` and never `"ImageJ Menus"` (`argLength` has no
+    writer), the top level is the bar's menus in order, separators are gone from the leaves,
+    and a submenu is a node with a list where a leaf is a node with `None`.
+    """
+    root = control_panel.root_from_menus(menus.menu_bar())
+    assert root[0] == control_panel.ROOT_LABEL == "Control Panel"
+    names = [name for name, _ in root[1]]
+    assert names[:3] == ["File", "Edit", "Image"]
+    assert names == [menu.label for menu in menus.menu_bar().menus]
+
+    def leaves(children):
+        for name, kids in children:
+            if kids is None:
+                yield name
+            else:
+                yield from leaves(kids)
+
+    every = list(leaves(root[1]))
+    assert "-" not in every, "a separator is not a leaf (:126)"
+    assert "8-bit" in every
+
+
+def test_a_row_with_an_action_command_is_spelled_by_it_and_not_by_its_label():
+    """`:120`'s `getActionCommand()`, which is #169's finding reaching a second reader.
+
+    `Menus.addExample` is the only `setActionCommand` caller in ij1, so a `Help > Examples`
+    row carries a *filename* there — and this panel's tree spells it that way while the menu
+    bar spells it with the label.
+    """
+    bar = menus.menu_bar()
+    item = menus.MenuItem("Plasma Cloud", action_command="Plasma_Cloud.js")
+    holder = menus.Menu("Examples")
+    holder.add(item)
+    holder.add(menus.MenuItem("-"))
+    assert control_panel.recurse_sub_menu(holder) == [("Plasma_Cloud.js", None)]
+    assert control_panel._sends(item) == "Plasma_Cloud.js"
+    assert control_panel._sends(menus.MenuItem("8-bit")) == "8-bit"
+    assert bar is menus.menu_bar(), "the bar is cached, as Menus.getCommands is"
+
+
+def test_an_empty_submenu_is_still_a_node_and_reload_plugins_is_dead_on_this_install():
+    """`:116-117` returns from the recursion after the caller has made the node.
+
+    And `treeCommands`' one special case classifies nothing here: the running Fiji has no
+    `Reload Plugins` row at all, which `docs/wayfinder/command-inventory.tsv` says by having
+    none.
+    """
+    holder = menus.Menu("Shortcuts")
+    holder.add(menus.Menu("Empty"))
+    assert control_panel.recurse_sub_menu(holder) == [("Empty", [])]
+    root = control_panel.root_from_menus(menus.menu_bar())
+    assert control_panel.tree_commands(root) == {}
+    # The remap itself, over a tree that does have the row.
+    with_reload = ("Control Panel",
+                   [("Plugins", [("Utilities", [(control_panel.RELOAD_PLUGINS_LABEL,
+                                                 None)])])])
+    assert control_panel.tree_commands(with_reload) == \
+        {"Reload Plugins": control_panel.RELOAD_PLUGINS_ACTION}
+
+
+def test_the_control_panel_row_reaches_its_window_and_stops_and_the_guard_is_reachable():
+    """`load`'s four transcribed statements run, and the fifth refuses.
+
+    The `root==null || getChildCount()==0` guard (`:77`) is reachable rather than defensive:
+    an empty bar returns without touching the window, which is what a `MenuBar()` nobody has
+    filled is.
+    """
+    executer._register_command_modules()
+    with pytest.raises(NotTranscribed) as excinfo:
+        control_panel.ControlPanel().run("")
+    assert "TreePanel" in str(excinfo.value)
+    assert "setWindow" in str(excinfo.value)
+    assert control_panel.root_from_menus(menus.MenuBar()) == ("Control Panel", [])
+
+
+# ---------------------------------------------------------------------------
+# ij.plugin.Benchmark
+# ---------------------------------------------------------------------------
+
+def test_sixty_two_operations_is_six_loops_and_the_constant_is_derived():
+    """`Benchmark.java:30`'s `ops = 62`, which ij1 types and nothing in ij1 checks."""
+    assert benchmark.OPS == 62
+    assert benchmark.OPERATION_COUNTS["Rotate"] == len(range(0, 360, 20)) == 18
+    assert sum(benchmark.OPERATION_COUNTS.values()) == benchmark.OPS
+    assert len(benchmark.RESULTS) == 12
+    assert all("|" in row for row in benchmark.RESULTS)
+    # The leading space on the single-digit times is what makes `rt.sort("Time")`'s string
+    # sort put them first (`:90`).
+    assert benchmark.RESULTS[0].startswith(" 6.3|")
+
+
+def test_the_benchmark_row_runs_ten_statements_and_stops_at_the_paste():
+    """The arm above the refusal, at a size a test can afford.
+
+    `size` is an instance field in ij1 as well (`:29`), so lowering it is not a stand-in for
+    the row — it is the same statements over fewer pixels. What the 5000x5000 image buys is
+    the committed clipboard digest, which `docs/wayfinder/utilities-rows.md` §5 records as a
+    hand-run reading because it costs 105 s.
+    """
+    executer._register_command_modules()
+    image_plus.reset_clipboard()
+    b = benchmark.Benchmark()
+    b.size = 8
+    before_status = len(IJ.statuses)
+    with pytest.raises(NotTranscribed) as excinfo:
+        b.run("")
+    assert "floating paste selection" in str(excinfo.value)
+    # `:39`'s status line, `:42`'s image and `:44`'s copy all happened.
+    assert IJ.statuses[before_status] == "Creating 8x8 16-bit image"
+    board = image_plus.get_clipboard()
+    assert board is not None and (board.width, board.height) == (8, 8)
+    # And the first operation was reported before the refusal (`:96`).
+    assert b.counter == 1
+    assert IJ.statuses[-1] == "!1/62 (Particle analyzer)"
+
+
+def test_a_512_square_rgb_image_goes_to_a_different_class_and_says_so():
+    """`:35-38`'s delegate arm, which neither committed cell reaches.
+
+    Filed as its own sentence rather than as the row's mechanism, because
+    `ij.plugin.filter.Benchmark` is a different class in a different package and this row is
+    filed under the arm both specimens measured.
+    """
+    from pyfiji.ij1.window_manager import WindowManager
+
+    imp = IJ.create_image("rgb", "RGB black", 512, 512, 1)
+    WindowManager.set_current_image(imp)
+    try:
+        with pytest.raises(NotTranscribed) as excinfo:
+            benchmark.Benchmark().run("")
+        assert "ij.plugin.filter.Benchmark" in str(excinfo.value)
+        assert "floating paste selection" not in str(excinfo.value)
+    finally:
+        WindowManager.set_current_image(None)
+
+
+def test_show_progress_reports_the_moving_dot_this_class_is_the_first_caller_of():
+    """`:119-124`, and the arm `IJ.show_progress_index` flattened until #321.
+
+    A negative index negates the fraction (`ProgressBar.java:119-122`), which
+    `progress_bar.show` reads as *dual display* — the moving dot. Asserted through the bar's
+    own state, because that is where the observable is.
+    """
+    b = benchmark.Benchmark()
+    b.counter = 0
+    before = len(IJ.progress)
+    b.show_progress("Median")
+    assert IJ.statuses[-1] == "!1/62 (Median)"
+    assert IJ.progress[before] == -(0.0 + 1 + 1) / 62 == -2 / 62
+    # A one-character message drops the parentheses (`:121`, `length()>1` and not `>0`).
+    b.show_progress("x")
+    assert IJ.statuses[-1] == "!2/62"
+    # `now_ms` past the 90 ms throttle, so the bar reports it would repaint as well as
+    # holding the state — `progress_bar.show`'s fourth step.
+    bar = progress_bar.ProgressBar()
+    assert bar.show(IJ.progress[before], now_ms=100) is True
+    assert bar.dual_display is True and bar.slow_x == pytest.approx(2 / 62)
+    assert bar.fast_x == 0.0, "a negative report resets the inner bar (:85-87)"
+
+
+def test_the_negative_index_arm_of_show_progress_index_and_the_zero_guard_together():
+    """`IJ.showProgress(int,int)`, both guards, in ij1's own order.
+
+    `wasNegative` is captured before the division and `finalIndex == 0` is tested after it,
+    so a zero final index erases the bar whatever the sign was.
+    """
+    before = len(IJ.progress)
+    IJ.show_progress_index(-3, 62)
+    IJ.show_progress_index(3, 62)
+    IJ.show_progress_index(-3, 0)
+    assert IJ.progress[before:] == [-4 / 62, 4 / 62, -1.0]
+
+
+# ---------------------------------------------------------------------------
+# ij.plugin.CommandFinder — the one row that runs
+# ---------------------------------------------------------------------------
+
+def test_find_commands_opens_the_finder_and_keeps_it_in_ij1s_static():
+    """`CommandFinder.java:436-481`'s build arm, through the seam `ui/` installs.
+
+    The window is whatever the listener returns — held opaquely, `ImagePlus.win`'s contract —
+    and the argument goes with it, because ij1 puts the initial search in the prompt.
+    """
+    executer._register_command_modules()
+    opened = []
+    sentinel = object()
+    command_finder.show_listener = lambda query: (opened.append(query), sentinel)[1]
+    executer.run("Find Commands...")
+    assert opened == [""]
+    assert command_finder.frame is sentinel
+
+
+def test_a_second_click_raises_the_window_it_finds_rather_than_building_another():
+    """`:441-442`'s `toFront` arm, which is why the static exists at all."""
+    executer._register_command_modules()
+    fronted = []
+
+    class Window:
+        def to_front(self):
+            fronted.append(self)
+
+    window = Window()
+    opened = []
+    command_finder.show_listener = lambda query: (opened.append(query), window)[1]
+    executer.run("Find Commands...")
+    executer.run("Find Commands...")
+    assert opened == [""], "the second click built nothing"
+    assert fronted == [window]
+    # A non-empty argument takes the rebuild arm instead — the divergence
+    # `ui/command_finder.search` rules. No row sends one: `executer.run` passes the table's
+    # argument, which is `""`, so this arm is reachable only by calling the class.
+    command_finder.CommandFinder().run("gauss")
+    assert opened == ["", "gauss"]
+
+
+def test_the_main_window_installs_the_seam_and_the_row_opens_the_real_finder(app):
+    """The row, end to end, against a real `MainWindow` and a real Qt window.
+
+    Three things at once, because they are one claim: the seam is installed at build time,
+    a click reaches `ui/main_window._open_finder_window`, and what comes back is the window
+    the effect reference saw — `command-effects.tsv:390`'s `wins=Results|Command Finder`,
+    which is a `WindowManager` non-image title and therefore this window's registration.
+    """
+    from pyfiji.ui.main_window import MainWindow
+
+    win = MainWindow()
+    assert command_finder.show_listener == win._open_command_finder
+    assert command_finder.frame is None
+    executer.run("Find Commands...")
+    finder = command_finder.frame
+    assert finder is win.command_finder
+    assert finder.isVisible()
+    assert finder.windowTitle() == "Command Finder"
+    # Membership by **identity** and not by title: `WindowManager`'s non-image list is
+    # process-wide and no fixture clears it, so a title test here would be answered by some
+    # other module's finder — three of them build one. `_no_leaked_finder_door` clears the two
+    # doors this ticket added and leaves that list alone, which is the pre-existing state.
+    assert finder in WindowManager.get_all_non_image_windows()
+    # A second click raises it and builds nothing — through the real static this time.
+    executer.run("Find Commands...")
+    assert command_finder.frame is finder
+    # And `dispose`'s half PyFiji can honour: hiding clears the static, so the next click
+    # goes back through the listener rather than raising a window nobody can see.
+    finder.hide()
+    assert command_finder.frame is None
+    assert finder not in WindowManager.get_all_non_image_windows()
+
+
+def test_with_no_listener_the_row_says_which_two_ways_there_are_to_install_one():
+    """The unset-door message, `image_plus.show`'s shape.
+
+    A `RuntimeError` and deliberately not a `NotTranscribed`: the row **is** built, and
+    filing a missing seam as PyFiji's shortfall would put a working row in the backlog.
+    """
+    executer._register_command_modules()
+    command_finder.show_listener = None
+    with pytest.raises(RuntimeError) as excinfo:
+        command_finder.CommandFinder().run("")
+    assert "command_finder.show_listener is unset" in str(excinfo.value)
+    assert not isinstance(excinfo.value, NotTranscribed)

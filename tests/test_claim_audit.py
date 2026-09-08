@@ -869,7 +869,38 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         about how many others there are; `ij1/printer.py`'s own docstring is where the rename
         is stated, so the next reader of this paragraph has somewhere to start.
 
-    **Eighteen to twenty with [#358](https://github.com/aseeber/PyFiji/issues/358)**, two
+    **Eighteen to twenty-six with [#321](https://github.com/aseeber/PyFiji/issues/321)**, the
+    largest arrival this set has had — seven refusals over seven ij1 classes — and **every one
+    of the eight names is a shape already on this list**. That is the finding: a submenu ticket
+    with no class in common produced no new *kind* of collision.
+
+      * `ThreadLister.run`, `JavaProperties.run`, `EventListener.run` and
+        `Benchmark.analyzeParticles` are the **fourth** shape a fourth through seventh time —
+        `FFT`'s, `Profiler.doOptions`' and `Printer.pageSetup`' instance: the refusing class's
+        own name inside the citation, on the commit that transcribed it. Not sharpenable for
+        their reason — the citation is the one thing in the sentence a reader can open, and
+        `test_command_registry`'s `sources` set requires every live refusal to cite the file
+        its arm stops in.
+      * `ControlPanel` is that shape without the method, and it arrives **twice over**: this
+        ticket's own sentence and `simple_commands`' `opencp`, which had said
+        *"ij.plugin.ControlPanel's tree window"* and was reworded on the same commit for
+        exactly the reason this set exists — the **dotted** name is ADR 0018's lie and the bare
+        one is the row's subject. `ImageMath` is the precedent and
+        `test_image_math.test_a_refused_arm_names_an_image_processor_method_and_not_this_class`
+        is the assertion on the other side of it.
+      * `WindowManager` and `Undo.setup` are `ImagePlus`' shape — **named as where something
+        is**, not as what is missing. `Control Panel...`' sentence says the row's window is one
+        `WindowManager` never hears about, which is a fact about a class PyFiji builds three
+        hundred lines of; `Benchmark`'s says `ImagePlus.paste`'s clicked arm is
+        `roi.startPaste(clipboard)` **plus** `Undo.setup(PASTE)`, and PyFiji has that half. A
+        sentence that named only the missing half would describe the arm wrongly.
+      * `IJ.currentMemory` is the same shape with the sign flipped, and it is the one of the
+        eight that is droppable: `Monitor Memory...`' sentence says the loop plots
+        `IJ.currentMemory`, which PyFiji has, and *"plots the memory in use"* would carry the
+        same meaning with no name in it. Kept because the name is the line a reader would open
+        (`ij.py:274`), and recorded here so the choice is visible rather than inherited.
+
+    **Twenty-six to twenty-eight with [#358](https://github.com/aseeber/PyFiji/issues/358)**, two
     entries from one ticket, and they are the **first pair where the class named is one the
     same commit built.** Every earlier entry is a class PyFiji does not have; these two are
     `ij.process.ImageStatistics`, which `ij1/image_statistics.py` transcribes.
@@ -906,6 +937,14 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "ResultsTable." + "show",
         "Profiler." + "doOptions", "ij.gui." + "Profile" + "Plot",
         "Printer." + "pageSetup",
+        # #321's eight. Spelled in halves like the rest, so this file is not its own hit —
+        # `prose_pins`' and `redaction_sweep`'s idiom, and the reason the assertion above can
+        # be a literal at all.
+        "Thread" + "Lister.run", "Java" + "Properties.run",
+        "Event" + "Listener.run", "Bench" + "mark.analyzeParticles",
+        "Control" + "Panel", "Window" + "Manager",
+        "Undo." + "setup", "IJ." + "currentMemory",
+        # #358's two.
         "ij.process." + "Image" + "Statistics",
         "ImageStatistics." + "getStatistics"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (

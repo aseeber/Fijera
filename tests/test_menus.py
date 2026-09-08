@@ -77,12 +77,13 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands,
-                        contrast_enhancer, edm, executer,
-                        fft, filters3d, gel_analyzer, hotkeys, image_math, imagej,
-                        lut_applier, menus, new_plugin, options, overlay_commands, prefs,
-                        printer, profiler, rank_filters, roi_defaults_dialog,
-                        simple_commands, thresholder, window_organizer, zoom)
+from pyfiji.ij1 import (analyzer, benchmark, binner, browser_launcher, clipboard,
+                        command_finder, commands, contrast_enhancer, control_panel, edm,
+                        event_listener, executer, fft, filters3d, frame_commands, gel_analyzer,
+                        hotkeys, image_math, imagej, java_properties, lut_applier,
+                        memory_monitor, menus, new_plugin, options, overlay_commands, prefs,
+                        printer, profiler, rank_filters, roi_defaults_dialog, simple_commands,
+                        thread_lister, thresholder, window_organizer, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2990,6 +2991,29 @@ HOTKEYS_ROWS = 7
 #: express.
 FFT_ROWS = (len(fft.MENU_ROWS) + len(fft.MENU_GAPS))
 
+#: `Plugins ▸ Utilities`' eight rows, [#321](https://github.com/aseeber/PyFiji/issues/321) —
+#: and the **first term in this arithmetic that is a submenu rather than a class**. Eight
+#: labels over eight ij1 classes, seven onto `NeedsMechanism` and one onto `runs`, so
+#: `NotBuilt` loses all eight and the matching addition below is `1`.
+#:
+#: Eight `len()`s rather than `8`, which is `RANK_FILTERS_ROWS`' reason with the unit changed:
+#: the day a mechanism lands, one of these modules moves a label from `MENU_GAPS` to
+#: `MENU_ROWS` and this total is expected **not** to move. That the eight terms are eight
+#: *files* is the ticket's finding rather than an inconvenience — a submenu at one tier is
+#: ADR 0014's unit and nothing says its rows share a class.
+#:
+#: **Four of the seven gaps name the same mechanism**, a non-image top-level window, which is
+#: why a submenu of eight unrelated classes cost the mechanism vocabulary one name.
+#: `tests/test_utilities_rows.py` is where that tally is asserted; here it is only the count.
+UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
+                      + len(thread_lister.MENU_GAPS)
+                      + len(event_listener.MENU_GAPS)
+                      + len(benchmark.MENU_GAPS)
+                      + len(control_panel.MENU_GAPS)
+                      + len(frame_commands.MENU_GAPS)
+                      + len(memory_monitor.MENU_GAPS)
+                      + len(command_finder.MENU_ROWS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -3456,6 +3480,13 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     the registry, so it cannot go stale; it is *asserted* as a literal so that a ticket which
     adds a fourth has to come here and say so.
 
+    **Three became four with [#321](https://github.com/aseeber/PyFiji/issues/321)**, and it
+    came here and said so: `Plugins ▸ Utilities ▸ Find Commands...` is `<popup> ▸ Find
+    Commands...` as well, and that ticket built the bar row. Four of Fiji's twelve popup
+    labels are now built bar rows, and the mechanism is unchanged — a click on the popup entry
+    still reaches `MacroInstaller.actionPerformed` and no `Executer`, which is why the residue
+    this test plants is what `PRE_TABLE` has to exclude.
+
     Asserted over a synthetic `<popup>` row rather than over an install, which is what makes
     this an offline reading of `command-inventory.tsv` and not a claim about a machine.
     """
@@ -3464,7 +3495,8 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
                     if r["path"].startswith("<popup> > ")]
     built_popup = [l for l in popup_labels
                    if l in commands and command_survey.is_built(commands[l][0], l)]
-    assert sorted(built_popup) == ["Duplicate...", "Original Scale", "Rename..."], built_popup
+    assert sorted(built_popup) == ["Duplicate...", "Find Commands...",
+                                   "Original Scale", "Rename..."], built_popup
     assert not [r for r in ours if r["path"].startswith("<popup> > ")], (
         "no install, so the twelve are absent and the residue below is the whole of it")
 
@@ -4078,6 +4110,32 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `setup` and the 280 lines under it are graded by the
                                   # javadoc's own error bound instead.
                                   - len(edm.MENU_ROWS)
+                                  # **`- len(binner.MENU_ROWS)` as of
+                                  # [#353](https://github.com/aseeber/PyFiji/issues/353)**,
+                                  # one row off `NotBuilt` and one onto `runs` — the fourth
+                                  # term of that shape after `zoom`, `window_organizer` and
+                                  # `edm`, and the first of the four that had to build
+                                  # something outside its own class to get there. What
+                                  # `Bin...` needs beyond the bin is three statements of
+                                  # `ImagePlus.setProcessor2` that `set_stack` had never
+                                  # carried, and the third of them is a method on all three
+                                  # implementations of #295's window protocol. The class
+                                  # itself is forty lines of arithmetic; the row was not.
+                                  - len(binner.MENU_ROWS)
+                                  # **`- UTILITIES_ROWS_321` as of
+                                  # [#321](https://github.com/aseeber/PyFiji/issues/321)**,
+                                  # eight rows off `NotBuilt`, one onto `runs` and seven onto
+                                  # `NeedsMechanism` — and the first term here that is a
+                                  # **submenu** rather than a class, so it is the first whose
+                                  # `len()`s come out of eight different files. See the
+                                  # constant. No popup addend: three of the eight are drawn on
+                                  # the image popup too (`Control Panel...`,
+                                  # `Monitor Memory...`, `Find Commands...`) and this tier has
+                                  # no install, so the twelve popup rows are absent — which is
+                                  # `test_a_popup_row_whose_label_is_built_is_not_counted_as_running`'s
+                                  # premise and the reason the addend the class terms above
+                                  # needed is not needed here.
+                                  - UTILITIES_ROWS_321
                                   # **`- len(contrast_enhancer.MENU_ROWS)` as of
                                   # [#358](https://github.com/aseeber/PyFiji/issues/358)**,
                                   # one row off `NotBuilt` and one onto `runs` — the fourth
@@ -4243,6 +4301,34 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # host.
                                + len(edm.BUILT_LABELS)
                                # **`BUILT_LABELS` a tenth time and the equality holds a
+                               # tenth**, trivially: #353's class has one row, it runs,
+                               # `binner.BUILT_LABELS` is the whole of its `MENU_ROWS`, it
+                               # declares no `MENU_GAPS` and `UNBUILT_ARMS` is untouched an
+                               # eleventh time. A one-row class cannot split, so this term
+                               # says nothing about where a split gets drawn — it is here
+                               # because the three spellings have to keep agreeing, and the
+                               # day somebody adds a second `Transform` row to this module
+                               # is the day it starts saying something.
+                               + len(binner.BUILT_LABELS)
+                               # **`+ len(command_finder.MENU_ROWS)` as of
+                               # [#321](https://github.com/aseeber/PyFiji/issues/321)**, and
+                               # it is the one row of that ticket's eight that runs — the
+                               # other seven are inside `UTILITIES_ROWS_321` above with no
+                               # addition here. **`MENU_ROWS` and no `BUILT_LABELS`**, which
+                               # `executer.ROW_DECLARATIONS` requires only of a module with
+                               # more than one label: this module has exactly one and a click
+                               # runs it, so the third spelling would be a copy of the first.
+                               #
+                               # The interesting part of this term is that nothing was built
+                               # for it: `ij1/command_finder.py` has been a transcription
+                               # since #15 and `ui/command_finder.py` its window, so what
+                               # #321 added was a `MENU_ROWS`, a static and a seam. A row can
+                               # sit in `NotBuilt` — *"ij1 answers this row with
+                               # ij.plugin.CommandFinder"* — while the class it names is
+                               # transcribed and its window is on screen, which is what
+                               # `executer.MECHANISM_GAPS`' docstring calls the sentence that
+                               # is *"true and useless"*.
+                               + len(command_finder.MENU_ROWS)
                                # tenth**, on the shortest tuple this arithmetic has: #358's
                                # one row runs, `contrast_enhancer.BUILT_LABELS` is the whole
                                # of its `MENU_ROWS`, it declares no `MENU_GAPS` and
@@ -4657,7 +4743,37 @@ BACKLOG_GROUPS = 64
 #: wrote until now. This is the second entry here where the expensive half was already
 #: committed (#326's was a reference, this one a transcription), and both were found by reading
 #: the tree before the class.
-#: **286 -> 285 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and it is the
+#: **286 -> 285 with [#353](https://github.com/aseeber/PyFiji/issues/353)**, one of one and no
+#: residue — a fourth ticket leaving none, and the smallest ticket on this list: one class, one
+#: row, one submenu, one tier.
+#:
+#: The entry is worth its lines for what the row cost *outside* its class. `ij.plugin.Binner` is
+#: forty lines of block arithmetic, and the six keys its cell moves are two dimensions, a stack
+#: digest, an ROI, a threshold and a window frame — of which **three** are statements of
+#: `ImagePlus.setProcessor2` that `image_plus.set_stack` had never carried
+#: (`ImagePlus.java:792`, `:846`, `:879-880`). The third of them wanted `updateImage` on all
+#: three implementations of #295's window protocol, including the stand-in inside
+#: `command_survey.precondition`. So the smallest ticket on this list is the first whose class
+#: was the cheap half, and the shape it adds is a row that is blocked by the *host* rather than
+#: by a mechanism: nothing was missing from ij1's algorithm and three lines were missing from
+#: the image.
+#:
+#: **The reference it owed was already committed**, a third time after #326 and #324:
+#: `command-effects.tsv:224` carries a digest of every binned slice on both specimens, and
+#: `image_window.frame_size` derives the frame the row re-packs to. No launch.
+#: **285 -> 284 with [#321](https://github.com/aseeber/PyFiji/issues/321)**, one of **eight**
+#: rows — and it is the entry that shows what this number is not. That ticket discharged all
+#: eight rows of `Plugins ▸ Utilities` and seven of them stay right here, because a
+#: `NeedsMechanism` row is still in the backlog by #147's rule: it turns green the day its
+#: mechanism lands, and the mechanism queue is where it is counted.
+#:
+#: So this figure moved by one where the ticket moved eight, `BACKLOG_GROUPS` is 64 either way
+#: and `TICKETS` does not move at all — the group and the ticket both survive on their seven
+#: remaining rows. **The destination oracle is the thing that saw this ticket land**
+#: (`.claude/ralph/destination_check.py`), which is exactly what #321's own body warned:
+#: *"Do not read the backlog count as the oracle — an honest transcription can leave it
+#: unmoved."* Here it left it nearly unmoved.
+#: **284 -> 283 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and it is the
 #: narrowest entry in this list: one row, `Process ▸ Enhance Contrast...`, off a class ticket
 #: that held exactly it. What is worth reading is not the -1 but the **two modules** it took
 #: — `ij1/contrast_enhancer.py` for the class and `ij1/image_statistics.py` for the class it
@@ -4667,7 +4783,7 @@ BACKLOG_GROUPS = 64
 #: `docs/wayfinder/contrast-enhancer-rows.md` §1. **Two modules per discharged row is the
 #: widest ratio this list records** — every earlier entry is one module or none, and #308's
 #: is one module for two rows.
-BACKLOG_ROWS = 285
+BACKLOG_ROWS = 283
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -4908,6 +5024,14 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     collision left with the row. The ratchet is self-extinguishing in the same way ADR 0021's
     mark is, and for the same reason: its subject is the work that is left.
 
+    **Eleven became ten with [#321](https://github.com/aseeber/PyFiji/issues/321)**, and the
+    row that left is `Plugins ▸ Utilities ▸ Find Commands...` — a menu-bar row with a `<popup>`
+    twin, so it was one of the eight inert-for-a-good-reason pairs. Its two siblings in the
+    same submenu, `Control Panel...` and `Monitor Memory...`, are still here: their rows are
+    discharged but they **refuse**, so they stay in `backlog_rows` and their collisions stay
+    with them. That is the same asymmetry `BACKLOG_ROWS` records from the other side — a
+    ticket that discharges eight rows takes one of them out of this population.
+
     Three rows read `(no reference row)` and were the visible defect. Twelve more took their
     `klass`, `arg` and `iface` from **the other row of a label pair** —
     `Plugins ▸ Utilities ▸ Search...` from `<popup> > Search...`, `Plugins ▸ New ▸ Plugin` from
@@ -4969,13 +5093,16 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     collided = [(r["path"], by_label[r["label"]], by_path[at_path.get(r["path"], r["path"])])
                 for r in backlog if r["path"] not in missing
                 and by_label[r["label"]]["path"] != at_path.get(r["path"], r["path"])]
-    assert len(collided) == 11, [p for p, _, _ in collided]
+    assert len(collided) == 10, [p for p, _, _ in collided]
     for path, wrong, right in collided:
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
 
     twins = [p for p, wrong, _ in collided if wrong["path"].startswith("<popup> > ")]
-    assert len(twins) == 7, twins        # 8 until #295 built `Original Scale`
+    # 8 until #295 built `Original Scale`, 7 until #321 built `Find Commands...` — both of
+    # them a menu-bar row whose `<popup>` twin was one of the eight, so the whole of both
+    # tickets' effect on this list is in this line.
+    assert len(twins) == 6, twins
     four = [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")]
     assert four == [
         "Plugins > New  > Plugin", "Plugins > New  > Plugin Filter",
@@ -5198,13 +5325,25 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: **#304's signature is about which half moves, not about finishing**, and here the half that
 #: moved belongs to no class at all. Read the two halves, never the total — a fourth time, and
 #: the first from the submenu side.
+#: **90 → 89 with [#353](https://github.com/aseeber/PyFiji/issues/353), and it is the *class*
+#: half that moves** — 67 → 66 and 23 held, which is the mirror of the entry above it.
+#:
+#: `ij.plugin.Binner` backs one row in one submenu at one tier, so it does not span — but the
+#: tier is specimen-dependent, so it **measures**, and `ticket_key`'s second clause files a
+#: measuring class under its own ticket whatever its span. That is the whole reason #353 existed
+#: as a class ticket at all, and emptying it takes the class key with it.
+#:
+#: **The submenu half does not move because the group survives without it.**
+#: `Image ▸ Transform @ specimen-dependent` still holds `Transformer`'s four rows,
+#: `StackReverser`, `Rotator` and `Translator`, so `BACKLOG_GROUPS` is 64 either way. Read the
+#: two halves, never the total — a fifth time, and the first from the class side since #325.
 #: **#358 empties a whole ticket with one row**, so `TICKETS` and `TICKETS_BY_CLASS` move
 #: together and `TICKETS_BY_SUBMENU` does not — `ij.plugin.ContrastEnhancer @ all tiers` was
 #: a class ticket because it *measures*, and its group `Process @ specimen-dependent` keeps
 #: four other rows on other classes. Read the two halves, never the total: a fifth time, and
 #: the first where the class half moves alone.
-TICKETS = 89
-TICKETS_BY_CLASS = 66
+TICKETS = 88
+TICKETS_BY_CLASS = 65
 TICKETS_BY_SUBMENU = 23
 
 
@@ -5341,8 +5480,25 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # which both rules key identically. So the gap holds at 28 for the one reason the five
     # entries above could not demonstrate — a ticket the two rules agree about.
     #
+    # The `measures` clause is therefore still waiting to be the sole reason for a ticket, and
+    # is now six class tickets and one submenu ticket into that wait.
+    #
+    # **62 held and the gap moved: 28 → 27 with
+    # [#353](https://github.com/aseeber/PyFiji/issues/353), and the wait is over.**
+    # `ij.plugin.Binner` is one row in one submenu at one tier, so `spans` is false — and the
+    # tier is specimen-dependent, so `measures` is true. It is the first finished ticket the
+    # second clause was the **sole** reason for, which is what the seven entries above spent
+    # their lines predicting and what the whole clause was added for. The signature is the one
+    # none of them had: `TICKETS` falls and `span_only` does not, because under the `span_only`
+    # rule this row was never a ticket of its own at all — it keyed to
+    # `Image ▸ Transform @ specimen-dependent`, a group that still holds `Transformer`'s four
+    # rows, `StackReverser`, `Rotator` and `Translator` and is therefore still there.
+    #
+    # So the pair is now a *measurement of the clause* rather than a demonstration that the two
+    # rules cover the same rows: 27 is the number of tickets `spans` alone would not have
+    # raised, and it has fallen by one because one of them is finished.
     # **THE WAIT IS OVER, and [#358](https://github.com/aseeber/PyFiji/issues/358) is what
-    # ended it: gap 28 → 27, `span_only` unmoved at 62.** Six entries above this one say the
+    # ended it: gap 27 → 26, `span_only` unmoved at 62.** Six entries above this one say the
     # `measures` clause is still waiting to be the sole reason for a ticket. It was the sole
     # reason for `ij.plugin.ContrastEnhancer @ all tiers`: **one** row,
     # `Process ▸ Enhance Contrast...`, in one submenu at one tier — so `spans` is false in
@@ -5359,7 +5515,7 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     #
     # So the two clauses are now each demonstrated as load-bearing on their own, which is what
     # this test claims in its name and what it could only half-assert for seven tickets.
-    assert TICKETS - len(span_only) == 27, "computed, because writing it down went stale twice"
+    assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
     assert len(span_only) == 62
     owed = collections.defaultdict(set)
     for row in backlog:
@@ -5572,6 +5728,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # line was the four EDM rows alone and goes with them. Both figures are *right* about their
     # own rule; what separates them is whether a group's last row belongs to the class the
     # ticket was about.
+    # **[#353](https://github.com/aseeber/PyFiji/issues/353) moves the chosen rule by one and
+    # leaves *both* rivals standing still** — 64/120 and 78/17 unmoved against `TICKETS`
+    # 90 → 89. That is the strongest entry this comment has, and it is the `measures` clause
+    # finally doing what it was added for: `ij.plugin.Binner`'s one row does not span, so both
+    # rivals — for a class that is not in `spanning`, the second rule *is* the first — file it
+    # under `Image ▸ Transform @ specimen-dependent`, a group four other backlog classes are
+    # still in. Both therefore report a queue that has not shrunk, over a ticket that is
+    # finished. Neither is wrong about its own rule; what neither can express is a row owing a
+    # purpose-built reference of its own, which is the whole property the second clause names.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
                  else (r["submenu"], r["tier"])) == (78, 17)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)

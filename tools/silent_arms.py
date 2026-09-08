@@ -260,7 +260,14 @@ WINDOW = 4
 #: 145 block sites and went red on this clause in the merge gate; the 145th was an item in that
 #: module's block describing an arm that IS transcribed and read live, `titlebarHeight`'s Mac
 #: test, which was never an absence and now lives only in the function's own docstring.
-POPULATION_FLOOR = 168
+#: **209 with [#321](https://github.com/aseeber/PyFiji/issues/321)**, forced a third time and by
+#: the largest jump this bound has taken: seven new modules, `block` 144 -> 179 and `inline`
+#: 50 -> 63, so 179 cleared the old floor by eleven. Set above 179 with the same headroom --
+#: about a sixth -- for the third time, and the reason is worth keeping now that it has happened
+#: three times: **this number tracks the corpus and not the defect rate**, so a ticket that adds
+#: modules moves it and a ticket that adds findings does not. What the clause is for is the
+#: *loss* of half the corpus, which no ticket has ever caused.
+POPULATION_FLOOR = 209
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
@@ -372,7 +379,33 @@ POPULATION_FLOOR = 168
 #: **module-level** exposure and the readings are all **row-level**: one module docstring naming
 #: one unreachable arm exposes every row that module backs. A pin that rose only when a *reached*
 #: arm was named would need the reachability argument this tool's own NOTE says it does not make.
-#: **65 -> 66 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and it is the
+#: **65 -> 66 with [#353](https://github.com/aseeber/PyFiji/issues/353)**, and it is the ninth
+#: consecutive entry, so the reading above is due a correction rather than a ninth repetition.
+#: `ij1/binner.py` backs one row, names two absences and declares no `MENU_GAPS`, so the row
+#: joins the bound — but this time the two absences are on arms the code **raises** on rather
+#: than on arms it silently takes: an inverting palette and a multi-channel hyperstack each end
+#: in a `NotTranscribed` that names its missing method. That is the *declared* half of what this
+#: pin cannot see, and it is why the count rising by one here says nothing worse about the row
+#: than that the module has a docstring section. What would deserve the alarm is an absence with
+#: no raise behind it, which is the distinction the tool's own NOTE says it does not draw.
+#:
+#: **66 -> 67 with [#321](https://github.com/aseeber/PyFiji/issues/321)**, and the module is
+#: **`ij1/command_finder.py`** rather than any of that ticket's seven new ones: those seven all
+#: declare `MENU_GAPS`, so their rows are in `MECHANISM_GAPS` and this pin does not see them.
+#: What it sees is the eighth row, `Plugins ▸ Utilities ▸ Find Commands...`, which **runs** —
+#: on a module that has named four absences since [#15](https://github.com/aseeber/PyFiji/issues/15)
+#: and had no row to expose until now.
+#:
+#: The four are `Apply LUTs`, `Close window after running command`, the Source/Help/Commands
+#: buttons and `JTable`'s keyboard scrolling, and every one of them is a **widget of the
+#: window** rather than an arm of the row: the row's whole recorded observable is that the
+#: window appears (`command-effects.tsv:390`, `wins=Results|Command Finder`), and a checkbox
+#: nobody clicked is not an arm anything took. So this is a tenth consecutive entry of the
+#: same shape, and the sharper version of it — the exposure is not a docstring naming an
+#: unreachable arm, it is a docstring naming widgets the surface does not have, which no
+#: row-level reachability argument can even be asked about.
+#:
+#: **67 -> 68 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and it is the
 #: ninth consecutive entry with the same account: `ij1/contrast_enhancer.py` backs one row
 #: and names one absence, and the absence is `equalize(imp)`'s 32-bit arm — a pixel type
 #: `Process ▸ Enhance Contrast...` reaches only when *Equalize histogram* is ticked on a
@@ -385,7 +418,7 @@ POPULATION_FLOOR = 168
 #: and rejected on the merits**: `MENU_GAPS` would have kept this pin at 65 and put the row
 #: in the mechanism queue instead, where it would have read as unbuilt for a dialog it needs
 #: on a quarter of its inputs. A rise here is the price of not lying in the other index.
-ROW_EXPOSURE = 66
+ROW_EXPOSURE = 68
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

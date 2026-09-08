@@ -354,7 +354,41 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: measured behaviour, and everything past the guard is arithmetic with no host in it. A module
 #: can only move `MODULES` alone when what it transcribes needs nothing PyFiji lacks; three of
 #: the four so far are window arrangement and one is a distance transform.
-#: **130 -> 132 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and all three
+#: **130 -> 131 and 138 -> 140 with [#353](https://github.com/aseeber/PyFiji/issues/353)**,
+#: and `WHOLE_BODY_REFUSALS` holds at 29 — one file (`ij1/binner.py`) with **two** raises in
+#: it, neither of them a whole body. That combination is what the third pin is for: both
+#: refusals sit mid-method, inside `shrink`'s z-arm and inside `_shrink`, so a caller reaches
+#: each only after the method has already done work. `claim_audit.refusing_functions` sees
+#: neither, and the row the file backs runs.
+#:
+#: Two raises against one built row is the shape a class earns when its own method has arms
+#: nothing measured can enter: an inverting palette and a multi-channel hyperstack, neither on
+#: either specimen. `docs/wayfinder/binner-rows.md` §5 is which.
+#:
+#: **131 -> 138, 140 -> 148 and 29 -> 36 with
+#: [#321](https://github.com/aseeber/PyFiji/issues/321)**, the largest move all three pins have
+#: made in one ticket — and the shape is a **submenu** ticket rather than a class one, which is
+#: the first time this list has had one. Seven new modules for seven ij1 classes
+#: (`java_properties`, `thread_lister`, `event_listener`, `benchmark`, `control_panel`,
+#: `frame_commands`, `memory_monitor`), eight raises among them, and seven of the eight whole
+#: bodies.
+#:
+#: **Seven of the eight raises are the `_refuse` two-liner** — one per module, the idiom's
+#: eleventh through seventeenth uses — so seven of them are whole bodies by construction and
+#: the third pin moves with the second. Where each module's *row* stops is a different
+#: question and this pin cannot see it: `control_panel.load` refuses after four transcribed
+#: statements and `benchmark.analyze_particles` after one, and both reach a `_refuse` whose
+#: body is the raise alone.
+#:
+#: **The eighth raise is the one that is not a whole body, and it is a second class's
+#: absence.** `benchmark.run` raises inline for the delegate arm at `Benchmark.java:36`, where
+#: a 512x512 RGB current image is handed to `ij.plugin.filter.Benchmark` — a different class in
+#: a different package, so it cannot share the row's sentence, and the raise therefore sits
+#: mid-method behind the guard that reads the image. That is the same shape #353's two raises
+#: had for the opposite reason: theirs were arms nothing measured could enter, this one is an
+#: arm neither specimen takes.
+#:
+#: **138 -> 140 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and all three
 #: pins move — two modules for one row, which is the widest ratio this list has and is the
 #: whole shape of that ticket. `ij1/contrast_enhancer.py` is the row's class and
 #: `ij1/image_statistics.py` is the class it reads seven fields off and computes none of
@@ -362,7 +396,7 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: (`analyzer.py:52`, `rank_filters.py:169`, `fft.py:85`, `byte_processor.py:143`,
 #: `image_converter.py:287`) without any of them being able to build it.
 #:
-#: `REFUSING_DEFS` **138 -> 142 is a net of five arrivals and one departure**, and the
+#: `REFUSING_DEFS` **148 -> 152 is a net of five arrivals and one departure**, and the
 #: departure is the interesting half: `rank_filters.set_display_range` stopped refusing,
 #: because the mechanism it named — `ContrastEnhancer.stretchHistogram(ip, 0.5)` — is what
 #: #358 built. So this pin has a *downward* component for the first time in this list's
@@ -371,9 +405,9 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: are two `_refuse` two-liners (the eleventh and twelfth), `image_statistics.get_histogram`'s
 #: unreachable fifth pixel type, and `_do_calculations`' two guards on a stack shape ij1's
 #: one-argument constructor cannot produce.
-MODULES = 132               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 142         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 31    # of those, the ones `claim_audit.refusing_functions` also sees
+MODULES = 140               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 152         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 38    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
