@@ -64,12 +64,40 @@ Named rather than silently missing:
 
 What *is* here is the part a search is: the row set, the four columns, the match
 rule, and the ordering.
+
+THE MENU ROW, WHICH THIS MODULE COULD ANSWER BEFORE IT DID
+==========================================================
+
+[#321](https://github.com/aseeber/PyFiji/issues/321) registers
+`Plugins > Utilities > Find Commands...`, and the finding is that **nothing was missing**.
+This class had been transcribed since [#15](https://github.com/aseeber/PyFiji/issues/15) for
+Fiji's search field, `ui/command_finder.CommandFinderWindow` had been the window since, and
+`WindowManager` had been registering it from `showEvent` since
+[#326](https://github.com/aseeber/PyFiji/issues/326) — while the row ij1 answers with this
+same class went on saying `NotBuilt`, i.e. *"ij1 answers this row with
+ij.plugin.CommandFinder"*, to a user in front of a working Command Finder. That is exactly
+the sentence `executer.MECHANISM_GAPS`' docstring calls *"true and useless once the class is
+transcribed"*, and it was the last row in `Plugins > Utilities` anybody would have looked at
+for it: seven of the submenu's eight rows end in a window PyFiji has not got, and this one
+ended in the only one it has.
+
+Its whole recorded observable is that window: `command-effects.tsv:390` is
+`wins=Results|Command Finder` on both specimens, 73 ms and 76 ms, and nothing else moves.
+
+**One divergence, and it is the one `search` already ruled.** `run(initialSearch)` disposes
+its frame and rebuilds it for a non-empty query (`:437-444`) *"at the same screen location"*;
+PyFiji keeps one widget and re-queries it, which `ui/command_finder.search` records and
+`ui/command_finder.hideEvent` completes by clearing `frame` here — so the two agree on what
+is on screen and differ on whether the object survives. The row itself sends `""` (a bare
+class name in `IJ_Props.txt` `utilities02`), so a click takes the `toFront` arm or the build
+arm and never the dispose.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 
 from pyfiji.ij1 import executer
+from pyfiji.ij1 import window_manager
 
 #: CommandFinder.java:44-45. The table is 640 px wide and shows 18 rows; ij1 gets
 #: its height from `table.getRowHeight()*TABLE_ROWS` (`:531`) rather than from a
@@ -244,3 +272,94 @@ def run_command(label):
     scanning `threading.enumerate()` and guessing which thread was the command's.
     """
     return executer.do_command(label)
+
+
+# ---------------------------------------------------------------------------
+# The menu row — #321
+# ---------------------------------------------------------------------------
+
+#: `CommandFinder.java:48`, `private static JFrame frame` — **held opaquely, never called
+#: into**, exactly as `ImagePlus.win` is (`image_plus.py:739`). What it is for is the two
+#: tests at `:437-443`: whether a finder is already up, and therefore whether a click raises
+#: one or builds one.
+#:
+#: A module global rather than a class attribute because that is what ij1's `static` is, and
+#: for `image_plus.clipboard`'s second reason: a class attribute would let one instance shadow
+#: it, and `Executer` builds a fresh `CommandFinder` per click.
+#:
+#: **Cleared by `ui/command_finder.hideEvent`**, which is ij1's `dispose()` nulling it
+#: (`:483-488`). Without that clearing, a click after the user closed the window would take
+#: the `to_front` arm on a hidden widget and do nothing at all — the silent row ADR 0018 §3
+#: refuses to have.
+frame = None
+
+#: What `ui/` installs so that this class can open its window — the same seam as
+#: `image_plus.show_listener`, `IJ.status_listener` and `progress_bar`'s, and installed by
+#: `ui/main_window.MainWindow.__init__`.
+#:
+#: Called with the initial search string and **returns the window**, which is then `frame`
+#: above. The argument is passed because ij1 passes it: `:562-563` puts it in the prompt after
+#: the frame is built, and the two callers of the far end — this row and Fiji's search field —
+#: differ only in what they put there.
+show_listener = None
+
+
+class CommandFinder:
+    """CommandFinder, CommandFinder.java:42-716 — the `PlugIn` half, which is `run`.
+
+    The rest of the class is the model this module already transcribes and the window
+    `ui/command_finder.py` draws; this is the door `Executer` opens.
+    """
+
+    def run(self, arg):
+        """run(String initialSearch), CommandFinder.java:436-481.
+
+            if (frame != null) {
+                if (initialSearch != null && !initialSearch.isEmpty())
+                    frame.dispose();          // rebuild with the new search string
+                else { WindowManager.toFront(frame); return; }
+            }
+            ... build the model, sort it, then frame = new JFrame("Command Finder") ...
+
+        Three arms, and the row takes two of them: with a finder up and no query it raises
+        that window and returns, and otherwise it opens one. The **dispose-and-rebuild** arm
+        is a divergence this module's docstring rules — PyFiji re-queries one widget — so a
+        non-empty argument reaches the same listener with the query in it.
+
+        The model between the tests and the frame (`:445-471`) is not rebuilt here: it is
+        `command_actions()`, which `ui/command_finder.CommandFinderWindow` reads when it is
+        constructed and which is derived from `executer.COMMANDS` rather than cached. ij1 has
+        to rebuild because its `commandsHash` is a field; here there is nothing to invalidate.
+        """
+        global frame
+
+        if frame is not None and not arg:                      # :437, :441
+            # `WindowManager.toFront` is a **module function** here and a static there:
+            # `window_manager.to_front` says why it is not a method on the manager.
+            window_manager.to_front(frame)                     # :441
+            return                                             # :442
+        if show_listener is None:
+            raise RuntimeError(
+                "CommandFinder.run has no way to open a window: "
+                "command_finder.show_listener is unset. Install ui/main_window "
+                "(the application does) or build a CommandFinderWindow directly "
+                "(a test does).")
+        frame = show_listener(arg)                             # :476-481
+
+
+# ---------------------------------------------------------------------------
+# Row declarations — executer.ROW_DECLARATIONS
+# ---------------------------------------------------------------------------
+
+#: The one row this class answers, keyed to the argument the command table sends —
+#: `IJ_Props.txt` `utilities02` is `"Find Commands...[l]"`, a bare class name, so the argument
+#: is `""` and `run("")` is the live path.
+#:
+#: **No `BUILT_LABELS`**, which `executer.ROW_DECLARATIONS` requires only of a module whose
+#: `MENU_ROWS` holds more than one label: this one holds one and a click runs it.
+MENU_ROWS = {
+    "Find Commands...": "",
+}
+
+#: The class those labels run — `executer.ROW_DECLARATIONS`' second name.
+MENU_COMMAND = CommandFinder

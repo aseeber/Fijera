@@ -120,9 +120,17 @@ class CommandFinderWindow(QWidget):
         `Prefs.set("command-finder.close", closeWhenRunning)` (`:485`) is the other half of
         `dispose` and is not here: `closeWhenRunning` is one of the two checkboxes
         `ij1/command_finder.py` names as absent, so there is no state to save.
+
+        **`frame = null` (`:486`) is here as of
+        [#321](https://github.com/aseeber/PyFiji/issues/321)**, and it is what makes the menu
+        row work twice. `CommandFinder.run` raises an existing finder and returns (`:441-442`);
+        with the static left set after a hide, the second click would raise a hidden widget and
+        the row would go silent — so the half of `dispose` PyFiji *can* honour is the one that
+        says there is no window any more.
         """
         super().hideEvent(e)
         WindowManager.remove_window(self)                  # :484
+        command_finder.frame = None                        # :486
 
     def to_front(self):
         """`java.awt.Window.toFront()` — what `Window ▸ Show All` does to a registered window.

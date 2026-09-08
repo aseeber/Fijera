@@ -235,6 +235,33 @@ def _no_leaked_dialog_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_finder_door():
+    """Shut `command_finder`'s two process-wide doors after every test.
+
+    The same caution as `_no_leaked_dialog_door`'s, applied to the seam
+    [#321](https://github.com/aseeber/PyFiji/issues/321) added for
+    `Plugins ▸ Utilities ▸ Find Commands...`. Both globals leak in a way that is worse than a
+    stale value:
+
+    * `show_listener` is the door. A module that built a `MainWindow` leaves it installed, so a
+      later test running that row would open a **real Qt window** off a command thread — which
+      is `_no_leaked_dialog_door`'s own failure, one seam over.
+    * `frame` is `CommandFinder`'s static, and a stale one is the *silent* half: `run` raises an
+      existing finder and returns (`CommandFinder.java:441-442`), so a leaked non-`None` frame
+      makes the row do nothing at all in a later test — and a row that does nothing is exactly
+      what ADR 0018 §3 refuses to have, so it must not be reachable by test order either.
+
+    After rather than before, like the two fixtures above, so a test that installed a listener
+    can still inspect what it captured.
+    """
+    from pyfiji.ij1 import command_finder
+
+    yield
+    command_finder.show_listener = None
+    command_finder.frame = None
+
+
+@pytest.fixture(autouse=True)
 def _no_launch_off_this_suite():
     """Nothing in this suite opens an Explorer window or a browser tab.
 

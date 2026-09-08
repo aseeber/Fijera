@@ -923,6 +923,35 @@ MECHANISM_NAMES = (
     # `java.awt.print.PrinterJob` there would have no node in the class graph, which #290
     # measured as a reading that goes red rather than quiet.
     ("java.awt.print.PrinterJob", r"java\.awt\.print\.PrinterJob"),
+    # [#321](https://github.com/aseeber/PyFiji/issues/321)'s **one**, over one of
+    # `Plugins > Utilities`' eight rows -- and the reason it is only one is the ticket's
+    # finding: seven of those eight rows end in a **window that is not an image**, which
+    # `a non-image top-level window` above has named since this table existed, and the
+    # eighth's window is the one PyFiji has.
+    #
+    # `Monitor Events...` is the row, and it is the one whose recorded observable PyFiji
+    # could otherwise produce: `command-effects.tsv:393` is `wins=Results|Log; log=
+    # EventListener started`, and `IJ.log` is built. What stops it is one statement
+    # earlier -- `EventListener.run` subscribes to four listener registries (`:15-18`)
+    # before it logs, and PyFiji publishes no ij1 event at all.
+    #
+    # **Named for the registry and not for the four emitters**, which is
+    # `a menu bar that gains a row after the build`'s shape: the four lists are three
+    # lines each, and building them without their publishers would give this row a click
+    # that registers four objects and hears nothing for ever -- #141's eleven-row defect,
+    # and worse than a refusal by ADR 0018 §2's own reading. Not named for a class either:
+    # `ij.IJEventListener`, `ij.CommandListener`, `ij.ImageListener` and
+    # `ij.gui.RoiListener` are **four** interfaces and the row waits on all four at once,
+    # so one of them in this column would price a quarter of the gap.
+    #
+    # **`mechanism_reach.SITES` has four nodes for it, and it had to**: that tool's `--check`
+    # fails a name declared here with no site there, in as many words -- *"so this reading is
+    # silently blind to it"* -- so #290's *"a name here with no site there is a mechanism the
+    # ranking would have been blind to"* is enforced rather than advisory. All four are ij1
+    # methods (`IJ.addEventListener`, `Executer.addCommandListener`,
+    # `ImagePlus.addImageListener`, `Roi.addRoiListener`), unlike the growth pass and
+    # `PrinterJob` two entries up, so there was a node to point at.
+    ("a listener registry", r"listener registr"),
 )
 
 

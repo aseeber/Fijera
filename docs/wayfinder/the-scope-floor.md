@@ -69,6 +69,21 @@ The six candidates that are **not** ruled, and why — this is the part a future
   printed property list be — not an impossibility. Whoever takes those rows decides it; they are
   not `NoFaithfulForm`'s.
 
+  > **Taken and ruled by [#321](https://github.com/aseeber/PyFiji/issues/321), and two things
+  > in this bullet are wrong.** The row is `Plugins ▸ Utilities ▸ ImageJ Properties` — there is
+  > no `Help` row of that name; `IJ_Props.txt` `utilities12` is the only entry naming the class
+  > and `command-inventory.tsv:754` has it at one path. And **neither row reaches the fidelity
+  > question**: `JavaProperties` stops on its *first* statement, `show("java.version")`, which
+  > asks `System.getProperty` — the absence `IJ.getDirectory`'s `home`, `cwd` and `temp` arms
+  > are already declared for in this very document's `_UNBUILT_ARMS` — and `ThreadLister` stops
+  > at its `TextWindow`. Both are ordinary mechanism refusals on mechanisms already declared,
+  > and this bullet's *"an analogue with different values"* does not describe the harder half:
+  > `Thread.getPriority` and `java.lang.ThreadGroup` have no Python counterpart **at all**.
+  > The ruling made anyway, because the next reader asks: *a JVM fact is a divergence and an
+  > unbuilt PyFiji arm is a gap, and a row is filed under the gap* — which is
+  > `imagej.version()`'s decision (#15) rather than new vocabulary.
+  > `docs/wayfinder/utilities-rows.md` §2.
+
 ## 3. Why the class needed a name and could not have a derived one
 
 The three existing refusals are decided by a property something can be asked at run time, which
