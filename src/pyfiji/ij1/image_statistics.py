@@ -1,0 +1,1126 @@
+"""TRANSCRIPTION — ij/process/ImageStatistics.java and four of its five subclasses.
+
+`ByteStatistics`, `ShortStatistics`, `FloatStatistics`, `ColorStatistics` and
+`StackStatistics`, restricted to **the measurement options `MIN_MAX` and `MODE` reach**
+plus everything the four constructors do unconditionally. Findings:
+`docs/wayfinder/contrast-enhancer-rows.md`
+([#358](https://github.com/aseeber/PyFiji/issues/358)).
+
+THIS CLASS WAS NAMED BY FIVE MODULES BEFORE IT WAS WRITTEN, AND NONE OF THEM COULD BUILD IT
+===========================================================================================
+
+`ij.process.ImageStatistics` is the second gate behind `Analyze ▸ Measure`
+(`analyzer.py:52-54`), the statistics half of `Remove Outliers...`'s slider bound
+(`rank_filters.py:169-171`), the `MEAN` that `ij.plugin.FFT`'s `pad` fills with
+(`fft.py:85-95`), the `ip.getStatistics()` that is *"nowhere on this path"* for a byte
+processor (`byte_processor.py:143`), and the *"not a transcription of `StackStatistics` and
+not a stand-in for one"* that `image_converter._stack_extremes` says of itself
+(`image_converter.py:287-330`). Each of those five is a reading of what the class would
+cost, taken from a caller.
+
+**What the class actually costs depends entirely on the option word**, and the word this
+ticket needs is one bit. `ContrastEnhancer` calls
+`ImageStatistics.getStatistics(ip, MIN_MAX, null)` twice (`ContrastEnhancer.java:112`,
+`:119`) and reads exactly seven fields off the result — `histogram`, `histogram16`,
+`pixelCount`, `histMin`, `histMax`, `binSize` and `nBins` — plus `min`/`max` through
+`ip.getStats()` in `equalize` (`:284`). Everything behind `ELLIPSE`,
+`SHAPE_DESCRIPTORS`, `CENTROID`, `CENTER_OF_MASS`, `SKEWNESS`, `KURTOSIS`, `MEDIAN`,
+`AREA_FRACTION` and `LIMIT` is a separate method per subclass and none of it is on this
+path, so it is **named below rather than stubbed**. That is the difference between the
+class and the option word, and it is why five readings from callers all over-priced it.
+
+THE FOUR SUBCLASSES AGREE ABOUT ALMOST NOTHING
+==============================================
+
+There is no shared histogram and no shared binning. Reading them as one method with four
+pixel types is the way to get every field wrong at once:
+
+    ByteStatistics      256 bins, one per grey level. `histMin`/`histMax` are pinned at
+    (`:16-56`)          **0 and 255** by `getRawStatistics` (`ImageStatistics.java:140-141`)
+                        whatever the pixels are, `binSize` stays at its field default of
+                        1.0, and `histogram16` is null. `mode` and `dmode` both come out
+                        of the same scan.
+    ShortStatistics     **two** histograms. `histogram16` is the raw one — and it is
+    (`:18-64`)          `getHistogram2()`'s `max+1` array rather than 65536 whenever the
+                        roi is under 250000 pixels (`:36-37`), so its *length* is a
+                        function of the brightest pixel. `histogram` is 256 bins over
+                        `histMin..histMax`, which are the data's own extremes, and
+                        `binSize` is `(histMax-histMin+1)/nBins`.
+    FloatStatistics     256 bins, and `binSize` is `(histMax-histMin)/nBins` — **no
+    (`:18-47`)          `+1`**, which is the one place the four formulas differ by a term
+                        rather than by a constant. Three float values are outside the
+                        scan altogether: NaN fails `v>=minThreshold` and both infinities
+                        fail `v<=maxThreshold` (`:69`, `:101`).
+    ColorStatistics     256 bins of `ColorProcessor.getHistogram()`, which is a histogram
+    (`:17-36`)          of the **weighted brightness** `(int)(r*rw+g*gw+b*bw+0.5)`
+                        (`ColorProcessor.java:1272`) and not of any one channel. Then
+                        `getRawStatistics(0,255)`, so it is Byte's arithmetic over a
+                        derived quantity.
+
+`docs/wayfinder/contrast-enhancer-rows.md` §2 has the measured table, twelve specimens
+against ij1's own answer for all of it.
+
+`mode` IS 0 ON A 16-BIT IMAGE AND `dmode` IS NOT, AND THAT IS ij1'S OWN SHADOWING
+=================================================================================
+
+`ShortStatistics.getStatistics` declares `int maxCount = 0;` at `:99`, which **shadows the
+inherited field**, and then writes `dmode = i` inside the loop guarded on that local
+(`:103-106`). So on the `MIN_MAX` path, where `getMode()` is never called (`:46-47` needs
+the `MODE` bit):
+
+  * `this.maxCount` stays 0,
+  * `mode` stays 0 — it is an `int` field nothing on this path assigns,
+  * `dmode` holds the **raw pixel value** of the modal bin, not a bin index.
+
+Measured on `narrow16`: `mode=0`, `dmode=60040`. The same image through
+`StackStatistics` comes back `mode=249`, `dmode=60039.87890625`, because
+`get16BitStatistics` (`StackStatistics.java:294-326`) calls `getMode(null)` and *that* one
+returns `histMin+mode*binSize`. Two spellings of the mode over one image, differing by a
+whole bin's worth, and a transcription that unified them would be wrong in both places.
+
+WHAT IS PARAMETERISED BECAUSE `Plane` HAS NO ROI
+================================================
+
+ADR 0007's `Plane` carries no roi, no mask and no threshold (`image_processor.py:14-18`),
+and every method here reads all three off the processor. So `rect` and `mask` are
+**arguments** — `image_processor.set_roi`'s arrangement, and `set_roi`/`set_roi_mask` are
+what clip them. `ip.getMinThreshold()` has no parameter at all: it is only read under the
+`LIMIT` bit, which is one of the named absences below.
+
+NOT TRANSCRIBED, each named rather than dropped
+===============================================
+
+  * **Every option but `MIN_MAX` and `MODE`.** `fitEllipse`, `getCentroid`,
+    `calculateMoments`, `calculateMedian`, `calculateAreaFraction` and
+    `saveThreshold`/`getCalibratedStatistics`/`getCalibratedMinAndMax` are a method per
+    subclass and are what `Analyze ▸ Measure` will need; `NOT_TRANSCRIBED` below names
+    them as one mechanism, because they arrive together with the results table that reads
+    them (`analyzer.py`'s `NOT_TRANSCRIBED["measure"]` is the floor under that).
+  * **`ij.measure.Calibration`'s `cTable`.** Every constructor branches on
+    `cal.getCTable()!=null` and takes a different arithmetic. `get_statistics` refuses a
+    calibrated call by name rather than ignoring the argument, because ignoring it would
+    make a signed-16-bit image's statistics silently raw — the same shortfall
+    `image_processor.Plane.c_table` exists to prevent one class down.
+  * **`IntProcessor`.** `ColorStatistics` has a whole second arm for it
+    (`ColorStatistics.java:19-22`), and PyFiji has no `IntProcessor`: `image_plus.DTYPE`
+    has no 32-bit-integer image type, so there is no plane that could reach it.
+  * **`longHistogram`'s two public readers**, `ImageStatistics.histogram()` (`:296`,
+    returning `double[]`) and `ImageStatistics.getHistogram()` (`:308`, returning
+    `long[]`). Nothing here calls either, and the second one's name is worth being exact
+    about: it is **not** the method this module transcribes as `get_histogram` below —
+    that is `ImageProcessor.getHistogram()`, four different overrides on the processor
+    (`ByteProcessor.java:1136` and its three siblings). Two classes, one method name,
+    different return types and different jobs. The `long[]` accumulator itself *is*
+    transcribed, because `StackStatistics` needs it and `copyHistogram`'s
+    `Integer.MAX_VALUE` clamp is a real behaviour on a large stack.
+
+    ij1's own field comment at `:8` says *"Use the hIstogram() method"* and no such method
+    exists — the reader is `histogram()`. A stale name in a javadoc, left as found.
+  * **`histYMax`, `stackStatistics`'s readers, `xstart`/`ystart`.** Fields for
+    `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither of which
+    PyFiji has. `stack_statistics` sets its own flag because `StackStatistics.java:21`
+    does and a reader would otherwise have to guess.
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+
+from pyfiji.ij1 import shortfall
+from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32
+from pyfiji.ij1.measurements import (AREA_FRACTION, CENTER_OF_MASS, CENTROID, ELLIPSE,
+                                     KURTOSIS, LIMIT, MEDIAN, MIN_MAX, MODE,
+                                     SHAPE_DESCRIPTORS, SKEWNESS)
+
+#: **The base class and not a subclass of it** — `rank_filters`' ruling, for its reason:
+#: `tests/test_refusal_hierarchy.py` keeps a closed list of the modules that narrow the
+#: sentence, and nothing catches a statistics refusal specifically.
+NotTranscribed = shortfall.NotTranscribed
+
+#: `Float.MAX_VALUE`, which is `FloatStatistics`' unlimited threshold pair
+#: (`FloatStatistics.java:26-27`) and is what excludes both infinities and NaN from the
+#: scan. Spelled as the float32 maximum rather than as `inf`, because that is the whole
+#: mechanism: `+inf <= 3.4028235e38` is false.
+FLOAT_MAX = float(np.finfo(np.float32).max)
+
+#: The options this module implements. Everything else is one named mechanism, because the
+#: methods behind those bits arrive together with the results table that reads them.
+IMPLEMENTED = MIN_MAX | MODE
+
+NOT_TRANSCRIBED = {
+    "options": (
+        "ij.process.ImageStatistics' shape and moment options -- fitEllipse, getCentroid, "
+        "calculateMoments, calculateMedian and calculateAreaFraction, one override per "
+        "subclass, behind the ELLIPSE, SHAPE_DESCRIPTORS, CENTROID, CENTER_OF_MASS, "
+        "SKEWNESS, KURTOSIS, MEDIAN and AREA_FRACTION bits. ij.plugin.ContrastEnhancer "
+        "asks for MIN_MAX and nothing else (ContrastEnhancer.java:112, :119), and the "
+        "eight that are missing arrive with the displayed ResultsTable that reads them "
+        "-- analyzer.NOT_TRANSCRIBED['measure'] is the floor under that"),
+    "limit": (
+        "a processor-level threshold, which the LIMIT bit reads through "
+        "ip.getMinThreshold() to restrict every statistic to the thresholded band "
+        "(ByteStatistics.java:21-30 and the same three lines in each sibling). PyFiji's "
+        "Plane carries no threshold (ADR 0007), and the bit is clear in ij1's own default "
+        "measurement word -- Analyzer.java:40's AREA+MEAN+MIN_MAX is 19"),
+    "calibration": (
+        "ij.measure.Calibration's cTable in a statistics call, which every constructor "
+        "branches on and takes different arithmetic for "
+        "(ByteStatistics.java:33-37, ShortStatistics.java:41, FloatStatistics.java:108). "
+        "Ignoring it would make a signed-16-bit image's statistics silently raw, which is "
+        "the shortfall image_processor.Plane.c_table exists to prevent one class down"),
+}
+
+
+def _refuse(key: str):
+    """One raiser, so the class door and any future row door say the same sentence.
+
+    `rank_filters._refuse`'s contract, repeated here for its reason: a second spelling
+    inside a method body is how the two drift.
+    """
+    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+
+
+def _div(numerator: float, denominator: float) -> float:
+    """Java's `double` division, which does not raise on a zero divisor.
+
+    Reachable with an empty roi: `mean = sum/longPixelCount` (`ImageStatistics.java:136`)
+    runs whether or not the scan counted a pixel, and `0.0/0.0` is `NaN` in Java where it
+    is a `ZeroDivisionError` here. `calculateStdDev`'s `stdDev/(n-1.0)` (`:148`) is the
+    same hazard at `n == 1`, which is reachable from a one-pixel selection.
+    """
+    if denominator == 0.0:
+        if numerator == 0.0 or numerator != numerator:
+            return math.nan
+        return math.inf if numerator > 0 else -math.inf
+    return numerator / denominator
+
+
+class ImageStatistics:
+    """The fields of `ij.process.ImageStatistics` that the four paths here fill.
+
+    Mutable and built by a constructor, as ij1's is — the four `_*_statistics` functions
+    below are those constructors and this is the object they write into. The field names
+    are ij1's, snake-cased, and the two that are *not* renamed are `min` and `max`,
+    because `smin`/`smax` in the reference table is a column name and not this class's
+    vocabulary.
+
+    `histogram16` is `None` for every type but 16-bit, and `nBins`/`binSize` keep the
+    **field defaults** 256 and 1.0 on the byte and colour paths — nothing there assigns
+    them, which is why an 8-bit image's `binSize` is 1.0 rather than a computed value.
+    """
+
+    def __init__(self, plane, cal=None, rect=None):
+        #: `:9`, the binned histogram. 256 entries on every path here.
+        self.histogram: np.ndarray | None = None
+        #: `:43`, *"Bin width 1 histogram of 16-bit images"* — and `None` otherwise.
+        self.histogram16: np.ndarray | None = None
+        #: `:45`, the `long[]` accumulator `StackStatistics` sums into.
+        self.long_histogram: np.ndarray | None = None
+        self.pixel_count = 0                            # :12
+        self.long_pixel_count = 0                       # :14
+        self.mode = 0                                   # :19
+        self.dmode = 0.0                                # :17
+        self.area = 0.0                                 # :21
+        self.min = 0.0                                  # :22
+        self.max = 0.0                                  # :23
+        self.mean = 0.0                                 # :24
+        self.median = 0.0                               # :25
+        self.std_dev = 0.0                              # :26
+        self.umean = 0.0                                # :35
+        self.hist_min = 0.0                             # :55
+        self.hist_max = 0.0                             # :56
+        self.max_count = 0                              # :58
+        self.n_bins = 256                               # :59, a field default
+        self.bin_size = 1.0                             # :60, a field default
+        #: `:50`, *"Used by HistogramWindow"* — set by `StackStatistics` and by nothing
+        #: else, so it is how a caller tells the two apart.
+        self.stack_statistics = False
+        self.width = 0
+        self.height = 0
+        self.roi_x = 0.0
+        self.roi_y = 0.0
+        self.roi_width = 0.0
+        self.roi_height = 0.0
+        #: `pw`/`ph`, the pixel dimensions `area` is in. 1.0 with no calibration.
+        self.pw = 1.0
+        self.ph = 1.0
+        if plane is not None:
+            self._setup(plane, cal, rect)
+
+    def _setup(self, plane, cal, rect):
+        """`setup(ImageProcessor, Calibration)`, `ImageStatistics.java:155-185`.
+
+        `rect` stands in for `ip.getRoi()`, which on a `Plane` is a parameter. ij1's `roi`
+        is never null there — `ImageProcessor.getRoi()` returns the whole image when none
+        was set — so the `else` arm at `:166-171` is the `rect=None` case here rather than
+        a separate absence.
+        """
+        from pyfiji.ij1 import image_processor
+
+        self.width = plane.width
+        self.height = plane.height
+        self.roi_x, self.roi_y, self.roi_width, self.roi_height = (
+            float(v) for v in image_processor.set_roi(plane, rect))
+        if cal is not None:
+            _refuse("calibration")
+
+    def _rect(self, plane, rect) -> tuple[int, int, int, int]:
+        from pyfiji.ij1 import image_processor
+
+        return image_processor.set_roi(plane, rect)
+
+    # -- ImageStatistics.java:106-153, the three the byte and colour paths share ------
+    def _get_raw_min_and_max(self, min_threshold: int, max_threshold: int) -> None:
+        """`getRawMinAndMax`, `:106-115` — walk in from both ends of the 256-bin histogram.
+
+        **The two guards are not symmetric and the asymmetry is ij1's:** the upward walk
+        stops at `min<255` and the downward one at `max>0`, both hard-coded rather than
+        derived from the histogram's length. On an all-empty histogram the pair therefore
+        comes out `(255, 0)`, which is `max < min` — and that is exactly the state
+        `ContrastEnhancer`'s `if (hmax>hmin)` is there to survive.
+        """
+        h = self.histogram
+        lo = min_threshold
+        while h[lo] == 0 and lo < 255:                  # :108-109
+            lo += 1
+        self.min = float(lo)
+        hi = max_threshold
+        while h[hi] == 0 and hi > 0:                    # :112-113
+            hi -= 1
+        self.max = float(hi)
+
+    def _get_raw_statistics(self, min_threshold: int, max_threshold: int) -> None:
+        """`getRawStatistics`, `:117-142` — one sequential pass over the 256 bins.
+
+        **The loop is sequential in Python for the same reason it is in Java**: `sum` and
+        `sum2` are `double` accumulators and the order of the additions decides the last
+        bit. 256 iterations is cheap enough that there is no reason to reach for a
+        vectorised sum whose pairwise order would disagree.
+
+        `histMin = 0.0; histMax = 255.0` at `:140-141` is the tail of this method and not
+        of a caller, so an 8-bit or RGB image's histogram range is those two numbers
+        whatever its pixels are.
+        """
+        h = self.histogram
+        total = 0
+        acc = 0.0
+        acc2 = 0.0
+        max_count = 0
+        for i in range(min_threshold, max_threshold + 1):
+            count = int(h[i])
+            total += count
+            acc += float(i) * count                     # :126
+            acc2 += (float(i) * float(i)) * count       # :128
+            if count > max_count:                       # :129-132
+                max_count = count
+                self.mode = i
+        self.long_pixel_count = total
+        self.max_count = max_count
+        self.pixel_count = total                        # :134
+        self.area = total * self.pw * self.ph           # :135
+        self.mean = _div(acc, float(total))             # :136
+        self.umean = self.mean
+        self.dmode = float(self.mode)                   # :138
+        self._calculate_std_dev(float(total), acc, acc2)
+        self.hist_min = 0.0                             # :140
+        self.hist_max = 255.0                           # :141
+
+    def _calculate_std_dev(self, n: float, acc: float, acc2: float) -> None:
+        """`calculateStdDev`, `:144-153`.
+
+        The naive one-pass form and the **sample** divisor: `(n*sum2-sum*sum)/n`, then
+        `sqrt(.../(n-1))`. `n == 1` reaches a division by zero and does not take it,
+        because a single pixel makes the numerator exactly 0 and the `>0.0` test false.
+        """
+        if n > 0.0:
+            value = (n * acc2 - acc * acc) / n          # :146
+            self.std_dev = math.sqrt(_div(value, n - 1.0)) if value > 0.0 else 0.0
+        else:
+            self.std_dev = 0.0
+
+
+# ---------------------------------------------------------------------------
+# ImageProcessor.getHistogram(), four overrides. The one method whose answer is a
+# different *length* per pixel type, which is why nothing here takes a histogram as an
+# argument without also saying which of the four it is.
+# ---------------------------------------------------------------------------
+
+def get_histogram(plane, rect=None, mask=None) -> np.ndarray:
+    """`ImageProcessor.getHistogram()`, one override per subclass.
+
+        ByteProcessor.java:1136-1148    256 bins of `pixels[i] & 0xff`
+        ShortProcessor.java:1031-1045   **65536** bins of `pixels[i] & 0xffff`
+        ColorProcessor.java:1257-1277   256 bins of the weighted brightness
+        FloatProcessor.java:1099-1102   `getStatistics().histogram` — 256 bins, and the
+                                        only one of the four that is a whole statistics
+                                        pass rather than a count
+
+    The float arm is why this function is defined after `ImageStatistics` and calls back
+    into it: ij1's is a one-line delegation to `ImageProcessor.getStatistics()`, whose
+    option word is `AREA+MEAN+STD_DEV+MODE+MIN_MAX+RECT` (`ImageStatistics.java:80`), so
+    a float histogram costs a scan and depends on the *data's* extremes. `equalize(ip)`
+    (`ContrastEnhancer.java:300-302`) is the caller that makes the difference visible.
+
+    `mask` is `ip.getMask()`: a `(rh, rw)` array whose zero entries are skipped
+    (`ByteProcessor.java:1161`). ij1 dispatches to the masked overload on `mask!=null`
+    rather than on the roi's shape, so a rectangular selection — whose mask is null —
+    takes the unmasked loop.
+    """
+    from pyfiji.ij1 import color_processor, image_processor
+
+    x, y, w, h = image_processor.set_roi(plane, rect)
+    t = plane.image_type
+    if t == GRAY32:
+        return get_statistics(plane, _FLOAT_HISTOGRAM_OPTIONS, None, rect, mask).histogram
+    box = plane.pixels[y:y + h, x:x + w]
+    if mask is not None:
+        keep = np.asarray(image_processor.set_roi_mask(plane, rect, mask))
+        box = box[keep != 0] if keep.shape == box.shape else box
+    if t in (GRAY8, COLOR_256):
+        return np.bincount(np.asarray(box).reshape(-1).astype(np.int64),
+                           minlength=256).astype(np.int64)
+    if t == GRAY16:
+        return np.bincount(np.asarray(box).reshape(-1).astype(np.int64),
+                           minlength=65536).astype(np.int64)
+    if t == COLOR_RGB:
+        return np.bincount(_brightness(box, color_processor.weighting_factors()),
+                           minlength=256).astype(np.int64)
+    raise NotTranscribed(f"no getHistogram for image type {t}")
+
+
+def _brightness(box, weights) -> np.ndarray:
+    """`(int)(r*rw + g*gw + b*bw + 0.5)`, `ColorProcessor.java:1272`.
+
+    The `+0.5` is a round-half-up and not a `Math.round`, so it rounds a negative value
+    the other way — unreachable here, because all three channels are masked to 0..255 and
+    ij1's own weights are non-negative, but the cast is `java_int`'s and not `np.rint`'s
+    for the reason `float_processor.java_int` gives.
+    """
+    from pyfiji.ij1 import float_processor
+
+    px = np.asarray(box, dtype=np.uint32)
+    r = ((px & 0xFF0000) >> 16).astype(np.float64)
+    g = ((px & 0xFF00) >> 8).astype(np.float64)
+    b = (px & 0xFF).astype(np.float64)
+    rw, gw, bw = weights
+    return float_processor.java_int(r * rw + g * gw + b * bw + 0.5).reshape(-1)
+
+
+def get_histogram2(plane, rect=None, mask=None) -> np.ndarray:
+    """`ShortProcessor.getHistogram2()`, `:1066-1105` — `max(max+1, 256)` bins, not 65536.
+
+        Creates a histogram of length maxof(max+1,256). For small images or selections,
+        computations using these histograms are faster compared to 65536 element
+        histograms.
+
+    **The length is a function of the brightest pixel in the roi**, which makes it
+    observable: `ShortStatistics` stores this array as `histogram16` (`:40`) and
+    `ContrastEnhancer.getMinAndMax` reads `histogram.length` off it as `hsize` (`:179`).
+    So a 16-bit image whose maximum is 60040 has a 60041-entry `histogram16` and a
+    `maxindex` of 60040, where the same image measured through `StackStatistics` has
+    65536 and 65535 — and `narrow16` in the reference is the specimen that says so.
+
+    It cannot change `hmin`/`hmax`, because every bin the shorter array drops is empty by
+    construction. It changes what `hsize` *is*, and that is a cell of the reference.
+    """
+    from pyfiji.ij1 import image_processor
+
+    x, y, w, h = image_processor.set_roi(plane, rect)
+    box = plane.pixels[y:y + h, x:x + w]
+    if mask is not None:
+        keep = np.asarray(image_processor.set_roi_mask(plane, rect, mask))
+        if keep.shape == box.shape:
+            box = box[keep != 0]
+    flat = np.asarray(box).reshape(-1).astype(np.int64)
+    top = int(flat.max()) if flat.size else 0           # :1074-1083
+    size = top + 1                                      # :1084
+    if size < 256:                                       # :1085
+        size = 256
+    return np.bincount(flat, minlength=size).astype(np.int64)
+
+
+# ---------------------------------------------------------------------------
+# The dispatch, ImageStatistics.java:92-104 — on the *pixel array type* and not on the
+# image type, which is why an 8-bit colour image takes the byte arm.
+# ---------------------------------------------------------------------------
+
+#: `ImageStatistics.java:80`'s word, which `FloatProcessor.getHistogram` reaches through
+#: `ImageProcessor.getStatistics()`. `AREA+MEAN+STD_DEV+MODE+MIN_MAX+RECT` — and `RECT`
+#: is inert here, because it selects columns in a results table.
+_FLOAT_HISTOGRAM_OPTIONS = MIN_MAX | MODE
+
+
+def get_statistics(plane, m_options: int = MIN_MAX, cal=None, rect=None,
+                   mask=None) -> ImageStatistics:
+    """`ImageStatistics.getStatistics(ip, mOptions, cal)`, `:92-104`.
+
+        Object pixels = ip.getPixels();
+        if (pixels instanceof byte[])       return new ByteStatistics(ip, mOptions, cal);
+        else if (pixels instanceof short[]) return new ShortStatistics(ip, mOptions, cal);
+        else if (pixels instanceof int[])   return new ColorStatistics(ip, mOptions, cal);
+        else if (pixels instanceof float[]) return new FloatStatistics(ip, mOptions, cal);
+        else throw new IllegalArgumentException("Pixels are not byte, short, int or float");
+
+    **The dispatch is on the array, so `COLOR_256` goes to the byte arm** — an 8-bit
+    colour image is a `ByteProcessor` with an `IndexColorModel` and its `getBitDepth()` is
+    8, which is what `ByteStatistics`' own guard at `:17-18` tests.
+
+    Any option outside `MIN_MAX|MODE` refuses by name; see `NOT_TRANSCRIBED`. The refusal
+    is on the *option word* rather than on the class, which is the whole finding of this
+    module's header: the eight missing bits are eight methods per subclass and the bit
+    this row needs is one.
+    """
+    unimplemented = m_options & ~IMPLEMENTED
+    if unimplemented & LIMIT:
+        _refuse("limit")
+    if unimplemented & (ELLIPSE | SHAPE_DESCRIPTORS | CENTROID | CENTER_OF_MASS
+                        | SKEWNESS | KURTOSIS | MEDIAN | AREA_FRACTION):
+        _refuse("options")
+    t = plane.image_type
+    if t in (GRAY8, COLOR_256):
+        return _byte_statistics(plane, m_options, cal, rect, mask)
+    if t == GRAY16:
+        return _short_statistics(plane, m_options, cal, rect, mask)
+    if t == COLOR_RGB:
+        return _color_statistics(plane, m_options, cal, rect, mask)
+    if t == GRAY32:
+        return _float_statistics(plane, m_options, cal, rect, mask)
+    raise ValueError("Pixels are not byte, short, int or float")
+
+
+def _byte_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
+    """`ByteStatistics(ip, mOptions, cal)`, ByteStatistics.java:16-56.
+
+    The histogram comes first and `setup` second (`:19-20`), which matters only because
+    `getHistogram` reads the roi and `setup` records it — two readings of one rectangle,
+    and they must be the same rectangle.
+
+    `getRawStatistics` runs **unconditionally**, so mean, standard deviation, mode and
+    area are filled whatever the option word says; `MIN_MAX` adds only the two-ended walk.
+    The `pixelCount==0` arm (`:39-40`) puts NaN in both, and it is reachable from a
+    selection that clips to nothing.
+    """
+    st = ImageStatistics(plane, cal, rect)
+    st.histogram = get_histogram(plane, rect, mask)      # :19
+    st._get_raw_statistics(0, 255)                       # :37, minT/maxT are 0 and 255
+    if m_options & MIN_MAX:                              # :38
+        if st.pixel_count == 0:                          # :39-40
+            st.min = math.nan
+            st.max = math.nan
+        else:
+            st._get_raw_min_and_max(0, 255)              # :44
+    return st
+
+
+def _color_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
+    """`ColorStatistics(ip, mOptions, cal)`, ColorStatistics.java:17-36.
+
+    Byte's arithmetic over a derived quantity: the histogram is
+    `ColorProcessor.getHistogram()`'s weighted brightness, and then `getRawStatistics` and
+    `getRawMinAndMax` are the inherited ones. So an RGB image's `min`/`max` are brightness
+    levels in 0..255 and never channel values, and `histMin`/`histMax` are 0 and 255.
+
+    **There is no `pixelCount==0` arm here**, unlike Byte's — `:25-27` calls
+    `getRawStatistics` and then `getRawMinAndMax` with no guard between them, so an empty
+    selection on an RGB image comes back `min=255, max=0` where the same selection on an
+    8-bit image comes back NaN. Transcribed as the asymmetry it is.
+    """
+    st = ImageStatistics(plane, cal, rect)
+    st.histogram = get_histogram(plane, rect, mask)      # :24
+    st._get_raw_statistics(0, 255)                       # :25
+    if m_options & MIN_MAX:                              # :26
+        st._get_raw_min_and_max(0, 255)                  # :27
+    return st
+
+
+def _short_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
+    """`ShortStatistics(ip, mOptions, cal)`, ShortStatistics.java:18-64.
+
+    Two histograms and two mins. `histogram16` is the raw array — `getHistogram2()`'s
+    `max+1` one whenever the roi is under 250000 pixels (`:36-37`) — and `histogram` is
+    256 bins over the data's own extremes. `min`/`max` are the raw extremes from
+    `getRawMinAndMax(hist, ...)` (`:66-77`), whose upward guard is `min<hist.length-1`
+    rather than Byte's hard-coded 255, because the array's length is not 256.
+
+    `histMin`/`histMax` are assigned **twice** — at `:43-44` from the raw extremes and
+    again inside `getStatistics` at `:85-93` from `ip.getHistogramMin()`/`Max()`. Those
+    two accessors return a field pair that only `setHistogramRange` writes and nothing in
+    PyFiji does, so both are 0.0 and the second assignment restores the first. Transcribed
+    as two statements because the *else* arm is a clamp of `min`/`max` and would otherwise
+    read as dead.
+    """
+    from pyfiji.ij1 import float_processor, image_processor
+
+    st = ImageStatistics(plane, cal, rect)
+    st.n_bins = 256                                      # :22
+    min_threshold, max_threshold = 0, 65535              # :26-28
+    x, y, w, h = image_processor.set_roi(plane, rect)
+    small_roi = w * h < 250000                           # :36
+    hist = get_histogram2(plane, rect, mask) if small_roi else get_histogram(
+        plane, rect, mask)                               # :37
+    if max_threshold > len(hist) - 1:                    # :38-39
+        max_threshold = len(hist) - 1
+    st.histogram16 = hist                                # :40
+
+    lo = min_threshold                                   # :66-77
+    if lo < len(hist):
+        while hist[lo] == 0 and lo < len(hist) - 1:
+            lo += 1
+    st.min = float(lo)
+    hi = max_threshold
+    while hist[hi] == 0 and hi > 0:
+        hi -= 1
+    st.max = float(hi)
+    st.hist_min = st.min                                 # :43
+    st.hist_max = st.max                                 # :44
+
+    # `getStatistics(ip, hist, (int)min, (int)max, cTable)`, `:79-122`.
+    lo_i, hi_i = int(st.min), int(st.max)
+    st.n_bins = 256                                      # :84, ip.getHistogramSize()
+    st.hist_min = 0.0                                    # :85, ip.getHistogramMin()
+    st.hist_max = 0.0                                    # :86
+    if st.hist_min == 0.0 and st.hist_max == 0.0:        # :87-89
+        st.hist_min = float(lo_i)
+        st.hist_max = float(hi_i)
+    else:
+        lo_i = max(lo_i, int(st.hist_min))               # :91-92
+        hi_i = min(hi_i, int(st.hist_max))
+    st.bin_size = (st.hist_max - st.hist_min + 1) / st.n_bins        # :94
+    scale = 1.0 / st.bin_size                            # :95
+    h_min = int(st.hist_min)                             # :96
+    st.histogram = np.zeros(st.n_bins, dtype=np.int64)   # :97
+
+    total = 0
+    acc = 0.0
+    acc2 = 0.0
+    # **`int maxCount = 0` at `:99` shadows the field**, so `this.maxCount` and `mode` are
+    # left at 0 on this path and `dmode` carries the raw modal *value*. The module header
+    # has the measurement; this is the line it comes from.
+    local_max_count = 0
+    for i in range(lo_i, hi_i + 1):                      # :101-115
+        count = int(hist[i])
+        if count > local_max_count:                      # :103-106
+            local_max_count = count
+            st.dmode = float(i)
+        total += count
+        acc += float(i) * count
+        acc2 += (float(i) * float(i)) * count
+        index = int(float_processor.java_int(scale * (i - h_min)))    # :111
+        if index >= st.n_bins:                           # :112-113
+            index = st.n_bins - 1
+        st.histogram[index] += count                     # :114
+    st.pixel_count = total
+    st.long_pixel_count = total
+    st.area = total * st.pw * st.ph                      # :116
+    st.mean = _div(acc, float(total))                    # :117
+    st.umean = st.mean
+    st._calculate_std_dev(float(total), acc, acc2)       # :119
+    if m_options & MODE:                                 # :46-47
+        _get_mode_from_bins(st)                          # :124-134
+    return st
+
+
+def _get_mode_from_bins(st: ImageStatistics) -> None:
+    """`ShortStatistics.getMode`, `:124-134` — argmax over the 256 *bins*.
+
+    Reached only under the `MODE` bit, which `ContrastEnhancer` does not set. It writes
+    `mode` (a bin index) and `maxCount`, and leaves `dmode` alone — so after it runs the
+    two disagree by design: `mode` is an index into `histogram` and `dmode` is a raw pixel
+    value out of the loop above.
+    """
+    st.max_count = 0
+    for i in range(st.n_bins):
+        count = int(st.histogram[i])
+        if count > st.max_count:
+            st.max_count = count
+            st.mode = i
+
+
+def _float_statistics(plane, m_options, cal, rect, mask) -> ImageStatistics:
+    """`FloatStatistics(ip, mOptions, cal)`, FloatStatistics.java:18-47 and `:49-118`.
+
+    Two passes over the roi: one for the extremes and one for the histogram, and the
+    second is guarded on `v>=histMin && v<=histMax` as well as on the thresholds
+    (`:101`) — which is not redundant, because `histMin`/`histMax` can be a *narrower*
+    fixed range than the data when `setHistogramRange` has been called.
+
+    **`binSize` is `(histMax-histMin)/nBins` with no `+1`** (`:89`), where every integer
+    type adds one. That is the one term by which the four formulas differ, and `f32` in
+    the reference is the specimen that pins it: 256 bins over -1000.75..1000000.5 is
+    3910.1611328125 and not 3910.16503906.
+
+    `scale` is `nBins/(histMax-histMin)`, which is `+inf` on a single-valued roi — and
+    `(int)(inf*0.0)` is `(int)NaN`, which is **0** in Java (`float_processor.java_int`).
+    So a one-pixel selection puts its pixel in bin 0 with a `binSize` of 0, which is what
+    the reference records rather than a division error.
+    """
+    from pyfiji.ij1 import float_processor, image_processor
+
+    st = ImageStatistics(plane, cal, rect)
+    min_threshold, max_threshold = -FLOAT_MAX, FLOAT_MAX             # :26-27
+    x, y, w, h = image_processor.set_roi(plane, rect)
+    box = np.asarray(plane.pixels[y:y + h, x:x + w], dtype=np.float64)
+    if mask is not None:
+        keep = np.asarray(image_processor.set_roi_mask(plane, rect, mask))
+        box = box[keep != 0] if keep.shape == box.shape else box
+    flat = box.reshape(-1)
+
+    st.n_bins = 256                                                  # :52
+    st.hist_min = 0.0                                                # :53
+    st.hist_max = 0.0                                                # :54
+    st.histogram = np.zeros(st.n_bins, dtype=np.int64)               # :55
+
+    # `roiMin`/`roiMax` start at +/-Double.MAX_VALUE and a value outside the thresholds
+    # never touches them, so an all-NaN roi leaves them there — which is a `min` above
+    # `max` and, unlike the integer paths, is not a state any later line here repairs.
+    inside = (flat >= min_threshold) & (flat <= max_threshold)       # :69
+    if inside.any():
+        st.min = float(flat[inside].min())                           # :79
+        st.max = float(flat[inside].max())
+    else:
+        st.min = float(np.finfo(np.float64).max)                     # :61-62
+        st.max = -float(np.finfo(np.float64).max)
+    if st.hist_min == 0.0 and st.hist_max == 0.0:                    # :80-83
+        st.hist_min = st.min
+        st.hist_max = st.max
+    else:
+        st.min = max(st.min, st.hist_min)                            # :84-87
+        st.max = min(st.max, st.hist_max)
+    st.bin_size = (st.hist_max - st.hist_min) / st.n_bins            # :89
+    scale = _div(float(st.n_bins), st.hist_max - st.hist_min)        # :92
+
+    counted = inside & (flat >= st.hist_min) & (flat <= st.hist_max)  # :101
+    kept = flat[counted]
+    st.pixel_count = int(kept.size)                                  # :102
+    st.long_pixel_count = st.pixel_count
+    acc = float(kept.sum())                                          # :103
+    acc2 = float((kept * kept).sum())                                # :104
+    if kept.size:
+        # `scale` is `+inf` on a single-valued roi and `kept - histMin` is then 0, so this
+        # is `inf*0.0` — `NaN`, which `java_int` turns into 0. numpy warns where Java is
+        # silent, so the warning is suppressed rather than the arithmetic changed.
+        with np.errstate(invalid="ignore"):
+            index = float_processor.java_int(scale * (kept - st.hist_min))    # :105
+        index = np.where(index >= st.n_bins, st.n_bins - 1, index)   # :106-107
+        st.histogram += np.bincount(index.astype(np.int64),
+                                    minlength=st.n_bins).astype(np.int64)
+    st.area = st.pixel_count * st.pw * st.ph                         # :114
+    st.mean = _div(acc, float(st.pixel_count))                       # :115
+    st.umean = st.mean
+    st._calculate_std_dev(float(st.pixel_count), acc, acc2)          # :117
+    if m_options & MODE:                                             # :35-36
+        _get_float_mode(st)                                          # :120-133
+    return st
+
+
+def _get_float_mode(st: ImageStatistics) -> None:
+    """`FloatStatistics.getMode`, `:120-133` — and its `dmode` is a **bin centre**.
+
+        dmode = histMin+mode*binSize;
+        if (binSize!=1.0) dmode += binSize/2.0;
+
+    The half-bin shift is the one line that separates this `getMode` from
+    `ShortStatistics`', and it fires whenever the bins are not one unit wide — which on a
+    float image is almost always. Reached only under the `MODE` bit, which
+    `ContrastEnhancer` does not set.
+    """
+    st.max_count = 0
+    for i in range(st.n_bins):
+        count = int(st.histogram[i])
+        if count > st.max_count:
+            st.max_count = count
+            st.mode = i
+    st.dmode = st.hist_min + st.mode * st.bin_size
+    if st.bin_size != 1.0:
+        st.dmode += st.bin_size / 2.0
+
+
+# ---------------------------------------------------------------------------
+# StackStatistics.java — one constructor, three whole methods behind it.
+# ---------------------------------------------------------------------------
+
+def stack_statistics(imp, n_bins: int = 256, x_min: float = 0.0,
+                     x_max: float | None = None) -> ImageStatistics:
+    """`StackStatistics(ImagePlus)` and `(ImagePlus, int, double, double)`, `:13-28`.
+
+        if ((bits==8||bits==24) && nBins==256 && xMin==0.0 && xMax==256.0)
+            sum8BitHistograms(imp);
+        else if (bits==16 && nBins==256 && xMin==0.0 && xMax==0.0
+                 && !imp.getCalibration().calibrated())
+            sum16BitHistograms(imp);
+        else
+            doCalculations(imp, nBins, xMin, xMax);
+
+    **Three methods, not three branches of one.** `ContrastEnhancer` reaches this through
+    the one-argument constructor only (`ContrastEnhancer.java:103`, `:260`), whose `xMax`
+    is `256.0` for 8-bit and RGB and `0.0` for everything else (`:14`) — so the depth
+    alone picks the method, and all three are transcribed because all three are reachable
+    from the `Use stack histogram` checkbox.
+
+    `x_max=None` is that expression rather than a Python default, because the default
+    depends on the image.
+    """
+    bits = imp.bit_depth()
+    if x_max is None:                                    # :14
+        x_max = 256.0 if bits in (8, 24) else 0.0
+    st = ImageStatistics(None)
+    st.stack_statistics = True                           # :21
+    if bits in (8, 24) and n_bins == 256 and x_min == 0.0 and x_max == 256.0:
+        _sum_8_bit_histograms(imp, st)                   # :23
+    elif (bits == 16 and n_bins == 256 and x_min == 0.0 and x_max == 0.0
+          and not _calibrated(imp)):
+        _sum_16_bit_histograms(imp, st)                  # :25
+    else:
+        _do_calculations(imp, st, n_bins, x_min, x_max)  # :27
+    return st
+
+
+def _calibrated(imp) -> bool:
+    """`imp.getCalibration().calibrated()`, the term that sends a *calibrated* 16-bit
+    stack to `doCalculations` instead of to the histogram summer (`:24`).
+
+    PyFiji's `Calibration` carries the function and the coefficients, so this is a read
+    rather than an absence — but the arm behind it is one: `doCalculations` on a
+    calibrated stack goes through `cal.getRawValue` and `ip.getPixelValue` with a
+    calibration table, which `NOT_TRANSCRIBED["calibration"]` names.
+    """
+    cal = getattr(imp, "calibration", None)
+    return bool(cal is not None and getattr(cal, "calibrated", lambda: False)())
+
+
+def _limit_to_threshold() -> bool:
+    """`(Analyzer.getMeasurements()&LIMIT)!=0`, read by all three methods (`:32`, `:164`,
+    `:246`).
+
+    ij1's own default word is `AREA+MEAN+MIN_MAX` = 19 (`Analyzer.java:40`), so the bit is
+    clear and the threshold arm is unreachable from a default install — which the
+    reference records as a measured cell (`analyzer.measurements` in the env table) rather
+    than as an assumption. `analyzer.get_measurements()` is the same word here.
+    """
+    from pyfiji.ij1 import analyzer
+
+    return bool(analyzer.get_measurements() & LIMIT)
+
+
+def _stack_planes(imp):
+    """Every slice as a `Plane`, with the image's roi already applied as a rectangle.
+
+    `sum8BitHistograms` does `if (roi!=null) ip.setRoi(roi)` **inside** the slice loop
+    (`:179`) while `doCalculations` takes the mask once from slice 1 (`:45-46`). The
+    difference is invisible with a rectangular selection and is not with a mask, so the
+    two are spelled separately below rather than shared through this helper, which returns
+    the planes and nothing else.
+    """
+    from pyfiji.ij1 import image_stack
+
+    stack = image_stack.stack_of(imp)
+    return [stack.get_processor(i) for i in range(1, stack.size() + 1)]
+
+
+def _copy_histogram(st: ImageStatistics, n_bins: int) -> None:
+    """`copyHistogram`, `:193-202` — the `long[]` down to an `int[]`, clamped.
+
+        if (count<=Integer.MAX_VALUE) histogram[i] = (int)count;
+        else histogram[i] = Integer.MAX_VALUE;
+
+    Unreachable on any specimen here — a bin would need 2^31 pixels in it — and
+    transcribed because it is the one line that makes `histogram` a lossy view of
+    `longHistogram` on a stack big enough, and a reader comparing the two fields needs to
+    know which is which.
+    """
+    st.histogram = np.minimum(st.long_histogram[:n_bins], 2 ** 31 - 1).astype(np.int64)
+
+
+def _sum_8_bit_histograms(imp, st: ImageStatistics) -> None:
+    """`sum8BitHistograms`, StackStatistics.java:162-191.
+
+    256 `long` bins summed over every slice, then the inherited byte arithmetic over the
+    `long[]` — `getRawStatistics(long[], ...)` (`:204-231`) and
+    `getRawMinAndMax(long[], ...)` (`:233-242`), which are re-declarations rather than
+    overrides and differ from the `int[]` pair only in the accumulator's type.
+
+    `median` is computed **unconditionally** here (`:188`), with no `MEDIAN` bit in sight,
+    so it is transcribed with the rest — the one statistic outside `MIN_MAX|MODE` that
+    this module fills, and it is filled because ij1 fills it and not because an option
+    asked.
+    """
+    if _limit_to_threshold():
+        _refuse("limit")
+    min_threshold, max_threshold = 0, 255                # :165-166
+    st.long_histogram = np.zeros(256, dtype=np.int64)    # :174
+    for plane in _stack_planes(imp):                     # :176-183
+        st.long_histogram += get_histogram(plane, imp.roi and imp.roi.bounds_rect())
+    st.pw, st.ph = 1.0, 1.0                              # :184
+    _raw_statistics_long(st, min_threshold, max_threshold)           # :185
+    _raw_min_and_max_long(st, min_threshold, max_threshold)          # :186
+    _copy_histogram(st, 256)                             # :187
+    st.median = _median_long(st, min_threshold, max_threshold)       # :188
+
+
+def _raw_statistics_long(st: ImageStatistics, min_threshold: int,
+                         max_threshold: int) -> None:
+    """`getRawStatistics(long[], int, int)`, `:204-231` — 256 sequential bins again.
+
+    `maxCount` is a `long` here and is narrowed to the `int` field at `:222`, and
+    `histMin`/`histMax` are pinned at 0 and 255 at `:229-230` exactly as the `int[]`
+    twin does.
+    """
+    h = st.long_histogram
+    total = 0
+    acc = 0.0
+    acc2 = 0.0
+    max_count = 0
+    for i in range(min_threshold, max_threshold + 1):
+        count = int(h[i])
+        total += count
+        acc += float(i) * count
+        acc2 += (float(i) * float(i)) * count
+        if count > max_count:                            # :217-220
+            max_count = count
+            st.mode = i
+    st.max_count = max_count
+    st.long_pixel_count = total
+    st.pixel_count = total
+    st.area = total * st.pw * st.ph
+    st.mean = _div(acc, float(total))
+    st.umean = st.mean
+    st.dmode = float(st.mode)
+    st._calculate_std_dev(float(total), acc, acc2)
+    st.hist_min = 0.0                                    # :229
+    st.hist_max = 255.0                                  # :230
+
+
+def _raw_min_and_max_long(st: ImageStatistics, min_threshold: int,
+                          max_threshold: int) -> None:
+    """`getRawMinAndMax(long[], int, int)`, `:233-242` — the same two asymmetric guards."""
+    h = st.long_histogram
+    lo = min_threshold
+    while h[lo] == 0 and lo < 255:
+        lo += 1
+    st.min = float(lo)
+    hi = max_threshold
+    while h[hi] == 0 and hi > 0:
+        hi -= 1
+    st.max = float(hi)
+
+
+def _sum_16_bit_histograms(imp, st: ImageStatistics) -> None:
+    """`sum16BitHistograms`, StackStatistics.java:244-281.
+
+    A 65536-entry `long[]` summed over every slice — **always the full array**, because
+    the summer calls `ip.getHistogram()` and not `getHistogram2()`, which is why the same
+    16-bit image has a 60041-entry `histogram16` through `ShortStatistics` and a
+    65536-entry one through here.
+
+    Then `get16BitStatistics` (`:294-326`) bins those 65536 counts down to 256 with
+    `binSize = (histMax-histMin+1)/nBins` over the **stack's** extremes, and finishes with
+    `dmode = getMode(null)` — which is `histMin+mode*binSize` and not a raw value. That
+    is the second of the two spellings of the mode this module's header is about.
+    """
+    if _limit_to_threshold():
+        _refuse("limit")
+    min_threshold, max_threshold = 0, 65535              # :247-248
+    hist16 = np.zeros(65536, dtype=np.int64)             # :256
+    rect = imp.roi and imp.roi.bounds_rect()
+    for plane in _stack_planes(imp):                     # :258-266
+        hist16 += get_histogram(plane, rect)
+    st.pw, st.ph = 1.0, 1.0                              # :267
+
+    lo = min_threshold                                   # :283-292
+    while hist16[lo] == 0 and lo < 65535:
+        lo += 1
+    st.min = float(lo)
+    hi = max_threshold
+    while hist16[hi] == 0 and hi > 0:
+        hi -= 1
+    st.max = float(hi)
+
+    # `get16BitStatistics(hist, (int)min, (int)max)`, `:294-326`.
+    lo_i, hi_i = int(st.min), int(st.max)
+    st.n_bins = 256                                      # :299
+    st.hist_min = float(lo_i)                            # :300
+    st.hist_max = float(hi_i)                            # :301
+    st.bin_size = (st.hist_max - st.hist_min + 1) / st.n_bins        # :302
+    scale = 1.0 / st.bin_size                            # :303
+    h_min = int(st.hist_min)                             # :304
+    st.long_histogram = np.zeros(st.n_bins, dtype=np.int64)          # :305
+    total = 0
+    acc = 0.0
+    acc2 = 0.0
+    st.max_count = 0                                     # :307
+    for i in range(lo_i, hi_i + 1):                      # :308-318
+        count = int(hist16[i])
+        total += count
+        acc += float(i) * count
+        acc2 += (float(i) * float(i)) * count
+        index = int(scale * (i - h_min))
+        if index >= st.n_bins:
+            index = st.n_bins - 1
+        st.long_histogram[index] += count
+    _copy_histogram(st, st.n_bins)                       # :319
+    st.pixel_count = total                               # :320
+    st.long_pixel_count = total
+    st.area = total * st.pw * st.ph                      # :321
+    st.mean = _div(acc, float(total))                    # :322
+    st.umean = st.mean
+    st.dmode = _mode_long(st)                            # :324
+    st._calculate_std_dev(float(total), acc, acc2)       # :325
+    st.median = _median_long_array(st, hist16, min_threshold, max_threshold)   # :270
+    st.histogram16 = np.minimum(hist16, 2 ** 31 - 1).astype(np.int64)          # :271-278
+
+
+def _mode_long(st: ImageStatistics) -> float:
+    """`StackStatistics.getMode(Calibration)`, `:328-345`.
+
+        double tmode = histMin+mode*binSize;
+
+    **No half-bin shift**, unlike `FloatStatistics.getMode`, and it writes `mode` — so a
+    stack's `mode` is a bin index and its `dmode` is that index scaled back into pixel
+    values. `narrow16` measures both spellings on one image: 0/60040 through
+    `ShortStatistics` and 249/60039.87890625 through here.
+    """
+    h = st.long_histogram
+    long_max_count = 0
+    for i in range(st.n_bins):
+        count = int(h[i])
+        if count > long_max_count:
+            long_max_count = count
+            st.mode = i
+    st.max_count = min(long_max_count, 2 ** 31 - 1)
+    return st.hist_min + st.mode * st.bin_size
+
+
+def _median_long(st: ImageStatistics, first: int, last: int) -> float:
+    return _median_long_array(st, st.long_histogram, first, last)
+
+
+def _median_long_array(st: ImageStatistics, hist, first: int, last: int) -> float:
+    """`getMedian(long[], int, int, Calibration)`, `:347-358`.
+
+        double sum = 0;
+        int i = first-1;
+        double halfCount = pixelCount/2.0;
+        do { sum += hist[++i]; } while (sum<=halfCount && i<last);
+        return i;
+
+    A **do/while**, so `hist[first]` is always read even when the half-count is already
+    met, and the walk stops on `sum>halfCount` rather than on `>=`. `pixelCount==0` or a
+    `last` past the array returns NaN (`:349-350`).
+    """
+    if st.pixel_count == 0 or first < 0 or last > len(hist):
+        return math.nan
+    total = 0.0
+    i = first - 1
+    half = st.pixel_count / 2.0
+    while True:
+        i += 1
+        total += float(hist[i])
+        if not (total <= half and i < last):
+            break
+    return float(i)
+
+
+def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
+                     hist_max: float) -> None:
+    """`doCalculations`, StackStatistics.java:30-160 — the third method, and the widest.
+
+    Reached from the one-argument constructor by **32-bit stacks only**, because 8-bit and
+    RGB take `sum8BitHistograms` and uncalibrated 16-bit takes `sum16BitHistograms`. Two
+    passes over every pixel of every slice: one for the extremes, one for the histogram.
+
+    Three things here differ from both summers:
+
+      * **`binSize` has the `+1` for every depth except 32-bit** (`:149-151`), which is
+        the same asymmetry `FloatStatistics` has and is spelled a second time here rather
+        than shared.
+      * **The mask is taken once**, from slice 1's processor after `ip.setRoi(imp.getRoi())`
+        (`:45-46`), and then applied to every slice — so a stack whose slices could have
+        had different masks does not.
+      * `histMin==0 && histMax==0` is `fixedRange` false (`:77`), and then the *data's*
+        extremes become the range (`:110-111`); a fixed range clamps `min`/`max` into it
+        instead (`:107-108`).
+
+    A calibrated stack and a non-32-bit image both refuse by name: the first through
+    `cal.getRawValue` at `:147-148`, and the second because nothing in PyFiji can reach
+    this door with one and a silent wrong answer is worse than a refusal.
+    """
+    from pyfiji.ij1 import float_processor, image_processor
+
+    if _limit_to_threshold():
+        _refuse("limit")
+    if _calibrated(imp):
+        _refuse("calibration")
+    if imp.bit_depth() != 32:
+        raise NotTranscribed(
+            "PyFiji has no StackStatistics.doCalculations for a "
+            f"{imp.bit_depth()}-bit stack yet: ij1 reaches it only through a custom bin "
+            "count or a calibrated 16-bit image, and ij.plugin.ContrastEnhancer's "
+            "one-argument constructor (ContrastEnhancer.java:103) reaches neither")
+
+    min_threshold, max_threshold = -FLOAT_MAX, FLOAT_MAX             # :33-34
+    st.n_bins = n_bins                                               # :40
+    st.hist_min = hist_min                                           # :41
+    st.hist_max = hist_max                                           # :42
+    planes = _stack_planes(imp)
+    rect = imp.roi and imp.roi.bounds_rect()
+    x, y, w, h = image_processor.set_roi(planes[0], rect)
+    st.long_histogram = np.zeros(st.n_bins, dtype=np.int64)          # :48
+    st.pw, st.ph = 1.0, 1.0                                          # :71-72
+    st.roi_x, st.roi_y = float(x), float(y)                          # :73-74
+    st.roi_width, st.roi_height = float(w), float(h)                 # :75-76
+    st.width, st.height = planes[0].width, planes[0].height
+    fixed_range = st.hist_min != 0 or st.hist_max != 0.0             # :77
+
+    boxes = [np.asarray(p.pixels[y:y + h, x:x + w], dtype=np.float64).reshape(-1)
+             for p in planes]
+    roi_min = float(np.finfo(np.float64).max)                        # :80
+    roi_max = -float(np.finfo(np.float64).max)                       # :81
+    for flat in boxes:                                               # :82-103
+        inside = (flat >= min_threshold) & (flat <= max_threshold)
+        if inside.any():
+            roi_min = min(roi_min, float(flat[inside].min()))
+            roi_max = max(roi_max, float(flat[inside].max()))
+    st.min = roi_min                                                 # :104
+    st.max = roi_max                                                 # :105
+    if fixed_range:                                                  # :106-109
+        st.min = max(st.min, st.hist_min)
+        st.max = min(st.max, st.hist_max)
+    else:
+        st.hist_min = st.min                                         # :110-111
+        st.hist_max = st.max
+
+    scale = _div(float(st.n_bins), st.hist_max - st.hist_min)        # :115
+    total = 0
+    acc = 0.0
+    acc2 = 0.0
+    for flat in boxes:                                               # :119-142
+        counted = ((flat >= min_threshold) & (flat <= max_threshold)
+                   & (flat >= st.hist_min) & (flat <= st.hist_max))
+        kept = flat[counted]
+        total += int(kept.size)
+        acc += float(kept.sum())
+        acc2 += float((kept * kept).sum())
+        if kept.size:
+            index = float_processor.java_int(scale * (kept - st.hist_min))
+            index = np.where(index >= st.n_bins, st.n_bins - 1, index)
+            st.long_histogram += np.bincount(index.astype(np.int64),
+                                             minlength=st.n_bins).astype(np.int64)
+    st.long_pixel_count = total                                      # :143
+    st.pixel_count = total
+    st.area = total * st.pw * st.ph                                  # :144
+    st.mean = _div(acc, float(total))                                # :145
+    st._calculate_std_dev(float(total), acc, acc2)                   # :146
+    st.bin_size = (st.hist_max - st.hist_min + 1) / st.n_bins        # :149
+    if imp.bit_depth() == 32:                                        # :150-151
+        st.bin_size = (st.hist_max - st.hist_min) / st.n_bins
+    st.dmode = _mode_long(st)                                        # :155
+    _copy_histogram(st, st.n_bins)                                   # :156
+    # `:157` is `getMedian(longHistogram, (int)minThreshold, (int)maxThreshold, cal)`, and
+    # `minThreshold` here is `-Float.MAX_VALUE` — whose `(int)` cast **saturates** to
+    # `Integer.MIN_VALUE` rather than wrapping. So `first<0` at `:349` is true and this
+    # method always returns NaN through this door, where both histogram summers pass 0 and
+    # get a real median. Transcribed as the NaN it is rather than as the median it looks
+    # like it should be.
+    st.median = _median_long(st, int(float_processor.java_int(min_threshold)),
+                             int(float_processor.java_int(max_threshold)))   # :157

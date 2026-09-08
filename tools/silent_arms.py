@@ -404,7 +404,21 @@ POPULATION_FLOOR = 209
 #: same shape, and the sharper version of it — the exposure is not a docstring naming an
 #: unreachable arm, it is a docstring naming widgets the surface does not have, which no
 #: row-level reachability argument can even be asked about.
-ROW_EXPOSURE = 67
+#:
+#: **67 -> 68 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and it is the
+#: ninth consecutive entry with the same account: `ij1/contrast_enhancer.py` backs one row
+#: and names one absence, and the absence is `equalize(imp)`'s 32-bit arm — a pixel type
+#: `Process ▸ Enhance Contrast...` reaches only when *Equalize histogram* is ticked on a
+#: 32-bit image, which is one of eight dialog states on one of four types. The row runs on
+#: everything else, and the module declares no `MENU_GAPS` because pricing the whole row at
+#: a message box would have been a lie about it (that class's docstring argues it).
+#:
+#: So the pin rises by one for a row that works, which is what the paragraph above predicts
+#: a module-level pin will do. What this entry adds is that the alternative was **available
+#: and rejected on the merits**: `MENU_GAPS` would have kept this pin at 65 and put the row
+#: in the mechanism queue instead, where it would have read as unbuilt for a dialog it needs
+#: on a quarter of its inputs. A rise here is the price of not lying in the other index.
+ROW_EXPOSURE = 68
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
@@ -425,9 +439,30 @@ ROW_EXPOSURE = 67
 #: which called the guard live and put its item here. The line went, because a guard whose
 #: whole body is absent decides nothing -- so a candidate arriving at this gate was, that once,
 #: a reading worth taking rather than a false positive to pin.
+#: **`subject` went 9 -> 10 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and
+#: the new rejection is a family this gate had not had a specimen of: a **name collision
+#: between two ij1 classes**, not a guard and not an overload of one method.
+#: `image_statistics.py:107` names `ImageStatistics.getHistogram()` — a `long[]` reader
+#: nothing in PyFiji calls — while the same module transcribes
+#: `ImageProcessor.getHistogram()` live as `get_histogram`. Two classes, one method name,
+#: different return types and different jobs, so the absence sentence is true and the live
+#: call is a different method entirely. The bolded lead names `longHistogram`'s readers,
+#: which is what rejects it, and that is the gate doing exactly its job on a sentence no
+#: rewording would make less ambiguous — the ambiguity is ij1's.
+#:
+#: The same edit briefly put a second candidate on `bounded`, from `:104`'s neighbouring
+#: bullet: the four-line window reached forward into this sentence and attributed it to
+#: `IntProcessor`. It went away when the sentence was corrected — it had said
+#: *"`getHistogram()`'s `double[]` overload"*, which is two mistakes about ij1 in one
+#: clause (the `double[]` reader is `ImageStatistics.histogram()` at `:296`, and ij1's own
+#: field comment calls it `hIstogram()`, a method that does not exist). So one of the two
+#: candidates was a false positive to pin and the other was **a factual error this gate
+#: found** — which is #226's argument for a positive control arriving from an angle the
+#: pin's own docstring does not claim: a gate kept live for its specimens turned out to
+#: read prose closely enough to catch a wrong one.
 GATED = {
     "bounded": 5,
-    "subject": 9,
+    "subject": 10,
     "corrected": 1,
     "arity": 0,
 }

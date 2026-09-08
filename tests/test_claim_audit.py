@@ -900,6 +900,28 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         same meaning with no name in it. Kept because the name is the line a reader would open
         (`ij.py:274`), and recorded here so the choice is visible rather than inherited.
 
+    **Twenty-six to twenty-eight with [#358](https://github.com/aseeber/PyFiji/issues/358)**, two
+    entries from one ticket, and they are the **first pair where the class named is one the
+    same commit built.** Every earlier entry is a class PyFiji does not have; these two are
+    `ij.process.ImageStatistics`, which `ij1/image_statistics.py` transcribes.
+
+      * The refusal is real and it is not about the class. `get_statistics` refuses on the
+        *option word*: `MIN_MAX` and `MODE` are implemented and the eight bits behind
+        `ELLIPSE`, `CENTROID`, `MEDIAN` and their siblings are a method per subclass that
+        `Analyze ▸ Measure` will need. So the sentence has to name the class to say which
+        options, and a claim naming that class is then judged on the class alone — which is
+        the fifth instance of the granularity shape `IJ.getDirectory` is the first of, and
+        the only one so far where the honest reading is *"the class is here and the option
+        is not"* rather than *"the class is missing"*.
+      * `ImageStatistics.getStatistics` arrives beside it for the **fourth** shape's reason,
+        `FFT`'s and `Printer.pageSetup`'s: the method appears in the sentence as the thing
+        the caller asks for, on a commit that added the module transcribing it. The two are
+        one fact at two granularities, and this set holds both because nothing here can tell
+        that they are.
+      * Recorded rather than fixed, and the fix is somebody else's: a `transcribes` that
+        could answer *"yes, for these option bits"* needs the option word in the ruling's
+        key, which is `MECHANISM_NAMES`' pattern and therefore #290's.
+
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
@@ -921,7 +943,10 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Thread" + "Lister.run", "Java" + "Properties.run",
         "Event" + "Listener.run", "Bench" + "mark.analyzeParticles",
         "Control" + "Panel", "Window" + "Manager",
-        "Undo." + "setup", "IJ." + "currentMemory"})
+        "Undo." + "setup", "IJ." + "currentMemory",
+        # #358's two.
+        "ij.process." + "Image" + "Statistics",
+        "ImageStatistics." + "getStatistics"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

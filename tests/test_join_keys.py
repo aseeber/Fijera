@@ -233,11 +233,24 @@ def test_the_population_is_four_times_the_tickets_figure():
     this pin is for** — the shape is now predictable enough to say what the next `--measure`
     flag will cost before anybody writes it, which is the opposite of the #223/#220 collision
     the paragraphs above record.
+
+    95/32/70 -> 96/33/71 with [#358](https://github.com/aseeber/PyFiji/issues/358), and
+    **the prediction the paragraph above made is what this entry is.**
+    `contrast_enhancer_survey.read_env`, a new group, in a file that held no join, over a
+    table nothing else keys, because that reference grew a `--measure` flag as well: +1 on
+    all three, third consecutive ticket, same structural reason. The cell it reads back that
+    the other two did not have is `analyzer.measurements` — ij1's own measurement word,
+    whose `LIMIT` bit decides whether `StackStatistics` restricts itself to a threshold — so
+    the join is load-bearing for a *third* reason beyond `rows.threw` and `prefs.loaded`.
+
+    A pin whose next move was predicted and then observed has stopped ratcheting against
+    surprise here and started ratcheting against a `--measure` flag landing **without** its
+    env table, which is the failure it would now catch.
     """
     found = jk.sites()
-    assert len(found) == 95
-    assert len({s.tool for s in found}) == 32
-    assert len(jk.groups(found)) == 70
+    assert len(found) == 96
+    assert len({s.tool for s in found}) == 33
+    assert len(jk.groups(found)) == 71
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -817,7 +830,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "95 sites in 32 file(s), 70 groups" in out
+    assert "96 sites in 33 file(s), 71 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
