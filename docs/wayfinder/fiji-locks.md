@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 30 |
+| neither | nothing shared | 31 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -116,6 +116,17 @@ match, and then as a stale cell here once the header was restored. Neither would
 by reading. **An oracle for a class that can open a window is exactly the one this census must
 classify**: two of `RankFilters`' arms put a window on the screen and the script deliberately calls
 neither, so *"neither lock"* is a claim about what was left out and not only about what was run.
+
+*30 → 31 with [#358](https://github.com/aseeber/PyFiji/issues/358)*, and it is the paragraph above
+arriving a second time with the arm named rather than counted.
+`tools/contrast_enhancer_reference.js` classifies as **neither** on its first run, because #328's
+lesson was already written down and its header carries the `jjs` command line `JJS_MARK` needs. The
+arm it leaves out is one: `ContrastEnhancer.equalize(imp)` on a 32-bit image is
+`IJ.showMessage("Contrast Enhancer", ...)` and then a `return`
+(`ContrastEnhancer.java:253-256`), which with no macro running is a raw modal
+`java.awt.Dialog`. So one row of one class had a `desktop` claim in it, the oracle drives the other
+eleven groups and not that one, and `docs/wayfinder/contrast-enhancer-rows.md` §6 is the sentence
+this cell would otherwise be the only record of.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

@@ -1015,6 +1015,32 @@ def set_min_and_max(plane: Plane, minimum: float, maximum: float) -> Plane:
         "and it takes an ImagePlus")
 
 
+def max_value(image_type: int) -> float:
+    """`maxValue()`, one base and two overrides — *the maximum possible value*.
+
+        ImageProcessor.java:2724   255.0     (ByteProcessor and ColorProcessor inherit it)
+        ShortProcessor.java:1255   65535.0
+        FloatProcessor.java:1141   Float.MAX_VALUE
+
+    **The float arm raises rather than returning `Float.MAX_VALUE`**, because no
+    transcribed reader can reach it and returning it would let a caller quietly scale a
+    float image by 3.4e38. Three readers so far, all guarded on the type one way or
+    another: `RankFilters`' variance ceiling (`:419`, where the float arm is `NaN`
+    instead) and its top-hat offset (`:299`, guarded by
+    `!(ip instanceof FloatProcessor)`), and `ContrastEnhancer.run`'s post-normalisation
+    range (`ContrastEnhancer.java:38`, whose float arm is the literal `1.0`).
+
+    Lived in `rank_filters._max_value` until [#358](https://github.com/aseeber/PyFiji/issues/358)
+    gave it a second module's reader; that name is now an alias, so there is one spelling
+    of the rule and it is in the class that declares the method.
+    """
+    if image_type == GRAY16:
+        return 65535.0
+    if image_type in (GRAY8, COLOR_256, COLOR_RGB):
+        return 255.0
+    raise ValueError(f"maxValue() is unreachable for image type {image_type}")
+
+
 def reset_min_and_max(plane: Plane) -> Plane:
     """`resetMinAndMax`, and `image_plus.ImagePlus.reset_min_and_max` is its sibling.
 

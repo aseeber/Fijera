@@ -77,7 +77,8 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands, edm, executer,
+from pyfiji.ij1 import (analyzer, browser_launcher, clipboard, commands,
+                        contrast_enhancer, edm, executer,
                         fft, filters3d, gel_analyzer, hotkeys, image_math, imagej,
                         lut_applier, menus, new_plugin, options, overlay_commands, prefs,
                         printer, profiler, rank_filters, roi_defaults_dialog,
@@ -4077,6 +4078,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `setup` and the 280 lines under it are graded by the
                                   # javadoc's own error bound instead.
                                   - len(edm.MENU_ROWS)
+                                  # **`- len(contrast_enhancer.MENU_ROWS)` as of
+                                  # [#358](https://github.com/aseeber/PyFiji/issues/358)**,
+                                  # one row off `NotBuilt` and one onto `runs` — the fourth
+                                  # term of that shape and the **smallest**, which is what
+                                  # makes it worth a comment. A one-row term says the ticket
+                                  # unit did its job: `ij.plugin.ContrastEnhancer` earned a
+                                  # class ticket for a single row because the row is
+                                  # specimen-dependent, and the two modules it took have no
+                                  # second row to amortise over. The class also *retires* an
+                                  # absence one module over (`rank_filters`' `stretch`), and
+                                  # that retirement moves nothing here: `Variance...` and
+                                  # `Top Hat...` were `runs` all along, because #328 put the
+                                  # absence at the site rather than in `MENU_GAPS`.
+                                  - len(contrast_enhancer.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4227,6 +4242,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # and still splits nowhere — because nothing it needs is a
                                # host.
                                + len(edm.BUILT_LABELS)
+                               # **`BUILT_LABELS` a tenth time and the equality holds a
+                               # tenth**, on the shortest tuple this arithmetic has: #358's
+                               # one row runs, `contrast_enhancer.BUILT_LABELS` is the whole
+                               # of its `MENU_ROWS`, it declares no `MENU_GAPS` and
+                               # `UNBUILT_ARMS` is untouched an eleventh time. **A class with
+                               # one row cannot split**, so this instance of the equality is
+                               # the only one that carries no information about where a split
+                               # would have been drawn — which is why the nine above it are
+                               # the evidence and this one is the control.
+                               + len(contrast_enhancer.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4632,7 +4657,17 @@ BACKLOG_GROUPS = 64
 #: wrote until now. This is the second entry here where the expensive half was already
 #: committed (#326's was a reference, this one a transcription), and both were found by reading
 #: the tree before the class.
-BACKLOG_ROWS = 286
+#: **286 -> 285 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and it is the
+#: narrowest entry in this list: one row, `Process ▸ Enhance Contrast...`, off a class ticket
+#: that held exactly it. What is worth reading is not the -1 but the **two modules** it took
+#: — `ij1/contrast_enhancer.py` for the class and `ij1/image_statistics.py` for the class it
+#: reads seven fields off and computes none of. Five modules had named the second one as an
+#: absence without any of them being able to build it, and all five had priced it from a
+#: caller: the cost is in `getStatistics`' option word, and `MIN_MAX` is one bit of it.
+#: `docs/wayfinder/contrast-enhancer-rows.md` §1. **Two modules per discharged row is the
+#: widest ratio this list records** — every earlier entry is one module or none, and #308's
+#: is one module for two rows.
+BACKLOG_ROWS = 285
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -5163,8 +5198,13 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: **#304's signature is about which half moves, not about finishing**, and here the half that
 #: moved belongs to no class at all. Read the two halves, never the total — a fourth time, and
 #: the first from the submenu side.
-TICKETS = 90
-TICKETS_BY_CLASS = 67
+#: **#358 empties a whole ticket with one row**, so `TICKETS` and `TICKETS_BY_CLASS` move
+#: together and `TICKETS_BY_SUBMENU` does not — `ij.plugin.ContrastEnhancer @ all tiers` was
+#: a class ticket because it *measures*, and its group `Process @ specimen-dependent` keeps
+#: four other rows on other classes. Read the two halves, never the total: a fifth time, and
+#: the first where the class half moves alone.
+TICKETS = 89
+TICKETS_BY_CLASS = 66
 TICKETS_BY_SUBMENU = 23
 
 
@@ -5301,9 +5341,25 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # which both rules key identically. So the gap holds at 28 for the one reason the five
     # entries above could not demonstrate — a ticket the two rules agree about.
     #
-    # The `measures` clause is therefore still waiting to be the sole reason for a ticket, and
-    # is now six class tickets and one submenu ticket into that wait.
-    assert TICKETS - len(span_only) == 28, "computed, because writing it down went stale twice"
+    # **THE WAIT IS OVER, and [#358](https://github.com/aseeber/PyFiji/issues/358) is what
+    # ended it: gap 28 → 27, `span_only` unmoved at 62.** Six entries above this one say the
+    # `measures` clause is still waiting to be the sole reason for a ticket. It was the sole
+    # reason for `ij.plugin.ContrastEnhancer @ all tiers`: **one** row,
+    # `Process ▸ Enhance Contrast...`, in one submenu at one tier — so `spans` is false in
+    # both of its readings, by path and by tier, and there is nothing for it to be true of.
+    # What gave that class a ticket of its own is that the row is specimen-dependent and
+    # ADR 0014:141 makes the purpose-built reference **per class**.
+    #
+    # And the pair of counts is what shows it rather than the prose. Under the `spans`-only
+    # rule that row would have been filed in the *submenu* ticket
+    # `Process @ specimen-dependent`, which exists either way and keeps four other rows — so
+    # discharging it takes one off `TICKETS` and **none** off `span_only`, which is the exact
+    # signature none of the six could produce. #351's entry is its mirror image: a ticket both
+    # rules agree about, moving both counts.
+    #
+    # So the two clauses are now each demonstrated as load-bearing on their own, which is what
+    # this test claims in its name and what it could only half-assert for seven tickets.
+    assert TICKETS - len(span_only) == 27, "computed, because writing it down went stale twice"
     assert len(span_only) == 62
     owed = collections.defaultdict(set)
     for row in backlog:
@@ -5311,8 +5367,20 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
             owed[command_survey.ticket_key(row, spanning, set())].add(row["klass"])
     # Eleven until #185 re-took the effect reference: `ij.plugin.frame.ContrastAdjuster`'s three
     # rows all came out `invariant`, so the class stopped owing a reference at all and its ticket
-    # left this count. Ten now, and the gap the clause exists to demonstrate is unchanged.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 10
+    # left this count. Ten until #358.
+    #
+    # **Nine with [#358](https://github.com/aseeber/PyFiji/issues/358), and it is the same event
+    # the gap above records, seen from the other side.** Under the `spans`-only rule
+    # `('submenu', 'Process', 'specimen-dependent')` held exactly **two** classes —
+    # `ij.plugin.ContrastEnhancer` and `ij.plugin.filter.BackgroundSubtracter` — and
+    # discharging the first leaves the second alone, so the key stops owing more than one
+    # reference. (`ij.plugin.filter.Filters` also has rows in `Process`, and it spans, so its
+    # rows key to their own class ticket under this rule and were never in this group.)
+    #
+    # That is why the count and the gap move together here where they usually do not: this
+    # group is the one place the `measures` clause was buying a *second* reference rather than
+    # a first, and there was only ever one row on the other side of it.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 9
     assert max(len(v) for v in owed.values()) == 8, (
         "`Image > Stacks @ specimen-dependent` is 10 rows and eight references")
     # Drop `spans`: `LutLoader` and `NewPlugin` lose the only clause that gave them a ticket,

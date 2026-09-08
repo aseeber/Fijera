@@ -354,9 +354,26 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: measured behaviour, and everything past the guard is arithmetic with no host in it. A module
 #: can only move `MODULES` alone when what it transcribes needs nothing PyFiji lacks; three of
 #: the four so far are window arrangement and one is a distance transform.
-MODULES = 130               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 138         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 29    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **130 -> 132 with [#358](https://github.com/aseeber/PyFiji/issues/358)**, and all three
+#: pins move — two modules for one row, which is the widest ratio this list has and is the
+#: whole shape of that ticket. `ij1/contrast_enhancer.py` is the row's class and
+#: `ij1/image_statistics.py` is the class it reads seven fields off and computes none of
+#: itself; five modules had already named the second one as an absence
+#: (`analyzer.py:52`, `rank_filters.py:169`, `fft.py:85`, `byte_processor.py:143`,
+#: `image_converter.py:287`) without any of them being able to build it.
+#:
+#: `REFUSING_DEFS` **138 -> 142 is a net of five arrivals and one departure**, and the
+#: departure is the interesting half: `rank_filters.set_display_range` stopped refusing,
+#: because the mechanism it named — `ContrastEnhancer.stretchHistogram(ip, 0.5)` — is what
+#: #358 built. So this pin has a *downward* component for the first time in this list's
+#: prose, which is why the net is +4 rather than +5 — and a departure is what makes the
+#: three pins worth reading separately rather than as one growth curve. The five arrivals
+#: are two `_refuse` two-liners (the eleventh and twelfth), `image_statistics.get_histogram`'s
+#: unreachable fifth pixel type, and `_do_calculations`' two guards on a stack shape ij1's
+#: one-argument constructor cannot produce.
+MODULES = 132               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 142         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 31    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

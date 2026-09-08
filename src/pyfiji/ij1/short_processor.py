@@ -325,6 +325,57 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
     return np.clip(v2, 0, 65535).astype(np.uint16)         # :558-562
 
 
+def apply_table(pixels, table, rect=None):
+    """`applyTable(int[])`, ShortProcessor.java:463-477 — **65536 entries, and a scan.**
+
+        if (lut.length!=65536)
+            throw new IllegalArgumentException("lut.length!=65536");
+        ...
+                v = lut[pixels[i]&0xffff];
+                pixels[i] = (short)v;
+        ...
+        findMinAndMax();
+
+    Two things separate this from `byte_processor.apply_table`, and both are observable:
+
+      * **The table is 65536 long and the guard is a throw**, not a clamp. ij1 raises
+        `IllegalArgumentException` on any other length, so a caller that built a 256-entry
+        ramp for a 16-bit image finds out at the door.
+      * **`findMinAndMax()` at `:476`, which the byte override does not have** — so
+        applying a table to a 16-bit image *moves its display range* and applying one to an
+        8-bit image cannot. `threshold` above is the same asymmetry at `:1209` and says so
+        in the same words.
+
+    **The scan ignores the roi where the mapping does not.** `findMinAndMax` walks
+    `size = width*height` (`:73`) while the mapping walks
+    `roiY..roiY+roiHeight` (`:468-470`), so a table applied inside a selection reports the
+    extremes of the *whole* plane afterwards. That is why `rect` selects the mapping and
+    the returned pair is over the full result.
+
+    Returned rather than applied, for `threshold`'s reason: `findMinAndMax` returns early
+    when `fixedScale` is set (`:71-72`) and only the caller knows whether a range was set.
+    On every path `ij.plugin.ContrastEnhancer` reaches this from, it is not — `normalize`
+    is called *before* any `setMinAndMax` (`ContrastEnhancer.java:144`) and `equalize`
+    follows its table with a `resetMinAndMax` (`:287`) — so that caller applies the pair.
+    """
+    table = np.asarray(table, dtype=np.int64)
+    if table.size != 65536:                               # :465-466
+        raise ValueError("lut.length!=65536")
+    out = np.array(pixels, copy=True)
+    if rect is None:
+        x, y, w, h = 0, 0, out.shape[1], out.shape[0]
+    else:
+        x, y, w, h = (int(v) for v in rect)
+    box = out[y:y + h, x:x + w]
+    # `(short)v` is a Java narrowing cast, so a table entry outside 0..65535 wraps rather
+    # than saturating — `astype(np.uint16)` on an `int64` keeps the low sixteen bits, which
+    # is the same rule. `ContrastEnhancer.normalize` builds entries in 0..65535 and cannot
+    # reach it; `equalize`'s `Math.round(sum*scale)` is bounded by `range` and cannot
+    # either. Transcribed as the cast because this is public API.
+    out[y:y + h, x:x + w] = table[np.asarray(box, dtype=np.int64)].astype(np.uint16)
+    return out, (float(out.min()), float(out.max()))      # :476
+
+
 def threshold(pixels, level):
     """`threshold(int)`, ShortProcessor.java:1202-1210 — **`(short)255`, not 65535**.
 
