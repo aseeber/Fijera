@@ -104,10 +104,11 @@ pays for, and the same holds for `ij.plugin.RoiEnlarger`, which calls `make_floa
 NOT TRANSCRIBED
 ===============
 
-`byteFromFloat` (`EDM.java:395-404`) has no caller in the pinned tree — `run`'s
-`BYTE_OVERWRITE` arm goes through `ip.setPixels(0, floatEdm)` instead, whose rounding is
-the same `+0.5f` and whose clamp is `byte_processor.set_pixels_from_float`. Absent rather
-than kept as a stub, which is `gaussian_blur.run`'s ruling on ij1's unread `Rectangle roi`.
+`byteFromFloat` (`EDM.java:395-404`) has no caller in the pinned tree, so it is absent rather
+than kept as a stub — `gaussian_blur.run`'s ruling on ij1's unread `Rectangle roi`. What
+`run`'s `BYTE_OVERWRITE` arm reaches instead is `image_processor.set_pixels`, which is a
+transcription of the same rounding one class down: the `+0.5f` and the 0..255 clamp of
+`byte_processor.set_pixels_from_float`.
 
 `Thread.currentThread().isInterrupted()` (`:295`, `:308`) is the escape hatch a long EDM
 is cancelled through, and PyFiji's threads are not interruptible; it is `_thread_interrupted`

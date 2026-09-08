@@ -863,10 +863,15 @@ def test_to_watershed_ands_the_mask_in_where_the_row_copies_it():
 def test_an_interrupted_pass_abandons_the_row_and_the_output(monkeypatch):
     """`makeFloatEDM:295-297` returning null, and the two things `run` then does.
 
-    PyFiji's threads are not interruptible, so `_thread_interrupted` is a named false test
-    (`edm.py`'s NOT TRANSCRIBED note) and this is what keeps the arm behind it reachable:
-    with the test true, the EDM is None, `run` sets `interrupted`, the plane comes back
-    untouched, and `showOutput` declines to build a window.
+    PyFiji's threads are not interruptible, so `_thread_interrupted` is a false test the module
+    docstring's closing section names rather than a deleted branch — and this is what keeps the
+    arm behind it reachable: with the test true, the EDM is None, `run` sets `interrupted`, the
+    plane comes back untouched, and `showOutput` declines to build a window.
+
+    Spelled that way round on purpose: `silent_arms.BLOCK_MARKER` sweeps for the section's
+    heading, and a test file quoting it joins a pinned list of files outside that tool's corpus
+    (`tests/test_silent_arms.py`'s `MARKER_OUTSIDE_THE_DOMAIN`). Two files are on it for good
+    reasons; a third for a passing reference would be the trap that list exists to make visible.
     """
     monkeypatch.setattr(edm, "_thread_interrupted", lambda: True)
     assert edm.EDM().make_float_edm(ONE_DISC, 0, False) is None
