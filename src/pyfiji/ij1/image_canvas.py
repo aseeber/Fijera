@@ -278,6 +278,32 @@ class ImageCanvas:
         self.dst_width = width                                    # :190-191
         self.dst_height = height
 
+    def update_image(self, imp):
+        """updateImage, ImageCanvas.java:112-121 — the canvas re-reads the image.
+
+            this.imp = imp;
+            imageWidth = width; imageHeight = height;
+            srcRect = new Rectangle(0, 0, imageWidth, imageHeight);
+            setSize(imageWidth, imageHeight);
+            magnification = 1.0;
+
+        Its one caller is `ImageWindow.updateImage` (`ImageWindow.java:488`), which
+        `ImagePlus.setStack` reaches whenever the new stack's slices are a different size
+        (`ImagePlus.java:879-880`) — so this is the line that stops a window drawing a
+        32x32 image through a 64x64 source rectangle.
+
+        **`magnification = 1.0` is a plain assignment and not `setMagnification`**
+        (`:120`), so the ladder's clamp at `:734-737` does not run and the title bar is
+        not pushed. Written the same way here, because `set_magnification` also carries
+        the clamp and would be a second rule where ij1 has none.
+        """
+        self.imp = imp                                            # :113
+        self.image_width = imp.width                              # :114-117
+        self.image_height = imp.height
+        self.src_rect = [0, 0, self.image_width, self.image_height]   # :118
+        self.set_size(self.image_width, self.image_height)         # :119
+        self.magnification = 1.0                                   # :120
+
     def get_scale_to_fit(self):
         """getScaleToFit, ImageCanvas.java:1772-1774."""
         return self.scale_to_fit
