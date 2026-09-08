@@ -18,7 +18,7 @@ check them yourself:
 ```
 
 That prints the partition — every leaf PyFiji shows, sorted by what a click actually reaches. At
-the time of writing it showed **527** of Fiji's 1077 leaves, of which **136** do their work. The
+the time of writing it showed **527** of Fiji's 1077 leaves, of which **137** do their work. The
 rest either take a rung of the command ladder, refuse by name with a stated reason, or are not
 built at all.
 

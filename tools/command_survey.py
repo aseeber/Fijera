@@ -3782,9 +3782,22 @@ MAX_WINDOW = (0, 0, 2560, 1392)
 class _Window:
     """What `image_plus.show_listener` hands back here: a frame rectangle, no widget.
 
-    `ImagePlus.win` is held opaquely — `ij1/` never calls into it — so the harness may
-    put anything there, and what #43's reference reads off a window is exactly two
-    things: `getBounds()` and the canvas's magnification.
+    `ImagePlus.win` is held opaquely, and what #43's reference reads off a window is
+    exactly two things: `getBounds()` and the canvas's magnification.
+
+    ~~`ij1/` never calls into it~~ — **it does, and it did before
+    [#353](https://github.com/aseeber/PyFiji/issues/353) too.** `zoom.py:279` and `:294`
+    read `imp.win.bounds()`, which this class cannot answer at all: its `bounds` is an
+    attribute where the protocol's is a method. That is not a gap, it is why `Image ▸ Zoom`'s
+    eight rows are driven against `image_window.ImageWindow` in `tests/test_zoom.py` rather
+    than through this harness — the sentence was describing what *this* stand-in had been
+    asked for and stating it as a property of the tree.
+
+    What #353 adds is the first call it has to **answer**: `ImagePlus.set_stack` calls
+    `win.update_image(self)` when the new slices are a different size
+    (`ImagePlus.java:879-880`), on whichever of the three implementations of #295's window
+    protocol is installed. This one satisfies that call and no other, because no other is
+    reachable from a row the reference drove.
 
     **This is not PyFiji's window and does not pretend to be.** PyFiji's is frameless
     (`image_window.window_height`); the reference measured ij1's decorated AWT frame on
@@ -3793,9 +3806,31 @@ class _Window:
     lets `img.win` be *derived* and compared rather than copied out of the cell.
     """
 
-    def __init__(self, bounds, mag):
+    def __init__(self, bounds, mag, place=None):
         self.bounds = bounds
         self.mag = mag
+        #: `precondition`'s own `show` closure, so `update_image` re-derives through the
+        #: one function that placed this window rather than through a second copy of it.
+        self._place = place
+
+    def update_image(self, imp):
+        """`ImageWindow.updateImage`, ImageWindow.java:484-504 — **the size, not the origin**.
+
+        `ImagePlus.set_stack` calls this when the new slices are a different size from the
+        old ones (`ImagePlus.java:879-880`), and it is #353's row that put the method here:
+        `Image ▸ Transform ▸ Bin...` records `img.win=1564,137,170,146 > 1564,137,202,114`
+        on specimen a — the same origin and a frame that is **wider** for a smaller image,
+        because `image_window.small_image_margins` pads anything under `MIN_WIDTH` out to
+        it.
+
+        Re-running `show` is `setLocationAndSize(true)` (`:489`): the cascade advances at
+        `:210-218` as it does for a new window, the fit is recomputed at `:220-235`, and
+        `:245-246` is the `if (!updating)` that withholds the move — which is why the
+        origin below is this window's own and not the one the re-derivation returns.
+        """
+        fresh = self._place(imp)
+        self.bounds = tuple(self.bounds[:2]) + tuple(fresh.bounds[2:])
+        self.mag = fresh.mag
 
 
 def specimen_planes(which):
@@ -3957,7 +3992,7 @@ def precondition(which, directory):
         bounds, mag = image_window.place_window(
             cascade, imp.width, imp.height, len(WindowManager.images),
             MAIN_WINDOW_BOUNDS, MAX_WINDOW, band)          # :130
-        return _Window(bounds, mag)
+        return _Window(bounds, mag, show)
 
     image_plus.show_listener = show
 

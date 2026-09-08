@@ -182,6 +182,29 @@ class ImageWindow(QWidget):
         self._forced = None
         marshal().geometry.emit(self.imp)
 
+    def update_image(self, imp):
+        """`ImageWindow.updateImage`, ImageWindow.java:484-504 — the ij1 twin's #353 method.
+
+        `ImagePlus.setStack` calls it when the new stack's slices are a different size
+        from the old ones (`ImagePlus.java:879-880`), which is what `Image ▸ Transform ▸
+        Bin...` does to the image it is run on. Without it this widget keeps drawing a
+        binned image through the source rectangle of the one it replaced.
+
+        `self.canvas.state` is the same `image_canvas.ImageCanvas` the ij1 twin holds, so
+        `:488` is one call here as it is there; `pack()` then emits and
+        `_geometry_changed` re-fits the widget and re-places the frame on the GUI thread.
+
+        The band block at `:490-498` is a named absence. This class has no
+        `removeScrollbars` — `ui/stack_window.StackWindow` builds its selectors in
+        `add_scrollbars` at construction and nothing takes one away — so a stack binned
+        down to a single slice keeps a slider it no longer needs. The ij1 twin does draw
+        that arm, and `image_window.ImageWindow.update_image` is where to read it.
+        """
+        if imp is not self.imp:                                  # :485-486
+            raise ValueError("imp!=this.imp")
+        self.canvas.state.update_image(imp)                      # :488
+        self.pack()                                              # :499
+
     def set_bounds(self, x, y, width, height):
         """`setBounds` — move and force a size, then lay out. See the ij1 twin.
 

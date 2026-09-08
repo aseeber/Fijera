@@ -2704,11 +2704,44 @@ class ImagePlus:
         over it, so a composite's post-conversion range depends on which of the two ran last.
         `docs/wayfinder/convert32-reference.tsv`'s `cmp8` and `cmp8cal` rows are the pair that
         separates them.
+
+        **THE THREE THINGS `setProcessor2` DOES THAT THIS USED TO DROP** ([#353]).
+        `setStack` ends at `setProcessor2(title, newIP, newStack)` (`:852`), and the
+        processor it hands over is `newStack.getProcessor(currentSlice)` (`:846`) — a
+        processor `ImageStack.getProcessor` has just built, carrying a colour model and a
+        display range and nothing else (`ImageStack.java:307-335`). So:
+
+        * **the ROI goes when the slices are a different size** (`:792`, the same line
+          `set_processor` above already transcribes);
+        * **the threshold goes unconditionally**, because in ij1 it is a field of the
+          processor that was replaced and a freshly built one has none. ADR 0007 keeps it
+          on the image here, so what is a consequence of the swap there has to be an
+          assignment here — `reset_threshold`, and it is the only one of the three that
+          fires whether or not anything about the shape changed;
+        * **the window re-packs** (`:879-880`), which is `update_image` on whichever of
+          the three implementations of #295's window protocol is installed.
+
+        All three are `Image ▸ Transform ▸ Bin...`'s recorded cell, and it is the row that
+        found them: `command-effects.tsv:224` moves `img.roi`, `img.thr` and `img.win` and
+        nothing else besides the dimensions and the pixels, on both specimens.
+
+        **`sliderChange` (`:835-842`) is a named absence**, and so is the window
+        *replacement* at `:867-878`. The first asks the window how many scrollbars it has
+        and takes this same branch when a stack crosses the one-slice boundary in either
+        direction; the second swaps a plain window for a `StackWindow` when a single image
+        becomes a stack, which is a constructor `ij1/` has no toolkit to call. Neither is
+        reachable from a row that keeps the slice count on both sides of one — a bin with
+        a z-factor equal to the stack's depth is the shortest route to the first.
         """
         if not isinstance(planes, PlaneSource):
             planes = ArrayPlanes(planes)
         if planes.shape[0] * planes.shape[1] * planes.shape[2] == 0:
             raise ValueError("Stack is empty")
+        # `:847`, and **before** the assignment, because it compares the incoming slices
+        # against the sizes this image still holds.
+        dimensions_changed = (self.width > 0 and self.height > 0
+                              and (planes.shape[4] != self.width
+                                   or planes.shape[3] != self.height))
         if title is not None:
             self.title = title
         if image_type is None:
@@ -2718,6 +2751,9 @@ class ImagePlus:
         self.planes = planes
         self._stack = None                  # :52's field, assigned by :838
         self._set_type(image_type)
+        if dimensions_changed:
+            self.roi = None                 # :792
+        self.reset_threshold()              # :846, ImageStack.java:307-335
         self.set_position(c, z, t)          # clamps, so an overrun lands on the last
         if self.composite and bit_depth1 != 0 and bit_depth1 != self.bit_depth():
             # :864-868 — and **both** calls are observable. `completeReset` nulls the LUT
@@ -2727,6 +2763,8 @@ class ImagePlus:
             from pyfiji.ij1 import composite_image
             composite_image.complete_reset(self)
             composite_image.reset_display_ranges(self)
+        if self.win is not None and dimensions_changed:      # :862, :879-880
+            self.win.update_image(self)
 
     def _set_type(self, image_type):
         """ImagePlus.setType, ImagePlus.java:1409-1420 — the type, the calibration, the LUTs.

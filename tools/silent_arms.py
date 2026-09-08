@@ -372,7 +372,16 @@ POPULATION_FLOOR = 168
 #: **module-level** exposure and the readings are all **row-level**: one module docstring naming
 #: one unreachable arm exposes every row that module backs. A pin that rose only when a *reached*
 #: arm was named would need the reachability argument this tool's own NOTE says it does not make.
-ROW_EXPOSURE = 65
+#: **65 -> 66 with [#353](https://github.com/aseeber/PyFiji/issues/353)**, and it is the ninth
+#: consecutive entry, so the reading above is due a correction rather than a ninth repetition.
+#: `ij1/binner.py` backs one row, names two absences and declares no `MENU_GAPS`, so the row
+#: joins the bound — but this time the two absences are on arms the code **raises** on rather
+#: than on arms it silently takes: an inverting palette and a multi-channel hyperstack each end
+#: in a `NotTranscribed` that names its missing method. That is the *declared* half of what this
+#: pin cannot see, and it is why the count rising by one here says nothing worse about the row
+#: than that the module has a docstring section. What would deserve the alarm is an absence with
+#: no raise behind it, which is the distinction the tool's own NOTE says it does not draw.
+ROW_EXPOSURE = 66
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -354,8 +354,18 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: measured behaviour, and everything past the guard is arithmetic with no host in it. A module
 #: can only move `MODULES` alone when what it transcribes needs nothing PyFiji lacks; three of
 #: the four so far are window arrangement and one is a distance transform.
-MODULES = 130               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 138         # defs with a reachable-in-body `raise NotTranscribed`
+#: **130 -> 131 and 138 -> 140 with [#353](https://github.com/aseeber/PyFiji/issues/353)**,
+#: and `WHOLE_BODY_REFUSALS` holds at 29 — one file (`ij1/binner.py`) with **two** raises in
+#: it, neither of them a whole body. That combination is what the third pin is for: both
+#: refusals sit mid-method, inside `shrink`'s z-arm and inside `_shrink`, so a caller reaches
+#: each only after the method has already done work. `claim_audit.refusing_functions` sees
+#: neither, and the row the file backs runs.
+#:
+#: Two raises against one built row is the shape a class earns when its own method has arms
+#: nothing measured can enter: an inverting palette and a multi-channel hyperstack, neither on
+#: either specimen. `docs/wayfinder/binner-rows.md` §5 is which.
+MODULES = 131               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 140         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 29    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
