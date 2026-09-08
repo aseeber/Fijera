@@ -50,6 +50,7 @@ Run with the venv (`pyfiji_rows()` builds a real menu bar; bare Python has no Py
 import pathlib
 import subprocess
 import sys
+import time
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
@@ -149,12 +150,24 @@ def main():
         number = sys.argv[1]
         # stderr folded into the reading rather than emitted: the caller runs under
         # $ErrorActionPreference = 'Stop', where a native command's stderr is terminating.
-        done = subprocess.run(
-            ["gh", "issue", "view", number, "--repo", REPO_SLUG, "--json", "body",
-             "--jq", ".body"],
-            capture_output=True, text=True, encoding="utf-8", errors="replace")
+        # One read, and GitHub drops it now and then ("unexpected EOF" on the GraphQL post,
+        # 2026-09-08, which refused #358's landing with its four ratchets green). A read can be
+        # retried without consequence, so it gets four attempts with backoff, as the emitter's
+        # issue list does (#350); a failure after that is reported as before.
+        for attempt in range(4):
+            done = subprocess.run(
+                ["gh", "issue", "view", number, "--repo", REPO_SLUG, "--json", "body",
+                 "--jq", ".body"],
+                capture_output=True, text=True, encoding="utf-8", errors="replace")
+            if done.returncode == 0:
+                break
+            if attempt < 3:
+                last = (done.stderr.strip().splitlines() or ["(no output)"])[-1][:100]
+                print("  issue read failed (attempt " + str(attempt + 1) + " of 4), retrying: " + last,
+                      file=sys.stderr)
+                time.sleep(5 * 2 ** attempt)
         if done.returncode != 0:
-            print("could not read issue #" + number + ": " + done.stderr.strip())
+            print("could not read issue #" + number + " after 4 attempts: " + done.stderr.strip())
             return 2
         body = done.stdout
     else:
