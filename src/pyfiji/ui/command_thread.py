@@ -98,6 +98,18 @@ class Marshal(QObject):
     #: filter at all, which is what a signal whose emitter already knows its receiver
     #: should look like.
     front = Signal(object)
+    #: `(query, box)` — the sixth backwards seam, and the first that opens a top-level
+    #: window which is **not** an image ([#321](https://github.com/aseeber/PyFiji/issues/321)).
+    #: `ij.plugin.CommandFinder.run` builds `new JFrame("Command Finder")` from whichever
+    #: thread `Executer` put it on and keeps it in a static, so like `show_image` it emits
+    #: and waits and the answer is the window: `ij1/command_finder.frame` is that static, and
+    #: a queued emit would leave it unset for a window of time in which a second click would
+    #: build a second finder.
+    #:
+    #: Separate from `show_image` rather than folded into it for `file_dialog`'s reason: the
+    #: payload is a query string and not an `ImagePlus`, and there is no canvas, no
+    #: `WindowManager.add_image` and no `install_image` at the far end.
+    command_finder = Signal(object)
 
     def __init__(self):
         super().__init__()

@@ -77,11 +77,13 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, binner, browser_launcher, clipboard, commands, edm,
-                        executer, fft, filters3d, gel_analyzer, hotkeys, image_math,
-                        imagej, lut_applier, menus, new_plugin, options, overlay_commands,
-                        prefs, printer, profiler, rank_filters, roi_defaults_dialog,
-                        simple_commands, thresholder, window_organizer, zoom)
+from pyfiji.ij1 import (analyzer, benchmark, binner, browser_launcher, clipboard,
+                        command_finder, commands, control_panel, edm, event_listener,
+                        executer, fft, filters3d, frame_commands, gel_analyzer, hotkeys,
+                        image_math, imagej, java_properties, lut_applier, memory_monitor,
+                        menus, new_plugin, options, overlay_commands, prefs, printer,
+                        profiler, rank_filters, roi_defaults_dialog, simple_commands,
+                        thread_lister, thresholder, window_organizer, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2989,6 +2991,29 @@ HOTKEYS_ROWS = 7
 #: express.
 FFT_ROWS = (len(fft.MENU_ROWS) + len(fft.MENU_GAPS))
 
+#: `Plugins ▸ Utilities`' eight rows, [#321](https://github.com/aseeber/PyFiji/issues/321) —
+#: and the **first term in this arithmetic that is a submenu rather than a class**. Eight
+#: labels over eight ij1 classes, seven onto `NeedsMechanism` and one onto `runs`, so
+#: `NotBuilt` loses all eight and the matching addition below is `1`.
+#:
+#: Eight `len()`s rather than `8`, which is `RANK_FILTERS_ROWS`' reason with the unit changed:
+#: the day a mechanism lands, one of these modules moves a label from `MENU_GAPS` to
+#: `MENU_ROWS` and this total is expected **not** to move. That the eight terms are eight
+#: *files* is the ticket's finding rather than an inconvenience — a submenu at one tier is
+#: ADR 0014's unit and nothing says its rows share a class.
+#:
+#: **Four of the seven gaps name the same mechanism**, a non-image top-level window, which is
+#: why a submenu of eight unrelated classes cost the mechanism vocabulary one name.
+#: `tests/test_utilities_rows.py` is where that tally is asserted; here it is only the count.
+UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
+                      + len(thread_lister.MENU_GAPS)
+                      + len(event_listener.MENU_GAPS)
+                      + len(benchmark.MENU_GAPS)
+                      + len(control_panel.MENU_GAPS)
+                      + len(frame_commands.MENU_GAPS)
+                      + len(memory_monitor.MENU_GAPS)
+                      + len(command_finder.MENU_ROWS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -3455,6 +3480,13 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     the registry, so it cannot go stale; it is *asserted* as a literal so that a ticket which
     adds a fourth has to come here and say so.
 
+    **Three became four with [#321](https://github.com/aseeber/PyFiji/issues/321)**, and it
+    came here and said so: `Plugins ▸ Utilities ▸ Find Commands...` is `<popup> ▸ Find
+    Commands...` as well, and that ticket built the bar row. Four of Fiji's twelve popup
+    labels are now built bar rows, and the mechanism is unchanged — a click on the popup entry
+    still reaches `MacroInstaller.actionPerformed` and no `Executer`, which is why the residue
+    this test plants is what `PRE_TABLE` has to exclude.
+
     Asserted over a synthetic `<popup>` row rather than over an install, which is what makes
     this an offline reading of `command-inventory.tsv` and not a claim about a machine.
     """
@@ -3463,7 +3495,8 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
                     if r["path"].startswith("<popup> > ")]
     built_popup = [l for l in popup_labels
                    if l in commands and command_survey.is_built(commands[l][0], l)]
-    assert sorted(built_popup) == ["Duplicate...", "Original Scale", "Rename..."], built_popup
+    assert sorted(built_popup) == ["Duplicate...", "Find Commands...",
+                                   "Original Scale", "Rename..."], built_popup
     assert not [r for r in ours if r["path"].startswith("<popup> > ")], (
         "no install, so the twelve are absent and the residue below is the whole of it")
 
@@ -4089,6 +4122,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # implementations of #295's window protocol. The class
                                   # itself is forty lines of arithmetic; the row was not.
                                   - len(binner.MENU_ROWS)
+                                  # **`- UTILITIES_ROWS_321` as of
+                                  # [#321](https://github.com/aseeber/PyFiji/issues/321)**,
+                                  # eight rows off `NotBuilt`, one onto `runs` and seven onto
+                                  # `NeedsMechanism` — and the first term here that is a
+                                  # **submenu** rather than a class, so it is the first whose
+                                  # `len()`s come out of eight different files. See the
+                                  # constant. No popup addend: three of the eight are drawn on
+                                  # the image popup too (`Control Panel...`,
+                                  # `Monitor Memory...`, `Find Commands...`) and this tier has
+                                  # no install, so the twelve popup rows are absent — which is
+                                  # `test_a_popup_row_whose_label_is_built_is_not_counted_as_running`'s
+                                  # premise and the reason the addend the class terms above
+                                  # needed is not needed here.
+                                  - UTILITIES_ROWS_321
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4249,6 +4296,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # day somebody adds a second `Transform` row to this module
                                # is the day it starts saying something.
                                + len(binner.BUILT_LABELS)
+                               # **`+ len(command_finder.MENU_ROWS)` as of
+                               # [#321](https://github.com/aseeber/PyFiji/issues/321)**, and
+                               # it is the one row of that ticket's eight that runs — the
+                               # other seven are inside `UTILITIES_ROWS_321` above with no
+                               # addition here. **`MENU_ROWS` and no `BUILT_LABELS`**, which
+                               # `executer.ROW_DECLARATIONS` requires only of a module with
+                               # more than one label: this module has exactly one and a click
+                               # runs it, so the third spelling would be a copy of the first.
+                               #
+                               # The interesting part of this term is that nothing was built
+                               # for it: `ij1/command_finder.py` has been a transcription
+                               # since #15 and `ui/command_finder.py` its window, so what
+                               # #321 added was a `MENU_ROWS`, a static and a seam. A row can
+                               # sit in `NotBuilt` — *"ij1 answers this row with
+                               # ij.plugin.CommandFinder"* — while the class it names is
+                               # transcribed and its window is on screen, which is what
+                               # `executer.MECHANISM_GAPS`' docstring calls the sentence that
+                               # is *"true and useless"*.
+                               + len(command_finder.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4672,7 +4738,19 @@ BACKLOG_GROUPS = 64
 #: **The reference it owed was already committed**, a third time after #326 and #324:
 #: `command-effects.tsv:224` carries a digest of every binned slice on both specimens, and
 #: `image_window.frame_size` derives the frame the row re-packs to. No launch.
-BACKLOG_ROWS = 285
+#: **285 -> 284 with [#321](https://github.com/aseeber/PyFiji/issues/321)**, one of **eight**
+#: rows — and it is the entry that shows what this number is not. That ticket discharged all
+#: eight rows of `Plugins ▸ Utilities` and seven of them stay right here, because a
+#: `NeedsMechanism` row is still in the backlog by #147's rule: it turns green the day its
+#: mechanism lands, and the mechanism queue is where it is counted.
+#:
+#: So this figure moved by one where the ticket moved eight, `BACKLOG_GROUPS` is 64 either way
+#: and `TICKETS` does not move at all — the group and the ticket both survive on their seven
+#: remaining rows. **The destination oracle is the thing that saw this ticket land**
+#: (`.claude/ralph/destination_check.py`), which is exactly what #321's own body warned:
+#: *"Do not read the backlog count as the oracle — an honest transcription can leave it
+#: unmoved."* Here it left it nearly unmoved.
+BACKLOG_ROWS = 284
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -4913,6 +4991,14 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     collision left with the row. The ratchet is self-extinguishing in the same way ADR 0021's
     mark is, and for the same reason: its subject is the work that is left.
 
+    **Eleven became ten with [#321](https://github.com/aseeber/PyFiji/issues/321)**, and the
+    row that left is `Plugins ▸ Utilities ▸ Find Commands...` — a menu-bar row with a `<popup>`
+    twin, so it was one of the eight inert-for-a-good-reason pairs. Its two siblings in the
+    same submenu, `Control Panel...` and `Monitor Memory...`, are still here: their rows are
+    discharged but they **refuse**, so they stay in `backlog_rows` and their collisions stay
+    with them. That is the same asymmetry `BACKLOG_ROWS` records from the other side — a
+    ticket that discharges eight rows takes one of them out of this population.
+
     Three rows read `(no reference row)` and were the visible defect. Twelve more took their
     `klass`, `arg` and `iface` from **the other row of a label pair** —
     `Plugins ▸ Utilities ▸ Search...` from `<popup> > Search...`, `Plugins ▸ New ▸ Plugin` from
@@ -4974,13 +5060,16 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     collided = [(r["path"], by_label[r["label"]], by_path[at_path.get(r["path"], r["path"])])
                 for r in backlog if r["path"] not in missing
                 and by_label[r["label"]]["path"] != at_path.get(r["path"], r["path"])]
-    assert len(collided) == 11, [p for p, _, _ in collided]
+    assert len(collided) == 10, [p for p, _, _ in collided]
     for path, wrong, right in collided:
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
 
     twins = [p for p, wrong, _ in collided if wrong["path"].startswith("<popup> > ")]
-    assert len(twins) == 7, twins        # 8 until #295 built `Original Scale`
+    # 8 until #295 built `Original Scale`, 7 until #321 built `Find Commands...` — both of
+    # them a menu-bar row whose `<popup>` twin was one of the eight, so the whole of both
+    # tickets' effect on this list is in this line.
+    assert len(twins) == 6, twins
     four = [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")]
     assert four == [
         "Plugins > New  > Plugin", "Plugins > New  > Plugin Filter",

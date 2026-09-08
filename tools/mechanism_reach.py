@@ -335,7 +335,27 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: The other half of the pair is the ordinary case beside it: `enableYesNoCancel` has seven
 #: call sites in five files outside `GenericDialog`, one of them in the population, and reads
 #: 2/55/65 like every other widget-shaped entry here.
-DIGEST = "c4a6ef6d04d002060c4868f366617c7a7928a296716f9d2b01609dab08916028"
+#:
+#: Moved again by [#321](https://github.com/aseeber/PyFiji/issues/321), and **it is the first
+#: re-derivation on this list that moved a reading of a mechanism it did not add.** Three
+#: changes, in the order they were forced:
+#:
+#: * the twenty-eighth name, `a listener registry`, with four sites in four files — the only
+#:   entry here whose row wants every one of them at once;
+#: * `ij.text.TextWindow` joins `a non-image top-level window`, which is why that entry's
+#:   `name` reading goes 111 -> 118 and its `partial` 367 -> 412: the class is named by seven
+#:   more files than the three frames were, and the completions now expand a constructor a
+#:   great many rows reach. The node is also `a displayed ResultsTable`'s and the sharing is
+#:   ij1's — see that entry;
+#: * `super(...)` becomes an edge (`_targets`), which is what the `second-reading:` clause
+#:   asked for: two `PlugInFrame` subclasses reach their window on the constructor's first
+#:   statement and no other route, and the walk could not see the statement.
+#:
+#: The `sealed` column for that entry goes 347 -> 357, so the reading got *less*
+#: discriminating — which is #166's §4 arriving from the other side. A walk that gains a real
+#: edge rules fewer rows out, and this file's whole ruling is that its discrimination is a
+#: measure of its own incompleteness.
+DIGEST = "9edf6c61c0414cc00490ec9ec54a5822f2cf01fba12aec1893a4c7889c764417"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -391,10 +411,36 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.gui.Toolbar", "addTool"),                        # Toolbar.java:1743
         ("ij.plugin.tool.PlugInTool", "<init>"),
     }),
+    # **`ij.text.TextWindow` is the fourth site as of
+    # [#321](https://github.com/aseeber/PyFiji/issues/321)**, and it is the only node in this
+    # table that two mechanisms share. `TextWindow extends Frame` (`TextWindow.java:17`), so it
+    # is a non-image top-level window by construction — and it is also
+    # `a displayed ResultsTable`'s second site, because `ResultsTable.show` is how most rows
+    # reach one. Both readings are right and the sharing is ij1's: one class serves a table and
+    # a text dump, and a row is filed by which of the two it asked for.
+    #
+    # What needed it is `Plugins ▸ Utilities ▸ Threads`, whose whole window is
+    # `new TextWindow("Threads", text, 420, 420)` (`ThreadLister.java:22`) and which named this
+    # mechanism while this site set could not see the class it opens. `check`'s
+    # `second-reading:` clause is what found that — the port said the row was waiting and the
+    # `sealed` walk ruled it out — which is the clause working as #193 built it.
     "a non-image top-level window": frozenset({
         ("ij.plugin.frame.PlugInFrame", "<init>"),            # PlugInFrame.java:12
         ("ij.plugin.frame.PlugInDialog", "<init>"),           # PlugInDialog.java:11
         ("ij.plugin.frame.Editor", "<init>"),                 # Editor.java:125,129
+        ("ij.text.TextWindow", "<init>"),                     # TextWindow.java:44,56
+    }),
+    # [#321](https://github.com/aseeber/PyFiji/issues/321)'s one name, for
+    # `Plugins ▸ Utilities ▸ Monitor Events...`. **Four sites and the row wants all four**,
+    # which is why the mechanism is named for the registry rather than for a class: each is a
+    # `Vector` and an `add` in a different ij1 file, and `EventListener.run` subscribes to
+    # every one of them (`:15-18`) before it logs a line. A site set naming one would let a
+    # walk report the row as reaching *the* mechanism on a quarter of it.
+    "a listener registry": frozenset({
+        ("ij.IJ", "addEventListener"),                        # IJ.java:2528
+        ("ij.Executer", "addCommandListener"),                # Executer.java:265
+        ("ij.ImagePlus", "addImageListener"),                 # ImagePlus.java:3072
+        ("ij.gui.Roi", "addRoiListener"),                     # Roi.java:2920
     }),
     # `Analyze ▸ Gels`' three plot rows, [#290](https://github.com/aseeber/PyFiji/issues/290).
     # **The mechanism those rows name is two things and this is only the first.** The second is
@@ -1003,8 +1049,31 @@ class Tree:
                             active, mode = None, None
         return dict(out)
 
+    _SUPER = re.compile(r"\bsuper\s*\(")
+
     def _targets(self, klass: str, line: str, types: dict[str, str]) -> set[tuple[str, str]]:
         found: set[tuple[str, str]] = set()
+        # `super(...)` -> the base class's constructor, and it is the edge
+        # [#321](https://github.com/aseeber/PyFiji/issues/321) added. Every other target shape
+        # here is a call this file *spells* — `new Foo(`, `Foo.bar(`, `bar(`, `var.bar(` — and a
+        # `super(` names no class at all, so a walk reading only those loses the one hop a
+        # `ij.plugin.frame.*` subclass depends on: `PlugInFrame`'s constructor is where the
+        # window is, and `Commands()` and `MemoryMonitor()` reach it on their first statement.
+        #
+        # **The `check`'s `second-reading:` clause is what found the loss.** Two rows the port
+        # says wait on `a non-image top-level window` were ruled out by the `sealed` walk,
+        # because the only routes it could see went through `WindowManager.addWindow` — a
+        # barrier PyFiji transcribes — while the route ij1 actually takes is one statement long
+        # and was not in the graph. `PlugInFrame` has no `super(` of its own to follow, so the
+        # edge stops where the hierarchy leaves ij1.
+        #
+        # It **widens** reach, which is this walk's safe direction (see `_edges`' closing
+        # paragraph), and the `partial` column already prices constructors as nodes it cannot
+        # expand — this is what makes the ones it does have reachable.
+        if self._SUPER.search(line):
+            base = self.base.get(klass)
+            if base:
+                found.add((base, "<init>"))
         for m in self._NEWCALL.finditer(line):
             target = self._resolve(m.group(1))
             if target:

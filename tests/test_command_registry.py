@@ -795,13 +795,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     would add measures 149 px against the dialog's 107 px of columns where PyFiji's
     two-button row measures 111. `ij.process.FHT` (#324) and `GenericDialog.addCheckboxGroup`
     (#325) needed a second construction to show this; this one needs a second click.
+
+    **70 with [#321](https://github.com/aseeber/PyFiji/issues/321), the largest single arrival
+    this queue has had — and it costs one name.** Seven rows, seven ij1 classes, one submenu:
+    `Plugins ▸ Utilities`. Four of them land on the name that has been here longest, *a
+    non-image top-level window*, because that is what seven of the submenu's eight rows open
+    and what four of them open **first**; one lands on `IJ.getDirectory`'s unbuilt arms and one
+    on #304's floating paste selection; and the seventh, `Monitor Events...`, is the only new
+    name — *a listener registry*.
+
+    Read beside #308's entry, the pair is what this queue's price actually looks like: two
+    rows costing two names there, seven rows costing one here, and the difference is not
+    difficulty but **whether anything else in ij1 already reached the mechanism from a backlog
+    row**. `ij.plugin.filter.Printer` reached two that nothing else did; a submenu full of
+    windows reaches one that everything does.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 63, (
+    assert sum(counts) == len(live) == 70, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -896,6 +910,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # name in the vocabulary whose mechanism lives outside ij1 entirely: it cites
     # `Printer.java` and names `java.awt.print.PrinterJob` with no file, for the reason #324's
     # paragraph gives about AWT.
+    #
+    # **Twenty-seven files as of [#321](https://github.com/aseeber/PyFiji/issues/321), whose
+    # seven rows add two — and one of the two is a collision this set cannot see.**
+    # `MemoryMonitor.java` and `PlugInFrame.java` are the arrivals: two of that submenu's rows
+    # are `PlugInFrame` subclasses whose constructor *is* their `run`, so both sentences cite
+    # the base class at `:12-24` and one also cites its own file at `:29`. The other five cite
+    # files already here or none at all — `ThreadLister`, `JavaProperties`, `ControlPanel` and
+    # `EventListener` name their line as a bare `:22`, `:16`, `:80-81` and `:15`, because the
+    # refusing class is the sentence's subject and naming it twice reads as two files.
+    #
+    # **And `Commands.java` is now two different ij1 files under one key.** #305's
+    # `ij/plugin/Commands.java` and #321's `ij/plugin/frame/Commands.java` are both cited, and
+    # this set is keyed on the **basename** — so it holds one entry where a reader has two
+    # files to open. Recorded rather than fixed: the regex reads what a sentence writes, and a
+    # sentence that spelled the package would be the only one in the queue that did. The same
+    # collision is why the transcription is `ij1/frame_commands.py` and not `ij1/commands.py`.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -905,7 +935,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
                        "Analyzer.java", "ResultsTable.java",
                        "Hotkeys.java", "Menus.java", "FFT.java",
-                       "Profiler.java", "RoiDefaultsDialog.java", "Printer.java"}, sources
+                       "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
+                       "MemoryMonitor.java", "PlugInFrame.java"}, sources
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,299 @@
+# `Plugins > Utilities`' eight rows, and the eight windows behind them
+
+[#321](https://github.com/aseeber/PyFiji/issues/321)'s findings. One submenu at one tier is
+ADR 0014's ticket unit, and this one is eight rows over **eight different ij1 classes**. The
+only other submenu ticket that has landed is
+[#351](https://github.com/aseeber/PyFiji/issues/351)'s `Process ▸ Binary @ invariant`, whose
+four rows were all `ij.plugin.filter.EDM`'s — so this is the first landing where the unit's
+own premise, *a submenu's rows need not share a class*, has cost anything. What these eight
+share is something else, and it is the finding:
+
+> **Every one of the eight rows ends in a top-level window that is not an image, and PyFiji
+> has exactly one of the eight windows.**
+
+| row | class | first absence | verdict | mechanism |
+|---|---|---|---|---|
+| `Find Commands...` | `ij.plugin.CommandFinder` | none | **runs** | — |
+| `Commands...` | `ij.plugin.frame.Commands` | `super("Commands")`, `:32` | refuses | a non-image top-level window |
+| `Monitor Memory...` | `ij.plugin.frame.MemoryMonitor` | `super("Memory")`, `:29` | refuses | a non-image top-level window |
+| `Control Panel...` | `ij.plugin.ControlPanel` | `newPanel(root)`, `:80-81` | refuses | a non-image top-level window |
+| `Threads` | `ij.plugin.ThreadLister` | `new TextWindow`, `:22` | refuses | a non-image top-level window |
+| `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `IJ.getDirectory`'s unbuilt arms |
+| `Benchmark` | `ij.plugin.Benchmark` | `imp.paste()`, `:97` | refuses | a floating paste selection |
+| `Monitor Events...` | `ij.plugin.EventListener` | `IJ.addEventListener`, `:15` | refuses | **a listener registry** |
+
+**Eight rows, seven refusals, one new mechanism name.** Read the figures off
+`.venv/Scripts/python.exe tools/command_survey.py --pane mechanism`; the table above is what
+each row's own module declares and `tests/test_utilities_rows.py` derives the tally from the
+registry rather than from this file.
+
+## 1. The row that was built already, and had been for months
+
+`Find Commands...` needed a `MENU_ROWS`, a static and a seam. Nothing else.
+
+`ij1/command_finder.py` has been a transcription of `ij.plugin.CommandFinder` since
+[#15](https://github.com/aseeber/PyFiji/issues/15) — the row set, the four columns, the match
+rule, the ordering — and `ui/command_finder.CommandFinderWindow` has been its window since,
+registered with `WindowManager` from `showEvent` since
+[#326](https://github.com/aseeber/PyFiji/issues/326). All of it built for **Fiji's search
+field**, which ADR 0013 routes to ij1's own finder because SciJava's Quick Search is out of
+scope.
+
+Meanwhile the menu row that ij1 answers with that same class said `NotBuilt` — *"ij1 answers
+this row with `ij.plugin.CommandFinder`"* — to a user standing in front of a working Command
+Finder. `executer.MECHANISM_GAPS`' docstring names that sentence exactly: *"true and useless
+once the class is transcribed"*.
+
+**It was the last row anybody would have looked at for it.** Seven of this submenu's eight
+rows end in a window PyFiji has not got, so a reader working down the submenu meets seven
+refusals and no reason to expect the eighth to be different. What made it visible was going
+the other way — asking, for each row, *which window is this* — rather than asking whether the
+class was transcribed.
+
+Two details of the row are worth keeping:
+
+* **`run("")` takes the `toFront` arm.** `CommandFinder.run` disposes and rebuilds its frame
+  for a non-empty initial search and raises the existing one for an empty one (`:437-443`).
+  The props entry is a bare class name, so a click always sends `""` — which is why the module
+  keeps ij1's static `frame` and why `ui/command_finder.hideEvent` now clears it. Without that
+  clearing the second click would raise a hidden widget and the row would go silent, which is
+  the failure ADR 0018 §3 refuses to have.
+* **The dispose-and-rebuild arm is a recorded divergence.** PyFiji keeps one widget and
+  re-queries it; `ui/command_finder.search` ruled that before this row existed. The two agree
+  on what is on screen and differ on whether the object survives.
+
+## 2. The ruling `the-scope-floor.md` §2 left open, and why neither row it named needed it
+
+That document named `ij.plugin.JavaProperties` and `ij.plugin.ThreadLister` as *"the fuzzy
+boundary, named rather than ruled"* — both *"print JVM state"*, both with a Python analogue of
+different values, so *"that is a **fidelity** question — how faithful must a printed property
+list be ... Whoever takes those rows decides it"*.
+
+**Measured, neither row reaches the question.** `JavaProperties` stops on its *first*
+statement, `show("java.version")`, which asks `System.getProperty` — an absence this package
+had already named three times: `ij._UNBUILT_ARMS` says `IJ.getDirectory`'s `home` arm needs
+*"the user.home system property"*, `temp` *"the java.io.tmpdir system property"* and `cwd`
+*"the user.dir system property"*. And `ThreadLister` stops at its text window. So the fidelity
+question is *below* two refusals rather than a gate on either, and both rows are ordinary
+mechanism refusals on mechanisms that were already declared.
+
+Ruled anyway, because the next reader will ask:
+
+> **A JVM fact is a divergence and an unbuilt PyFiji arm is a gap, and a row is filed under
+> the gap.**
+
+The divergence half is not new vocabulary. `imagej.version()` answers ij1's
+`"Java "+System.getProperty("java.version")` with `"Python 3.10.11"` and gives the reason in
+as many words — *"a blank there would read as a missing value rather than an absent one"*
+(#15) — and `IJ.max_memory` answers `-Xmx` with the machine's physical memory. So where ij1
+names the JVM, PyFiji names the interpreter, **key and value together**, as `version()`
+replaced both; and a field with no counterpart at all is dropped rather than blanked.
+
+`thread_lister.print_thread_info` is that last clause, and it is the case the scope floor's
+*"an analogue with different values"* does not cover: three of the four fields ij1 prints per
+thread are Python's too (`getName`/`name`, `isDaemon`/`daemon`, `isAlive`/`is_alive`), and
+`getPriority` **has no counterpart at all** — a CPython thread carries no priority. So the
+formatter takes `priority=None` and drops the term, and the divergence is visible in the
+output rather than filled with a number nobody measured. `java.lang.ThreadGroup` is the same
+one level up, which is why `list_all_threads` is not transcribed at all.
+
+**`ImageJ Properties`' reference cannot be committed to this repository, and that is a
+measurement rather than a policy.** `tools/redaction_sweep.py --check` greps every tracked
+file for absolute user paths and account names; `JavaProperties.java:52-54` prints
+`user.name`, `user.home` and `user.dir`, and `:59` prints `java.class.path`. The one row in
+the tree whose whole output is a property dump is the one row whose reference asset this
+repo's own ratchet forbids. Said here so that nobody spends a launch finding out.
+
+**And this row reaches seven of `IJ.getDirectory`'s ten unbuilt arms**, more than any other
+row in the tree: `:83-93` calls `IJ.getDir` on eleven titles and seven of them —
+`home`, `current`, `cwd`, `temp`, `default`, `image`, `preferences` — are unbuilt.
+`java_properties.UNBUILT_ARMS_REACHED` derives that from `ij._UNBUILT_ARMS`, so it moves the
+day an arm is built.
+
+**One correction to that document in passing**: its §2 cites the row as
+`Help ▸ ImageJ Properties`. There is no such row. `IJ_Props.txt` `utilities12` is the only
+entry that names the class and `command-inventory.tsv:754` has the row at one path,
+`Plugins ▸ Utilities ▸ ImageJ Properties`.
+
+## 3. Three cells of one submenu, and none of them is evidence about its class
+
+The generated ticket flagged `Control Panel...` as the one row of the eight that *"moved
+nothing on either specimen"*, with the right instruction beside it: *"it is a reading of the
+harness's arm, not a proof the row does nothing. Read the cell."* Read, the three cells are
+one measurement of the **instrument**:
+
+| row | `command-effects.tsv` | ms | what moved |
+|---|---|---|---|
+| `Commands...` | `:391` | 44 / 45 | `wins=Results\|Commands` — and **no preference** |
+| `Monitor Memory...` | `:394` | 2092 | `prefs=(+.memory.loc=1152,318)` — and **no window** |
+| `Control Panel...` | `:389` | 56 / 59 | nothing at all |
+
+* `Commands...` and `Monitor Memory...` are **both** `PlugInFrame` subclasses that call
+  `WindowManager.addWindow` and both write preferences in `close()`. They recorded opposite
+  halves. The sweep **records before it dismisses**
+  ([#210](https://github.com/aseeber/PyFiji/issues/210)), so a window still up at record time
+  shows in `wins` and its `close()` writes land after the reading — and `MemoryMonitor`'s
+  constructor never returns (`while (!done)`, `MemoryMonitor.java:64-70`), so *that* window had
+  to be closed before the reading could be taken at all. The 2092 ms is the same fact from the
+  other side: every other row in this submenu is 38–485 ms.
+* `Control Panel...` moved nothing because **its window is not `WindowManager`'s**. `wins` is
+  `WindowManager.getNonImageTitles()` (`tools/command_effects.js:1518`), which is the list
+  `addWindow` fills, and `ControlPanel` never calls it: its only `WindowManager` call in 1092
+  lines is `setWindow(getFrame())` at `:953`, from `windowActivated`, and
+  `WindowManager.setWindow` assigns `frontWindow`/`frontFrame` and touches no list
+  (`WindowManager.java:436-450`). Its preferences are written by `saveProperties` from
+  `windowClosing` (`:947-948`), which the dismissal does not reach either.
+
+So the `silent` predicate in `--pane tier` marked this row as the cheap one in the ticket, and
+what it had actually found was a window registration. **A row whose cell is empty is a row
+whose observable the instrument cannot see, not a row with no observable** — and the pair of
+`PlugInFrame` cells above is the control that says so, because those two classes differ from
+this one in exactly the registration.
+
+## 4. Two javadocs naming rows that do not exist, and two fields with no writer
+
+Four readings taken while transcribing, each of which a careful reader would otherwise take
+again:
+
+* **`ij.plugin.frame.Commands`' javadoc** (`:8`) says *"This plugin implements the
+  Plugins>Utiltiees>Recent Commands command"*. The row is `Commands...` (`utilities03`, with an
+  `L` shortcut); `Plugins ▸ Utilities ▸ Repeat a Recent Command` is a different row, a
+  `fiji.util.Recent_Commands` the install adds, and ADR 0018's repeat-slot addendum is about
+  that one.
+* **`ij.plugin.Benchmark`'s javadoc** (`:8`) says *"Implements the Plugins/Utilities/Run
+  Benchmark command"*. `utilities14` is `"Benchmark"`.
+* **`ControlPanel.recurseSubMenu`'s javadoc** (`:102-114`) says leaf nodes *"will only be added
+  if there are any commands associated with them, i.e. their labels correspond to keys in the
+  hashtable returned by `ij.Menus.getCommands()`"*. The body has no such test (`:115-137`):
+  every item that is not `"-"` becomes a leaf. `commands` is read at `:74` and used by the
+  *other* tree builder, `populateNode`, which `doRootFromMenus`' own javadoc says it
+  *"bypasses"*.
+* **`ControlPanel.argLength` and `defaultArg` are declared and never assigned** (`:50`, `:36`).
+  So `:91`'s `if(argLength==0)` is always true, `"ImageJ Menus"` at `:90` is dead the statement
+  after it is written, and the root node is always called `Control Panel`. `run(String arg)`
+  makes that certain: it calls `load()` and drops its argument (`:64-66`).
+
+The tree that method builds **is** transcribed here, because PyFiji has everything it reads —
+`menus.get_commands()`, `menus.get_plugins()` and the menu bar itself — and it is keyed on
+`MenuItem.getActionCommand()` (`:120`), not on the label. That is
+[#169](https://github.com/aseeber/PyFiji/issues/169)'s finding reaching a second reader: the 85
+`Help ▸ Examples` rows carry a *filename* there, so this panel's tree spells one
+`Plasma_Cloud.js` where the menu bar spells it `Plasma Cloud`.
+
+## 5. `Benchmark` reproduces a 25-million-pixel digest, one statement above its refusal
+
+`Benchmark.run`'s first ten statements are transcribed and the eleventh is `imp.paste()`
+(`:97`), whose floating selection is `ij1/image_plus.py`'s named absence and
+[#304](https://github.com/aseeber/PyFiji/issues/304)'s declared mechanism. The tenth is
+`imp.copy()` (`:44`), and the effect reference recorded what it left behind:
+`clip=5000x5000:16:1e28922d` (`command-effects.tsv:400`).
+
+Run here:
+
+```bash
+.venv/Scripts/python.exe -c "import hashlib, numpy as np; \
+  from pyfiji.ij1.ij import IJ; from pyfiji.ij1 import image_processor, image_plus; \
+  image_processor.set_random_seed(12345); \
+  imp = IJ.create_image('Untitled', '16-bit noise', 5000, 5000, 1); imp.copy(); \
+  c = image_plus.get_clipboard(); \
+  print('%dx%d:%d:%s' % (c.width, c.height, c.bit_depth(), \
+    hashlib.sha256(np.asarray(c.planes.array).astype('>u2').tobytes()).hexdigest()[:8]))"
+```
+
+It prints `5000x5000:16:1e28922d`. **25,000,000 pixels of `java.util.Random` through
+`NewImage.fillNoiseShort`, byte-identical to Fiji's** — which is a great deal of evidence that
+`ij1/new_image.py`'s noise fill and `ij1/java_random.py` are right. How it compares in size to
+the project's other agreements against `command-effects.tsv` is not claimed: nothing
+enumerates them by pixel count, and #353's superlative audit is why that sentence is not
+written here.
+
+**It is a hand-run reading and it will go stale.** The image takes ~105 s to generate on this
+box, so no test drives it; `tests/test_new_image.py` grades the same fill at reference sizes
+and is the oracle. The digest formula is `tools/command_effects.js:1212-1218`'s `stackDigest` —
+SHA-256 of the big-endian shorts, first four bytes.
+
+Two smaller readings from the same class:
+
+* **`ops = 62` is six loops** — 3 particle analyses, 3 medians, 12 unsharp masks, 12 Gaussian
+  blurs, 18 rotations and 14 scalings. `benchmark.OPERATION_COUNTS` is that table and `OPS` is
+  its sum, so the constant ij1 types is derived here.
+* **`Benchmark` is the caller that wanted the moving dot.** `showProgress` reports
+  `IJ.showProgress(-counter, ops)` (`:123`), and a negative index negates the fraction so the
+  bar draws a dot rather than filling (`ProgressBar.java:119-122`).
+  `IJ.show_progress_index` flattened that with an `abs()` and its docstring said the arm
+  stayed *"because nothing shows a dot"* — a named absence whose stated reason went false the
+  moment this class was read. `ij1/progress_bar.show` has handled `progress < 0` since it was
+  written, so the flattening was the only thing between the two, and #321 removed it.
+
+## 6. What the seven refusals cost, and why it is one name
+
+Four of the seven land on **a non-image top-level window**, which
+`tools/command_survey.py`'s `MECHANISM_NAMES` has declared since the queue existed — and
+whose pattern already spelled `ControlPanel` by name, from before any row reached it. Two more
+land on mechanisms other tickets declared: `IJ.getDirectory`'s unbuilt arms
+([#158](https://github.com/aseeber/PyFiji/issues/158)) and a floating paste selection (#304).
+
+**The one new name is `a listener registry`, for `Monitor Events...`** — and that row is the
+one whose whole recorded observable PyFiji could otherwise produce: `command-effects.tsv:393`
+is `wins=Results|Log; log=EventListener started`, and `IJ.log` is built (`ij.py:788`). What
+stops it is one statement earlier. `EventListener.run` subscribes to four registries before it
+logs (`:15-18`) — `IJ.addEventListener`, `Executer.addCommandListener`,
+`ImagePlus.addImageListener`, `Roi.addRoiListener` — and PyFiji publishes no ij1 event at all.
+
+Named for the **registry** and not for the four emitters, and not for a class:
+
+* Building the four lists without their publishers would give this row a click that registers
+  four objects and hears nothing, for ever. That is
+  [#141](https://github.com/aseeber/PyFiji/issues/141)'s eleven-row defect and worse than a
+  refusal by ADR 0018 §2's own reading.
+* The four interfaces are four (`ij.IJEventListener`, `ij.CommandListener`,
+  `ij.ImageListener`, `ij.gui.RoiListener`) and the row waits on all four at once, so naming
+  one would price a quarter of the gap.
+* `Executer.addCommandListener` is the expensive member and not the cheap one: a listener may
+  **rewrite or veto** the command it is handed (`:75-78` returns the command string), so
+  `ij1/executer.run` would gain a filter above every command in the tree.
+
+The nine sentences this class would log **are** transcribed — the colour hex off
+`Color.getRGB()`'s alpha byte, the tool-name suffix test, the four image events with their
+`(EDT)` marker, the `commandExecuting` line that says *executed* and ends with a stray
+` command`, and the ROI table whose `"UNKNOWN"` is an initialiser with no `default:` arm. They
+are the class's whole subject, and what is absent is not the strings.
+
+## 7. What is not done
+
+* **`ij1/__init__.py`'s prose census has no entry for any of the seven new modules, and the
+  lapse is far larger than three iterations of progress notes had it.** That docstring opens
+  *"One module per ij1 source file, named after it, so any citation resolves to exactly one
+  module here"* and then lists them; the progress log has been tracking a handful of missing
+  entries by name since #325. Derived instead of counted by hand:
+
+  ```bash
+  .venv/Scripts/python.exe -c "import pathlib; init = pathlib.Path('src/pyfiji/ij1/__init__.py').read_text(encoding='utf-8'); \
+    mods = sorted(p.stem for p in pathlib.Path('src/pyfiji/ij1').glob('*.py') if p.stem != '__init__'); \
+    print(sum((m + '.py') not in init for m in mods), 'of', len(mods))"
+  ```
+
+  **51 of 110** with these seven, 44 without them. #351 ruled that adding a line for one
+  module would hide the lapse rather than close it, and that ruling is stronger now than when
+  it was made: a list nine entries short is a list somebody could top up in a commit, and one
+  forty-four short is a document that has stopped describing the package. It wants its own
+  ticket, and what a passing ticket can do is make the number derivable, which is what the
+  command above is for.
+* **`ij1/frame_commands.py` is the first module here to carry a package segment in its name**,
+  and the census sentence above is what it bends: `ij/plugin/Commands.java` and
+  `ij/plugin/frame/Commands.java` cannot both be `commands.py`, so the newcomer takes
+  `frame_` in front. The incumbent's name is left alone because four other files cite it.
+  It is *not* the first module whose name is not its file's stem — `ij1/oval_mask.py` is
+  `ij/gui/OvalRoi.java`'s `getMask()` and is named for the method — so what is new is the
+  reason rather than the shape: a collision between two ij1 files rather than a narrowing to
+  one method. The same collision shows up in `tests/test_command_registry.py`'s cited-file set,
+  which is keyed on the basename and therefore holds one entry for two ij1 files.
+* **`WindowManager`'s non-image list is never cleared between tests**, which
+  `tests/test_utilities_rows.py` had to work around: three modules build a
+  `CommandFinderWindow` and every one of them is still in the list at the end of the suite, so
+  a membership test there has to compare identity rather than titles.
+  `tests/conftest.py`'s `_fresh_menu_bar` resets four other pieces of process-wide state and
+  not this one.
+* **`ij.plugin.filter.Benchmark`** — the class the 512x512 RGB arm delegates to
+  (`Benchmark.java:36`) — is not transcribed and has no row of its own, so nothing will raise
+  a ticket for it. It is named in `ij1/benchmark.py`'s guard.

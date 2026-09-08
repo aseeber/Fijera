@@ -71,6 +71,12 @@ a floating paste selection	method	421	1	422
 a floating paste selection	guarded	420	2	422
 a floating paste selection	partial	367	55	422
 a floating paste selection	sealed	347	75	422
+a listener registry	name	420	2	422
+a listener registry	class	422	0	422
+a listener registry	method	421	1	422
+a listener registry	guarded	420	2	422
+a listener registry	partial	368	54	422
+a listener registry	sealed	350	72	422
 a menu bar that gains a row after the build	name	83	339	422
 a menu bar that gains a row after the build	class	422	0	422
 a menu bar that gains a row after the build	method	7	415	422
@@ -83,12 +89,12 @@ a modal message box	method	421	1	422
 a modal message box	guarded	420	2	422
 a modal message box	partial	403	19	422
 a modal message box	sealed	348	74	422
-a non-image top-level window	name	111	311	422
+a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
 a non-image top-level window	method	421	1	422
 a non-image top-level window	guarded	420	2	422
-a non-image top-level window	partial	367	55	422
-a non-image top-level window	sealed	347	75	422
+a non-image top-level window	partial	412	10	422
+a non-image top-level window	sealed	357	65	422
 a processor-level threshold	name	278	144	422
 a processor-level threshold	class	422	0	422
 a processor-level threshold	method	421	1	422

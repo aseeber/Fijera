@@ -364,9 +364,32 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: Two raises against one built row is the shape a class earns when its own method has arms
 #: nothing measured can enter: an inverting palette and a multi-channel hyperstack, neither on
 #: either specimen. `docs/wayfinder/binner-rows.md` §5 is which.
-MODULES = 131               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 140         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 29    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **131 -> 138, 140 -> 148 and 29 -> 36 with
+#: [#321](https://github.com/aseeber/PyFiji/issues/321)**, the largest move all three pins have
+#: made in one ticket — and the shape is a **submenu** ticket rather than a class one, which is
+#: the first time this list has had one. Seven new modules for seven ij1 classes
+#: (`java_properties`, `thread_lister`, `event_listener`, `benchmark`, `control_panel`,
+#: `frame_commands`, `memory_monitor`), eight raises among them, and seven of the eight whole
+#: bodies.
+#:
+#: **Seven of the eight raises are the `_refuse` two-liner** — one per module, the idiom's
+#: eleventh through seventeenth uses — so seven of them are whole bodies by construction and
+#: the third pin moves with the second. Where each module's *row* stops is a different
+#: question and this pin cannot see it: `control_panel.load` refuses after four transcribed
+#: statements and `benchmark.analyze_particles` after one, and both reach a `_refuse` whose
+#: body is the raise alone.
+#:
+#: **The eighth raise is the one that is not a whole body, and it is a second class's
+#: absence.** `benchmark.run` raises inline for the delegate arm at `Benchmark.java:36`, where
+#: a 512x512 RGB current image is handed to `ij.plugin.filter.Benchmark` — a different class in
+#: a different package, so it cannot share the row's sentence, and the raise therefore sits
+#: mid-method behind the guard that reads the image. That is the same shape #353's two raises
+#: had for the opposite reason: theirs were arms nothing measured could enter, this one is an
+#: arm neither specimen takes.
+MODULES = 138               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 148         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 36    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
