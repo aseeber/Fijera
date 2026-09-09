@@ -470,3 +470,105 @@ def noise(pixels, standard_deviation):
     # `find_min_and_max` takes the pixels rather than a `Plane` — see its own signature — so
     # `resetMinAndMax`'s scan is that function and not a second one beside it.
     return out, find_min_and_max(out)                     # :755
+
+
+def downsize(fp, dst_width: int, dst_height: int, rect=None, method: int = 0):
+    """`downsize(int,int,String)`, FloatProcessor.java:954-969 — package-private, one caller.
+
+        FloatProcessor ip2 = this;
+        if (dstWidth<roiWidth) {                                //downsizing in x
+            ip2 = ip2.downsize1D(dstWidth, roiHeight, true);
+            ip2.setRoi(0, 0, dstWidth, roiHeight);              //prepare roi for resizing in y
+        }
+        if (dstHeight<roiHeight)                                //downsizing in y
+            ip2 = ip2.downsize1D(ip2.getRoi().width, dstHeight, false);
+        if (ip2.getWidth()!=dstWidth || ip2.getHeight()!=dstHeight)
+            ip2 = (FloatProcessor)ip2.resize(dstWidth, dstHeight);  //do any upsizing if required
+        return ip2;
+
+    **Two independent tests and a third that cleans up after them**, which is how one method
+    handles shrink-in-x-grow-in-y: neither `if` fires for the growing axis and the final
+    `resize` does that half with the ordinary interpolating gather. So a downsize can end in
+    a `resize`, and with `BICUBIC` that is the one arm `image_processor.resize` refuses.
+
+    **`ip2 = this` means the no-op case returns the caller's own processor**, not a copy —
+    reachable only when neither axis shrinks, which `resize_averaging`'s guard has already
+    excluded. Left as ij1 has it: a caller that got its own array back would see writes.
+
+    `msg` is the status string (`:956-963`), which is `IJ.show_status` here and is the
+    caller's; nothing else in the method reads it.
+
+    The ROI travels as a parameter because `Plane` has none — `image_processor.set_roi`'s
+    arrangement — so the `setRoi(0,0,dstWidth,roiHeight)` at `:960` is an assignment to the
+    local `rect` below rather than to the intermediate processor.
+    """
+    from pyfiji.ij1 import image_processor
+
+    x, y, roi_width, roi_height = image_processor.set_roi(fp, rect)
+    ip2 = fp
+    if dst_width < roi_width:                                   # :958
+        ip2 = _downsize_1d(ip2, dst_width, roi_height, True, (x, y, roi_width, roi_height),
+                           method)
+        x, y, roi_width, roi_height = 0, 0, dst_width, roi_height                # :960
+    if dst_height < roi_height:                                 # :964-965
+        ip2 = _downsize_1d(ip2, roi_width, dst_height, False,
+                           (x, y, roi_width, roi_height), method)
+        x, y, roi_width, roi_height = 0, 0, roi_width, dst_height
+    if ip2.width != dst_width or ip2.height != dst_height:      # :966
+        ip2 = image_processor.resize(ip2, dst_width, dst_height,                 # :967
+                                     (x, y, roi_width, roi_height), method)
+    return ip2
+
+
+def _downsize_1d(fp, dst_width: int, dst_height: int, x_direction: bool, rect, method: int):
+    """`downsize1D(int,int,boolean)`, FloatProcessor.java:972-996 — the scatter.
+
+        for (int srcLine=srcLine0, dstLine=0; dstLine<dstLines; srcLine++,dstLine++) {
+            int dstLineOffset = dstLine * dstLineInc;
+            int tablePointer = 0;
+            for (int srcPoint=dt.srcStart, p=srcPoint*srcPointInc+srcLine*srcLineInc;
+                 srcPoint<=dt.srcEnd; srcPoint++, p+=srcPointInc) {
+                float v = pixels[p];
+                for (int i=0; i<dt.kernelSize; i++, tablePointer++)
+                    pixels2[dstLineOffset+dt.indices[tablePointer]*dstPointInc]
+                        += v * dt.weights[tablePointer];
+            }
+        }
+
+    **One method for both axes, by swapping four increments** (`:973-978`), which is why the
+    y pass needs no transpose and no second table. Written here as one loop over the flat
+    table with the *lines* vectorised, so the additions a given output pixel sees arrive in
+    ij1's own order — increasing source point, then increasing kernel slot. That order is
+    the arithmetic and not a detail: **the accumulator is a `float`**, so summing the four
+    bicubic terms in another order gives another answer, and `binner._accumulate` is where
+    this project last had to say so.
+
+    `pixels2` starts at zero from `createProcessor` and every term is added into it, which is
+    what makes this a scatter rather than a gather and what makes the unused table slots
+    (weight 0, index 0) harmless.
+
+    **`srcLine0` is the ROI's origin along the *other* axis** (`:977`), so a downsize of a
+    selection reads the selection's rows and writes them from row 0 of the output.
+    """
+    from pyfiji.ij1 import downsize_table, image_processor
+
+    x, y, roi_width, roi_height = rect
+    if x_direction:                                             # :979-981
+        table = downsize_table.DownsizeTable(fp.width, x, roi_width, dst_width, method)
+    else:
+        table = downsize_table.DownsizeTable(fp.height, y, roi_height, dst_height, method)
+    out = fp.create_processor(dst_width, dst_height)             # :982
+    source = fp.pixels
+    destination = out.pixels
+    src_line0 = y if x_direction else x                          # :977
+    dst_lines = dst_height if x_direction else dst_width         # :978
+    lines = slice(src_line0, src_line0 + dst_lines)
+    for pointer in range(len(table.indices)):
+        src_point = table.src_start + pointer // table.kernel_size
+        index = int(table.indices[pointer])
+        weight = table.weights[pointer]
+        if x_direction:
+            destination[:, index] += source[lines, src_point] * weight
+        else:
+            destination[index, :] += source[src_point, lines] * weight
+    return out

@@ -444,7 +444,27 @@ POPULATION_FLOOR = 209
 #: `tools/redaction_sweep.py`'s rule arriving here: a tool that greps the tree for a phrase
 #: cannot write that phrase in its own explanation. The hyphenated spelling this file already
 #: used everywhere else is what it is for.
-ROW_EXPOSURE = 82
+#:
+#: **82 -> 84 with [#377](https://github.com/aseeber/PyFiji/issues/377)**, and the module's
+#: block splits rather than pointing one way: `ij1/resizer.py` names four arms, **one of
+#: which raises** -- the `ShapeRoi.and` intersection at `Resizer.java:48-64` -- and three of
+#: which do not.
+#:
+#: The three that do not are what #167's caution is about, and each one says which arm the
+#: code takes instead: `Scaler.record`'s recorder call returns without a Recorder, the two
+#: repaints belong to `ui/`, and the listener trio's job -- keeping the width and height
+#: fields in the constrained ratio while the user types -- is done anyway at
+#: `Resizer.java:138-143`, after the dialog closes, whatever the field said. So the arm named
+#: is *not* the arm taken in all three cases, which is the property this tool checks the
+#: subject of and cannot check the verdict of.
+#:
+#: **And one entry of that block was a false claim until `claim_audit` refused it.** The
+#: draft named ij1's image constructor and four methods around it as absences behind
+#: `zScale`; all five were already transcribed, and the sentence is now an account of the
+#: correction rather than a claim. This pin counted the two rows either way -- a
+#: module-level bound cannot see which of its module's sentences is true, which is the
+#: sharpest illustration this list has of what the NOTE means by *an upper bound*.
+ROW_EXPOSURE = 84
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

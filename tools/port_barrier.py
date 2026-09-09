@@ -440,8 +440,31 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: guard is on an arm no cell enters. A rise in the second count with the third held still is
 #: what a class transcribed guard-first looks like, and it is the opposite of the shape #372
 #: added (`_open_text_lut`, a whole body, which moved both).
-MODULES = 141               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 167         # defs with a reachable-in-body `raise NotTranscribed`
+#: **141 -> 144, 167 -> 172 and 39 held with
+#: [#377](https://github.com/aseeber/PyFiji/issues/377)** — three modules for **two** rows,
+#: which is 1.5 modules a row against #358's two-for-one and #372's one-for-fourteen: this
+#: entry sits between them rather than beyond either.
+#: The three are `ij1/resizer.py`, `ij1/roi_scaler.py` and `ij1/downsize_table.py`, and only
+#: the first backs a row: the other two exist because `Resizer` calls into them
+#: (`RoiScaler.scale` through `Overlay.scale`, `DownsizeTable` through
+#: `FloatProcessor.downsize`), which is what "one submenu at one tier" costs when the class
+#: at the top of it reaches two more.
+#:
+#: **`WHOLE_BODY_REFUSALS` held at 39 against five new raises**, and *that is the reading*:
+#: every one of the five sits behind a test in a method that goes on to work — the `ShapeRoi`
+#: intersection behind a bounds check, `resizeLinearly` and the bicubic gather behind two
+#: method comparisons inside `resize`, and two of `roi_scaler.scale`'s subclass doors behind a
+#: type test. Not one of them is a `def` that is an address, which is #365's shape (a class
+#: transcribed guard-first) arriving in a class that is mostly arithmetic.
+#:
+#: **It was 40 for the length of one draft**, and the draft was wrong. `zScale` was a whole
+#: body — the method was the raise — until `claim_audit` refused the sentence behind it and
+#: every absence it named turned out to be transcribed already (`ij1/resizer.py`'s docstring
+#: is the account). So this pin's third number went up and came back down inside one ticket,
+#: and what moved it back is the only instrument in the tree that reads a refusal's *reason*
+#: rather than counting the raise.
+MODULES = 144               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 172         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 39    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
