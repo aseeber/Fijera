@@ -228,7 +228,27 @@ in the tree and they differ by exactly the range.** `image_processor.invert_lut`
 (`:242-244`); `Lut.create_inverted_lut` is `LUT.createInvertedLut`, which drops it. The
 outcome is the same only because `setChannelLut(LUT)` restores it one frame up.
 
-## 8. What #372 left behind
+## 8. The calibration moved in one column and not for the reason it looks like
+
+`docs/wayfinder/mechanism-reach.tsv` had to be re-derived, and the diff is one column:
+`sealed`'s `reaches` falls by **13 for every one of the 28 mechanisms** and `ruled_out` rises
+by 13. No other reading moves by a row, and the population is the same 422.
+
+**The fourteen new rows are measured not to be the cause.** `port_barrier --method
+LutLoader.run` says `refuses`, with 138 refusals behind it — the nearest two being this
+class's own `_open_binary_lut` and `_open_text_lut`, then `OpenDialog._open` and `j_open` —
+and `--method LutLoader._show_lut` says `refuses` too. `sealed` prunes at **barriers**, and
+there is no barrier anywhere on this class's arms to prune at.
+
+What the ticket also added is three methods other rows' paths run through:
+`ImageProcessor.setColorModel`, `CompositeImage.setChannelLut(LUT)` and
+`LUT.createInvertedLut`, each transcribed with nothing refusing behind it. That is the
+candidate, and it is left as a candidate — identifying the 13 rows is a `--witness` per row,
+and `tools/mechanism_reach.py`'s standing ruling is that the walk derives a citation and not
+a verdict. What the uniformity across all 28 does establish is that whatever moved sits
+*above* the mechanisms rather than beside any one of them.
+
+## 9. What #372 left behind
 
 * **`Roi.getGroupColor`'s named absence was rewritten rather than retired.** It said *"PyFiji
   has no `ij.plugin.LutLoader.openLut`"*, and that is now false — `lut_loader.open_lut` is

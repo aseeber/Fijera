@@ -4814,8 +4814,8 @@ BACKLOG_GROUPS = 63
 #: `NeedsMechanism` row is still in the backlog by #147's rule: it turns green the day its
 #: mechanism lands, and the mechanism queue is where it is counted.
 #:
-#: So this figure moved by one where the ticket moved eight, `BACKLOG_GROUPS` is 64 either way
-#: and `TICKETS` does not move at all — the group and the ticket both survive on their seven
+#: So this figure moved by one where the ticket moved eight, `BACKLOG_GROUPS` did not move at
+#: all and neither did `TICKETS` — the group and the ticket both survive on their seven
 #: remaining rows. **The destination oracle is the thing that saw this ticket land**
 #: (`.claude/ralph/destination_check.py`), which is exactly what #321's own body warned:
 #: *"Do not read the backlog count as the oracle — an honest transcription can leave it
@@ -5399,7 +5399,7 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #:
 #: **The submenu half does not move because the group survives without it.**
 #: `Image ▸ Transform @ specimen-dependent` still holds `Transformer`'s four rows,
-#: `StackReverser`, `Rotator` and `Translator`, so `BACKLOG_GROUPS` is 64 either way. Read the
+#: `StackReverser`, `Rotator` and `Translator`, so `BACKLOG_GROUPS` did not move. Read the
 #: two halves, never the total — a fifth time, and the first from the class side since #325.
 #: **#358 empties a whole ticket with one row**, so `TICKETS` and `TICKETS_BY_CLASS` move
 #: together and `TICKETS_BY_SUBMENU` does not — `ij.plugin.ContrastEnhancer @ all tiers` was

@@ -371,7 +371,9 @@ def test_the_command_is_registered_against_folder_opener(app):
     empty. The row is first of fifty-three rows and of the 49 clickable leaves among them
     (~~*"first of fifty-three"*~~ read as a denominator until #153 — see
     `folder_opener.MENU_ROWS`); **`URL...` is the second that does anything**, as of #56,
-    so ten of ij1's twelve are registered against a named refusal.
+    and `LUT... ` the third, as of [#372](https://github.com/aseeber/PyFiji/issues/372) —
+    so nine of ij1's twelve are registered against a named refusal. The count is a
+    docstring's and goes stale; the loop below is the population.
 
     **The last clause of that sentence used to read "and Fiji's forty-one are registered
     against nothing at all, because no props value names their classes", and it was the
@@ -398,7 +400,16 @@ def test_the_command_is_registered_against_folder_opener(app):
     rows = menus.menu_rows("File > Import")
     assert len(rows) == 53 and rows[0] == "Image Sequence..."
     assert executer.COMMANDS["URL..."] == (url_opener.URLOpener, "")
-    for label in ("Raw...", "LUT... ", "AVI...", "XY Coordinates... "):
+    # **`LUT... ` was the third name in this tuple until
+    # [#372](https://github.com/aseeber/PyFiji/issues/372)**, and it is the third row of
+    # this submenu that does anything: `ij.plugin.LutLoader` backs it and thirteen
+    # `Image ▸ Lookup Tables` rows, so it left `NotBuilt` with them. The sentence above
+    # counts *ten of ij1's twelve* registered against a named refusal and that is now nine
+    # — read it off this loop, which is the population, rather than off the docstring.
+    from pyfiji.ij1 import lut_loader
+
+    assert executer.COMMANDS["LUT... "] == (lut_loader.LutLoader, "")
+    for label in ("Raw...", "AVI...", "XY Coordinates... "):
         assert executer.COMMANDS[label][0] is NotBuilt
     for label in ("Bio-Formats", "HDF5...", "BigDataViewer..."):
         assert executer.COMMANDS[label][0] is NotIj1, label

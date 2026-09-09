@@ -366,6 +366,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     rather than the total, and the first where the unanswerable key is answered by a **Qt**
     assertion instead of a recomputed digest or a log line.
 
+    **Nineteen to twenty with [#372](https://github.com/aseeber/PyFiji/issues/372), and it
+    is the fifth reason to read the `blind` list rather than the total.**
+    `File ▸ Import ▸ LUT... `'s cell is `wins=Results|Log; log=LUT Reader: …` — two keys,
+    neither answerable, so the row is unanswerable *and* blind on a cell that is right
+    rather than thin: what the click does is refuse, and a refusal is a log line in a window.
+
+    It too is graded from the other end, and by a route none of the four above used: not a
+    recomputed digest, not a Qt assertion, but the **reference's own escaping** applied to
+    this side's message. `tests/test_lut_loader.py::test_the_recorded_log_is_this_modules
+    _own_message` takes `lut_loader.ERROR_BODY`, applies `command_effects.js:652-664`'s path
+    collapse and `:1599`'s newline escape, and compares the result to the recorded `log=`
+    value byte for byte. So an unanswerable key can be answered by *deriving the reference's
+    serialisation* rather than by producing the key — which is the strongest form this list's
+    own argument has taken, and still not a reason to widen `PRODUCED`.
+
     Read the split rather than the total, because it is the cleanest statement of what this
     list means. `Swap Quadrants` is graded here on the key that matters —
     `test_swap_quadrants_reproduces_the_measured_cell` compares
@@ -397,13 +412,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 19, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 20, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Clear Results", "Concatenate...", "Copy to System",
                              "Distance Map", "Find Commands...", "Gel Analyzer Options...",
-                             "Image Sequence...", "Inverse FFT", "Merge Channels...",
-                             "Redisplay Power Spectrum", "Remove NaNs...", "Summarize",
-                             "Ultimate Points", "Voronoi", "Watershed"], (
-        "and fifteen with nothing answerable beside it")
+                             "Image Sequence...", "Inverse FFT", "LUT... ",
+                             "Merge Channels...", "Redisplay Power Spectrum",
+                             "Remove NaNs...", "Summarize", "Ultimate Points", "Voronoi",
+                             "Watershed"], (
+        "and sixteen with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
