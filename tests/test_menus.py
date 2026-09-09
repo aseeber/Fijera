@@ -4195,11 +4195,11 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # **`- len(resizer.MENU_ROWS)` as of
                                   # [#377](https://github.com/aseeber/PyFiji/issues/377)**,
                                   # two rows off `NotBuilt` and **two** onto `runs` — the
-                                  # seventh term of that shape, and the first whose two rows
-                                  # are in **two different menus**: `Image ▸ Crop` and
-                                  # `Image ▸ Adjust ▸ Size...`, which is why the ticket was
-                                  # keyed by the class (`ticket_key`'s spanning clause) and
-                                  # not by a submenu.
+                                  # seventh term of that shape, and the second whose rows are
+                                  # in **two different menus** after #372's `lut_loader`:
+                                  # `Image ▸ Crop` and `Image ▸ Adjust ▸ Size...`, which is
+                                  # why the ticket was keyed by the class (`ticket_key`'s
+                                  # spanning clause) and not by a submenu.
                                   #
                                   # Worth reading against `- len(binner.MENU_ROWS)`, which is
                                   # the nearest neighbour in kind: both classes resize pixels
@@ -4412,9 +4412,9 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # unbuilt *label*: the arm is behind a file-length gate rather
                                # than behind an argument.
                                + len(lut_loader.BUILT_LABELS)
-                               # **`BUILT_LABELS` again and equal again**, and this one is
-                               # the first term on this side whose class has **two** rows and
-                               # no split ([#377](https://github.com/aseeber/PyFiji/issues/377)).
+                               # **`BUILT_LABELS` again and equal again**, on the **smallest
+                               # multi-row class** in this arithmetic — two rows, nothing to
+                               # split ([#377](https://github.com/aseeber/PyFiji/issues/377)).
                                # `binner` and `contrast_enhancer` are the two one-row terms
                                # above, and their comments say a one-row class cannot split;
                                # this one can and does not — both of `ij.plugin.Resizer`'s
@@ -5527,9 +5527,11 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: dispatch in the same method, and five of them are refusals *because* the two specimens are
 #: the ones they are. Read the two halves, never the total.
 #: **86 → 85 with [#377](https://github.com/aseeber/PyFiji/issues/377)**, 63 → 62 and 23 held
-#: — the class half moving alone for the **fourth** consecutive time, and the first entry
-#: where the ticket takes **no** group with it. `ij.plugin.Resizer @ all tiers` was a class
-#: ticket for both of `ticket_key`'s clauses, like #365's: it *spans*
+#: — the class half moving alone for the **fourth** consecutive time, and `BACKLOG_GROUPS`
+#: unmoved, which #353's and #358's entries also record. What is new here is *why*: those two
+#: were in one group each and this class was in **two** and is the last class in neither.
+#: `ij.plugin.Resizer @ all tiers` was a class ticket for both of `ticket_key`'s clauses,
+#: like #365's: it *spans*
 #: (`Image @ specimen-dependent` and `Image ▸ Adjust @ specimen-dependent`) **and** it
 #: *measures*. But neither group was its alone — `Image @ specimen-dependent` still holds
 #: `ij.plugin.Scaler`'s `Scale...` and `Image ▸ Adjust @ specimen-dependent` still holds

@@ -91,8 +91,9 @@ Four arms, and none of them is on the route either row's recorded click takes.
   absence costs is the live echo in the dialog, not the answer.
 * **`Scaler.record`** (`:211`). Its first line is `if (!Recorder.scriptMode()) return;`
   (`Scaler.java:217-218`) and PyFiji has no macro recorder at all, so the row's last
-  statement reaches nothing here — the same silence ij1 has with the Recorder closed, and
-  the only statement of `run` that is *unconditionally* dead in this port.
+  statement reaches nothing here — the same silence ij1 has with the Recorder closed. Unlike
+  the two repaints below it, this one is **unconditional**: it is reached on every click of
+  either row and does nothing on all of them.
 * **`imp.draw()` (`:184`) and `imp.updateAndDraw()` (`:209`)**, both repaints.
   `ImagePlus.draw()` is `win.getCanvas().repaint()` (`ImagePlus.java:286-289`);
   `updateAndDraw` (`:310-334`) re-points the cached processor at the current slice's pixel

@@ -442,7 +442,8 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: added (`_open_text_lut`, a whole body, which moved both).
 #: **141 -> 144, 167 -> 172 and 39 held with
 #: [#377](https://github.com/aseeber/PyFiji/issues/377)** — three modules for **two** rows,
-#: which is the narrowest ratio in this list and the mirror of #372's one-for-fourteen.
+#: which is 1.5 modules a row against #358's two-for-one and #372's one-for-fourteen: this
+#: entry sits between them rather than beyond either.
 #: The three are `ij1/resizer.py`, `ij1/roi_scaler.py` and `ij1/downsize_table.py`, and only
 #: the first backs a row: the other two exist because `Resizer` calls into them
 #: (`RoiScaler.scale` through `Overlay.scale`, `DownsizeTable` through

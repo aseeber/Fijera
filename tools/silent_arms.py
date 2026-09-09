@@ -445,20 +445,25 @@ POPULATION_FLOOR = 209
 #: cannot write that phrase in its own explanation. The hyphenated spelling this file already
 #: used everywhere else is what it is for.
 #:
-#: **82 -> 84 with [#377](https://github.com/aseeber/PyFiji/issues/377)**, and it is the
-#: first entry here whose module names **six** absences and puts a raise behind every one of
-#: them: `ij1/resizer.py`'s `ShapeRoi.and` intersection, `zScale` and its two private halves,
-#: `resizeLinearly`, and the bicubic gather. So the two rows joining this bound are #353's
-#: shape rather than #372's -- the absences are *declared* at the site, in `NotTranscribed`
-#: messages that name the missing method, which is the half this pin cannot see.
+#: **82 -> 84 with [#377](https://github.com/aseeber/PyFiji/issues/377)**, and the module's
+#: block splits rather than pointing one way: `ij1/resizer.py` names four arms, **one of
+#: which raises** -- the `ShapeRoi.and` intersection at `Resizer.java:48-64` -- and three of
+#: which do not.
 #:
-#: What the module also carries, and what this pin cannot see either, is **three named
-#: absences with no raise behind them**: `Scaler.record`'s recorder call, the two repaints,
-#: and the three dialog listeners. Each one says which arm the code takes instead -- the
-#: recorder returns without a Recorder, the repaint belongs to `ui/`, and `:138-143`
-#: re-derives the constrained height whatever the field said -- which is exactly what
-#: #167's caution asks of a prose absence. Nine sentences, six raises, three arms named:
-#: this pin counts two rows and says nothing about which of the nine a click reaches.
+#: The three that do not are what #167's caution is about, and each one says which arm the
+#: code takes instead: `Scaler.record`'s recorder call returns without a Recorder, the two
+#: repaints belong to `ui/`, and the listener trio's job -- keeping the width and height
+#: fields in the constrained ratio while the user types -- is done anyway at
+#: `Resizer.java:138-143`, after the dialog closes, whatever the field said. So the arm named
+#: is *not* the arm taken in all three cases, which is the property this tool checks the
+#: subject of and cannot check the verdict of.
+#:
+#: **And one entry of that block was a false claim until `claim_audit` refused it.** The
+#: draft named ij1's image constructor and four methods around it as absences behind
+#: `zScale`; all five were already transcribed, and the sentence is now an account of the
+#: correction rather than a claim. This pin counted the two rows either way -- a
+#: module-level bound cannot see which of its module's sentences is true, which is the
+#: sharpest illustration this list has of what the NOTE means by *an upper bound*.
 ROW_EXPOSURE = 84
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
