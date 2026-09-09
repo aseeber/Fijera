@@ -2043,6 +2043,46 @@ class ImagePlus:
             lut.max = None
 
     # -- ROI and threshold, as `Converter` uses them -----------------------
+    def ok_to_delete_roi(self):
+        """ImagePlus.okToDeleteRoi, ImagePlus.java:2218-2233 — **`true` unless it asks.**
+
+            if (roi!=null && (roi instanceof PointRoi) && getWindow()!=null
+                    && ((PointRoi)roi).promptBeforeDeleting()) {
+                ... GenericDialog "Delete Points?" with Keep/Delete labels ...
+                if (gd.wasOKed()) return false;
+            }
+            return true;
+
+        Three terms before the dialog and the interesting one is the **window**: a command
+        run on an image with no window never prompts, so the same call is silent in a macro
+        driving a hidden image and modal on a click. `Resizer.run:33-34` is a caller and
+        asks *before* it checks for an area selection, so a multi-point selection reaches
+        the prompt through `Image ▸ Adjust ▸ Size...` and is refused as *"Area selection
+        required"* one line later if the user keeps it.
+
+        **The prompt is inverted**: `setOKLabel("Keep")` / `setCancelLabel("Delete")`, so
+        *OK* means *do not proceed* and the method returns false. A reader who took
+        `wasOKed()` for consent would have the answer backwards.
+
+        `PointRoi.promptBeforeDeleting` (`PointRoi.java:637-642`) is
+        `(nMarkers>8 || getNCounters()>1) && imp!=null && imp.getWindow()!=null` unless the
+        setter has been called with one counter — two fields and a marker count PyFiji's
+        `Roi` does not carry, and the dialog wants `addHelp` and the two label setters as
+        well. So the whole branch raises by name and the `return true` is what every other
+        selection gets.
+        """
+        from pyfiji.ij1.roi import POINT
+
+        if self.roi is not None and self.roi.type == POINT and self.win is not None:
+            from pyfiji.ij1.shortfall import NotTranscribed
+            raise NotTranscribed(
+                "ImagePlus.okToDeleteRoi:2218-2231 asks before discarding a multi-point "
+                "selection, through ij.gui.PointRoi.promptBeforeDeleting:637-642 "
+                "(nMarkers, nCounters and a settable flag PyFiji's Roi has none of) and a "
+                "GenericDialog with addHelp, setOKLabel and setCancelLabel. Only a point "
+                "selection on an image with a window reaches it")
+        return True                                            # :2232
+
     def delete_roi(self):
         """ImagePlus.deleteRoi, ImagePlus.java:1710-1723.
 

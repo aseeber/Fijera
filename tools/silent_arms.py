@@ -444,7 +444,22 @@ POPULATION_FLOOR = 209
 #: `tools/redaction_sweep.py`'s rule arriving here: a tool that greps the tree for a phrase
 #: cannot write that phrase in its own explanation. The hyphenated spelling this file already
 #: used everywhere else is what it is for.
-ROW_EXPOSURE = 82
+#:
+#: **82 -> 84 with [#377](https://github.com/aseeber/PyFiji/issues/377)**, and it is the
+#: first entry here whose module names **six** absences and puts a raise behind every one of
+#: them: `ij1/resizer.py`'s `ShapeRoi.and` intersection, `zScale` and its two private halves,
+#: `resizeLinearly`, and the bicubic gather. So the two rows joining this bound are #353's
+#: shape rather than #372's -- the absences are *declared* at the site, in `NotTranscribed`
+#: messages that name the missing method, which is the half this pin cannot see.
+#:
+#: What the module also carries, and what this pin cannot see either, is **three named
+#: absences with no raise behind them**: `Scaler.record`'s recorder call, the two repaints,
+#: and the three dialog listeners. Each one says which arm the code takes instead -- the
+#: recorder returns without a Recorder, the repaint belongs to `ui/`, and `:138-143`
+#: re-derives the constrained height whatever the field said -- which is exactly what
+#: #167's caution asks of a prose absence. Nine sentences, six raises, three arms named:
+#: this pin counts two rows and says nothing about which of the nine a click reaches.
+ROW_EXPOSURE = 84
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

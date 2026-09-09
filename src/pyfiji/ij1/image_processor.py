@@ -288,6 +288,329 @@ def crop(plane: Plane, rect=None) -> Plane:
 
 
 # ---------------------------------------------------------------------------
+# ImageProcessor.java:57,989-1015,2290-2343 — resizing, and the interpolation
+# method it reads. `ij.plugin.Resizer` is the row that asks
+# ([#377](https://github.com/aseeber/PyFiji/issues/377)); `Image ▸ Crop` asks
+# through the same method with `NONE`.
+# ---------------------------------------------------------------------------
+
+#: `:57` — `NEAREST_NEIGHBOR=0, NONE=0, BILINEAR=1, BICUBIC=2`. **Two names for zero**, and
+#: they are not interchangeable in prose: `resize` treats 0 as *subsample by truncation* and
+#: `downsize_table` treats the same 0 as a **box kernel one pixel wide**, so "no
+#: interpolation" means nearest neighbour when gathering and a plain average when shrinking.
+#: `Resizer.java:74` sets it to this value for `Image ▸ Crop`, where neither reading matters
+#: because the destination is the selection's own size.
+NEAREST_NEIGHBOR = NONE = 0
+BILINEAR = 1
+BICUBIC = 2
+
+#: `getInterpolationMethods()`, `:1012-1016` — the choice's items, built lazily into a
+#: static and in this order, so `INTERPOLATION_METHODS[method]` is any method's label and
+#: `Resizer.java:100` offers exactly these three.
+INTERPOLATION_METHODS = ("None", "Bilinear", "Bicubic")
+
+#: `a`, `:2061` — *"Catmull-Rom interpolation"*, and ij1's is **+0.5** where the usual
+#: Catmull-Rom coefficient is written -0.5. The sign lives inside `cubic` below (`-a+2.0`),
+#: so the pair is self-consistent; a reader who substituted -0.5 for `a` would get a
+#: different kernel with the same name.
+CUBIC_A = 0.5
+
+
+def set_interpolation_method(method: int) -> int:
+    """`setInterpolationMethod(int)`, `:1000-1005` — **the validation, which is the whole
+    method** on a `Plane` that has no field to set.
+
+        if (method<NONE || method>BICUBIC)
+            throw new IllegalArgumentException("Invalid interpolation method");
+        interpolationMethod = method;
+        interpolate = method!=NONE?true:false;
+
+    ADR 0007's `Plane` carries no interpolation method (its docstring says so), so every
+    function below takes it as a parameter — the same arrangement `set_roi` has for the ROI.
+    What is left of the setter is the range check, and it is not decoration: it is the only
+    thing standing between `Resizer`'s static `interpolationMethod` and an
+    `IndexOutOfBoundsException` inside `downsize_table.KERNEL_SIZES`.
+
+    Returns the method, so a caller can write `method = set_interpolation_method(m)`.
+    """
+    if method < NONE or method > BICUBIC:                       # :1001-1002
+        raise ValueError("Invalid interpolation method")
+    return method
+
+
+def cubic(x: float) -> float:
+    """`cubic(double)`, `:2062-2070` — the Catmull-Rom kernel, `a = 0.5`.
+
+        if (x < 0.0) x = -x;
+        double z = 0.0;
+        if (x < 1.0) z = x*x*(x*(-a+2.0) + (a-3.0)) + 1.0;
+        else if (x < 2.0) z = -a*x*x*x + 5.0*a*x*x - 8.0*a*x + 4.0*a;
+        return z;
+
+    **Zero outside ±2 by falling through**, not by a clamp, so `z` keeps its initialiser —
+    which is what makes it safe to call over a 4-wide window whose ends are out of reach.
+
+    Two readers, and only one of them is on a route PyFiji runs: `downsize_table` calls it
+    for a `BICUBIC` averaging downsize, and `getBicubicInterpolatedPixel` — the gather —
+    is a named absence in `resize` below. Written in ij1's own grouping rather than as a
+    factored polynomial, because the two branches are the two halves of the kernel and the
+    factoring hides where they meet.
+    """
+    a = CUBIC_A
+    if x < 0.0:                                                 # :2063
+        x = -x
+    z = 0.0                                                     # :2064
+    if x < 1.0:                                                 # :2065-2066
+        z = x * x * (x * (-a + 2.0) + (a - 3.0)) + 1.0
+    elif x < 2.0:                                               # :2067-2068
+        z = -a * x * x * x + 5.0 * a * x * x - 8.0 * a * x + 4.0 * a
+    return z
+
+
+def _interpolated_pixels(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """The four `private getInterpolatedPixel(double,double,<array>)` overloads, gathered.
+
+        ByteProcessor.java:972-985     `&255`, plain double arithmetic
+        ShortProcessor.java:893-904    `&0xffff`, the same three lines
+        FloatProcessor.java:847-877    **six NaN branches**, and a commented-out copy of
+                                       the plain version above it at `:879-894`
+        ColorProcessor.java:930-970    three channels, each rounded `+0.5`, then packed
+                                       under a **forced `0xff000000`**
+
+    Called with `xs`/`ys` already clamped by `resize` to `width-1.001`/`height-1.001`, which
+    is what makes `offset+width+1` an in-bounds read; ij1 indexes the flat array and would
+    wrap a row on the right edge without that clamp, so the 2-D indexing here is equivalent
+    only because the clamp is the caller's.
+
+    **The float arm's NaN rules are asymmetric and they decide a pixel.** A NaN corner is
+    dropped in favour of its neighbour only when the fraction is on the *other* side of the
+    midpoint (`>=0.5` for a missing left, `<0.5` for a missing right), so a NaN can still
+    poison an interpolation from the near side. That is ij1's answer for a 32-bit image with
+    holes in it, and the commented-out version beside it is the one that would not have been.
+
+    **The RGB arm rounds and the grey arms do not.** Each channel gets `+0.5` *inside* this
+    method and comes back an int, where the byte and short arms return a double their
+    callers round. Same rounding in the end, one method earlier — and the packing then
+    forces the alpha byte to 255, so a bilinear resize of an RGB image with a transparent
+    pixel produces an opaque one. `Binner`'s RGB arm leaves alpha at **zero** through
+    `createProcessor`, so the two commands disagree about the same byte.
+    """
+    xbase = xs.astype(np.int64)                                 # `(int)x`
+    ybase = ys.astype(np.int64)
+    x_fraction = xs - xbase
+    y_fraction = ys - ybase
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:930
+        packed = plane.pixels.astype(np.int64)
+        lower_left = packed[ybase[:, None], xbase[None, :]]
+        lower_right = packed[ybase[:, None], xbase[None, :] + 1]
+        upper_right = packed[ybase[:, None] + 1, xbase[None, :] + 1]
+        upper_left = packed[ybase[:, None] + 1, xbase[None, :]]
+        xf = x_fraction[None, :]
+        yf = y_fraction[:, None]
+        out = np.full(lower_left.shape, 0xFF000000, np.int64)   # :969
+        for shift in (16, 8, 0):                                # r, g, b — :938-967
+            mask = 0xFF << shift
+            ul = ((upper_left & mask) >> shift).astype(np.float64)
+            ur = ((upper_right & mask) >> shift).astype(np.float64)
+            ll = ((lower_left & mask) >> shift).astype(np.float64)
+            lr = ((lower_right & mask) >> shift).astype(np.float64)
+            upper_average = ul + xf * (ur - ul)
+            lower_average = ll + xf * (lr - ll)
+            value = lower_average + yf * (upper_average - lower_average) + 0.5
+            out |= (np.trunc(value).astype(np.int64) & 0xFF) << shift
+        return out
+    pixels = plane.pixels.astype(np.float64)
+    ll = pixels[ybase[:, None], xbase[None, :]]
+    lr = pixels[ybase[:, None], xbase[None, :] + 1]
+    ur = pixels[ybase[:, None] + 1, xbase[None, :] + 1]
+    ul = pixels[ybase[:, None] + 1, xbase[None, :]]
+    xf = x_fraction[None, :]
+    yf = y_fraction[:, None]
+    if plane.image_type != GRAY32:                              # the two integer arms
+        upper = ul + xf * (ur - ul)                             # ByteProcessor.java:982
+        lower = ll + xf * (lr - ll)                             # :983
+        return lower + yf * (upper - lower)                     # :984
+    # FloatProcessor.java:857-876, in ij1's own branch order.
+    upper_average = np.where(np.isnan(ul) & (xf >= 0.5), ur,                    # :858-859
+                             np.where(np.isnan(ur) & (xf < 0.5), ul,            # :860-861
+                                      ul + xf * (ur - ul)))                    # :863
+    lower_average = np.where(np.isnan(ll) & (xf >= 0.5), lr,                    # :865-866
+                             np.where(np.isnan(lr) & (xf < 0.5), ll,            # :867-868
+                                      ll + xf * (lr - ll)))                    # :870
+    return np.where(np.isnan(lower_average) & (yf >= 0.5), upper_average,       # :871-872
+                    np.where(np.isnan(upper_average) & (yf < 0.5), lower_average,   # :873
+                             lower_average + yf * (upper_average - lower_average)))
+
+
+def resize(plane: Plane, dst_width: int, dst_height: int, rect=None,
+           method: int = NONE) -> Plane:
+    """`resize(int,int)`, the abstract declared at `:2300` and **four overrides**.
+
+        ByteProcessor.java:990-1049    `(byte)((int)(v+0.5)&255)` — masked, never clamped
+        ShortProcessor.java:907-965    `(short)(v+0.5)`           — likewise
+        FloatProcessor.java:897-952    `(float)v`
+        ColorProcessor.java:975-1027   the packing above, and **no bicubic of its own**
+
+    One function over `Plane` rather than four, on `crop`'s reason: three of the bodies are
+    the same eleven lines with a different cast at the end, and the fourth is spelled
+    differently for the same coordinates. What genuinely differs is transcribed below.
+
+    THE CENTRE NUDGE, WHICH IS A QUARTER OF A DESTINATION PIXEL
+    ==========================================================
+        if (interpolationMethod!=NONE) {
+            if (dstWidth!=width) dstCenterX+=xScale/4.0;
+            if (dstHeight!=height) dstCenterY+=yScale/4.0;
+        }
+
+    `xScale` is destination-over-source, so `xScale/4` is a quarter of a *destination* pixel
+    expressed in destination units — and the guard is against the **image** width, not the
+    ROI's. So resizing a 16-wide selection of a 64-wide image to 16 px still takes the
+    nudge, because `dstWidth != width`; resizing the *whole* 16-wide image to 16 px does
+    not. Same numbers, different answer, decided by a term that is not in the arithmetic.
+
+    **`ColorProcessor` tests `==BILINEAR` where the other three test `!=NONE`** (`:996`).
+    The two agree only because its bicubic arm has already returned at `:987`; transcribed
+    as ij1 wrote it, because that is the line that would be wrong first if a fourth method
+    were ever added.
+
+    NOT TRANSCRIBED, and both are raises rather than approximations
+    ===============================================================
+    * **`resizeLinearly`** (`:2346-2382`), taken when the image is one pixel wide or one
+      pixel high and the method is not `NONE`. It rotates, converts to float, interpolates
+      one row and converts back, through `rotateLeft`/`rotateRight`/`getRow`/`putRow` —
+      four methods PyFiji has no spelling for.
+    * **the `BICUBIC` gather** (`getBicubicInterpolatedPixel`, `:2032-2048`, and
+      `ColorProcessor.filterRGB(RGB_RESIZE)`). It needs a second interpolator for its edges
+      (`getBilinearInterpolatedPixel`, `:2050-2059`, which reads `getBackgroundValue()` —
+      a processor field ADR 0007's `Plane` does not carry) and, for RGB, a different loop
+      again. `cubic` itself is here and `downsize_table` uses it, so a **bicubic averaging
+      downsize** in both directions does run; it is the upsizing gather that refuses.
+
+    Neither is reachable from either row this class backs at its recorded defaults:
+    `Image ▸ Crop` forces `NONE` (`Resizer.java:74`) and the dialog's own default is
+    `BILINEAR` (`:19`).
+    """
+    x, y, roi_width, roi_height = set_roi(plane, rect)
+    if roi_width == dst_width and roi_height == dst_height:     # :898-899 and its three twins
+        return crop(plane, rect)
+    if (plane.width == 1 or plane.height == 1) and method != NONE:              # :900-901
+        raise shortfall.NotTranscribed(
+            "ImageProcessor.resizeLinearly:2346-2382 resizes a one-pixel-wide or "
+            "one-pixel-high image by rotating it, converting to float and interpolating a "
+            "single row, through ImageProcessor.rotateLeft, rotateRight, getRow and putRow "
+            "-- four methods PyFiji has no spelling for. Only a 1xN or Nx1 image with an "
+            "interpolation method other than None reaches it")
+    if method == BICUBIC:
+        raise shortfall.NotTranscribed(
+            "ImageProcessor.getBicubicInterpolatedPixel:2032-2048 is the bicubic gather, "
+            "and its edge arm is getBilinearInterpolatedPixel:2050-2059 reading "
+            "getBackgroundValue -- a processor field ADR 0007's Plane does not carry; "
+            "ColorProcessor takes a different route again through "
+            "filterRGB(RGB_RESIZE):987. image_processor.cubic and downsize_table are here, "
+            "so a bicubic downsize with averaging in both directions does run -- this is "
+            "the upsizing gather")
+    src_center_x = x + roi_width / 2.0                          # :902-903
+    src_center_y = y + roi_height / 2.0
+    dst_center_x = dst_width / 2.0                              # :904-905
+    dst_center_y = dst_height / 2.0
+    x_scale = dst_width / roi_width                             # :906-907
+    y_scale = dst_height / roi_height
+    # :908-911, and `:996` for the RGB spelling of the same test.
+    nudged = (method == BILINEAR if plane.image_type == COLOR_RGB   # ColorProcessor.java:996
+              else method != NONE)                                 # :908 in the other three
+    if nudged:
+        if dst_width != plane.width:
+            dst_center_x += x_scale / 4.0
+        if dst_height != plane.height:
+            dst_center_y += y_scale / 4.0
+    out = plane.create_processor(dst_width, dst_height)          # :913
+    xs = (np.arange(dst_width, dtype=np.float64) - dst_center_x) / x_scale + src_center_x
+    ys = (np.arange(dst_height, dtype=np.float64) - dst_center_y) / y_scale + src_center_y
+    if method == BILINEAR:                                      # :933-943
+        x_limit, x_limit2 = plane.width - 1.0, plane.width - 1.001
+        y_limit, y_limit2 = plane.height - 1.0, plane.height - 1.001
+        xs = np.where(xs < 0.0, 0.0, np.where(xs >= x_limit, x_limit2, xs))
+        ys = np.where(ys < 0.0, 0.0, np.where(ys >= y_limit, y_limit2, ys))
+        values = _interpolated_pixels(plane, xs, ys)
+        if plane.image_type == COLOR_RGB:
+            out.pixels[:, :] = values.astype(np.uint32)          # :1017
+        elif plane.image_type == GRAY32:
+            out.pixels[:, :] = values.astype(np.float32)         # :944
+        elif plane.image_type == GRAY16:
+            # `(short)(v+0.5)` — truncation toward zero and then the low 16 bits, with no
+            # clamp. Unreachable from a bilinear interpolation of in-range samples, and
+            # transcribed as the cast rather than as the clamp a reader would add (`:958`).
+            out.pixels[:, :] = (np.trunc(values + 0.5).astype(np.int64)
+                                & 0xFFFF).astype(np.uint16)
+        else:
+            # `(byte)((int)(v+0.5)&255)` — **the mask is ij1's and the clamp is only on the
+            # bicubic arm** (`:1017-1019` clamps, `:1042` masks). Same reasoning: an
+            # interpolation of 0..255 samples cannot leave the range, so the two spellings
+            # never disagree here and the one in the source is the one written down.
+            out.pixels[:, :] = (np.trunc(values + 0.5).astype(np.int64)
+                                & 0xFF).astype(np.uint8)
+        return out
+    # `pixels2[index2++] = pixels[index1+(int)xs]` (`:946`, `:1044`, `:963`, `:1019`) — the
+    # nearest sample by **truncation**, with no clamp on either axis. ij1 reads the flat
+    # array, so a coordinate off the right edge would wrap into the next row; with the ROI
+    # inside the image, `xs` runs `[roiX, roiX+roiWidth)` and cannot, which is why the 2-D
+    # read here is the same statement.
+    out.pixels[:, :] = plane.pixels[ys.astype(np.int64)[:, None],
+                                    xs.astype(np.int64)[None, :]]
+    return out
+
+
+def resize_averaging(plane: Plane, dst_width: int, dst_height: int,
+                     use_averaging: bool, rect=None, method: int = NONE) -> Plane:
+    """`resize(int,int,boolean)`, `:2318-2343` — *Author: Michael Schmid*.
+
+        Rectangle r = getRoi();
+        if ((dstWidth>=r.width && dstHeight>=r.height) || !useAverging)
+            return resize(dstWidth, dstHeight);   //upsizing or downsizing without averaging
+        else {
+            ImageProcessor ip2 = createProcessor(dstWidth, dstHeight);
+            for (int channelNumber=0; channelNumber<getNChannels(); channelNumber++) {
+                fp = toFloat(channelNumber, fp);
+                fp.setInterpolationMethod(interpolationMethod);
+                fp.setRoi(getRoi());
+                FloatProcessor fp2 = fp.downsize(dstWidth, dstHeight, msg);
+                ip2.setPixels(channelNumber, fp2);
+            }
+            return ip2;
+        }
+
+    **The guard is `>=` on both axes at once**, so an image that shrinks in x and grows in y
+    takes the averaging arm and `FloatProcessor.downsize` then does the growing half with an
+    ordinary `resize`. And it is the ROI's dimensions on the left of the comparison and the
+    *image's* inside `resize`'s centre nudge — the same asymmetry `resize` above records.
+
+    **Everything goes through float, one channel at a time, and the display range travels
+    with it.** `to_float` fixes the float copy's range at the source's, `create_processor`
+    carries that range into every intermediate, and `set_pixels` puts it back — so a 16-bit
+    averaging downsize comes out with the *source's* display range and not a rescan of the
+    result, and an RGB one comes out with no range set at all because
+    `ColorProcessor.setPixels` has no `setMinAndMax`. Nothing here spells any of that: it is
+    what those three transcriptions already do, and `tests/test_resizer.py` pins it.
+
+    `showStatus`/`showProgress` (`:2328-2340`) are the progress bar, which is `IJ` here and
+    is left to the caller — `StackProcessor.resize` is the one that reports.
+    """
+    from pyfiji.ij1 import float_processor
+
+    x, y, roi_width, roi_height = set_roi(plane, rect)
+    if (dst_width >= roi_width and dst_height >= roi_height) or not use_averaging:   # :2322
+        return resize(plane, dst_width, dst_height, rect, method)                    # :2323
+    out = plane.create_processor(dst_width, dst_height)          # :2325
+    fp = None
+    for channel in range(get_n_channels(plane)):                # :2331
+        fp = to_float(plane, channel, fp)                       # :2332
+        fp2 = float_processor.downsize(fp, dst_width, dst_height,                     # :2336
+                                       (x, y, roi_width, roi_height), method)
+        out = set_pixels(out, channel, fp2)                     # :2337
+    return out
+
+
+# ---------------------------------------------------------------------------
 # ImageProcessor.java:2478-2552 — the conversion doors. Each is one line into
 # `TypeConverter`, and the `doScaling` each one passes is not the same.
 # ---------------------------------------------------------------------------

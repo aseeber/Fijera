@@ -83,7 +83,8 @@ from pyfiji.ij1 import (analyzer, benchmark, binner, browser_launcher, clipboard
                         hotkeys, image_math, imagej, java_properties, lut_applier,
                         lut_loader, memory_monitor, menus, new_plugin, options,
                         overlay_commands, prefs,
-                        printer, profiler, rank_filters, roi_defaults_dialog, simple_commands,
+                        printer, profiler, rank_filters, resizer, roi_defaults_dialog,
+                        simple_commands,
                         thread_lister, thresholder, window_organizer, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -4191,6 +4192,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `NeedsMechanism` and cost a mechanism name, and all
                                   # fourteen of these run and cost none.
                                   - len(lut_loader.MENU_ROWS)
+                                  # **`- len(resizer.MENU_ROWS)` as of
+                                  # [#377](https://github.com/aseeber/PyFiji/issues/377)**,
+                                  # two rows off `NotBuilt` and **two** onto `runs` — the
+                                  # seventh term of that shape, and the first whose two rows
+                                  # are in **two different menus**: `Image ▸ Crop` and
+                                  # `Image ▸ Adjust ▸ Size...`, which is why the ticket was
+                                  # keyed by the class (`ticket_key`'s spanning clause) and
+                                  # not by a submenu.
+                                  #
+                                  # Worth reading against `- len(binner.MENU_ROWS)`, which is
+                                  # the nearest neighbour in kind: both classes resize pixels
+                                  # and both had to build something outside themselves to get
+                                  # here. `Bin...` needed three statements of `setProcessor2`;
+                                  # these two needed `ImageProcessor.resize` in all its arms,
+                                  # `DownsizeTable`, `FloatProcessor.downsize`,
+                                  # `StackProcessor.resize`, `RoiScaler.scale`,
+                                  # `Overlay.scale`, `Undo.saveOverlay` and
+                                  # `ImagePlus.okToDeleteRoi` — eight, and the two rows'
+                                  # recorded cells reach exactly one of the eight, because
+                                  # both of them resize a selection to its own size.
+                                  - len(resizer.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4390,6 +4412,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # unbuilt *label*: the arm is behind a file-length gate rather
                                # than behind an argument.
                                + len(lut_loader.BUILT_LABELS)
+                               # **`BUILT_LABELS` again and equal again**, and this one is
+                               # the first term on this side whose class has **two** rows and
+                               # no split ([#377](https://github.com/aseeber/PyFiji/issues/377)).
+                               # `binner` and `contrast_enhancer` are the two one-row terms
+                               # above, and their comments say a one-row class cannot split;
+                               # this one can and does not — both of `ij.plugin.Resizer`'s
+                               # arguments have a branch (`crop` and the empty string), so
+                               # `UNBUILT_ARMS` is untouched again. What the class *does*
+                               # refuse it refuses on arms inside a built row —
+                               # `zScale`, `ShapeRoi.and`, the bicubic gather — which is
+                               # `Add Selection...`'s point once more.
+                               + len(resizer.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4890,7 +4924,19 @@ BACKLOG_GROUPS = 61
 #: The reading worth carrying is that **a refusal can discharge a row**: `an unbuilt arm` is
 #: not a synonym for *does not work*, and five rows left this count by doing what Fiji does,
 #: which is to decline. `docs/wayfinder/converter-rows.md` §2 is the partition.
-BACKLOG_ROWS = 262
+#:
+#: **262 -> 260 with [#377](https://github.com/aseeber/PyFiji/issues/377)**: `ij.plugin.Resizer`'s
+#: two rows, `Image ▸ Crop` and `Image ▸ Adjust ▸ Size...`, both `specimen-dependent` and both
+#: discharged by running. Two is a small move and the entry is here for what it cost rather
+#: than for its size: the two rows' committed cells (`command-effects.tsv:160` and `:213`)
+#: record the **same** output digest on the same specimen, because both of them resize a
+#: 16x16 selection to 16x16 and land in `ImageProcessor.resize`'s `roiWidth==dstWidth`
+#: shortcut. So the pixel-level oracle this count moved on grades a crop twice and grades the
+#: interpolation arithmetic — `DownsizeTable`, the bilinear gather, the averaging path —
+#: **not at all**. `docs/wayfinder/resizer-rows.md` §4 is the reading that stands in for it,
+#: and it is the honest form of #353's *"bought by reading"*: there, the digest graded the
+#: whole computation; here it grades one arm of five.
+BACKLOG_ROWS = 260
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -5480,8 +5526,22 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: been resolved without the other — the five refusals and the two conversions are the same
 #: dispatch in the same method, and five of them are refusals *because* the two specimens are
 #: the ones they are. Read the two halves, never the total.
-TICKETS = 86
-TICKETS_BY_CLASS = 63
+#: **86 → 85 with [#377](https://github.com/aseeber/PyFiji/issues/377)**, 63 → 62 and 23 held
+#: — the class half moving alone for the **fourth** consecutive time, and the first entry
+#: where the ticket takes **no** group with it. `ij.plugin.Resizer @ all tiers` was a class
+#: ticket for both of `ticket_key`'s clauses, like #365's: it *spans*
+#: (`Image @ specimen-dependent` and `Image ▸ Adjust @ specimen-dependent`) **and** it
+#: *measures*. But neither group was its alone — `Image @ specimen-dependent` still holds
+#: `ij.plugin.Scaler`'s `Scale...` and `Image ▸ Adjust @ specimen-dependent` still holds
+#: `ij.plugin.CanvasResizer`'s and `ij.plugin.ContrastAdjuster`'s — so `BACKLOG_GROUPS` does
+#: not move at all where #365's took two groups and #372's took one.
+#:
+#: That is the third distinct outcome this list has recorded for the same unit, and together
+#: the three say what the class key buys: a class ticket empties two groups, one, or none
+#: depending on **who else is in its submenus**, which is a fact about the menu and not about
+#: the class. Read the two halves, never the total.
+TICKETS = 85
+TICKETS_BY_CLASS = 62
 TICKETS_BY_SUBMENU = 23
 
 
@@ -5674,8 +5734,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # rows invariant); here five rows are invariant and two are not, in one submenu, which is
     # the only configuration that exercises both clauses at once. The gap is unmoved for the
     # same reason it was unmoved then: this ticket is not one the `spans` rule would have missed.
+    # **60 → 59 with [#377](https://github.com/aseeber/PyFiji/issues/377), gap held at 26**, the
+    # same signature a third time running, and the third class of which **both** clauses are
+    # true. `ij.plugin.Resizer` **spans** (`Image` and `Image ▸ Adjust`), so the `spans`-only
+    # rule raises the same ticket; and it **measures**, because both of its rows are
+    # specimen-dependent. What separates it from #365's entry is where the span is: `Converter`
+    # spanned two *tiers* of one submenu and this spans two *submenus* at one tier, which is
+    # the configuration the `spans` clause was written for in the first place. The gap is
+    # unmoved for the third time, and for the same reason: this is not a ticket the `spans`
+    # rule would have missed.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 60
+    assert len(span_only) == 59
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -5900,7 +5969,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     #
     # The residual pair falls with it for #372's reason, and by one rather than two: both
     # emptied groups belonged to this one class, so the two lines were one coupling.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 118)
+    # **[#377](https://github.com/aseeber/PyFiji/issues/377) moves this rival by NOTHING and the
+    # residual pair by one, against `TICKETS` 86 -> 85** -- 61/118 -> 61/117.
+    # `ij.plugin.Resizer` spans two groups and is the last class in neither: `Scale...` keeps
+    # `Image @ specimen-dependent` and `Canvas Size...` keeps `Image ▸ Adjust @
+    # specimen-dependent`. So the plain `(submenu, tier)` queue reports the **same 61 items of
+    # work** after two rows were discharged, which is #353's entry below in its stronger form:
+    # there the rival could not see a finished one-row ticket, and here it cannot see a
+    # finished *two-row, two-submenu* one. Only the coupling count moves, because the class
+    # left both groups without emptying either.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 117)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -5942,8 +6020,14 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # that was added to fix #306's defect. Both rivals therefore report two items of work
     # for one method, from opposite directions, and the chosen rule reports one. Nothing
     # keys back, so the pairs fall by one rather than standing still.
+    # **#377 moves this rival by one and its residual pairs by none -- 75/16 -> 74/16**, which
+    # is #372's signature and the opposite of what the class's shape suggests: `Resizer` is in
+    # `spanning`, and because **both** its rows are specimen-dependent, `(klass, tier)` gives
+    # it exactly *one* key rather than #365's two. So this rule and the chosen one agree here,
+    # while the *first* rival — a plain `(submenu, tier)` — cannot see the ticket at all. Three
+    # entries, three different disagreements, from one two-row class.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (75, 16)
+                 else (r["submenu"], r["tier"])) == (74, 16)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
