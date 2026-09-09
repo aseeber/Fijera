@@ -946,7 +946,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Undo." + "setup", "IJ." + "currentMemory",
         # #358's two.
         "ij.process." + "Image" + "Statistics",
-        "ImageStatistics." + "getStatistics"})
+        "ImageStatistics." + "getStatistics",
+        # #331's three, and not one of them is a missing class — all three are the
+        # granularity shape `IJ.getDirectory` is the first of.
+        #
+        # `Raw.run` and `TextFileReader.run` are the first entries here that are a **method
+        # of the very class the sentence is about**: each of those two rows *is* its class
+        # (`Raw.java` is 67 lines and `TextFileReader.java` is 18), so the refusal has to name
+        # the method to say where in ij1 the click stops, and the class it names is one this
+        # repo does have a file for.
+        #
+        # `Prefs.get` is the sharpest instance of the shape yet: `ij1/prefs.py` transcribes
+        # it, and it is in `avi_reader`'s sentence because the thing that refuses is an
+        # **argument Java evaluates before the call** — so the class is here, the method is
+        # here, and what is missing is one of `IJ.getDirectory`'s ten unbuilt arms, which the
+        # same sentence names and which this set already holds one entry for.
+        "Prefs." + "get", "Raw." + "run", "Text" + "FileReader.run"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

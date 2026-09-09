@@ -397,6 +397,25 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     the same after-side on both specimens. Five rows of one class arriving at once is the
     second instance of #324's shape and, again, not a reason to widen `PRODUCED`.
 
+    **Twenty-five to twenty-eight with [#331](https://github.com/aseeber/PyFiji/issues/331),
+    and all three new rows are blind.** #351's four are the precedent for a ticket every one
+    of whose built rows lands on both lists — `Distance Map`, `Ultimate Points`, `Voronoi`
+    and `Watershed` are all here — so this is the second of that kind and not the first.
+    `Text Image... ` and `XY Coordinates... ` record `wins` and `log`;
+    `Stack From List...` records `wins`, `log` and `threw`. Every one of the three is a row
+    whose measured behaviour *is* a refusal message, so a cell with nothing answerable in it
+    is the right cell for all three — `Remove NaNs...`' case again, three rows at once.
+
+    The seventh reason to read the split is in those two `log=` values, which are **the same
+    string**: `Text Reader: Line 2 is not the same length as the first line.` is recorded for
+    both `Text Image... ` and `XY Coordinates... `, because `XY_Reader.run:18` delegates to
+    `TextReader` and never reaches a message of its own. #365 made one string the evidence for
+    ten cells of **one** class; this is one string for four cells of **two** classes, and the
+    second class contributes nothing to it. `tests/test_import_rows.py` §3 grades it by #372's
+    route — the reference's own escaping applied to this side's message — and §5 does the same
+    for `Stack From List...`, whose `log=` carries 158 bytes of the harness's TIFF read back
+    as a file path.
+
     Read the split rather than the total, because it is the cleanest statement of what this
     list means. `Swap Quadrants` is graded here on the key that matters —
     `test_swap_quadrants_reproduces_the_measured_cell` compares
@@ -428,22 +447,29 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 25, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 28, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Clear Results", "Concatenate...", "Copy to System",
                              "Distance Map", "Find Commands...", "Gel Analyzer Options...",
                              "Image Sequence...", "Inverse FFT", "LUT... ",
                              "Merge Channels...", "Redisplay Power Spectrum",
-                             "Remove NaNs...", "Summarize", "Ultimate Points", "Voronoi",
-                             "Watershed"], (
-        "and sixteen with nothing answerable beside it")
+                             "Remove NaNs...", "Stack From List...", "Summarize",
+                             "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
+                             "XY Coordinates... "], (
+        "and nineteen with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 10, (
-        "ten of the fifteen are one shape — a window and a log line")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 11, (
+        "eleven of the nineteen are one shape — a window, a log line and a throw")
+    # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
+    # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
+    # macro and `Text Reader`'s does not, on cells recorded in the same sweep.
+    assert list(shapes.values()).count(("log", "wins")) == 3, (
+        "and three are a window and a log line with no throw")
+    assert shapes["Text Image... "] == shapes["XY Coordinates... "] == ("log", "wins")
     assert shapes["Gel Analyzer Options..."] == ("prefs",), "and this one is not that shape"
     # #321's, and the shortest cell on the list: a window and nothing else, where the ten
     # above carry a log line and a throw with theirs.

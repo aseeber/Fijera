@@ -693,7 +693,8 @@ def test_the_size_gates_partition_the_file_length(tmp_path, length, arm):
     mechanism: a file between 1 and 767 bytes enters no parse arm at all, so it is
     refused by `:349-350` without being opened. The 224-byte `o.tif` the reference
     answered its dialog with is in that band, which is why `openTextLut` — the one arm
-    PyFiji does not have — is not on the measured path.
+    this module refused until [#331](https://github.com/aseeber/PyFiji/issues/331) — was
+    never on the measured path either way.
 
     The other three bands:
 
@@ -702,7 +703,7 @@ def test_the_size_gates_partition_the_file_length(tmp_path, length, arm):
       LUT with no error at all** — the one outcome in this partition a reader would not
       predict, and ij1's.
     * **`nih-then-text`** is over 768 bytes and not starting with `ICOL`, which is where
-      ij1 stops guessing at binary and reaches the absence.
+      ij1 stops guessing at binary and reads the file as text.
     * **`too-long`** is over 10000 bytes and is refused before any arm (`:336-339`), so
       a 20 kB text LUT never reaches the reader either.
     """
@@ -713,11 +714,19 @@ def test_the_size_gates_partition_the_file_length(tmp_path, length, arm):
     fi.directory = str(tmp_path)
     fi.file_name = "f.lut"
     if arm == "nih-then-text":
-        with pytest.raises(NotTranscribed) as raised:
-            loader._open_lut(fi)
-        assert "openTextLut" in str(raised.value)
-        assert "TextReader" in str(raised.value)
-        assert IJ.logs == [], "the raise replaces the refusal, it does not add to it"
+        # **This branch asserted a raise until #331 built the arm**, and what it asserts now
+        # is that the band's *outcome* has become `no-arm`'s while its *path* has not: 1000
+        # NUL bytes enter `openTextLut`, and NUL is a whitespace character under
+        # `TextReader`'s syntax table (`text_reader._syntax_table`, `TextReader.java:105`),
+        # so the walk finds no word at all, `width*lines==0` returns null (`:61-62`) and
+        # `openTextLut` answers 0 (`:399-400`). Two arms declined instead of one and the log
+        # line is the same one.
+        #
+        # The input that discriminates the two paths is a *real* text palette, which
+        # `tests/test_import_rows.py` §7 drives through this method — the band could not be
+        # given one here without changing what the parametrisation above is a partition of.
+        assert loader._open_lut(fi) is False
+        assert len(IJ.logs) == 1 and lut_loader.ERROR_TITLE in IJ.logs[0]
         return
     if arm == "raw":
         assert loader._open_lut(fi) is True

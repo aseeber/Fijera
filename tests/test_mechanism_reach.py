@@ -605,12 +605,25 @@ def test_the_sealed_keeps_clause_fires_when_the_row_reaches_the_mechanism_on_no_
                                                                                    monkeypatch):
     """The other reason the pin's witness could vanish, and it is not the boundary's doing.
 
-    `Text File... ` reaches `ij.io.SaveDialog` on no arm at all, sealed or not. Distinguishing
-    that from a boundary that over-seals is the whole reason the clause has two branches: one says
-    *read the boundary*, the other says *read the walk*, and a single message would send the next
+    `Quit` reaches `ij.io.SaveDialog` on no arm at all, sealed or not. Distinguishing that from
+    a boundary that over-seals is the whole reason the clause has two branches: one says *read
+    the boundary*, the other says *read the walk*, and a single message would send the next
     session to the wrong one.
+
+    **The planted row was `Text File... ` until
+    [#331](https://github.com/aseeber/PyFiji/issues/331)**, and what moved it is the thing that
+    ticket fixed in the walk: `ij.plugin.TextFileReader` had **no outgoing edge at all**,
+    because its one statement is `new ij.text.TextWindow(...)` and `_NEW` was anchored on an
+    upper-case name straight after `new`. A class with no edges reaches nothing, which is what
+    made it a convenient plant and also what made it a defect. With the edge, it reaches
+    `ij.io.SaveDialog` unsealed — `TextWindow`'s own `File > Save As...` — and the clause
+    fires on its *other* branch.
+
+    `Quit` is now the **only** row of the effect reference's 424 that reaches this mechanism on
+    no arm, measured, so a future edge that gives it one will empty this plant rather than
+    weaken it — and that is a finding about the walk, which is what the clause is for.
     """
-    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Text File... ", "ij.io.SaveDialog"))
+    monkeypatch.setattr(mr, "SEALED_KEEPS", ("Quit", "ij.io.SaveDialog"))
     found = mr.findings(tree)[0]
     assert _tags(found) == {"sealed-keeps"}, found
     assert any("even unsealed" in line for line in found), found

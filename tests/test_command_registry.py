@@ -825,13 +825,34 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     difficulty but **whether anything else in ij1 already reached the mechanism from a backlog
     row**. `ij.plugin.filter.Printer` reached two that nothing else did; a submenu full of
     windows reaches one that everything does.
+
+    **74 with [#331](https://github.com/aseeber/PyFiji/issues/331), and it costs no name at
+    all.** #325's two rows did the same — its own term in `tests/test_menus.py` says they land
+    on *"two mechanisms **neither of which it declared**"* — so what is new here is the size
+    rather than the kind. (#302's two are not the precedent: that ticket appears in
+    `MECHANISM_NAMES`' own comments, so it declared one.) Four rows out of one submenu,
+    `File ▸ Import`, and
+    every one of them lands on a name somebody else declared: `Raw...` and
+    `TIFF Virtual Stack...` on `ij.io.FileOpener`, which `File ▸ Revert` has named since #305
+    and which had exactly one row until now; `Text File... ` on *a non-image top-level
+    window*, whose pattern has spelled `ij.text.TextWindow`'s site since #321 added it for
+    `Threads`; and `AVI...` on `IJ.getDirectory`'s unbuilt arms, #158's.
+
+    Read beside #321's entry, because the two are the same *unit* — a submenu at the invariant
+    tier — with the price at each end of its range: eight rows and one new name there, seven
+    rows and none here. What separates them is not the classes, which are unrelated in both
+    cases, but **where the row stops**: seven of #321's eight stop at a window nothing else in
+    the tree had reached from a backlog row, and all four of these stop at a door another row
+    was already queued behind. `AVI...` is the sharpest instance in the whole queue — a
+    1,634-line reader whose first absence is a one-line directory arm, reached inside a
+    `Prefs.get` default argument (`docs/wayfinder/import-rows.md` §5).
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 70, (
+    assert sum(counts) == len(live) == 74, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -942,6 +963,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # files to open. Recorded rather than fixed: the regex reads what a sentence writes, and a
     # sentence that spelled the package would be the only one in the queue that did. The same
     # collision is why the transcription is `ij1/frame_commands.py` and not `ij1/commands.py`.
+    #
+    # **Twenty-nine as of [#331](https://github.com/aseeber/PyFiji/issues/331), whose four rows
+    # add two — and both arrivals are files that are not the refusing class's.**
+    # `ImportDialog.java` is where `Raw...` stops, two calls past `Raw.java`'s own two lines,
+    # and `TextWindow.java` is where `Text File... ` stops, inside the constructor its one
+    # statement calls. That is #304's shape — a sentence citing the file its *arm* stops in —
+    # arriving twice in one ticket, and it is why this set is worth asserting: a queue keyed on
+    # the refusing class would name `Raw.java` and `TextFileReader.java` and point a reader at
+    # eighty-five lines that contain nothing missing.
+    #
+    # The other two cite files already here. `AVI...` names `IJ.java`, because
+    # `IJ.getDirectory` is the arm and `AVI_Reader.java`'s own line is spelled as a bare
+    # `:513` — the `ThreadLister` convention, the refusing class being the sentence's subject.
+    # `TIFF Virtual Stack...` spells no `.java` at all: `FileInfoVirtualStack.open` is named
+    # with bare `:115-116`, and the `ij.io.FileOpener` it waits for is the same class
+    # `File ▸ Revert`'s sentence names through `ImagePlus.java`.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -952,7 +989,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "Analyzer.java", "ResultsTable.java",
                        "Hotkeys.java", "Menus.java", "FFT.java",
                        "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
-                       "MemoryMonitor.java", "PlugInFrame.java"}, sources
+                       "MemoryMonitor.java", "PlugInFrame.java",
+                       "ImportDialog.java", "TextWindow.java"}, sources
 
 
 # ---------------------------------------------------------------------------

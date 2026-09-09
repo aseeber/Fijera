@@ -463,9 +463,36 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: is the account). So this pin's third number went up and came back down inside one ticket,
 #: and what moved it back is the only instrument in the tree that reads a refusal's *reason*
 #: rather than counting the raise.
-MODULES = 144               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 172         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 39    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **144 -> 151, 172 -> 178 and 39 -> 43 with
+#: [#331](https://github.com/aseeber/PyFiji/issues/331)** — seven modules for **seven** rows.
+#: A ratio of exactly one, which #353's single file also had at 1:1 and which no entry here
+#: has had at this size. The reading is the cheapest one available:
+#: `File ▸ Import @ invariant` is a *submenu* ticket over seven different ij1 classes, where
+#: #372's one-for-fourteen and #358's two-for-one were both single-class tickets.
+#: ADR 0014:156-159 says that is what the invariant tier costs — *"the class is scattered and
+#: the submenu is the only coherent unit"* — and this is the number it costs.
+#:
+#: **The second count is +7 -1 and the departure is the interesting half again.**
+#: `lut_loader._open_text_lut` stopped refusing, because the class it named —
+#: `ij.plugin.TextReader` — is what this ticket built, in the same commit. That is the second
+#: downward component this pin has ever had (#358's `rank_filters.set_display_range` was the
+#: first) and the first where the ticket that removed the refusal is the ticket that wrote the
+#: thing it was waiting for. The seven arrivals are four `_refuse` two-liners, `xy_reader.run`
+#: (two raises, one def), `list_virtual_stack.run` and `list_virtual_stack.open_url`.
+#:
+#: **The third count moves for the first time since #372, and by +5 -1** — #365 and #377 each
+#: held it, for the reasons their own entries give. The five are the
+#: four `_refuse` helpers — #363's shape, a `def` that is an address for a row whose whole
+#: answer is one sentence — and `open_url`, a docstring and a raise. The one is
+#: `_open_text_lut`, which is the whole-body refusal **#372 added** and whose ledger paragraph
+#: above says why: *"the method is the raise, because ij.plugin.TextReader is a class in
+#: another file and there is nothing of it to transcribe here."* There is now, so it is a
+#: method again. A pin that rose for one ticket's reason and fell for the same reason one
+#: ticket later is the clearest thing these three counts have said about what a *whole-body*
+#: refusal actually records: not a stub, a forward reference.
+MODULES = 151               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 178         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 43    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
