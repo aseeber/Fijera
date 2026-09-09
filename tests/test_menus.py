@@ -2819,7 +2819,23 @@ RUNNING_ROWS = 51
 #: sentence above describing what would happen if a ticket ever did it. It takes a whole module
 #: out of the bucket — `animator.BUILT_LABELS` is now all of its `MENU_ROWS` — so the derivation
 #: below drops a key rather than lowering one, and only `converter` and `options` are left.
-UNBUILT_ARMS = 13
+#:
+#: **Thirteen became six with [#365](https://github.com/aseeber/PyFiji/issues/365), which is the
+#: second fall and the larger one — and it drops the other key.** `ij.plugin.Converter`'s seven
+#: remaining `Image ▸ Type` labels all reached `runs`, so `converter.BUILT_LABELS` is now
+#: `converter.LABELS` and only `options` is left in the derivation below. The paragraph above
+#: predicted the shape of this: *"a ticket that later builds Input/Output... moves one back the
+#: other way and has to come here and say so."*
+#:
+#: **What makes the fall of seven cost so little is that five of the seven are refusals**, and
+#: they are ij1's own rather than PyFiji's. `8-bit Color`, `RGB Stack`, `HSB Stack`,
+#: `HSB (32-bit)` and `Lab Stack` reach a `StackConverter` guard whose
+#: `IllegalArgumentException` becomes the *Supported Conversions* dialog, and
+#: `command-effects.tsv:149` and `:151-154` record exactly that on **both** of ADR 0014's
+#: specimens — the same after-side ten times over, which is why all five are `invariant`. So a
+#: row can leave this bucket by reproducing a refusal, and `RUNNING_ROWS` below is untouched
+#: because none of the seven is a *new* registration: the asymmetry `- UNBUILT_ARMS` exists for.
+UNBUILT_ARMS = 6
 
 #: Every row `ij.plugin.SimpleCommands` backs — the whole of
 #: [#147](https://github.com/aseeber/PyFiji/issues/147), and the largest number of rows any one
@@ -4386,8 +4402,9 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
         "#224, which is one row of seven and the other six join the tenth bucket; "
         "all eight Image > Zoom rows as of #295, which is the first class here whose "
         "every argument has a branch; every other running row predates them "
-        "— less #141's eleven, seventeen at its peak and thirteen since #303 built "
-        "Animator's four, which never ran and were counted")
+        "— less #141's eleven, seventeen at its peak, thirteen since #303 built "
+        "Animator's four and six since #365 discharged Converter's seven, which never ran "
+        "and were counted")
     # **The tenth bucket, and asserted three ways because one would be a tautology.** The
     # count, the two classes by name, and the number derived from the declarations themselves.
     #
@@ -4400,12 +4417,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # **`Animator` was the third and #303 finished it**, which is why the dict below has two
     # keys rather than a zero: the comprehension filters `v` out, so a module leaving this
     # bucket leaves the derivation entirely and the count is the only thing that records it.
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 13
+    # **And `Converter` was the fourth, which #365 finished** — `converter.BUILT_LABELS` is
+    # `converter.LABELS` now, so `options` is the only key left and the paragraph above has
+    # gone from naming two classes to naming one. That is the second module to leave this
+    # bucket the way #303's did, and it is the larger of the two: seven rows rather than four.
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 6
     per_module = {m.__name__.rsplit(".", 1)[-1]:
                   len(m.MENU_ROWS) - len(m.BUILT_LABELS)
                   for m in executer.command_modules()
                   if len(getattr(m, "MENU_ROWS", None) or {}) > 1}
-    assert {k: v for k, v in per_module.items() if v} == {"converter": 7, "options": 6}
+    assert {k: v for k, v in per_module.items() if v} == {"options": 6}
     assert sum(per_module.values()) == UNBUILT_ARMS
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
@@ -4587,7 +4608,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: move depends on which of ADR 0017's two tiers the count was taken at. `Apply LUT` is the
 #: submenu's other row and it is `ij.plugin.filter.LutApplier`'s, specimen-dependent and
 #: running since #154, so it was never in this group either.
-BACKLOG_GROUPS = 63
+#:
+#: **63 → 61 with [#365](https://github.com/aseeber/PyFiji/issues/365), and it is the only
+#: entry on this list that takes TWO groups at once.** `ij.plugin.Converter` is the whole of
+#: `Image > Type`'s backlog at *both* tiers — five `invariant` rows and two
+#: `specimen-dependent` — and all seven now run, so both groups empty on one commit. Every
+#: earlier entry here moved the count by one because a class spanning two tiers had left rows
+#: behind in one of them; this class spanned two tiers and left none. That is also why the
+#: ticket unit was `ij.plugin.Converter @ all tiers` rather than two submenu tickets: ADR 0014
+#: makes a spanning class its own unit precisely so that the two groups fall together.
+BACKLOG_GROUPS = 61
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -4847,7 +4877,20 @@ BACKLOG_GROUPS = 63
 #: was already committed — `command-effects.tsv:248-261` is a sha256 over each palette's 768
 #: bytes, so the arithmetic was graded before the module existed. `docs/wayfinder/
 #: lut-loader-rows.md` §1. No launch, and no reference taken.
-BACKLOG_ROWS = 269
+#:
+#: **269 -> 262 with [#365](https://github.com/aseeber/PyFiji/issues/365)**: `ij.plugin.Converter`'s
+#: seven remaining `Image ▸ Type` rows, and it is the same *shape* of move as #372's fourteen
+#: with the evidence one column over. Five of the seven are `invariant` and their committed
+#: evidence is the refusal itself — `command-effects.tsv:149` and `:151-154` are the
+#: *Supported Conversions* dialog on both specimens, ten cells with one distinct value — so
+#: those five were graded before a line was written, exactly as the palettes above were. The
+#: other two are `specimen-dependent` and their evidence is the `img.px` digest in the same
+#: table (`:147`, `:150`), which is why this ticket took no reference either.
+#:
+#: The reading worth carrying is that **a refusal can discharge a row**: `an unbuilt arm` is
+#: not a synonym for *does not work*, and five rows left this count by doing what Fiji does,
+#: which is to decline. `docs/wayfinder/converter-rows.md` §2 is the partition.
+BACKLOG_ROWS = 262
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -5421,8 +5464,24 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: `NeedsMechanism` on `Executer.loadLut`'s rung — so the *same ticket landing* empties a group
 #: at one tier of ADR 0017 and leaves it 36 rows deep at the other. Read the two halves, never
 #: the total; and read which tree the halves were counted on.
-TICKETS = 87
-TICKETS_BY_CLASS = 64
+#:
+#: **87 → 86 with [#365](https://github.com/aseeber/PyFiji/issues/365)**, 64 → 63 and 23 held —
+#: the class half moving alone for the **third** consecutive time, and the first entry where
+#: the ticket takes **two** groups with it. `ij.plugin.Converter @ all tiers` was a class
+#: ticket for both of `ticket_key`'s clauses at once: it *spans*
+#: (`Image ▸ Type @ invariant` and `Image ▸ Type @ specimen-dependent`) **and** it *measures*
+#: (two specimen-dependent rows). Those two groups are entirely this one class's, so
+#: `BACKLOG_GROUPS` goes 63 → 61 while `TICKETS_BY_SUBMENU` does not move at all — where #372
+#: emptied one group and #358 emptied none.
+#:
+#: That is the unit doing exactly what #142 chose it for, and the counterfactual is worth
+#: stating: as two submenu tickets these seven rows would have been split across
+#: `Image ▸ Type @ invariant` and `Image ▸ Type @ specimen-dependent`, and neither could have
+#: been resolved without the other — the five refusals and the two conversions are the same
+#: dispatch in the same method, and five of them are refusals *because* the two specimens are
+#: the ones they are. Read the two halves, never the total.
+TICKETS = 86
+TICKETS_BY_CLASS = 63
 TICKETS_BY_SUBMENU = 23
 
 
@@ -5605,8 +5664,18 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # neither clause's exclusive doing, so the pair of counts is doing what it was added for:
     # 26 is the number of live tickets `spans` alone would not have raised, and it is unmoved
     # because this ticket is not one of them.
+    #
+    # **61 → 60 with [#365](https://github.com/aseeber/PyFiji/issues/365), gap held at 26**, the
+    # same signature a second time running — and this is the entry where the two clauses are
+    # *both* true of one class and neither is idle. `ij.plugin.Converter` **spans**
+    # `Image ▸ Type` at both tiers, so the `spans`-only rule raises the same ticket; and it
+    # **measures**, because `16-bit` and `RGB Color` are specimen-dependent, so ADR 0014:141's
+    # per-class reference rule raises it too. #372's `measures` clause was idle (all fourteen
+    # rows invariant); here five rows are invariant and two are not, in one submenu, which is
+    # the only configuration that exercises both clauses at once. The gap is unmoved for the
+    # same reason it was unmoved then: this ticket is not one the `spans` rule would have missed.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 61
+    assert len(span_only) == 60
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -5818,7 +5887,20 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # The residual pair falling with it is the same event: an emptied group is one fewer
     # coupling between a class and a `(submenu, tier)` key, and the only class in that group
     # was this one.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (63, 119)
+    # **[#365](https://github.com/aseeber/PyFiji/issues/365) moves this rival by TWO where it
+    # moves the chosen rule by one, and it is the only entry here that does** -- 63/119 ->
+    # 61/118, against `TICKETS` 87 -> 86. `ij.plugin.Converter`'s seven rows are the whole of
+    # `Image > Type` at **both** tiers, so this rule holds two lines for one class and both
+    # empty at once; the chosen rule holds one, because a spanning-and-measuring class is
+    # keyed by the class. That is #306's and #326's reading arriving on the *first* rival
+    # rather than the second, and it is the cleanest argument in this comment for keying a
+    # spanning class by the class: a plain `(submenu, tier)` queue reports two items of work
+    # where there is one method to transcribe, and the two items cannot be taken separately
+    # -- the five invariant rows and the two specimen-dependent ones are the same dispatch.
+    #
+    # The residual pair falls with it for #372's reason, and by one rather than two: both
+    # emptied groups belonged to this one class, so the two lines were one coupling.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 118)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -5852,8 +5934,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # #303's `Animator` reading exactly, one ticket off and no ticket on. The pairs stand
     # still here where the first rival's fall by one, because a residual pair is a coupling
     # between a class and a **submenu** group and this rule never put this class in one.
+    # **#365 moves this rival by two and its residual pairs by one -- 77/17 -> 75/16**, which
+    # is the same two-for-one this ticket costs the first rival, and for a different reason.
+    # There the two lines were two submenu-and-tier groups; here `Converter` is in
+    # `spanning`, so `(klass, tier)` gives it `(Converter, invariant)` **and**
+    # `(Converter, specimen-dependent)` -- two keys for one class, #306's defect in the rule
+    # that was added to fix #306's defect. Both rivals therefore report two items of work
+    # for one method, from opposite directions, and the chosen rule reports one. Nothing
+    # keys back, so the pairs fall by one rather than standing still.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (77, 17)
+                 else (r["submenu"], r["tier"])) == (75, 16)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

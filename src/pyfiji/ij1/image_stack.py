@@ -41,6 +41,12 @@ WHAT IS HERE
                         anyone saying so.
     stack_of/set_stack  `ImagePlus.getStack`/`setStack` across ADR 0007's boundary, and
                         `stack_of` **caches on the image** because `:1783` does.
+    is_rgb/is_hsb/      `:359-377`, the four pseudo-type predicates — **all decided by
+    is_hsb32/is_lab     slice 1's label**, not by the pixels. Added by
+                        [#365](https://github.com/aseeber/PyFiji/issues/365), because
+                        `Converter.convert:60-71` dispatches on them and
+                        `Menus.updateMenus:1249-1259` reads them for the check mark.
+    is_virtual          `:381-383`, ij1's own base-class `false`. See below.
 
 `min`/`max` (`:20-21`) are the two private doubles `ImagePlus.getStack` fills from the
 processor (`:204-211`) and `create` then overwrites for 16- and 32-bit. They are carried
@@ -51,7 +57,10 @@ WHAT IS NOT HERE
 
 No `cTable`, no roi, no `viewers`, no virtual-stack door, no `getVoxels`/`setVoxels` bulk
 pair. (`cm` **was** on that list until #90, which needed it — see `palette` and
-`get_processor` — and **labels until #91**, see below.) The bulk pair is worth naming
+`get_processor` — and **labels until #91**, see below.) *The door* is what is missing on the
+virtual side rather than the predicate: `is_virtual` is here and returns `false`, which is
+`ImageStack`'s own answer; `VirtualStack` is the subclass that overrides it and there is no
+subclass. The bulk pair is worth naming
 rather than merely omitting: it exists (`:459-581`), `filter3D` does not use it, and **its
 rounding rule is different** — `(byte)(value+0.5f)` against a `float` clamp where
 `setVoxel` uses `+0.5` against a `double` one. Two spellings of one coercion in one file,
@@ -365,6 +374,74 @@ class Stack:
         """
         if 1 <= n <= self.size():                               # :254
             self.labels[n - 1] = label
+
+    # ------------------------------------------------- the four label predicates
+    #
+    # `ImageStack.java:359-377`, and **all four are decided by slice 1's label** rather
+    # than by anything about the pixels:
+    #
+    #     isRGB()   -> nSlices==3 && byte[] && "Red".equals(getSliceLabel(1))
+    #     isHSB()   -> nSlices==3 && bitDepth==8  && "Hue".equals(getSliceLabel(1))
+    #     isHSB32() -> nSlices==3 && bitDepth==32 && "Hue".equals(getSliceLabel(1))
+    #     isLab()   -> nSlices==3 && "L*".equals(getSliceLabel(1))
+    #
+    # Which is why `ImageConverter.convertToRGBStack` writes the labels `"Red"`,
+    # `"Green"`, `"Blue"` (`:226-228`) and `getHSBStack` writes `"Hue"`,
+    # `"Saturation"`, `"Brightness"` (`:486-488`): a three-slice stack is *told apart
+    # from any other three-slice stack by a string*, and a converter that produced the
+    # right pixels under no label would make `Converter.run`'s first four stack branches
+    # (`Converter.java:60-71`) unreachable for the image it had just built.
+    #
+    # `Converter.convert` reads all four before its own type dispatch, so they are here
+    # as of [#365](https://github.com/aseeber/PyFiji/issues/365); until then nothing in
+    # the tree asked a stack what kind of three slices it held. `isLab` has **no bit
+    # depth in it** where the two HSB predicates do, so a 3-slice 8-bit stack labelled
+    # `L*` answers true — ij1's asymmetry, transcribed rather than regularised.
+
+    def is_rgb(self) -> bool:
+        """isRGB, ImageStack.java:360-362 — 3 slices, `byte[]`, slice 1 labelled `Red`.
+
+        The array test is `stack[0] instanceof byte[]`, which is the **slice** and not
+        the field: an 8-bit stack answers on its dtype here, where `isHSB` below asks
+        `bitDepth` for the same thing. `COLOR_256` shares the dtype, so an indexed
+        3-slice stack labelled `Red` answers true in ij1 too.
+        """
+        return (self.size() == 3 and self.image_type in (GRAY8, COLOR_256)
+                and self.get_slice_label(1) == "Red")
+
+    def is_hsb(self) -> bool:
+        """isHSB, ImageStack.java:365-367 — 3 slices, `bitDepth==8`, slice 1 `Hue`."""
+        return (self.size() == 3 and self.bit_depth == 8
+                and self.get_slice_label(1) == "Hue")
+
+    def is_hsb32(self) -> bool:
+        """isHSB32, ImageStack.java:370-372 — 3 slices, `bitDepth==32`, slice 1 `Hue`."""
+        return (self.size() == 3 and self.bit_depth == 32
+                and self.get_slice_label(1) == "Hue")
+
+    def is_lab(self) -> bool:
+        """isLab, ImageStack.java:375-377 — 3 slices and slice 1 labelled `L*`.
+
+        **No bit-depth test**, unlike the two above. `ColorSpaceConverter.RGBToLab`
+        builds a 32-bit stack, so the depth would be redundant on every stack ij1 makes
+        — but the predicate is what `Converter.convert` dispatches on, and it will
+        answer true for an 8-bit one somebody labelled by hand.
+        """
+        return self.size() == 3 and self.get_slice_label(1) == "L*"
+
+    def is_virtual(self) -> bool:
+        """isVirtual, ImageStack.java:381-383 — `return false`, and it is **overridden**.
+
+        `VirtualStack` is the subclass that answers true, and this module's docstring
+        already names *"no virtual-stack door"* among what is not here. So this is ij1's
+        own base-class answer rather than a stand-in: every `Stack` in PyFiji is
+        resident, and `Converter.convert:57` reads it into `wasVirtual` for the
+        `setTitle` at `:93`. That line is therefore unreachable here for the same reason
+        it is unreachable in ij1 for any resident stack — recorded rather than dropped,
+        because a `FolderOpener` *Use virtual stack* checkbox (`image_plus.py:376`,
+        milestone 2's) is what would make it live.
+        """
+        return False
 
     def add_slice(self, pixels: np.ndarray, label: str | None = None) -> None:
         """`addSlice(String, Object)`, ImageStack.java:143-... — the **pixels** overload.

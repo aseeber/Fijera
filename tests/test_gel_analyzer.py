@@ -381,6 +381,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     serialisation* rather than by producing the key — which is the strongest form this list's
     own argument has taken, and still not a reason to widen `PRODUCED`.
 
+    **Twenty to twenty-five with [#365](https://github.com/aseeber/PyFiji/issues/365), and
+    the `blind` list does not move at all** — which is the sixth reason to read the split and
+    the first time five rows have arrived without adding one blind cell. `8-bit Color`,
+    `RGB Stack`, `HSB Stack`, `HSB (32-bit)` and `Lab Stack` all carry the same cell:
+    `wins`, `log` and `threw` are unanswerable, and `undo`, `img.roi` and `img.thr` are not.
+    So all five land where `Swap Quadrants` is — unanswerable and **not** blind — and the
+    three keys `PRODUCED` does have are asserted through `cs.observable` in
+    `tests/test_converter_rows.py::test_the_five_refuse_exactly_as_fiji_does`.
+
+    The unanswerable half is graded there by #372's route rather than a new one: the recorded
+    `log=` value is rebuilt from `converter.SUPPORTED_CONVERSIONS` through
+    `command_effects.js:1597-1602`'s collapse and cap, and `macro.aborted()` answers the
+    `threw=` term. **One string is the evidence for ten cells**, because the five rows record
+    the same after-side on both specimens. Five rows of one class arriving at once is the
+    second instance of #324's shape and, again, not a reason to widen `PRODUCED`.
+
     Read the split rather than the total, because it is the cleanest statement of what this
     list means. `Swap Quadrants` is graded here on the key that matters —
     `test_swap_quadrants_reproduces_the_measured_cell` compares
@@ -412,7 +428,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 20, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 25, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Clear Results", "Concatenate...", "Copy to System",
                              "Distance Map", "Find Commands...", "Gel Analyzer Options...",
                              "Image Sequence...", "Inverse FFT", "LUT... ",

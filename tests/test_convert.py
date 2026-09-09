@@ -820,27 +820,30 @@ def test_the_executer_looks_a_command_up_by_its_menu_label():
     assert imp.image_type == GRAY8
 
 
-def test_every_type_row_is_registered_even_where_it_is_not_transcribed():
-    """A menu row that silently does nothing gives the user no reason; the **seven**
-    unbuilt labels raise with the ij1 method named instead.
+def test_every_type_row_is_registered_and_none_of_the_nine_is_unbuilt_now():
+    """**This test's whole subject left with [#365](https://github.com/aseeber/PyFiji/issues/365).**
 
-    `32-bit` was this test's example until #92 built it, so the example is now `16-bit` —
-    and the two built labels are asserted by name, because a test whose subject can leave
-    without the test noticing is what let `32-bit` stand here as "unbuilt" evidence.
+    It asserted that the seven unbuilt labels raise with the ij1 method named — `32-bit` was
+    the example until #92 built it and `16-bit` after that — and the reason it names its own
+    history is the trap it was written about: *a test whose subject can leave without the test
+    noticing.* All seven have now left. `converter.BUILT_LABELS == converter.LABELS`, and what
+    is left to assert here is the half that does not depend on which labels are built: every
+    row of `Image ▸ Type` is **registered**, which is ADR 0018's rule that a row says why
+    rather than doing nothing.
+
+    The evidence for the nine rows themselves is `tests/test_converter_rows.py`, which grades
+    each against its recorded cell. This is deliberately not a copy of that: two files
+    asserting one fact is how they drift.
     """
     from pyfiji.ij1 import executer
     from pyfiji.ij1.converter import BUILT_LABELS, LABELS
     for label in menus.TYPE_ITEMS:
         assert label in executer.COMMANDS, label
-    assert BUILT_LABELS == ("8-bit", "32-bit")
+    assert BUILT_LABELS == LABELS
     imp = ImagePlus.from_array("s", np.zeros((4, 4), np.uint16))
     WindowManager.set_current_image(imp)
-    with pytest.raises(NotTranscribed):
-        executer.run("16-bit")
-    for label in LABELS:
-        if label in BUILT_LABELS:
-            continue
-        imp2 = ImagePlus.from_array("s2", np.zeros((4, 4), np.uint16))
-        WindowManager.set_current_image(imp2)
-        with pytest.raises(NotTranscribed):
-            executer.run(label)
+    # `16-bit` was the example of an unbuilt row and is now a conversion: a 16-bit image
+    # returns at `StackConverter.java:126-127`/`ImageConverter.java:59-60` with its pixels
+    # intact, which is the arm this file's specimen reaches.
+    executer.run("16-bit")
+    assert imp.image_type == GRAY16

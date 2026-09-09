@@ -3470,10 +3470,24 @@ def checked_type_label():
       * `imp.getType()` and not `getBitDepth()` — GRAY8 and COLOR_256 share a bit
         depth and check different rows.
 
-    The stack pseudo-types need `ImageStack.isRGB`/`isHSB`/`isLab`/`isHSB32`,
-    which read slice labels PyFiji's `PlaneSource` does not carry; none is
-    reachable until a command creates one, and each raises there rather than here.
+    **The stack pseudo-types are transcribed as of
+    [#365](https://github.com/aseeber/PyFiji/issues/365)**, and this paragraph used to say
+    they could not be: *"`ImageStack.isRGB`/`isHSB`/`isLab`/`isHSB32` read slice labels
+    PyFiji's `PlaneSource` does not carry."* Two things had moved out from under that.
+    #91 gave `image_stack.Stack` a `labels` list because `Concatenator` needed one, and #365
+    added the four predicates because `Converter.convert:60-71` dispatches on them — so the
+    labels are carried and the four questions can be asked. `tools/claim_audit.py` is what
+    caught the sentence still standing.
+
+    **What is still true is narrower and it is about a producer, not a store.** All four
+    predicates answer `False` for every stack PyFiji can currently make: the only writers of
+    the labels they test are `ImageConverter.convertToRGBStack` (`"Red"`) and
+    `ColorProcessor.getHSBStack` (`"Hue"`), both named absences, and `ColorSpaceConverter`
+    (`"L*"`), which is untranscribed. So the four lines below are unreachable today for want
+    of something to label a stack — which is a different claim from *cannot be written*, and
+    the difference is why they are written.
     """
+    from pyfiji.ij1 import image_stack
     from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16,
                                        GRAY32)
     from pyfiji.ij1.window_manager import WindowManager
@@ -3481,6 +3495,16 @@ def checked_type_label():
     imp = WindowManager.current_image
     if imp is None:
         return None
+    if imp.stack_size() > 1:                                 # :1249
+        stack = image_stack.stack_of(imp)                    # :1250
+        if stack.is_rgb():                                   # :1251-1252
+            return "RGB Stack"
+        if stack.is_hsb():                                   # :1253-1254
+            return "HSB Stack"
+        if stack.is_lab():                                   # :1255-1256
+            return "Lab Stack"
+        if stack.is_hsb32():                                 # :1257-1258
+            return "HSB (32-bit)"
     return {GRAY8: "8-bit", GRAY16: "16-bit", GRAY32: "32-bit",
             COLOR_256: "8-bit Color", COLOR_RGB: "RGB Color"}.get(imp.image_type)
 
