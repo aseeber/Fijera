@@ -65,7 +65,7 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import array_util, image_stack
+from pyfiji.ij1 import array_util, image_processor, image_stack
 from pyfiji.ij1.ij import IJ
 
 #: `Filters3D`'s six constants, re-exported the way `StackProcessor.java:13-14` does it —
@@ -176,8 +176,14 @@ class StackProcessor:
     passes one, and `applyTable` is why: `process` reads the caller's processor for its roi
     and its interpolation setting before touching a slice.
 
-    Still two methods of ij1's twelve. `crop`, `scale`, `rotate`, `flip` and `invert` are
-    absent rather than stubbed; `process` exists only as much as `apply_table` needs it.
+    Four of the fourteen methods `StackProcessor.java` declares — `applyTable`, `filter3D` and
+    **both `resize` overloads**, added by
+    [#377](https://github.com/aseeber/PyFiji/issues/377) for `Image ▸ Adjust ▸ Size...` and
+    `Image ▸ Crop`. `crop`, `scale`, `rotate`, `flip`, `invert` and `copyBits` are absent
+    rather than stubbed; `process` exists only as much as `apply_table` needs it. (Fourteen is
+    a hand count — sixteen `public` declarations in the pinned 1.54p file, less the two
+    constructors. Nothing derives it, so it goes stale if ij1 adds one. This sentence said
+    *"two of ij1's twelve"* before, and twelve matches no counting of that file.)
     """
 
     def __init__(self, stack: image_stack.Stack, ip=None):
@@ -270,6 +276,74 @@ class StackProcessor:
             pixels[...] = byte_processor.apply_table(pixels, table)      # :63
             IJ.show_progress(i / self.n_slices)              # :66
         IJ.show_progress(1.0)                                # :68
+
+    def resize(self, new_width: int, new_height: int, average_when_downsizing: bool = False,
+               rect=None, interpolation_method: int = 0) -> image_stack.Stack:
+        """resize, `:106-135` — **both overloads**, and `:106-108` is the default below.
+
+            public ImageStack resize(int newWidth, int newHeight) {
+                return resize(newWidth, newHeight, false);
+            }
+
+            public ImageStack resize(int nw, int nh, boolean averageWhenDownsizing) {
+                ImageStack stack2 = new ImageStack(nw, nh);
+                Rectangle roi = ip!=null?ip.getRoi():null;
+                if (ip==null) ip = stack.getProcessor(1).duplicate();
+                for (int i=1; i<=nSlices; i++) {
+                    showStatus("Resize: ",i,nSlices);
+                    ip.setPixels(stack.getPixels(1));
+                    String label = stack.getSliceLabel(1);
+                    stack.deleteSlice(1);
+                    ip2 = ip.resize(nw, nh, averageWhenDownsizing);
+                    if (ip2!=null) stack2.addSlice(label, ip2);
+                    IJ.showProgress((double)i/nSlices);
+                }
+
+        **It empties the stack it was given** (`:121`), one slice at a time, and always reads
+        slice 1 — *"To reduce memory requirements, the orginal stack is deleted as the new
+        stack is created"* (`:103-105`). So the input is destroyed and `Resizer` then replaces
+        the image's stack with the output; a caller that wanted to keep the input has to hand
+        over a `duplicate()`. Transcribed as written: the loop's `get_pixels(1)` /
+        `delete_slice(1)` pair is the whole reason the slice **labels** come out in order.
+
+        **`:113`'s `roi` local is dead.** It is read off `ip` before the null check and never
+        used again — the rectangle that decides the output is the one `ip.resize` reads off
+        the same processor, which is the same object. Named because a transcription that
+        threaded it somewhere would be inventing a use ij1 does not have; `rect` below is a
+        *parameter* for a different reason.
+
+        **Two of ij1's fields arrive here as arguments, because ADR 0007's `Plane` has
+        neither.** ij1 reads the ROI and the interpolation method off `this.ip`, which
+        `Resizer.run` has just called `setInterpolationMethod` on (`Resizer.java:144`) and
+        which carries the image's selection; `image_processor.set_roi` and
+        `set_interpolation_method` already made both parameters, and this is the same seam one
+        layer out. `self.ip`'s *metadata* still behaves as ij1's does — one processor for the
+        whole stack, so its palette and display range are slice 1's for every slice, which is
+        what `Plane.like` below reproduces.
+
+        `if (ip2!=null)` (`:123`) cannot be false here: `image_processor.resize` either
+        returns a plane or raises, where ij1's returns null only on the `OutOfMemoryError`
+        path its `catch` at `:128` handles. The out-of-memory arm — which deletes the
+        remaining slices and reports the loss — is not transcribed; ij1's *caller* then
+        reports *"ImageJ ran out of memory"* (`Resizer.java:187-188`), and both are named in
+        `resizer.py`.
+        """
+        stack2 = image_stack.Stack(new_width, new_height, None)  # :111
+        if self.ip is None:                                      # :114-115
+            source = self.stack.get_processor(1)
+            self.ip = source.like(np.array(source.pixels, copy=True))
+        for i in range(1, self.n_slices + 1):                    # :117
+            IJ.show_status(f"Resize: {i}/{self.n_slices}")        # :118
+            ip = self.ip.like(self.stack.get_pixels(1))           # :119, setPixels
+            label = self.stack.get_slice_label(1)                # :120
+            self.stack.delete_slice(1)                           # :121
+            ip2 = image_processor.resize_averaging(               # :122
+                ip, new_width, new_height, average_when_downsizing, rect,
+                interpolation_method)
+            stack2.add_slice_processor(ip2, label)                # :123-124
+            IJ.show_progress(i / self.n_slices)                  # :125
+        IJ.show_progress(1.0)                                    # :127
+        return stack2                                            # :134
 
     def filter3D(self, out: image_stack.Stack, radx, rady, radz,
                  zmin: int, zmax: int, which: int) -> None:

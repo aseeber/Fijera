@@ -663,6 +663,80 @@ class Roi:
         that recomputed would be a second spelling of one rule."""
         return self.x, self.y, self.width, self.height
 
+    def float_polygon(self):
+        """`Roi.getFloatPolygon()`, Roi.java:572-593 — **the outline, as `(xs, ys)` floats.**
+
+            if (cornerDiameter>0) { ShapeRoi s = new ShapeRoi(this); return s.getFloatPolygon(); }
+            else if (subPixelResolution() && bounds!=null) { ... the four float corners ... }
+            else { Polygon p = getPolygon(); return new FloatPolygon(toFloat(p.xpoints), ...); }
+
+        Three arms in the base class and **an override per family**, which is why this reads
+        the `type` where ij1 dispatches on the class:
+
+          * `Roi.getPolygon()` (`:558-570`) is the four corners of the box — the arm a
+            rectangle takes, and the one `RoiScaler` scales for `Overlay.scale`;
+          * `PolygonRoi.getFloatPolygon()` (`:1575-1596`) returns its own vertices, which
+            are `xs`/`ys` here;
+          * `OvalRoi.getPolygon()` **traces the mask** (`OvalRoi.java:333-372`), so an oval's
+            outline is a staircase of up to `4*(w+h)` points and not an ellipse — refused
+            below rather than approximated by a box, because a scaled oval that came back as
+            a rectangle would be a wrong picture and not a missing one;
+          * `Line.getFloatPolygon()` is the two endpoints, and `RoiScaler` builds its own
+            two-point polygon for a line anyway (`RoiScaler.java:64-73`).
+
+        The `cornerDiameter>0` arm needs `ShapeRoi`, which ADR 0007 declines; PyFiji's
+        `corner_diameter` is only ever written by `roi_encoder`'s round trip.
+        """
+        if self.corner_diameter > 0:                              # :574-576
+            raise NotTranscribed(
+                "Roi.getFloatPolygon:574-576 sends a rounded rectangle through "
+                "ij.gui.ShapeRoi, which ADR 0007 declines -- PyFiji has no shape ROI and "
+                "no Area arithmetic. Only a corner_diameter above zero reaches it")
+        if self.xs:                                               # PolygonRoi's override
+            return [float(v) for v in self.xs], [float(v) for v in self.ys]
+        if self.type != RECTANGLE:
+            raise NotTranscribed(
+                f"Roi.getFloatPolygon on a type-{self.type} selection reaches an override "
+                f"PyFiji has not built: OvalRoi.getPolygon:333-372 traces the oval's mask "
+                f"into up to 4*(w+h) points and Line.getFloatPolygon returns its two "
+                f"endpoints. Only the rectangle arm and the polygon family are here")
+        if self.sub_pixel and self.bounds is not None:            # :577-588
+            bx, by, bw, bh = (float(v) for v in self.bounds)
+            return ([bx, bx + bw, bx + bw, bx], [by, by, by + bh, by + bh])
+        # :590-591 over `Roi.getPolygon()`'s four corners (`:558-570`), which are the box's
+        # and are therefore **one pixel wider than the pixels the selection covers** — the
+        # far corner is `x+width`, not `x+width-1`. That is the same half-open box
+        # `contains` above is about, and it is what makes a scaled rectangle's polygon
+        # enclose the same area.
+        x, y, w, h = self.x, self.y, self.width, self.height
+        return ([float(x), float(x + w), float(x + w), float(x)],
+                [float(y), float(y), float(y + h), float(y + h)])
+
+    def copy_attributes(self, other):
+        """`Roi.copyAttributes(Roi)`, Roi.java:2021-2027 — five fields, one of them a setter.
+
+            this.strokeColor = roi2.strokeColor;
+            this.fillColor = roi2.fillColor;
+            this.setStrokeWidth(roi2.getStrokeWidth());
+            this.setName(roi2.getName());
+            this.group = roi2.group;
+
+        **The stroke width goes through its setter and the other four do not**, so copying
+        attributes from a ROI with a width also sets `scaleStrokeWidth` on the copy — options
+        bit 8192 in a saved blob (`set_stroke_width` above). Two of `RoiScaler.scale`'s
+        callers then overwrite the width again with `width*xscale` (`RoiScaler.java:117-119`),
+        which is why the copy has to happen first.
+
+        The stroke *colour* is the raw field rather than `setStrokeColor`, so no listener
+        fires and a null stays null — which is the difference between *"this ROI has no
+        colour"* and *"this ROI is the preference's colour"* (`color` above).
+        """
+        self.stroke_color = other.stroke_color                    # :2022
+        self.fill_color = other.fill_color                        # :2023
+        self.set_stroke_width(other.stroke_width)                 # :2024
+        self.name = other.name                                    # :2025, `setName`
+        self.group = other.group                                  # :2026
+
     def set_location(self, x, y):
         """`Roi.setLocation(int,int)`, Roi.java:1017-1035 — the part that moves the box.
 

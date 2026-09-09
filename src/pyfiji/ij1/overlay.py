@@ -122,6 +122,43 @@ def crop_rect(overlay, bounds):
     return out
 
 
+def scale(overlay, xscale, yscale):
+    """`Overlay.scale(double,double)`, Overlay.java:343-353 — a **new** overlay.
+
+        Overlay overlay2 = create();
+        for (int i=0; i<size(); i++) {
+            Roi roi = get(i);
+            int position = roi.getPosition();
+            roi = RoiScaler.scale(roi, xscale, yscale, false);
+            roi.setPosition(position);
+            overlay2.add(roi);
+        }
+        return overlay2;
+
+    **The position is read before the scale and put back after it**, because
+    `RoiScaler.scale` builds a fresh ROI and `copyAttributes` (`RoiScaler.java:116`) copies
+    the colours, the name, the stroke and the group — and **not** the position. So the flat
+    stack index survives and the (c,z,t) triple does not: `setPosition(int)` zeroes the
+    triple on the way in (`roi.Roi.set_position`), so an overlay ROI addressed by channel,
+    slice and frame comes out of a resize addressed by a flat index of 0, which means *every*
+    plane. That is ij1's, and it is the one thing this method changes besides the geometry.
+
+    `Resizer.java:177` is the caller: `imp.setOverlay(overlay.scale(newWidth/origWidth,
+    newHeight/origHeight))`, with the two factors computed against the **ROI's** dimensions
+    where a reader would expect the image's — see `resizer.Resizer.run`. `centered=false`
+    is hard-coded here, which is what keeps `RoiScaler`'s centroid arm out of reach.
+    """
+    from pyfiji.ij1 import roi_scaler
+
+    out = []                                                    # :344, `create()`
+    for roi in overlay:                                         # :345-351
+        position = roi.position                                 # :347
+        scaled = roi_scaler.scale(roi, xscale, yscale, False)    # :348
+        scaled.set_position(position)                           # :349
+        out.append(scaled)                                      # :350
+    return out                                                  # :352
+
+
 def _intersects(a, b):
     """`java.awt.Rectangle.intersects(Rectangle)`.
 

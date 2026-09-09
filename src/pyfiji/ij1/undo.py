@@ -201,10 +201,19 @@ OVERLAY = 10
 class UndoState:
     """The static fields of `ij.Undo`, as one object.
 
-    NOT transcribed: `impCopy`, `roiCopy`, `overlayCopy`, `overlayImageID` and
-    `lutCopy` (`:32-39`) — the stores for the eight types with no restore rule.
-    `lutCopy` is dead in ij1 as well: the only lines that would write it are
-    commented out at `:91-92`.
+    NOT transcribed: `impCopy`, `roiCopy` and `lutCopy` (`:32-39`) — stores for types
+    with no restore rule here. `lutCopy` is dead in ij1 as well: the only lines that
+    would write it are commented out at `:91-92`.
+
+    **`overlayCopy` and `overlayImageID` are here since
+    [#377](https://github.com/aseeber/PyFiji/issues/377)**, and this sentence used to
+    list them with the others. `ij.plugin.Resizer` calls the public
+    `Undo.saveOverlay(imp)` directly (`Resizer.java:147-148`) whenever the image it is
+    about to resize has an overlay, and both reference specimens do — so the write is on
+    a route a click takes even though nothing here reads it back. `options.py`'s ruling
+    is the precedent: *writing the value ij1 writes is the row's job, and having a reader
+    for it is the other row's job.* The reader would be `undoOverlay` (`:205-212`), whose
+    swap is a named absence with the rest of `undo`'s restores.
     """
 
     def __init__(self):
@@ -225,6 +234,50 @@ class UndoState:
         self.luts = None
         #: :34
         self.calibration = None
+        #: :38 — the overlay `save_overlay` duplicates, or `None`.
+        self.overlay = None
+        #: :39 — **which image that overlay belongs to**, and `undoOverlay` checks it
+        #: (`:206`) where the pixel restores check `image_id`. Two independent guards
+        #: for two independent stores, so an overlay saved from one image cannot be put
+        #: back onto another.
+        self.overlay_image_id = 0
+
+    # -- Undo.saveOverlay, Undo.java:96-105 --------------------------------
+    def save_overlay(self, imp):
+        """`Undo.saveOverlay(ImagePlus)`, `:98-105` — public, and ij1's javadoc says why.
+
+            /** This function should be called from PlugInFilters that modify the overlay
+             *  prior to the operation. For the type 'FILTER', undo of overlays requires
+             *  that the modified image also has an overlay. */
+            public static void saveOverlay(ImagePlus imp) {
+                Overlay overlay = imp!=null?imp.getOverlay():null;
+                if (overlay!=null) {
+                    overlayCopy = overlay.duplicate();
+                    overlayImageID = imp.getID();
+                } else
+                    overlayCopy = null;
+            }
+
+        **A null overlay clears the store and leaves `overlayImageID` alone** (`:103-104`),
+        so the id can outlive the copy it identified — harmless, because `undoOverlay`
+        tests the copy first, and transcribed rather than tidied for that reason.
+
+        `imp==null` is folded into the same `else` by the ternary, which is the one arm
+        `Undo.setup(OVERLAY, null)` could reach — except that `setup` returns at `:42-46`
+        before it gets here, so the null-image case is only reachable through this public
+        door.
+
+        The copy is `Overlay.duplicate()`, which clones every ROI (`overlay.duplicate`), so
+        a later `set_location` on the live overlay cannot move the saved one.
+        """
+        from pyfiji.ij1 import overlay as overlay_module
+
+        overlay = imp.overlay if imp is not None else None       # :99
+        if overlay is not None:                                  # :100
+            self.overlay = overlay_module.duplicate(overlay)     # :101
+            self.overlay_image_id = imp.id                       # :102
+        else:
+            self.overlay = None                                  # :104
 
     # -- Undo.setup, Undo.java:41-94 ---------------------------------------
     def setup(self, what, imp):
@@ -288,6 +341,9 @@ class UndoState:
         self.image_type = None
         self.luts = None
         self.calibration = None                           # :115
+        self.overlay = None                               # :118
+        # `overlayImageID` is **not** cleared here either (`:107-119` never assigns it),
+        # for the reason `save_overlay`'s null arm gives.
 
     # -- Undo.undo, Undo.java:121-202 -------------------------------------
     def undo(self):
