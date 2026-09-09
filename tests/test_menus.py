@@ -77,15 +77,17 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, benchmark, binner, browser_launcher, clipboard,
+from pyfiji.ij1 import (analyzer, avi_reader, benchmark, binner, browser_launcher, clipboard,
                         command_finder, commands, contrast_enhancer, control_panel, edm,
-                        event_listener, executer, fft, filters3d, frame_commands, gel_analyzer,
-                        hotkeys, image_math, imagej, java_properties, lut_applier,
+                        event_listener, executer, fft, file_info_virtual_stack, filters3d,
+                        frame_commands, gel_analyzer,
+                        hotkeys, image_math, imagej, java_properties, list_virtual_stack,
+                        lut_applier,
                         lut_loader, memory_monitor, menus, new_plugin, options,
                         overlay_commands, prefs,
-                        printer, profiler, rank_filters, resizer, roi_defaults_dialog,
-                        simple_commands,
-                        thread_lister, thresholder, window_organizer, zoom)
+                        printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
+                        simple_commands, text_file_reader, text_reader,
+                        thread_lister, thresholder, window_organizer, xy_reader, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -3032,6 +3034,34 @@ UTILITIES_ROWS_321 = (len(java_properties.MENU_GAPS)
                       + len(memory_monitor.MENU_GAPS)
                       + len(command_finder.MENU_ROWS))
 
+#: `File ▸ Import`'s seven remaining rows, [#331](https://github.com/aseeber/PyFiji/issues/331)
+#: — the **second** submenu term in this arithmetic after #321's, and the second where the
+#: `len()`s come out of seven different files. Three onto `runs` and four onto
+#: `NeedsMechanism`, so `NotBuilt` loses all seven and the matching addition below is
+#: `IMPORT_ROWS_331_RUN`.
+#:
+#: Seven `len()`s rather than `7`, for `UTILITIES_ROWS_321`'s reason: the day `ij.io.FileOpener`
+#: lands, two of these modules move a label from `MENU_GAPS` to `MENU_ROWS` and this total is
+#: expected **not** to move, while the split below does.
+#:
+#: **All four gaps name a mechanism that was already declared** — two `ij.io.FileOpener`, one
+#: *a non-image top-level window* and one `IJ.getDirectory`'s unbuilt arms — so this is the
+#: first submenu term here that costs the mechanism vocabulary **nothing**. #321's eight cost
+#: one name; `tests/test_import_rows.py` is where that tally is asserted from the registry.
+IMPORT_ROWS_331 = (len(text_reader.MENU_ROWS)
+                   + len(xy_reader.MENU_ROWS)
+                   + len(list_virtual_stack.MENU_ROWS)
+                   + len(text_file_reader.MENU_GAPS)
+                   + len(raw.MENU_GAPS)
+                   + len(file_info_virtual_stack.MENU_GAPS)
+                   + len(avi_reader.MENU_GAPS))
+
+#: The three of those seven that run, spelled as the same three `len()`s so that a label
+#: moving out of a gap changes this and not `IMPORT_ROWS_331`.
+IMPORT_ROWS_331_RUN = (len(text_reader.MENU_ROWS)
+                       + len(xy_reader.MENU_ROWS)
+                       + len(list_virtual_stack.MENU_ROWS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -4213,6 +4243,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # recorded cells reach exactly one of the eight, because
                                   # both of them resize a selection to its own size.
                                   - len(resizer.MENU_ROWS)
+                                  # **`- IMPORT_ROWS_331` as of
+                                  # [#331](https://github.com/aseeber/PyFiji/issues/331)**,
+                                  # seven rows off `NotBuilt`, three onto `runs` and four onto
+                                  # `NeedsMechanism` — the second **submenu** term here after
+                                  # `UTILITIES_ROWS_321`'s eight, and the same shape with the
+                                  # split reversed: seven of #321's eight refused and cost a
+                                  # mechanism name, and four of these seven refuse and cost
+                                  # none. See the constant.
+                                  #
+                                  # No popup addend: not one of the seven is drawn twice, which
+                                  # is what a `File` submenu looks like — the popup rows are
+                                  # `Image`'s and `<roipopup>`'s.
+                                  - IMPORT_ROWS_331
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4424,6 +4467,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `zScale`, `ShapeRoi.and`, the bicubic gather — which is
                                # `Add Selection...`'s point once more.
                                + len(resizer.BUILT_LABELS)
+                               # **`+ IMPORT_ROWS_331_RUN` as of
+                               # [#331](https://github.com/aseeber/PyFiji/issues/331)**, three
+                               # rows out of the seven its `NotBuilt` term takes — and the
+                               # first addition here that is **not** a `len()` of one module's
+                               # declaration, because the three rows are three files.
+                               #
+                               # `UNBUILT_ARMS` is untouched, and for a reason none of the
+                               # terms above has: each of the three modules answers exactly one
+                               # label and every one of them reads no argument at all
+                               # (`IJ_Props.txt` gives all three a bare class name). A class
+                               # with no argument cannot have an unbuilt *arm* in the sense
+                               # that correction is about. What the three do refuse they refuse
+                               # inside a built row — `xy_reader.run`'s two, and
+                               # `list_virtual_stack`'s stack half — which is
+                               # `Add Selection...`'s point a fourth time.
+                               + IMPORT_ROWS_331_RUN
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4936,7 +4995,20 @@ BACKLOG_GROUPS = 61
 #: **not at all**. `docs/wayfinder/resizer-rows.md` §4 is the reading that stands in for it,
 #: and it is the honest form of #353's *"bought by reading"*: there, the digest graded the
 #: whole computation; here it grades one arm of five.
-BACKLOG_ROWS = 260
+#:
+#: **260 -> 257 with [#331](https://github.com/aseeber/PyFiji/issues/331)**: seven rows
+#: discharged and the count moves by **three**, which is the widest gap between those two
+#: numbers any entry here has had. Four of the seven refuse on a mechanism and a
+#: `NeedsMechanism` row stays in this count by design (#147's precedent) — so this is the
+#: reading #321's body asked for, from the end where the count *disagrees* with the oracle:
+#: `destination_check` reads seven discharged and this figure reads three, and both are right.
+#:
+#: `BACKLOG_GROUPS` does not move at all, and that is the same fact one level up:
+#: `File > Import @ invariant` still keys a group, because `Results... ` and `Table... ` are
+#: `ij.plugin.SimpleCommands`' rows in that submenu and refuse on a mechanism of their own. A
+#: group empties when nothing in it is unbuilt *or* waiting, and this submenu is still
+#: waiting. `docs/wayfinder/import-rows.md` §6.
+BACKLOG_ROWS = 257
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

@@ -464,7 +464,23 @@ POPULATION_FLOOR = 209
 #: correction rather than a claim. This pin counted the two rows either way -- a
 #: module-level bound cannot see which of its module's sentences is true, which is the
 #: sharpest illustration this list has of what the NOTE means by *an upper bound*.
-ROW_EXPOSURE = 84
+#:
+#: **84 -> 85 with [#331](https://github.com/aseeber/PyFiji/issues/331)**, which built three
+#: rows and exposed **one**: `Text Image... `, on `ij1/text_reader.py`. Seven modules landed
+#: in that ticket and six of them are invisible here — the four gap modules are in
+#: `MECHANISM_GAPS`, and `ij1/xy_reader.py` and `ij1/list_virtual_stack.py` name every one of
+#: their absences *inside a raise* rather than in a docstring, so this tool's subject test
+#: never sees them. That is the pin behaving: a module whose absences are all reachable
+#: refusals is not a blind spot.
+#:
+#: **This entry's first draft was refused by this tool, on a fourth kind of stale.** It
+#: listed `IJ.showProgress` among `text_reader`'s not-transcribed calls, and the module calls
+#: `show_progress` live at four sites — the absence there is the *bar*, which
+#: `ij1/progress_bar.py` already declares. So the sentence named a subject that is present
+#: and the `stale` gate said so on the same run that raised this count, which is the pair
+#: this tool is for: the count says a module could hide a defect and the gate says whether
+#: one of its sentences already is one.
+ROW_EXPOSURE = 85
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

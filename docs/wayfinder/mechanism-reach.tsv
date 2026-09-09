@@ -1,38 +1,38 @@
 mechanism	reading	reaches	ruled_out	of_rows
 GenericDialog.addCheckboxGroup	name	322	100	422
 GenericDialog.addCheckboxGroup	class	422	0	422
-GenericDialog.addCheckboxGroup	method	421	1	422
-GenericDialog.addCheckboxGroup	guarded	420	2	422
+GenericDialog.addCheckboxGroup	method	422	0	422
+GenericDialog.addCheckboxGroup	guarded	421	1	422
 GenericDialog.addCheckboxGroup	partial	367	55	422
 GenericDialog.addCheckboxGroup	sealed	334	88	422
 GenericDialog.addSlider	name	322	100	422
 GenericDialog.addSlider	class	422	0	422
-GenericDialog.addSlider	method	421	1	422
-GenericDialog.addSlider	guarded	420	2	422
+GenericDialog.addSlider	method	422	0	422
+GenericDialog.addSlider	guarded	421	1	422
 GenericDialog.addSlider	partial	369	53	422
 GenericDialog.addSlider	sealed	337	85	422
 GenericDialog.enableYesNoCancel	name	322	100	422
 GenericDialog.enableYesNoCancel	class	422	0	422
-GenericDialog.enableYesNoCancel	method	421	1	422
-GenericDialog.enableYesNoCancel	guarded	420	2	422
+GenericDialog.enableYesNoCancel	method	422	0	422
+GenericDialog.enableYesNoCancel	guarded	421	1	422
 GenericDialog.enableYesNoCancel	partial	367	55	422
 GenericDialog.enableYesNoCancel	sealed	334	88	422
 GridBagLayout's column-growth pass	name	322	100	422
 GridBagLayout's column-growth pass	class	422	0	422
-GridBagLayout's column-growth pass	method	421	1	422
-GridBagLayout's column-growth pass	guarded	420	2	422
+GridBagLayout's column-growth pass	method	422	0	422
+GridBagLayout's column-growth pass	guarded	421	1	422
 GridBagLayout's column-growth pass	partial	380	42	422
 GridBagLayout's column-growth pass	sealed	349	73	422
 IJ.getDirectory's unbuilt arms	name	405	17	422
 IJ.getDirectory's unbuilt arms	class	422	0	422
-IJ.getDirectory's unbuilt arms	method	421	1	422
-IJ.getDirectory's unbuilt arms	guarded	420	2	422
+IJ.getDirectory's unbuilt arms	method	422	0	422
+IJ.getDirectory's unbuilt arms	guarded	421	1	422
 IJ.getDirectory's unbuilt arms	partial	371	51	422
 IJ.getDirectory's unbuilt arms	sealed	334	88	422
 IJ.selectWindow	name	405	17	422
 IJ.selectWindow	class	422	0	422
-IJ.selectWindow	method	421	1	422
-IJ.selectWindow	guarded	420	2	422
+IJ.selectWindow	method	422	0	422
+IJ.selectWindow	guarded	421	1	422
 IJ.selectWindow	partial	367	55	422
 IJ.selectWindow	sealed	334	88	422
 ImageJ.quit	name	174	248	422
@@ -43,8 +43,8 @@ ImageJ.quit	partial	1	421	422
 ImageJ.quit	sealed	1	421	422
 ImagePlus.flatten	name	383	39	422
 ImagePlus.flatten	class	422	0	422
-ImagePlus.flatten	method	421	1	422
-ImagePlus.flatten	guarded	420	2	422
+ImagePlus.flatten	method	422	0	422
+ImagePlus.flatten	guarded	421	1	422
 ImagePlus.flatten	partial	367	55	422
 ImagePlus.flatten	sealed	334	88	422
 Menus.uninstallPlugin	name	83	339	422
@@ -55,26 +55,26 @@ Menus.uninstallPlugin	partial	1	421	422
 Menus.uninstallPlugin	sealed	1	421	422
 ResultsTable.setDefaultHeadings	name	83	339	422
 ResultsTable.setDefaultHeadings	class	422	0	422
-ResultsTable.setDefaultHeadings	method	421	1	422
-ResultsTable.setDefaultHeadings	guarded	420	2	422
+ResultsTable.setDefaultHeadings	method	422	0	422
+ResultsTable.setDefaultHeadings	guarded	421	1	422
 ResultsTable.setDefaultHeadings	partial	367	55	422
 ResultsTable.setDefaultHeadings	sealed	334	88	422
 a displayed ResultsTable	name	274	148	422
 a displayed ResultsTable	class	422	0	422
-a displayed ResultsTable	method	421	1	422
-a displayed ResultsTable	guarded	420	2	422
-a displayed ResultsTable	partial	412	10	422
-a displayed ResultsTable	sealed	337	85	422
+a displayed ResultsTable	method	422	0	422
+a displayed ResultsTable	guarded	421	1	422
+a displayed ResultsTable	partial	413	9	422
+a displayed ResultsTable	sealed	338	84	422
 a floating paste selection	name	160	262	422
 a floating paste selection	class	422	0	422
-a floating paste selection	method	421	1	422
-a floating paste selection	guarded	420	2	422
+a floating paste selection	method	422	0	422
+a floating paste selection	guarded	421	1	422
 a floating paste selection	partial	367	55	422
 a floating paste selection	sealed	334	88	422
 a listener registry	name	420	2	422
 a listener registry	class	422	0	422
-a listener registry	method	421	1	422
-a listener registry	guarded	420	2	422
+a listener registry	method	422	0	422
+a listener registry	guarded	421	1	422
 a listener registry	partial	368	54	422
 a listener registry	sealed	337	85	422
 a menu bar that gains a row after the build	name	83	339	422
@@ -85,74 +85,74 @@ a menu bar that gains a row after the build	partial	2	420	422
 a menu bar that gains a row after the build	sealed	2	420	422
 a modal message box	name	405	17	422
 a modal message box	class	422	0	422
-a modal message box	method	421	1	422
-a modal message box	guarded	420	2	422
+a modal message box	method	422	0	422
+a modal message box	guarded	421	1	422
 a modal message box	partial	403	19	422
 a modal message box	sealed	335	87	422
 a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
-a non-image top-level window	method	421	1	422
-a non-image top-level window	guarded	420	2	422
-a non-image top-level window	partial	412	10	422
-a non-image top-level window	sealed	344	78	422
+a non-image top-level window	method	422	0	422
+a non-image top-level window	guarded	421	1	422
+a non-image top-level window	partial	413	9	422
+a non-image top-level window	sealed	345	77	422
 a processor-level threshold	name	278	144	422
 a processor-level threshold	class	422	0	422
-a processor-level threshold	method	421	1	422
-a processor-level threshold	guarded	420	2	422
+a processor-level threshold	method	422	0	422
+a processor-level threshold	guarded	421	1	422
 a processor-level threshold	partial	367	55	422
 a processor-level threshold	sealed	339	83	422
 ij.gui.ImageRoi	name	15	407	422
 ij.gui.ImageRoi	class	422	0	422
-ij.gui.ImageRoi	method	421	1	422
-ij.gui.ImageRoi	guarded	420	2	422
+ij.gui.ImageRoi	method	422	0	422
+ij.gui.ImageRoi	guarded	421	1	422
 ij.gui.ImageRoi	partial	367	55	422
 ij.gui.ImageRoi	sealed	334	88	422
 ij.gui.ImageWindow.close	name	183	239	422
 ij.gui.ImageWindow.close	class	422	0	422
-ij.gui.ImageWindow.close	method	421	1	422
-ij.gui.ImageWindow.close	guarded	420	2	422
+ij.gui.ImageWindow.close	method	422	0	422
+ij.gui.ImageWindow.close	guarded	421	1	422
 ij.gui.ImageWindow.close	partial	367	55	422
 ij.gui.ImageWindow.close	sealed	334	88	422
 ij.gui.ProfilePlot	name	16	406	422
 ij.gui.ProfilePlot	class	422	0	422
-ij.gui.ProfilePlot	method	421	1	422
-ij.gui.ProfilePlot	guarded	420	2	422
+ij.gui.ProfilePlot	method	422	0	422
+ij.gui.ProfilePlot	guarded	421	1	422
 ij.gui.ProfilePlot	partial	367	55	422
 ij.gui.ProfilePlot	sealed	334	88	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
-ij.gui.RoiProperties	method	421	1	422
-ij.gui.RoiProperties	guarded	420	2	422
+ij.gui.RoiProperties	method	422	0	422
+ij.gui.RoiProperties	guarded	421	1	422
 ij.gui.RoiProperties	partial	367	55	422
 ij.gui.RoiProperties	sealed	334	88	422
 ij.io.FileOpener	name	5	417	422
 ij.io.FileOpener	class	422	0	422
-ij.io.FileOpener	method	421	1	422
-ij.io.FileOpener	guarded	420	2	422
+ij.io.FileOpener	method	422	0	422
+ij.io.FileOpener	guarded	421	1	422
 ij.io.FileOpener	partial	367	55	422
 ij.io.FileOpener	sealed	334	88	422
 ij.io.SaveDialog	name	18	404	422
 ij.io.SaveDialog	class	422	0	422
-ij.io.SaveDialog	method	421	1	422
-ij.io.SaveDialog	guarded	420	2	422
+ij.io.SaveDialog	method	422	0	422
+ij.io.SaveDialog	guarded	421	1	422
 ij.io.SaveDialog	partial	368	54	422
 ij.io.SaveDialog	sealed	334	88	422
 ij.macro.Interpreter	name	416	6	422
 ij.macro.Interpreter	class	422	0	422
-ij.macro.Interpreter	method	421	1	422
-ij.macro.Interpreter	guarded	420	2	422
+ij.macro.Interpreter	method	422	0	422
+ij.macro.Interpreter	guarded	421	1	422
 ij.macro.Interpreter	partial	367	55	422
 ij.macro.Interpreter	sealed	334	88	422
 ij.plugin.frame.RoiManager	name	137	285	422
 ij.plugin.frame.RoiManager	class	422	0	422
-ij.plugin.frame.RoiManager	method	421	1	422
-ij.plugin.frame.RoiManager	guarded	420	2	422
+ij.plugin.frame.RoiManager	method	422	0	422
+ij.plugin.frame.RoiManager	guarded	421	1	422
 ij.plugin.frame.RoiManager	partial	367	55	422
 ij.plugin.frame.RoiManager	sealed	334	88	422
 ij.process.FHT	name	14	408	422
 ij.process.FHT	class	422	0	422
-ij.process.FHT	method	421	1	422
-ij.process.FHT	guarded	420	2	422
+ij.process.FHT	method	422	0	422
+ij.process.FHT	guarded	421	1	422
 ij.process.FHT	partial	367	55	422
 ij.process.FHT	sealed	336	86	422
 java.awt.print.PrinterJob	name	7	415	422
@@ -163,7 +163,7 @@ java.awt.print.PrinterJob	partial	2	420	422
 java.awt.print.PrinterJob	sealed	2	420	422
 the toolbar's macro-tool slots	name	92	330	422
 the toolbar's macro-tool slots	class	422	0	422
-the toolbar's macro-tool slots	method	421	1	422
-the toolbar's macro-tool slots	guarded	420	2	422
+the toolbar's macro-tool slots	method	422	0	422
+the toolbar's macro-tool slots	guarded	421	1	422
 the toolbar's macro-tool slots	partial	367	55	422
 the toolbar's macro-tool slots	sealed	334	88	422

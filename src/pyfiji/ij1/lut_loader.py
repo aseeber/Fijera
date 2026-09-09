@@ -100,6 +100,7 @@ from pyfiji.ij1.image_processor import Plane
 from pyfiji.ij1.lut import SIZE, Lut
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.text_reader import TextReader
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `private static String defaultDirectory` (`:17`) — **dead in the 1.54p tree**. Nothing
@@ -845,25 +846,53 @@ class LutLoader:
         return SIZE                                       # :392
 
     def _open_text_lut(self, fi):
-        """`openTextLut`, LutLoader.java:395-415 — **not transcribed**, and this is the arm.
+        """`openTextLut`, LutLoader.java:395-415 — a tab- or comma-delimited palette.
 
-        It opens the file through `ij.plugin.TextReader` with error messages hidden, takes
-        a 3-or-4 column by 256-to-258 row float image, crops the header row and column
-        off, and reads `getPixelValue(0..2, i)` into the three channels. `TextReader.open`
-        is a `java.io.StreamTokenizer` walk with a `resetSyntax` and four
-        `wordChars`/`whitespaceChars` ranges (`TextReader.java:100-135`), and it is
-        `File ▸ Import ▸ Text Image...`'s own row — a class in another file, so it cannot
-        share this one's sentence.
+        **This arm refused until [#331](https://github.com/aseeber/PyFiji/issues/331)**, on
+        the stated reason that `TextReader.open` is *"a java.io.StreamTokenizer walk PyFiji
+        does not have"* and that the class is `File ▸ Import ▸ Text Image...`'s own row.
+        That ticket built the row, so the reason went false — and a refusal whose stated
+        reason is no longer true is worse than either building the arm or leaving it
+        (`ij.get_directory`'s own rule, applied to the arm it was written about).
 
         Reached only from `_open_lut`'s `size==0 && length>768`, which is a file longer
         than 768 bytes whose first four bytes are not `ICOL`. The module docstring is why
-        no committed cell is on that path.
+        no committed cell is on that path, and `tests/test_import_rows.py` is what grades
+        it: a 256-row three-column text palette, and the 4-column/258-row header variants
+        the crop below is for.
+
+        **The shape gate is a window and not a minimum** (`:403-404`): 3 or 4 columns by
+        256 to 258 rows, and anything else answers 0 — which `_open_lut` reads as *no
+        palette* and reports through `_error`. So a 512-row text file is refused by width
+        and never truncated.
+
+        `x = width==4?1:0` and `y = height>256?1:0` (`:405-406`) are the row-label column
+        and the header row: a four-column file is assumed to carry indices in column 0 and
+        a 257- or 258-row file a heading, both dropped by the crop. Note the asymmetry —
+        width is tested for *exactly* 4 and height for *more than* 256, so a 258-row file
+        loses only its first row and its last row is read.
+
+        `(byte)ip.getPixelValue(0,i)` (`:410-412`) is Java's float-to-byte narrowing:
+        truncate toward zero to an `int`, then keep the low eight bits. So `255.7` is 255,
+        `-1` is 255 and `256` is 0 — a wrap rather than a clamp, and the reason this reads
+        the value through `int()` and a mask rather than through numpy's cast, which
+        saturates.
         """
-        raise NotTranscribed(
-            "LutLoader.openTextLut:395-415 reads a tab- or comma-delimited LUT through "
-            "ij.plugin.TextReader.open, a java.io.StreamTokenizer walk PyFiji does not "
-            "have -- that class is File > Import > Text Image...'s own row. Reached only "
-            "by a file over 768 bytes that does not start with 'ICOL'")
+        tr = TextReader()                                 # :396
+        tr.hide_errors()                                  # :397
+        ip = tr.open_path(fi.file_path())                 # :398
+        if ip is None:                                    # :399
+            return 0                                      # :400
+        height, width = ip.shape                          # :401-402
+        if width < 3 or width > 4 or height < 256 or height > 258:      # :403
+            return 0                                      # :404
+        x = 1 if width == 4 else 0                        # :405
+        y = 1 if height > 256 else 0                      # :406
+        ip = ip[y:y + SIZE, x:x + 3]                      # :407-408
+        for i in range(SIZE):                             # :409
+            for channel in range(3):                      # :410-412
+                fi.palette[i, channel] = int(ip[i, channel]) & 0xFF
+        return SIZE                                       # :414
 
     def _create_image(self, fi, show):
         """`createImage(FileInfo, boolean)`, LutLoader.java:417-423 — the no-image door.
