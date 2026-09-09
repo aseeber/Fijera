@@ -424,8 +424,24 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: only by a file over 768 bytes that does not start with `ICOL`, and the fourteenth row's
 #: measured cell is a 224-byte file that enters no parse arm at all — `ij1/lut_loader.py`'s
 #: docstring is the reading, and it is the sentence this pin is not allowed to make.
+#: **154 -> 167 with [#365](https://github.com/aseeber/PyFiji/issues/365), and the third
+#: number did not move — which is the clearest reading these three have produced.** That
+#: ticket discharged all seven remaining `Image ▸ Type` rows, and the net +13 is
+#: **+14 -1**: nine new `ImageConverter` methods and five new `StackConverter` ones each
+#: raise once, and `Converter.convert` lost the two catch-all raises it used to answer
+#: seven labels with (one def, so -1).
+#:
+#: `WHOLE_BODY_REFUSALS` held at 39 across all fourteen, and the reason is the whole finding
+#: of that ticket: **every one of the fourteen opens with ij1's own type guard**
+#: (`if (type!=COLOR_RGB) throw new IllegalArgumentException(...)`, or a slice-count test),
+#: so none of them is a `def` that is an address. Five `Image ▸ Type` rows are *measured* to
+#: do nothing but reach that guard — `command-effects.tsv:149` and `:151-154` record the same
+#: *Supported Conversions* dialog on both of ADR 0014's specimens — so the raise below the
+#: guard is on an arm no cell enters. A rise in the second count with the third held still is
+#: what a class transcribed guard-first looks like, and it is the opposite of the shape #372
+#: added (`_open_text_lut`, a whole body, which moved both).
 MODULES = 141               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 154         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 167         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 39    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

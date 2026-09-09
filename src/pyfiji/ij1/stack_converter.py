@@ -3,9 +3,24 @@
 **This is the branch milestone 1's fixture actually takes.**
 `z35250_green_cam0_l12decon.tif` opens as a two-slice stack (#28), so
 `Converter.convert` sees `getStackSize()>1` (`Converter.java:44-45`) and reaches
-`StackConverter.convertToGray8` — not `ImageConverter`'s single-image body. Only
-`convertToGray8` is transcribed; the other seven are added when a menu row needs
-one.
+`StackConverter.convertToGray8` — not `ImageConverter`'s single-image body.
+
+**And it is the branch every one of `Image ▸ Type`'s nine rows takes on both of ADR 0014's
+specimens**, because both of those are stacks too — which is why
+[#365](https://github.com/aseeber/PyFiji/issues/365) had to bring the rest of this class in
+at once. Nine of ij1's ten methods are here now: `convertToGray8`, `convertToGray16`,
+`convertToGray32`, `convertToRGB`, `convertToRGBHyperstack`, `convertToHSBHyperstack`,
+`convertToHSB32Hyperstack`, `convertToLabHyperstack` and `convertToIndexedColor`. The tenth
+is the package-private `convertRGBToGray8` (`:94-122`), named as an absence inside
+`convert_to_gray8` where its caller is.
+
+**Four of the nine are a type guard and then an absence** — `convertToRGBHyperstack`,
+`convertToHSBHyperstack`, `convertToHSB32Hyperstack` and `convertToIndexedColor` each open
+with `if (type!=COLOR_RGB) throw`, and that throw is the whole of what `RGB Stack`,
+`HSB Stack`, `HSB (32-bit)` and `8-bit Color` do on both specimens
+(`command-effects.tsv:149` and `:151-153`, four cells recorded twice and agreeing).
+`convertToLabHyperstack` is a **fifth** kind and is fully transcribed rather than partly,
+because ij1's own second guard refuses unconditionally — see that method.
 
 ONE RANGE FOR THE WHOLE STACK, READ ONCE, BEFORE THE LOOP
 =========================================================
@@ -167,6 +182,159 @@ class StackConverter:
                 lut.min, lut.max = 0.0, 255.0
         IJ.show_progress(1.0)
 
+    def convert_to_gray16(self):
+        """StackConverter.convertToGray16, StackConverter.java:125-178.
+
+            if (type==ImagePlus.GRAY16) return;
+            if (!(type==ImagePlus.GRAY8 || type==ImagePlus.GRAY32))
+                throw new IllegalArgumentException("Unsupported conversion");
+            if (Prefs.calibrateConversions && imp.getNChannels()==1 && type==GRAY32) {
+                ImageConverter.convertAndCalibrate(imp,"16-bit"); return; }
+            ImageProcessor ip = imp.getProcessor();
+            double min = ip.getMin(); double max = ip.getMax();
+            ImageStack stack1 = imp.getStack(); ImageStack stack2 = new ImageStack(w,h);
+            int channels = imp.getNChannels();
+            LUT[] luts = channels>1?imp.getLuts():null;
+            if (luts!=null && luts.length!=channels) luts = null;
+            int inc = nSlices/20; if (inc<1) inc = 1;
+            boolean scale = type==ImagePlus.GRAY32 && ImageConverter.getDoScaling();
+            for (int i=1; i<=nSlices; i++) {
+                label = stack1.getSliceLabel(1);
+                ip1 = stack1.getProcessor(1);
+                if (luts!=null) { int index=(i-1)%luts.length; min=luts[index].min; max=luts[index].max; }
+                ip1.setMinAndMax(min, max);
+                ip2 = ip1.convertToShort(scale);
+                stack1.deleteSlice(1);
+                stack2.addSlice(label, ip2);
+                if ((i%inc)==0) { showProgress; showStatus("Converting to 16-bits: …"); }
+            }
+            IJ.showProgress(1.0);
+            imp.setStack(null, stack2);
+            if (imp.isComposite() && luts!=null) {
+                if (scale) { luts[i].min = 0; luts[i].max = 65535; }
+                ((CompositeImage)imp).setLuts(luts);
+                imp.updateAndDraw();
+            } else if (scale)
+                imp.setDisplayRange(0,65535);
+
+        **`Image ▸ Type ▸ 16-bit`'s measured cell is this method and its early return**
+        ([#365](https://github.com/aseeber/PyFiji/issues/365)). Both of ADR 0014's specimens
+        are stacks, so `Converter.convert:74-75` sends both here: specimen a is 8-bit and
+        takes the loop, specimen b is already 16-bit and returns at `:126-127` having
+        converted nothing. `command-effects.tsv:147` is the pair —
+        `img.bd=8>16; img.px=d3ad2131>0c35d71b` on one pass against `img.thr=61259-62009>none`
+        alone on the other, and the threshold is `Converter.convert:51-52`'s rather than this
+        method's. That asymmetry is the *whole* reason the row is `specimen-dependent`.
+
+        FOUR THINGS THIS DOES NOT SHARE WITH `convertToGray8` ABOVE
+        ===========================================================
+
+        * **`scale` is `type==GRAY32 && getDoScaling()`** (`:146`), where `convertToGray8`
+          reads the preference alone (`:60`). So converting an 8-bit stack to 16-bit
+          **never** scales whatever the *Scale when converting* box says, and
+          `convertByteToShort` keeps the source's numbers (`TypeConverter.java:159-165`,
+          which ignores the flag it is passed). This is why `after_a` names no `img.dmin`
+          and no `img.dmax`: the 0..255 an 8-bit stack came in with is the 0..255 its 16-bit
+          pixels reach.
+        * **The LUTs are taken on `getNChannels()>1`, not on `isComposite()`** (`:140`), and
+          through `ImagePlus.getLuts` rather than the composite override. A non-composite
+          multi-channel image therefore gets a **one-element** array from `:410-420` and the
+          `luts.length!=channels` test one line later throws it away — so the two spellings
+          agree in effect and disagree in what they ask, and this one asks the cheaper
+          question first.
+        * **No `setCalibration`, no `record()`, no `setSlice`** — `convertToGray8` has all
+          three (`:78`, `:88`, `:89`). The Recorder call for this conversion lives one class
+          up, in `ImageConverter.convertToGray16:68-69`, and only for a 32-bit source.
+        * **The type guard excludes `COLOR_RGB`** (`:128`) where `ImageConverter`'s own
+          guard admits it (`ImageConverter.java:61`). See that method: an RGB *stack* passes
+          the outer test, arrives here, and refuses.
+
+        AND THE DISPLAY RANGE AFTERWARDS IS SLICE 1'S, WHICH ij1 GETS FOR FREE
+        =====================================================================
+
+        `:166`'s `setStack` installs `newStack.getProcessor(currentSlice)`, and
+        `ImageStack.getProcessor` sets that processor's range from the **stack's** `min`/`max`
+        (`ImageStack.java:329-330`) — which `addSlice(String, ImageProcessor)` copied off the
+        *first* slice added (`:115-119`), i.e. the converted source slice 1, whose own
+        `ShortProcessor` constructor had just scanned it. So a non-scaling 16-bit conversion
+        comes out displaying slice 1's extremes.
+
+        ADR 0007 keeps the range on the image's `Lut` rather than on a processor, so that
+        arrives as an assignment here — the same divergence `image_converter._reset_byte_range`
+        exists for, and stated the same way round: what is a consequence of the swap in ij1
+        has to be written down here or the source's window survives it.
+        """
+        from pyfiji.ij1 import composite_image, image_processor, type_converter
+        from pyfiji.ij1.image_processor import Plane
+
+        imp = self.imp
+        if self.type == GRAY16:                                  # :126-127
+            return
+        if self.type not in (GRAY8, GRAY32):                     # :128-129
+            raise UnsupportedConversion("Unsupported conversion")
+        if (prefs.get(prefs.CALIBRATE_CONVERSIONS) and imp.n_channels == 1
+                and self.type == GRAY32):                        # :130-133
+            image_converter.convert_and_calibrate(imp, "16-bit")
+            return
+        # :135-136 — one read, off the *current* slice, before the loop, exactly as
+        # `convert_to_gray8` does it.
+        lo, hi = imp.display_range()
+        channels = imp.n_channels                                # :139
+        # :140-142. `getLuts()` clones (`CompositeImage.java:582`) and the clone is what
+        # makes `:174` work — see `convert_to_gray32`'s note, which found the same trap.
+        luts = None
+        if channels > 1:
+            luts = ([l.copy() for l in imp.luts] if imp.composite
+                    else [imp.lut.copy()])
+            if len(luts) != channels:
+                luts = None
+        scale = self.type == GRAY32 and get_do_scaling()         # :146
+        nT, nZ, nC, h, w = imp.planes.shape
+        out = np.empty((nT, nZ, nC, h, w), dtype=np.uint16)
+        inc = max(self.n_slices // 20, 1)                        # :144-145
+        i = 0
+        for t in range(nT):
+            for z in range(nZ):
+                for c in range(nC):
+                    i += 1
+                    # :151-155 — `luts[(i-1)%luts.length]`, and in ADR 0007's
+                    # `(nT, nZ, nC, H, W)` order the flat index's fastest axis *is* the
+                    # channel, so `(i-1) % nC` is `c`. Derived rather than copied, the same
+                    # reading `convert_to_gray8` takes of its own copy of this line.
+                    plo, phi = ((luts[c].min, luts[c].max) if luts is not None
+                                else (lo, hi))
+                    # :156 — and the rounding is the **source** type's:
+                    # `ShortProcessor.setMinAndMax` rounds to an int, `FloatProcessor`'s
+                    # narrows to float32. `image_processor.set_min_and_max` is asked so
+                    # that one spelling of that per-type rule serves both callers.
+                    plane = image_processor.set_min_and_max(
+                        Plane(imp.planes.plane(t, z, c), self.type), plo, phi)
+                    out[t, z, c] = type_converter.convert_to_short(  # :157
+                        plane, scale).pixels
+                    if i % inc == 0:                             # :160-163
+                        IJ.show_progress(i / self.n_slices)
+                        # :162 — "16-bits", with the plural s, where `Converter.convert`
+                        # said "Converting to 16-bit...". The pair differs exactly as the
+                        # 8-bit and 32-bit pairs do.
+                        IJ.show_status(
+                            f"Converting to 16-bits: {i}/{self.n_slices}")
+        IJ.show_progress(1.0)                                    # :165
+        imp.set_stack(None, ArrayPlanes(out), GRAY16)            # :166
+        if imp.composite and luts is not None:                   # :167
+            if scale:                                            # :168-173
+                for lut in luts:
+                    lut.min, lut.max = 0.0, 65535.0
+            composite_image.set_luts(imp, luts)                  # :174
+        elif scale:                                              # :176-177
+            imp.set_display_range(0.0, 65535.0)
+        elif not imp.composite:
+            # Not an ij1 line: `ImageStack.getProcessor`'s `setMinAndMax(stack.min,
+            # stack.max)` at `:166`, which ADR 0007 has nowhere to put. Slice 1 of the
+            # converted stack, because that is the slice `addSlice` took the stack's pair
+            # from. Guarded on `not composite` because a composite's range lives on the
+            # channel LUTs and `set_stack` has already rebuilt those.
+            imp.set_display_range(*Plane(out[0, 0, 0], GRAY16).range())
+
     def convert_to_gray32(self):
         """StackConverter.convertToGray32, StackConverter.java:181-223.
 
@@ -322,3 +490,291 @@ class StackConverter:
             composite_image.set_luts(imp, luts)                  # :219
         elif not cal.calibrated():                               # :220 — now false where
             imp.set_display_range(lo, hi)                        # :197 was true
+
+    def convert_to_rgb(self):
+        """StackConverter.convertToRGB, StackConverter.java:226-259.
+
+            int z = imp.getNSlices();
+            int t = imp.getNFrames();
+            if (imp.isComposite()) { RGBStackConverter.convertToRGB(imp); return; }
+            ImageStack stack1 = imp.getStack();
+            if (stack1 instanceof PlotVirtualStack) { setBitDepth(24); imp.setStack(stack1); return; }
+            ImageStack stack2 = new ImageStack(width, height);
+            int inc = nSlices/20; if (inc<1) inc = 1;
+            Calibration cal = imp.getCalibration();
+            for(int i=1; i<=nSlices; i++) {
+                label = stack1.getSliceLabel(i);
+                ip1 = stack1.getProcessor(i);
+                ip2 = ip1.convertToRGB();
+                stack2.addSlice(label, ip2);
+                if ((i%inc)==0) { showProgress; showStatus("Converting to RGB: …"); }
+            }
+            IJ.showProgress(1.0);
+            imp.setStack(null, stack2);
+            imp.setDimensions(1, z, t);
+            imp.setCalibration(imp.getCalibration()); //update calibration
+
+        **`Image ▸ Type ▸ RGB Color`'s measured cell is this method on both specimens**
+        ([#365](https://github.com/aseeber/PyFiji/issues/365)), and it is one of **two** rows
+        of `Image ▸ Type` that convert *both* of them — `32-bit` is the other.
+        `command-effects.tsv:150` moves `img.bd=8>24` on one pass and `img.bd=16>24` on the
+        other, with two different pixel digests, which is what makes it `specimen-dependent`.
+        The three other converting rows each move one specimen and not the other: `8-bit`
+        leaves specimen a's pixels alone (it is already 8-bit) and `16-bit` leaves specimen
+        b's.
+
+        **THE THREE GREYSCALE CONVERSIONS DRAIN THEIR SOURCE AND THIS ONE DOES NOT**, and it
+        is the difference a transcription cannot paper over: `getSliceLabel(i)` and
+        `getProcessor(i)` with no `deleteSlice` (`:246-247`), where `convertToGray8`,
+        `convertToGray16` and `convertToGray32` all read slice **1** and delete it. So this
+        one leaves the source stack intact — the peak memory those three avoid is paid here,
+        and `Converter.convert:43`'s `stack` local is still a full stack afterwards. PyFiji
+        holds one array either way (ADR 0007), so what would be an observable difference in
+        ij1 is a comment here.
+
+        The two HSB hyperstack methods below read `getProcessor(i)` too, so this is not the
+        only non-draining loop in the class — it is the only one PyFiji executes, because
+        both of those refuse above their loops.
+
+        **`getProcessor(i)` carries the *stack's* display range onto every slice**
+        (`ImageStack.java:329-330`), and the stack's pair is the current slice's, copied by
+        `ImagePlus.getStack`'s `s.update(ip)` (`:1796`). So all sixteen slices of the 16-bit
+        specimen are squeezed through slice 1's `60000..65535` window before `convertToByte`
+        — the same broadcast semantics `convert_to_gray8`'s docstring is about, arrived at
+        through a different line.
+
+        **`Calibration cal` at `:244` is never read.** A dead local, and it is named rather
+        than dropped silently because the *next* statement after the loop looks like its
+        reader and is not: `:258` asks `imp.getCalibration()` again.
+
+        `imp.setDimensions(1, z, t)` at `:257` **collapses the channel axis**, with `z` and
+        `t` read at `:227-228` before anything moved. For a plain stack that is the identity;
+        for a multi-channel non-composite it is a re-cut, and `ImagePlus.set_dimensions`
+        carries ij1's own `nChannels*nSlices*nFrames != stackSize` reset.
+
+        TWO ARMS REFUSED, AND ONE OF THEM IS ANOTHER TICKET'S CLASS
+        ==========================================================
+
+        `:229-232`'s composite arm is `ij.plugin.RGBStackConverter.convertToRGB`, 291
+        untranscribed lines with a `GenericDialog` and a window swap in them.
+        `:234-238`'s is `PlotVirtualStack.setBitDepth(24)`, which needs a virtual stack —
+        this module's sibling `image_stack.py` names *"no virtual-stack door"* among what it
+        does not have, and `Stack.is_virtual()` is ij1's own base-class `false`. Neither arm
+        is reachable from either specimen: both are plain non-composite resident stacks.
+        """
+        from pyfiji.ij1 import image_processor, type_converter
+        from pyfiji.ij1.image_processor import Plane
+
+        imp = self.imp
+        z, t_dim = imp.n_slices, imp.n_frames                    # :227-228
+        if imp.composite:                                        # :229-232
+            raise NotTranscribed(
+                "ij.plugin.RGBStackConverter.convertToRGB (291 lines, untranscribed) — "
+                "StackConverter.java:230's composite arm, which flattens the channel LUTs "
+                "through a GenericDialog and replaces the window")
+        # `:234-238` — `stack1 instanceof PlotVirtualStack`. `Stack.is_virtual()` is ij1's
+        # own `false` and PyFiji has no `PlotVirtualStack`, so the arm is unreachable here
+        # for the reason it is unreachable in ij1 for any resident stack. Named rather than
+        # branched: a test on a class that cannot exist is a line no test could enter.
+        nT, nZ, nC, h, w = imp.planes.shape
+        out = np.empty((nT, nZ, nC, h, w), dtype=np.uint32)
+        inc = max(self.n_slices // 20, 1)                        # :241-242
+        # `:245-247` — the stack's range, which is the **current** slice's, broadcast onto
+        # every slice by `ImageStack.getProcessor`. Read once here for the reason ij1 reads
+        # it once: `imp.getStack()` copied it before the loop began.
+        lo, hi = imp.processor().range()
+        i = 0
+        for tt in range(nT):
+            for zz in range(nZ):
+                for c in range(nC):
+                    i += 1
+                    plane = Plane(imp.planes.plane(tt, zz, c), self.type)
+                    if self.type != COLOR_RGB:
+                        # `ImageStack.java:329-330`'s install is guarded on
+                        # `!(ip instanceof ColorProcessor)`, so an **already-RGB** stack
+                        # gets no range written onto its slices — and it must not: PyFiji's
+                        # `image_processor.set_min_and_max` raises `NotTranscribed` for
+                        # `COLOR_RGB` because `ColorProcessor.setMinAndMax` rescales the
+                        # *pixels*. Reachable, and reached: `Image ▸ Type ▸ RGB Color` on
+                        # the RGB stack this method has just produced comes straight back
+                        # here, because `StackConverter.convertToRGB` has no early return
+                        # for bit depth 24 the way `ImageConverter.convertToRGB:193-194`
+                        # does.
+                        plane = image_processor.set_min_and_max(plane, lo, hi)
+                    out[tt, zz, c] = type_converter.convert_to_rgb(plane).pixels  # :248
+                    if i % inc == 0:                             # :250-253
+                        IJ.show_progress(i / self.n_slices)
+                        # :252 — "Converting to RGB", with **no plural s and no colon-space
+                        # count suffix difference**: this is the one status string in the
+                        # class that matches `Converter.convert:46`'s stem exactly.
+                        IJ.show_status(f"Converting to RGB: {i}/{self.n_slices}")
+        IJ.show_progress(1.0)                                    # :255
+        imp.set_stack(None, ArrayPlanes(out), COLOR_RGB)         # :256
+        # `:256`'s `setStack` hands `ImageStack.getProcessor` a `ColorProcessor`, and that
+        # method's range install is guarded on `!(ip instanceof ColorProcessor)` — so the
+        # 0..255 that arrives is `ColorProcessor.java:18`'s field initialiser and not the
+        # stack's pair. `image_converter._reset_byte_range` is that initialiser; the cell's
+        # `img.dmin=60000>0` and `img.dmax=65535>255` are the measurement.
+        image_converter._reset_byte_range(imp)
+        imp.set_dimensions(1, z, t_dim)                          # :257
+        imp.set_calibration(imp.calibration)                     # :258
+
+    def convert_to_rgb_hyperstack(self):
+        """StackConverter.convertToRGBHyperstack, StackConverter.java:263-267.
+
+            if (type!=ImagePlus.COLOR_RGB)
+                throw new IllegalArgumentException("RGB stack required");
+            new ij.plugin.CompositeConverter().run("composite");
+
+        **Two statements, and the first is `Image ▸ Type ▸ RGB Stack`'s whole measured
+        behaviour.** Neither of ADR 0014's specimens is RGB, so the throw is what
+        `command-effects.tsv:151` records — the *Supported Conversions* dialog, `undo=0`,
+        the selection and threshold gone, and `Macro.abort()` — identically on both passes,
+        which is why the row is `invariant`.
+
+        **The second statement is a different row's command**, which is the finding worth
+        carrying: `ij.plugin.CompositeConverter.run` is `Image ▸ Color ▸ Make Composite`, and
+        [#357](https://github.com/aseeber/PyFiji/issues/357) is its ticket. PyFiji has that
+        class — `ij1/composite_converter.py` — but deliberately only its two statics, and
+        that module's own docstring opens with **"Not the row."** So `RGB Stack` on an RGB
+        stack is waiting on #357 and not on this class, exactly as
+        `File ▸ Import ▸ LUT...`'s unreachable arm waited on `ij.plugin.TextReader` (#372).
+        """
+        if self.type != COLOR_RGB:                               # :264-265
+            raise UnsupportedConversion("RGB stack required")
+        raise NotTranscribed(
+            "ij.plugin.CompositeConverter.run('composite') (CompositeConverter.java:14-79) "
+            "— Image > Color > Make Composite, which is issue #357's row: window "
+            "bookkeeping, a GenericDialog with one Choice, and IJ.wait(250). "
+            "ij1/composite_converter.py carries the two statics and says 'Not the row.'")
+
+    def convert_to_hsb_hyperstack(self):
+        """StackConverter.convertToHSBHyperstack, StackConverter.java:271-300.
+
+            if (type!=ImagePlus.COLOR_RGB) throw new IllegalArgumentException("RGB stack required");
+            for each slice: stackHSB = ((ColorProcessor)stack1.getProcessor(i)).getHSBStack();
+                            stack2.addSlice(label, stackHSB.getProcessor(1..3));
+            imp.setStack(null,stack2);
+            imp.setProp("HSB_Stack", "true");
+            imp.setCalibration(cal);
+            imp.setDimensions(3, nSlices, 1);
+            CompositeImage ci = new CompositeImage(imp, IJ.GRAYSCALE);
+            ci.show();
+            imp.hide();
+
+        The guard is the row's measured behaviour — `command-effects.tsv:152`, and see
+        `convert_to_rgb_hyperstack` for the argument.
+
+        **Three things beyond `Color.RGBtoHSB` that the body needs, and the third is why the
+        row cannot be finished quietly**: the slice count *triples* (`:284-286` adds three
+        slices per source slice), `setDimensions(3, nSlices, 1)` re-cuts the result as a
+        3-channel hyperstack over the **original** slice count (`:276`, read before the
+        loop), and `:297-299` builds a `CompositeImage`, **shows it, and hides the original**
+        — a window swap, the shape `ImagePlus.set_stack`'s docstring already names as absent
+        at `ImagePlus.java:867-878`.
+
+        **`setProp("HSB_Stack", "true")` at `:294` is on this method and on neither of its
+        two siblings.** `convertToHSB32Hyperstack` does not write it and
+        `ImageConverter.convertToHSB` does not either, so an 8-bit HSB *hyperstack* carries a
+        property that an 8-bit HSB *stack* from the single-image path does not — and
+        `ImageStack.isHSB()` reads slice 1's label rather than the prop, so nothing in this
+        class reads it back. Recorded because it is a stored key a reference column would
+        see.
+        """
+        if self.type != COLOR_RGB:                               # :272-273
+            raise UnsupportedConversion("RGB stack required")
+        raise NotTranscribed(
+            "ColorProcessor.getHSBStack per slice (ColorProcessor.java:477-490) plus the "
+            "window swap at StackConverter.java:297-299 — new CompositeImage(imp, "
+            "IJ.GRAYSCALE), ci.show(), imp.hide(). The stack triples and "
+            "setDimensions(3, nSlices, 1) re-cuts it; see image_converter.convert_to_hsb "
+            "for the java.awt.Color.RGBtoHSB half")
+
+    def convert_to_hsb32_hyperstack(self):
+        """StackConverter.convertToHSB32Hyperstack, StackConverter.java:304-332.
+
+        The float overload of the method above, and **the diff between them is one line**:
+        `getHSB32Stack` for `getHSBStack` at `:316`, and no `setProp("HSB_Stack", "true")`.
+        Everything else — the triple `addSlice`, `setDimensions(3, nSlices, 1)`, the
+        `CompositeImage` swap — is the same, and the status string still says
+        `"Converting to HSB: …"` with no 32 in it (`:322`).
+
+        The guard is `Image ▸ Type ▸ HSB (32-bit)`'s measured behaviour,
+        `command-effects.tsv:153`.
+        """
+        if self.type != COLOR_RGB:                               # :305-306
+            raise UnsupportedConversion("RGB stack required")
+        raise NotTranscribed(
+            "ColorProcessor.getHSB32Stack per slice (ColorProcessor.java:494-507) plus the "
+            "window swap at StackConverter.java:329-331. Same body as "
+            "convertToHSBHyperstack but for getHSB32Stack and the absent "
+            "setProp('HSB_Stack', 'true')")
+
+    def convert_to_lab_hyperstack(self):
+        """StackConverter.convertToLabHyperstack, StackConverter.java:336-341 — **and it
+        is two guards with no body at all**.
+
+            if (type!=ImagePlus.COLOR_RGB)
+                throw new IllegalArgumentException("RGB stack required");
+            if (imp!=null)
+                throw new IllegalArgumentException("Stacks currently not supported");
+
+        `imp` is the field this class's constructor assigned from its argument (`:16`), so
+        the second test is **unconditionally true**. `Image ▸ Type ▸ Lab Stack` on a stack
+        therefore always throws, RGB or not, and the two throws are indistinguishable
+        downstream: `Converter.convert` catches `IllegalArgumentException` without reading
+        its message and prints the same *Supported Conversions* dialog either way.
+
+        **So this row is fully transcribed rather than partly**, which none of the other
+        four refusing rows of `Image ▸ Type` is
+        ([#365](https://github.com/aseeber/PyFiji/issues/365)). ij1 has no Lab-stack
+        conversion for a stack to build, and its own comment says so in the message: *Stacks
+        currently not supported*. The single-image path is a different method and does exist
+        — `ImageConverter.convertToLab`, which needs `ColorSpaceConverter`.
+
+        Both raises are here, in ij1's order, even though the first can never change the
+        outcome: `PyFiji` reproducing only the second would give an RGB stack and an 8-bit
+        stack the same message where ij1 gives them different ones, and a caller reading
+        `str(exc)` — `tools/convert32_survey.py` reads exactly that column — would see one
+        string for two facts.
+        """
+        if self.type != COLOR_RGB:                               # :337-338
+            raise UnsupportedConversion("RGB stack required")
+        # :339-340, and `imp` is never None: the constructor at `:16` assigned it and
+        # `:19-20` already refused a one-slice image. Written as ij1's guarded raise rather
+        # than as a bare one so that the reason a reader can check is the reason in the
+        # source.
+        if self.imp is not None:
+            raise UnsupportedConversion("Stacks currently not supported")
+
+    def convert_to_indexed_color(self, n_colors: int):
+        """StackConverter.convertToIndexedColor, StackConverter.java:345-362.
+
+            if (type!=ImagePlus.COLOR_RGB) throw new IllegalArgumentException("RGB stack required");
+            ImageProcessor montage = new ColorProcessor(width*size, height);
+            for (i) montage.insert(stack.getProcessor(i+1), i*width, 0);
+            MedianCut mc = new MedianCut((ColorProcessor)montage);
+            montage = mc.convertToByte(nColors);
+            for (i) { montage.setRoi(i*width, 0, width, height); stack2.addSlice(null, montage.crop()); }
+            imp.setStack(null, stack2);
+            imp.setTypeToColor256();
+
+        The guard is `Image ▸ Type ▸ 8-bit Color`'s measured behaviour,
+        `command-effects.tsv:149`, and it is reached with `nColors == 256` because
+        `Converter.getNumber` returns that without showing its dialog for any
+        non-`COLOR_RGB` image (`Converter.java:176-177`) — so the row refuses **after**
+        deciding a colour count it never uses. See `converter._get_number`.
+
+        **The body quantises the whole stack as one image**, which is the part a reading
+        would get wrong: every slice is pasted side by side into a `width*size` wide montage,
+        `MedianCut` is run once over that, and the result is cropped back into slices. So all
+        the slices share one 256-entry palette and a stack converted slice by slice would
+        have a different answer per slice. `image_processor.insert` and `crop` are both
+        built; `ij.process.MedianCut` is not, and neither is `setTypeToColor256`.
+        """
+        if self.type != COLOR_RGB:                               # :346-347
+            raise UnsupportedConversion("RGB stack required")
+        raise NotTranscribed(
+            f"ij.process.MedianCut.convertToByte({int(n_colors)}) over the whole stack as "
+            "one width*size montage (StackConverter.java:350-359; MedianCut is 527 "
+            "untranscribed lines) and ImagePlus.setTypeToColor256 at :361")

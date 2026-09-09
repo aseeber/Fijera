@@ -1087,27 +1087,26 @@ def test_IJ_setMinAndMax_refuses_the_per_channel_arm_by_name(world):
 # Tier 4 — the row runs, and the seven that still do not
 # ---------------------------------------------------------------------------
 
-def test_the_row_runs_and_the_other_seven_type_labels_still_refuse(world):
-    """Two of nine. `command_survey.is_built` cannot see the difference — `Converter` is one
-    class under nine labels — so it is counted here instead, which is `measuring.md`'s rule
-    about naming what a walk drops where the output is consumed.
+def test_the_row_runs_and_every_one_of_the_nine_type_labels_is_built_now(world):
+    """Two of nine until [#365](https://github.com/aseeber/PyFiji/issues/365), and nine of
+    nine after it.
+
+    This asserted the other seven raise `NotTranscribed`, which is the claim that ticket
+    retired: five of them now reproduce ij1's own *Supported Conversions* refusal, and
+    `16-bit` and `RGB Color` convert. What is kept is the half this file is actually about —
+    that `32-bit`'s own row runs on the reference's specimen — plus the registration, which
+    `command_survey.is_built` cannot see the shape of because `Converter` is one class under
+    nine labels.
     """
     from pyfiji.ij1 import executer
 
-    assert converter.BUILT_LABELS == ("8-bit", "32-bit")
+    assert converter.BUILT_LABELS == converter.LABELS
     for label in converter.LABELS:
         assert label in executer.COMMANDS, label
     imp = survey.make_image("b16")
     WindowManager.set_current_image(imp)
     executer.run("32-bit")
     assert imp.image_type == GRAY32
-    for label in converter.LABELS:
-        if label in converter.BUILT_LABELS:
-            continue
-        other = survey.make_image("b16")
-        WindowManager.set_current_image(other)
-        with pytest.raises(NotTranscribed):
-            executer.run(label)
 
 
 def test_the_row_raises_nothing_by_name_on_any_transcribed_click(world):

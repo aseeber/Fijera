@@ -457,6 +457,22 @@ def test_every_label_outside_built_labels_refuses_by_name():
     four `NotTranscribed` raises still inside those arms are hyperstack branches this test
     could never have reached anyway. It is a pin rather than a `> 0` precisely so that a
     module arriving — or leaving — is a decision somebody wrote down.
+
+    **13 -> 6 with [#365](https://github.com/aseeber/PyFiji/issues/365)**, the second fall and
+    the larger one: `ij.plugin.Converter`'s seven remaining `Image ▸ Type` arms are all
+    answered, so `converter` leaves this set entirely and `options` is the only multi-label
+    module left in it. The same reading as #303's applies -- this test's grip on `converter`
+    weakens rather than tightening, and what carries that module's claim instead is
+    `tests/test_converter_rows.py` against the recorded cells of all nine rows.
+
+    **And five of the seven left by REFUSING, which is a shape this pin had not seen.** Every
+    earlier fall was an arm that started working; these five reach a `StackConverter` guard
+    whose `IllegalArgumentException` becomes ij1's own *Supported Conversions* dialog, which is
+    exactly what `command-effects.tsv:149` and `:151-154` recorded on both of ADR 0014's
+    specimens. So the label is out of the *refusing* set below while a click on it still
+    declines -- because the set below is about `NotTranscribed`, PyFiji falling short, and not
+    about ij1 declining. ADR 0008's split between the two exception types is what makes that
+    distinction expressible at all.
     """
     from pyfiji.ij1.image_plus import ImagePlus
     from pyfiji.ij1.shortfall import NotTranscribed
@@ -464,7 +480,7 @@ def test_every_label_outside_built_labels_refuses_by_name():
 
     refusing = [(m.__name__, label) for m in _multi_label_modules()
                 for label in m.MENU_ROWS if label not in m.BUILT_LABELS]
-    assert len(refusing) == 13, f"the per-arm backlog moved: {sorted(refusing)}"
+    assert len(refusing) == 6, f"the per-arm backlog moved: {sorted(refusing)}"
     for name, label in refusing:
         imp = ImagePlus.from_array("s", np.zeros((3, 8, 8), np.uint8))
         WindowManager.set_current_image(imp)
