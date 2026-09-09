@@ -330,24 +330,37 @@ def test_the_two_refusals_say_different_things():
 
     **The `NotBuilt` example had to leave this submenu at #50**, and that is the point
     rather than an inconvenience: it read `Bat Cochlea Volume` until #49, then `Fly Brain`
-    until #50, and now no row of `File ▸ Open Samples` takes that arm at all. So the
-    contrast is drawn against `File ▸ Import ▸ Raw...`, which is a genuine unbuilt class,
-    and `test_no_sample_row_keeps_the_class_naming_refusal` records that the arm is empty
-    here.
+    until #50, and now no row of `File ▸ Open Samples` takes that arm at all. It then read
+    `File ▸ Import ▸ Raw...` until [#331](https://github.com/aseeber/PyFiji/issues/331),
+    which discharged that whole submenu's invariant tier and left the row refusing on
+    `ij.io.FileOpener` — a `NeedsMechanism` message, so the contrast collapsed onto one arm.
+    `test_no_sample_row_keeps_the_class_naming_refusal` records that the arm is empty here.
+
+    **It now reads `Edit ▸ Selection ▸ Rotate...`, and the choice is about how far away its
+    ticket is.** `ij.plugin.Selection` backs **24** backlog rows — the largest ticket in
+    `command_survey --pane tickets` — so the example is as far from being built as any row in
+    the tree, which is the only property this assertion wants of it. A row picked for being
+    convenient is what moved this docstring five times.
 
     **And the `NeedsMechanism` example has left this submenu entirely, at #60.** It read
     `Blobs` — *"PyFiji has no GIF decoder yet"* — until #57 built the sixteen JDK-decoded
     rows, then `Image with Overlay` — *"no TextRoi bounds from font metrics, and Arrow
     geometry"* — until #60 built those. So **both** arms are empty here now and the contrast
-    has to be drawn entirely outside the submenu: the fourth time this docstring's example
-    has had to move, and the reason the surviving assertions name a `File > Import` row.
+    has to be drawn entirely outside the submenu: the **fifth** time this docstring's example
+    has had to move, and the reason the surviving assertions name an `Edit > Selection` row.
     """
-    assert refusal("Raw...") == "ij1 answers this row with ij.plugin.Raw"
+    # The argument is in the message, because `NotBuilt` names the **command-table entry**
+    # and not the class — `ij.plugin.Selection("rotate")` is what `Menus` put there, and the
+    # twenty other `Edit ▸ Selection` rows differ from this one only by that string.
+    assert refusal("Rotate...") == 'ij1 answers this row with ij.plugin.Selection("rotate")'
     # The shape the two refusals differ by, asserted on the one still reachable: a
     # `NeedsMechanism` message says what PyFiji lacks and a `NotBuilt` one what ij1 uses.
     # A substring test cannot tell them apart — see the mutation note below — so the
     # prefix is what carries the distinction.
-    assert not refusal("Raw...").startswith("PyFiji has no ")
+    assert not refusal("Rotate...").startswith("PyFiji has no ")
+    # And the row this example replaced, from the other side: #331 moved it onto the arm
+    # whose *prefix* is the one asserted absent above, which is what made the pair collapse.
+    assert refusal("Raw...").startswith("PyFiji has no ")
 
 
 #: The mechanisms rows still wait on — **none, and #60 is the ticket where it emptied.**

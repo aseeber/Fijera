@@ -379,7 +379,24 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: `--witness` per row rather than a reading of this table. The uniformity across all 28
 #: mechanisms is the evidence that whatever moved sits *above* the mechanisms rather than
 #: beside any of them.
-DIGEST = "2f85a219393fa419bf108c27e8dd49c84391bb70131e294670b1804effc66cb8"
+#:
+#: **Re-derived by [#331](https://github.com/aseeber/PyFiji/issues/331), and the whole delta
+#: is one row.** `method` goes 421 -> 422 and `guarded` 420 -> 421 **uniformly across all 28
+#: mechanisms** — ruled_out 1 -> 0 and 2 -> 1 — because `ij.plugin.TextFileReader` had no
+#: outgoing edge in the graph at all: its one statement is `new ij.text.TextWindow(...)`,
+#: spelled with the package because the class is never imported, and `_NEW` was anchored on
+#: an upper-case name straight after `new`. A class with no edges is ruled out of every
+#: mechanism by every walk that follows edges, which is why the move is the same number
+#: twenty-eight times and why the uniformity means the opposite of what the paragraph above
+#: reads it as there: *above* the mechanisms because it is a hole in the graph, not because a
+#: barrier moved.
+#:
+#: Two readings move once: `a non-image top-level window`'s `partial` 412 -> 413 and `sealed`
+#: 344 -> 345, the row now reaching the site it names. That is the `second-reading:` clause
+#: closing — the port said `File ▸ Import ▸ Text File... ` waits on that window and the walk
+#: ruled the row out — and it is the second time that clause has found a missing edge rather
+#: than a wrong ruling (#321's `super(` was the first).
+DIGEST = "e5d4f0ea7dd9bff1d71eb2a08cd1a25e689b0a78bf28f5dc4db9842d456874dc"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -847,8 +864,22 @@ class Tree:
     the same scan and re-reading 352 files per reading was the first draft's whole runtime.
     """
 
-    _NEWCALL = re.compile(r"\bnew\s+([A-Z]\w*)\s*\([^;]*?\)\s*\.\s*(\w+)\s*\(")
-    _NEW = re.compile(r"\bnew\s+([A-Z]\w*)\s*\(")
+    #: `new Foo(` and `new pkg.Foo(`, and the package prefix is the edge
+    #: [#331](https://github.com/aseeber/PyFiji/issues/331) added. `ij.plugin.TextFileReader`
+    #: is the whole reason: its one statement is `new ij.text.TextWindow(arg,400,450)` — the
+    #: class is never imported, so it is spelled qualified — and a pattern anchored on
+    #: `[A-Z]` immediately after `new` saw no call at all. The `check`'s `second-reading:`
+    #: clause is what found it, exactly as it found #321's missing `super(` edge: the port
+    #: said `File ▸ Import ▸ Text File... ` waits on a non-image top-level window and the
+    #: `sealed` walk ruled the row out, on the row whose *only* route is that statement.
+    #:
+    #: The prefix is optional and unanchored on package depth, and the capture is still the
+    #: **simple** name, because `_resolve` keys on that — so `new ij.text.TextWindow(` and
+    #: `new TextWindow(` resolve to one node and no new ambiguity is introduced. It widens
+    #: reach, which is this walk's safe direction (see `_edges`' closing paragraph).
+    _NEWCALL = re.compile(
+        r"\bnew\s+(?:[a-z]\w*\s*\.\s*)*([A-Z]\w*)\s*\([^;]*?\)\s*\.\s*(\w+)\s*\(")
+    _NEW = re.compile(r"\bnew\s+(?:[a-z]\w*\s*\.\s*)*([A-Z]\w*)\s*\(")
     _STATIC = re.compile(r"\b([A-Z]\w*)\s*\.\s*(\w+)\s*\(")
     _SELF = re.compile(r"(?<![\w.])([a-z]\w*)\s*\(")
     _DECL = re.compile(r"\b([A-Z]\w*)\s+([a-z]\w*)\s*[=;,)]")

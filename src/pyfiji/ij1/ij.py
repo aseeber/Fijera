@@ -125,9 +125,13 @@ def unbuilt_directory_arm(title):
     """What `IJ.getDirectory(title)` would need, for a caller that has to name the arm as a
     mechanism rather than call it — or `None` for an arm that is built.
 
-    One reader today: `simple_commands.DIRECTORY_ARM_GAPS`, the three `File ▸ Show Folder` rows
-    whose folder cannot be named. It exists so that the sentence saying what an arm needs lives
-    in `_UNBUILT_ARMS` and nowhere else. A second copy in the module that *refuses* would be a
+    Two readers: `simple_commands.DIRECTORY_ARM_GAPS`, the three `File ▸ Show Folder` rows whose
+    folder cannot be named, and `avi_reader.NOT_TRANSCRIBED_SENTENCE`, which
+    [#331](https://github.com/aseeber/PyFiji/issues/331) added for `'downloads'` — an arm
+    `AVI_Reader.showDialog:513` reaches inside a `Prefs.get` default argument, so it is asked
+    for on every click of that row and its 1,634-line reader is never the first absence. It
+    exists so that the sentence saying what an arm needs lives in `_UNBUILT_ARMS` and nowhere
+    else. A second copy in the module that *refuses* would be a
     claim about this module's shortfall that nothing keeps in step — which is
     [#152](https://github.com/aseeber/PyFiji/issues/152)'s finding, and this is cheaper than
     finding it again.

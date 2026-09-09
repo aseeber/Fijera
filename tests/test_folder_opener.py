@@ -372,7 +372,10 @@ def test_the_command_is_registered_against_folder_opener(app):
     (~~*"first of fifty-three"*~~ read as a denominator until #153 — see
     `folder_opener.MENU_ROWS`); **`URL...` is the second that does anything**, as of #56,
     and `LUT... ` the third, as of [#372](https://github.com/aseeber/PyFiji/issues/372) —
-    so nine of ij1's twelve are registered against a named refusal. The count is a
+    and `Text Image... `, `XY Coordinates... ` and `Stack From List...` the fourth, fifth
+    and sixth, as of [#331](https://github.com/aseeber/PyFiji/issues/331), which took the
+    submenu's whole invariant tier. So ij1's twelve are six that do something and six
+    registered against a named refusal, and none against `NotBuilt`. The count is a
     docstring's and goes stale; the loop below is the population.
 
     **The last clause of that sentence used to read "and Fiji's forty-one are registered
@@ -404,13 +407,30 @@ def test_the_command_is_registered_against_folder_opener(app):
     # [#372](https://github.com/aseeber/PyFiji/issues/372)**, and it is the third row of
     # this submenu that does anything: `ij.plugin.LutLoader` backs it and thirteen
     # `Image ▸ Lookup Tables` rows, so it left `NotBuilt` with them. The sentence above
-    # counts *ten of ij1's twelve* registered against a named refusal and that is now nine
+    # counts *ten of ij1's twelve* registered against a named refusal and that is now six
     # — read it off this loop, which is the population, rather than off the docstring.
     from pyfiji.ij1 import lut_loader
 
     assert executer.COMMANDS["LUT... "] == (lut_loader.LutLoader, "")
-    for label in ("Raw...", "AVI...", "XY Coordinates... "):
-        assert executer.COMMANDS[label][0] is NotBuilt
+    # **[#331](https://github.com/aseeber/PyFiji/issues/331) took the rest of this submenu's
+    # invariant tier**, and the loop below is what it did: three more rows run and four name
+    # a mechanism, so ij1's twelve split **six and six** and the tuple that used to hold
+    # `NotBuilt` labels here holds none.
+    from pyfiji.ij1 import (list_virtual_stack, text_reader,       # noqa: F401
+                            xy_reader)
+
+    assert executer.COMMANDS["Text Image... "] == (text_reader.TextReader, "")
+    assert executer.COMMANDS["XY Coordinates... "] == (xy_reader.XY_Reader, "")
+    assert executer.COMMANDS["Stack From List..."] == (
+        list_virtual_stack.ListVirtualStack, "")
+    for label in ("Raw...", "Text File... ", "TIFF Virtual Stack...", "AVI..."):
+        assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
+        assert label in executer.MECHANISM_GAPS, label
+    # **Not one row of `File ▸ Import` is `NotBuilt` any more**, which is the whole of what
+    # #331's acceptance criterion asked for and is asserted here over the built menu rather
+    # than over a list of labels — a row added to the submenu later cannot slip past it.
+    assert not [label for label in rows
+                if executer.COMMANDS.get(label, (None,))[0] is NotBuilt]
     for label in ("Bio-Formats", "HDF5...", "BigDataViewer..."):
         assert executer.COMMANDS[label][0] is NotIj1, label
 
