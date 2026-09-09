@@ -422,15 +422,25 @@ TRIAGE = (
 #: idiom means, which is the limit of a substring rule and is exactly why this census admits
 #: candidates instead of failing on them. Both name their ticket, so both are as resolvable
 #: as this idiom ever gets.
+#: **Fourth exercise, and it is the plainest one yet: a row waiting on ANOTHER ROW.**
+#: [#365](https://github.com/aseeber/PyFiji/issues/365) transcribed
+#: `StackConverter.convertToRGBHyperstack`, whose two statements are a type guard and
+#: `new ij.plugin.CompositeConverter().run("composite")` — and that second statement is
+#: `Image ▸ Color ▸ Make Composite`, an unbuilt row with a ticket of its own. So the
+#: sentence says the arm is
+#: held up by that ticket, names it, and the class in front of it is fully transcribed.
+#: This is the idiom used for exactly what it is for, and the advice at the top still does
+#: not apply: the pattern already requires the number, so naming it harder cannot bring the
+#: census down. What *would* bring it down is that row landing.
 TRIAGE_ADMITS = {
     _DEFER: 33,
-    "waits on #N": 10,
+    "waits on #N": 11,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 55
+TRIAGE_CEILING = 56
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.
