@@ -418,7 +418,33 @@ POPULATION_FLOOR = 209
 #: and rejected on the merits**: `MENU_GAPS` would have kept this pin at 65 and put the row
 #: in the mechanism queue instead, where it would have read as unbuilt for a dialog it needs
 #: on a quarter of its inputs. A rise here is the price of not lying in the other index.
-ROW_EXPOSURE = 68
+#:
+#: **68 -> 82 with [#372](https://github.com/aseeber/PyFiji/issues/372)**, a rise of
+#: fourteen — the largest this pin has taken, and every one of the fourteen rows **runs**.
+#: `ij1/lut_loader.py` names one absence (`openTextLut`, which needs `ij.plugin.TextReader`)
+#: and declares no `MENU_GAPS`, so all fourteen of its rows join the count at once. That is
+#: the module-level unit doing exactly what the paragraph above says it does, at a size that
+#: makes the point unarguable: **one docstring sentence, fourteen exposed rows**, and the
+#: sentence is about a file-length band no menu row's measured cell is in.
+#:
+#: The reachability argument is the sharpest of the eleven entries here, because it is
+#: arithmetic rather than a reading. `openTextLut` is reached only for a file **over 768
+#: bytes whose first four bytes are not `ICOL`** (`LutLoader.java:347-348`); the fourteenth
+#: row's committed cell is a 224-byte TIFF, and the other thirteen rows never open a file at
+#: all. So thirteen of the fourteen newly exposed rows cannot reach the absence that module
+#: names *by construction*, and the fourteenth reaches it only for an input the reference
+#: does not have. `docs/wayfinder/lut-loader-rows.md` §4 is the partition.
+#:
+#: This is the entry to read if the pin is ever proposed as a row-level count: at 82 it is
+#: 14 rows away from a defect and the tool's own NOTE already says so — *"an upper bound"*.
+#:
+#: **And writing this entry tripped the sweep on its own source.** The first draft spelled
+#: `INLINE_MARKER` literally, three times, and
+#: `test_neither_marker_is_spelled_in_this_file_or_in_the_tools_source` caught it — which is
+#: `tools/redaction_sweep.py`'s rule arriving here: a tool that greps the tree for a phrase
+#: cannot write that phrase in its own explanation. The hyphenated spelling this file already
+#: used everywhere else is what it is for.
+ROW_EXPOSURE = 82
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -243,12 +243,26 @@ def get_group_color(group):
     caches the result in a static, retries the lower-case spelling, and logs *"LUT not
     found"* if both miss — then takes `glasbeyLut.getRGB(group)` as the colour.
 
-    **PyFiji has the directory and not the loader.** `IJ.get_directory("luts")` is built
-    (#70, `ij.py:228-232`) and answers this desktop's install path; `ij.plugin.LutLoader`
-    is not transcribed at all, and `ij1/lut.py` is `ij/process/LUT.java` — the palette
-    object — with no file reader in it. So the branch is named where it is wanted rather
-    than guessed at: a colour invented for group 3 would be a confident wrong answer of
-    the kind `roi_decoder` refuses to give.
+    **PyFiji has the directory and the loader, and this branch is still not built.**
+    ~~*"`ij.plugin.LutLoader` is not transcribed at all"*~~ was the reason until
+    [#372](https://github.com/aseeber/PyFiji/issues/372), which built
+    `lut_loader.open_lut` — the exact call this sentence named, `noerror:` prefix included,
+    and its silence on a missing file is `test_a_missing_lut_file_is_silent_because_noerror
+    _covers_that_arm`. So what is left of `:1904-1915` is three lines and none of them is a
+    file reader: the `static` that caches the palette across calls, `IJ.log("LUT not
+    found")`, and `glasbeyLut.getRGB(group)`.
+
+    It is **not** built, deliberately, and #353's rule is why: `set_default_group` is this
+    method's only caller, the `Roi Defaults...` row above it is refused
+    (`roi_defaults_dialog.MENU_GAPS`), and nothing else in the tree reads a group colour —
+    so building it would change a number nothing reads and re-verdict no row. The other
+    half of the reason is the *reading*: the palette would come out of the install's
+    `luts/` directory rather than out of this repository, so the first test of it would be
+    asserting against somebody's Fiji.app. `IJ.get_directory("luts")` is built (#70,
+    `ij.py:228-232`) and answers this desktop's path.
+
+    A colour invented for group 3 would still be a confident wrong answer of the kind
+    `roi_decoder` refuses to give, which is why the branch is named rather than guessed at.
 
     Reached only from `set_default_group` here, which the `Roi Defaults...` refusal sits
     above. ij1's other caller is the *instance* `setGroup` (`:1892`), which has no
@@ -256,11 +270,14 @@ def get_group_color(group):
     """
     if group > 0:                                                # :1903
         raise NotTranscribed(
-            "PyFiji has no ij.plugin.LutLoader.openLut, which is how "
-            "Roi.getGroupColor:1904-1915 turns a group above 0 into a colour: it opens "
-            "IJ.getDir(\"luts\")+\"Glasbey.lut\" (that directory IS built, ij.py:228-232) "
-            "and takes entry `group` of the palette. ij1/lut.py is LUT.java, the palette "
-            "object, and reads no file")
+            "Roi.getGroupColor:1904-1915 turns a group above 0 into a colour by opening "
+            "IJ.getDir(\"luts\")+\"Glasbey.lut\" and taking entry `group` of the palette, "
+            "and PyFiji has both halves of that as of #372 -- lut_loader.open_lut and "
+            "ij.get_directory(\"luts\"). What is not built is the three lines around them: "
+            "the static that caches the palette, the \"LUT not found\" log, and "
+            "LUT.getRGB. Left unbuilt on purpose, because set_default_group is the only "
+            "caller and the Roi Defaults... row above it refuses -- and because the "
+            "palette would come out of the install rather than out of this repository")
     return ROI_COLOR                                             # :1902, :1917
 
 

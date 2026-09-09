@@ -1368,6 +1368,64 @@ def process_table(op: int, value: float) -> np.ndarray:
     return np.clip(table, 0, 255).astype(np.int32)         # :1091-1094
 
 
+def set_color_model(imp, new_lut):
+    """`setColorModel(ColorModel)`, ImageProcessor.java:187-197 — five statements.
+
+        if (cm!=null && !(cm instanceof IndexColorModel)) throw ...;
+        if (cm!=null && cm instanceof LUT) cm = ((LUT)cm).getColorModel();
+        this.cm = cm;
+        baseCM = null;
+        rLUT1 = rLUT2 = null;
+        inversionTested = false;
+        minThreshold = NO_THRESHOLD;
+
+    **The fifth statement is the one a reader forgets, and thirteen committed cells are
+    it.** Every `Image ▸ Lookup Tables` row's cell is two terms — the palette digest and
+    `img.thr=none` — and the threshold is cleared *here*, by installing a colour model,
+    not by anything the row itself does (#372). `imp.reset_threshold` is
+    `ImageProcessor.resetThreshold` and clears both fields where this line clears the
+    minimum alone; the difference is unobservable for the reason that method's docstring
+    gives, and it is the reason this calls it rather than assigning.
+
+    **It takes an `ImagePlus` because ADR 0007 gave the palette two stores.** ij1 writes
+    one field on the processor and derives `getLuts()` from it; PyFiji materialises the
+    per-channel `Lut` objects, so both have to move or `is_inverted_lut` and the TIFF
+    writer read a palette the canvas is not drawing through — the pair `thresholder`
+    and `new_image` already write by hand, here in one place.
+
+    **The display range rides across, and that is a *divergence* in service of the
+    line ij1 does not have.** `:135` of `LutLoader.showLut` is a commented-out
+    `ip.setMinAndMax(ip.getMin(), ip.getMax())` — commented out because a processor's
+    range lives in fields of its own that a new colour model does not touch. PyFiji keeps
+    the range **on** the `Lut`, so a bare install would reset it; carrying it makes the
+    two agree, and specimen b of `command-effects.tsv:250-261` is the measurement that
+    says so — a 16-bit image at `img.dmin=60000, img.dmax=65535` whose cells carry
+    neither term after the palette changed.
+
+    `baseCM`, `rLUT1`/`rLUT2` and `inversionTested` are caches with no counterpart:
+    the first two are the threshold *painting* layer `ImagePlus.set_threshold` refuses,
+    and the third is `Lut.is_inverted`'s answer computed on demand.
+
+    The channels written are `_store_range`'s targets — the current one for a composite,
+    all of them otherwise — because for a non-composite image every channel is drawn
+    through the one front processor and that function's own rule says so.
+    """
+    from pyfiji.ij1 import lut as lut_module
+
+    if new_lut is None:                                      # :188's `cm!=null` guards
+        imp.color_model = None
+        imp.reset_threshold()                                # :196
+        return
+    targets = ([imp.position[0] - 1] if imp.composite
+               else range(imp.n_channels))
+    for i in targets:
+        existing = imp.luts[i]
+        imp.luts[i] = lut_module.Lut(new_lut.palette, existing.min, existing.max)
+    imp.color_model = lut_module.Lut(                        # :192, `this.cm = cm`
+        new_lut.palette, imp.lut.min, imp.lut.max)
+    imp.reset_threshold()                                    # :196
+
+
 def invert_lut(channel_lut):
     """`invertLut()`, ImageProcessor.java:224-247 — reverse the palette, keep the range.
 
