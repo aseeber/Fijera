@@ -496,6 +496,65 @@ def set_channel_lut(imp, lut, channel):
     imp.custom_luts = True                                          # :675
 
 
+def set_channel_color_model(imp, table):
+    """CompositeImage.setChannelColorModel(IndexColorModel), `:679-681` — two lines.
+
+        public void setChannelColorModel(IndexColorModel cm) {
+            setChannelLut(new LUT(cm,0.0,0.0));
+        }
+
+    `new LUT(cm, 0.0, 0.0)` is ij1's *unset* range, which is `Lut()`'s `None` here (see
+    `lut.Lut` on why the 0.0/0.0 sentinel is reproduced rather than replaced) — and it
+    does not matter either way, because `set_current_channel_lut` below overwrites both
+    fields from the channel's own. `LutLoader.showLut` is the caller, twice (`:124`,
+    `:132`). #372.
+    """
+    set_current_channel_lut(imp, Lut(table.palette))                # :680
+
+
+def set_current_channel_lut(imp, table):
+    """CompositeImage.setChannelLut(LUT), `:643-657` — the **no-channel** overload.
+
+        public void setChannelLut(LUT table) {
+            int c = getChannelIndex();
+            double min = lut[c].min;
+            double max = lut[c].max;
+            lut[c] = table;
+            lut[c].min = min;
+            lut[c].max = max;
+            if (mode==COMPOSITE && cip!=null && c<cip.length) { ... }
+            currentChannel = -1;
+        }
+
+    **Not `set_channel_lut` above.** That one is `setChannelLut(LUT, int)` (`:663-676`)
+    and takes the channel; this one asks `getChannelIndex()` for the current one and —
+    the difference that matters — **reads the channel's `min`/`max` out and puts them
+    back over the new table** (`:645-649`). So a palette installed through this door
+    never moves the display window, where one installed through the other carries
+    whatever range its `LUT` had. Two methods, seven lines apart in the same file,
+    opposite answers — which is why they are two names here rather than one with a
+    default channel, the way `get_channel_lut` can afford to be.
+
+    Its callers are `set_channel_color_model` above and `LutLoader.invertLut`'s composite
+    arm (`LutLoader.java:174`), and the second is where the range restore is the whole
+    point: `LUT.createInvertedLut` builds a table with no range at all.
+
+    `currentChannel = -1` (`:656`) is a cache invalidation with no counterpart:
+    `ImagePlus.color_model` derives the COLOR-mode answer from `luts[c]` on every read
+    rather than installing it on a channel change, which is what that property's
+    docstring is about. `cip[]` likewise — ADR 0007's plane source is the cache, the
+    sentence `set_channel_lut` above already states.
+
+    **It does not set `custom_luts`**, where `setChannelLut(LUT, int)` does (`:675`).
+    That is ij1's and it is why a `Image ▸ Lookup Tables` click on a composite leaves the
+    flag alone: the flag is the Channels tool's, and `LutLoader.showLut` is not it.
+    #372.
+    """
+    c = imp.position[0] - 1                                         # :644, :626
+    existing = imp.luts[c]                                          # :645-646
+    imp.luts[c] = Lut(table.palette, existing.min, existing.max)    # :647-649
+
+
 def set_luts(imp, luts):
     """CompositeImage.setLuts(LUT[]), `:590-597`.
 

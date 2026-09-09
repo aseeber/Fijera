@@ -405,9 +405,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: are two `_refuse` two-liners (the eleventh and twelfth), `image_statistics.get_histogram`'s
 #: unreachable fifth pixel type, and `_do_calculations`' two guards on a stack shape ij1's
 #: one-argument constructor cannot produce.
-MODULES = 140               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 152         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 38    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **140 -> 141, 152 -> 154 and 38 -> 39 with
+#: [#372](https://github.com/aseeber/PyFiji/issues/372)** — one module (`ij1/lut_loader.py`)
+#: for **fourteen** rows, which is the widest ratio the other direction this list has: #358
+#: was two modules for one row and this is one module for fourteen. Both are the same
+#: measurement read two ways — what a module costs has nothing to do with how many rows it
+#: answers, and a list of three counts is the only place that shows.
+#:
+#: The two raises are the shape #353's pair had — arms nothing measured can enter — and they
+#: differ from each other in exactly the way this pin's third number is for. `_open_text_lut`
+#: is a **whole body**: the method is the raise, because `ij.plugin.TextReader` is a class in
+#: another file and there is nothing of it to transcribe here. The URL arm of
+#: `_open_binary_lut` is **not**: it sits behind the `is_url` test at the top of a method that
+#: goes on to read a file, so `claim_audit.refusing_functions` cannot see it and the second
+#: count moves without the third.
+#:
+#: What no count here shows is that the *rows* are unaffected: `_open_text_lut` is reachable
+#: only by a file over 768 bytes that does not start with `ICOL`, and the fourteenth row's
+#: measured cell is a 224-byte file that enters no parse arm at all — `ij1/lut_loader.py`'s
+#: docstring is the reading, and it is the sentence this pin is not allowed to make.
+MODULES = 141               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 154         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 39    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

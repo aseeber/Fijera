@@ -355,7 +355,31 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: discriminating — which is #166's §4 arriving from the other side. A walk that gains a real
 #: edge rules fewer rows out, and this file's whole ruling is that its discrimination is a
 #: measure of its own incompleteness.
-DIGEST = "9edf6c61c0414cc00490ec9ec54a5822f2cf01fba12aec1893a4c7889c764417"
+#:
+#: Moved again by [#372](https://github.com/aseeber/PyFiji/issues/372), which added **no
+#: mechanism name at all** — the twenty-eight are the twenty-eight — and moved exactly one
+#: column: `sealed`'s `reaches` falls by **13 for every one of the 28** and its `ruled_out`
+#: rises by 13. Every other reading is unchanged to the row, on an unchanged population.
+#:
+#: **The fourteen rows that ticket built are measured *not* to be the cause**, which is the
+#: half worth writing down. `python tools/port_barrier.py --method LutLoader.run` says
+#: `refuses` with **138 refusals behind it** — the nearest two being that class's own
+#: `_open_binary_lut` and `_open_text_lut`, and then `OpenDialog._open` and `j_open` — and
+#: `--method LutLoader._show_lut` says `refuses` as well. So `sealed` cannot prune a single
+#: path through this new class, and a reader who assumed fourteen new built rows must be
+#: thirteen ruled-out ones would have the arithmetic nearly right and the mechanism wrong.
+#:
+#: What the ticket also added is three small methods **other** rows' paths run through:
+#: `image_processor.set_color_model` (`ImageProcessor.setColorModel`),
+#: `composite_image.set_current_channel_lut` (`CompositeImage.setChannelLut(LUT)`) and
+#: `lut.Lut.create_inverted_lut` (`LUT.createInvertedLut`). Each is transcribed with nothing
+#: refusing behind it, which is what a barrier is and what `sealed` prunes on. That is a
+#: **candidate** cause and it is left as one: this file's own ruling is that the walk derives
+#: a citation and not a verdict, and identifying which 13 of the 422 rows moved is a
+#: `--witness` per row rather than a reading of this table. The uniformity across all 28
+#: mechanisms is the evidence that whatever moved sits *above* the mechanisms rather than
+#: beside any of them.
+DIGEST = "2f85a219393fa419bf108c27e8dd49c84391bb70131e294670b1804effc66cb8"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
