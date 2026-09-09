@@ -20,6 +20,13 @@ import numpy as np
 # LUT.java:15,21 — a LUT is 256 entries of 8-bit RGB, and `bits` must be 8.
 SIZE = 256
 
+#: `LUT.nameKey`, LUT.java:10 — the `ImagePlus.setProp` key a palette's *name* is stored
+#: under, and the string is **not** what a reader guesses from the field name.
+#: `LutLoader.saveLUTName` writes it on every applied palette and clears it for `grays`
+#: (`LutLoader.java:150-160`); `imageProperties` is the store, so a saved TIFF carries it
+#: and `command_survey.prop_string` cannot see it. #372.
+NAME_KEY = "CurrentLUT"
+
 
 def _grayscale_palette() -> np.ndarray:
     ramp = np.arange(SIZE, dtype=np.uint8)
@@ -216,6 +223,29 @@ class Lut:
 
     def copy(self) -> "Lut":
         return Lut(self.palette.copy(), self.min, self.max)
+
+    def create_inverted_lut(self) -> "Lut":
+        """LUT.createInvertedLut, LUT.java:63-80 — the palette reversed, **range dropped**.
+
+            for (int i=0; i<mapSize; i++) reds2[i] = (byte)(reds[mapSize-i-1]&255);
+            return new LUT(8, mapSize, reds2, greens2, blues2);
+
+        **The three-argument constructor, so `min` and `max` are 0.0/0.0** — ij1's
+        "unset" for a `LUT`, which is `None` here (see this class's own docstring on the
+        sentinel). That is the whole difference from `image_processor.invert_lut`, which
+        is `ImageProcessor.invertLut` and reads the range *before* installing the new
+        model and writes it back *after* (`ImageProcessor.java:242-244`). The pair are
+        two methods with one loop in them and opposite answers about the display window.
+
+        The one caller of this method in ij1 is `LutLoader.invertLut`'s composite arm
+        (`LutLoader.java:174`), and `CompositeImage.setChannelLut(LUT)` puts the old
+        range straight back (`:645-649`) — so the drop is invisible *there* and would not
+        be for any other caller. #372.
+
+        `mapSize` is the palette's own length rather than 256, for `invert_lut`'s reason:
+        a two-entry indexed PNG exists (#57).
+        """
+        return Lut(np.ascontiguousarray(self.palette[::-1]))          # :74-79
 
 
 def grayscale() -> Lut:

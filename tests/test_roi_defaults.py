@@ -415,7 +415,13 @@ def test_a_group_above_zero_wants_a_lut_loader_and_group_zero_does_not():
     assert roi_module.group_color == (255, 255, 0)
     with pytest.raises(NotTranscribed) as exc:
         roi_module.set_default_group(7)
-    assert "ij.plugin.LutLoader.openLut" in str(exc.value)
+    # ~~`ij.plugin.LutLoader.openLut`~~ was the absence this message named until
+    # [#372](https://github.com/aseeber/PyFiji/issues/372) built it. What is left is the
+    # three lines around the call, and the message says which — a refusal whose stated
+    # reason has gone false is worse than either building the arm or deleting it
+    # (`ij.get_directory`'s own paragraph on the same shape).
+    assert "lut_loader.open_lut" in str(exc.value)
+    assert "LUT.getRGB" in str(exc.value)
     assert "Glasbey.lut" in str(exc.value)
 
 

@@ -81,7 +81,8 @@ from pyfiji.ij1 import (analyzer, benchmark, binner, browser_launcher, clipboard
                         command_finder, commands, contrast_enhancer, control_panel, edm,
                         event_listener, executer, fft, filters3d, frame_commands, gel_analyzer,
                         hotkeys, image_math, imagej, java_properties, lut_applier,
-                        memory_monitor, menus, new_plugin, options, overlay_commands, prefs,
+                        lut_loader, memory_monitor, menus, new_plugin, options,
+                        overlay_commands, prefs,
                         printer, profiler, rank_filters, roi_defaults_dialog, simple_commands,
                         thread_lister, thresholder, window_organizer, zoom)
 
@@ -4150,6 +4151,30 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `Top Hat...` were `runs` all along, because #328 put the
                                   # absence at the site rather than in `MENU_GAPS`.
                                   - len(contrast_enhancer.MENU_ROWS)
+                                  # **`- len(lut_loader.MENU_ROWS)` as of
+                                  # [#372](https://github.com/aseeber/PyFiji/issues/372)**,
+                                  # fourteen rows off `NotBuilt` and **fourteen** onto
+                                  # `runs` — the sixth term of that shape after `zoom`,
+                                  # `window_organizer`, `edm`, `binner` and
+                                  # `contrast_enhancer`, and by six rows the **largest**
+                                  # of them. `- len(zoom.MENU_ROWS)`' eight was the widest
+                                  # whole-class move this arithmetic had; a class whose
+                                  # thirteen palette rows are one `if`-ladder over one
+                                  # argument is what beat it, and the fourteenth row shares
+                                  # the ladder's own file reader.
+                                  #
+                                  # It is **not** the largest term here: `IMAGE_MATH_ROWS
+                                  # _307`'s seventeen is, and it credits fourteen to `runs`
+                                  # too — the same fourteen running rows out of one module,
+                                  # three tickets earlier. What this term has that #307's
+                                  # does not is the equality on both sides.
+                                  #
+                                  # Worth reading against `- UTILITIES_ROWS_321`'s eight,
+                                  # which is the same size in rows and the opposite in
+                                  # vocabulary: seven of those eight went onto
+                                  # `NeedsMechanism` and cost a mechanism name, and all
+                                  # fourteen of these run and cost none.
+                                  - len(lut_loader.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4338,6 +4363,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # would have been drawn — which is why the nine above it are
                                # the evidence and this one is the control.
                                + len(contrast_enhancer.BUILT_LABELS)
+                               # **`BUILT_LABELS` and the two spellings are equal again**,
+                               # for `zoom`'s reason and at nearly twice its size: every one
+                               # of `ij.plugin.LutLoader`'s fourteen arguments has a branch,
+                               # so the class adds nothing to `UNBUILT_ARMS`
+                               # ([#372](https://github.com/aseeber/PyFiji/issues/372)). The
+                               # thirteen palette rows share one `if`-ladder and the
+                               # fourteenth shares its file reader — which is why a class
+                               # with one unbuilt arm inside it (`openTextLut`) still has no
+                               # unbuilt *label*: the arm is behind a file-length gate rather
+                               # than behind an argument.
+                               + len(lut_loader.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -4540,7 +4576,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: class is `ij.plugin.Commands` and whose sentence is #305's `NeedsMechanism`. So a submenu
 #: that is *entirely* one class's at one tier survives at the other tier by a single row of
 #: another class, which is the narrowest margin any of these five entries has turned on.
-BACKLOG_GROUPS = 64
+#:
+#: **64 → 63 with [#372](https://github.com/aseeber/PyFiji/issues/372)**, and the cause is the
+#: first one a *sixth* time — `Image > Lookup Tables @ invariant` held exactly
+#: `ij.plugin.LutLoader`'s thirteen palette rows and all thirteen run. What is new is **why**
+#: the group was that small: at this ADR 0017 tier there is no install, so `Menus.addLuts`
+#: contributes none of the 36 `.lut` file rows `docs/wayfinder/luts-listing.tsv` records, and
+#: every one of those would still be in the backlog on `Executer.loadLut`'s rung. So this group
+#: is empty here and 36 rows deep against a real install — the only entry on this list whose
+#: move depends on which of ADR 0017's two tiers the count was taken at. `Apply LUT` is the
+#: submenu's other row and it is `ij.plugin.filter.LutApplier`'s, specimen-dependent and
+#: running since #154, so it was never in this group either.
+BACKLOG_GROUPS = 63
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -4783,7 +4830,24 @@ BACKLOG_GROUPS = 64
 #: `docs/wayfinder/contrast-enhancer-rows.md` §1. **Two modules per discharged row is the
 #: widest ratio this list records** — every earlier entry is one module or none, and #308's
 #: is one module for two rows.
-BACKLOG_ROWS = 283
+#: **283 -> 269 with [#372](https://github.com/aseeber/PyFiji/issues/372)**, fourteen of
+#: fourteen — which **ties** #307's fourteen as the largest single fall this number has
+#: taken and does not beat it. The entry above #307's says *"the largest single fall"* and
+#: it stays true; what separates the two at the same size is the residue. #307 left three
+#: rows behind out of seventeen, and this leaves **none**: every one of
+#: `ij.plugin.LutLoader`'s fourteen runs.
+#:
+#: Read it against #321's eight, too, which is the other big move nearby: seven of those
+#: eight stayed right here on a mechanism, so that ticket moved this figure by one. Same
+#: order of rows discharged, fourteen times the movement in this count — which is the
+#: sentence #321's own body asked for (*"do not read the backlog count as the oracle"*)
+#: seen from the end where the count happens to agree with the oracle.
+#:
+#: What made it available is that thirteen of the fourteen are *invariant* and their evidence
+#: was already committed — `command-effects.tsv:248-261` is a sha256 over each palette's 768
+#: bytes, so the arithmetic was graded before the module existed. `docs/wayfinder/
+#: lut-loader-rows.md` §1. No launch, and no reference taken.
+BACKLOG_ROWS = 269
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -5342,8 +5406,23 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: a class ticket because it *measures*, and its group `Process @ specimen-dependent` keeps
 #: four other rows on other classes. Read the two halves, never the total: a fifth time, and
 #: the first where the class half moves alone.
-TICKETS = 88
-TICKETS_BY_CLASS = 65
+#: **88 → 87 with [#372](https://github.com/aseeber/PyFiji/issues/372)**, 65 → 64 and 23 held,
+#: which is the class half moving alone for the **second** time in a row — and this one is the
+#: entry where a group goes *with* the ticket. `ij.plugin.LutLoader @ all tiers` was a class
+#: ticket because it **spans** (`File ▸ Import` and `Image ▸ Lookup Tables`, `ticket_key`'s
+#: first clause), and thirteen of its fourteen rows are the whole of
+#: `Image ▸ Lookup Tables @ invariant` at this ADR 0017 tier — so `BACKLOG_GROUPS` goes 64 → 63
+#: while `TICKETS_BY_SUBMENU` does not move at all.
+#:
+#: **That pair is only possible because of what a bare tree has in that submenu**, which is the
+#: thing to read here rather than the numbers: with no install `Menus.addLuts` adds none of the
+#: 36 `.lut` file rows (`docs/wayfinder/luts-listing.tsv`), so the group held exactly this
+#: class's thirteen. With an install it would hold 36 more, every one of them still
+#: `NeedsMechanism` on `Executer.loadLut`'s rung — so the *same ticket landing* empties a group
+#: at one tier of ADR 0017 and leaves it 36 rows deep at the other. Read the two halves, never
+#: the total; and read which tree the halves were counted on.
+TICKETS = 87
+TICKETS_BY_CLASS = 64
 TICKETS_BY_SUBMENU = 23
 
 
@@ -5515,8 +5594,19 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     #
     # So the two clauses are now each demonstrated as load-bearing on their own, which is what
     # this test claims in its name and what it could only half-assert for seven tickets.
+    # **62 → 61 with [#372](https://github.com/aseeber/PyFiji/issues/372), gap held at 26**,
+    # which is #351's signature rather than #353's or #358's: `ij.plugin.LutLoader` **spans**
+    # — `File ▸ Import` and `Image ▸ Lookup Tables` — so the `spans`-only rule would have
+    # raised the same ticket, and both counts fall together. Its `measures` clause is idle: all
+    # fourteen rows are invariant, so the class owes no purpose-built reference at all, which
+    # is why fourteen rows landed with no launch and no reference taken.
+    #
+    # Two consecutive entries have now been the `measures` clause alone and this one is
+    # neither clause's exclusive doing, so the pair of counts is doing what it was added for:
+    # 26 is the number of live tickets `spans` alone would not have raised, and it is unmoved
+    # because this ticket is not one of them.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 62
+    assert len(span_only) == 61
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -5539,11 +5629,18 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     assert sum(1 for v in owed.values() if len(v) > 1) == 9
     assert max(len(v) for v in owed.values()) == 8, (
         "`Image > Stacks @ specimen-dependent` is 10 rows and eight references")
-    # Drop `spans`: `LutLoader` and `NewPlugin` lose the only clause that gave them a ticket,
-    # because neither has a specimen-dependent row — 14 and 9 invariant rows across two
+    # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
+    # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.
+    #
+    # **`LutLoader` was the first of the two named here until
+    # [#372](https://github.com/aseeber/PyFiji/issues/372) discharged it**, which is the one
+    # way a named example expires: it was 14 invariant rows across two submenus, the largest
+    # this clause has ever carried, and it is now nobody's ticket. `Compiler` replaces it
+    # rather than the list shrinking to one, because a single example cannot show that the
+    # clause covers a *class* of tickets.
     assert count(set(), measuring) < TICKETS
-    for klass in ("ij.plugin.LutLoader", "ij.plugin.NewPlugin"):
+    for klass in ("ij.plugin.NewPlugin", "ij.plugin.Compiler"):
         assert klass in spanning and klass not in measuring
         assert not any(r["tier"] == command_survey.SPECIMEN_DEPENDENT
                        for r in backlog if r["klass"] == klass)
@@ -5709,7 +5806,19 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # coupling. A class whose rows are one submenu's entire backlog is the case the three rules
     # cannot be told apart on — which is worth recording because every other entry above is an
     # argument built on a disagreement, and this one shows what their agreement looks like.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (64, 120)
+    # **[#372](https://github.com/aseeber/PyFiji/issues/372) moves all three rules by one, and
+    # it is the second entry here where they agree** — 64/120 -> 63/119, and see the second
+    # rival's own paragraph below for its half. #326's is the other agreement and the two
+    # agree for opposite reasons: there a class's rows were one submenu's entire backlog at
+    # both tiers, and here they are one submenu's entire backlog at **one** tier while the
+    # class's other row is in a submenu group that survives on seven other classes'
+    # (`File ▸ Import @ invariant`). So `Image ▸ Lookup Tables @ invariant` empties, one line
+    # goes off every rule, and the fourteenth row costs none of them anything.
+    #
+    # The residual pair falling with it is the same event: an emptied group is one fewer
+    # coupling between a class and a `(submenu, tier)` key, and the only class in that group
+    # was this one.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (63, 119)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -5737,8 +5846,14 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # still in. Both therefore report a queue that has not shrunk, over a ticket that is
     # finished. Neither is wrong about its own rule; what neither can express is a row owing a
     # purpose-built reference of its own, which is the whole property the second clause names.
+    # **#372 moves this rival by one and its residual pairs by none — 78/17 -> 77/17.** The
+    # class spans, so `(klass, tier)` gave it exactly one key (`(LutLoader, invariant)`, every
+    # row being invariant) and finishing every row removes it with nothing to key back to:
+    # #303's `Animator` reading exactly, one ticket off and no ticket on. The pairs stand
+    # still here where the first rival's fall by one, because a residual pair is a coupling
+    # between a class and a **submenu** group and this rule never put this class in one.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (78, 17)
+                 else (r["submenu"], r["tier"])) == (77, 17)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
