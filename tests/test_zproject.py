@@ -1245,11 +1245,23 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     `Executer.run` silently ignores an unknown label, so a registered-but-unbuilt row
     is the only way a click can *say* anything. #15 refused silence for exactly this
     reason.
+
+    **The specimen was `Add Slice` until
+    [#388](https://github.com/aseeber/PyFiji/issues/388) built it**, and the substitution is
+    the property working rather than a repair: this assertion is about `NotBuilt` still
+    answering *some* row of this submenu, and the specimen is whichever row has not been
+    built yet. `Images to Stack` is the one nearest the old one — `ij.plugin.ImagesToStack`,
+    the class `StackEditor.convertImagesToStack` constructs in two lines and which
+    `stack_editor` deliberately names as absent rather than gapping, because the missing
+    thing is a class and not an arm.
+
+    The loop above it is the half that does not move: **every** row of the submenu answers a
+    click, whichever of the four outcomes it answers with.
     """
     for label in menus.props_commands("Stacks"):
         assert label in executer.COMMANDS, label
-    with pytest.raises(NotTranscribed, match=r'ij\.plugin\.StackEditor\("add"\)'):
-        executer.Executer("Add Slice").run()
+    with pytest.raises(NotTranscribed, match=r"ij\.plugin\.ImagesToStack"):
+        executer.Executer("Images to Stack").run()
 
 
 def test_the_animator_rows_keep_their_own_registration_rather_than_a_refusal():
