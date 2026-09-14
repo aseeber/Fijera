@@ -1,6 +1,6 @@
 """TRANSCRIPTION — ij/plugin/StackEditor.java, its two stack-editing rows.
 
-278 lines, **three** menu rows, and ij1's own class comment names all three: *"Implements
+330 lines, **three** menu rows, and ij1's own class comment names all three: *"Implements
 the AddSlice, DeleteSlice and 'Stack to Images' commands"* (`:11`).
 
     Image ▸ Stacks ▸ Add Slice         ij.plugin.StackEditor("add")       IJ_Props.txt:147
@@ -98,7 +98,7 @@ Four things, and none of them is on either running row's route.
 * **`convertStackToImages`** (`:240-310`) — `MENU_GAPS`, above.
 * **`convertImagesToStack`** (`:236-238`), two lines that construct `ij.plugin.ImagesToStack`
   and run it. It has no row on this class — `Image ▸ Stacks ▸ Images to Stack` is
-  `ij.plugin.ImagesToStack` in its own right (`IJ_Props.txt:146`) — so what is absent is a
+  `ij.plugin.ImagesToStack` in its own right (`IJ_Props.txt:153`) — so what is absent is a
   class, not an arm, and naming a mechanism for it would put something in the queue with no
   row behind it. `Commands.run`'s `ij` argument is the same shape and takes the same answer.
 * **`imp.repaintWindow()`** at `:154` and `:232`, and `imp.updateAndDraw()` at `:151`

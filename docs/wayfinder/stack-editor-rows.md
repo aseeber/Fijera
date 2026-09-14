@@ -113,8 +113,9 @@ PyFiji's dimensions the plane source's shape, so they can never be stale; the in
 handed to the image by `image_stack.set_stack` when the repair moved the triple, read once by
 `set_current_slice`, and ended by `dimensions()`, `set_dimensions` or `set_position` — the
 three routes through which ij1 repairs. **`Add Slice`'s cell is the whole reason the field
-exists**: `grep _stale_dimensions` finds one writer and one reader, and no other row in the
-tree asks `setCurrentSlice` a question whose answer depends on ij1's repair not having run.
+exists**: it has one writer (`image_stack.set_stack`), one reader (`set_current_slice`) and
+three clears, and no other row in the tree asks `setCurrentSlice` a question whose answer
+depends on ij1's repair not having run.
 
 `test_add_slice_leaves_the_position_where_specimen_a_did` asserts b's six agreeing keys, b's
 recorded `img.pos`, a's recorded `img.pos`, and PyFiji's answer — so the divergence is a
@@ -263,7 +264,7 @@ what the test drives.
   widget on screen, which is the whole reason this row refuses rather than nearly working.
 * **`ij.plugin.ImagesToStack`** — `convertImagesToStack` (`:236-238`) is two lines that
   construct it. It has no row on *this* class (`Image ▸ Stacks ▸ Images to Stack` is that class
-  in its own right, `IJ_Props.txt:146`), so what is absent is a class rather than an arm and
+  in its own right, `IJ_Props.txt:153`), so what is absent is a class rather than an arm and
   naming a mechanism for it would put something in the queue with no row behind it.
 * **`ImagePlus.setIJMenuBar`** (`:286`) is reached only by the refusing row, and its whole
   reach is `ImagePlus.show`'s `IJ.wait(25)` and the AWT menu bar a window installs on macOS.

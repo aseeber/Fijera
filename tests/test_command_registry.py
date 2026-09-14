@@ -1002,7 +1002,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # neither of those. It is `WindowManager.java`, and it arrives on a **different row**:
     # `Image ▸ Put Behind [tab]` named `IJ.selectWindow` until #388 built that method, and
     # what the row is actually waiting on is one call further down,
-    # `WindowManager.setCurrentWindow` at `:31-60`.
+    # `WindowManager.setCurrentWindow` at `:31-55`.
     #
     # That is the stale-sentence shape stated from inside this set. A mechanism sentence names
     # the *first* thing missing, so building that thing moves the sentence rather than

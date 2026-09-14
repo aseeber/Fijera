@@ -137,7 +137,7 @@ NOT_TRANSCRIBED = {
              "(Commands.java:44-45) is a no-op and File > Quit would be a menu row that "
              "does nothing"),
     "tab": ("WindowManager.setCurrentWindow, which makes a window other than the front one "
-            "current (WindowManager.java:31-60) — the trimProcessor, the saveRoi and the "
+            "current (WindowManager.java:31-55) — the trimProcessor, the saveRoi and the "
             "Window-menu checkmark. WindowManager.putBehind walks the image list backwards "
             "and hands the result to IJ.selectWindow (:516), whose poll then waits for the "
             "manager to agree and falls to this call when it does not (IJ.java:1609-1611). "

@@ -1053,7 +1053,7 @@ class Ij:
           reads them.
         * **`WindowManager.setCurrentWindow(win)`** (`:1610`), the timeout arm — which does
           `trimProcessor`, `saveRoi` and the window-menu checkmark on the way
-          (`WindowManager.java:31-60`) and is what `putBehind` is waiting for. Raised rather
+          (`WindowManager.java:31-55`) and is what `putBehind` is waiting for. Raised rather
           than silently skipped, because a caller that reaches it wanted a *different* image
           to become current and would otherwise be told nothing happened.
 
@@ -1087,7 +1087,7 @@ class Ij:
             raise NotTranscribed(                            # :1609-1611
                 "WindowManager.setCurrentWindow, which IJ.selectWindow falls to after its "
                 "one-second poll gives up (IJ.java:1609-1611) — the trimProcessor, saveRoi "
-                "and Window-menu checkmark of WindowManager.java:31-60. ij1/window_manager "
+                "and Window-menu checkmark of WindowManager.java:31-55. ij1/window_manager "
                 "holds the image list and no windows, so nothing here can make a window "
                 "other than the current one current")
         # `:1608`'s `return`, which is what falling off the end of this method is.

@@ -24,8 +24,8 @@ rather than on taste. The first is that a is derivable from the source and b is 
 1826-1828`) and `verifyDimensions` repairs those fields only from the four dimension
 *getters* (`:1281`, `:1291`, `:1301`, `:1340`), so between `setStack(null, stack)` and
 `setSlice(n+1)` — adjacent statements at `StackEditor.java:44-45` — the field still holds the
-**old** count, no axis spans the stack, and the triple is left where it was. That is what a
-recorded. The second is that a was measured **twice**: `docs/wayfinder/cell-reproducibility.
+**old** count, no axis spans the stack, and the triple is left where it was. That is a's
+answer, statement for statement. The second is that a was measured **twice**: `docs/wayfinder/cell-reproducibility.
 tsv:177` says this row reproduces, and `tools/cell_reproducibility.py`'s own docstring says
 that census is two runs of **specimen a**. b was measured once.
 
