@@ -861,13 +861,31 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     what puts the third here is not the class but the single line `win.close()` at
     `StackEditor.java:301`. So the queue's grouping cuts across the ticket unit, which is the
     strongest argument the mechanism queue has for existing beside the backlog.
+
+    **78 with [#335](https://github.com/aseeber/PyFiji/issues/335): three rows, one new
+    name, and the split is the ticket's finding.** `Image ▸ Color`'s six backlog rows come
+    apart into three that run and three that refuse, and the three refusals are **not** one
+    kind of thing even though a reading of the submenu's name would make them so:
+    `Channels Tool...` and `Color Picker...` are two more of the eighteen rows on
+    *a non-image top-level window*, and `Show LUT` waits on something no row in this queue
+    had waited on before — `command-effects.tsv:173`'s `img.px=2c623b95` is a 326x188 picture
+    drawn entirely by `java.awt.Graphics2D`, so what the row cannot do is rasterise rather
+    than compute. Fifteen of the queue's rows record an `img.px` term; this is the one whose
+    pixels are a *drawing* and not a transform of the specimen. That is the twenty-ninth name,
+    and the argument for it being a name at all is that PyFiji *has* the drawing API
+    (`pyfiji/painter.py`) and not the pixels it produces.
+
+    Read beside #388's one row and no name, because the pair prices the same question from
+    both ends: a mechanism queue grows a name when a row stops somewhere nothing has stopped
+    before, and six rows of one submenu can produce one name while three rows of one class
+    produce none.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 75, (
+    assert sum(counts) == len(live) == 78, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1021,7 +1039,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
                        "MemoryMonitor.java", "PlugInFrame.java",
                        "ImportDialog.java", "TextWindow.java",
-                       "WindowManager.java"}, sources
+                       "WindowManager.java",
+                       # **Thirty-three as of
+                       # [#335](https://github.com/aseeber/PyFiji/issues/335)**, and all three
+                       # of its refusals cite their own class -- the `ThreadLister` convention,
+                       # the refusing class being the sentence's subject. `Channels.java` and
+                       # `ColorPicker.java` because each of those rows stops on its own
+                       # `super(...)`, and `LutViewer.java` because the whole of what that row
+                       # cannot do is one span of one method (`:49-119`). **Three rows, three
+                       # files, and not one arm stopping in somebody else's class** -- the
+                       # opposite of #331's four, and the reason is that a row stopping at
+                       # statement one has nowhere else to cite.
+                       "Channels.java", "ColorPicker.java",
+                       "LutViewer.java"}, sources
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,228 @@
+# `Image > Color`'s six remaining rows, and the three that were measured doing nothing
+
+[6 unbuilt rows in Image > Color, all at the invariant
+tier](https://github.com/aseeber/PyFiji/issues/335). One submenu at one tier is ADR 0014's
+ticket unit, and this is the **fourth** submenu ticket, after
+[#351](https://github.com/aseeber/PyFiji/issues/351)'s `Process > Binary`,
+[#321](https://github.com/aseeber/PyFiji/issues/321)'s `Plugins > Utilities` and
+[#331](https://github.com/aseeber/PyFiji/issues/331)'s `File > Import`. #351's four rows
+were all one class's; #321's eight were eight classes, #331's seven were seven, and these
+six are six. ADR 0014:156-159 is why the last three look like that: *at the invariant tier
+the class is scattered and the submenu is the only coherent unit*.
+
+> **Three of the six rows were measured doing nothing but reaching a type guard**, because
+> neither of ADR 0014's specimens is multichannel, RGB, or a 2-or-3-slice stack. So half of
+> this submenu's remaining evidence is three error messages, and the three rows it grades
+> are the three this ticket could build.
+
+| row | class | first absence | verdict | mechanism |
+|---|---|---|---|---|
+| `Split Channels` | `ij.plugin.ChannelSplitter` | none on the measured arm | **runs** | — |
+| `Arrange Channels...` | `ij.plugin.ChannelArranger` | none on the measured arm | **runs** | — |
+| `Stack to RGB` | `ij.plugin.RGBStackConverter` | none on the measured arm | **runs** | — |
+| `Channels Tool...` | `ij.plugin.frame.Channels` | `super("Channels")`, `:53` | refuses | a non-image top-level window |
+| `Color Picker...` | `ij.plugin.frame.ColorPicker` | `super("CP")`, `:25` | refuses | a non-image top-level window |
+| `Show LUT` | `ij.plugin.filter.LutViewer` | `IJ.getInstance().createImage`, `:48` | refuses | `java.awt.Graphics2D`'s own rasterisation |
+
+**Six rows, three built, three refusals, and one new mechanism name.** Read the figures off
+`.venv/Scripts/python.exe tools/command_survey.py --pane mechanism`; the table above is what
+each row's own module declares, and `tests/test_image_color_rows.py` derives the tally from
+the registry rather than from this file.
+
+## 1. The specimens decide the ticket, and the class line counts do not
+
+`docs/wayfinder/command-effects.tsv:166`, `:168` and `:171` are three `THREW` cells with one
+line of log each and both specimens agreeing:
+
+| row | what the reference recorded, on `a` and on `b` |
+|---|---|
+| `Split Channels` | `Split Channels: Multichannel image required` |
+| `Arrange Channels...` | `Channel Arranger: Image must have more than one channel` |
+| `Stack to RGB` | `(Fiji Is Just) ImageJ: A 2 or 3 image stack, or a HyperStack, required` |
+
+ADR 0014's specimens are `64x64x17:8bit` and `96x64x16:16bit`, both plain z-stacks: one
+channel, not composite, not RGB, and 17 or 16 slices. Every one of those three guards is a
+test the specimens fail, so the recorded click stops in the first four statements of each
+class and the 152, 353 and 291 lines underneath are graded by nothing at all.
+
+**This is [#365](https://github.com/aseeber/PyFiji/issues/365)'s finding a second time**, on
+a different submenu and a different set of classes — there, five of `Image > Type`'s seven
+rows were measured reaching a type guard for the same reason. Two tickets is enough to say
+what the shape is: it is a property of the **specimen set** and not of any submenu, and any
+ticket whose rows want a kind of image ADR 0014 does not have will read the same way.
+
+The consequence for pricing is the one worth carrying forward. A ticket author reading class
+sizes would have put `ij.plugin.frame.ColorPicker` (414 lines) and
+`ij.plugin.ChannelArranger` (353) at the top of the cost list and `ij.plugin.filter.LutViewer`
+(129 plus a 47-line window class) at the bottom. The measured order is the other way up:
+the 414-line class is a `PlugInDialog` that refuses at statement one, and the 129-line one
+draws every pixel of its own output with Java2D, which is the one thing in this submenu no
+amount of transcription reaches.
+
+## 2. What "built" means for a row whose measured click is an error
+
+`executer.is_built` asks what the *recorded* click does, and `gel_analyzer.BUILT_LABELS`
+states the rule: *"what puts a label here is that the click `command-effects.tsv` recorded
+completes"*. All three of the built rows have a reachable arm that raises:
+
+* `Split Channels` refuses inside `split`'s non-RGB branch, on `ij.plugin.HyperStackReducer`;
+* `Arrange Channels...` refuses at its `GenericDialog`'s `ThumbnailsCanvas` panel;
+* `Stack to RGB` refuses on a `CompositeImage`'s blended `getImage()`.
+
+None of the three is a `MENU_GAPS` entry and none costs the mechanism vocabulary a name,
+because a mechanism is what a *row* waits on and none of these rows is waiting: each is
+answered, and it is one of its own arms that is not. `gel_analyzer`'s `Select First Lane` is
+the precedent (*"refuses on the are-the-lanes-horizontal arm and is still built"*), and
+`commands.MENU_ROWS`' `Open...` and `Image...` are the older pair.
+
+`tools/port_barrier.py`'s `WHOLE_BODY_REFUSALS` pin is where the difference is visible from
+the other side: three of this ticket's seven new raises are inside a `def` that does work
+first, and four are a `def` that *is* the raise.
+
+## 3. `Stack to RGB`'s three arms converge on one absent pair
+
+This is the finding that made a 291-line class the cheapest of the three to answer.
+`RGBStackConverter.run` (`:17-49`) forks three ways after its guards, and two of the three
+end at the **same call**:
+
+    composite                  compositeToRGB    -> a CompositeImage's blended getImage()
+    GRAY16                     sixteenBitsToRGB  -> ImageConverter.convertRGBStackToRGB  (:248)
+    GRAY8, 2 or 3 slices       the else arm      -> ImageConverter.convertRGBStackToRGB  (:45)
+
+`ij1/image_converter.py` has refused `convertRGBStackToRGB` since #59 — its body is
+`ColorProcessor.setRGB` of three byte planes and then `ImagePlus.setImage(Image)` and
+`ImagePlus.killStack`, neither of which ADR 0007's plane source has a door for — so two of
+the three arms are waiting on something this ticket's own file does not own. The 16-bit arm's
+work is transcribed anyway (a crop to the ROI and a scaled `convertToByte` per slice,
+`:238-243`), because it is arithmetic and it is the only arm of this row that can change the
+image's dimensions.
+
+The composite arm is the one with an absence of its own, and it has it twice: both
+`compositeImageToRGB` (`:180`) and `convertHyperstack` (`:148`) build a `ColorProcessor` out
+of `imp.getImage()` — the pixels a composite *displays* once its channels have been mixed
+through their LUTs. `ij1/image_plus.display_image` is the single-plane form and
+`ij1/composite_image.py` holds the modes and the per-channel LUTs; the mix is what neither
+has.
+
+## 4. `Show LUT`'s oracle is a digest of a drawing, not of a transform
+
+`command-effects.tsv:173` records a third image appearing on both specimens:
+`img.title=Look-Up Table`, `img.w=326`, `img.h=188`, `img.bd=24`, `img.px=2c623b95`. Every
+other row in this submenu is graded by a message, a window title or an unmoved image; this
+one is graded by the bytes of a picture.
+
+The picture is drawn entirely with `java.awt.Graphics2D` (`LutViewer.java:49-119`) — a frame,
+256 `drawLine` steps per channel, `LookUpTable.drawColorBar`, and three `SansSerif` 12
+`drawString`s with `KEY_TEXT_ANTIALIASING` on. **PyFiji has the drawing API and not the
+pixels**: `pyfiji/painter.py` is `java.awt.Graphics` narrowed to what reproducing ij1's chrome
+needs, and `ui/painter.py` satisfies it through Qt, where the oracle is a screenshot. So the
+mechanism is named for the rasterisation and not for the interface, which is #290's rule —
+*a mechanism is named for what a row waits on* — applied to a case where naming the class
+would price a seam this project built.
+
+`mechanism_reach.SITES` points at `ij.LookUpTable.drawColorBar`, and that site is
+**deliberately narrower than its mechanism**: it is the one method on the path that ij1
+itself writes and that takes a `Graphics`, and `grep -rn drawColorBar ij/` finds exactly two
+lines in the pinned tree — the declaration and this row's single call. That is why the name
+went into `mechanism_reach.NARROW` on the same commit, as its fifth and narrowest member.
+
+**One half of the row is derivable without the pixels and it checks.** `imageWidth = width +
+2*xMargin` and `imageHeight = height + 3*yMargin` over `256`, `35`, `128` and `20` give
+326x188, which is what the running Fiji recorded. `lut_viewer.IMAGE_WIDTH` and
+`IMAGE_HEIGHT` are written as that arithmetic and
+`test_the_derived_frame_is_the_one_the_reference_measured` joins the two sides.
+
+## 5. Two windows, one mechanism, and neither window is named after its row
+
+`ij.plugin.frame.Channels` and `ij.plugin.frame.ColorPicker` both extend
+`ij.plugin.frame.PlugInDialog`, whose constructor is the site
+*a non-image top-level window* has named since #321. Each class's `run` is its constructor
+and each constructor's first statement is `super(...)`, so both refusals are at statement
+one and both add nothing to the vocabulary.
+
+The pair is worth reading for one detail a census would get wrong: **a row's label and its
+window's title are different facts.** `Channels Tool...` opens a window called `Channels`
+and `Color Picker...` opens one called `CP` (`ColorPicker.java:25`), which is why
+`command-effects.tsv:170` and `:176` read `dlg=Channels[Channels]` and `dlg=ColorPicker[CP]`
+— `class[title]`, agreeing twice for one row and differing twice for the other.
+`ij1/memory_monitor.py` found the same thing (`Monitor Memory...` opening `Memory`), and
+`Show LUT` is a third instance one line further on: its window is titled `Look-Up Table`.
+
+Both rows' tiers were argued over and both are `invariant` now.
+`run_order_tiers.SETTLED` records each as *"read as the singleton dialog and measured as the
+dismisser's poll"* — the specimen-dependence #163 saw here was the reference's own sampling
+and not these classes.
+
+## 6. What the six cost, and the three numbers that disagree about it
+
+* **The destination moves by six**, which is what `destination_check.py 335` asks: no row of
+  the ticket is `NotBuilt` or `an unbuilt arm` any more.
+* **The backlog moves by three**, 255 to 252, because a `NeedsMechanism` row stays in the
+  backlog by #147's precedent — it is the *mechanism* queue's number now and it turns green
+  the day that mechanism lands.
+* **The mechanism queue moves by three**, 75 to 78, and by one *name*, 28 to 29.
+
+The gap between the first two numbers is three, which is #331's exactly — it discharged
+seven and moved four — and nowhere near #321's seven, where all but one of eight rows
+refused. The reason is not the classes: it is that `Image > Color` is half windows and
+pictures and half arithmetic, and only the arithmetic half was ever this ticket's to
+build.
+
+## 7. Two things this ticket moved that were not its rows
+
+**`ChannelSplitter.splitRGB` went home.** `ij1/filters3d.py` had held that static since #88
+on the stated ground that *"it is the only piece of that class anything uses"*, and that
+ground expired the moment `ij1/channel_splitter.py` existed. It is
+`channel_splitter.split_rgb_stack` now — named for the *stack* overload, because
+`ChannelSplitter` has two `splitRGB` and a Python module cannot. #90 made the same trade for
+`ColorProcessor.getRGB`/`setRGB` and `RGBStackMerge.mergeStacks`; this is its fourth
+instance, and `test_the_split_moved_out_of_filters3d_and_the_arithmetic_did_not` asserts both
+halves — that the second spelling is gone, and that what replaced it produces what it did.
+
+**Four refusals in three other files moved one call down.** Building a class retires every
+sentence that named it, which is #388's rule, and this ticket's two built collaborators
+(`ChannelSplitter.split` and `ij.plugin.RGBStackConverter`) were named by four:
+
+| file | said | says |
+|---|---|---|
+| `ij1/filters3d.py` | `ChannelSplitter.split` | `ij.plugin.HyperStackReducer` |
+| `ij1/binner.py` | `ChannelSplitter.split` | `ij.plugin.HyperStackReducer` |
+| `ij1/converter.py` | `ij.plugin.RGBStackConverter` (291 untranscribed lines) | *nothing* — the arm is a call now |
+| `ij1/stack_converter.py` | `RGBStackConverter.convertToRGB` (291 untranscribed lines) | *nothing* — the arm is a call now |
+
+`docs/wayfinder/smfret-calls.md` carried the first of those sentences too and is corrected in
+the same commit. `tools/claim_audit.py` caught that one and none of the other three, which is
+its own documented boundary: it reads committed **prose** and the other three were refusal
+strings in code.
+
+## 8. What is not done
+
+* **`ij.plugin.HyperStackReducer`** now has three callers waiting on it —
+  `filters3d.filter_hyperstack`, `binner`'s z-bin arm and `channel_splitter.split`'s non-RGB
+  branch — and no file of this tree holds any part of it. It is a class with no menu row, so
+  no row ticket will ever be handed it; it is library work, in the shape
+  `ij.process.MedianCut` and `ij.process.ColorSpaceConverter` are already in.
+* **A composite's blended `getImage()`**, which is `Stack to RGB`'s composite arm and is also
+  what `Image > Color > Make Composite` ([#357](https://github.com/aseeber/PyFiji/issues/357))
+  will meet from the other side. `composite_image.py` has the modes and the LUTs.
+* **`GenericDialog.addPanel`**, which `Arrange Channels...` wants for a `Canvas` that paints
+  one 100-pixel icon per channel and reorders them under the pointer. Nothing else in the
+  backlog asks for it today.
+* **`ij.gui.ImageWindow.setNextLocation`**, named by `rgb_stack_converter.convert_to_rgb`'s
+  `win!=null` half. `ij1/image_window.py` has `next_location`, which is the cascade this
+  would override.
+* **`src/pyfiji/ij1/__init__.py`'s prose census names fewer than half the package**, and
+  this ticket adds six modules to the half it does not name — all six, with no exception of
+  `raw`'s kind. Derived with `import-rows.md` §8's own one-liner rather than counted:
+
+  ```bash
+  .venv/Scripts/python.exe -c "import io,pathlib; init=io.open('src/pyfiji/ij1/__init__.py',encoding='utf-8').read(); mods=[p.stem for p in pathlib.Path('src/pyfiji/ij1').glob('*.py') if p.stem!='__init__']; print(len(mods), sum(m not in init for m in mods))"
+  ```
+
+  It answered **130 modules, 68 unnamed** on the commit that landed this ticket, against
+  #331's 123 and 61 — seven modules arrived in between and seven of them went unnamed, so
+  the named half has not grown at all since that reading. Twelve landings have now moved the
+  figure and not the census.
+  [#351](https://github.com/aseeber/PyFiji/issues/351) ruled that adding a line per ticket
+  would hide the lapse rather than fix it, so it wants its own ticket — and this is the
+  third iteration in a row to say so.

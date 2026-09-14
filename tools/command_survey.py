@@ -952,6 +952,37 @@ MECHANISM_NAMES = (
     # `ImagePlus.addImageListener`, `Roi.addRoiListener`), unlike the growth pass and
     # `PrinterJob` two entries up, so there was a node to point at.
     ("a listener registry", r"listener registr"),
+    # [#335](https://github.com/aseeber/PyFiji/issues/335)'s **one**, over one of
+    # `Image > Color`'s six rows -- and the reason it is only one is the ticket's finding:
+    # two of those six end in a window that is not an image, which
+    # `a non-image top-level window` above has named since this table existed, and three
+    # are measured reaching a type guard and are therefore built.
+    #
+    # `Show LUT` is the row. Its recorded observable is a **picture**:
+    # `command-effects.tsv:173` carries `img.w=326; img.h=188; img.bd=24;
+    # img.px=2c623b95`, so unlike every other entry in this table the thing PyFiji would
+    # have to produce is a digest and not a behaviour. `LutViewer.run` draws all of it into
+    # an off-screen image with `java.awt.Graphics2D` -- a frame, 256 `drawLine` steps per
+    # channel, `LookUpTable.drawColorBar`, and three `SansSerif` 12 `drawString`s with
+    # `KEY_TEXT_ANTIALIASING` on (`LutViewer.java:49-119`).
+    #
+    # **Named for the rasteriser and not for `java.awt.Graphics2D`**, which is the opposite
+    # of the two entries above whose sites are not ij1 classes -- here the difficulty is
+    # that PyFiji *has* the API. `pyfiji/painter.py` is `java.awt.Graphics` narrowed, and
+    # `ui/painter.py` satisfies it through Qt; naming the interface would price a seam this
+    # project built and would make the row read as unreachable by a walk that can see the
+    # calls. What is absent is the pixels those calls produce, and #290's ruling -- a
+    # mechanism is named for what a row waits on -- puts the name on the rasterisation.
+    #
+    # **`mechanism_reach.SITES` points at `ij.LookUpTable.drawColorBar`**, the one ij1
+    # method on this row's path that takes a `java.awt.Graphics` and therefore the only
+    # node a class-graph walk can be seeded on. The `drawString`s and `drawLine`s are
+    # Java2D's own and have no ij1 node at all, which is the growth pass's problem
+    # (`GridBagLayout's column-growth pass`) arriving from the other direction: there the
+    # site over-reports because it is reached without being the whole mechanism, and here
+    # it under-reports because most of the mechanism is below ij1 entirely. Both are said
+    # rather than hidden.
+    ("java.awt.Graphics2D's own rasterisation", r"Graphics2D's own rasterisation"),
 )
 
 

@@ -512,9 +512,39 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: done its work, and `convert_stack_to_images` is a `def` that *is* an address — the shape
 #: that usually moves this number — and did not move it, because
 #: `claim_audit.refusing_functions` reads the sentence and not the shape.
-MODULES = 152               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 180         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 43    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **152 -> 158, 180 -> 186 and 43 -> 47 with
+#: [#335](https://github.com/aseeber/PyFiji/issues/335)** — **six** modules for six rows, which
+#: is the *submenu* unit's cost stated plainly: `Image ▸ Color`'s six remaining rows are six
+#: ij1 classes, so there is no class to amortise a file over. #331's seven-for-seven is the
+#: same arithmetic one row longer, and it is still the widest this pin has moved in a single
+#: ticket.
+#:
+#: Read against #388's one-for-three, which is the other end of the same range: what decides the
+#: ratio is whether the ticket's rows share a class, and ADR 0014:156-159 already says that a
+#: submenu ticket exists precisely when they do not.
+#:
+#: **The second count is +6 net over +7 -1, and the departure is the interesting half for the
+#: third time** (#358's and #372's are the other two). The seven arrivals are three `_refuse`
+#: two-liners (`channels`, `color_picker`, `lut_viewer`), `channel_splitter.split`,
+#: `channel_arranger.ChannelArranger.run`, `rgb_stack_converter.convert_to_rgb` and
+#: `rgb_stack_converter.composite_to_rgb`. The one departure is
+#: `stack_converter.StackConverter.convert_to_rgb`, which stopped refusing because the class
+#: it named — `ij.plugin.RGBStackConverter` — is what this ticket transcribed: its composite
+#: arm is a **call** now, and what comes back out of that call is the other module's refusal.
+#: #372's `lut_loader._open_text_lut` is the precedent and this is its shape exactly, one
+#: module over.
+#:
+#: **The third count is +4 with no departure**, which is the pair worth reading together. The
+#: four are the three `_refuse` helpers and `composite_to_rgb` — #363's shape, a `def` that is
+#: an address for a row's single sentence. Three of the seven arrivals are *not* whole-body
+#: because they do work first: `split` returns three images on its 24-bit arm,
+#: `ChannelArranger.run` answers two guards and computes its pattern string, and
+#: `convert_to_rgb` refuses only the `win!=null` half of its fork. And the departure is not a
+#: whole-body one either, which is why 43 loses nothing: `StackConverter.convert_to_rgb` had
+#: always done its dimension arithmetic before reaching the arm that raised.
+MODULES = 158               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 186         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 47    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

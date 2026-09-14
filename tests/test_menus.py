@@ -77,10 +77,12 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, avi_reader, benchmark, binner, browser_launcher, clipboard,
+from pyfiji.ij1 import (analyzer, avi_reader, benchmark, binner, browser_launcher,
+                        channel_arranger, channel_splitter, channels, clipboard,
+                        color_picker,
                         command_finder, commands, contrast_enhancer, control_panel, edm,
                         event_listener, executer, fft, file_info_virtual_stack, filters3d,
-                        frame_commands, gel_analyzer,
+                        frame_commands, gel_analyzer, lut_viewer, rgb_stack_converter,
                         hotkeys, image_math, imagej, java_properties, list_virtual_stack,
                         lut_applier,
                         lut_loader, memory_monitor, menus, new_plugin, options,
@@ -3062,6 +3064,37 @@ IMPORT_ROWS_331_RUN = (len(text_reader.MENU_ROWS)
                        + len(xy_reader.MENU_ROWS)
                        + len(list_virtual_stack.MENU_ROWS))
 
+#: `Image ▸ Color`'s six remaining rows, [#335](https://github.com/aseeber/PyFiji/issues/335)
+#: — the **third** submenu term in this arithmetic after #321's and #331's, and the third
+#: where the `len()`s come out of as many files as there are rows. Three onto `runs` and three
+#: onto `NeedsMechanism`, so `NotBuilt` loses all six and the matching addition below is
+#: `IMAGE_COLOR_ROWS_335_RUN`.
+#:
+#: Six `len()`s rather than `6`, for `UTILITIES_ROWS_321`'s reason: the day Java2D's
+#: rasterisation lands, `lut_viewer` moves a label from `MENU_GAPS` to `MENU_ROWS` and this
+#: total is expected **not** to move, while the split below does.
+#:
+#: **The split is drawn by the reference and not by the classes**, which is this term's own
+#: finding. Three of the six are measured reaching a type guard —
+#: `command-effects.tsv:166`, `:168` and `:171` are all `THREW` on both specimens, because
+#: neither of ADR 0014's specimens is multichannel, RGB, or a 2-or-3-slice stack — so those
+#: three rows' recorded clicks complete here and `executer.is_built` calls them built.
+#: The other three are two windows and a picture. A term keyed on the classes would have
+#: priced `ij.plugin.RGBStackConverter`'s 291 lines above
+#: `ij.plugin.frame.ColorPicker`'s 414 and got the answer backwards.
+IMAGE_COLOR_ROWS_335 = (len(channel_splitter.MENU_ROWS)
+                        + len(channel_arranger.MENU_ROWS)
+                        + len(rgb_stack_converter.MENU_ROWS)
+                        + len(channels.MENU_GAPS)
+                        + len(color_picker.MENU_GAPS)
+                        + len(lut_viewer.MENU_GAPS))
+
+#: The three of those six that run, spelled as the same three `len()`s so that a label
+#: moving out of a gap changes this and not `IMAGE_COLOR_ROWS_335`.
+IMAGE_COLOR_ROWS_335_RUN = (len(channel_splitter.MENU_ROWS)
+                            + len(channel_arranger.MENU_ROWS)
+                            + len(rgb_stack_converter.MENU_ROWS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -4281,6 +4314,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # arithmetic now name one mechanism from two files.
                                   - len(stack_editor.MENU_ROWS)
                                   - len(stack_editor.MENU_GAPS)
+                                  # **`- IMAGE_COLOR_ROWS_335` as of
+                                  # [#335](https://github.com/aseeber/PyFiji/issues/335)**,
+                                  # six rows off `NotBuilt`, three onto `runs` and three onto
+                                  # `NeedsMechanism` — the **third submenu** term here after
+                                  # `UTILITIES_ROWS_321`'s eight and `IMPORT_ROWS_331`'s
+                                  # seven, and the first of the three to split its rows down
+                                  # the middle. #321 refused seven of eight and #331 four of
+                                  # seven; this one is three of six.
+                                  #
+                                  # It is also the first submenu term whose `len()`s come out
+                                  # of **exactly as many files as there are rows**: six
+                                  # classes, six labels, no class drawn twice and no class
+                                  # answering two labels. #331's seven came from seven files
+                                  # and #321's eight from eight, so the property is not new;
+                                  # what is new is that the submenu is `Image ▸ Color`, whose
+                                  # name suggests one subject, and the six classes share
+                                  # nothing but it.
+                                  #
+                                  # See the constant for why the split is the reference's and
+                                  # not the classes'.
+                                  - IMAGE_COLOR_ROWS_335
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4523,6 +4577,24 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # branch, and the arms this class does refuse it refuses inside
                                # `convertStackToImages`, which no `MENU_ROWS` label reaches.
                                + len(stack_editor.BUILT_LABELS)
+                               # **`+ IMAGE_COLOR_ROWS_335_RUN` as of
+                               # [#335](https://github.com/aseeber/PyFiji/issues/335)**, three
+                               # rows out of the six its `NotBuilt` term takes — the second
+                               # addition here that is not one module's `len()`, after
+                               # `IMPORT_ROWS_331_RUN`, and for the same reason: three rows,
+                               # three files.
+                               #
+                               # `UNBUILT_ARMS` is untouched, and for `IMPORT_ROWS_331_RUN`'s
+                               # reason exactly — each of the three modules answers one label
+                               # and `IJ_Props.txt` gives all three a bare class name, so
+                               # there is no argument to have an unbuilt arm of. What the
+                               # three refuse they refuse **inside a built row**, which is
+                               # `Add Selection...`'s point a fifth time and is unusually
+                               # visible here: every one of the three refuses on an arm a
+                               # click on a *multichannel* image would take, and the reference
+                               # has no such specimen, which is why all three cells are
+                               # `THREW` at a guard.
+                               + IMAGE_COLOR_ROWS_335_RUN
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5062,7 +5134,22 @@ BACKLOG_GROUPS = 61
 #: `ij1/commands.py` — `File ▸ Close` and `File ▸ Close All`, named by
 #: [#305](https://github.com/aseeber/PyFiji/issues/305) without knowing this row would join
 #: them. `docs/wayfinder/stack-editor-rows.md` §1.
-BACKLOG_ROWS = 255
+#:
+#: **255 -> 252 with [#335](https://github.com/aseeber/PyFiji/issues/335)**: six rows
+#: discharged and the count moves by **three**, which is the widest gap between those two
+#: numbers this constant has recorded. #331 discharged seven and moved four; #388 discharged
+#: three and moved two; this one is half and half, and the half that stays is the half whose
+#: mechanism a future ticket lands rather than this one.
+#:
+#: The three that leave are the three whose committed cell is an **error message**:
+#: `Split Channels`, `Arrange Channels...` and `Stack to RGB` are each measured hitting a
+#: type guard on both specimens, because neither of ADR 0014's two is multichannel or RGB.
+#: The three that stay are two `PlugInDialog` windows (`Channels Tool...`,
+#: `Color Picker...`, both on *a non-image top-level window*, which had sixteen rows before
+#: them) and `Show LUT`, the only row in the whole backlog whose recorded observable is a
+#: **pixel digest** — and the twenty-ninth mechanism name, `java.awt.Graphics2D's own
+#: rasterisation`, is what it waits on. `docs/wayfinder/image-color-rows.md` §1.
+BACKLOG_ROWS = 252
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

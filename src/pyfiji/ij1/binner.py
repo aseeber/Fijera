@@ -43,10 +43,11 @@ Two arms, and neither is on the route a click takes.
   not a pixel, and `Process ▸ Invert` is itself unbuilt. `_shrink` raises rather than
   binning an inverting stack as though the arm were not there.
 * **The hyperstack arm of `shrink`** (`:72-84`), which splits a multi-channel image,
-  z-bins each channel and merges them back. `ChannelSplitter.split` is a named absence
-  already (`filters3d.py:288-310`); `rgb_stack_merge.merge_channels` is the half that
-  exists. Reached only by a z-factor above 1 on an image that is a hyperstack, and
-  neither specimen is one.
+  z-bins each channel and merges them back. `ChannelSplitter.split` is built as of #335
+  (`ij1/channel_splitter.py`) and `rgb_stack_merge.merge_channels` was built by #90, so
+  what this arm now waits on is what the splitter's own non-RGB branch waits on:
+  `ij.plugin.HyperStackReducer`, which `filters3d` names the same way. Reached only by a
+  z-factor above 1 on an image that is a hyperstack, and neither specimen is one.
 
 Both raise `NotTranscribed` with the name in the message, so a caller that reaches one
 gets the mechanism rather than a wrong picture.
@@ -70,8 +71,8 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import (color_processor, duplicator, generic_dialog, image_plus,
-                        image_stack, rank_filters)
+from pyfiji.ij1 import (channel_splitter, color_processor, duplicator, generic_dialog,
+                        image_plus, image_stack, rank_filters)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_256, COLOR_RGB, GRAY8, GRAY32
@@ -342,9 +343,11 @@ class Binner:
                 if channels > 1 and (slices == 1 or frames == 1):             # :73
                     raise NotTranscribed(
                         "Binner.shrink:74-84 z-bins a multi-channel hyperstack by "
-                        "splitting it with ij.plugin.ChannelSplitter.split, which PyFiji "
-                        "does not have -- filters3d names the same absence at its own "
-                        "line 288. Only a z factor above 1 on a hyperstack reaches it")
+                        "splitting it with ChannelSplitter.split, which is built (#335) "
+                        "and whose own non-RGB branch needs "
+                        + channel_splitter.REDUCER_ABSENT
+                        + " -- filters3d names the same absence. Only a z factor above 1 "
+                          "on a hyperstack reaches it")
             else:
                 stack2 = self._shrink_z(stack2, zshrink)      # :86
         if imp.is_hyperstack():                               # :89

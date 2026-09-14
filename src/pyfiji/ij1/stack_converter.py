@@ -555,8 +555,10 @@ class StackConverter:
         TWO ARMS REFUSED, AND ONE OF THEM IS ANOTHER TICKET'S CLASS
         ==========================================================
 
-        `:229-232`'s composite arm is `ij.plugin.RGBStackConverter.convertToRGB`, 291
-        untranscribed lines with a `GenericDialog` and a window swap in them.
+        `:229-232`'s composite arm is `ij.plugin.RGBStackConverter.convertToRGB`, which
+        [#335](https://github.com/aseeber/PyFiji/issues/335) transcribed
+        (`ij1/rgb_stack_converter.py`) — so this arm now stops one call in, at that class's
+        own composite refusal, and the raise below names the blend rather than the class.
         `:234-238`'s is `PlotVirtualStack.setBitDepth(24)`, which needs a virtual stack —
         this module's sibling `image_stack.py` names *"no virtual-stack door"* among what it
         does not have, and `Stack.is_virtual()` is ij1's own base-class `false`. Neither arm
@@ -568,10 +570,15 @@ class StackConverter:
         imp = self.imp
         z, t_dim = imp.n_slices, imp.n_frames                    # :227-228
         if imp.composite:                                        # :229-232
-            raise NotTranscribed(
-                "ij.plugin.RGBStackConverter.convertToRGB (291 lines, untranscribed) — "
-                "StackConverter.java:230's composite arm, which flattens the channel LUTs "
-                "through a GenericDialog and replaces the window")
+            from pyfiji.ij1 import rgb_stack_converter
+
+            # `:230` is `RGBStackConverter.convertToRGB(imp); return;` — transcribed, so
+            # this is a call and not a raise, and what comes back out of it is that
+            # module's `BLEND_ABSENT`. The image here always has a window (this method is
+            # reached from a click), so the static's own `win!=null` branch is the one that
+            # answers first. #335.
+            rgb_stack_converter.convert_to_rgb(imp)              # :230
+            return                                              # :231
         # `:234-238` — `stack1 instanceof PlotVirtualStack`. `Stack.is_virtual()` is ij1's
         # own `false` and PyFiji has no `PlotVirtualStack`, so the arm is unreachable here
         # for the reason it is unreachable in ij1 for any resident stack. Named rather than
