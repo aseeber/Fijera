@@ -348,6 +348,44 @@ def java_double_string(x) -> str:
     return f"{'-' if sign else ''}{mantissa}E{len(digits) - 1 + exponent}"
 
 
+def shorten_slice_label(label: str | None, max_chars: int = 60) -> str | None:
+    """`ImageStack.getShortSliceLabel(n, max)`'s **rules**, ImageStack.java:283-293.
+
+    Given one stored label, the shortened form ij1 shows. Three rules, and the middle one
+    is easy to miss:
+
+      * `\\n` at index 0 returns **None**, not the empty string (`:285`), so a label that
+        begins with a newline is no label at all; further along it truncates (`:286-287`).
+      * A 4-character tail starting `.` is dropped as an extension — but only if the last
+        character is **not a digit** (`:289-290`), so `slice.tif` loses its suffix and
+        `scan.001` keeps it.
+      * The `max` truncation is **silent** here (`:291-292`). The single-image branch of
+        `createSubtitle` appends `...` when it truncates (`ImageWindow.java:338`); this one
+        does not.
+
+    A function rather than a method, because ADR 0007 gives the same question two stores.
+    `ImagePlus.short_slice_label` asks it of `slice_labels`, which is the canonical copy,
+    and `image_stack.Stack.get_short_slice_label` asks it of the adapter's own list —
+    ij1 has only the second, because its `ImagePlus` has no such method and every caller
+    goes through `getStack()`. [#388](https://github.com/aseeber/PyFiji/issues/388) is
+    where the second door arrived: `StackEditor.convertStackToImages:266` holds a stack.
+
+    `max_chars` is ij1's second parameter (`:281`) and every caller in the tree takes the
+    60 the one-argument overload passes (`:274`); it is a parameter here so the default is
+    ij1's own rather than a literal repeated in two methods.
+    """
+    if label is None:                                     # :283
+        return None
+    newline = label.find("\n")
+    if newline == 0:                                      # :285
+        return None
+    if newline > 0:                                       # :286-287
+        label = label[:newline]
+    if len(label) > 4 and label[-4] == "." and not label[-1].isdigit():
+        label = label[:-4]                                # :289-290
+    return label[:max_chars]                              # :291-292
+
+
 def type_for_dtype(dtype) -> int:
     """The image type a dtype implies, where it implies one at all.
 
@@ -635,6 +673,32 @@ class ImagePlus:
         #: are — the flat index, which only sometimes agrees with the triple above. See
         #: `set_current_slice`; #94 is where the disagreement became observable.
         self._current_slice = 1
+        #: **ij1's three dimension *fields*, while they disagree with the plane source**, or
+        #: `None` while there is nothing to disagree about.
+        #:
+        #: ADR 0007 has no such fields — `n_channels`/`n_slices`/`n_frames` are the plane
+        #: source's own shape, so `dimensions()`'s docstring says *"there is nothing to
+        #: repair here"*. ij1 does have them, and `verifyDimensions` repairs them **lazily**,
+        #: from the four getters only (`ImagePlus.java:1281`, `:1291`, `:1301`, `:1340`). So
+        #: between a `setStack(String, ImageStack)` that changed the stack's size and the next
+        #: dimension *read*, ij1's `nSlices` is stale — and `setCurrentSlice` (`:1826-1828`)
+        #: reads those raw fields rather than the getters.
+        #:
+        #: [#388](https://github.com/aseeber/PyFiji/issues/388) is the row that made it
+        #: necessary. `ij.plugin.StackEditor.addSlice` is `setStack(null, stack); setSlice(n+1)` with
+        #: nothing in between, so on ij1 `nSlices` is still the **old** count when
+        #: `setCurrentSlice` asks whether one axis spans the stack — none does, and the
+        #: position is left where it was. `docs/wayfinder/command-effects.tsv:177` records
+        #: `img.slice=1>2` with `img.pos` **unmoved** at `1,1,1` on specimen a, which is that
+        #: and nothing else.
+        #:
+        #: Written by `image_stack.set_stack` and read by `set_current_slice`, which
+        #: **consumes** it. ij1's fields persist until a getter repairs them where this lasts
+        #: one call; the difference is visible only to a caller that runs `setCurrentSlice`
+        #: twice after one `setStack` with no dimension read between, and no row does.
+        #: `dimensions`, `set_dimensions` and `set_position` clear it too, because all three
+        #: are routes ij1 repairs through.
+        self._stale_dimensions = None
         self.roi = None
         # ij1's Overlay (ij/gui/Overlay.java) adds label, font and background
         # properties this does not have; a list of Roi is what both milestones
@@ -944,7 +1008,14 @@ class ImagePlus:
         they contradict the stack size. There is nothing to repair here: the
         shape is the source's own, so the invariant holds by construction rather
         than by correction. That absence is the point of ADR 0007.
+
+        **There is one thing to repair, and #388 found it**: `_stale_dimensions`, which
+        stands in for the interval in which ij1's fields have not been repaired yet. `:1340`
+        calls `verifyDimensions()` and that call **writes the fields back**, so a
+        `getDimensions()` is one of the four things that ends the interval. Clearing it here
+        is that write.
         """
+        self._stale_dimensions = None                     # :1340, `verifyDimensions()`
         return (self.width, self.height,
                 self.n_channels, self.n_slices, self.n_frames)
 
@@ -975,6 +1046,11 @@ class ImagePlus:
         if nC * nZ * nT != n:
             raise ValueError(
                 f"{nC}x{nZ}x{nT} is {nC * nZ * nT} planes, but the stack has {n}")
+        # ij1 assigns the three fields and then calls `verifyDimensions()` (`:1349-1350`),
+        # which is the third of the four routes that end the stale interval — and the only
+        # one that ends it by *setting* the fields rather than by repairing them. See
+        # `_stale_dimensions`.
+        self._stale_dimensions = None
         self.planes = self.planes.reshaped(nT, nZ, nC)
         if len(self.luts) != nC:
             # One LUT per channel is ADR 0007's invariant; re-cutting the axes can
@@ -1321,23 +1397,20 @@ class ImagePlus:
         Returns None when there is no label, which is what the milestone's own import
         produces — #35 measured `FolderOpener`'s labels as empty, and #36 saw the
         subtitle come back without a `(label)` term because of it.
+
+        **The three rules moved out to `shorten_slice_label` in
+        [#388](https://github.com/aseeber/PyFiji/issues/388)**, and the store lookup is all
+        that is left here. `ij.plugin.StackEditor.convertStackToImages` asks the same
+        question of an `image_stack.Stack` rather than of an image, and ADR 0007 gives those
+        two different label stores — so the rules had to stop being a method body before
+        there could be a second door onto them without a second copy of them.
         """
         if n is None:
             n = self.current_slice
         labels = self.slice_labels
         if not labels or not (1 <= n <= len(labels)):
             return None
-        label = labels[n - 1]
-        if label is None:
-            return None
-        newline = label.find("\n")
-        if newline == 0:                                  # :285
-            return None
-        if newline > 0:                                   # :286-287
-            label = label[:newline]
-        if len(label) > 4 and label[-4] == "." and not label[-1].isdigit():
-            label = label[:-4]                            # :289-290
-        return label[:60]                                 # :291-292
+        return shorten_slice_label(labels[n - 1])
 
     def short_title(self):
         """ImagePlus.getShortTitle, ImagePlus.java:1176-1189 — **and the two arms disagree**.
@@ -1440,6 +1513,10 @@ class ImagePlus:
         **Writes both stores**, because ij1's does: `setSlice(index)` and then
         `updatePosition(c, z, t)` (`:1870-1871`). See `set_current_slice` on why they are two.
         """
+        # ij1 clamps through `getNChannels()`/`getNSlices()`/`getNFrames()` (`:1856-1861`),
+        # and each of those repairs the fields — so reaching this method is one of the four
+        # ways the stale interval ends. See `_stale_dimensions`.
+        self._stale_dimensions = None
         self._position = [min(max(c, 1), self.n_channels),
                           min(max(z, 1), self.n_slices),
                           min(max(t, 1), self.n_frames)]
@@ -1476,12 +1553,22 @@ class ImagePlus:
         the way out rather than on the way in.
         """
         self._current_slice = n                                   # :1824
+        # **The raw fields, not the getters** — `:1826-1828` reads `nChannels`/`nSlices`/
+        # `nFrames` directly and never calls `verifyDimensions`, so a stack whose size has
+        # just changed under a `setStack(String, ImageStack)` is compared against the
+        # dimensions it had *before*. See `_stale_dimensions`, and read it before
+        # `stack_size()` below: that call goes through the shape and would end the interval.
+        fields = self._stale_dimensions
+        self._stale_dimensions = None
         size = self.stack_size()
-        if self.n_channels == size:                               # :1826
+        n_channels, n_slices, n_frames = (
+            fields if fields is not None
+            else (self.n_channels, self.n_slices, self.n_frames))
+        if n_channels == size:                                    # :1826
             self._position = [n, 1, 1]
-        if self.n_slices == size:                                 # :1827
+        if n_slices == size:                                      # :1827
             self._position = [1, n, 1]
-        if self.n_frames == size:                                 # :1828
+        if n_frames == size:                                      # :1828
             self._position = [1, 1, n]
 
     def set_slice(self, n):

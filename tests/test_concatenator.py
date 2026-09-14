@@ -1003,23 +1003,36 @@ def test_the_dialog_refuses_one_selection_where_the_array_door_accepts_one(dialo
     assert IJ.logs == ["<<error>> Concatenator: Please select at least 2 images"]
 
 
-def test_set_slice_label_guards_where_get_slice_label_raises():
-    """`ImageStack.java:254` is `if (n>=1 && n<=nSlices)`; `:264` throws.
+def test_both_label_doors_are_quiet_out_of_range_and_one_of_them_should_not_be():
+    """`ImageStack.java:263-264` is `return null`; `:297-299` throws and PyFiji does not.
 
-    Two spellings of one bounds check in one file, and nothing in `Concatenator` writes out
-    of range — so only a test can say which way each goes. A caller that writes past the end
-    gets no complaint and a caller that reads past it gets an exception.
+    Nothing in `Concatenator` reads or writes out of range, so only a test can say which way
+    each goes — and this one said it backwards until
+    [#388](https://github.com/aseeber/PyFiji/issues/388). It read *"`:254` guards where
+    `:264` throws"* and pinned a `raise IndexError` on the **getter**, which the pinned 1.54p
+    tree does not have anywhere: `getSliceLabel` returns `null` (`:262-267`, and its javadoc
+    at `:257-261` says so) and `setSliceLabel` is the one that throws `outOfRange`
+    (`:296-300`), alongside `addSlice(String, ImageProcessor, int)` at `:148-149` and
+    `deleteSlice` at `:164-165`. One class, four bounds checks, three of them a throw — and
+    the confident wrong reading put the throw on the one that is not.
+
+    The getter is corrected. **The setter's divergence is left standing and is asserted here
+    as a divergence**, because `tests/test_simple_commands.py` and `tests/test_new_image.py`
+    both write past the end of a one-slice image and require the silence, and
+    `ij.plugin.SimpleCommands`' `Remove Slice Labels` is the row whose evidence would have to
+    move with it. Every caller in the tree writes in range, which is why nothing has ever
+    observed it.
     """
     stack = image_stack.stack_of(_image("a", 10, d=2))
     stack.set_slice_label("kept", 1)
-    stack.set_slice_label("dropped", 9)                 # silent
-    stack.set_slice_label("dropped", 0)                 # silent
+    # ij1 raises `IllegalArgumentException` on both of these (`:297-299`). The divergence
+    # is declared in `image_stack.Stack.set_slice_label` and is asserted rather than hidden.
+    stack.set_slice_label("dropped", 9)
+    stack.set_slice_label("dropped", 0)
     assert stack.labels == ["kept", None]
     assert stack.get_slice_label(1) == "kept"
-    with pytest.raises(IndexError):
-        stack.get_slice_label(3)
-    with pytest.raises(IndexError):
-        stack.get_slice_label(0)
+    assert stack.get_slice_label(3) is None             # :263-264
+    assert stack.get_slice_label(0) is None
 
 
 def test_set_mode_refuses_an_out_of_range_mode_where_the_constructor_clamps_it():
