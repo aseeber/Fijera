@@ -241,10 +241,12 @@ Three places, and they are not redundant:
   box's default encoding is cp1252 and an inline body silently double-encodes every dash
   and quote. `docs/agents/issue-tracker.md` has the whole account of how that corrupted
   the map body.
-- **The map** (`#140`): append one line to *Decisions so far* — the ticket's name wrapping
-  its link, then a one-line gist of the answer. The map is an index; it points, it does
-  not restate. Read the body with an explicit UTF-8 decode and assert it is clean before
-  editing it.
+- **The map's index** (`docs/map/decisions.md`): append one line — the ticket's name
+  wrapping its link, then a one-line gist of the answer — *in your branch*, so it lands with
+  the work. It is an index; it points, it does not restate. Do **not** edit map `#140`'s
+  body for this: the *Decisions so far* section moved out of it on 2026-09-14 because the
+  body had reached GitHub's 256 KiB ceiling and the next append would have been refused
+  whole. The body keeps the Destination, Notes and Fog and a pointer to the file.
 - **`.claude/ralph/state/progress.md`**: append an entry for the next iteration, which
   will have none of your context:
 
