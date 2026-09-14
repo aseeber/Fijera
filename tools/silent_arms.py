@@ -267,7 +267,18 @@ WINDOW = 4
 #: three times: **this number tracks the corpus and not the defect rate**, so a ticket that adds
 #: modules moves it and a ticket that adds findings does not. What the clause is for is the
 #: *loss* of half the corpus, which no ticket has ever caused.
-POPULATION_FLOOR = 209
+#: **250 with [#335](https://github.com/aseeber/PyFiji/issues/335)**, forced a fourth time and
+#: by a larger jump than #321's: six new modules, `block` 179 -> 215 and `inline` 63 -> 70, so
+#: 215 cleared the old floor by six. Set above 215 with the same headroom -- about a sixth --
+#: for the fourth time. The previous entry's reading is what this one confirms rather than
+#: extends: 36 block sites arrived from six modules and **not one** of them is a finding, which
+#: is the third paragraph's sentence measured again -- *this number tracks the corpus and not
+#: the defect rate*. The one thing #335 adds is the ratio between the two markers across the
+#: five readings this comment records: `block` over `inline` has gone 103/43, 127/47, 144/50,
+#: 179/63 and now 215/70 — from about two and a half to about three, drifting one way and
+#: never below. So a clause set above the larger part is set above roughly three quarters of
+#: the corpus, and the *half*-loss it is written for is comfortably inside its reach.
+POPULATION_FLOOR = 250
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
@@ -494,7 +505,27 @@ POPULATION_FLOOR = 209
 #: reading, entirely upper bound — and the pin still rises, because a module-level bound
 #: cannot see which of its module's sentences is on a route, which is what #377's entry above
 #: says in as many words.
-ROW_EXPOSURE = 87
+#: **87 -> 90 with [#335](https://github.com/aseeber/PyFiji/issues/335)**, which built three
+#: rows and exposed **all three** — `Split Channels`, `Arrange Channels...` and
+#: `Stack to RGB`, on `ij1/channel_splitter.py`, `ij1/channel_arranger.py` and
+#: `ij1/rgb_stack_converter.py`. Six modules landed and the other three are invisible for
+#: #331's reason: `channels`, `color_picker` and `lut_viewer` are all in `MECHANISM_GAPS`.
+#:
+#: **One module per exposed row, which this list has not had before** — #331 exposed one row
+#: out of seven modules and #388 two rows out of one — and it is the *submenu* unit showing
+#: up here the way it shows up in `port_barrier.MODULES`: six rows over six classes means
+#: every built row gets a file of its own, so every built row's module is its own bound.
+#:
+#: **What the three modules' declared gaps are is the reading, and it is #388's again.**
+#: `channel_splitter` names `HyperStackReducer` (a reachable refusal), `setIJMenuBar`, two
+#: `IJ.isMacOSX()` waits and two calls below its own refusal; `channel_arranger` names the
+#: dialog panel (a reachable refusal) and four things under it; `rgb_stack_converter` names
+#: the blend (a reachable refusal) and five below it. So in all three the non-refusing
+#: entries sit on code the *measured* row cannot reach — every one of those rows stops at a
+#: type guard in its first four statements — and the +3 is, on a reading, entirely upper
+#: bound. The pin rises anyway, because a module-level bound cannot see which of its
+#: module's sentences is on a route.
+ROW_EXPOSURE = 90
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
