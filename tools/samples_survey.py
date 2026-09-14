@@ -529,7 +529,31 @@ DECLINES = (
 #: if every one costs what these thirteen did. The rate itself is the thing to watch, not the
 #: total: a landing that transcribes a class with its tests and its cells has no reason to get
 #: cheaper, and the four bands before this one each said so at a different concentration.
-TRACKED_BYTES = 27_458_609
+#:
+#: **9 commits** later (the #351 landing -> this commit, 2026-09-07 -> 2026-09-14) the staged
+#: index is 28_994_404, so **+1_535_795 (+5.6%)** against the recorded figure and +1_530_616
+#: against `13956b4`'s own tree -- a ~5 KB gap between the index and `git ls-tree` this time,
+#: the same kind as the bands above. Per commit, largest first, `git ls-tree -r -l <rev>` summed:
+#:
+#:   +404_675  202b96f  #358, `ContrastEnhancer`: one row, two modules, zero mechanism names
+#:   +193_053  this     the map's Decisions section, 114 entries, moved out of #140's body
+#:   +184_017  03592e8  #321, `Plugins > Utilities`: eight rows, one runs, one mechanism name
+#:   +181_964  8770a85  #377, `Resizer`: two rows whose cells share one digest
+#:   +169_326  c64091b  #365, `Image > Type`: seven rows, two conversions built
+#:   +150_824  b974d06  #372, `LutLoader`: fourteen rows, thirteen palettes graded by digest
+#:   +147_890  bf37567  #331, `File > Import`: seven cells, one 224-byte TIFF
+#:    +98_066  c2d8e33  #353, `Binner`: one row, the cheap half of it
+#:       +801  d882e01  #361, the destination check's read gets four attempts
+#:
+#: **This band is the one above with one non-row entry in it, and that entry is not growth.**
+#: Seven row landings are +1_336_762, 87% of the band, for 40 rows -- about 33 KB a
+#: row against the #307 band's 13, because the classes left in the queue carry a whole module
+#: and a wayfinder document each whether they back one row or fourteen. The +193_053 is
+#: 191 KB of text that already existed, arriving in the tree from an issue body that had
+#: reached GitHub's 256 KiB ceiling ([#331](https://github.com/aseeber/PyFiji/issues/331)'s
+#: finding); the repository knows nothing it did not know, and the index can now be read by
+#: a sweep. The harness is +801 (0.05%).
+TRACKED_BYTES = 28_994_404
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.
