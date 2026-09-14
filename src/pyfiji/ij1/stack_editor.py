@@ -187,7 +187,7 @@ class StackEditor:
         self.height = 0
 
     def run(self, arg):
-        """StackEditor.run, StackEditor.java:17-27 — an `equals` chain with **no else**.
+        """StackEditor.run, StackEditor.java:16-28 — an `equals` chain with **no else**.
 
             imp = IJ.getImage();
             nSlices = imp.getStackSize();
@@ -290,7 +290,7 @@ class StackEditor:
     # =======================================================================
 
     def delete_slice(self):
-        """deleteSlice, StackEditor.java:51-69 — **the current slice, and one prop**.
+        """deleteSlice, StackEditor.java:51-71 — **the current slice, and one prop**.
 
             if (nSlices<2) { IJ.error("\\"Delete Slice\\" requires a stack"); return; }
             if (imp.isHyperStack() || (imp.isComposite() && nSlices==imp.getNChannels())) {
@@ -362,7 +362,7 @@ class StackEditor:
     # =======================================================================
 
     def add_hyperstack_channel_slice_or_frame(self):
-        """StackEditor.java:71-158 — **a whole c/z/t plane's worth of blank slices**.
+        """StackEditor.java:73-160 — **a whole c/z/t plane's worth of blank slices**.
 
         The dialog is two widgets (`:86-88`): a `Choice` over `channel`/`slice`/`frame` and
         a `Prepend` checkbox. **The default is not the list's first entry** (`:81-85`):
@@ -469,7 +469,7 @@ class StackEditor:
         imp.changes = True                                   # :159
 
     def delete_hyperstack_channel_slice_or_frame(self):
-        """StackEditor.java:160-228 — the inverse, and **it rewrites the macro options**.
+        """StackEditor.java:162-234 — the inverse, and **it rewrites the macro options**.
 
             String options = Macro.getOptions();                        // :180
             if (IJ.isMacro() && options!=null && !options.contains("delete=")) {
