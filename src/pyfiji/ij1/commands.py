@@ -136,11 +136,12 @@ NOT_TRANSCRIBED = {
              "here, so the literal transcription of this row's two lines "
              "(Commands.java:44-45) is a no-op and File > Quit would be a menu row that "
              "does nothing"),
-    "tab": ("IJ.selectWindow, which brings a window to the front and waits for the manager "
-            "to agree (IJ.java:1575-1605) — the last line of WindowManager.putBehind "
-            "(:516), whose walk backwards through the window list this row is. "
-            "ij1/window_manager holds that list's image half and no windows, and says so: "
-            "ImagePlus.win is held opaquely and never called into"),
+    "tab": ("WindowManager.setCurrentWindow, which makes a window other than the front one "
+            "current (WindowManager.java:31-55) — the trimProcessor, the saveRoi and the "
+            "Window-menu checkmark. WindowManager.putBehind walks the image list backwards "
+            "and hands the result to IJ.selectWindow (:516), whose poll then waits for the "
+            "manager to agree and falls to this call when it does not (IJ.java:1609-1611). "
+            "ij1/window_manager holds that list's image half and no windows"),
     "startup": ("a non-image top-level window for ij.plugin.frame.Editor, which is where "
                 "IJ.open leaves a .txt or a .ijm and is the whole of what "
                 "Plugins > Macros > Startup Macros... does (Commands.java:167). The three "

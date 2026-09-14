@@ -925,6 +925,29 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     Left in rather than filtered, for the reason `IJ.getDirectory` is: excluding them needs a
     rule that reads granularity out of English, which is the same refusal one level down.
 
+    **Thirty-three to thirty-five with [#388](https://github.com/aseeber/PyFiji/issues/388)**,
+    and the pair is the fourth-shape one and the granularity one arriving together from one
+    class.
+
+      * `StackEditor.convertStackToImages` is `Raw.run`'s shape read from the other end. That
+        method is one arm of three in a class the same commit transcribed, so the sentence has
+        to name it to say *which* arm stops — and the class it names is one this repo now has
+        a file for, which is exactly what makes the claim unresolvable by class alone.
+      * `IJ.selectWindow` arrives on the **commit that built it** — #358's pair's shape with
+        the granularity one step further in. There the class was built and an option word was
+        missing; here the *method* is built and the sentence naming it was about a different
+        absence all along. It is in two sentences at once: `ij1/stack_editor.py` names it as the
+        thing `addSlice`'s last line calls, and `ij1/commands.py`'s `tab` ruling names it as
+        the method whose *timeout arm* the row falls to. Neither sentence claims it is
+        absent — the absence both of them are about is `WindowManager.setCurrentWindow` — and
+        neither can say so in a way a rule over English could read.
+
+    That second one is the sharpest argument this set makes for existing. The ruling it comes
+    from was **wrong before this commit and right after it**: `tab` named that method as its
+    gap, which was true right up until the method landed, and `claim_audit` could not have
+    caught the moment it stopped being true, because the question it asks — *is the named
+    method absent?* — had the same answer on both sides of the commit that corrected it.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -961,7 +984,9 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # **argument Java evaluates before the call** — so the class is here, the method is
         # here, and what is missing is one of `IJ.getDirectory`'s ten unbuilt arms, which the
         # same sentence names and which this set already holds one entry for.
-        "Prefs." + "get", "Raw." + "run", "Text" + "FileReader.run"})
+        "Prefs." + "get", "Raw." + "run", "Text" + "FileReader.run",
+        # #388's two -- see the docstring. The second is named by the commit that built it.
+        "Stack" + "Editor.convertStackToImages", "IJ." + "selectWindow"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

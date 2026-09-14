@@ -86,7 +86,7 @@ from pyfiji.ij1 import (analyzer, avi_reader, benchmark, binner, browser_launche
                         lut_loader, memory_monitor, menus, new_plugin, options,
                         overlay_commands, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
-                        simple_commands, text_file_reader, text_reader,
+                        simple_commands, stack_editor, text_file_reader, text_reader,
                         thread_lister, thresholder, window_organizer, xy_reader, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -4256,6 +4256,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # is what a `File` submenu looks like — the popup rows are
                                   # `Image`'s and `<roipopup>`'s.
                                   - IMPORT_ROWS_331
+                                  # **`- len(stack_editor.MENU_ROWS)
+                                  # - len(stack_editor.MENU_GAPS)` as of
+                                  # [#388](https://github.com/aseeber/PyFiji/issues/388)**,
+                                  # three rows off `NotBuilt`, two onto `runs` and one onto
+                                  # `NeedsMechanism` — and it is the **first class term here
+                                  # spelled as two `len()`s of its own module**. Every earlier
+                                  # class either left `NotBuilt` on one side only (`zoom`,
+                                  # `binner`, `resizer` onto `runs`; `printer`, `profiler`
+                                  # onto `NeedsMechanism`) or was a *submenu* constant
+                                  # gathering several files (`UTILITIES_ROWS_321`,
+                                  # `IMPORT_ROWS_331`). `commands` is the near miss and it is
+                                  # the other way round: that class already had a `MENU_ROWS`
+                                  # from three earlier tickets, so #305 added the `MENU_GAPS`
+                                  # term alone.
+                                  #
+                                  # The split is not about the class. `Add Slice` and
+                                  # `Delete Slice` move one slice through `setStack`;
+                                  # `Stack to Images` opens a window per slice and closes the
+                                  # source's, and it is the close it cannot have. So the
+                                  # boundary this class straddles is a **window** one, and the
+                                  # two rows already behind `ij.gui.ImageWindow.close` are
+                                  # `commands.MENU_GAPS`' — which is why two terms of this
+                                  # arithmetic now name one mechanism from two files.
+                                  - len(stack_editor.MENU_ROWS)
+                                  - len(stack_editor.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4483,6 +4508,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `list_virtual_stack`'s stack half — which is
                                # `Add Selection...`'s point a fourth time.
                                + IMPORT_ROWS_331_RUN
+                               # **`+ len(stack_editor.BUILT_LABELS)` as of
+                               # [#388](https://github.com/aseeber/PyFiji/issues/388)**, two
+                               # rows, and `BUILT_LABELS` equals `MENU_ROWS` again — for the
+                               # reason `resizer`'s comment gives and one this arithmetic has
+                               # not had: the class's third label never enters `MENU_ROWS` at
+                               # all. So this is `gel_analyzer`'s and `clipboard`'s shape (a
+                               # class that refuses **at the row**, leaving `MENU_ROWS` clean)
+                               # arriving on a class whose refusing row is not a refusal of
+                               # the class at all — `convertStackToImages` is one of three
+                               # arms and the other two run.
+                               #
+                               # `UNBUILT_ARMS` is untouched. Both registered arguments have a
+                               # branch, and the arms this class does refuse it refuses inside
+                               # `convertStackToImages`, which no `MENU_ROWS` label reaches.
+                               + len(stack_editor.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5008,7 +5048,21 @@ BACKLOG_GROUPS = 61
 #: `ij.plugin.SimpleCommands`' rows in that submenu and refuse on a mechanism of their own. A
 #: group empties when nothing in it is unbuilt *or* waiting, and this submenu is still
 #: waiting. `docs/wayfinder/import-rows.md` §6.
-BACKLOG_ROWS = 257
+#:
+#: **257 -> 255 with [#388](https://github.com/aseeber/PyFiji/issues/388)**: three rows
+#: discharged and the count moves by **two**, which is #331's gap again on a class a third its
+#: size. `ij.plugin.StackEditor` backs `Add Slice`, `Delete Slice` and `Stack to Images`; the
+#: first two run and leave, and the third refuses on `ij.gui.ImageWindow.close` and stays here
+#: by #147's precedent. What is worth reading is *which* row stayed: the two that left are
+#: stack edits — one slice in, one slice out, `setStack` either way — and the one that
+#: remained is a **window-lifecycle** command wearing the same class, whose recorded cell
+#: (`command-effects.tsv:183`) is `nimg=2>18` and `nwin=2>18` and barely touches the pixels.
+#: So a class ticket's rows can sit on two sides of a mechanism boundary that has nothing to
+#: do with the class, and the mechanism it sat on already had two rows behind it from
+#: `ij1/commands.py` — `File ▸ Close` and `File ▸ Close All`, named by
+#: [#305](https://github.com/aseeber/PyFiji/issues/305) without knowing this row would join
+#: them. `docs/wayfinder/stack-editor-rows.md` §1.
+BACKLOG_ROWS = 255
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

@@ -480,7 +480,21 @@ POPULATION_FLOOR = 209
 #: and the `stale` gate said so on the same run that raised this count, which is the pair
 #: this tool is for: the count says a module could hide a defect and the gate says whether
 #: one of its sentences already is one.
-ROW_EXPOSURE = 85
+#: **85 -> 87 with [#388](https://github.com/aseeber/PyFiji/issues/388)**, which built two
+#: rows and exposed **both** — `Add Slice` and `Delete Slice`, on `ij1/stack_editor.py`. The
+#: class's third row is in `MECHANISM_GAPS` and so is invisible here, which is the same
+#: arithmetic #331's entry describes from the other side: there six of seven modules were
+#: invisible and one row was exposed, here one row of three is invisible and two are exposed.
+#:
+#: **What the module's four declared gaps actually are is the reading.** Three of them —
+#: `convertImagesToStack`, the two repaints, and `ImagePlus.setIJMenuBar` — sit on code that
+#: either has no row on this class or is reached only by the row that refuses, so a defect
+#: hiding behind them could not reach `Add Slice` or `Delete Slice` at all. The fourth is
+#: `convertStackToImages` itself, and it *is* a reachable refusal. So this pin's +2 is, on a
+#: reading, entirely upper bound — and the pin still rises, because a module-level bound
+#: cannot see which of its module's sentences is on a route, which is what #377's entry above
+#: says in as many words.
+ROW_EXPOSURE = 87
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
