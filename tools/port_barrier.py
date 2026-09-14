@@ -490,8 +490,30 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: method again. A pin that rose for one ticket's reason and fell for the same reason one
 #: ticket later is the clearest thing these three counts have said about what a *whole-body*
 #: refusal actually records: not a stub, a forward reference.
-MODULES = 151               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 178         # defs with a reachable-in-body `raise NotTranscribed`
+#: **151 -> 152, 178 -> 180 and 43 held with
+#: [#388](https://github.com/aseeber/PyFiji/issues/388)** — **one** module for three rows.
+#: `ij.plugin.StackEditor` needed
+#: `ij1/stack_editor.py` and nothing else: the four things it wanted outside itself were an
+#: overload, a repair, a four-argument door and one `IJ` method, and all four landed in files
+#: that already existed (`image_stack`, `image_plus`, `ij`). Read against #372's
+#: one-for-fourteen, #377's three-for-two and #331's seven-for-seven — what decides the ratio is
+#: not the row count but whether the class reaches a *class* PyFiji has no file for, and this
+#: one reaches none.
+#:
+#: **The second count is +2 and neither of the two is a row's answer.**
+#: `stack_editor.convert_stack_to_images` is the refusal `Stack to Images` reaches through
+#: `NeedsMechanism`, so the row is answered by the registry and this `def` is the class door
+#: beside it; `ij.IJ.select_window` is the **timeout arm** of a method that otherwise works,
+#: and it belongs to `Image ▸ Put Behind [tab]` rather than to anything here. So a ticket that
+#: discharged three rows added two raises, neither of them on a route its own rows take.
+#:
+#: **The third count held at 43 across both arrivals**, which is #377's reading again on a
+#: different shape: `select_window`'s raise is the last statement of a body that has already
+#: done its work, and `convert_stack_to_images` is a `def` that *is* an address — the shape
+#: that usually moves this number — and did not move it, because
+#: `claim_audit.refusing_functions` reads the sentence and not the shape.
+MODULES = 152               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 180         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 43    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

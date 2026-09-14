@@ -350,29 +350,92 @@ class Stack:
         self.slices[z][y0:y1, :] = coerce(values, self.bit_depth)
 
     def get_slice_label(self, n: int) -> str | None:
-        """`getSliceLabel(n)`, ImageStack.java:263-268 — one-based, and it raises.
+        """`getSliceLabel(n)`, ImageStack.java:262-267 — one-based, and it **returns `null`**.
 
-            if (n<1 || n>nSlices) throw new IllegalArgumentException("...");
-            return label[n-1];
+            public String getSliceLabel(int n) {
+                if (n<1 || n>nSlices)
+                    return null;
+                else
+                    return label[n-1];
+            }
 
         ij1's array is allocated at the stack's `INITIAL_SIZE` and grown, so an unlabelled
         slice reads back `null` rather than being out of range. `Concatenator.concat` is the
         one caller here (`:213`).
+
+        **THIS RAISED UNTIL [#388](https://github.com/aseeber/PyFiji/issues/388), AND THE
+        DOCSTRING QUOTED A `throw` THE PINNED TREE DOES NOT HAVE.** The old body was
+        `raise IndexError` over a quoted `throw new IllegalArgumentException(outOfRange+n)`,
+        and `tests/test_concatenator.py` pinned it as *"`:254` guards where `:264` throws"* —
+        one bounds check spelled two ways in one file, with **both spellings on the wrong
+        method**. Three methods here really do throw `outOfRange`:
+        `addSlice(String, ImageProcessor, int)` at `:148-149`, `deleteSlice` at `:164-165`
+        and **`setSliceLabel` at `:297-299`** — the setter, which PyFiji answers silently.
+        This one does not, and never did in 1.54p: the `null` is what its javadoc at
+        `:257-261` promises (*"or 'n' is out of range"*) and it is what `getShortSliceLabel`
+        at `:282-283` is written against, that method's whole null test being this method's
+        out-of-range answer. So the raise made `get_short_slice_label` below unwritable
+        without a second bounds check, which is how it was found; `set_slice_label` is the
+        other half of the inversion and is still standing, with the reason in its own
+        docstring.
         """
-        if n < 1 or n > self.size():
-            raise IndexError(f"Stack argument out of range: {n}")
-        return self.labels[n - 1]
+        if n < 1 or n > self.size():                            # :263-264
+            return None
+        return self.labels[n - 1]                               # :266
+
+    def get_short_slice_label(self, n: int, max_chars: int = 60) -> str | None:
+        """`getShortSliceLabel(n, max)`, ImageStack.java:281-294 — **the same rule twice**.
+
+        `ImagePlus.short_slice_label` is the other door on it: ADR 0007 keeps the canonical
+        label store on the image, so that one reads `slice_labels` and this one reads the
+        adapter's own list, and both then apply `image_plus.shorten_slice_label`. One rule,
+        two stores — which is what `stack_of`/`set_stack` already are for the labels
+        themselves, and why the shortening is a module function rather than a method copied
+        into both.
+
+        ij1 has the pair for the same reason and spells it the other way round: its
+        `ImagePlus` has no such method at all and every caller reaches
+        `getStack().getShortSliceLabel(n)`. `ij.plugin.StackEditor.convertStackToImages`
+        (`StackEditor.java:266`) is the caller that made this door necessary here, because it
+        holds a `Stack` and not an `ImagePlus` at the line that asks.
+
+        **The bounds are `getSliceLabel`'s own and there is no second test here**: `:282` is
+        `String shortLabel = getSliceLabel(n); if (shortLabel==null) return null;`, so an
+        out-of-range `n` and an unlabelled slice take the same exit. That only works because
+        the getter answers `null` rather than throwing — see `get_slice_label`, which is
+        where #388 corrected it.
+        """
+        return image_plus.shorten_slice_label(self.get_slice_label(n), max_chars)  # :282-293
 
     def set_slice_label(self, label: str | None, n: int) -> None:
-        """`setSliceLabel(String, int)`, ImageStack.java:253-256 — and it is **silent**.
+        """`setSliceLabel(String, int)`, ImageStack.java:296-300 — **and ij1 throws here**.
 
-            if (n>=1 && n<=nSlices) label[n-1] = sliceLabel;
+            /** Sets the label of the specified slice, where 1<=n<=nslices. */
+            public void setSliceLabel(String label, int n) {
+                if (n<1 || n>nSlices)
+                    throw new IllegalArgumentException(outOfRange+n);
+                this.label[n-1] = label;
+            }
 
-        A guard, not a raise, unlike `getSliceLabel`'s. Two spellings of one bounds check in
-        one file, and the pair is worth keeping straight because a caller that writes past
-        the end gets no complaint and a caller that reads past it gets an exception.
+        **A DECLARED DIVERGENCE, FOUND BY [#388](https://github.com/aseeber/PyFiji/issues/388)
+        AND LEFT STANDING.** This body is silent where ij1's raises, and the docstring it
+        replaces had the pair the other way round entirely: it quoted
+        `if (n>=1 && n<=nSlices) label[n-1] = sliceLabel;` against `ImageStack.java:253-256`,
+        which is `getSliceLabels()`'s body's neighbourhood and not this method at all, and
+        said the *getter* was the one that throws. Both halves were inverted —
+        `getSliceLabel` returns `null` out of range (`:262-267`, corrected above) and this one
+        throws.
+
+        Not corrected here because the behaviour has three pinned readers and none of them is
+        this ticket's: `tests/test_simple_commands.py:301-302` writes past the end of a
+        one-slice image and requires silence, `tests/test_new_image.py:1011-1012` does the
+        same, and `ImagePlus.set_slice_label` is a second door on the same store with the same
+        body. `ij.plugin.SimpleCommands`' `Remove Slice Labels` is the row whose evidence
+        would have to move with it, and it is on its own class's ticket. Every caller in the
+        tree writes in range, so nothing observes the difference today — which is exactly why
+        it survived, and why it is written down here rather than left to be rediscovered.
         """
-        if 1 <= n <= self.size():                               # :254
+        if 1 <= n <= self.size():                               # NOT :297-299 — see above
             self.labels[n - 1] = label
 
     # ------------------------------------------------- the four label predicates
@@ -516,6 +579,58 @@ class Stack:
             self.palette = plane.palette                        # :116, `cm`
             self.dmin, self.dmax = plane.range()
         self.add_slice(plane.pixels, label)                     # :120
+
+    def insert_slice_processor(self, plane: Plane, label: str | None, n: int) -> None:
+        """`addSlice(String, ImageProcessor, int)`, ImageStack.java:147-160 — **append,
+        then rotate**.
+
+            if (n<0 || n>nSlices)
+                throw new IllegalArgumentException(outOfRange+n);
+            addSlice(sliceLabel, ip);                      // :150
+            Object tempSlice = stack[nSlices-1];           // :151
+            String tempLabel = label[nSlices-1];
+            int first = n>0?n:1;                           // :153
+            for (int i=nSlices-1; i>=first; i--) {         // :154-157
+                stack[i] = stack[i-1];
+                label[i] = label[i-1];
+            }
+            stack[n] = tempSlice;                          // :158-159
+            label[n] = tempLabel;
+
+        **`n` is a zero-based array index and every other index in this class is
+        one-based**, which is the whole of what a reader has to get right. ij1's own
+        javadoc says *"Adds the image in 'ip' to the end of the stack"* and then inserts it
+        at `stack[n]`, so the new slice becomes **slice `n+1`** — and the caller that makes
+        this legible is `StackEditor.addSlice`, which passes `imp.getCurrentSlice()` and
+        then calls `imp.setSlice(n+1)` to land on what it just made (`StackEditor.java:44-46`).
+        Passing the one-based slice number therefore inserts *after* that slice, and passing
+        `n-1` under `IJ.altKeyDown()` (`:43`) inserts in front of it. That is the Alt-click
+        behaviour, spelled entirely by an off-by-one.
+
+        **`n==0` and `n==1` insert in the same place and the `first` local is why**
+        (`:153`). The rotation runs down to index `first`, so `n=0` shifts everything from
+        index 1 up and then writes index 0, and `n=1` shifts from index 1 up and writes
+        index 1 — the `n>0?n:1` exists only so that the loop's lower bound is never 0, and
+        a slice inserted at `n=0` still lands ahead of the old slice 1 because `stack[0]` is
+        written after the shift.
+
+        A separate name rather than a third default argument on `add_slice_processor`,
+        because the two differ in more than an index: this one **raises** on a bad `n` where
+        the two-argument form has no `n` to check, and the check is `n>nSlices` against the
+        size *before* the append.
+
+        Python's `list.insert` would be four lines shorter and is not what is written here:
+        ij1 appends first, so `convertType`, the width/height padding and the `nSlices==0`
+        colour-model capture at `:115-119` all run against the incoming processor before
+        anything moves, and an insert that bypassed `addSlice` would skip all three.
+        """
+        if n < 0 or n > self.size():                            # :148-149
+            raise IndexError(f"Stack argument out of range: {n}")
+        self.add_slice_processor(plane, label)                  # :150
+        pixels = self.slices.pop()                              # :151, and :154-157's shift
+        moved = self.labels.pop()                               # :152
+        self.slices.insert(n, pixels)                           # :158
+        self.labels.insert(n, moved)                            # :159
 
     def _convert_type(self, plane: Plane) -> Plane:
         """convertType, ImageStack.java:129-141 — the private the overload above opens with.
@@ -795,12 +910,59 @@ def image_of(title: str, stack: Stack):
     return imp
 
 
+def verify_dimensions(n_channels: int, n_slices: int, n_frames: int, stack_size: int):
+    """`ImagePlus.verifyDimensions`, ImagePlus.java:1351-1364 — the repair, as a function.
+
+        int stackSize = getImageStackSize();
+        if (nSlices==1) {
+            if (nChannels>1 && nFrames==1) nChannels = stackSize;
+            else if (nFrames>1 && nChannels==1) nFrames = stackSize;
+        }
+        if (nChannels*nSlices*nFrames!=stackSize) {
+            nSlices = stackSize; nChannels = 1; nFrames = 1;
+        }
+
+    Returns the repaired `(nC, nZ, nT)`. **ij1 calls this from every dimension getter** —
+    `getNChannels`, `getNSlices`, `getNFrames` and `getDimensions` all open with it
+    (`:1281`, `:1291`, `:1301`, `:1340`) — so in ij1 the fields are allowed to contradict
+    the stack and are quietly corrected on the way out. ADR 0007 has no such fields:
+    `ImagePlus.dimensions` is the plane source's own shape, and its docstring says *"there
+    is nothing to repair here"*, which is true of every caller it has.
+
+    **It stopped being true of every caller with
+    [#388](https://github.com/aseeber/PyFiji/issues/388).** `ij.plugin.StackEditor` adds and
+    deletes slices from a resident stack and then hands it back through
+    `setStack(null, stack)` — a call that changes the stack size and sets **no** dimensions
+    — so the only thing that makes a 17-slice image a 18-slice image is this repair firing
+    on the next `getNSlices()`. `Add Slice`'s recorded cell is `img.dims=1,17,1 > 1,18,1`
+    (`docs/wayfinder/command-effects.tsv:177`) and there is no `setDimensions` anywhere on
+    the route; the repair is the whole of where the 18 comes from.
+
+    So it lives here, next to the adapter that needs it, rather than on `ImagePlus`: the
+    getters there stay derived-by-construction and this is the one door that can hand them a
+    count they did not choose. **The first arm is not dead** — a composite whose slices are
+    all channels (`nZ==1`, `nC>1`, `nT==1`) keeps being a channel stack when a channel is
+    added or removed, which is `deleteHyperstackChannelSliceOrFrame`'s `delete=channel` arm;
+    without it a five-channel image losing a channel would come back as a four-slice z-stack.
+    """
+    if n_slices == 1:                                           # :1353
+        if n_channels > 1 and n_frames == 1:                    # :1354-1355
+            n_channels = stack_size
+        elif n_frames > 1 and n_channels == 1:                  # :1356-1357
+            n_frames = stack_size
+    if n_channels * n_slices * n_frames != stack_size:          # :1359
+        n_slices, n_channels, n_frames = stack_size, 1, 1       # :1360-1362
+    return n_channels, n_slices, n_frames
+
+
 def set_stack(imp, stack: Stack) -> None:
     """`imp.setStack(stack)` with a `Stack` on the other side of the adapter.
 
     The dimensions are the image's own, reshaped from the flat slice list — so a filtered
     hyperstack keeps its channel/slice/frame split, which is what `setStack` does by
-    keeping `nChannels` and friends.
+    keeping `nChannels` and friends. **Unless the stack has changed size**, in which case
+    they are ij1's repaired ones: see `verify_dimensions` above, which is where a stack
+    that gained or lost a slice gets its new `img.dims`.
 
     **The cache is cleared by `ImagePlus.set_stack`**, not here, because that is where ij1
     assigns the field (`ImagePlus.java:838`). A first draft cleared it in both places and
@@ -808,12 +970,95 @@ def set_stack(imp, stack: Stack) -> None:
     nothing, which is exactly what a second copy of one rule looks like.
     """
     volume = stack.volume()
-    nC, nZ, nT = imp.n_channels, imp.n_slices, imp.n_frames
+    fields = (imp.n_channels, imp.n_slices, imp.n_frames)
+    nC, nZ, nT = verify_dimensions(*fields, stack.size())
     imp.set_stack(None, volume.reshape(nT, nZ, nC, stack.height, stack.width),
                   stack.image_type)
+    # **The repair is eager here and lazy in ij1, and one caller can tell.** `setStack(String,
+    # ImageStack)` sets no dimensions at all (`ImagePlus.java:824-891`), so ij1's three fields
+    # keep the counts above until a getter repairs them — and `setCurrentSlice` reads those
+    # fields rather than the getters. PyFiji cannot be lazy: the reshape needs the repaired
+    # triple to exist before the planes do. So the interval ij1 has is handed to the image
+    # instead, and `ImagePlus._stale_dimensions` is where the whole account is. **After**
+    # `set_stack`, because that call reaches `set_position`, which is one of the four routes
+    # that ends the interval.
+    if (nC, nZ, nT) != fields:
+        imp._stale_dimensions = fields
     # The other half of `stack_of`'s bridge (#91). All-null labels are left as **absent**
     # rather than stored as a list of `None`, because `ImagePlus.slice_labels` being None is
     # what `slice_label` and `short_slice_label` read as "this image has no labels" — a
     # list of nulls would be the same answer spelled a second way.
     imp.slice_labels = (list(stack.labels)
                         if any(label is not None for label in stack.labels) else None)
+
+
+def set_stack_dimensions(imp, stack: Stack, channels: int, slices: int,
+                         frames: int) -> None:
+    """`imp.setStack(stack, channels, slices, frames)`, ImagePlus.java:893-902.
+
+        if (newStack==null || channels*slices*frames!=newStack.getSize())
+            throw new IllegalArgumentException("channels*slices*frames!=stackSize");
+        compositeChanges = channels!=this.nChannels;        // :897
+        this.nChannels = channels;
+        this.nSlices = slices;
+        this.nFrames = frames;
+        setStack(null, newStack);                           // :901
+
+    The four-argument overload, and it is `set_stack` above with the dimensions **given**
+    rather than repaired: the three assignments at `:898-900` are what make
+    `verifyDimensions` a no-op on the way back out, so nothing here calls it.
+
+    `ij.plugin.StackEditor`'s two hyperstack arms are the callers
+    (`StackEditor.java:139`, `:213`) and both of them need it for the same reason: they add
+    or delete a whole **channel** or **frame** and the repair alone would flatten the result
+    into a z-stack, because `verifyDimensions` has no way to know which axis grew.
+
+    **`compositeChanges` is a field in ij1 and is split across two functions here.** It is
+    written at `:897` and read by `setStack(String, ImageStack)` at `:855-860`, which is one
+    call later:
+
+        if (bitDepth1!=0 && bitDepth1!=getBitDepth()) compositeChanges = true;   // :854-855
+        if (compositeChanges && (this instanceof CompositeImage)) {              // :856
+            this.compositeImage = getStackSize()!=getNSlices();                  // :857
+            ((CompositeImage)this).completeReset();                             // :858
+            if (bitDepth1!=0 && bitDepth1!=getBitDepth())
+                ((CompositeImage)this).resetDisplayRanges();                     // :860
+        }
+        compositeChanges = false;                                                // :862
+
+    `ImagePlus.set_stack` transcribes the **bit-depth** half of that test — the only one its
+    own caller can trigger — so the `channels!=this.nChannels` half is here, where the
+    channel count is what changed. The consequence is the one that matters:
+    `complete_reset` re-derives the per-channel LUT array at the **new** count, so a
+    composite that gained a channel has a slot for it before anything writes one.
+    `StackEditor.addHyperstackChannelSliceOrFrame:141-152` writes into exactly that slot,
+    and without the rebuild `set_channel_lut` would refuse the new channel as out of range.
+    `resetDisplayRanges` is **not** reached from here: `:860` re-tests the bit depth, which
+    no caller of this function moves.
+
+    **`:857` is a named absence and it is a conflation, not an omission.** ij1 has *two*
+    booleans — the `compositeImage` field and `this instanceof CompositeImage` — and
+    `isComposite()` is their conjunction (`ImagePlus.java:1264-1266`); `:857` writes the
+    first and leaves the second alone, so an image whose stack stops being all-channels
+    stops answering `isComposite()` while remaining a `CompositeImage` that
+    `completeReset()` can still be called on. PyFiji has **one** flag,
+    `ImagePlus.composite`, standing for the conjunction — so writing `:857` into it would
+    turn off the class test as well, and the very next line of ij1 calls a
+    `CompositeImage` method. Left unwritten rather than approximated: the flag it would
+    clear is read by `ImagePlus.set_slice`, `color_model` and `display_range`, and no row
+    PyFiji has reaches a `setStack(stack, c, z, t)` that makes the stack size and the slice
+    count agree — `StackEditor`'s four arms all keep at least two axes non-degenerate.
+    """
+    if channels * slices * frames != stack.size():              # :894
+        raise ValueError("channels*slices*frames!=stackSize")   # :895
+    composite_changes = channels != imp.n_channels              # :897
+    volume = stack.volume()
+    imp.set_stack(None, volume.reshape(frames, slices, channels,    # :898-901
+                                       stack.height, stack.width),
+                  stack.image_type)
+    imp.slice_labels = (list(stack.labels)
+                        if any(label is not None for label in stack.labels) else None)
+    if composite_changes and imp.composite:                     # :856
+        from pyfiji.ij1 import composite_image
+
+        composite_image.complete_reset(imp)                     # :858

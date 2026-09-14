@@ -846,13 +846,28 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     was already queued behind. `AVI...` is the sharpest instance in the whole queue — a
     1,634-line reader whose first absence is a one-line directory arm, reached inside a
     `Prefs.get` default argument (`docs/wayfinder/import-rows.md` §5).
+
+    **75 with [#388](https://github.com/aseeber/PyFiji/issues/388): one row, and no new
+    name.** `Stack to Images` lands on
+    `ij.gui.ImageWindow.close`, which `ij1/commands.py` declared for `File ▸ Close` and
+    `File ▸ Close All` at #305 — so a mechanism that had sat at two rows for eighty-three
+    tickets now has three, and the third came from a **different class in a different menu**
+    that had no reason to know about it.
+
+    That is the fact this queue exists to make visible, and it is visible here from the
+    *class* end rather than the submenu end. #321's seven and #331's four are submenus, where
+    rows sharing a mechanism is barely a finding — a submenu full of windows waits on a window.
+    `ij.plugin.StackEditor` is three rows of one class, and two of them run:
+    what puts the third here is not the class but the single line `win.close()` at
+    `StackEditor.java:301`. So the queue's grouping cuts across the ticket unit, which is the
+    strongest argument the mechanism queue has for existing beside the backlog.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 74, (
+    assert sum(counts) == len(live) == 75, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -979,6 +994,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `TIFF Virtual Stack...` spells no `.java` at all: `FileInfoVirtualStack.open` is named
     # with bare `:115-116`, and the `ij.io.FileOpener` it waits for is the same class
     # `File ▸ Revert`'s sentence names through `ImagePlus.java`.
+    #
+    # **Thirty as of [#388](https://github.com/aseeber/PyFiji/issues/388), whose one row adds
+    # none and whose *correction* adds one.** `Stack to Images` cites `ImageWindow.java` and
+    # spells its own class's lines as bare `:304-306` and `:303` — the `ThreadLister`
+    # convention again, the refusing class being the sentence's subject — so the arrival is
+    # neither of those. It is `WindowManager.java`, and it arrives on a **different row**:
+    # `Image ▸ Put Behind [tab]` named `IJ.selectWindow` until #388 built that method, and
+    # what the row is actually waiting on is one call further down,
+    # `WindowManager.setCurrentWindow` at `:31-55`.
+    #
+    # That is the stale-sentence shape stated from inside this set. A mechanism sentence names
+    # the *first* thing missing, so building that thing moves the sentence rather than
+    # retiring the row — and the file it cites moves with it. `tools/claim_audit.py` cannot
+    # catch this one: it asks whether the named method is absent, and `IJ.selectWindow` was,
+    # right up until the commit that corrected the sentence.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -990,7 +1020,8 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "Hotkeys.java", "Menus.java", "FFT.java",
                        "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
                        "MemoryMonitor.java", "PlugInFrame.java",
-                       "ImportDialog.java", "TextWindow.java"}, sources
+                       "ImportDialog.java", "TextWindow.java",
+                       "WindowManager.java"}, sources
 
 
 # ---------------------------------------------------------------------------
