@@ -87,7 +87,7 @@ static_keep = True
 #: The composite arm, named where the arm is. Not a `MENU_GAPS` entry and therefore not a
 #: `command_survey.MECHANISM_NAMES` name: the row this module registers is built — its
 #: measured click is the guard at `:24-27` — so declaring a mechanism here would put a name
-#: in the queue with no refused row behind it. `channel_splitter.REDUCER_ABSENT`'s rule.
+#: in the queue with no refused row behind it. `channel_splitter.SPLIT_GREYS_ABSENT`'s rule.
 BLEND_ABSENT = (
     "a CompositeImage's blended getImage(), which is the pixels a composite displays once "
     "its channels have been mixed through their LUTs: RGBStackConverter builds a "

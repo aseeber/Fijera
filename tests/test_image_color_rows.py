@@ -482,19 +482,26 @@ def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
 # 7. What the three *running* rows stop at, one call further in
 # ===========================================================================
 
-def test_the_splitters_composite_arm_names_the_reducer_and_not_the_splitter():
+def test_the_splitters_composite_arm_names_the_call_it_cannot_make():
     """`split`'s non-RGB branch, which is where this class's own wall is.
 
-    `HyperStackReducer` is a class no file of this tree holds, and the sentence says so
-    rather than naming `ChannelSplitter.split` — which is built. #388's rule: building the
-    thing a refusal names moves the refusal one call down.
+    **This test named `HyperStackReducer` until
+    [#317](https://github.com/aseeber/PyFiji/issues/317) transcribed that class and the arm
+    did not move.** What was in front of it was one statement of `split` itself — `:89`'s
+    three-argument `IJ.run(imp2, "Grays", "")` — so #388's rule fired again and the refusal
+    went down one more call. The assertion is deliberately in the same shape as before: the
+    sentence names the **built** method whose statement needs the absent door, so a reader is
+    told where in `split` the wall is rather than that `split` is missing.
     """
     imp = ImagePlus("c2", np.zeros((1, 1, 2, 4, 4), dtype=np.uint8), GRAY8)
     imp.set_dimensions(2, 1, 1)
-    with pytest.raises(NotTranscribed, match="HyperStackReducer"):
+    with pytest.raises(NotTranscribed, match=r"IJ\.run\(ImagePlus"):
         channel_splitter.split(imp)
-    assert "ChannelSplitter.split" in channel_splitter.REDUCER_ABSENT, (
-        "the sentence names the built method to say which call needs the absent class")
+    assert "ChannelSplitter.split:89" in channel_splitter.SPLIT_GREYS_ABSENT, (
+        "the sentence names the built method to say which call needs the absent door")
+    assert "hyper_stack_reducer" in channel_splitter.SPLIT_GREYS_ABSENT, (
+        "and it says the class the old sentence named is here, so the next reader of this "
+        "arm does not go looking for it again")
 
 
 def test_the_arrangers_dialog_arm_names_the_panel_and_reaches_it_past_both_guards():

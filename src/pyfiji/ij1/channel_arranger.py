@@ -41,12 +41,17 @@ THE STATIC IS TRANSCRIBED WHOLE AND STOPS AT ITS THIRD STATEMENT
 ================================================================
 `run(ImagePlus, int[])` (`:93-138`) is the class's documented API — the javadoc's own
 example reverses `FluorescentCells`' three channels — and every line of it is here. It
-stops where `ChannelSplitter.split` stops, on `ij.plugin.HyperStackReducer`
-(`channel_splitter.REDUCER_ABSENT`), because a composite is exactly the input that walks
+stops where `ChannelSplitter.split` stops, on the three-argument `IJ.run`
+(`channel_splitter.SPLIT_GREYS_ABSENT`), because a composite is exactly the input that walks
 that arm. Transcribed anyway rather than refused at the top, for
 [#388](https://github.com/aseeber/PyFiji/issues/388)'s reason inverted: building the thing
 a refusal names moves the refusal one call down, and a static written now is the difference
-between one ticket and two on the day the reducer lands.
+between one ticket and two on the day that door lands.
+
+**And that is exactly what happened**: this sentence named `ij.plugin.HyperStackReducer` until
+[#317](https://github.com/aseeber/PyFiji/issues/317) transcribed the class, at which point the
+refusal moved one call down and this static did not have to be written twice. What it did
+*not* do is make this arm work — the splitter had a second wall behind the first.
 
 Four things in it are worth the reading:
 
@@ -94,7 +99,7 @@ MAX_CHANNELS = 9
 #: The dialog arm, named where the arm is. Not a `MENU_GAPS` entry and therefore not a
 #: `command_survey.MECHANISM_NAMES` name: the row this module registers is built — its
 #: measured click is the guard at `:28` — so declaring a mechanism here would put a name in
-#: the queue with no refused row behind it. `channel_splitter.REDUCER_ABSENT`'s rule.
+#: the queue with no refused row behind it. `channel_splitter.SPLIT_GREYS_ABSENT`'s rule.
 PANEL_ABSENT = (
     "GenericDialog.addPanel over a ThumbnailsCanvas, which Arrange Channels... builds "
     "before it shows its dialog (ChannelArranger.java:38-41): an AWT Canvas subclass that "

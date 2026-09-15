@@ -271,8 +271,9 @@ def test_arrange_grids_docstring_now_says_the_cause_was_not_necessary():
     correction into a rule; the assertion on that phrase below is unchanged and is the point.
     """
     doc = generic_dialog.arrange_grid.__doc__
-    assert "**Five rows reach it" in doc, (
-        "#308 added File > Page Setup... -- see this test's docstring")
+    assert "**Six rows reach it" in doc, (
+        "#317 added Image > Hyperstacks > Reduce Dimensionality... -- see "
+        "tests/test_fft.py's docstring, which carries the ledger for this numeral")
     assert "sufficient and it is not necessary" in doc
     assert "profiler.plot_defaults_dialog" in doc
     assert "166 px against their 132" in doc

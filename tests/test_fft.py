@@ -684,6 +684,15 @@ def test_add_selections_no_selection_dialog_reaches_the_same_absence():
     and the docstring says which four it is true of. The assertion below gains the fifth
     spelling for the same reason it holds four already: a row leaving this list silently is the
     failure mode, and the header's numeral is the only thing that counts them.
+
+    **Five to six with [#317](https://github.com/aseeber/PyFiji/issues/317)**, and the sixth
+    puts the first generality back where #308 had qualified it:
+    `Image ▸ Hyperstacks ▸ Reduce Dimensionality...` overflows on its **insets** at 34 px
+    against 0 under the zero measurer, so it refuses under all three and joins the four this
+    docstring says *"the verdict does not depend on the measurer"* is true of. It is also the
+    first of the six whose class is transcribed whole behind the refusal — no widget and no
+    engine is missing, only this pass — which is what makes it the cheapest of them to turn
+    green. Same assertion shape, one numeral on.
     """
     generic_dialog.measurer = lambda: crude
     generic_dialog.show_listener = lambda gd: None
@@ -691,9 +700,14 @@ def test_add_selections_no_selection_dialog_reaches_the_same_absence():
         overlay_commands._remove_existing_dialog(None)
     assert "Add Selection..." in overlay_commands.BUILT_LABELS
     doc = " ".join(generic_dialog.arrange_grid.__doc__.split())
-    assert "Five rows reach it" in doc, (
-        "#308 added File > Page Setup... -- see this test's docstring")
+    assert "Six rows reach it" in doc, (
+        "#317 added Image > Hyperstacks > Reduce Dimensionality... -- see this test's "
+        "docstring")
     assert "roi_defaults_dialog" in doc and "printer.page_setup_dialog" in doc
+    assert "hyper_stack_reducer.HyperStackReducer.show_dialog" in doc, (
+        "the sixth spelling, for the reason the fifth was added: a row leaving this list "
+        "silently is the failure mode and the header's numeral is the only thing that "
+        "counts them")
     assert "_remove_existing_dialog" in doc and "show_dialog" in doc
     assert "sufficient and it is not necessary" in doc
     assert '(~~*"Nothing measured reaches that' in doc, (

@@ -1750,6 +1750,29 @@ class ImagePlus:
         """ImagePlus.getBitDepth, ImagePlus.java:1376-1396. 24 for RGB, not 32."""
         return BIT_DEPTH[self.image_type]
 
+    def bytes_per_pixel(self):
+        """ImagePlus.getBytesPerPixel, ImagePlus.java:1401-1407 — **and it is not
+        `bit_depth()/8`**.
+
+            case GRAY16: return 2;
+            case GRAY32: case COLOR_RGB: return 4;
+            default: return 1;
+
+        RGB is 24 bits and **four** bytes, because ij1 stores it one `int` per pixel with the
+        alpha byte unused — so the obvious arithmetic is wrong by a third on exactly the type
+        where a size estimate matters most. `COLOR_256` falls to the `default`, one byte, as
+        `GRAY8` does.
+
+        [#317](https://github.com/aseeber/PyFiji/issues/317) is the first caller:
+        `HyperStackReducer.run` reads it at `:38` to price the dialog's `(nMB)` label. Written
+        as ij1's switch rather than derived from `BIT_DEPTH`, because the two disagree.
+        """
+        if self.image_type == GRAY16:                     # :1403
+            return 2
+        if self.image_type in (GRAY32, COLOR_RGB):        # :1404
+            return 4
+        return 1                                          # :1405
+
     def display_image(self):
         """The image actually drawn — `ImagePlus.getImage`, ImagePlus.java:597-601::
 
@@ -2549,6 +2572,73 @@ class ImagePlus:
         imp2 = Duplicator().run(self)                         # :2524
         self.roi = roi                                        # :2525, setRoi(roi)
         return imp2
+
+    def create_hyper_stack(self, title, channels, slices, frames, bit_depth):
+        """ImagePlus.createHyperStack, ImagePlus.java:2668-2687 — **an empty hyperstack, and
+        ADR 0007 fills it where ij1 leaves holes**.
+
+            int size = channels*slices*frames;
+            ImageStack stack2 = new ImageStack(width, height, size); // create empty stack
+            ImageProcessor ip2 = null;
+            switch (bitDepth) { case 8: ip2 = new ByteProcessor(width, height); ... }
+            stack2.setPixels(ip2.getPixels(), 1); // can't create ImagePlus will null 1st image
+            ImagePlus imp2 = new ImagePlus(title, stack2);
+            stack2.setPixels(null, 1);
+            imp2.setDimensions(channels, slices, frames);
+            imp2.setCalibration(getCalibration());
+            imp2.setOpenAsHyperStack(true);
+            return imp2;
+
+        ij1's own comment says the method *"has been replaced by IJ.createHyperStack()"*, and
+        the two are not interchangeable: `IJ.createHyperStack` wraps its result in a
+        `CompositeImage` at `IJ.COMPOSITE` and copies no calibration, where this one does
+        neither and does. `HyperStackReducer.run:56` is the only caller in ij1 and
+        [#317](https://github.com/aseeber/PyFiji/issues/317) is what brought it here.
+
+        **THE THREE-LINE NULL DANCE IS THE DIVERGENCE, AND IT IS OBSERVABLE IN EXACTLY ONE
+        PLACE.** `new ImageStack(w,h,size)` allocates `size` **null** slots; one real plane is
+        pushed into slot 1 only because `new ImagePlus(title, stack)` refuses an empty first
+        slice, and the very next line takes it out again. So ij1 hands back an image whose
+        every slot is null. ADR 0007's dense 5-D volume has no null plane, so what comes back
+        here is `size` **zeroed** planes.
+
+        The one reader of the difference is `HyperStackReducer.reduce`'s fork at
+        `HyperStackReducer.java:112-115`:
+
+            if (stack2.getPixels(n2)!=null)
+                stack2.getProcessor(n2).insert(ip, 0, 0);
+            else
+                stack2.setPixels(ip.getPixels(), n2);
+
+        With nulls ij1 takes `setPixels` and the reduced image **aliases** the source's pixel
+        arrays; with zeros it takes `insert` and copies. **The pixels are identical either
+        way** — `reduce` visits every one of the `size` slots exactly once and inserts a plane
+        of the full width and height at `(0,0)`, so the copy overwrites everything the zeros
+        held. What changes is whether a later write to the source shows through, and on this
+        method's one path it cannot be seen: `run` reaches here only with `keep` false, and
+        `:77-80` closes the source two statements after `reduce` returns.
+
+        **`run`'s other arm already takes the `insert` branch in ij1 too** — `:50`'s
+        `IJ.createImage` allocates real black planes — so the fork is live in ij1 between its
+        own two arms, and PyFiji collapses it to the arm a click takes.
+
+        `new ImagePlus(title, stack2)` sets no dimensions of its own, which is why `:2683`
+        follows; here `image_stack.image_of` builds the flat run and `set_dimensions` re-cuts
+        it, so the pair is the same two statements.
+        """
+        from pyfiji.ij1 import image_stack
+
+        size = channels * slices * frames                     # :2670
+        # `:2671-2681` — the empty stack, the one typed processor and the two `setPixels`
+        # calls that put it in and take it out. One `image_stack.create` here, and the
+        # divergence it stands for is the docstring above. `create` raises on a bit depth
+        # that is not 8/16/24/32, which is `:2678`'s `IllegalArgumentException`.
+        stack2 = image_stack.create(self.width, self.height, size, bit_depth)
+        imp2 = image_stack.image_of(title, stack2)            # :2682
+        imp2.set_dimensions(channels, slices, frames)         # :2683
+        imp2.set_calibration(self.calibration)                # :2684
+        imp2.open_as_hyperstack = True                        # :2685
+        return imp2                                           # :2686
 
     def crop(self):
         """ImagePlus.crop, ImagePlus.java:2549-2551 — one line, and **not `Image ▸ Crop`**.
