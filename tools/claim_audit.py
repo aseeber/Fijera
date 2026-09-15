@@ -432,15 +432,33 @@ TRIAGE = (
 #: This is the idiom used for exactly what it is for, and the advice at the top still does
 #: not apply: the pattern already requires the number, so naming it harder cannot bring the
 #: census down. What *would* bring it down is that row landing.
+#: **Fifth exercise, and the first where the advice at the top has no target.** #301
+#: raised `_DEFER` by three, once in each of `ij1/calibrator.py`,
+#: `ij1/particle_analyzer.py` and `ij1/scale_dialog.py`, in the same sentence three
+#: times over: each class computes its whole dialog's seed and then stops on a widget,
+#: so what is deferred is *building that widget* and the state is left inspectable on a
+#: `pending` attribute so whoever does it inherits the arithmetic graded rather than
+#: guessed.
+#:
+#: There is no ticket to name. The four entries above all point at an issue, and the top
+#: of this note says naming one is how the census comes down — but a widget
+#: `ij.gui.GenericDialog` does not have is tracked by the **mechanism queue**, which is
+#: `command_survey.MECHANISM_NAMES` and a count of refusing rows, not by an issue. So
+#: this is the case the advice does not cover, and the honest answer is to admit the
+#: three and say why rather than to reword three sentences into not tripping a
+#: substring.
+#:
+#: What would bring it down is `GenericDialog.addTextAreas` and `GenericDialog.addPanel`
+#: landing, which is two names in that queue and three of these candidates at once.
 TRIAGE_ADMITS = {
-    _DEFER: 33,
+    _DEFER: 36,
     "waits on #N": 11,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 56
+TRIAGE_CEILING = 59
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.

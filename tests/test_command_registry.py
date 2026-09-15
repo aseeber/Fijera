@@ -936,13 +936,36 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     `command-effects.tsv:159` against `:162`. That is the sharpest counter-example this
     table has to reading membership off the class, and `docs/wayfinder/adjust-rows.md` §1 is
     where the pair is set out.
+
+    **88 with [#301](https://github.com/aseeber/PyFiji/issues/301): four rows, four
+    arrivals, two new names — and it is the first submenu whose rows all stop in one class
+    of ij1 that none of them is.** `Analyze @ invariant`'s four are
+    `ij.plugin.filter.ParticleAnalyzer` (1244 lines), `Calibrator` (486), `ScaleDialog`
+    (209) and `ij.plugin.Distribution` (191), and every one of them refuses inside
+    `ij.gui.GenericDialog` or at the window one builds: `addCheckboxGroup`, `addTextAreas`,
+    `addPanel` and `new HistogramWindow`. So the largest class in the group gets *least*
+    far from its cell, which is #314's finding stated the other way round and the fourth
+    ticket running to state it.
+
+    Two of the four widgets were already here — `addCheckboxGroup` from #307 and
+    `addPanel` from #335 — so four rows cost two names, which is #340's ratio and not
+    #316's nothing. The thirty-third is `GenericDialog.addTextAreas`, the third entry in
+    the vocabulary named for a method of the dialog class after `addSlider` and
+    `addToSameRow`, and the first of those three named for a **widget PyFiji has never
+    measured** rather than for a value or a position: `java.awt.TextArea` has no row in
+    `docs/wayfinder/awt-peer-metrics.tsv`. The thirty-fourth is `ij.gui.HistogramWindow`,
+    and it is the entry #325 could not have: `ij1/image_statistics.py:119` had listed
+    `histYMax` as *"Fields for `ij.gui.HistogramWindow` and
+    `ij.plugin.filter.ParticleAnalyzer`, neither of which PyFiji has"* long before a row
+    reached it, which is this table's rule from the other side — the absence was read and
+    the name waited for a refusal to stand behind it.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 84, (
+    assert sum(counts) == len(live) == 88, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1149,7 +1172,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # [#316](https://github.com/aseeber/PyFiji/issues/316)** — see the
                        # paragraph above the `sources` line for why its one row cites its own
                        # class's file and does not re-cite the superclass's.
-                       "LineWidthAdjuster.java"}, sources
+                       "LineWidthAdjuster.java",
+                       # **Thirty-six as of
+                       # [#301](https://github.com/aseeber/PyFiji/issues/301)**, whose
+                       # four rows add **one** — and three of the four add none, which is
+                       # the `ThreadLister` convention at its widest yet.
+                       # `ParticleAnalyzer.showDialog:360` and `ScaleDialog.run:71` are
+                       # bare method-and-line, the refusing class being the sentence's
+                       # subject; `Calibrate...` cites `GenericDialog.java:828-858`, which
+                       # is already here, because its sentence is the **dialog's** and not
+                       # the row's — the one live refusal in this queue whose text belongs
+                       # to a module that backs no row.
+                       #
+                       # `Distribution.java` is the arrival and it is the refusing class's
+                       # own, cited at `:117` with the file because the sentence also names
+                       # `ij1/image_statistics.py:119` — two files a reader is asked to put
+                       # side by side, so neither can be a bare number.
+                       "Distribution.java"}, sources
 
 
 # ---------------------------------------------------------------------------

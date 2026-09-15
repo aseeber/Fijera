@@ -1552,6 +1552,37 @@ ENLARGER_PIXELS = Key(
          "listener only needs a unit to convert *with*, and there is none.",
 )
 
+AP_OPTIONS = Key(
+    "ap.options", 64,               # CLEAR_WORKSHEET, ParticleAnalyzer.java:50
+    load="ParticleAnalyzer.java:98, a static field initialiser",
+    save="Prefs.java:516, ParticleAnalyzer.savePreferences — ParticleAnalyzer.java:1241",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The nine checkboxes of `Analyze ▸ Analyze Particles...`, packed into one int. "
+         "**Not dotted, and that is the whole reason it is reachable at all.** "
+         "`Prefs.set(String,…)` refuses a key without a dot and stores under `\".\"+key` "
+         "(`Prefs.java:226-233`), while `Prefs.getInt` reads the bare name "
+         "(`ParticleAnalyzer.java:98`); this key is round-tripped by neither, but by "
+         "`ParticleAnalyzer.savePreferences`' own `prefs.put(OPTIONS, …)` at `:1241`, "
+         "called from `Prefs.savePreferences` at `Prefs.java:516`. So it sits in the "
+         "file's undotted block beside `measurements` and `fps` rather than in the "
+         "`savePluginPrefs` block with `.enlarger.distance` above.\n"
+         "\n"
+         "**The team's file and ij1's default select different arms**, which is "
+         "[#370](https://github.com/aseeber/PyFiji/issues/370)'s finding one menu over and "
+         "the only thing about this key a click can see: "
+         "`docs/wayfinder/ij-prefs-fixture.txt:151` is `ap.options=264257`, and "
+         "264257 = 262144+2048+64+1 = `OVERLAY | ADD_TO_MANAGER | CLEAR_WORKSHEET | "
+         "SHOW_RESULTS`, where the field initialiser's default is `CLEAR_WORKSHEET` alone. "
+         "Four of the nine boxes open ticked on that desktop and one opens ticked on a "
+         "fresh install. `particle_analyzer.checkbox_states` is where the nine are "
+         "derived and `tests/test_analyze_rows.py` grades both words.\n"
+         "\n"
+         "Out of `REGISTRY` for `ENLARGER_DISTANCE`'s reason: that tuple is the audited set "
+         "`tests/test_prefs.py` names key by key, and a plugin's own options word joins it "
+         "only when a ticket audits it there.",
+)
+
 BS_BACKGROUND = Key(
     ".bs.background", True,
     load="RankFilters.java:35 and BackgroundSubtracter.java:50, static field initialisers",

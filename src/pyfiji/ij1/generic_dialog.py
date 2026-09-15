@@ -1375,6 +1375,57 @@ class GenericDialog:
         """
         raise NotTranscribed(f"PyFiji has no {self.SAME_ROW_ABSENT}")
 
+    #: What `add_text_areas` refuses with, spelled once so the row that waits on it
+    #: (`ij1/calibrator.py`'s `MENU_GAPS`) and the method below cannot drift apart.
+    #: `tools/command_survey.py`'s `MECHANISM_NAMES` matches on `addTextAreas`.
+    #:
+    #: **The wording obeys `SAME_ROW_ABSENT`'s constraint above**, and here that costs a
+    #: real sentence: the `java.awt.Panel` this method wraps its two areas in is the *other*
+    #: widget mechanism `Analyze ▸ Set Scale...` waits on, and naming it in that mechanism's
+    #: own spelling would file this row under it. `mechanism_named` takes the first pattern
+    #: that matches and the two are asserted disjoint, so the neighbour is described rather
+    #: than named. `ij1/calibrator.py`'s docstring is where the pair is read together.
+    TEXT_AREAS_ABSENT = (
+        "ij.gui.GenericDialog.addTextAreas (GenericDialog.java:828-858), the two-column "
+        "text editor Analyze > Calibrate... fills with measured means and known standards. "
+        "It is a java.awt.TextArea PyFiji has no peer metric for, times two, inside a "
+        "container this dialog has no way to place a component in -- :852-857 give the "
+        "whole thing one grid cell of gridwidth REMAINDER at insets 15,20,0,0, clear the "
+        "same-row flag at :856, and hand AWT's own FlowLayout the job of sizing the pair. "
+        "arrange_grid places cells this repository has measured and "
+        "docs/wayfinder/awt-peer-metrics.tsv sizes them; neither has ever seen a text area "
+        "or a nested layout, so a drawn dialog here would be an invention nothing could "
+        "grade. getNextText (:1476-1490) reads the two back and is the same absence from "
+        "the other end")
+
+    def add_text_areas(self, text1, text2, rows, columns):
+        """addTextAreas, GenericDialog.java:828-858 — **a refusal, not a stub.**
+
+        `add_to_same_row` above is the nearer relative of the two refusals in this class
+        and the heading is deliberately its wording: inside a scope where every path
+        raises there is no second arm to name, so `tools/silent_arms.py`'s own idiom would
+        be the wrong marker here.
+
+        **The two are not the same shape underneath, though.** `addToSameRow` is two
+        booleans fifteen other methods read, so its absence is a *geometry* PyFiji cannot
+        predict. This one is a widget PyFiji has never measured — `java.awt.TextArea` is
+        in no row of `docs/wayfinder/awt-peer-metrics.tsv` — nested inside a container
+        `arrange_grid` has no cell kind for. Either half alone would be enough.
+
+        `:829`'s `if (textArea1!=null) return;` is transcribed as far as a refusal can
+        transcribe anything: the guard makes a second call a silent no-op, so a class that
+        calls this twice gets one editor in ij1 and would get one here. No class in this
+        tree does; `Calibrator.showDialog:98` is the only reachable call site and it calls
+        once.
+
+        Four parameters and all four are read before the raise would matter — `text1` and
+        `text2` are the columns' initial contents, and `text1` also carries the scrollbar
+        request as a **suffix on the string** (`:832-839`), which is ij1 overloading a
+        content argument with a layout flag. Recorded here because it is the kind of thing
+        a later transcription would get wrong by reading the signature alone.
+        """
+        raise NotTranscribed(f"PyFiji has no {self.TEXT_AREAS_ABSENT}")
+
     def add_dialog_listener(self, listener):
         """addDialogListener, GenericDialog.java:1169-1173.
 
@@ -1455,6 +1506,27 @@ class GenericDialog:
         listener that rewrites a field is seen by the next read exactly as in ij1.
         """
         return self.number_field or None                              # :1610
+
+    def get_string_fields(self):
+        """getStringFields, GenericDialog.java:1613-1616 — `get_numeric_fields`' twin.
+
+            /** Returns the Vector containing the string TextFields. */
+            public Vector getStringFields() {
+                return stringField;
+            }
+
+        **`None` when there are none**, for the reason the other two carry: ij1 allocates
+        `stringField` lazily inside `addStringField` (`:264-266`), so a dialog with no
+        string field answers `null` and its caller's `elementAt(0)` throws rather than
+        reading past an empty list.
+
+        The one reachable caller in this tree is `ij.plugin.Distribution:65-69`, which
+        takes the *range* field out of it to hang a text listener on. That listener is a
+        named absence there and not here: what this method owes is the reference, and
+        `ij1/distribution.py`'s docstring is where the event that never arrives is
+        accounted for.
+        """
+        return self.string_field or None                              # :1615
 
     def get_checkboxes(self):
         """getCheckboxes, GenericDialog.java:1618-1621 — `getNumericFields`' twin.

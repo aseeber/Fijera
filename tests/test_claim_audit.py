@@ -998,6 +998,43 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         both names are methods PyFiji does not have, and the residue is that the *arm* is the
         unit and no rule over English can lift an arm out of a sentence.
 
+    **Thirty-nine to forty-four with [#301](https://github.com/aseeber/PyFiji/issues/301)**
+    — and *thirty-nine* is measured off the literal below as it stood one commit earlier,
+    where the paragraph above closes at forty-one. The discrepancy is recorded rather
+    than resolved: this ticket added to the set and did not go looking for which two
+    entries left it between #340 and here. The derivation is the number, which is this
+    file's own rule and the reason the count is re-read rather than carried.
+
+    Five from one ticket —
+    the largest single arrival this set has had, passing #340's four — and they are
+    three shapes, one of which is new here. The ticket's *fourth* refusal is
+    the one that is **not** here, which is the controlled instance #335's paragraph wanted
+    and did not get.
+
+      * `ScaleDialog.run` and `ParticleAnalyzer.showDialog` are `BatchMeasure.run`'s shape
+        exactly: the refusing class's own method, named so the sentence can say **where**
+        the row stops. All four of that menu's rows stop inside `ij.gui.GenericDialog` and
+        two of them on widgets that already had a name, so a sentence naming only the
+        mechanism would not say which row it was about.
+      * `Distribution` is the fourth shape — the refusing class's own name outside a
+        filename — reaching the sentence as the subject of *"everything Distribution
+        computes below :107 is one of its three constructor arguments"*.
+      * `FloatProcessor` and `ij.gui.ImageWindow` are **`ImagePlus`' shape and the first
+        pair of it**: classes PyFiji has, named to say what the missing thing *is* and
+        what it is handed. The one sentence carries both — `ij.gui.HistogramWindow` is
+        described as *an `ij.gui.ImageWindow` subclass* and its three arguments are listed,
+        the first being the `FloatProcessor` — and neither is sharpenable without leaving a
+        reader unable to tell a plot window from a top-level one. That is the residue this
+        set exists to record: the unit is the **constructor**, and no rule over English can
+        tell a class named as the absence from a class named as its neighbour.
+      * **`Calibrator` is the ticket's fourth refusal and is NOT here**, and the reason is
+        not where the name sits: that row's sentence is
+        `generic_dialog.GenericDialog.TEXT_AREAS_ABSENT`, shared with the method that
+        raises it, and the widget's own sentence has no reason to name the class that
+        happens to call it. So the boundary #335 drew by *where the name sits* is drawn
+        here by *whose sentence it is* — the two rows whose modules write their own
+        refusal land, and the one that borrows the dialog's does not.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -1053,7 +1090,13 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # is a method of a class **neither** refusing nor missing: `ij.gui.GUI` is built
         # (`ij1/gui.py`), and what is absent is the overload this one reaches.
         "Batch" + "Measure.run", "Batch" + "Converter.addPanels",
-        "Batch" + "Processor.showDialog", "GUI." + "newNonBlockingDialog"})
+        "Batch" + "Processor.showDialog", "GUI." + "newNonBlockingDialog",
+        # #301's five, the largest arrival here -- see the docstring. Two are the refusing
+        # class's own method, one is the fourth shape, and the last two are one sentence
+        # naming a class PyFiji has to say what the absent window IS and what it is handed.
+        # The ticket's fourth refusal borrows the dialog's own sentence and names no class.
+        "Scale" + "Dialog.run", "Particle" + "Analyzer.showDialog",
+        "Distri" + "bution", "Float" + "Processor", "ij.gui." + "Image" + "Window"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "
