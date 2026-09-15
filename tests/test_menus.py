@@ -79,9 +79,11 @@ import pytest
 
 from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         batch_processor, benchmark, binner, browser_launcher,
-                        canvas_resizer, channel_arranger, channel_splitter, channels,
+                        calibrator, canvas_resizer, channel_arranger, channel_splitter,
+                        channels,
                         clipboard, color_picker, color_thresholder, coordinates,
                         command_finder, commands, contrast_enhancer, control_panel, edm,
+                        distribution,
                         event_listener, executer, fft, file_info_virtual_stack, filters3d,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         rgb_stack_converter,
@@ -89,9 +91,9 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         lut_applier,
                         line_width_adjuster,
                         lut_loader, memory_monitor, menus, new_plugin, options,
-                        overlay_commands, prefs,
+                        overlay_commands, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
-                        roi_enlarger, roi_scaler, specify_roi, straightener,
+                        roi_enlarger, roi_scaler, scale_dialog, specify_roi, straightener,
                         simple_commands, stack_editor, stack_reverser,
                         text_file_reader, text_reader,
                         thread_lister, thresholder, window_organizer, xy_reader, zoom)
@@ -3150,6 +3152,27 @@ SELECTION_ROWS_314_RUN = (len(roi_scaler.MENU_ROWS)
                           + len(specify_roi.MENU_ROWS)
                           + len(straightener.MENU_ROWS))
 
+#: `Analyze`'s four remaining rows, [#301](https://github.com/aseeber/PyFiji/issues/301)
+#: — the **seventh** submenu term in this arithmetic, and the second after #340's to
+#: refuse **4 of 4**, so there is no `_RUN` constant beside it and `counted["runs"]`
+#: does not move.
+#:
+#: Four `len()`s over four files for four rows, which is #331's, #335's, #314's and
+#: #316's shape rather than #340's three-for-four.
+#:
+#: **What is new is that all four stop in one class, and it is not one of theirs.**
+#: `ParticleAnalyzer` (1244 lines), `Calibrator` (486), `ScaleDialog` (209) and
+#: `Distribution` (191) refuse at `addCheckboxGroup`, `addTextAreas`, `addPanel` and
+#: `new HistogramWindow` — three widgets of `ij.gui.GenericDialog` and one window. No
+#: earlier submenu term here has had its rows stopped by a single class of ij1 that none
+#: of them is, and it is why the biggest class in the term is the one that gets furthest
+#: from its cell. Two names to the mechanism vocabulary, where #340's four rows cost two
+#: and #316's four cost none. `docs/wayfinder/analyze-rows.md` §0.
+ANALYZE_ROWS_301 = (len(particle_analyzer.MENU_GAPS)
+                    + len(calibrator.MENU_GAPS)
+                    + len(distribution.MENU_GAPS)
+                    + len(scale_dialog.MENU_GAPS))
+
 #: `Image ▸ Adjust`'s four remaining rows,
 #: [#316](https://github.com/aseeber/PyFiji/issues/316) — the **sixth** submenu term, and it
 #: lands on #314's ratio rather than extending the sequence: **1 of 4 refused**, four
@@ -4492,6 +4515,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # the command, and only one of the two refuses. See the
                                   # constant, and `docs/wayfinder/adjust-rows.md` §1.
                                   - ADJUST_ROWS_316
+                                  # **`- ANALYZE_ROWS_301` as of
+                                  # [#301](https://github.com/aseeber/PyFiji/issues/301)**,
+                                  # four rows off `NotBuilt` and **none** onto `runs` —
+                                  # the **seventh submenu** term and the second of the
+                                  # seven with no matching addition below, after
+                                  # `BATCH_ROWS_340`. The sequence those seven have
+                                  # walked is 7-of-8, 4-of-7, 3-of-6, 4-of-4, 1-of-4,
+                                  # 1-of-4 and now 4-of-4 again, which is enough
+                                  # instances to say the ratio is a fact about the
+                                  # submenu and not a trend.
+                                  #
+                                  # No popup addend: not one of the four is drawn twice,
+                                  # which is what a top-level `Analyze` row looks like at
+                                  # this tier — `Measure` is the menu's popup row and it
+                                  # is `ANALYZER_ROWS`'.
+                                  - ANALYZE_ROWS_301
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

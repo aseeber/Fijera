@@ -177,8 +177,13 @@ def test_neither_mechanism_is_new_vocabulary():
         by_mechanism.setdefault(cs.mechanism_named(sentence), []).append(row)
     assert set(by_mechanism["ij.gui.ProfilePlot"]) == {
         "Plot Lanes", "Re-plot Lanes", "Label Peaks", "Plot Profile"}
+    # **Three since [#301](https://github.com/aseeber/PyFiji/issues/301)**, and the third
+    # is the largest class in this queue: `Analyze ▸ Analyze Particles...` reaches
+    # `ParticleAnalyzer.showDialog:360` with its nine labels and nine states computed and
+    # stops on the same call these two do. Asserted as the whole set rather than as a
+    # count, so a fourth arrival names itself here.
     assert set(by_mechanism["GenericDialog.addCheckboxGroup"]) == {
-        "Set Measurements...", "Plots..."}
+        "Set Measurements...", "Plots...", "Analyze Particles..."}
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
 

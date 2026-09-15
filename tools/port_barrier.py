@@ -646,9 +646,56 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: **every RGB image reaches**, and it is the row's own subject. The pin cannot tell those
 #: apart and neither can any count — the distance from a user is authored, in the module and
 #: in the ticket, and this sentence is the second consecutive entry to have to say so.
-MODULES = 170               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 197         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 54    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **170 -> 174, 197 -> 204 and 54 -> 55 with
+#: [#301](https://github.com/aseeber/PyFiji/issues/301)** — four rows, four ij1 classes, four
+#: files, which is the entry above it exactly: a submenu ticket buys its rows one module
+#: each. What is new is the **second pin moving by seven**, its largest step, on a ticket
+#: that landed no working row at all — and the third moving by one against it.
+#:
+#: The arithmetic is worth writing out, because a reader who takes a rise in the second pin
+#: for coverage lost would read this as the worst entry here and it is the opposite. The
+#: seven are six branch refusals and one whole-body:
+#:
+#:     branch      scale_dialog.seed_from_roi                     the Line arm, :40-42
+#:     branch      scale_dialog.ScaleDialog.run                   at addPanel, :71
+#:     branch      calibrator.Calibrator.run                      below showDialog, :57-66
+#:     branch      particle_analyzer.ParticleAnalyzer.show_dialog at addCheckboxGroup, :360
+#:     branch      particle_analyzer.ParticleAnalyzer.run         below the slice guard, :282
+#:     branch      distribution.Distribution.run_table            at HistogramWindow, :117
+#:     whole-body  generic_dialog.GenericDialog.add_text_areas
+#:
+#: **Four of the six branch refusals are the *last statement of a method that did real work
+#: first*, and that shape is why the two pins moved by seven and one.** `refusing_functions`
+#: sees a `def` whose body is a docstring and a raise; every one of these four reads a
+#: dialog's worth of state, computes it with ij1's own rules and stops on the widget it
+#: cannot place, so the raise is the tail of a method rather than the whole of it. A reader
+#: taking any of them for a stub would have the module exactly backwards — `pending` on each
+#: class is where the computed state is left, on purpose.
+#:
+#: The one whole-body arrival is `add_to_same_row`'s sibling in the same shared module:
+#: `ij1/generic_dialog.py` backs no row and now holds two refusals, one per widget kind this
+#: dialog cannot place, and #314's entry above is where that arrangement is argued.
+#:
+#: **Three `_refuse` helpers were in the first draft of this ticket and all three are gone**,
+#: which is the entry's one methodological finding. `batch_converter._refuse`'s contract is
+#: real — a `MENU_GAPS` row hands its sentence to `NeedsMechanism` and the helper keeps the
+#: class door saying the same one — but the indirection costs a `def` its raise, and
+#: `tools/mechanism_reach.py`'s `sealed` walk asks whether PyFiji has *built* a method. With
+#: the helper, `ScaleDialog.run` had no `raise NotTranscribed` in its body, read as built,
+#: and that tool's `second-reading:` clause fired on the one row of the four it could see the
+#: disagreement for. So the two instruments disagree about what a helper costs, and the
+#: cheapest way to satisfy both is to raise where the statement is. `ij1/scale_dialog.py:71`
+#: carries the account.
+#:
+#: **Four of the six are the row's own stopping point**, so a click reaches them and gets the
+#: refusal the mechanism queue already promises; the other two sit below a dialog that
+#: refuses first, and `seed_from_roi`'s needs a line selection where ADR 0014 sets a
+#: rectangle. Where #316's arrival was a branch every RGB image reaches, this ticket adds no
+#: arm a user can walk into that the queue does not already list. The pin cannot tell those
+#: apart and the distance is authored.
+MODULES = 174               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 204         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 55    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
