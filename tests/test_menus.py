@@ -91,7 +91,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         overlay_commands, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, specify_roi, straightener,
-                        simple_commands, stack_editor, text_file_reader, text_reader,
+                        simple_commands, stack_editor, stack_reverser,
+                        text_file_reader, text_reader,
                         thread_lister, thresholder, window_organizer, xy_reader, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -4430,6 +4431,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `ij.plugin.Selection`'s own ticket, so what is left is
                                   # four classes with one row each. See the constant.
                                   - SELECTION_ROWS_314
+                                  # **`- len(stack_reverser.MENU_ROWS)` as of
+                                  # [#391](https://github.com/aseeber/PyFiji/issues/391)**,
+                                  # two rows off `NotBuilt` and **both onto `runs`**, so
+                                  # there is no `MENU_GAPS` half — the second class term
+                                  # since `binner`'s with none, after
+                                  # `hyper_stack_maker`'s two terms above.
+                                  #
+                                  # The two rows are in two different submenus —
+                                  # `Image ▸ Stacks ▸ Tools ` and `Image ▸ Transform` — which
+                                  # is `hyper_stack_maker`'s shape, and one thing more that
+                                  # that term did not have: **both props entries are bare
+                                  # class names** (`IJ_Props.txt:181`, `:194`), so the two
+                                  # labels reach one argument rather than two — as
+                                  # `hyper_stack_maker`'s do, and unlike `resizer`'s `""`
+                                  # and `crop`. So this is a single behaviour the menu draws
+                                  # twice, and the reference says so rather than the source:
+                                  # the two rows' `after_a`, `after_b` and
+                                  # `cell-reproducibility.tsv` fingerprint are all identical.
+                                  - len(stack_reverser.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4719,6 +4739,24 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # the line selection its cell is measured refusing, and
                                # `Specify...` on the live-dialog event PyFiji makes none of.
                                + SELECTION_ROWS_314_RUN
+                               # **`+ len(stack_reverser.BUILT_LABELS)` as of
+                               # [#391](https://github.com/aseeber/PyFiji/issues/391)**, two
+                               # rows, and `BUILT_LABELS` equals `MENU_ROWS` for a reason
+                               # neither `stack_editor`'s nor `hyper_stack_maker`'s term has:
+                               # the class has **one arm**. `run` reads no argument and
+                               # branches on the image alone, so there is no second arm for a
+                               # label to be short of — which is why the tuple is written
+                               # `tuple(MENU_ROWS)` here and would be a tautology if it were
+                               # not also what `executer.is_built` requires above one label.
+                               #
+                               # `UNBUILT_ARMS` is untouched, for the reason
+                               # `hyper_stack_maker`'s term gives: both props entries are bare
+                               # class names (`IJ_Props.txt:181`, `:194`), so there is no
+                               # argument to have an unbuilt arm of. What this class refuses
+                               # it refuses **inside a built row** — `flipStack`'s composite
+                               # branch, which `run`'s own hyperstack guard makes unreachable
+                               # — and that is `Add Selection...`'s point once more.
+                               + len(stack_reverser.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5330,7 +5368,25 @@ BACKLOG_GROUPS = 61
 #: rows is the opposite: a group empties when nothing in it is unbuilt *or* waiting, and
 #: `Edit > Selection @ invariant` still has `Enlarge...` waiting in it. So the group survives
 #: on one row where #340's survived on four. `docs/wayfinder/selection-rows.md` §1.
-BACKLOG_ROWS = 247
+#:
+#: **247 -> 245 with [#391](https://github.com/aseeber/PyFiji/issues/391)**: two rows
+#: discharged and the count moves by **two**, because this ticket refuses nothing. That is
+#: #377's and #370's shape rather than #331's, #335's, #340's or #314's, where three, three,
+#: nought and three moved against seven, six, four and four discharged. The sentence this
+#: block keeps repeating — *do not read the backlog count as the oracle* — is unaffected by a
+#: case where the two figures happen to agree, which is the point of writing the entry rather
+#: than omitting it.
+#:
+#: `BACKLOG_GROUPS` does **not** move, and here for neither #340's reason nor #314's: both of
+#: this class's groups are left with rows that are plainly `NotBuilt` rather than waiting.
+#: `Image > Transform @ specimen-dependent` keeps seven rows over four classes
+#: (`filter.Transformer`'s four, `Rotator`, `Translator`, and `SimpleCommands`' one waiting
+#: row) and `Image > Stacks > Tools  @ specimen-dependent` keeps four over four
+#: (`StackCombiner`, `GroupedZProjector`, `StackPlotter`, `StackReducer`). A spanning class
+#: leaving two groups without emptying either is `resizer`'s and `hyper_stack_maker`'s shape;
+#: what is new is that neither group survives on a `NeedsMechanism` row.
+#: `docs/wayfinder/stack-reverser-rows.md` §1.
+BACKLOG_ROWS = 245
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -5950,8 +6006,20 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: submenu tickets editing one file. That is the clause's own justification arriving as a
 #: case rather than as an argument, and `test_both_clauses_of_the_ticket_rule_are_load_bearing`
 #: is where it is asserted.
-TICKETS = 84
-TICKETS_BY_CLASS = 61
+#: **84 → 83 with [#391](https://github.com/aseeber/PyFiji/issues/391)**, 61 → 60 and 23
+#: held — the class half moving alone a third consecutive time, and `BACKLOG_GROUPS` unmoved
+#: for #377's and #370's reason once more: `ij.plugin.StackReverser` is in two groups and is
+#: the last class in neither.
+#:
+#: What this one adds is the **other** clause again, and on the opposite side from #370's.
+#: That ticket's rows are both invariant, so only the spanning clause held them together;
+#: these two are both specimen-dependent, so **both** clauses claim them and either alone
+#: would give the same ticket — which is #377's combination rather than a third one. So the
+#: three consecutive spanning classes are **two** combinations and not three, and the pair
+#: that shares one (#377 and this) differs on something the rule does not read: `Resizer`'s
+#: two rows take different arguments and these two take the same one.
+TICKETS = 83
+TICKETS_BY_CLASS = 60
 TICKETS_BY_SUBMENU = 23
 
 
@@ -6161,8 +6229,18 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # other idle-`measures` span, is the span's shape: fourteen rows to two and thirteen of
     # #372's in one submenu, against one row in each submenu here. A class can be spanning on a
     # single row per side, and that is the thinnest a `spans`-only ticket can be.
+    # **58 → 57 with [#391](https://github.com/aseeber/PyFiji/issues/391), gap held at 26**,
+    # the same signature a fifth time running, and it is #377's shape rather than #370's:
+    # `ij.plugin.StackReverser` **spans** — `Image ▸ Stacks ▸ Tools ` and `Image ▸ Transform`
+    # — so the `spans`-only rule raises the same ticket, and it **measures**, both of its rows
+    # being specimen-dependent. What it adds is that #370's thinnest-possible shape -- one row
+    # per submenu -- arrives a second time with **one argument across the pair**, which #370's
+    # `HyperStackMaker` also has and #377's `Resizer` does not (`""` against `crop`). Two of
+    # the five entries in this block are therefore a class spanning on a single row per side
+    # *and* a single behaviour, which is where the `spans` clause stops being about the class's
+    # size at all and is only about where the menu draws it.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 58
+    assert len(span_only) == 57
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -6423,7 +6501,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # consecutive** spanning class -- and the two are not the same case: #377's spans two
     # *tiers* of neighbouring submenus and measures, this one spans two submenus at one tier
     # and does not, so the rival is blind to both halves of #142's rule rather than to one.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 116)
+    # **[#391](https://github.com/aseeber/PyFiji/issues/391) does it a third consecutive
+    # time** -- 61/116 -> 61/115, against `TICKETS` 84 -> 83. `ij.plugin.StackReverser` spans
+    # `Image > Stacks > Tools  @ specimen-dependent` and `Image > Transform @
+    # specimen-dependent` and is the last class in neither, so the plain `(submenu, tier)`
+    # queue reports 61 items of work before and after and only the coupling count falls.
+    #
+    # And this one is the **second** of the three whose two rows are one argument, after
+    # #370's -- `ij.plugin.HyperStackMaker`'s two props entries are bare class names as well,
+    # where #377's `Resizer` has `""` and `crop`. So a queue keyed by submenu reports these two
+    # as two units of work in two places when they are **one behaviour the menu draws twice**:
+    # one statement, and `command-effects.tsv:206` and `:219` recorded identical cells. Not
+    # merely a coupling the rival cannot see but a *duplicate* it cannot see -- which was as
+    # true of #370's pair and is written down here rather than there because this ticket is
+    # where the identity was measured three ways instead of read off one table.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 115)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -6477,8 +6569,14 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # agree while the first rival stays at 61. What separates it from #377 is which clause earned
     # the ticket -- that class spans **and** measures, this one only spans -- and neither rival
     # can express that difference, which is what keying on the class buys.
+    # **#391 moves this rival by one and its residual pairs by none -- 73/16 -> 72/16**, a
+    # third consecutive entry with that signature: `StackReverser` is in `spanning` and both
+    # its rows are specimen-dependent, so `(klass, tier)` gives it one key here too, and this
+    # rule and the chosen one agree while the first rival stays at 61. Three classes, one
+    # signature -- so the disagreement this rival is kept for is still #365's tier split
+    # alone, and nothing since has produced a second.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (73, 16)
+                 else (r["submenu"], r["tier"])) == (72, 16)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

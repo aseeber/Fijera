@@ -570,7 +570,22 @@ POPULATION_FLOOR = 250
 #: a different kind of one from #335's, #388's and #370's: there the absence sat on an arm no
 #: specimen can select, and here it sits on the row's own route one statement past where the
 #: specimen stopped.
-ROW_EXPOSURE = 94
+#: **94 -> 96 with [#391](https://github.com/aseeber/PyFiji/issues/391)**, which built two rows
+#: in one module and exposed **both**: `ij1/stack_reverser.py` carries `BLOCK_MARKER` and
+#: neither `Reverse` nor `Flip Z` is in `MECHANISM_GAPS`, so the whole of what the module
+#: registers joins. One module, one absence, two rows -- the highest rows-per-site this pin has
+#: taken in one ticket, because the class answers two menu paths at one argument.
+#:
+#: **And it is #335's, #388's and #370's kind of upper bound rather than #314's, sharpened.**
+#: There the absence sat on an arm no *specimen* selects. Here it sits on an arm **no door in
+#: the tree can build an image for**: `flipStack:38`'s `isComposite()` is reachable only with a
+#: single-channel composite, because `run:16-18` turns away every hyperstack one method up, and
+#: `stack_reverser.COMPOSITE_SETUP_ABSENT` derives over all eight `composite_image.wrap` call
+#: sites that none of them produces one. So the two rows this pin counts as exposed are exposed
+#: to a branch that cannot currently be entered -- which is the direction this bound is
+#: supposed to err in, and the first entry able to say so from a table rather than from a
+#: reading of the specimens.
+ROW_EXPOSURE = 96
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

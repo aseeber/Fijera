@@ -607,8 +607,26 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: into the class that owns it, and here one lands in a shared module a row only reaches
 #: through a call. `Edit ▸ Selection ▸ Enlarge...` is the row, `roi_enlarger.MENU_GAPS` is
 #: where it says so, and the sentence they share is `GenericDialog.SAME_ROW_ABSENT`.
-MODULES = 165               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 194         # defs with a reachable-in-body `raise NotTranscribed`
+#: **165 -> 166, 194 -> 195 and 53 held with
+#: [#391](https://github.com/aseeber/PyFiji/issues/391)** — one module for two rows, one
+#: branch refusal, and the third pin unmoved. The single arrival is
+#: `stack_reverser.StackReverser.flip_stack`, and it is a **branch** refusal of the shape the
+#: entry above describes: the method reverses the whole stack and hands it back before it
+#: reaches the composite arm it refuses, so a reader taking the raise for the method's answer
+#: would have the row exactly backwards.
+#:
+#: **What this entry adds to the two above it is a ratio neither had.** #314 bought four rows
+#: with three modules and five arriving refusals; #370 bought two with one module and a net
+#: **-1**, one refusal having moved into the class that owns it and one having stopped
+#: existing. This buys two with one and a net +1 — and the refusal is on an arm
+#: *no image PyFiji can construct today reaches*,
+#: `flipStack:38`'s `isComposite()`, which `run`'s own hyperstack guard one method up already
+#: turns away for every composite but a single-channel one. So the second pin can rise for a
+#: branch nothing can currently walk into, which is worth knowing before reading a rise in it
+#: as coverage lost. `stack_reverser.COMPOSITE_SETUP_ABSENT` is where the eight-call-site
+#: argument for that is written down.
+MODULES = 166               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 195         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 53    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
