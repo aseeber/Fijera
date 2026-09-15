@@ -233,6 +233,17 @@ MULTI_POINT_MODE = prefs.bit(prefs.MULTI_POINT_MODE_BIT)   # Prefs.multiPointMod
 FOREGROUND_COLOR = prefs.get(prefs.FCOLOR)
 BACKGROUND_COLOR = prefs.get(prefs.BCOLOR)
 
+# `Toolbar.backgroundValue` (Toolbar.java:105), `private static double backgroundValue =
+# Double.NaN` — **a third colour that is not a colour**, and it is NaN on every session
+# PyFiji can start. Its only writer is `setBackgroundValue` (`:997-999`), reached from the
+# macro function `setBackgroundColor(r,g,b)`; `Toolbar.setBackgroundColor` puts it back to
+# NaN (`:964`). Neither door exists here, so this is a constant where the two above are
+# preference reads. `ImageProcessor.setGlobalBackgroundColor` (`:473-479`) is the one
+# reader in the tree and `image_processor.global_background_value` is it — declared here
+# rather than inlined there because a reader finding the NaN test with no field behind it
+# would have to guess whether the field was missing or absent on purpose.
+BACKGROUND_VALUE = float("nan")
+
 
 def _point_ops(cx, cy):
     """Toolbar.drawPoint, Toolbar.java:488-494, verbatim:

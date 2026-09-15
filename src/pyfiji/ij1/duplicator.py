@@ -88,10 +88,19 @@ WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
 * **`straightenRotatedRect` (`:152-225`) and the whole `RotatedRectRoi` fork.** PyFiji has no
   `RotatedRectRoi` — ADR 0007 §6 draws the rectangle and nothing else — so `isRotatedRect` at
   `:43` can never be true and the three places that read it are unreachable. It also needs
-  `CanvasResizer.expandStack`, `ImageProcessor.rotate` and `translate` (bilinear
-  interpolation), `Toolbar`'s background colour and `Overlay.clear`. Four classes for one arm
-  no PyFiji gesture can reach. The flag is transcribed as a constant `False` so the arms are
+  `ImageProcessor.rotate` and `translate` (bilinear interpolation) with the
+  `setInterpolationMethod`/`setBackgroundValue` pair that configures them,
+  `IJ.setBackgroundColor` and `Toolbar.setBackgroundColor` — the background **setters**,
+  where the getter is here — `Overlay.clear`, and `ImageStack.crop`. One arm no PyFiji
+  gesture can reach, and the flag is transcribed as a constant `False` so the arms are
   visible.
+
+  **This bullet said `CanvasResizer.expandStack` until
+  [#316](https://github.com/aseeber/PyFiji/issues/316) and `Toolbar`'s background colour
+  before that**, and `tools/claim_audit.py` is what said so on the commit that built
+  `ij1/canvas_resizer.py`: the expansion at `:203` is transcribed now, so an absence list
+  naming it had gone false. It also said *four classes* and the count was of an older list.
+  A refusal's reasons age one at a time, which is the whole argument for naming them.
 * **`ShapeRoi.and` (`:684-687`).** `cropRoi` intersects a selection that hangs off the edge
   through `java.awt.geom.Area`, and for a **rectangle** that is plain arithmetic — which is
   transcribed. For any other shape it is not: ij1's answer for the reference's `poly`

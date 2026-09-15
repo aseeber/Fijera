@@ -1003,6 +1003,41 @@ def color_value(plane: Plane, color):
     return fill_value(plane, lo + (hi - lo) * (index / 255.0))        # `:999`, `:1029`
 
 
+def global_background_value(plane: Plane):
+    """`setGlobalBackgroundColor()`, ImageProcessor.java:473-479 — **two toolbar statics,
+    and only one of them is ever written.**
+
+        double value = Toolbar.getBackgroundValue();
+        if (Double.isNaN(value))
+            setColor(Toolbar.getBackgroundColor());
+        else
+            setValue(value);
+
+    Returns the value a subsequent `fill` writes, which is `color_value`'s contract and
+    `fill_value`'s, so all three are interchangeable at a `fill` call site.
+
+    **The NaN arm is the live one on every session PyFiji can start.**
+    `Toolbar.backgroundValue` is `Double.NaN` at its declaration (`Toolbar.java:105`) and
+    its only writer is `setBackgroundValue` (`:997-999`), which the macro function
+    `setBackgroundColor(r,g,b)` calls and nothing else does — `Toolbar.setBackgroundColor`
+    resets it back to NaN (`:964`). `ij1/toolbar.py` has no writer at all, which is why
+    `toolbar.BACKGROUND_VALUE` is a constant there rather than a variable here. So a caller
+    always reaches `setColor(Toolbar.getBackgroundColor())`, and the two-line indirection is
+    transcribed rather than collapsed because the *other* arm is what a macro selects.
+
+    The distinction is not academic for 16- and 32-bit planes: `setValue(value)` is the raw
+    number and `setColor(Color)` runs it through `getBestIndex` and back out through the
+    display range (`color_value`'s own docstring), so the same black background is `0` one
+    way and `getMin()` the other.
+    """
+    from pyfiji.ij1 import toolbar
+
+    value = toolbar.BACKGROUND_VALUE                      # :474
+    if value != value:                                    # :475, Double.isNaN
+        return color_value(plane, toolbar.BACKGROUND_COLOR)           # :476
+    return fill_value(plane, value)                       # :478
+
+
 def fill_value(plane: Plane, value: float):
     """`setValue(double)`, one override per subclass — **and the clamp is per type**.
 
