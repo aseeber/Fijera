@@ -77,9 +77,15 @@ rather than collapsed onto the label, which #365 corrected — the collapsed for
 composites that ij1 converts, because `:19` excludes a stack already labelled `Red`/`Hue`/
 `L*` and `:25` wants as many channels as slices.
 
+**`:19`'s arm is no longer refused here**, as of
+[#335](https://github.com/aseeber/PyFiji/issues/335): both of its doors into
+`ij.plugin.RGBStackConverter` are transcribed (`ij1/rgb_stack_converter.py`), so a
+composite asked for `RGB Color` walks into that class and stops at its composite arm's own
+named absence rather than at this file's. One boundary crossed, one refusal moved, and the
+row count unchanged — which is what building a *collaborator* rather than a row looks like.
+
 Every remaining absence is one level down, in the method `convert` dispatches to, and each
-names itself: `ij.plugin.RGBStackConverter` (`run:20-24`, and `Image ▸ Color ▸ Stack to
-RGB`'s own row), `Converter.convertCompositeToRGBStack` (`:189-201`),
+names itself: `Converter.convertCompositeToRGBStack` (`:189-201`),
 `ij.plugin.CompositeConverter.run` (#357's row, reached from
 `StackConverter.convertToRGBHyperstack`), `ij.process.MedianCut`,
 `ij.process.ColorSpaceConverter`, and `ColorProcessor.getHSBStack`/`setHSB`. `MedianCut`
@@ -237,26 +243,37 @@ class Converter:
             # window and whether the macro interpreter is in batch mode. `:22`'s
             # `new RGBStackConverter().run("")` is **another row's command**:
             # `command-effects.tsv` files `ij.plugin.RGBStackConverter` under
-            # `Image > Color > Stack to RGB`, which is itself unbuilt and `invariant`. So
-            # this arm waits on that row rather than on this class — the same boundary
-            # `convert_to_rgb_hyperstack` hits at `ij.plugin.CompositeConverter` (#357).
+            # `Image > Color > Stack to RGB`, which
+            # [#335](https://github.com/aseeber/PyFiji/issues/335) built — so this arm is
+            # transcribed rather than refused, and what it reaches is that module's own
+            # composite refusal (`rgb_stack_converter.BLEND_ABSENT`) one call further in.
+            # The boundary `convert_to_rgb_hyperstack` hits at `ij.plugin.
+            # CompositeConverter` (#357) is the same shape and is still a row away.
             #
             # **`stack.isHSB32()` is missing from `:19`'s test and that is ij1's**, not a
             # transcription slip: the other three are all there, so a composite HSB-32
             # stack takes this branch where an HSB-8 one does not.
-            raise NotTranscribed(
-                "ij.plugin.RGBStackConverter (291 lines, untranscribed) — Converter.java:"
-                "20-24, reached by RGB Color on a composite whose stack is not already "
-                "RGB, HSB or Lab. Two doors: convertToRGB(imp) with no window and outside "
-                "batch mode, otherwise run(\"\") with its own dialog")
+            # Imported here rather than at module level: `rgb_stack_converter` reaches
+            # `ij1/image_converter.py`, which reaches this module, and a top-level import
+            # would close the cycle. `executer`'s walk imports every module of the package
+            # anyway, so nothing is deferred except the edge.
+            from pyfiji.ij1 import rgb_stack_converter
+
+            if imp.get_window() is None and not macro.is_batch_mode():    # :20
+                rgb_stack_converter.convert_to_rgb(imp)                  # :21
+            else:                                                        # :22-24
+                rgb_stack_converter.RGBStackConverter().run("")
+                imp.set_title(imp.title)         # :23, "updates size in Window menu"
+            return
         if (imp.composite and imp.n_channels > 1
                 and imp.n_channels == imp.stack_size()
                 and arg == "RGB Stack"):         # :25
             raise NotTranscribed(
                 "Converter.convertCompositeToRGBStack (Converter.java:189-201) — "
-                "ImagePlus.setDisplayMode(IJ.COLOR), IJ.run(\"Reduce Dimensionality...\", "
-                "\"channels\") when the channels are not the whole stack, and "
-                "ij.plugin.ChannelSplitter.split")
+                "ImagePlus.setDisplayMode(IJ.COLOR) and IJ.run(\"Reduce "
+                "Dimensionality...\", \"channels\") when the channels are not the whole "
+                "stack. ChannelSplitter.split, the third name this refusal used to carry, "
+                "is built (#335)")
         if imp.lock():                           # :27
             try:
                 self.convert(arg)

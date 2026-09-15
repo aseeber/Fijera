@@ -137,9 +137,18 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     `partial > guarded` — `guarded`, `partial` and `sealed` all read 420 of 422 — so the
     stronger equality the exemption rests on holds, and `test_a_narrow_mechanism_the_
     completions_start_reaching_is_a_finding` below is the clause that would say if it stopped.
+
+    **Four to five with [#335](https://github.com/aseeber/PyFiji/issues/335)**, and the fifth
+    is the second member whose narrowness is a grep rather than a reading:
+    `java.awt.Graphics2D's own rasterisation` sits on `ij.LookUpTable.drawColorBar`, which
+    `LutViewer.java:112` is the **only** call of in the pinned tree. That ties
+    `Menus.uninstallPlugin`'s single call site and is one fewer than `ImageJ.quit`'s two, so
+    it is not a new low — it is the first arrival here that needed no argument at all beyond
+    the grep.
     """
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
                          "a menu bar that gains a row after the build",
+                         "java.awt.Graphics2D's own rasterisation",
                          "java.awt.print.PrinterJob"), (
         "this test's premise; re-read the pin before editing")
 

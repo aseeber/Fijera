@@ -396,7 +396,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: closing — the port said `File ▸ Import ▸ Text File... ` waits on that window and the walk
 #: ruled the row out — and it is the second time that clause has found a missing edge rather
 #: than a wrong ruling (#321's `super(` was the first).
-DIGEST = "e5d4f0ea7dd9bff1d71eb2a08cd1a25e689b0a78bf28f5dc4db9842d456874dc"
+DIGEST = "81e63826062c3628724b09acc08c81f07b101e1131078b8af7542b20fef46e5f"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -482,6 +482,22 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.Executer", "addCommandListener"),                # Executer.java:265
         ("ij.ImagePlus", "addImageListener"),                 # ImagePlus.java:3072
         ("ij.gui.Roi", "addRoiListener"),                     # Roi.java:2920
+    }),
+    # `Image ▸ Color ▸ Show LUT`, [#335](https://github.com/aseeber/PyFiji/issues/335), and
+    # **the one site set here that is deliberately narrower than its mechanism.** What that row
+    # waits on is Java2D's rasterisation of a whole off-screen drawing — `drawRect`, 768
+    # `drawLine`s, three antialiased `drawString`s — and none of those is an ij1 method, so none
+    # of them can be a node. `LookUpTable.drawColorBar` is the single call on the path that ij1
+    # itself writes and that takes a `java.awt.Graphics` (`LookUpTable.java:82`), so it is the
+    # only thing a walk of ij1's classes can be asked about.
+    #
+    # The under-reporting is the mirror of `GridBagLayout's column-growth pass` two entries
+    # down, where the site is reached by rows the mechanism does not block. Here the site is
+    # reached by *fewer* things than the mechanism would block — anything drawing a string into
+    # an image is equally stuck and reaches no node here. `command_survey.MECHANISM_NAMES`' own
+    # entry says both halves; this comment is the half a reader of the reach numbers needs.
+    "java.awt.Graphics2D's own rasterisation": frozenset({
+        ("ij.LookUpTable", "drawColorBar"),                   # LookUpTable.java:82
     }),
     # `Analyze ▸ Gels`' three plot rows, [#290](https://github.com/aseeber/PyFiji/issues/290).
     # **The mechanism those rows name is two things and this is only the first.** The second is
@@ -756,6 +772,18 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # `Print` button at `Printer.java:63-66` on an arm the reference never took. Two arms
           # rather than one branch, which is what `NARROW_REACH`'s note anticipated; `partial`
           # and `sealed` still read 420, so the stronger `partial == guarded` claim holds.
+          #
+          # [#335](https://github.com/aseeber/PyFiji/issues/335)'s, and the fifth. Narrow by
+          # measurement rather than by argument: `grep -rn drawColorBar ij/` answers with
+          # exactly two lines, the declaration at `LookUpTable.java:82` and the single call at
+          # `LutViewer.java:112`. **One call site in the whole tree**, which ties
+          # `Menus.uninstallPlugin` (`Hotkeys.java:117`, and nothing else) and is one fewer
+          # than `ImageJ.quit`'s two (`Commands.java:45` and `ImageJApplet.java:40`) — so this
+          # is the second member here whose narrowness is a grep rather than a reading, and
+          # not a new low. It arrives as a member rather than as a finding because the pin
+          # fires in both directions, which is the guard working: the commit that adds a
+          # narrow mechanism is the commit that has to say so.
+          "java.awt.Graphics2D's own rasterisation",
           "java.awt.print.PrinterJob")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
