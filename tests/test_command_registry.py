@@ -898,13 +898,32 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     ways over. `BatchProcessor.java:124` calls the **one-argument** overload, whose only test
     is `GraphicsEnvironment.isHeadless()` — so the same class name comes back into the queue
     through a different door, and the ticket that retired it retired the right thing.
+
+    **83 with [#314](https://github.com/aseeber/PyFiji/issues/314): four rows, one new name,
+    and it is the *smallest* row that joins.** `Edit ▸ Selection @ invariant`'s four rows are
+    four ij1 classes and three of them run, so this is the paragraph above's submenu case
+    with the grouping argument turned all the way down: nothing is shared, and the single
+    refusal is not the row a reading of the class sizes would pick. `ij.plugin.Straightener`
+    is 260 lines of spline interpolation and it *runs* — its measured click reaches a type
+    guard seventeen lines in — while `ij.plugin.RoiEnlarger`'s eight lines of rectangle
+    arithmetic are the ones nobody can click, because three statements into the dialog in
+    front of them the row asks for `GenericDialog.addToSameRow`.
+
+    That thirty-second name is the second entry in the vocabulary named for *where a widget
+    goes* rather than for a widget, beside `GridBagLayout's column-growth pass` — and the one
+    of that pair whose `mechanism_reach` site is a real ij1 method, since the growth pass has
+    to borrow `GenericDialog.addCheckbox`. It is also the second name to arrive by the door
+    #340's did: nothing about the mechanism was newly *read* —
+    `ij1/generic_dialog.py` has listed `addToSameRow` among its absences since #37 — what
+    changed is that a row reached it, which is `command_survey.MECHANISM_NAMES`' own rule
+    that a name with no refused row behind it is dead vocabulary.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 82, (
+    assert sum(counts) == len(live) == 83, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

@@ -445,6 +445,24 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     `Stack to RGB` passes one argument, so its recorded log line carries the application's
     own name in front of the message. Same shape, same three keys, two routes -- and
     `tests/test_image_color_rows.py` grades all three against the recorded strings.
+
+    **Thirty-one to thirty-two with [#314](https://github.com/aseeber/PyFiji/issues/314), and
+    the one new row is blind** -- `Straighten...`, on `("log", "threw", "wins")`, which takes
+    the eleven-shape to fifteen. It is a *fourth* ticket whose every built row that has a cell
+    lands on both lists, after #351's four, #331's three and #335's three, and the arithmetic
+    is different from all three: the ticket built **three** rows and only one of them reaches
+    here, because `Scale... `'s cell is `undo` and `img.roi` -- both answerable -- and
+    `Specify...`'s cell is `-`, which this loop skips before it reaches the key test.
+    So a submenu ticket can put one row on this list out of three, where the three above put
+    all of theirs on it.
+
+    The ninth reason to read the split is that `Straighten...`'s reason is **#335's** and not
+    its own class's: the whole measured behaviour is `IJ.error("Straightener", "Line, or
+    rotated rectangle, selection required")`, reached because ADR 0014's precondition sets a
+    *rectangle* and 260 lines of spline resampling sit behind a type guard seventeen lines in.
+    That is the specimen set deciding the cell for the second ticket running, one submenu over,
+    and `tests/test_selection_rows.py` §4 grades the string on both specimens from the other
+    end.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -464,25 +482,25 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 31, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 32, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results", "Concatenate...",
                              "Copy to System",
                              "Distance Map", "Find Commands...", "Gel Analyzer Options...",
                              "Image Sequence...", "Inverse FFT", "LUT... ",
                              "Merge Channels...", "Redisplay Power Spectrum",
                              "Remove NaNs...", "Split Channels", "Stack From List...",
-                             "Stack to RGB", "Summarize",
+                             "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and twenty-two with nothing answerable beside it")
+        "and twenty-three with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 14, (
-        "fourteen of the twenty-two are one shape — a window, a log line and a throw")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 15, (
+        "fifteen of the twenty-three are one shape — a window, a log line and a throw")
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.

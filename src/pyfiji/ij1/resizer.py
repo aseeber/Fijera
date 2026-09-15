@@ -84,11 +84,17 @@ Four arms, and none of them is on the route either row's recorded click takes.
   gesture can make.
 * **`textValueChanged`, `updateFields` and `itemStateChanged`** (`:367-405`), the three
   listener bodies that keep the width and height fields in the constrained ratio *while the
-  user types*. They need `GenericDialog.getNumericFields`/`getCheckboxes` and an AWT
-  `TextListener`/`ItemListener`, none of which `generic_dialog` has. **The arm the code
-  takes instead is `:138-143`**, which recomputes `newHeight` from `newWidth` after the
-  dialog closes whatever the field said — so the ratio is enforced either way and what the
-  absence costs is the live echo in the dialog, not the answer.
+  user types*. What they need is an AWT `TextListener`/`ItemListener` and a dialog that
+  delivers events, and `generic_dialog.notify_listeners` has no caller in `ui/` at all.
+  **The two accessors this bullet used to name first are here** —
+  `GenericDialog.getNumericFields` and `getCheckboxes` arrived with
+  [#314](https://github.com/aseeber/PyFiji/issues/314), whose `ij.plugin.SpecifyROI` reads
+  both unconditionally — so what is absent is the event and not the way to reach the
+  widget. `tests/test_claim_audit.py` is what found the sentence the day the first half of
+  it stopped being true. **The arm the code takes instead is `:138-143`**, which recomputes
+  `newHeight` from `newWidth` after the dialog closes whatever the field said — so the
+  ratio is enforced either way and what the absence costs is the live echo in the dialog,
+  not the answer.
 * **`Scaler.record`** (`:211`). Its first line is `if (!Recorder.scriptMode()) return;`
   (`Scaler.java:217-218`) and PyFiji has no macro recorder at all, so the row's last
   statement reaches nothing here — the same silence ij1 has with the Recorder closed. Unlike

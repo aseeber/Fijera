@@ -90,6 +90,7 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         lut_loader, memory_monitor, menus, new_plugin, options,
                         overlay_commands, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
+                        roi_enlarger, roi_scaler, specify_roi, straightener,
                         simple_commands, stack_editor, text_file_reader, text_reader,
                         thread_lister, thresholder, window_organizer, xy_reader, zoom)
 
@@ -3119,6 +3120,34 @@ BATCH_ROWS_340 = (len(batch_measure.MENU_GAPS)
                   + len(batch_converter.MENU_GAPS)
                   + len(batch_processor.MENU_GAPS))
 
+#: `Edit ▸ Selection`'s four remaining rows,
+#: [#314](https://github.com/aseeber/PyFiji/issues/314) — the **fifth** submenu term in this
+#: arithmetic, and the one that puts the sequence #321 (7 of 8 refused), #331 (4 of 7),
+#: #335 (3 of 6), #340 (4 of 4) back at its other end: **1 of 4**.
+#:
+#: Four `len()`s over four files for four rows, which is #331's and #335's shape rather than
+#: #340's: no class here answers two labels, because the twenty labels
+#: `ij.plugin.Selection` does answer are a class ticket of their own and are not in this
+#: submenu term at all. That is what makes the four rows four strangers — the ticket's own
+#: finding, and the reason nothing about one of them predicts another.
+#:
+#: **The one refusal is the row with the least arithmetic behind it**, which is the term's
+#: second finding and the one a reader should distrust a line-count reading over.
+#: `ij.plugin.Straightener` is 260 lines and runs; `ij.plugin.RoiEnlarger` is 277 and is the
+#: gap, because its measured click never reaches the eight lines that decide its cell —
+#: `showDialog:69` asks for `GenericDialog.addToSameRow` first. One name to the mechanism
+#: vocabulary, where #340's four rows cost two and #331's four cost none.
+SELECTION_ROWS_314 = (len(roi_enlarger.MENU_GAPS)
+                      + len(roi_scaler.MENU_ROWS)
+                      + len(specify_roi.MENU_ROWS)
+                      + len(straightener.MENU_ROWS))
+
+#: The three of those four that run, spelled as the same three `len()`s so that a label
+#: moving out of the gap changes this and not `SELECTION_ROWS_314`.
+SELECTION_ROWS_314_RUN = (len(roi_scaler.MENU_ROWS)
+                          + len(specify_roi.MENU_ROWS)
+                          + len(straightener.MENU_ROWS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -4386,6 +4415,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `ij.plugin.BatchProcessor` answers two labels one argument
                                   # apart. See the constant.
                                   - BATCH_ROWS_340
+                                  # **`- SELECTION_ROWS_314` as of
+                                  # [#314](https://github.com/aseeber/PyFiji/issues/314)**,
+                                  # four rows off `NotBuilt` and **three** onto `runs` — the
+                                  # fifth **submenu** term, and the inverse of the one above
+                                  # it: #340 refused four of four and this refuses one of
+                                  # four. The matching addition is
+                                  # `SELECTION_ROWS_314_RUN`.
+                                  #
+                                  # Four files for four rows, which is #331's and #335's
+                                  # shape and not #340's — and here that is a fact about the
+                                  # *ticket unit* rather than about the classes: the twenty
+                                  # rows of this submenu that one class does answer are
+                                  # `ij.plugin.Selection`'s own ticket, so what is left is
+                                  # four classes with one row each. See the constant.
+                                  - SELECTION_ROWS_314
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4660,6 +4704,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `commands.BUILT_LABELS`' own comment is where that limit was
                                # written down first.
                                + len(hyper_stack_maker.BUILT_LABELS)
+                               # **`+ SELECTION_ROWS_314_RUN` as of
+                               # [#314](https://github.com/aseeber/PyFiji/issues/314)**, three
+                               # rows out of the four its `NotBuilt` term takes — the third
+                               # addition here that is not one module's `len()`, after
+                               # `IMPORT_ROWS_331_RUN` and `IMAGE_COLOR_ROWS_335_RUN`, and
+                               # for their reason: three rows, three files.
+                               #
+                               # `UNBUILT_ARMS` is untouched, and for those two terms' reason
+                               # exactly — each of the three modules answers one label and
+                               # `IJ_Props.txt:84,89,90` gives all three a bare class name,
+                               # so there is no argument to have an unbuilt arm of. Two of
+                               # the three refuse **inside a built row**: `Straighten...` on
+                               # the line selection its cell is measured refusing, and
+                               # `Specify...` on the live-dialog event PyFiji makes none of.
+                               + SELECTION_ROWS_314_RUN
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5252,7 +5311,26 @@ BACKLOG_GROUPS = 61
 #: class — at the *one-argument* `GUI.newNonBlockingDialog`, which is not the overload
 #: [#145](https://github.com/aseeber/PyFiji/issues/145) lifted three rows out of this count on.
 #: `docs/wayfinder/batch-rows.md` §6.
-BACKLOG_ROWS = 250
+#:
+#: **250 -> 247 with [#314](https://github.com/aseeber/PyFiji/issues/314)**: four rows
+#: discharged and the count moves by **three**, which is the entry above read in reverse.
+#: #340 discharged four and moved none because all four refused; here one refuses and three
+#: run, so three leave and one stays — and the pair, landing one after the other on two
+#: submenus of four rows each, is as close as this block comes to a control for the sentence
+#: it keeps repeating. Four discharged rows can move this number by nothing or by three, and
+#: the difference is not a property of the ticket's size.
+#:
+#: The three that leave are `Scale... `, `Specify...` and `Straighten...` — three ij1 classes
+#: with nothing in common — and the one that stays is `Enlarge...`, waiting on the
+#: thirty-second mechanism name, `GenericDialog.addToSameRow`. It is the third **layout**
+#: entry in that vocabulary after the column-growth pass and the third button, and the first
+#: of the three whose site is a real ij1 method rather than a stand-in.
+#:
+#: `BACKLOG_GROUPS` does **not** move, for #340's reason exactly even though the split of
+#: rows is the opposite: a group empties when nothing in it is unbuilt *or* waiting, and
+#: `Edit > Selection @ invariant` still has `Enlarge...` waiting in it. So the group survives
+#: on one row where #340's survived on four. `docs/wayfinder/selection-rows.md` §1.
+BACKLOG_ROWS = 247
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

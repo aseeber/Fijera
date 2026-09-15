@@ -216,6 +216,86 @@ class Calibration:
         return (self.pixel_width != 1.0 or self.pixel_height != 1.0
                 or self.pixel_depth != 1.0 or self.unit != "pixel")
 
+    def get_x_unit(self) -> str:
+        """Calibration.getXUnit, Calibration.java:144-146 — `return unit`.
+
+        **The X unit is the default unit, with no field of its own**, where Y and Z each
+        have one that falls back (`:149-156`). So `setXUnit` is `setUnit` (`:108-110`) and
+        an image can have a Y unit that differs from its X unit but never an X unit that
+        differs from its own default. `SpecifyROI:112` is what makes that visible: it asks
+        whether the two units match and prints `"µm x mm"` when they do not.
+        """
+        return self.unit                                                  # :145
+
+    def get_y_unit(self) -> str:
+        """Calibration.getYUnit, Calibration.java:149-151 — `yunit!=null?yunit:unit`.
+
+        `set_y_unit` stores `None` for an empty string as well as for null (`:120-126`'s
+        twin above), so the fallback covers both and the field never holds `""`.
+        """
+        return self.y_unit if self.y_unit is not None else self.unit      # :150
+
+    def get_z_unit(self) -> str:
+        """Calibration.getZUnit, Calibration.java:154-156 — `get_y_unit`'s twin."""
+        return self.z_unit if self.z_unit is not None else self.unit      # :155
+
+    def scaled_or_offset(self) -> bool:
+        """Calibration.scaledOrOffset, Calibration.java:97-100.
+
+            return pixelWidth!=1.0 || pixelHeight!=1.0 || pixelDepth!=1.0
+                || xOrigin!=0.0 || yOrigin!=0.0 || zOrigin!=0.0;
+
+        **Not `scaled()` with the origins added on**, and the difference runs both ways:
+        this one reads the three origins that `scaled` ignores, and `scaled` reads the
+        `unit` that this one ignores. So an image whose unit was set to `"mm"` with every
+        pixel dimension left at 1.0 is `scaled()` and **not** `scaledOrOffset()`, and one
+        shifted by `setXOrigin` alone is the reverse.
+
+        `ij.plugin.SpecifyROI` is the caller that makes the pair visible: it asks
+        `scaledOrOffset()` four times — for the digit count (`:96`), for the fourth
+        checkbox (`:111`), for the units conversion in `dialogItemChanged` (`:192`) and
+        for `drawRoi`'s own (`:137`) — and never asks `scaled()`, because what it converts
+        with is `cal.getX`/`getRawX`, which are origins-and-widths and have nothing to say
+        about a unit string. `ij.plugin.RoiEnlarger` asks the opposite question one row
+        away (`RoiEnlarger.java:56`) and gets the unit name out of it.
+        """
+        return (self.pixel_width != 1.0 or self.pixel_height != 1.0       # :98
+                or self.pixel_depth != 1.0
+                or self.x_origin != 0.0 or self.y_origin != 0.0           # :99
+                or self.z_origin != 0.0)
+
+    def get_x(self, x: float) -> float:
+        """Calibration.getX(double), Calibration.java:206-208 — `(x-xOrigin)*pixelWidth`."""
+        return (x - self.x_origin) * self.pixel_width                     # :207
+
+    def get_y(self, y: float) -> float:
+        """Calibration.getY(double), Calibration.java:211-213 — `(y-yOrigin)*pixelHeight`.
+
+        **The one-argument overload, and the two-argument one is a different rule.**
+        `getY(double,int)` (`:217-230`) consults `invertY` and the global
+        *Invert Y Coordinates* measurement bit and can return `(yOrigin-y)*pixelHeight`
+        instead. `SpecifyROI:60` calls this one, so a selection specified on a
+        Y-inverted image is placed by the uninverted arithmetic — which is ij1's
+        behaviour and not an omission here.
+        """
+        return (y - self.y_origin) * self.pixel_height                    # :212
+
+    def get_raw_x(self, x: float) -> float:
+        """Calibration.getRawX(double), Calibration.java:233-235 — `x/pixelWidth+xOrigin`.
+
+        `get_x`'s inverse, and **not** its exact inverse in floating point: the pair is
+        a multiply and a divide by the same `pixelWidth`, so a round trip through both
+        can move the last bit. `SpecifyROI` runs exactly that round trip when the
+        *Scaled units* checkbox is toggled (`:194-204`), which is why its own
+        `dialogItemChanged` re-writes the text fields rather than trusting the numbers
+        it already holds.
+        """
+        return x / self.pixel_width + self.x_origin                       # :234
+
+    def get_raw_y(self, y: float) -> float:
+        """Calibration.getRawY(double), Calibration.java:238-240 — `get_raw_x`'s twin."""
+        return y / self.pixel_height + self.y_origin                      # :239
+
     def is_signed_16bit(self) -> bool:
         """Calibration.isSigned16Bit, Calibration.java:489-492.
 
