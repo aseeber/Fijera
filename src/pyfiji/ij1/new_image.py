@@ -68,8 +68,13 @@ WHAT IS REFUSED AND WHY
   `docs/wayfinder/new-image-oom.tsv`.
 * **The `label` arm of `IJ.createImage`'s seven-argument door** goes on into
   `HyperStackMaker.labelHyperstack`, which fills each plane black and draws 24 px text into it
-  (`HyperStackMaker.java:102-120`). That is a font mechanism, and it is named in `ij.py` where
-  the arm is rather than half-built here.
+  (`HyperStackMaker.java:102-131`). **Not a font mechanism, which is what this bullet said
+  until [#370](https://github.com/aseeber/PyFiji/issues/370) transcribed the class**:
+  `ImageProcessor.drawString` rasterises through a `BufferedImage` and a `Graphics2D`
+  (`ImageProcessor.java:1439-1467`), so the gap is `java.awt.Graphics2D`'s own rasterisation —
+  the mechanism `Image ▸ Color ▸ Show LUT` waits on. The refusal lives in
+  `hyper_stack_maker.label_hyperstack`, the method ij1 calls, rather than in `ij.py` where the
+  call is.
 
 The `Noise` fill's own irreducible half is `createIntImage`, and it is a fact about ij1 rather
 than a gap: `fillNoiseInt` constructs `new Random()` so **no seed can reach it**. Its rows
