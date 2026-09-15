@@ -281,11 +281,18 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     ticket rather than anything about marking. Lowered to `> 250` and it will be walked through
     again; what the guard is actually for is a defect that empties `_marked_paths` or leaves it
     at a handful, which would otherwise turn the assertion below into a green over nothing.
+
+    **And it was, by [#370](https://github.com/aseeber/PyFiji/issues/370), which landed on
+    exactly 250.** Two rows unmarked, `250 > 250` false, and the sentence one paragraph up
+    predicted exactly this. Lowered to `> 200`, which is the same bet made
+    again: a countdown reaches every round number eventually, and the number it stops at is
+    whatever the queue's last ticket leaves. What the guard is for has not changed, and neither
+    has the only direction it can move in.
     """
     win, leaves, _commands = _tree()
     drawn = _marked_paths(win)
     by_path = {r["path"]: r for r in leaves}
-    assert len(drawn) > 250, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    assert len(drawn) > 200, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     assert ran == [], f"{len(ran)} marked rows do not refuse when clicked: {ran}"
     del win

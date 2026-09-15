@@ -542,9 +542,32 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `convert_to_rgb` refuses only the `win!=null` half of its fork. And the departure is not a
 #: whole-body one either, which is why 43 loses nothing: `StackConverter.convert_to_rgb` had
 #: always done its dimension arithmetic before reaching the arm that raised.
-MODULES = 158               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 186         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 47    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **158 -> 159, 186 -> 185 and 47 -> 48 with
+#: [#370](https://github.com/aseeber/PyFiji/issues/370)** — **one** module for two rows in two
+#: submenus, and the second count goes **down** while the first goes up — #303's entry above
+#: is the only other one where `REFUSING_DEFS` fell, and there `MODULES` held.
+#: `ij.plugin.HyperStackMaker` reaches no class PyFiji lacks a file
+#: for: its `:45` is one call to `IJ.create_image_hyperstack`, built since #93, and its dialog
+#: is `GenericDialog`'s.
+#:
+#: **The second count is +1 -2**, and both departures are the same retirement seen from two
+#: sides. The arrival is `hyper_stack_maker.label_hyperstack`. The two departures are
+#: `IJ.create_image_hyperstack`'s inline `label` raise — which is now a **call** to that
+#: arrival, ij1's own `HyperStackMaker.labelHyperstack(imp)` at `IJ.java:2351` — and
+#: `commands.Commands.new`'s Alt arm, which named this class's dialog as the one thing
+#: missing and now runs it. So one refusal moved into the class that owns it and one stopped
+#: existing. #372's `_open_text_lut` and #335's `StackConverter.convert_to_rgb` are the
+#: precedents for the second kind; the *first* kind is new, because no earlier ticket had a
+#: refusal sitting in a file other than the class's own.
+#:
+#: **The third count is +1 and it is the arrival**: `label_hyperstack` is a `def` that is an
+#: address — #363's shape — and the two departures were never whole-body, the Alt arm having
+#: tested `IJ.altKeyDown()` first and the `label` raise having built the whole hyperstack
+#: before it. So the net -1 on the second count leaves the third +1, which is the arithmetic
+#: this pin exists to make visible rather than a coincidence of signs.
+MODULES = 159               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 185         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 48    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

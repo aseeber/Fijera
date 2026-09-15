@@ -242,21 +242,25 @@ class Commands:
         built: `new NewImage()` is `openImage()` (`NewImage.java:35-37`), which is the dialog
         and then the show.
 
-        The Alt arm refuses by name, which is criterion 5: `ij.plugin.HyperStackMaker` is
-        `File ▸ New ▸ Hyperstack...`'s own class and its own ticket, and PyFiji reaches part of
-        it already — `IJ.create_image_hyperstack` builds the same shapes through
-        `IJ.createImage`'s seven-argument door (#93) — but the *plugin* has a dialog of its own
-        that nothing here has read. `IJ.alt_key_down()` is false for every PyFiji gesture
-        (`ij.py` says why), so the arm is unreachable from a click today and the refusal is
-        what makes that legible rather than silent.
+        **The Alt arm refused by name until
+        [#370](https://github.com/aseeber/PyFiji/issues/370) and now runs.** The sentence it
+        carried said what was missing exactly — *"the plugin's dialog and not the
+        arithmetic"*, because `IJ.create_image_hyperstack` had built the shapes since #93 —
+        and #370 built the dialog for the two rows that wear this class as their own. So the
+        refusal is retired rather than reworded, and this is the third door onto
+        `ij1/hyper_stack_maker.py`: two menu rows and one gesture.
+
+        `IJ.alt_key_down()` is still false for every PyFiji gesture (`ij.py` says why), so
+        nothing a click can do reaches this line. It is transcribed anyway, for
+        `IJ.runPlugIn`'s own reason: the fork is ij1's and a branch that dropped it would make
+        the two rows look like two classes.
         """
         if IJ.alt_key_down():                             # :19
-            raise NotTranscribed(
-                "Commands.run's `new` branch takes ij.plugin.HyperStackMaker with Alt held "
-                "(Commands.java:19-20) — File ▸ New ▸ Hyperstack...'s own class, with its "
-                "own dialog. IJ.create_image_hyperstack builds the same shapes through "
-                "IJ.createImage's seven-argument door, so what is missing is the plugin's "
-                "dialog and not the arithmetic.")
+            from pyfiji.ij1 import hyper_stack_maker
+
+            # `IJ.runPlugIn("ij.plugin.HyperStackMaker", "")` — the empty argument both of
+            # that class's own menu rows carry (`IJ_Props.txt:26`, `:185`).
+            return hyper_stack_maker.HyperStackMaker().run("")     # :20
         return new_image.NewImage().open_image()          # :22
 
     def undo(self):
@@ -280,12 +284,19 @@ class Commands:
 #: outside this tuple until somebody says otherwise, and the registry's own test then clicks it.
 #:
 #: **And this module is where that instrument's limit shows.** `BUILT_LABELS` is keyed on the
-#: label, so it can say nothing about an arm a *gesture* selects: `Commands.new` refuses
+#: label, so it can say nothing about an arm a *gesture* selects: `Commands.new` takes
 #: `ij.plugin.HyperStackMaker` when Alt is held and `Commands.open` refuses `openMultiple` under
 #: `Prefs.useJFileChooser`, both under labels named here. Neither is reachable from a PyFiji click
 #: — `IJ.alt_key_down()` is false for every gesture there is and the preference reads false — so
 #: nothing is being hidden; what is true is that a per-label declaration is not a per-arm one, and
 #: a mechanism whose queue is arms of this shape would need a different instrument.
+#:
+#: **One of the two examples stopped being a refusal with
+#: [#370](https://github.com/aseeber/PyFiji/issues/370) and the limit is unchanged**, which is
+#: worth keeping because it is what the limit actually says: the Alt arm now *runs*
+#: `hyper_stack_maker`, and `BUILT_LABELS` could not have told you either way. #370's own
+#: module inherits the sentence for an arm a **checkbox** selects — and unlike either arm
+#: named above, that one is reached by pressing OK.
 BUILT_LABELS = ("Undo", "Open...", "Image...")
 
 #: The three of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
@@ -305,9 +316,9 @@ BUILT_LABELS = ("Undo", "Open...", "Image...")
 #: `new NewImage()`, which is `openImage()`: the dialog, then `open`, which refuses at the `show`.
 #: So a click gets as far as building the image and says which line remains. **One row, two
 #: commands**: `Commands.java:19-20` sends the same label to `ij.plugin.HyperStackMaker` when Alt
-#: is held and nothing on screen says so; `Commands.new` refuses that arm by name, and
-#: `IJ.alt_key_down()` is false for every PyFiji gesture, so the fork is unreachable from here
-#: today.
+#: is held and nothing on screen says so; `Commands.new` **runs** that arm as of
+#: [#370](https://github.com/aseeber/PyFiji/issues/370), and `IJ.alt_key_down()` is false for
+#: every PyFiji gesture, so the fork is unreachable from here today whichever way it answers.
 MENU_ROWS = {
     "Undo": "undo",                                       # Menus.java:140
     "Open...": "open",                                    # Menus.java:112 · Ctrl+O

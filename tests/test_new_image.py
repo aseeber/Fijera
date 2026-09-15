@@ -1216,14 +1216,21 @@ def test_the_five_preference_keys_are_persisted_at_both_ends():
         "a Properties holds strings, so the round trip is int -> decimal -> int")
 
 
-def test_the_alt_arm_of_the_row_refuses_by_name():
+def test_the_alt_arm_of_the_row_runs_the_other_rows_class():
     """`Commands.java:19-20` sends the *same row* to `HyperStackMaker` when Alt is held.
 
     One label, two commands, and nothing on screen says so. `IJ.alt_key_down()` is false for
-    every PyFiji gesture, so the arm is unreachable from a click — which is exactly why the
-    refusal has to be legible rather than absent.
+    every PyFiji gesture, so the arm is unreachable from a click either way — what changed
+    with [#370](https://github.com/aseeber/PyFiji/issues/370) is the answer it would give:
+    the refusal named the plugin's dialog as the one missing piece, #370 built it, and the
+    arm now opens a 400x300 hyperstack instead of raising.
+
+    Driven under macro options, which is the door that needs no text measurer — and which
+    also decides the arm: `HyperStackMaker.run:20-21` throws the *preference* away when
+    `Macro.getOptions()` is non-null, so this is the shipped `DEFAULTS` with every checkbox
+    read clear.
     """
-    from pyfiji.ij1 import commands
+    from pyfiji.ij1 import commands, hyper_stack_maker
 
     class AltDown:
         def __getattr__(self, name):
@@ -1235,12 +1242,18 @@ def test_the_alt_arm_of_the_row_refuses_by_name():
     from pyfiji.ij1 import commands as commands_module
 
     saved = commands_module.IJ
+    image_plus.show_listener = _window_stub()
+    hyper_stack_maker.reset_statics()
+    macro.set_options("path=x")
     try:
         commands_module.IJ = AltDown()
-        with pytest.raises(NotTranscribed, match="HyperStackMaker"):
-            commands.Commands().new()
+        imp = commands.Commands().new()
     finally:
         commands_module.IJ = saved
+        macro.set_options(None)
+    assert (imp.width, imp.height) == (400, 300), "HyperStackMaker.DEFAULTS, :10"
+    assert (imp.n_channels, imp.n_slices, imp.n_frames) == (3, 4, 5)
+    assert imp.title == "HyperStack", "the class's own static, :13"
 
 
 # ---------------------------------------------------------------------------

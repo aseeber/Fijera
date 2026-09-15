@@ -525,7 +525,30 @@ POPULATION_FLOOR = 250
 #: type guard in its first four statements — and the +3 is, on a reading, entirely upper
 #: bound. The pin rises anyway, because a module-level bound cannot see which of its
 #: module's sentences is on a route.
-ROW_EXPOSURE = 90
+#: **90 -> 92 with [#370](https://github.com/aseeber/PyFiji/issues/370)**, which built two
+#: rows and exposed **both** — `Hyperstack...` and `New Hyperstack...`, on the one module
+#: `ij1/hyper_stack_maker.py`. So it is #388's arithmetic without the invisible third: one
+#: module, two rows, nothing in `MECHANISM_GAPS`, because neither row refuses.
+#:
+#: **What the module's declared absence is, is a single one, and it is a reachable refusal.**
+#: `label_hyperstack` is the only *not transcribed* subject the module names, and a click
+#: that ticks `Label images` reaches it and raises. So both of this pin's new rows sit on a
+#: module whose one sentence is not a blind spot at all — the bound is entirely upper here,
+#: as it was for #388's two and #335's three, and it rises for the same reason all three
+#: times: a module-level bound cannot see which of its module's sentences is on a route.
+#:
+#: **Three consecutive entries have now said "entirely upper bound, on a reading", and that
+#: is worth noticing rather than repeating.** What the three have in common is that the
+#: ticket's rows are *measured stopping* somewhere the module's absences are not — at a type
+#: guard (#335), at a window boundary (#388), or before a checkbox (this one). The pin would
+#: start meaning something different for a ticket whose built row is measured going *past* one
+#: of the absences its module declares, and none of those three is.
+#:
+#: (Phrased that way round deliberately: `INLINE_MARKER` above is what this tool greps for, and
+#: `tests/test_silent_arms.py` requires that this file cannot be its own hit. A ledger entry
+#: that quoted the marker would put a fixture in the corpus — `prose_pins`' and
+#: `range_citations`' defect, one file further in. It cost this entry one draft.)
+ROW_EXPOSURE = 92
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
