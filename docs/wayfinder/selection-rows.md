@@ -65,7 +65,7 @@ a stated ground that had gone false:
 > measured row's `img.roi` shows
 
 Both halves were wrong. `ij1/polygon_filler.py` is `ij.process.PolygonFiller`, which is
-exactly what `PolygonRoi.getMask()` runs (`PolygonRoi.java:1236-1256`), and this row's own
+exactly what `PolygonRoi.getMask()` runs (`PolygonRoi.java:1236-1251`), and this row's own
 cell is a polygon. Scan-converting the scaled outline relative to its own bounds and taking
 the reference's own four-byte SHA-256 gives `a240facb`, to the character. So the widening
 went into the shared derivation and this row's whole `img.roi` term is compared rather than
@@ -80,7 +80,7 @@ measured cell checks it.
 
 `run:35` is `Undo.setup(Undo.ROI, imp)` and `run:38` is `Roi.setPreviousRoi(roi)`. The first
 arms `Edit ▸ Undo`; the second arms `Edit ▸ Selection ▸ Restore Selection`, which reads it
-through a third class (`ImagePlus.restoreRoi:2261-2285`). `ij1/undo.py` has warned since #33
+through a third class (`ImagePlus.restoreRoi:2261-2283`). `ij1/undo.py` has warned since #33
 that the two are *"easy to conflate"*, and this row is where a reader meets both in one
 method. The committed cell can only see the first, because `previousRoi` is a static no
 observable term reads — so `roi.previous_roi` is written here and asserted in the test file
@@ -245,7 +245,12 @@ The flags decide placement, not behaviour, so ignoring them lays *Enlarge Select
 with the units label on its own row and the button row two columns wide — and nothing in
 this repository could say the picture was wrong. `awt-peer-metrics.tsv` sizes components and
 `arrange_grid` places them, and **no dialog this repository has measured puts two components
-on one row.** A layout nothing has seen still draws, which is exactly the false green ADR
+on one row.** That is a derivation rather than an impression, and it is two greps:
+`docs/wayfinder/dialogpos-shown.tsv` holds the five dialogs whose frames were driven and
+measured — `ZProjection`, `Import Image Sequence`, `Set Measurements`, `Resize Stack Canvas`
+and `Scale` (which is `ij.plugin.Scaler`'s, not `RoiScaler`'s `Scale Selection`) — and
+`grep -rn "addToSameRow()" ij/` over the pinned tree names six files, none of which backs
+any of the five. A layout nothing has seen still draws, which is exactly the false green ADR
 0012 forbids. `arrange_grid`'s own column-growth refusal is the precedent: an unmeasured
 layout is refused by name, not invented.
 

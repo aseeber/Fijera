@@ -161,7 +161,7 @@ group_names_changed = False
 #: *writing the value ij1 writes is the row's job, and having a reader for it is the other
 #: row's job*. The reader is `Restore Selection`, which is `ij.plugin.Selection`'s ticket
 #: and not this one — and it reads through a **third** class: `Selection.run:48-49`
-#: delegates to `ImagePlus.restoreRoi` (`ImagePlus.java:2261-2285`), which is where the
+#: delegates to `ImagePlus.restoreRoi` (`ImagePlus.java:2261-2283`), which is where the
 #: `getPreviousRoi` call and the will-it-fit test live.
 previous_roi = None
 

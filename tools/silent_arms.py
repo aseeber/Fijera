@@ -548,7 +548,29 @@ POPULATION_FLOOR = 250
 #: `tests/test_silent_arms.py` requires that this file cannot be its own hit. A ledger entry
 #: that quoted the marker would put a fixture in the corpus — `prose_pins`' and
 #: `range_citations`' defect, one file further in. It cost this entry one draft.)
-ROW_EXPOSURE = 92
+#: **92 -> 94 with [#314](https://github.com/aseeber/PyFiji/issues/314)**, which built three
+#: rows over three modules and exposed **two** of them. `Specify...` and `Straighten...` join;
+#: `Scale... ` does not, because `ij1/roi_scaler.py` names its absences in `NotTranscribed`
+#: sentences and carries none of the block marker at all. The ticket's fourth module,
+#: `ij1/roi_enlarger.py`, carries the marker twice and contributes nothing either — its row is
+#: in `MECHANISM_GAPS`, which is the whole of what `declared` subtracts.
+#:
+#: **So one ticket's four modules split three ways on this pin**, and the split is the useful
+#: half: two exposed by prose, one exempt by prose *style*, one exempt by declaring a gap.
+#: The middle case is the one to distrust — `roi_scaler` really
+#: does name four absent `Roi` subclasses and a centroid, and this bound cannot see them
+#: because of how the sentences are written rather than because of where they are.
+#:
+#: **And the fourth consecutive entry saying "entirely upper bound, on a reading" is *not*
+#: what this one says.** The paragraph above predicted the pin would start meaning something
+#: different for a ticket whose built row is measured going *past* one of its module's
+#: absences, and `Straighten...` is that row: its cell is the type guard at `run:16-19`, and
+#: `straightener.SPLINE_ABSENT` sits directly under it on the same path — a line selection
+#: reaches it and this one does not. That is still an upper bound for *this* cell, and it is
+#: a different kind of one from #335's, #388's and #370's: there the absence sat on an arm no
+#: specimen can select, and here it sits on the row's own route one statement past where the
+#: specimen stopped.
+ROW_EXPOSURE = 94
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

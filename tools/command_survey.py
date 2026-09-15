@@ -3648,7 +3648,7 @@ def overlay_string(imp):
 #: mask maker this tool has a measured cell for. All three are `PolygonRoi` instances in ij1
 #: — a traced selection comes out of `ij.gui.Wand` as one and a freehand selection is
 #: `FreehandRoi`, which extends it — so all three reach `PolygonRoi.getMask()`
-#: (`PolygonRoi.java:1236-1256`). Listed as types rather than derived from anything, because
+#: (`PolygonRoi.java:1236-1251`). Listed as types rather than derived from anything, because
 #: ADR 0007's `Roi` carries a type where ij1 carries a class and there is no hierarchy here
 #: to walk.
 _MASKED_BY_POLYGON_FILLER = (2, 3, 4)               # roi.POLYGON, FREEROI, TRACED_ROI
