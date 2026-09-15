@@ -1,6 +1,6 @@
 """TRANSCRIPTION — ij/plugin/frame/LineWidthAdjuster.java, `Image ▸ Adjust ▸ Line Width... `.
 
-228 lines, one row, and **the refusal is at statement one** for `memory_monitor`'s reason:
+222 lines, one row, and **the refusal is at statement one** for `memory_monitor`'s reason:
 this class's `run` is its constructor and the constructor opens `super("Line Width")`, a
 `ij.plugin.frame.PlugInFrame` (`PlugInFrame.java:8,12-24`). So
 [#316](https://github.com/aseeber/PyFiji/issues/316) files the row under **a non-image
@@ -112,7 +112,7 @@ def _refuse():
 
 
 class LineWidthAdjuster:
-    """LineWidthAdjuster, LineWidthAdjuster.java:14-228. A `PlugInFrame`, one row, and the
+    """LineWidthAdjuster, LineWidthAdjuster.java:14-222. A `PlugInFrame`, one row, and the
     only class in `Image ▸ Adjust` whose click leaves a window behind.
     """
 

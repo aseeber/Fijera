@@ -917,13 +917,32 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     `ij1/generic_dialog.py` has listed `addToSameRow` among its absences since #37 — what
     changed is that a row reached it, which is `command_survey.MECHANISM_NAMES`' own rule
     that a name with no refused row behind it is dead vocabulary.
+
+    **84 with [#316](https://github.com/aseeber/PyFiji/issues/316): four rows, **no** new
+    name, and the queue's head grows for the first time since #294 put it there.**
+    `Image ▸ Adjust @ invariant`'s four rows are four ij1 classes and three of them run, so
+    this is #314's submenu shape again — and the one refusal costs the vocabulary nothing,
+    because `a non-image top-level window` already had twenty labels behind it and
+    `ij.plugin.frame.LineWidthAdjuster` is a twenty-first of exactly the kind it was named
+    for.
+
+    What the arrival is worth reading for is the row that did **not** join it.
+    `Color Threshold...` is the same Java superclass — `ij.plugin.frame.PlugInFrame`, whose
+    constructor is the command for both — and it is **built**, because
+    `ColorThresholder.java:96-98` turns a non-RGB image away with an `IJ.error` two
+    statements above `WindowManager.addWindow(this)` and the reference measured exactly that
+    on both specimens. So a class hierarchy is not a predicate for this queue: two rows of
+    one superclass, in one submenu, on opposite sides of it, told apart by
+    `command-effects.tsv:159` against `:162`. That is the sharpest counter-example this
+    table has to reading membership off the class, and `docs/wayfinder/adjust-rows.md` §1 is
+    where the pair is set out.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 83, (
+    assert sum(counts) == len(live) == 84, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1065,6 +1084,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # retiring the row — and the file it cites moves with it. `tools/claim_audit.py` cannot
     # catch this one: it asks whether the named method is absent, and `IJ.selectWindow` was,
     # right up until the commit that corrected the sentence.
+    #
+    # **Thirty-one as of [#316](https://github.com/aseeber/PyFiji/issues/316)**, and its one
+    # is the `ThreadLister` convention's exact opposite: `Line Width... `'s sentence spells
+    # `LineWidthAdjuster.java:30` **with** the file even though the refusing class is the
+    # sentence's own subject, because the statement it names is `super("Line Width")` and a
+    # bare `:30` would point a reader at one word. `MemoryMonitor.java` arrived in this set
+    # from #321 with the same sentence shape, which is why the two `PlugInFrame` rows in the
+    # queue cite two files and not one.
+    #
+    # `PlugInFrame.java` was already here — `frame_commands`' sentence cites `:12-24` for the
+    # constructor's own four statements — and this arrival does **not** add it a second time,
+    # which is what makes the pair worth a line: two sentences, one mechanism, and only one
+    # of them gives the superclass a line. `frame_commands` does because the row stops
+    # *inside* it; this one does not, because the row stops at the call and the class below
+    # is named without a number. `ImageRoi.java`'s rule, read at the granularity of one
+    # sentence rather than one class.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -1109,7 +1144,12 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # So a queue keyed on the refusing class would point a reader at
                        # `BatchProcessor.java`'s 482 lines for a gap that is six lines of
                        # `ij/gui/GUI.java`, which is the argument this set was added to make.
-                       "GUI.java"}, sources
+                       "GUI.java",
+                       # **Thirty-five as of
+                       # [#316](https://github.com/aseeber/PyFiji/issues/316)** — see the
+                       # paragraph above the `sources` line for why its one row cites its own
+                       # class's file and does not re-cite the superclass's.
+                       "LineWidthAdjuster.java"}, sources
 
 
 # ---------------------------------------------------------------------------

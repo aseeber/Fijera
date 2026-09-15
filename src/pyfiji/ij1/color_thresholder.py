@@ -57,7 +57,7 @@ have to guess whether that was a reading or an oversight.
 
 WHAT IS NOT TRANSCRIBED
 =======================
-Everything from `:100`, which is 1470 of the class's 1572 lines. The refusal sentence below
+Everything from `:100`, which is 1469 of the file's 1572 lines. The refusal sentence below
 names the mechanism once; this is what sits behind it, so the row's price is on the record
 rather than implied:
 
@@ -131,7 +131,7 @@ NOT_TRANSCRIBED_SENTENCE = (
 
 
 class ColorThresholder:
-    """ColorThresholder, ColorThresholder.java:47-1572. A `PlugInFrame`, one row, and the
+    """ColorThresholder, ColorThresholder.java:47-1568. A `PlugInFrame`, one row, and the
     only class in `Image ▸ Adjust` whose measured cell is an error.
 
     ij1's `run(String)` for this class is `PlugInFrame`'s empty one
@@ -174,7 +174,7 @@ class ColorThresholder:
         if imp is not None and imp.bit_depth() != RGB_BIT_DEPTH:     # :96
             IJ.error(ERROR_TITLE, ERROR_MESSAGE)                     # :97
             return                                                   # :98
-        # `:100` onwards — the window, and 1470 lines behind it.
+        # `:100` onwards — the window, and 1469 lines behind it.
         raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 
 

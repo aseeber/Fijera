@@ -463,6 +463,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     That is the specimen set deciding the cell for the second ticket running, one submenu over,
     and `tests/test_selection_rows.py` §4 grades the string on both specimens from the other
     end.
+
+    **Thirty-two to thirty-four with [#316](https://github.com/aseeber/PyFiji/issues/316), and
+    only *one* of the two new rows is blind** -- the first ticket since #324 to split its own
+    arrivals across the two lists rather than putting all of them on both. `Color Threshold...`
+    records `("log", "threw", "wins")` and takes the eleven-shape to sixteen; `Canvas Size...`
+    records `prefs` beside `img.thr`, so it is unanswerable and **not** blind, which is
+    `Swap Quadrants`' case arriving a second time and from a different key.
+
+    The tenth reason to read the split is that `prefs` is the **first** key to put a row on
+    this list for a reason that is neither a window nor a message. Every earlier unanswerable
+    key here is something PyFiji has no *object* for -- a window list, a log, a thrown
+    exception, a `ResultsTable`. `prefs` is different in kind: `ij1/prefs.py` holds the value
+    and answers `prefs.get(prefs.RESIZER_ZERO)` correctly, and what `PRODUCED` lacks is the
+    *snapshot-and-diff over the whole file* the reference takes. So this row is on the list
+    because of a shape of the instrument rather than a gap in the port, and
+    `tests/test_adjust_rows.py`'s own cell test asserts that half directly instead --
+    the first time a ticket has had to split a cell into two graders for that reason.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -482,8 +499,9 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 32, "built rows with an unanswerable key in their cell"
-    assert sorted(blind) == ["Arrange Channels...", "Clear Results", "Concatenate...",
+    assert len(unanswerable) == 34, "built rows with an unanswerable key in their cell"
+    assert sorted(blind) == ["Arrange Channels...", "Clear Results", "Color Threshold...",
+                             "Concatenate...",
                              "Copy to System",
                              "Distance Map", "Find Commands...", "Gel Analyzer Options...",
                              "Image Sequence...", "Inverse FFT", "LUT... ",
@@ -492,15 +510,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and twenty-three with nothing answerable beside it")
+        "and twenty-four with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 15, (
-        "fifteen of the twenty-three are one shape — a window, a log line and a throw")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 16, (
+        "sixteen of the twenty-four are one shape — a window, a log line and a throw")
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.

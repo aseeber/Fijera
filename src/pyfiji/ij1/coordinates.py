@@ -43,6 +43,17 @@ that sentinel before calling a setter. Read the sentinel back and nothing is wri
 that test wrong in either direction and `img.cal`'s unit field moves — from `pixel` to the
 literal string `<same as x unit>` — which the cell would have reported.
 
+THE HELP BUTTON IS BUILT AND ITS DOCUMENT IS AN `<html>` ONE
+=============================================================
+`:80`'s `addHelp(help)` is transcribed — `gd.add_help(HELP)` at the call site — and the
+string at `:21-28` is an `<html>` document rather than a URL. `ij1/generic_dialog.py`'s
+`add_help` keeps whatever it is given and `ui/` refuses the `<html>` arm of `showHelp` by
+name, so what this row has is a Help button whose *press* is the thing that stops. The
+measured arm never shows a dialog at all, so nothing here reaches either. **Said above the
+heading below on purpose**: a bullet under that heading claiming something *is* transcribed
+is the shape `tools/silent_arms.py` reads as an absence sentence that outlived its subject,
+and it caught this one on the commit that landed the module.
+
 WHAT IS NOT TRANSCRIBED
 =======================
 * **`:142-158`, the whole `Recorder` bracket.** `IJ.recording()` is false with no Recorder
@@ -51,10 +62,6 @@ WHAT IS NOT TRANSCRIBED
   here — `recordCall("imp.getCalibration().setXUnit(...)")` and
   `Recorder.record("Stack.setXUnit", ...)` — are below that guard, so the block is
   unreachable rather than missing.
-* **`gd.addHelp(help)` at `:80` is transcribed and its *button* is not reached.** The string
-  at `:21-28` is an `<html>` document, and `ij1/generic_dialog.py`'s `add_help` keeps the
-  URL while `ui/` refuses the `<html>` arm of `showHelp` by name. The row's measured arm
-  never shows a dialog at all, so nothing here reaches either.
 * **`:140`'s `ImageWindow win = imp.getWindow()` is dead in ij1 too** — the local is
   assigned and never read, one statement before `imp.repaintWindow()`. Not transcribed,
   and named here so that a reader diffing the two files does not go looking for it.
