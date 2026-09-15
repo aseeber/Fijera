@@ -66,6 +66,34 @@ EXP_RECOVERY = 13
 # would need a second function (`IJMath.erf`, a rational approximation), which is the
 # clearest statement of why the line is drawn at the gate rather than at the switch.
 
+#: `CurveFitter.fitList`, `:71-79` — the **display names** of all twenty-five fits, in
+#: `fitType` order, verbatim.
+#:
+#: The twenty-five constants above stop at `EXP_RECOVERY` and say why; this list does not,
+#: and the difference is not an inconsistency. A constant names an arm of `f`, so declaring
+#: one above `Calibration`'s gate would claim an evaluator this module does not have. A
+#: *name* is a string in a `Choice`, and `Analyze ▸ Calibrate...` reads eleven of these
+#: — `Calibrator.getFunctionList:336-349` copies `fitList[0..nFits-1]` where
+#: `nFits = Calibration.EXP_RECOVERY+1`, and `showDialog:84` reads `fitList[function]` for
+#: a calibration already in force. Slicing a list PyFiji holds whole is what makes the
+#: eleven exactly ij1's eleven rather than eleven strings retyped at the call site.
+#:
+#: **The indices are the constants and nothing asserts that twice**: `fitList[LOG2]` is
+#: `"y = a+b*ln(x-c)"`, which is the one entry whose text is an equation rather than a
+#: name, because ij1 never gave `LOG2` a name. `calibrator.function_list` is the only
+#: caller.
+FIT_LIST = (
+    "Straight Line", "2nd Degree Polynomial",                     # :71
+    "3rd Degree Polynomial", "4th Degree Polynomial", "Exponential", "Power",
+    "Log", "Rodbard", "Gamma Variate", "y = a+b*ln(x-c)", "Rodbard (NIH Image)",
+    "Exponential with Offset", "Gaussian", "Exponential Recovery",
+    "Inverse Rodbard", "Exponential (linear regression)", "Power (linear regression)",
+    "5th Degree Polynomial", "6th Degree Polynomial", "7th Degree Polynomial",
+    "8th Degree Polynomial",
+    "Gaussian (no offset)", "Exponential Recovery (no offset)",
+    "Chapman-Richards", "Error Function",                         # :78
+)
+
 #: `Double.MIN_VALUE` — Java's *smallest positive subnormal*, not Python's `sys.float_info.min`
 #: (which is the smallest positive **normal**). `RODBARD2`'s singularity guard is
 #: `p[3]-x < 2*Double.MIN_VALUE` (`:539`), so the constant has to be the subnormal or the

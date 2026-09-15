@@ -394,10 +394,18 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
 
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items() if label not in OWNED}
-    # The older name is one other rows already pay; the two new ones are these rows' alone,
-    # which is what `test_no_declared_mechanism_is_dead_vocabulary` needs of them.
+    # The older name is one other rows already pay. The two this ticket declared were its
+    # rows' alone when it landed, which is what `test_no_declared_mechanism_is_dead_
+    # vocabulary` needs of a new name — and one of the two has since stopped being so:
+    # [#301](https://github.com/aseeber/PyFiji/issues/301) put `Analyze ▸ Set Scale...`
+    # on `GenericDialog.addPanel`, which is a name getting a second row rather than
+    # anything moving here. Asserted in the direction that stays true: the
+    # `NonBlockingGenericDialog` these two rows named is still theirs alone, and the
+    # panel is now shared. A vocabulary entry earns its place once; keeping it is what
+    # later rows do.
     assert named["Measure..."] in elsewhere
-    assert not ({named["Convert..."], named["Macro... "]} & elsewhere)
+    assert named["Convert..."] in elsewhere
+    assert named["Macro... "] not in elsewhere
 
 
 @pytest.mark.parametrize("label", list(OWNED))

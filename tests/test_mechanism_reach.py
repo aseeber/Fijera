@@ -145,10 +145,23 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     `Menus.uninstallPlugin`'s single call site and is one fewer than `ImageJ.quit`'s two, so
     it is not a new low — it is the first arrival here that needed no argument at all beyond
     the grep.
+
+    **Five to six with [#301](https://github.com/aseeber/PyFiji/issues/301)**, and it is the
+    first member that arrived *as this clause firing* on the commit that created the
+    mechanism. `ij.gui.HistogramWindow` was declared, the calibration derived it into the
+    narrow set on the same run, and the pin's second direction — a derived name the tuple
+    does not hold — is what said so. Every earlier member was added by a ticket that had
+    already read the grep; this one was found.
+
+    It is also the first whose *mechanism* is plainly broad while its **arm** is not: a plot
+    window is a whole class and `Analyze ▸ Histogram` wants one too, but that row has no
+    module, so the graph pins the name to one row today. `NARROW_REACH`'s note is the
+    distinction, and this membership is the kind that should be expected to lapse.
     """
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
                          "a menu bar that gains a row after the build",
                          "java.awt.Graphics2D's own rasterisation",
+                         "ij.gui.HistogramWindow",
                          "java.awt.print.PrinterJob"), (
         "this test's premise; re-read the pin before editing")
 

@@ -1061,6 +1061,53 @@ MECHANISM_NAMES = (
     # the node mandatory rather than tidy: a name here with no site there is a mechanism the
     # ranking is blind to.
     ("GenericDialog.addToSameRow", r"addToSameRow"),
+    # [#301](https://github.com/aseeber/PyFiji/issues/301)'s **two**, over two of
+    # `Analyze @ invariant`'s four rows. **All four of that ticket's rows stop inside
+    # `ij.gui.GenericDialog`**, on four different `add*` calls, and two of the four were
+    # already declared -- `addCheckboxGroup` for `Analyze Particles...` and `addPanel` for
+    # `Set Scale...`. So a menu whose four backing classes are 1244, 486, 209 and 191 lines
+    # of particle tracing, curve fitting, scale arithmetic and histogram statistics cost two
+    # new names, and both of them are widgets.
+    #
+    # **Named for the method**, which is `addToSameRow`'s precedent one entry up and
+    # `addSlider`'s before it: `ij.gui.GenericDialog` is a class `ij1/generic_dialog.py`
+    # builds two thousand lines of, so the class in this column would price the whole dialog
+    # at one row. What is absent is narrower and it is two things at once --
+    # `java.awt.TextArea` has no row in `docs/wayfinder/awt-peer-metrics.tsv`, so there is no
+    # width to place, and `addTextAreas` puts its pair inside a nested container
+    # `arrange_grid` has no cell kind for. Either half alone refuses, which is what makes
+    # this a *widget* entry rather than a second geometry one.
+    #
+    # `ij.plugin.filter.Calibrator` is the only row on it and its dialog asks for `addPanel`
+    # two statements later, so the one class waits on two of this table's entries. The
+    # sentence names the one it reaches first and says nothing about the second, for
+    # `GenericDialog.SAME_ROW_ABSENT`'s reason: `mechanism_named` takes the first pattern
+    # that matches and these patterns are asserted disjoint, so a refusal's sentence may not
+    # quote another refusal's name.
+    ("GenericDialog.addTextAreas", r"addTextAreas"),
+    # `Analyze > Distribution...`, and **the first entry here whose row was measured
+    # producing a whole image**. `command-effects.tsv:350` records a new 300x246 RGB
+    # `X Distribution` window with `img.px=b274536f` -- identical on a 64x64x17 8-bit
+    # specimen and a 96x64x16 16-bit one, because `Distribution.run(String)` reads the
+    # system `ResultsTable` and never looks at the image.
+    #
+    # **Named for the class because everything below `Distribution.java:107` is one of its
+    # three constructor arguments**, so there is no narrower thing to name: the
+    # `FloatProcessor`, the `ImagePlus` over it, the binned `StackStatistics` and
+    # `histYMax` are computed for this window and consumed by nothing else, and `:119-127`
+    # reads the window's own table back out afterwards. That is the opposite of
+    # `ImagePlus.flatten`'s and `addSlider`'s situation, where the class around the
+    # mechanism is one PyFiji builds a great deal of; `ij.gui.HistogramWindow` has no line
+    # anywhere in this tree.
+    #
+    # **It was declared absent one class over before any row asked for it.**
+    # `ij1/image_statistics.py:119` lists `histYMax` among the fields it does not carry,
+    # *"Fields for `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither
+    # of which PyFiji has"* -- so this entry turns a note into a queue position rather than
+    # discovering anything. `Analyze > Histogram` ([#369](https://github.com/aseeber/PyFiji/issues/369))
+    # is the second row on the same name and is not #301's to build, which is why the site
+    # set below is the constructor rather than anything `Distribution` reaches through it.
+    ("ij.gui.HistogramWindow", r"ij\.gui\.HistogramWindow"),
 )
 
 

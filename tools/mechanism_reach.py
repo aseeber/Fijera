@@ -396,7 +396,23 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: closing — the port said `File ▸ Import ▸ Text File... ` waits on that window and the walk
 #: ruled the row out — and it is the second time that clause has found a missing edge rather
 #: than a wrong ruling (#321's `super(` was the first).
-DIGEST = "c0a2f1b1f650b17ec224f395ca5d2ba3a541ee00cdde2e87d94ddc6835f7530d"
+#:
+#: **Re-derived by [#301](https://github.com/aseeber/PyFiji/issues/301), and the delta has two
+#: causes that have to be read apart.** Twelve rows are new — two mechanisms times six
+#: readings, `GenericDialog.addTextAreas` and `ij.gui.HistogramWindow` — and that moves no
+#: existing number at all. The five rows that *changed* are `_sibling_bases`', the third
+#: missing edge the `second-reading:` clause has found after #321's `super(` and #331's
+#: package-qualified `new`: a class declared beside another in one `.java` file had no node,
+#: so every `var.method()` call on a variable of that type was silently not an edge. Six of
+#: ij1's 33 such classes resolve to an in-tree base, and the reading that moves is
+#: `GenericDialog.addPanel`'s `sealed` — the row now reaching the site it names, which is
+#: exactly the shape #331's paragraph above describes.
+#:
+#: **`ij.gui.HistogramWindow` joined `NARROW` on the same commit**, derived rather than
+#: chosen: `new HistogramWindow(` has three callers in the tree and `guarded` rules out all
+#: but one of the 422, so the pin fired in the direction it exists to fire in. That is the
+#: first time a member has arrived as a finding on the commit that created the mechanism.
+DIGEST = "bc5e067085b228dcb77877667656fafc2f8a7c7bee89d7edbb3008c1307b27e4"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -772,6 +788,34 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "GenericDialog.addToSameRow": frozenset({
         ("ij.gui.GenericDialog", "addToSameRow"),             # GenericDialog.java:1095
     }),
+    # `Analyze > Calibrate...`, [#301](https://github.com/aseeber/PyFiji/issues/301). A real
+    # ij1 method, like `addToSameRow` above and unlike the growth pass it sits near in
+    # `command_survey.MECHANISM_NAMES`.
+    #
+    # **Narrow, and narrower than `addToSameRow`**: `grep -rn addTextAreas ij/` answers with
+    # the declaration at `GenericDialog.java:828`, `getNextText`'s two reads, and **three**
+    # call sites — `Calibrator.java:98`, `Editor`'s macro-options dialog and
+    # `ij.plugin.frame.Fitter`. One of the three is in a class that backs a menu row, which
+    # is this one. Not a `NARROW` member, because narrowness there is the *derived* reading
+    # of `guarded` over `of_rows` and this site is reached from more than one arm of
+    # `Calibrator` itself; the count is recorded here so a later widening is visible.
+    "GenericDialog.addTextAreas": frozenset({
+        ("ij.gui.GenericDialog", "addTextAreas"),             # GenericDialog.java:828
+    }),
+    # `Analyze > Distribution...`, [#301](https://github.com/aseeber/PyFiji/issues/301), and
+    # **the site is the constructor because the mechanism is the class**. Every other entry
+    # here names a method a row calls; this one names the only thing any caller does with
+    # `ij.gui.HistogramWindow` — `new HistogramWindow(...)` at `Distribution.java:117`,
+    # `Histogram.java`'s two, and `ContrastAdjuster`'s one. A `<init>` node, which is
+    # `ij.io.SaveDialog`'s and `a modal message box`'s shape and for the same reason: the
+    # window *is* the work.
+    #
+    # `command_survey.MECHANISM_NAMES` says why the narrower thing was not named: everything
+    # `Distribution` computes below `:107` is one of this constructor's three arguments, so
+    # there is no method on the path that is absent by itself.
+    "ij.gui.HistogramWindow": frozenset({
+        ("ij.gui.HistogramWindow", "<init>"),                 # Distribution.java:117
+    }),
 }
 
 #: The mechanisms the **graph itself** pins to a single row, so that no boundary and no
@@ -821,6 +865,23 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # fires in both directions, which is the guard working: the commit that adds a
           # narrow mechanism is the commit that has to say so.
           "java.awt.Graphics2D's own rasterisation",
+          # [#301](https://github.com/aseeber/PyFiji/issues/301)'s, and the sixth. **The first
+          # member here that arrived as a finding on the commit that created the mechanism**,
+          # which is what the paragraph two entries up said the pin was for: `ij.gui.Histogram
+          # Window`'s site is its own constructor, `new HistogramWindow(` has three callers in
+          # the whole tree — `Distribution.java:117`, `Histogram.java` and
+          # `ContrastAdjuster.java` — and `guarded` rules out all but one of the 422, so the
+          # calibration derived it into this set on the run that first declared it and the
+          # pin fired in the direction it exists to fire in.
+          #
+          # It is the third member whose narrowness is a grep rather than a reading, after
+          # `Graphics2D`'s one call site and `Menus.uninstallPlugin`'s — and unlike either, the
+          # *mechanism* is broad in the obvious sense: a plot window is a whole class, and two
+          # menu rows already want one. What is narrow is the **arm**, which is
+          # `NARROW_REACH`'s own distinction: `Analyze ▸ Histogram` is a second row on the same
+          # name and not yet transcribed, so the graph pins the mechanism to one row today and
+          # this membership is the kind that should be expected to lapse.
+          "ij.gui.HistogramWindow",
           "java.awt.print.PrinterJob")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
@@ -981,9 +1042,65 @@ class Tree:
         #: did not have, and the `partial` column exists to price what having them is worth.
         self.completions = {(c, s[0]) for c, spans in self.spans.items() for s in spans
                             if s[0] == "<init>" or s[4] is not None}
+        self.sibling_base = self._sibling_bases()
         self.base = self._bases()
         self.mentions = self._mentions()
         self.edges = self._edges()
+
+    #: A top-level class declared *beside* another in the same file. `_classes` is one class
+    #: per `.java` path, so these have no node at all and `_resolve` answers `None` for them —
+    #: which silently drops every `var.method()` edge whose variable is declared with one.
+    _SIBLING = re.compile(
+        r"^(?:final\s+|abstract\s+)?class\s+(?P<name>\w+)(?:\s+extends\s+(?P<base>[\w.]+))?")
+
+    def _sibling_bases(self) -> dict[str, str]:
+        """`simple name -> the in-tree class it extends`, for a class with no file of its own.
+
+        **The third edge this walk was blind to, and the third found by `check`'s
+        `second-reading:` clause** — after #321's missing `super(` and #331's package-qualified
+        `new`. [#301](https://github.com/aseeber/PyFiji/issues/301) is the ticket: the port says
+        `Analyze ▸ Set Scale...` waits on `GenericDialog.addPanel` and the `sealed` walk ruled
+        the row out, because `ScaleDialog.java:66` declares its dialog as
+        `SetScaleDialog gd = new SetScaleDialog(...)` — a `GenericDialog` subclass declared at
+        `:134` of the same file — and `_resolve("SetScaleDialog")` answered `None`, so
+        `gd.addPanel(...)` five lines later was not an edge at all.
+
+        **What this map says is plain Java and nothing more**: a call on a variable of type `S`
+        where `S extends B` is a call to `B`'s method unless `S` overrides it, and an override
+        is a method `S` declares. Resolving the *type* to `B` therefore reaches every inherited
+        method correctly and misroutes only an override — to the method it overrides, which is
+        the same node a caller of the base would reach. It **widens** reach, which is this
+        walk's safe direction (see `_edges`' closing paragraph).
+
+        There are **33** such classes in the pinned tree and only **14** declare an `extends`;
+        of those, eight extend `java.awt` or `java.util` classes that are not in ij1 and so
+        resolve to nothing. The six that land are `SetScaleDialog -> GenericDialog`,
+        `LutWindow -> ImageWindow`, `ColorGenerator -> ColorProcessor`,
+        `PlotsCanvas -> ImageCanvas`, `Plots -> ImagePlus` and `PixelInspector -> PlugInFrame`.
+
+        **Two of those six are `ij.plugin.PlotsCanvas` and `Plots`**, which
+        [#290](https://github.com/aseeber/PyFiji/issues/290) named as the reason
+        `Analyze ▸ Gels`' second gap could not become a mechanism entry: *"package-private in
+        `GelAnalyzer.java:507`, so `mechanism_reach.SITES` has no node in ij1's class graph to
+        point at."* That ruling is untouched — this map gives the classes no node, it resolves a
+        *variable's declared type* to the base — but the edges a walk loses on the way past them
+        are back, which is the half #290 could not have.
+        """
+        out: dict[str, str] = {}
+        for klass, lines in self.lines.items():
+            simple = klass.rsplit(".", 1)[1]
+            for line in lines:
+                m = self._SIBLING.match(line)
+                if m is None or m.group("name") == simple or m.group("base") is None:
+                    continue
+                if m.group("name") in self.by_simple:
+                    # A file of its own exists under this simple name; `_resolve` answers
+                    # already and this map must not shadow it.
+                    continue
+                found = self.by_simple.get(m.group("base").rsplit(".", 1)[-1])
+                if found and sorted(found)[0] != klass:
+                    out[m.group("name")] = sorted(found)[0]
+        return out
 
     def _bases(self) -> dict[str, str]:
         """`class -> the in-tree class it extends`, for an entry a subclass inherits."""
@@ -1074,7 +1191,12 @@ class Tree:
 
     def _resolve(self, simple: str) -> str | None:
         found = self.by_simple.get(simple)
-        return sorted(found)[0] if found else None
+        if found:
+            return sorted(found)[0]
+        # A class declared beside another in one file has no node; its *base* does, and a
+        # call on a variable of that type reaches the base's method unless the class
+        # overrides it. `_sibling_bases` is the argument and the census.
+        return getattr(self, "sibling_base", {}).get(simple)
 
     def _mentions(self) -> dict[str, set[str]]:
         """`class -> the classes it names anywhere`. The widest possible reading, on purpose.
