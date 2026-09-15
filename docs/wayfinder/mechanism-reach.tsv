@@ -17,6 +17,12 @@ GenericDialog.addSlider	method	422	0	422
 GenericDialog.addSlider	guarded	421	1	422
 GenericDialog.addSlider	partial	369	53	422
 GenericDialog.addSlider	sealed	337	85	422
+GenericDialog.addToSameRow	name	322	100	422
+GenericDialog.addToSameRow	class	422	0	422
+GenericDialog.addToSameRow	method	422	0	422
+GenericDialog.addToSameRow	guarded	421	1	422
+GenericDialog.addToSameRow	partial	367	55	422
+GenericDialog.addToSameRow	sealed	334	88	422
 GenericDialog.enableYesNoCancel	name	322	100	422
 GenericDialog.enableYesNoCancel	class	422	0	422
 GenericDialog.enableYesNoCancel	method	422	0	422

@@ -112,7 +112,9 @@ fills makes the macro branch dead; the preview **thread** — `addDialogListener
 `notifyListeners`, `addPreviewCheckbox`, `previewRunning`, `dispose` and
 `finalizeRecording` are all built as of #106, and what is not is the background thread
 `PlugInFilterRunner` would start (named there); `addToSameRow` (`:1095`) and therefore every
-`c.insets.left` mutation that only it can observe; `MultiLineLabel`, for an
+`c.insets.left` mutation that only it can observe — **a method with a raise in it since
+[#314](https://github.com/aseeber/PyFiji/issues/314)** rather than an absent name, because
+`RoiEnlarger.showDialog:69` calls it and a click has to be told why; `MultiLineLabel`, for an
 `addMessage` whose text has a newline (`:794-795`) — a `Canvas` whose height is its own
 line count rather than a peer's, and **an absence of `layout`, not of `add_message`**: the
 text is stored, and the refusal falls where the height is wanted, so a dialog that is built
@@ -1321,6 +1323,58 @@ class GenericDialog:
             self.preview_checkbox.text = (PREVIEW_RUNNING if is_running
                                           else self.preview_label)   # :1678
 
+    #: What `add_to_same_row` refuses with, spelled once so the row that waits on it
+    #: (`ij1/roi_enlarger.py`'s `MENU_GAPS`) and the method below cannot drift apart.
+    #: `tools/command_survey.py`'s `MECHANISM_NAMES` matches on `addToSameRow`.
+    #:
+    #: **The wording is constrained and the constraint is worth recording.** That table's
+    #: patterns have to stay disjoint over every live refusal
+    #: (`tests/test_command_registry.py`), and a first draft of this sentence named the
+    #: neighbouring layout mechanism as its precedent — in that mechanism's own words, which
+    #: `mechanism_named` then matched first and filed this row under it. The precedent is
+    #: real and belongs in `arrange_grid`'s prose and in `roi_enlarger`'s docstring, where
+    #: nothing greps for it. A refusal's sentence may not quote another refusal's name.
+    SAME_ROW_ABSENT = (
+        "ij.gui.GenericDialog.addToSameRow (GenericDialog.java:1095-1098), which puts the "
+        "next component beside the previous one instead of on a row of its own. It is two "
+        "assignments here and fifteen readers there -- every add* method branches on the "
+        "first flag (:161, :175, :266, :274, :546, :742, :797, :935, :1037, :1044) and "
+        "showDialog reads the second to give the button row gridwidth REMAINDER rather "
+        "than 2 (:1551) -- and the arms differ in gridx, in gridy, and in whether the row's "
+        "insets are recomputed at all. arrange_grid refuses an unmeasured layout by name "
+        "rather than inventing one, and no dialog this repository has measured puts two "
+        "components on one row")
+
+    def add_to_same_row(self):
+        """addToSameRow, GenericDialog.java:1095-1098 — **a refusal, not a stub.**
+
+            public void addToSameRow() {
+                addToSameRow = true;
+                addToSameRowCalled = true;
+            }
+
+        Two booleans, and the module docstring has listed them as absent since #37. The
+        heading above says *refusal* and not `tools/silent_arms.py`'s own two-word idiom on
+        purpose: that sweep's question is whether a docstring naming something absent also
+        says which arm the code takes instead, and inside a scope where every path raises
+        there is no other arm — the raise **is** what the reader gets. #195 measured that
+        population empty and this method would have been the first member of it.
+
+        What makes this a method rather than nothing at all is that a row now reaches it:
+        `RoiEnlarger.showDialog:69` calls it between the *Enlarge by* field and the units
+        label, so a click on `Edit ▸ Selection ▸ Enlarge...` arrives here and has to be told
+        why rather than raising `AttributeError` out of the registry.
+
+        **A no-op would be the wrong stub and that is the whole reason for the raise.** The
+        flags decide geometry, not behaviour: ignoring them lays *Enlarge Selection* out
+        with the units label on its own row and the button row two columns wide instead of
+        spanning, and nothing in this repository could say the picture was wrong —
+        `docs/wayfinder/awt-peer-metrics.tsv` sizes components and `arrange_grid` places
+        them, and neither has ever seen a dialog with two components on one row. So the
+        false green would be a dialog that draws.
+        """
+        raise NotTranscribed(f"PyFiji has no {self.SAME_ROW_ABSENT}")
+
     def add_dialog_listener(self, listener):
         """addDialogListener, GenericDialog.java:1169-1173.
 
@@ -1379,6 +1433,41 @@ class GenericDialog:
         *"nnn Maxima"* during a preview, and takes the reference straight afterwards.
         """
         return self.the_label
+
+    def get_numeric_fields(self):
+        """getNumericFields, GenericDialog.java:1608-1611 — the `Vector`, not a copy.
+
+            /** Returns the Vector containing the numeric TextFields. */
+            public Vector getNumericFields() {
+                return numberField;
+            }
+
+        **`null` when there are none**, which is the field's own initial value — ij1
+        allocates the `Vector` lazily inside `addNumericField` (`:179-181`). Reproduced as
+        `None` rather than as an empty list, because both callers in this tree index it
+        without a size test and would find an empty list silently wrong where ij1 throws:
+        `ij.plugin.SpecifyROI.dialogItemChanged:184-190` reads `numFields.get(WIDTH)` and
+        `ij.plugin.RoiEnlarger.dialogItemChanged:111` reads `getNumericFields().get(0)`,
+        and neither dialog can reach its listener without having added a field first.
+
+        The elements are `Cell`s of kind `TextField` and the thing a caller does with one
+        is read or write its `text` — which is what `getNextNumber` reads (`:1194`), so a
+        listener that rewrites a field is seen by the next read exactly as in ij1.
+        """
+        return self.number_field or None                              # :1610
+
+    def get_checkboxes(self):
+        """getCheckboxes, GenericDialog.java:1618-1621 — `getNumericFields`' twin.
+
+        **`null` when there are none**, and here that is load-bearing rather than
+        incidental: `RoiEnlarger.dialogItemChanged:98-99` is
+        `Vector checkboxes = gd.getCheckboxes(); Checkbox usePixelsCbx = checkboxes ==
+        null ? null : (Checkbox)checkboxes.get(0);` — ij1 tests for the null on the very
+        next line, because its *Pixel units* checkbox exists only on a calibrated image.
+        An empty list would make that test false and the `get(0)` throw, which is a
+        divergence with a live caller rather than a theoretical one.
+        """
+        return self.checkbox or None                                  # :1620
 
     def add_help(self, url):
         """addHelp, GenericDialog.java:1912-1915 — two assignments and no widget.
