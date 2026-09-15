@@ -565,9 +565,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: tested `IJ.altKeyDown()` first and the `label` raise having built the whole hyperstack
 #: before it. So the net -1 on the second count leaves the third +1, which is the arithmetic
 #: this pin exists to make visible rather than a coincidence of signs.
-MODULES = 159               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 185         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 48    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **159 -> 162, 185 -> 189 and 48 -> 52 with
+#: [#340](https://github.com/aseeber/PyFiji/issues/340)** — three modules for four rows, and
+#: the second and third counts move by the **same** four. Five earlier entries here move those
+#: two together — the ones at `123 -> 126`, `122 -> 123`, `121 -> 122`, `119 -> 121` and
+#: `128 -> 129` — and every one of them moves them by **one**, so this is the largest move
+#: those two counts have made in step. It is not a new shape; it is four defs of it at once.
+#:
+#: The four arrivals are `batch_measure._refuse`, `batch_converter._refuse`,
+#: `batch_converter._refuse_conversion` and `batch_processor._refuse`, and every one of them
+#: is a `def` that is an address — #363's shape. That is why the two counts move together:
+#: `Process ▸ Batch`'s three classes each stop at a *single* point, so none of them contributes
+#: the branch refusal this walk needs its own predicate for. `ij.plugin.BatchMeasure` refuses
+#: at `run`'s first statement, and the other two refuse inside the method that builds their
+#: dialog, which is the second statement of the method above it in both.
+#:
+#: **`batch_converter._refuse_conversion` is the one of the four that no row reaches**, and it
+#: is counted anyway because it is a raise in the body: it is the conversion loop's own gap
+#: (`IJ.saveAs`), declared outside `MENU_GAPS` so it costs the mechanism queue no vocabulary.
+#: `channel_arranger.PANEL_ABSENT`'s rule, one file over and with a raiser behind it.
+MODULES = 162               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 189         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 52    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

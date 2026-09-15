@@ -977,6 +977,27 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         because the distinction had never had a controlled instance: every earlier fourth-shape
         entry arrived alone.
 
+    **Thirty-seven to forty-one with [#340](https://github.com/aseeber/PyFiji/issues/340)**,
+    four entries from one ticket — the largest single arrival this set has had — and three of
+    the four are the same shape as each other while the fourth is the one worth reading.
+
+      * `BatchMeasure.run`, `BatchConverter.addPanels` and `BatchProcessor.showDialog` are
+        `Raw.run`'s and `StackEditor.convertStackToImages`' shape: the refusing class's own
+        method, named so the sentence can say **where** the row stops, on the commit that
+        transcribed that class. `Process ▸ Batch`'s four rows stop at four different
+        statements in three classes, so a sentence that named only the mechanism would leave a
+        reader unable to tell which of the four it was about.
+      * `GUI.newNonBlockingDialog` is not that shape and not #358's either. It is the
+        **mechanism's own factory**, named because the mechanism `ij.gui.NonBlockingGeneric
+        Dialog` is only reachable through one of two overloads and the other one's arm PyFiji
+        already builds — `ij1/gui.py:107` is the two-argument form, transcribed by #145. A
+        sentence naming the class and not the factory would read as *the dialog is missing*,
+        which is true of one overload and false of the other; naming the factory is what makes
+        the claim checkable by a human, and unresolvable by this tool, at the same time.
+      * So the granularity this set exists to record is, for once, **not** class-versus-method:
+        both names are methods PyFiji does not have, and the residue is that the *arm* is the
+        unit and no rule over English can lift an arm out of a sentence.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -1026,7 +1047,13 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # difference between a member and a non-member here is whether ij1's class name
         # also happens to be a word the sentence needs outside a filename, which is the
         # fourth shape's boundary drawn by three sentences written on one commit.
-        "Chan" + "nels", "Lut" + "Viewer"})
+        "Chan" + "nels", "Lut" + "Viewer",
+        # #340's four -- see the docstring. Three are the refusing class's own method
+        # and the fourth is the mechanism's factory, which is the first entry here that
+        # is a method of a class **neither** refusing nor missing: `ij.gui.GUI` is built
+        # (`ij1/gui.py`), and what is absent is the overload this one reaches.
+        "Batch" + "Measure.run", "Batch" + "Converter.addPanels",
+        "Batch" + "Processor.showDialog", "GUI." + "newNonBlockingDialog"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "
