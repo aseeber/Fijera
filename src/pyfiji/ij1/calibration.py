@@ -155,9 +155,15 @@ class Calibration:
     zero_clip: bool = False
     #: `Calibration.java:75`'s `private boolean invertY`. Written by `setInvertY` and read
     #: by the two coordinate converters (`:218`, `:250`), which also consult a global
-    #: `Analyzer` measurement flag PyFiji has no `Analyzer` for — so the field is carried
-    #: and the *coordinate* rule is not. `FileSaver` writes `inverty=true` from it
-    #: (`:797-798`), which is the whole of what reads it here.
+    #: `Analyzer` measurement flag. `FileSaver` writes `inverty=true` from it (`:797-798`).
+    #:
+    #: **This note read *PyFiji has no `Analyzer` for* that flag until
+    #: [#316](https://github.com/aseeber/PyFiji/issues/316), and it had gone false.**
+    #: `ij1/analyzer.py` holds `get_measurements` and `update_y`, and `measurements.py`
+    #: holds `INVERT_Y = 4096`; #327 is the ticket that built them. So the *coordinate*
+    #: rule is transcribed now, at `get_y_with_height` below — the two-argument `getY`
+    #: overload `ij.plugin.Coordinates` calls, which is the one door in the tree that
+    #: reaches it.
     invert_y: bool = False
 
     def set_unit(self, unit) -> None:
@@ -215,6 +221,20 @@ class Calibration:
         """Calibration.scaled — whether a spatial calibration is in force."""
         return (self.pixel_width != 1.0 or self.pixel_height != 1.0
                 or self.pixel_depth != 1.0 or self.unit != "pixel")
+
+    def get_unit(self) -> str:
+        """Calibration.getUnit, Calibration.java:139-141 — `return unit`.
+
+        **The same statement as `get_x_unit` below, under a different name**, and both are
+        kept because ij1 keeps both: `getUnit` is *the default length unit* and `getXUnit`
+        is *the X length unit*, and the only reason they can be one line is that X has no
+        field of its own. Callers do not use them interchangeably —
+        `ij.plugin.Coordinates:72` asks `getUnit()` and then compares the **Y** and **Z**
+        units against that answer (`:77`, `:79`), which is a question about the default and
+        not about X. A transcription that collapsed the pair would put that comparison
+        under a name that says the opposite of what it means.
+        """
+        return self.unit                                                  # :140
 
     def get_x_unit(self) -> str:
         """Calibration.getXUnit, Calibration.java:144-146 — `return unit`.
@@ -279,6 +299,75 @@ class Calibration:
         behaviour and not an omission here.
         """
         return (y - self.y_origin) * self.pixel_height                    # :212
+
+    def get_y_with_height(self, y: float, image_height: int) -> float:
+        """Calibration.getY(double,int), Calibration.java:217-225 — **the other overload,
+        and it is a different rule in three ways.**
+
+            if (invertY || (Analyzer.getMeasurements()&Measurements.INVERT_Y)!=0) {
+                if (yOrigin!=0.0) return (yOrigin-y)*pixelHeight;
+                else              return (imageHeight-y-1)*pixelHeight;
+            } else
+                return (y-yOrigin)*pixelHeight;
+
+        Named for the argument that separates it, `get_c_value_int`'s convention — Python
+        has no overloading and the pair differ in what they *answer*, not only in arity.
+
+        **Two flags, either of which flips it**, and they are not the same kind of thing:
+        `invertY` is this image's own field and the `INVERT_Y` bit is
+        `Analyze ▸ Set Measurements...`' global. `analyzer.update_y` is the same bit read
+        for the same purpose one class over and its docstring says these two converters are
+        its other callers — this is that call, arriving.
+
+        **And the inverted arm has two sub-arms whose disagreement is a whole pixel.**
+        With an origin, the answer is measured *down* from it; without one, it is measured
+        from `imageHeight-1` — the last row rather than the height. A reader who took the
+        origin-less arm for `(imageHeight-y)*pixelHeight` would be off by one `pixelHeight`
+        on every y a row reported.
+
+        `ij.plugin.Coordinates` is the caller here (`Coordinates.java:59,65,66`), and on
+        both of ADR 0014's specimens the first test is false twice over — `invert_y` is
+        `False` and the team's `measurements` word has the bit clear — so the row runs the
+        `else` and `command-effects.tsv:163` records nothing moving.
+        """
+        from pyfiji.ij1 import analyzer, measurements
+
+        if self.invert_y or (analyzer.get_measurements()                  # :218
+                             & measurements.INVERT_Y) != 0:
+            if self.y_origin != 0.0:                                      # :219
+                return (self.y_origin - y) * self.pixel_height            # :220
+            return (image_height - y - 1) * self.pixel_height             # :222
+        return (y - self.y_origin) * self.pixel_height                    # :224
+
+    def get_z(self, z: float) -> float:
+        """Calibration.getZ(double), Calibration.java:228-230 — `(z-zOrigin)*pixelDepth`.
+
+        The depth twin of `get_x`, and the one of the three with **no** second overload:
+        there is no `invertZ` and no measurement bit for it, so a stack's front and back
+        convert the same way whichever end you ask from.
+        """
+        return (z - self.z_origin) * self.pixel_depth                     # :229
+
+    def set_invert_y(self, invert_y_coordinates: bool) -> None:
+        """Calibration.setInvertY, Calibration.java:508-510 — one assignment.
+
+        A method rather than a field write because `ij.plugin.Coordinates:115` derives it
+        from a computed sign (`cal.pixelHeight < 0`) and the next line then takes the
+        absolute value — so the flag and the number it was read from part company two
+        statements apart, and a reader of the field alone cannot see where it came from.
+        """
+        self.invert_y = bool(invert_y_coordinates)                        # :509
+
+    def get_invert_y(self) -> bool:
+        """Calibration.getInvertY, Calibration.java:513-515 — the field.
+
+        Its one caller here is `ij.plugin.Coordinates:93`, which chooses the **sign** of
+        `pixelHeight` to divide a point's y-offset by. Not folded into a bare field read at
+        that call site, because `get_y_with_height` above consults the same flag *and* a
+        global the field cannot see — two readers, two rules, and only one of them is this
+        one line.
+        """
+        return self.invert_y                                              # :514
 
     def get_raw_x(self, x: float) -> float:
         """Calibration.getRawX(double), Calibration.java:233-235 — `x/pixelWidth+xOrigin`.

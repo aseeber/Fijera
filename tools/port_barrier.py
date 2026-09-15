@@ -625,9 +625,30 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: branch nothing can currently walk into, which is worth knowing before reading a rise in it
 #: as coverage lost. `stack_reverser.COMPOSITE_SETUP_ABSENT` is where the eight-call-site
 #: argument for that is written down.
-MODULES = 166               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 195         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 53    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **166 -> 170, 195 -> 197 and 53 -> 54 with
+#: [#316](https://github.com/aseeber/PyFiji/issues/316)** — and it is the first entry here
+#: where the module count moves by **four**, because the ticket is a submenu rather than a
+#: class: four rows, four ij1 classes, four files. Every entry above it bought rows with one
+#: to three modules.
+#:
+#: The two arriving refusals are one of each kind and they are the ticket's own finding:
+#: `line_width_adjuster._refuse` is a **whole-body** refusal — the third pin's only movement
+#: — and `color_thresholder.ColorThresholder.run` is a **branch** one, which is the shape
+#: this walk needs its own predicate for. Both classes are `ij.plugin.frame.PlugInFrame`
+#: subclasses whose constructor is the command, so a reading of the superclass would have
+#: made both whole-body. What separates them is two statements of ij1:
+#: `ColorThresholder.java:96-98` turns a non-RGB image away with an `IJ.error` **above** the
+#: frame it never builds, and `LineWidthAdjuster.java:35` is already
+#: `WindowManager.addWindow(this)`. `docs/wayfinder/adjust-rows.md` §1.
+#:
+#: **So a rise in the second pin can mean the opposite of what the entry above it meant.**
+#: #391's arrival was a branch nothing in the tree can walk into; this one's is a branch
+#: **every RGB image reaches**, and it is the row's own subject. The pin cannot tell those
+#: apart and neither can any count — the distance from a user is authored, in the module and
+#: in the ticket, and this sentence is the second consecutive entry to have to say so.
+MODULES = 170               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 197         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 54    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

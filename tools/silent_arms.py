@@ -585,7 +585,37 @@ POPULATION_FLOOR = 250
 #: to a branch that cannot currently be entered -- which is the direction this bound is
 #: supposed to err in, and the first entry able to say so from a table rather than from a
 #: reading of the specimens.
-ROW_EXPOSURE = 96
+#: **96 -> 99 with [#316](https://github.com/aseeber/PyFiji/issues/316)**, which built three
+#: rows over three modules and exposed **all three** — `ij1/canvas_resizer.py`,
+#: `ij1/color_thresholder.py` and `ij1/coordinates.py` each carry the block marker and each
+#: registers one label that is not in `MECHANISM_GAPS`. The ticket's fourth module,
+#: `ij1/line_width_adjuster.py`, carries the marker and contributes nothing, which is
+#: #314's `roi_enlarger` exactly: a declared gap is the whole of what `declared` subtracts.
+#:
+#: **And this is the first entry where the bound is not an upper one on every row it counts.**
+#: #335's, #388's, #370's and #391's absences sat on arms no specimen — or, for #391, no
+#: image in the tree — can select; #314's sat one statement past where its specimen stopped.
+#: `Color Threshold...` is none of those. Its module names `setup(ImagePlus)`, the four
+#: colour spaces and the auto-threshold as absent, and the arm that reaches them is **every
+#: RGB image**: a user with the row's own subject open walks into it first try. So for one of
+#: these three rows the count is not a bound but the thing itself, and for the other two it
+#: is a bound again — `Canvas Size...` names only `PlotWindow`'s frozen plot, which nothing
+#: in the tree can be, and `Coordinates...` names a `Recorder` bracket `IJ.recording()`
+#: keeps shut. One pin, three rows, three different distances from a user, and the number
+#: cannot tell them apart. That is what this entry is for.
+#:
+#: **`stale` fired on the commit, once, and it was right.** `ij1/coordinates.py`'s
+#: block-marker section carried a bullet saying `addHelp` *is* transcribed, and the module
+#: calls `add_help()` live — which is this clause's sentence exactly. The bullet was true
+#: and the section was the wrong place for it; it is now a heading of its own above the
+#: list. A claim about what a module **has** cannot live under that marker, because the
+#: marker is what makes it a claim about what it lacks.
+#:
+#: (Phrased without the marker for the reason the `#314` entry above gives, and it cost this
+#: entry one draft too: the first version named the section by quoting its heading, which
+#: `tests/test_silent_arms.py` reads as this file becoming its own fixture. Two entries in a
+#: row have now walked into the same rule while writing *about* that rule.)
+ROW_EXPOSURE = 99
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
