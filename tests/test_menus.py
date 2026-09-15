@@ -86,6 +86,7 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         distribution,
                         event_listener, executer, fft, file_info_virtual_stack, filters3d,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
+                        hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
                         hotkeys, image_math, imagej, java_properties, list_virtual_stack,
                         lut_applier,
@@ -3202,6 +3203,35 @@ ADJUST_ROWS_316_RUN = (len(canvas_resizer.MENU_ROWS)
                        + len(color_thresholder.MENU_ROWS)
                        + len(coordinates.MENU_ROWS))
 
+#: `Image ▸ Hyperstacks`' three remaining rows,
+#: [#317](https://github.com/aseeber/PyFiji/issues/317) — the **eighth** submenu term, and the
+#: first of the eight built from **two** files rather than one per row: two of the three rows
+#: are `ij.plugin.HyperStackConverter` at two arguments, and the module declares one in
+#: `MENU_ROWS` and one in `MENU_GAPS`. `ij1/stack_editor.py` is the standing precedent for a
+#: class on both sides of its own module and this is the second instance.
+#:
+#: **1 of 3 runs, and the split is an argument about oracles rather than about code.** Both
+#: converter rows end at the same statement — `new StackWindow(imp2)` over an image that
+#: already has a window, `ImageWindow.java:107-131`'s replacing constructor — and they land on
+#: opposite sides because their cells can see different things.
+#: `Hyperstack to Stack`'s cell is `-` on both specimens (`command-effects.tsv:210`), so the
+#: guard at `HyperStackConverter.java:297-298` **is** the measured click and the replacement is
+#: a divergence its oracle cannot see; `Stack to Hyperstack...`'s cell moves exactly
+#: `undo=1>0` (`:209`), and the two `Undo.reset()` calls that produce it are both inside the
+#: replacement. That is `ij1/channel_splitter.py`'s rule, applied to one class's two rows.
+#: `docs/wayfinder/hyperstack-rows.md` §1.
+#:
+#: **No name to the mechanism vocabulary, and both gaps join queues that already existed**:
+#: `ij.gui.ImageWindow.close` goes from three rows to four and
+#: `GridBagLayout's column-growth pass` from two to three.
+HYPERSTACK_ROWS_317 = (len(hyper_stack_converter.MENU_ROWS)
+                       + len(hyper_stack_converter.MENU_GAPS)
+                       + len(hyper_stack_reducer.MENU_GAPS))
+
+#: The one of those three that runs, spelled as the same `len()` so that the label moving into
+#: the gap changes this and not `HYPERSTACK_ROWS_317` — `ADJUST_ROWS_316_RUN`'s arrangement.
+HYPERSTACK_ROWS_317_RUN = len(hyper_stack_converter.MENU_ROWS)
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -4531,6 +4561,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # this tier — `Measure` is the menu's popup row and it
                                   # is `ANALYZER_ROWS`'.
                                   - ANALYZE_ROWS_301
+                                  # **`- HYPERSTACK_ROWS_317` as of
+                                  # [#317](https://github.com/aseeber/PyFiji/issues/317)**,
+                                  # three rows off `NotBuilt`, one onto `runs` and two onto
+                                  # `NeedsMechanism` — the **eighth submenu** term. The
+                                  # sequence is now 7-of-8, 4-of-7, 3-of-6, 4-of-4, 1-of-4,
+                                  # 1-of-4, 4-of-4 and 2-of-3.
+                                  #
+                                  # **The first of the eight built from fewer files than
+                                  # rows**: two of the three are one class at two arguments,
+                                  # and the module puts one argument in `MENU_ROWS` and the
+                                  # other in `MENU_GAPS`. So the term takes three `len()`s
+                                  # over two files, where every submenu term before it took
+                                  # one per row or one fewer.
+                                  - HYPERSTACK_ROWS_317
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4857,6 +4901,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `Straighten...`'s needs a line selection. Same bucket, three
                                # different distances from a user.
                                + ADJUST_ROWS_316_RUN
+                               # **`+ HYPERSTACK_ROWS_317_RUN` as of
+                               # [#317](https://github.com/aseeber/PyFiji/issues/317)**, one row
+                               # out of the three its `NotBuilt` term takes.
+                               #
+                               # **`UNBUILT_ARMS` is untouched and here that needs an argument,
+                               # because this is the first class to arrive with two arguments
+                               # and only one of them built.** `HyperStackConverter` answers
+                               # `hstostack` and refuses `stacktohs` — which is exactly the
+                               # shape #141 measured eleven of — and it does *not* join that
+                               # correction, because the refused argument is declared in
+                               # `MENU_GAPS`. So `is_built` never credits it: the label
+                               # classifies as `NeedsMechanism` rather than as `an unbuilt arm`,
+                               # and a module that had put both labels in `MENU_ROWS` with one
+                               # `BUILT_LABELS` entry would have moved `UNBUILT_ARMS` instead.
+                               # The two tables are what make a two-argument class say which of
+                               # the two it means, and `ij1/stack_editor.py` is the precedent.
+                               + HYPERSTACK_ROWS_317_RUN
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5494,7 +5555,15 @@ BACKLOG_GROUPS = 61
 #: `Image > Adjust @ invariant` group survives on three refusing rows, which is the first
 #: entry here where a ticket discharges **every** row it owns and its own group outlives
 #: it. `docs/wayfinder/adjust-rows.md`.
-BACKLOG_ROWS = 242
+#:
+#: **242 -> 241 with [#317](https://github.com/aseeber/PyFiji/issues/317)**, a one-row fall
+#: from a three-row ticket, and it is the smallest ratio any submenu term here has posted:
+#: `Hyperstack to Stack` leaves the backlog and the other two stay in it as `NeedsMechanism`
+#: rows, which is #147's precedent and the reason the backlog and the destination disagree by
+#: two on this ticket. The group `Image > Hyperstacks @ invariant` survives on those two, so
+#: `BACKLOG_GROUPS` does not move — the same shape as #316's entry above, one row shallower.
+#: `docs/wayfinder/hyperstack-rows.md`.
+BACKLOG_ROWS = 241
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

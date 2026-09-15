@@ -119,7 +119,7 @@ scaled_units = False
 #: What the four live branches refuse with. **Not a `MENU_GAPS` entry**: the row this module
 #: registers is built and its measured click never reaches here, so declaring a mechanism
 #: would put a name in `command_survey.MECHANISM_NAMES`' queue with no row behind it —
-#: `channel_splitter.REDUCER_ABSENT`'s rule.
+#: `channel_splitter.SPLIT_GREYS_ABSENT`'s rule.
 NO_EVENT_SOURCE = (
     "a dialog event with a source. SpecifyROI.dialogItemChanged:171-206 has four branches "
     "that each compare e.getSource() against a widget -- the square checkbox, the centered "

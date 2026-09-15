@@ -45,9 +45,15 @@ Two arms, and neither is on the route a click takes.
 * **The hyperstack arm of `shrink`** (`:72-84`), which splits a multi-channel image,
   z-bins each channel and merges them back. `ChannelSplitter.split` is built as of #335
   (`ij1/channel_splitter.py`) and `rgb_stack_merge.merge_channels` was built by #90, so
-  what this arm now waits on is what the splitter's own non-RGB branch waits on:
-  `ij.plugin.HyperStackReducer`, which `filters3d` names the same way. Reached only by a
-  z-factor above 1 on an image that is a hyperstack, and neither specimen is one.
+  what this arm now waits on is what the splitter's own non-RGB branch waits on: the
+  three-argument `IJ.run(imp, command, options)` at `ChannelSplitter.java:89`, which
+  `filters3d` names the same way. Reached only by a z-factor above 1 on an image that is a
+  hyperstack, and neither specimen is one.
+
+  **That read `ij.plugin.HyperStackReducer` until
+  [#317](https://github.com/aseeber/PyFiji/issues/317)**, which built the class and moved
+  nothing here: the reducer was one call past the wall, not at it.
+  `channel_splitter.SPLIT_GREYS_ABSENT` carries the correction.
 
 Both raise `NotTranscribed` with the name in the message, so a caller that reaches one
 gets the mechanism rather than a wrong picture.
@@ -345,7 +351,7 @@ class Binner:
                         "Binner.shrink:74-84 z-bins a multi-channel hyperstack by "
                         "splitting it with ChannelSplitter.split, which is built (#335) "
                         "and whose own non-RGB branch needs "
-                        + channel_splitter.REDUCER_ABSENT
+                        + channel_splitter.SPLIT_GREYS_ABSENT
                         + " -- filters3d names the same absence. Only a z factor above 1 "
                           "on a hyperstack reaches it")
             else:

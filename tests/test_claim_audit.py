@@ -160,6 +160,37 @@ def test_the_corrected_text_passes_where_the_false_one_failed(tmp_path):
     assert not result.triage
 
 
+#: Three ij1 classes no module of `src/pyfiji/ij1` is named after, in the order this file
+#: will spend them. **Spelled in halves for the reason `LEGITIMATE` gives**, so that this
+#: tuple cannot put its own candidates into the index it is about to consult.
+#:
+#: The list exists because [#317](https://github.com/aseeber/PyFiji/issues/317) was the
+#: *second* ticket to break a control by building the class it named: #335 spent
+#: `ChannelSplitter`, its replacement `HyperStackReducer` was spent the same way, and two of
+#: two is a pattern rather than an accident. `_an_absent_class` below is what closes it — the
+#: name is **chosen at run time** against the live index, so the next builder finds the control
+#: already pointing somewhere else.
+_ABSENT_CANDIDATES = ("Sub" + "stackMaker", "Mon" + "tageMaker", "Pro" + "jector")
+
+
+def _an_absent_class():
+    """The first of `_ABSENT_CANDIDATES` the index does not hold, or a failure naming all three.
+
+    A function rather than a literal, which is this file's `tick()` discipline one level up:
+    the fixtures below have to *spell* a class PyFiji lacks to test the rule, and a literal
+    spelling is a bet on nobody building it. Deriving it turns the bet into a lookup, and the
+    assertion that the tuple is not exhausted is what tells a future reader to extend it rather
+    than leaving them with a control that silently tests nothing.
+    """
+    index = ca.transcribed_classes()
+    for name in _ABSENT_CANDIDATES:
+        if name not in index:
+            return name
+    raise AssertionError(
+        "every one of _ABSENT_CANDIDATES is now transcribed; add an ij1 class this tree "
+        f"has no module for. Spelled in halves, as the tuple is. Index holds: {len(index)}")
+
+
 #: The measured false positives, each with the reason it is not a defect. Every one was
 #: read in the tree before it was written down here — a rule tuned against invented prose
 #: is a rule tuned against nothing.
@@ -169,14 +200,17 @@ LEGITIMATE = {
     "quoted negation": f'The runner is built, so *"you are waiting on {_RUNNER}" *'
                        f"stopped being true of any of the five.",
     "a live mechanism": "`Tiff...` waits on `ij.io.SaveDialog` and nothing else.",
-    # **Spelled in halves as of [#335](https://github.com/aseeber/PyFiji/issues/335)**, which
-    # is the file's own idiom arriving here the hard way: this entry read
-    # `ChannelSplitter.split` as a literal, that class was transcribed, and a control asserting
-    # *"this is not a finding"* became one. The class in it has to be one PyFiji does not have,
-    # and any such class is one ticket away from being one it does — so the halves are not a
-    # stylistic choice, they are what stops the next builder of `HyperStackReducer` from
-    # failing a test about an idiom.
-    "not transcribed": f"The multi-channel arm now waits on `{'HyperStack'}Reducer` alone.",
+    # **Spelled in halves as of [#335](https://github.com/aseeber/PyFiji/issues/335) and
+    # *derived* as of [#317](https://github.com/aseeber/PyFiji/issues/317)**, which is the
+    # file's own idiom arriving here the hard way twice. This entry read `ChannelSplitter.split`
+    # as a literal, that class was transcribed, and a control asserting *"this is not a
+    # finding"* became one; #335 replaced it with `HyperStackReducer` spelled in halves and
+    # wrote down that the halves were *"what stops the next builder of HyperStackReducer from
+    # failing a test about an idiom"* — and the next builder of `HyperStackReducer` failed this
+    # test about an idiom, because halves protect the **corpus** and say nothing about the
+    # **index**. The class has to be one PyFiji does not have, and no literal can promise that,
+    # so it is looked up: `_an_absent_class`.
+    "not transcribed": f"The multi-channel arm now waits on `{_an_absent_class()}` alone.",
     "the fixture idiom": "# `tests/fiji_rows.py` replays the rows where #69's jar read "
                          "will produce them.",
 }
@@ -261,9 +295,12 @@ def test_the_index_maps_a_class_only_to_the_module_named_after_it():
     # `ChannelSplitter` was the third of these until
     # [#335](https://github.com/aseeber/PyFiji/issues/335) transcribed it, which is this
     # list's own rule working: a name here is a bet that nobody builds the class, and the
-    # bet is settled by the commit that does. Its replacement is the class that row now
-    # waits on.
-    for absent in ("SaveDialog", "Selection", "HyperStackReducer"):
+    # bet is settled by the commit that does. #335's replacement, `HyperStackReducer`, was
+    # settled the same way by [#317](https://github.com/aseeber/PyFiji/issues/317) — two
+    # literals in two tickets — so the third slot is **derived** now and the two hard-coded
+    # ones stay because `ij.io.SaveDialog` and `ij.plugin.Selection` are mechanisms rather
+    # than a class somebody is about to transcribe for a row.
+    for absent in ("SaveDialog", "Selection", _an_absent_class()):
         assert absent not in index
 
 
