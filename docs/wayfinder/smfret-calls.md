@@ -393,8 +393,9 @@ not. Both channels here are `convertToGray8`'d first, so this call is clear of t
 which is a property of the caller and not of the method.
 
 Findings in `docs/wayfinder/rgb-stack-merge.md`. It also closed half of #88's remaining
-refusal: `Filters3D.filterHyperstack`'s multi-channel arm now waits on
-`ChannelSplitter.split` alone.
+refusal: `Filters3D.filterHyperstack`'s multi-channel arm waited on `ChannelSplitter.split`
+alone from #90, and [#335](https://github.com/aseeber/PyFiji/issues/335) then built that
+too — so what the arm waits on now is `ij.plugin.HyperStackReducer`, one call further in.
 
 **Seven of the eleven, and the seventh is a contract between two of the plugin's three
 commands.** [#91](https://github.com/aseeber/PyFiji/issues/91) built `Concatenator` whole —

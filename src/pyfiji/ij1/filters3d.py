@@ -66,18 +66,23 @@ THREE OUTPUT-TYPE DECISIONS, ONE OF WHICH IS NOT THE INPUT'S
 WHAT IS NOT HERE
 ================
 
-`filterHyperstack` (`:119-138`) refuses by name, and after
-[#90](https://github.com/aseeber/PyFiji/issues/90) it refuses for **one** reason rather
-than two: `RGBStackMerge.mergeChannels` is built (`rgb_stack_merge`), and what is left is
-`ChannelSplitter.split`, whose non-RGB branch runs a `HyperStackReducer` per channel. Its
+`filterHyperstack` (`:119-138`) refuses by name, and it has now refused for three reasons,
+then two, then one — each ticket moving the wall one call down.
+[#90](https://github.com/aseeber/PyFiji/issues/90) built `RGBStackMerge.mergeChannels` and
+[#335](https://github.com/aseeber/PyFiji/issues/335) built `ChannelSplitter.split`
+(`ij1/channel_splitter.py`), so what is left is the thing that method's own non-RGB branch
+runs per channel: `ij.plugin.HyperStackReducer`, a class no file of this tree holds. Its
 `getNDimensions()>4` refusal and its single-channel shortcut are transcribed, because both
 are decisions this file can make.
 
-`filterRGB`'s two collaborators moved out from under it in the same ticket:
-`ColorProcessor.getRGB`/`setRGB` are now in `color_processor` and
-`RGBStackMerge.mergeStacks`/`getPixels` in `rgb_stack_merge`, which is where ij1 has them.
-`ChannelSplitter.splitRGB` stays here, because it is the only piece of that class anything
-uses and #90 does not need it.
+`filterRGB`'s collaborators have all moved out from under it, and the last one went with
+#335. `ColorProcessor.getRGB`/`setRGB` are in `color_processor` and
+`RGBStackMerge.mergeStacks`/`getPixels` in `rgb_stack_merge` since #90;
+`ChannelSplitter.splitRGB` stayed here on the stated ground that *"it is the only piece of
+that class anything uses"*, and that ground expired the day the class arrived. It is
+`channel_splitter.split_rgb_stack` now — **one rule, one home**, which is the same trade
+#90 made and the reason this file keeps the account of it rather than deleting the
+sentence.
 """
 from __future__ import annotations
 
@@ -86,10 +91,10 @@ import time
 
 import numpy as np
 
-from pyfiji.ij1 import color_processor, generic_dialog, image_stack, shortfall
-from pyfiji.ij1 import prefs, rgb_stack_merge, stack_processor
+from pyfiji.ij1 import channel_splitter, generic_dialog, image_stack
+from pyfiji.ij1 import prefs, rgb_stack_merge, shortfall, stack_processor
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.image_plus import GRAY8, ImagePlus
+from pyfiji.ij1.image_plus import ImagePlus
 from pyfiji.ij1.window_manager import WindowManager
 
 #: `Filters3D.java:16` — `public final static int MEAN=10, MEDIAN=11, MIN=12, MAX=13,
@@ -230,41 +235,11 @@ def filter_rgb(stack: image_stack.Stack, which: int, vx, vy, vz,
     three float stacks back through `getPixels`' `convertToByte` arm. That is ij1's, and
     `filters3d.md` §5 has what it costs.
     """
-    channels = split_rgb(stack, False)                       # :141
+    channels = channel_splitter.split_rgb_stack(stack, False)     # :141
     red = filter(channels[0], which, vx, vy, vz, threads)    # :142
     green = filter(channels[1], which, vx, vy, vz, threads)  # :143
     blue = filter(channels[2], which, vx, vy, vz, threads)   # :144
     return rgb_stack_merge.merge_stacks(red, green, blue, False)   # :145
-
-
-def split_rgb(rgb: image_stack.Stack, keep_source: bool) -> list[image_stack.Stack]:
-    """ChannelSplitter.splitRGB, ChannelSplitter.java:122-149.
-
-    `keep_source=False` walks `slice` at 1 forever and calls `deleteSlice(1)` each time
-    (`:131, 139, 141-142`), so it consumes the stack: `inc = keepSource?1:0` is the whole
-    mechanism, and it is one character away from being harmless.
-
-    The three results are `new ImageStack(w,h)` with byte arrays added, so their bit depth
-    is **derived** — 8 — and their colour model is the default grey ramp, which is what
-    makes `mergeStacks`' three `isInvertedLut()` tests false on this path.
-    """
-    width, height = rgb.width, rgb.height                    # :123-124
-    out = [image_stack.Stack(width, height, GRAY8) for _ in range(3)]   # :125-127
-    slice_index = 1                                          # :130
-    inc = 1 if keep_source else 0                            # :131
-    n = rgb.size()                                           # :132
-    for i in range(1, n + 1):                                # :133
-        IJ.show_status(f"{i}/{n}")                           # :134
-        r, g, b = color_processor.get_rgb(                    # :138-140
-            rgb.get_processor(slice_index))
-        slice_index += inc                                   # :139
-        if not keep_source:                                  # :141-142
-            rgb.delete_slice(1)
-        out[0].add_slice(r)                                  # :143
-        out[1].add_slice(g)                                  # :144
-        out[2].add_slice(b)                                  # :145
-        IJ.show_progress(i / n)                              # :146
-    return out
 
 
 # ---------------------------------------------------------------------------
@@ -274,6 +249,13 @@ def split_rgb(rgb: image_stack.Stack, keep_source: bool) -> list[image_stack.Sta
 # built the second of those and two modules needing one rule is when the borrowed home
 # stops being the cheaper option. Nothing about the arithmetic changed; `--compare` over
 # both references is what says so.
+#
+# `ChannelSplitter.splitRGB` was the fourth and it left with #335, when
+# `ij1/channel_splitter.py` arrived: the reason it had stayed — that no other module used
+# it — is a reason that expires by itself, and #90's trade is the one that priced it. It is
+# `channel_splitter.split_rgb_stack`, named for the *stack* overload because that class has
+# two `splitRGB` and a Python module cannot. `--compare` over both references is again what
+# says the arithmetic did not move.
 # ---------------------------------------------------------------------------
 
 
@@ -284,15 +266,21 @@ def filter_hyperstack(imp: ImagePlus, which: int, vx, vy, vz) -> None:
     error (`:120-123`), and a single-channel hyperstack is just `filter` on the whole stack
     (`:124-128`).
 
-    **The multi-channel arm needed two classes and now needs one.** #88 refused it naming
-    both `ChannelSplitter.split` and `RGBStackMerge.mergeHyperstacks`; #90 built the second
-    — `rgb_stack_merge.merge_channels` is exactly the `mergeChannels(channels, false)` this
-    arm calls at `:135`, and it is asserted against 102 measured rows. What is left is
-    `ChannelSplitter.split` (`ChannelSplitter.java:61-96`), whose non-RGB branch runs one
-    `HyperStackReducer` per channel — a class nothing has read. `imp.setImage(imp2)` at
+    **The multi-channel arm needed two classes, then one, and now needs a third of one.**
+    #88 refused it naming both `ChannelSplitter.split` and `RGBStackMerge.mergeHyperstacks`;
+    #90 built the second — `rgb_stack_merge.merge_channels` is exactly the
+    `mergeChannels(channels, false)` this arm calls at `:135`, and it is asserted against
+    102 measured rows. #335 built the first (`ij1/channel_splitter.py`), whose own non-RGB
+    branch is where the wall now stands: one `HyperStackReducer` per channel
+    (`ChannelSplitter.java:78`, `:87`), a class nothing has read. `imp.setImage(imp2)` at
     `:136` is a second absence and a smaller one: it copies a whole `ImagePlus` into
     another in place (`ImagePlus.java:137-158`), which is the identity divergence
     `composite_image`'s docstring already owns.
+
+    The raise below names the reducer and not the splitter, which is the rule
+    [#388](https://github.com/aseeber/PyFiji/issues/388) wrote down: building the thing a
+    refusal names moves the refusal one call down, and a sentence still naming the built
+    class would be a claim `tools/claim_audit.py` reads as false.
     """
     if imp.n_dimensions() > 4:                                        # :120-123
         IJ.error("5D hyperstacks are currently not supported")
@@ -303,9 +291,9 @@ def filter_hyperstack(imp: ImagePlus, which: int, vx, vy, vz) -> None:
         return
     raise NotTranscribed(
         "Filters3D.filterHyperstack's multi-channel arm (Filters3D.java:129-137) needs "
-        "ChannelSplitter.split (ChannelSplitter.java:61-96), which runs a "
-        "HyperStackReducer per channel; RGBStackMerge.mergeChannels, the other half #88 "
-        "named, is built (#90)")
+        + channel_splitter.REDUCER_ABSENT
+        + ". RGBStackMerge.mergeChannels, the other half #88 named, is built (#90), and "
+          "the splitter around the reducer is built too (#335)")
 
 
 class Filters3D:
@@ -399,8 +387,9 @@ class Filters3D:
 #: `run("mean")` is.
 #:
 #: **Not every click filters.** A hyperstack with more than one channel raises by name:
-#: `filterHyperstack` needs `ChannelSplitter.split`, whose non-RGB branch runs a
-#: `HyperStackReducer`. #88 named `RGBStackMerge.mergeHyperstacks` as the other half of that
-#: refusal and #90 built it. Every other click, and every `Filters3D.filter(stack, ...)` call, is
+#: `filterHyperstack` needs `ij.plugin.HyperStackReducer`, which the splitter's non-RGB branch
+#: runs once per channel. #88 named `RGBStackMerge.mergeHyperstacks` as one half of that refusal
+#: and #90 built it; #335 built the other half, `ChannelSplitter.split`, and the name moved down
+#: to the reducer inside it. Every other click, and every `Filters3D.filter(stack, ...)` call, is
 #: asserted against 732 measured rows.
 MENU_COMMAND = Filters3D

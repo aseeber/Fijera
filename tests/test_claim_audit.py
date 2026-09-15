@@ -169,7 +169,14 @@ LEGITIMATE = {
     "quoted negation": f'The runner is built, so *"you are waiting on {_RUNNER}" *'
                        f"stopped being true of any of the five.",
     "a live mechanism": "`Tiff...` waits on `ij.io.SaveDialog` and nothing else.",
-    "not transcribed": "The multi-channel arm now waits on `ChannelSplitter.split` alone.",
+    # **Spelled in halves as of [#335](https://github.com/aseeber/PyFiji/issues/335)**, which
+    # is the file's own idiom arriving here the hard way: this entry read
+    # `ChannelSplitter.split` as a literal, that class was transcribed, and a control asserting
+    # *"this is not a finding"* became one. The class in it has to be one PyFiji does not have,
+    # and any such class is one ticket away from being one it does — so the halves are not a
+    # stylistic choice, they are what stops the next builder of `HyperStackReducer` from
+    # failing a test about an idiom.
+    "not transcribed": f"The multi-channel arm now waits on `{'HyperStack'}Reducer` alone.",
     "the fixture idiom": "# `tests/fiji_rows.py` replays the rows where #69's jar read "
                          "will produce them.",
 }
@@ -251,7 +258,12 @@ def test_the_index_maps_a_class_only_to_the_module_named_after_it():
     assert index["URLOpener"] == "ij1/url_opener.py"
     # Named in prose all over this repo, transcribed by nothing — so a row may still say
     # it waits on them, and the rule must stay quiet.
-    for absent in ("SaveDialog", "Selection", "ChannelSplitter"):
+    # `ChannelSplitter` was the third of these until
+    # [#335](https://github.com/aseeber/PyFiji/issues/335) transcribed it, which is this
+    # list's own rule working: a name here is a bet that nobody builds the class, and the
+    # bet is settled by the commit that does. Its replacement is the class that row now
+    # waits on.
+    for absent in ("SaveDialog", "Selection", "HyperStackReducer"):
         assert absent not in index
 
 
@@ -948,6 +960,23 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     caught the moment it stopped being true, because the question it asks — *is the named
     method absent?* — had the same answer on both sides of the commit that corrected it.
 
+    **Thirty-five to thirty-seven with [#335](https://github.com/aseeber/PyFiji/issues/335)**,
+    and the pair is the fourth shape twice — with a third sentence written the same way on the
+    same commit that is **not** here, which is what makes the boundary legible.
+
+      * `Channels` and `LutViewer` are `FFT`'s and `Printer.pageSetup`'s shape: the refusing
+        class's own name, on the commit that transcribed it. Neither is sharpenable.
+        `Channels` reaches its sentence as `super("Channels")` — ij1's window title quoted
+        verbatim, which is the statement the row stops at — and `LutViewer` as the bare subject
+        of *"LutViewer draws a 326x188 image"*.
+      * **`ColorPicker` is the third refusal of that ticket and is NOT here**, and the reason is
+        purely where the name sits: that sentence spells it only inside the citation
+        `ColorPicker.java:25`. So this set's fourth shape is not *"the refusing class was
+        transcribed"* — it is *"the refusing class's name appears outside a filename"*, and
+        three sentences written by one author on one commit fall on both sides of it. Recorded
+        because the distinction had never had a controlled instance: every earlier fourth-shape
+        entry arrived alone.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -986,7 +1015,18 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # same sentence names and which this set already holds one entry for.
         "Prefs." + "get", "Raw." + "run", "Text" + "FileReader.run",
         # #388's two -- see the docstring. The second is named by the commit that built it.
-        "Stack" + "Editor.convertStackToImages", "IJ." + "selectWindow"})
+        "Stack" + "Editor.convertStackToImages", "IJ." + "selectWindow",
+        # #335's two, both the fourth shape, and the pair is a **contrast** rather than a
+        # repetition: three of that ticket's six rows refuse and only two of the three land
+        # here. `Chan` + `nels` is the class's own name reaching the sentence through
+        # `super("Channels")` -- ij1's window title quoted verbatim -- and `Lut` + `Viewer`
+        # reaches it as the bare subject of *"LutViewer draws a 326x188 image"*. The third
+        # refusal, `Color Picker...`, names `ColorPicker` **only inside the citation
+        # `ColorPicker.java:25`**, and that is not a claim this set can see. So the
+        # difference between a member and a non-member here is whether ij1's class name
+        # also happens to be a word the sentence needs outside a filename, which is the
+        # fourth shape's boundary drawn by three sentences written on one commit.
+        "Chan" + "nels", "Lut" + "Viewer"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "
