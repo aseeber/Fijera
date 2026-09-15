@@ -5,6 +5,12 @@ GenericDialog.addCheckboxGroup	method	422	0	422
 GenericDialog.addCheckboxGroup	guarded	421	1	422
 GenericDialog.addCheckboxGroup	partial	367	55	422
 GenericDialog.addCheckboxGroup	sealed	334	88	422
+GenericDialog.addPanel	name	323	99	422
+GenericDialog.addPanel	class	422	0	422
+GenericDialog.addPanel	method	422	0	422
+GenericDialog.addPanel	guarded	421	1	422
+GenericDialog.addPanel	partial	367	55	422
+GenericDialog.addPanel	sealed	334	88	422
 GenericDialog.addSlider	name	322	100	422
 GenericDialog.addSlider	class	422	0	422
 GenericDialog.addSlider	method	422	0	422
@@ -113,6 +119,12 @@ ij.gui.ImageWindow.close	method	422	0	422
 ij.gui.ImageWindow.close	guarded	421	1	422
 ij.gui.ImageWindow.close	partial	367	55	422
 ij.gui.ImageWindow.close	sealed	334	88	422
+ij.gui.NonBlockingGenericDialog	name	0	422	422
+ij.gui.NonBlockingGenericDialog	class	422	0	422
+ij.gui.NonBlockingGenericDialog	method	422	0	422
+ij.gui.NonBlockingGenericDialog	guarded	421	1	422
+ij.gui.NonBlockingGenericDialog	partial	370	52	422
+ij.gui.NonBlockingGenericDialog	sealed	337	85	422
 ij.gui.ProfilePlot	name	16	406	422
 ij.gui.ProfilePlot	class	422	0	422
 ij.gui.ProfilePlot	method	422	0	422

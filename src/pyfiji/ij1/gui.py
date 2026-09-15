@@ -66,10 +66,23 @@ else-arm is the dialog PyFiji already builds. See its own docstring.
 NOT TRANSCRIBED, and each for its own reason: `scale`/`scalePopupMenu` (a
 `Prefs.getGuiScale()` of 1 on this install makes every one of them an early
 return), `fixScrollbar` (Windows-8 workaround), `newNonBlockingDialog(String)` —
-the one-argument overload, whose test is `GraphicsEnvironment.isHeadless()` and
-whose five callers are all tool-options dialogs PyFiji has no tools for —
+the one-argument overload, whose test is `GraphicsEnvironment.isHeadless()`,
 `showCompositeAdvisory` (needs composite images), `createBlankImage` (marked
 *Obsolete* in ij1 itself) and the `getScreenBounds` family (the composite above).
+
+**The reason beside the one-argument overload used to read *"whose five callers
+are all tool-options dialogs PyFiji has no tools for"*, and it was wrong in both
+halves** ([#340](https://github.com/aseeber/PyFiji/issues/340)). `grep -rn
+"newNonBlockingDialog(" ij/` finds **seven** callers outside this class, plus one
+obsolete forwarder in `NonBlockingGenericDialog.java:91`. Five of the seven are
+tool options — `ArrowToolOptions:27`, `PointToolOptions:65`, `RectToolOptions:42`,
+`BrushTool:257`, `OverlayBrushTool:203` — the sixth is `Text.java:49`'s `Fonts`
+dialog, and the seventh is `BatchProcessor.java:124`, a **menu row**:
+`Process ▸ Batch ▸ Macro... ` and `Process ▸ Batch ▸ Virtual Stack...` both stop
+there, and they are why `ij.gui.NonBlockingGenericDialog` is now a declared
+mechanism. A stated reason that has gone false is worse than no reason, which is
+`ij.get_directory`'s ruling on the `"plugins"` and `"macros"` arms; the difference
+is that there the fix was to build the arm and here it is to say what the arm is.
 """
 
 
