@@ -693,9 +693,32 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: rectangle. Where #316's arrival was a branch every RGB image reaches, this ticket adds no
 #: arm a user can walk into that the queue does not already list. The pin cannot tell those
 #: apart and the distance is authored.
-MODULES = 174               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 204         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 55    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **174 -> 176, 204 -> 208 and 55 -> 57 with
+#: [#317](https://github.com/aseeber/PyFiji/issues/317)** — three rows, two ij1 classes, two
+#: modules, and the second pin moving by **four defs over five raises**, which is the first
+#: entry here where those two numbers differ:
+#:
+#:     whole-body  hyper_stack_converter.HyperStackConverter.convert_stack_to_hs
+#:     whole-body  hyper_stack_converter.HyperStackConverter.new_hyper_stack
+#:     branch      hyper_stack_converter.HyperStackConverter.convert_hs_to_stack   :311
+#:     branch      hyper_stack_reducer.HyperStackReducer.run     :67 and :70, two of them
+#:
+#: `run` holds two raises on two different arms and counts once, which is what the pin
+#: measures — a `def` that can refuse, not a refusal. Worth naming because the entry above
+#: spends a paragraph on the six/seven split between branch and whole-body refusals and a
+#: reader could take the def count for a raise count.
+#:
+#: **And the third row of this ticket adds no `def` at all**, which is the entry's finding.
+#: `Reduce Dimensionality...` is a `MENU_GAPS` row whose class is transcribed **whole** —
+#: `run`, `reduce`, `show_dialog`, `dialog_item_changed`, `get_new_dimensions`, every
+#: statement — and what refuses it is `generic_dialog.arrange_grid`, a raise that was already
+#: here and already counted. So a row left the backlog, the mechanism queue gained a row, and
+#: the second pin did not move for it. The two pins above have spent three consecutive entries
+#: saying that a rise cannot be read as coverage lost; this is the other direction, and it is
+#: the sharper half: **coverage can be gained with no movement in either.**
+MODULES = 176               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 208         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 57    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

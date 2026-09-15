@@ -54,7 +54,7 @@ the arm still wants `ImageProcessor.getInterpolatedValue` per output pixel and
 `FloatProcessor.putPixelValue`.
 
 Named in `SPLINE_ABSENT` at the arm rather than in `MENU_GAPS` at the row, for
-`channel_splitter.REDUCER_ABSENT`'s reason: the row is **built** — its measured click
+`channel_splitter.SPLIT_GREYS_ABSENT`'s reason: the row is **built** — its measured click
 completes, at the guard — so a mechanism name here would put an entry in
 `command_survey.MECHANISM_NAMES`' queue with no refused row behind it.
 

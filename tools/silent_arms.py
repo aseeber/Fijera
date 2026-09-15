@@ -615,7 +615,26 @@ POPULATION_FLOOR = 250
 #: entry one draft too: the first version named the section by quoting its heading, which
 #: `tests/test_silent_arms.py` reads as this file becoming its own fixture. Two entries in a
 #: row have now walked into the same rule while writing *about* that rule.)
-ROW_EXPOSURE = 99
+#: **99 -> 100 with [#317](https://github.com/aseeber/PyFiji/issues/317)**, and the one row is
+#: `Hyperstack to Stack`. Its module carries the block marker — `ij.plugin.HyperStackConverter`
+#: leaves four things out, of which `toHyperStack` and the virtual-stack pair are the large
+#: ones — and it is the ticket's only label declared outside a gap table, because the other two
+#: rows are `MECHANISM_GAPS` entries and `declared` subtracts those.
+#:
+#: **It is a bound, and the arm is a narrow one.** The absence a click on this row can reach is
+#: `convert_hs_to_stack`'s `:311`, and reaching it needs a hyperstack that is **not** composite
+#: and **is** on screen — so an ordinary composite takes the built arm and a windowless one
+#: takes neither. That is nearer than #391's unreachable branch and further than #316's
+#: `Color Threshold...`, which every RGB image walks into first try; the pin still cannot tell
+#: the three apart, which is what the entry above it is for.
+#:
+#: **And this pin is the one that moved when the files were *staged*.** Both new modules were
+#: untracked while every ratchet in this ticket ran green, and `git add` is what put them in
+#: `git ls-files` and this count at 100. `tools/prose_pins.py` and `tools/range_citations.py`
+#: each learned that the hard way about their own test files; this is the same lesson on a
+#: third tool and from the other direction — not a fixture read as a claim, but a real module
+#: invisible until it was staged. **Stage, then `--check`.**
+ROW_EXPOSURE = 100
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

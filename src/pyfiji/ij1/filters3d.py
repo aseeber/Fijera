@@ -291,9 +291,12 @@ def filter_hyperstack(imp: ImagePlus, which: int, vx, vy, vz) -> None:
         return
     raise NotTranscribed(
         "Filters3D.filterHyperstack's multi-channel arm (Filters3D.java:129-137) needs "
-        + channel_splitter.REDUCER_ABSENT
+        + channel_splitter.SPLIT_GREYS_ABSENT
         + ". RGBStackMerge.mergeChannels, the other half #88 named, is built (#90), and "
-          "the splitter around the reducer is built too (#335)")
+          "the splitter around the reducer is built too (#335). This arm needs one thing "
+          "more than the splitter does: ImagePlus.setImage(ImagePlus) at Filters3D.java:136, "
+          "which reads CompositeImage.getLuts() at ImagePlus.java:717 and has no counterpart "
+          "here -- HyperStackReducer.run:70 is the other caller")
 
 
 class Filters3D:
@@ -387,9 +390,14 @@ class Filters3D:
 #: `run("mean")` is.
 #:
 #: **Not every click filters.** A hyperstack with more than one channel raises by name:
-#: `filterHyperstack` needs `ij.plugin.HyperStackReducer`, which the splitter's non-RGB branch
-#: runs once per channel. #88 named `RGBStackMerge.mergeHyperstacks` as one half of that refusal
-#: and #90 built it; #335 built the other half, `ChannelSplitter.split`, and the name moved down
-#: to the reducer inside it. Every other click, and every `Filters3D.filter(stack, ...)` call, is
+#: `filterHyperstack` needs the three-argument `IJ.run(imp, command, options)` that the
+#: splitter's non-RGB branch calls per channel (`ChannelSplitter.java:89`), and
+#: `ImagePlus.setImage(ImagePlus)` of its own at `Filters3D.java:136`. #88 named
+#: `RGBStackMerge.mergeHyperstacks` as one half of that refusal and #90 built it; #335 built the
+#: other half, `ChannelSplitter.split`, and the name moved down to the reducer inside it —
+#: which [#317](https://github.com/aseeber/PyFiji/issues/317) then built, moving it down again
+#: to the two calls named here. **Three tickets, three names, one arm still refusing**, and the
+#: lesson `channel_splitter.SPLIT_GREYS_ABSENT` draws is that each name was the furthest thing
+#: its author could see. Every other click, and every `Filters3D.filter(stack, ...)` call, is
 #: asserted against 732 measured rows.
 MENU_COMMAND = Filters3D

@@ -587,7 +587,7 @@ def arrange_grid(cells, measure):
     transcription, it raises. `CONTEXT.md`'s twelfth caution is about lines that do
     nothing while their comment claims a mechanism; a guessed one is worse.
 
-    **Five rows reach it, and the first has been reaching it since #288.**
+    **Six rows reach it, and the first has been reaching it since #288.**
     ij1 gives every widget `gridwidth = 2` except a label/field pair, so a dialog with
     no `addNumericField`, `addStringField` or `addChoice` in it has no single-column
     cell at all and both columns come out 0 px wide:
@@ -650,6 +650,21 @@ def arrange_grid(cells, measure):
     the top of this docstring, on the very next dialog — and ij1's own is worse: `Page Setup...`
     calls `enableYesNoCancel(" OK ", "Print")`, which relabels OK and adds a third button, for
     149 px. `tests/test_printer.py` pins all four numbers.
+
+    **The sixth arrived with [#317](https://github.com/aseeber/PyFiji/issues/317) and it is the
+    zero-width case again, at the smallest overflow any of the six has:**
+
+        Image ▸ Hyperstacks ▸                `hyper_stack_reducer.HyperStackReducer.show_dialog`
+        Reduce Dimensionality...             — two messages and up to four checkboxes, 34 px
+                                             needed against 0 under a zero-width measurer
+
+    Its 34 px are `setInsets(10, 20, 5)`'s left inset plus `Create image with:` at nothing per
+    character plus the widget's own padding, so like the third and fourth rows it overflows on
+    **geometry** rather than on strings — and unlike the fifth it therefore refuses under every
+    measurer, at 160 px against 0 at seven per character and 250 against 0 at twelve.
+    `tests/test_hyperstack_rows.py` asserts all three. It is the first of the six whose class
+    is transcribed **whole** behind the refusal, which is what makes it the cheapest of them to
+    turn green: no widget and no engine is missing, only this pass.
 
     So the raise below is not a hypothetical guard any more, and closing it is a ticket
     rather than a line: it needs a **measured** dialog geometry, and no committed reference

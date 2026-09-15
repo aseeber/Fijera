@@ -959,13 +959,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     `ij.plugin.filter.ParticleAnalyzer`, neither of which PyFiji has"* long before a row
     reached it, which is this table's rule from the other side — the absence was read and
     the name waited for a refusal to stand behind it.
+
+    **90 with [#317](https://github.com/aseeber/PyFiji/issues/317): three rows, two arrivals,
+    and — for the first time since #316 — no new name at all**, which is what makes it worth
+    an entry. `Image ▸ Hyperstacks @ invariant`'s two refusals join queues that were already
+    here: `Stack to Hyperstack...` makes `ij.gui.ImageWindow.close` four rows deep, beside
+    `File ▸ Close`, `File ▸ Close All` and `Image ▸ Stacks ▸ Stack to Images`, and
+    `Reduce Dimensionality...` makes `GridBagLayout's column-growth pass` three, beside
+    `Process ▸ FFT ▸ FFT Options...` and `Edit ▸ Options ▸ Roi Defaults...`.
+
+    **And the second of the two is this table's cleanest case of a row refusing with nothing
+    of its own missing.** `ij1/hyper_stack_reducer.py` transcribes `ij.plugin.HyperStackReducer`
+    **whole** — `run`, `reduce`, the dialog, the listener, the label — and every widget the
+    dialog asks for is built; what refuses is `generic_dialog.arrange_grid`, one layer down and
+    for every image alike. Every other entry in this queue names something the refusing module
+    could not write. This one names something it wrote correctly and cannot place, which is the
+    distinction ADR 0018 draws between `NotBuilt` and `NeedsMechanism` taken to its limit.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 88, (
+    assert sum(counts) == len(live) == 90, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1188,7 +1204,28 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # own, cited at `:117` with the file because the sentence also names
                        # `ij1/image_statistics.py:119` — two files a reader is asked to put
                        # side by side, so neither can be a bare number.
-                       "Distribution.java"}, sources
+                       "Distribution.java",
+                       # **Thirty-eight as of
+                       # [#317](https://github.com/aseeber/PyFiji/issues/317)**, whose
+                       # two rows add **two** — the first ticket since #335 where every
+                       # refusal brings a file, and unlike #335's three, neither of these is
+                       # the `ThreadLister` convention. Each cites its own class **and**
+                       # somebody else's, which is what a row stopping one call down looks
+                       # like when the statement it stops at is worth pointing at.
+                       #
+                       # `HyperStackConverter.java:229` names the `new StackWindow(imp2)`
+                       # that hands a live window to `ImageWindow.java:107-131`'s replacing
+                       # constructor — both files, because the mechanism is the second one's
+                       # `:125` and the row is the first one's statement. `ImageWindow.java`
+                       # was already here from `File ▸ Close`.
+                       #
+                       # `HyperStackReducer.java:159-179` is the **span of a dialog that is
+                       # entirely built**, cited so a reader can count the two messages and
+                       # four boxes against `generic_dialog.arrange_grid`'s refusal. It is
+                       # the first entry in this set pointing at ij1 code PyFiji has
+                       # transcribed line for line: every other `.java` here marks something
+                       # the tree could not write.
+                       "HyperStackConverter.java", "HyperStackReducer.java"}, sources
 
 
 # ---------------------------------------------------------------------------

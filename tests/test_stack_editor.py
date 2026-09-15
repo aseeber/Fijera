@@ -219,11 +219,20 @@ def test_the_third_row_joins_a_mechanism_two_other_rows_were_already_waiting_on(
     `imp.changes` before closing (`Commands.java:124-125`) and so does this row (`:303`), so
     two of the three need the teardown and never `ImageWindow.java:438`'s save prompt. Only
     `File ▸ Close` can reach the dialog.
+
+    **A fourth arrived with [#317](https://github.com/aseeber/PyFiji/issues/317)** and it
+    reaches the method a third way: `Image ▸ Hyperstacks ▸ Stack to Hyperstack...` does not
+    call `close()` at all — it hands a live window to `ImageWindow`'s *replacing* constructor
+    (`ImageWindow.java:107-131`), whose `previousWindow.close()` at `:125` is the same method
+    one frame down. So the set is a set of labels over one method and not over one call shape,
+    which is the distinction this assertion was written as a set to be able to hold. It is also
+    the only one of the four whose measured cell is *produced by* the close: the two
+    `Undo.reset()` calls behind `undo=1>0` are both inside that constructor.
     """
     method = "ij.gui.ImageWindow.close"
     waiting = {label for label, gap in executer.MECHANISM_GAPS.items()
                if gap.startswith(method)}
-    assert waiting == {"Close", "Close All", TO_IMAGES}
+    assert waiting == {"Close", "Close All", TO_IMAGES, "Stack to Hyperstack..."}
     assert commands.NOT_TRANSCRIBED["close"].startswith(method)
     assert commands.NOT_TRANSCRIBED["close-all"].startswith(method)
     assert "imp.changes" in stack_editor.MENU_GAPS[TO_IMAGES]
