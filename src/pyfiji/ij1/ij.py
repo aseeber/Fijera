@@ -1317,15 +1317,17 @@ class Ij:
         the reference's `ij7` group; and `createHyperStack` next door does the same wrap at
         `IJ.COMPOSITE` instead, so two doors onto one shape disagree about the display mode.
 
-        The `label` arm is refused. `HyperStackMaker.labelHyperstack` (`:90-...`) fills each
-        plane black and draws a 24 px `SansSerif` string into it, so it needs text rendering
-        into a plane — a mechanism, and one whose absence is not hidden by this refusal
-        because the rows that reach it are measured: on a 5x3 image `yloc=30` exceeds the
-        height, so ij1's answer is an all-black plane with the text clipped away entirely and
-        slice labels of the form `"1,2,1"` **with the quotes in them**.
+        The `label` arm is refused, and **the refusal moved into the class that owns it with
+        [#370](https://github.com/aseeber/PyFiji/issues/370)**: `hyper_stack_maker.
+        label_hyperstack` is `HyperStackMaker.labelHyperstack` (`:90-171`), which fills each
+        plane black and draws a 24 px `SansSerif` string into it, so it needs
+        `java.awt.Graphics2D`'s own rasterisation — `ImageProcessor.drawString2` allocates a
+        `BufferedImage` for it (`ImageProcessor.java:1439-1467`). The absence is not hidden by
+        the refusal because the rows that reach it are measured: on a 5x3 image `yloc=30`
+        exceeds the height, so ij1's answer is an all-black plane with the text clipped away
+        entirely and slice labels of the form `"1,2,1"` **with the quotes in them**.
         """
-        from pyfiji.ij1 import composite_image, new_image
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1 import composite_image, hyper_stack_maker, new_image
 
         labelling = "label" in type_string                            # :2336
         if labelling:
@@ -1344,14 +1346,7 @@ class Ij:
             imp = composite_image.wrap(imp, mode)                    # :2348
         imp.open_as_hyperstack = True                                # :2349
         if labelling:                                                # :2350
-            raise NotTranscribed(
-                "IJ.createImage's `label` arm (IJ.java:2350-2351) reaches "
-                "HyperStackMaker.labelHyperstack (:90-135), which fills every plane black "
-                "and draws a 24px SansSerif string into it — text rendering into a plane, "
-                "which PyFiji has for no command yet. The hyperstack itself is built: "
-                f"{imp.width}x{imp.height}, {imp.n_channels}/{imp.n_slices}/{imp.n_frames}. "
-                "docs/wayfinder/new-image-reference.tsv's `ij7` rows carry ij1's answer, "
-                'including slice labels of the form "1,2,1" with the quotes in them.')
+            hyper_stack_maker.label_hyperstack(imp)                  # :2351
         return imp                                                   # :2352
 
     def create_hyper_stack(self, title, width, height, channels, slices, frames, bitdepth):

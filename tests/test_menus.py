@@ -82,7 +82,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, benchmark, binner, browser_launche
                         color_picker,
                         command_finder, commands, contrast_enhancer, control_panel, edm,
                         event_listener, executer, fft, file_info_virtual_stack, filters3d,
-                        frame_commands, gel_analyzer, lut_viewer, rgb_stack_converter,
+                        frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
+                        rgb_stack_converter,
                         hotkeys, image_math, imagej, java_properties, list_virtual_stack,
                         lut_applier,
                         lut_loader, memory_monitor, menus, new_plugin, options,
@@ -4335,6 +4336,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # See the constant for why the split is the reference's and
                                   # not the classes'.
                                   - IMAGE_COLOR_ROWS_335
+                                  # **`- len(hyper_stack_maker.MENU_ROWS)` as of
+                                  # [#370](https://github.com/aseeber/PyFiji/issues/370)**,
+                                  # two rows off `NotBuilt` and **both onto `runs`** — so
+                                  # there is no `MENU_GAPS` half to this term, which is the
+                                  # first class term since `binner`'s to have none.
+                                  #
+                                  # The two rows are in two different submenus — `File ▸ New`
+                                  # and `Image ▸ Hyperstacks` — and that is why one `len()`
+                                  # of one module stands where a submenu constant would
+                                  # otherwise: ADR 0014's unit puts a class that spans
+                                  # submenus in one ticket, and this is what that looks like
+                                  # in the arithmetic.
+                                  - len(hyper_stack_maker.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4595,6 +4609,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # has no such specimen, which is why all three cells are
                                # `THREW` at a guard.
                                + IMAGE_COLOR_ROWS_335_RUN
+                               # **`+ len(hyper_stack_maker.BUILT_LABELS)` as of
+                               # [#370](https://github.com/aseeber/PyFiji/issues/370)**, and
+                               # it is the whole of that ticket's `NotBuilt` term: two rows,
+                               # two labels, one class, both running.
+                               #
+                               # `UNBUILT_ARMS` is untouched, and the reason is worth stating
+                               # because this class has an arm it refuses: both labels carry
+                               # a **bare class name** in `IJ_Props.txt` (`:26`, `:185`), so
+                               # there is no argument to have an unbuilt arm of, and the arm
+                               # it does refuse — `label_hyperstack` — is selected by the
+                               # dialog's `Label images` checkbox rather than by a label.
+                               # `commands.BUILT_LABELS`' own comment is where that limit was
+                               # written down first.
+                               + len(hyper_stack_maker.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5149,7 +5177,22 @@ BACKLOG_GROUPS = 61
 #: them) and `Show LUT`, the only row in the whole backlog whose recorded observable is a
 #: **pixel digest** — and the twenty-ninth mechanism name, `java.awt.Graphics2D's own
 #: rasterisation`, is what it waits on. `docs/wayfinder/image-color-rows.md` §1.
-BACKLOG_ROWS = 252
+#:
+#: **252 -> 250 with [#370](https://github.com/aseeber/PyFiji/issues/370)**: two rows
+#: discharged and the count moves by **two**, because neither of them refuses — the two
+#: numbers a row ticket reports are equal here, where the three entries above it all have a
+#: gap: #331 discharged seven and moved four, #388 three and two, #335 six and three.
+#:
+#: The two are `File ▸ New ▸ Hyperstack...` and `Image ▸ Hyperstacks ▸ New Hyperstack...`,
+#: one class in two submenus, and what let them both run is that the arm their **cells**
+#: record is the arm with the `Label images` checkbox clear: the committed `img.px` is
+#: SHA-256 of 400·300·60 zero bytes and the committed `img.labels` is SHA-256 of `"|null"`
+#: sixty times, both to the byte. The class's own default ticks that box, and that arm
+#: refuses on `java.awt.Graphics2D's own rasterisation` — the same mechanism `Show LUT`
+#: waits on, two paragraphs up, reached through `ImageProcessor.drawString` instead of
+#: through a window. It costs this count nothing because it is not a row.
+#: `docs/wayfinder/hyper-stack-maker-rows.md` §1.
+BACKLOG_ROWS = 250
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -5755,8 +5798,22 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: the three say what the class key buys: a class ticket empties two groups, one, or none
 #: depending on **who else is in its submenus**, which is a fact about the menu and not about
 #: the class. Read the two halves, never the total.
-TICKETS = 85
-TICKETS_BY_CLASS = 62
+#: **85 → 84 with [#370](https://github.com/aseeber/PyFiji/issues/370)**, 62 → 61 and 23 held
+#: — the class half moving alone again, and `BACKLOG_GROUPS` unmoved for #377's reason
+#: exactly: `ij.plugin.HyperStackMaker` is in **two** groups and is the last class in
+#: neither. `File ▸ New @ invariant` still holds `ij.plugin.NewPlugin`'s rows and
+#: `Image ▸ Hyperstacks @ invariant` still holds `ij.plugin.HyperStackConverter`'s and
+#: `ij.plugin.HyperStackReducer`'s, so two rows left the backlog and no group emptied.
+#:
+#: What this entry adds to #377's is the other clause. That ticket's class *spans* **and**
+#: *measures*, so either clause of #142's rule would have claimed it; this one spans and does
+#: **not** measure — both rows are invariant — so the spanning clause is the only thing
+#: keeping the two of them in one ticket, and without it they would have been two rows in two
+#: submenu tickets editing one file. That is the clause's own justification arriving as a
+#: case rather than as an argument, and `test_both_clauses_of_the_ticket_rule_are_load_bearing`
+#: is where it is asserted.
+TICKETS = 84
+TICKETS_BY_CLASS = 61
 TICKETS_BY_SUBMENU = 23
 
 
@@ -5958,8 +6015,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the configuration the `spans` clause was written for in the first place. The gap is
     # unmoved for the third time, and for the same reason: this is not a ticket the `spans`
     # rule would have missed.
+    # **59 → 58 with [#370](https://github.com/aseeber/PyFiji/issues/370), gap held at 26**, the
+    # same signature a fourth time running, and it is #372's shape rather than #365's or #377's:
+    # `ij.plugin.HyperStackMaker` **spans** — `File ▸ New` and `Image ▸ Hyperstacks` — so the
+    # `spans`-only rule raises the same ticket and both counts fall together, and its `measures`
+    # clause is **idle**, both rows being invariant. What it adds to #372's entry, which is the
+    # other idle-`measures` span, is the span's shape: fourteen rows to two and thirteen of
+    # #372's in one submenu, against one row in each submenu here. A class can be spanning on a
+    # single row per side, and that is the thinnest a `spans`-only ticket can be.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 59
+    assert len(span_only) == 58
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -5992,9 +6057,27 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # this clause has ever carried, and it is now nobody's ticket. `Compiler` replaces it
     # rather than the list shrinking to one, because a single example cannot show that the
     # clause covers a *class* of tickets.
-    assert count(set(), measuring) < TICKETS
+    #
+    # **THIS WAS `count(set(), measuring) < TICKETS` UNTIL
+    # [#370](https://github.com/aseeber/PyFiji/issues/370), AND THAT INEQUALITY WENT FALSE
+    # WITHOUT THE CLAUSE CHANGING.** Discharging `ij.plugin.HyperStackMaker` took one class
+    # key off the full rule and **none** off the span-dropped one — its two rows keyed to
+    # `File ▸ New @ invariant` and `Image ▸ Hyperstacks @ invariant` there, and both groups
+    # survive on other classes — so the two counts met at 84 while the two *queues* still
+    # differ by seven keys in each direction. The count was always the weaker half: this
+    # comment's own paragraph above says so about the other clause (*"the count alone would
+    # survive a clause that moved rows between tickets without changing how many there are"*)
+    # and the gap paragraph says a difference of two numbers should be computed from them.
+    # So the claim is now the set difference, which cannot be satisfied by a coincidence of
+    # sizes, and the two named classes below are members of it rather than a separate remark.
+    span_dropped = {command_survey.ticket_key(r, set(), measuring) for r in backlog}
+    only_spans = {command_survey.ticket_key(r, spanning, measuring)
+                  for r in backlog} - span_dropped
+    assert only_spans, "`spans` raises tickets the `measures` clause does not"
     for klass in ("ij.plugin.NewPlugin", "ij.plugin.Compiler"):
         assert klass in spanning and klass not in measuring
+        assert (command_survey.TICKET_CLASS, klass) in only_spans, (
+            "named because the clause is the only reason this class has a ticket")
         assert not any(r["tier"] == command_survey.SPECIMEN_DEPENDENT
                        for r in backlog if r["klass"] == klass)
 
@@ -6193,7 +6276,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # there the rival could not see a finished one-row ticket, and here it cannot see a
     # finished *two-row, two-submenu* one. Only the coupling count moves, because the class
     # left both groups without emptying either.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 117)
+    # **[#370](https://github.com/aseeber/PyFiji/issues/370) does the same thing again** --
+    # 61/117 -> 61/116, against `TICKETS` 85 -> 84. `ij.plugin.HyperStackMaker` spans
+    # `File > New @ invariant` and `Image > Hyperstacks @ invariant` and is the last class in
+    # neither: the first keeps `ij.plugin.NewPlugin`'s `Text Window` and the second keeps
+    # `HyperStackConverter`'s two rows and `HyperStackReducer`'s one. So a plain
+    # `(submenu, tier)` queue reports 61 items of work before and after, for the **second
+    # consecutive** spanning class -- and the two are not the same case: #377's spans two
+    # *tiers* of neighbouring submenus and measures, this one spans two submenus at one tier
+    # and does not, so the rival is blind to both halves of #142's rule rather than to one.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 116)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -6241,8 +6333,14 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # it exactly *one* key rather than #365's two. So this rule and the chosen one agree here,
     # while the *first* rival — a plain `(submenu, tier)` — cannot see the ticket at all. Three
     # entries, three different disagreements, from one two-row class.
+    # **#370 moves this rival by one and its residual pairs by none -- 74/16 -> 73/16**, the same
+    # signature on a class whose two rows are both *invariant*: `HyperStackMaker` is in
+    # `spanning`, so `(klass, tier)` gives it one key here too, and this rule and the chosen one
+    # agree while the first rival stays at 61. What separates it from #377 is which clause earned
+    # the ticket -- that class spans **and** measures, this one only spans -- and neither rival
+    # can express that difference, which is what keying on the class buys.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (74, 16)
+                 else (r["submenu"], r["tier"])) == (73, 16)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

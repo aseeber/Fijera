@@ -1820,6 +1820,42 @@ NEW_SLICES = Key(
          "bad input — measured in `docs/wayfinder/new-image-dialog.tsv`'s `clamp` group.",
 )
 
+HYPERSTACK_NEW = Key(
+    ".hyperstack.new", "8-bit Color 400 300 3 4 5 1",
+    load="HyperStackMaker.java:19, inside run — every dispatch, not a field initialiser",
+    save="HyperStackMaker.java:50, Prefs.set(\"hyperstack.new\", defaults2) after a "
+         "click-driven run",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="A whole dialog in one string — `New Hyperstack...`'s type, display mode, width, "
+         "height, channels, slices, frames and `Label images`, split on whitespace by "
+         "`Tools.split` and parsed field by field (`HyperStackMaker.java:22-33`). **The "
+         "only key here whose value is a widget layout rather than a value**, which is why "
+         "a short string is the one thing that discards the whole of it (`:23-24`) and a "
+         "malformed one degrades field by field through six `Tools.parseDouble` "
+         "defaults.\n"
+         "\n"
+         "Dotted, and by `Prefs.set`'s own rule rather than by ij1's spelling: the key is "
+         "written `\"hyperstack.new\"` at both call sites and `KEY_PREFIX` puts it in "
+         "`ijPrefs` under `.hyperstack.new` (`Prefs.java:226-233`, `:265-271`). So it is "
+         "invisible to `getInt`/`getColor` and to `IJ_Props.txt`, like "
+         "`.zproject.method`.\n"
+         "\n"
+         "**The default is `HyperStackMaker.defaults` (`:10`) and is spelled in both "
+         "places**, because ij1 passes the class's own field as `get`'s second argument "
+         "and this registry serves the default itself. "
+         "`tests/test_hyper_stack_maker.py` asserts the two spellings agree, so the "
+         "duplication cannot drift.\n"
+         "\n"
+         "The team's file does not carry it (`docs/wayfinder/prefs-reference.txt`), so "
+         "their Fiji opens this dialog on the shipped string — 400x300, 3/4/5, and "
+         "`Label images` **ticked**, which is the arm "
+         "`docs/wayfinder/command-effects.tsv:5` does not record. DECLARED DIVERGENCE, "
+         "shared with `.zproject.method`: `set` below is session-scoped because ADR 0011 "
+         "rules out writing the file, so PyFiji never commits a remembered hyperstack over "
+         "the team's own value where their Fiji does on quit.",
+)
+
 MEASUREMENTS = Key(
     "measurements", 19,
     load="Analyzer.java:39, a static field initialiser",
