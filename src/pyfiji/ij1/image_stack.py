@@ -328,6 +328,44 @@ class Stack:
 
     # ---------------------------------------------------------------- mutation
 
+    def set_pixels(self, pixels, n: int) -> None:
+        """`setPixels(Object, int)`, ImageStack.java:220-227 — **and it can type the stack**.
+
+            /** Assigns a pixel array to the specified slice, where 1<=n<=nslices. */
+            public void setPixels(Object pixels, int n) {
+                if (n<1 || n>nSlices)
+                    throw new IllegalArgumentException(outOfRange+n);
+                stack[n-1] = pixels;
+                if (this.bitDepth==0)
+                    setBitDepth(pixels);
+            }
+
+        The counterpart of `get_pixels`, and the one writer that puts a **whole array** into
+        a slot rather than computing into the one already there. `set_voxel` and `set_rows`
+        write through the slice; this one replaces it, which is what makes an untyped stack
+        (`image_type is None`, ij1's `bitDepth==0`) legal to construct and then fill — the
+        three-argument `new ImageStack(w, h, size)` at `:36-42` allocates `size` **null**
+        slots and names no depth, and nothing but this decides one.
+
+        **`:225-226` is a one-shot and PyFiji's is the same one-shot spelled over the image
+        type.** ij1's private `setBitDepth(Object)` (`:76-87`) is a four-way `instanceof` over
+        the array class, so it cannot tell an indexed 8-bit stack from a grey one;
+        `image_plus.type_for_dtype` loses the same pair in the same direction and says so in
+        its own docstring. A stack that already has a type keeps it, so a caller that hands
+        `float[]` to a `GRAY8` stack is left with the contradiction rather than silently
+        re-typed — which is ij1's behaviour too, `bitDepth` being written only from 0.
+
+        `ij.plugin.StackReverser.flipStack:33` is the one caller in this tree
+        ([#391](https://github.com/aseeber/PyFiji/issues/391)), and it fills every slot of an
+        `n`-slot stack exactly once, so no reader of `stack2` ever meets a `None`.
+        """
+        if n < 1 or n > self.size():                            # :222-223
+            raise IndexError(f"Stack argument out of range: {n}")
+        self.slices[n - 1] = pixels                             # :224
+        if self.image_type is None:                             # :225
+            self.image_type = image_plus.type_for_dtype(        # :226, `setBitDepth`
+                np.asarray(pixels).dtype)
+
     def set_voxel(self, x: int, y: int, z: int, value: float) -> None:
         """setVoxel, ImageStack.java:427-457 — coerced by `coerce`, silent out of bounds.
 
