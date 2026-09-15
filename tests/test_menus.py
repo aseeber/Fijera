@@ -79,14 +79,15 @@ import pytest
 
 from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         batch_processor, benchmark, binner, browser_launcher,
-                        channel_arranger, channel_splitter, channels, clipboard,
-                        color_picker,
+                        canvas_resizer, channel_arranger, channel_splitter, channels,
+                        clipboard, color_picker, color_thresholder, coordinates,
                         command_finder, commands, contrast_enhancer, control_panel, edm,
                         event_listener, executer, fft, file_info_virtual_stack, filters3d,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         rgb_stack_converter,
                         hotkeys, image_math, imagej, java_properties, list_virtual_stack,
                         lut_applier,
+                        line_width_adjuster,
                         lut_loader, memory_monitor, menus, new_plugin, options,
                         overlay_commands, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
@@ -3149,6 +3150,35 @@ SELECTION_ROWS_314_RUN = (len(roi_scaler.MENU_ROWS)
                           + len(specify_roi.MENU_ROWS)
                           + len(straightener.MENU_ROWS))
 
+#: `Image ▸ Adjust`'s four remaining rows,
+#: [#316](https://github.com/aseeber/PyFiji/issues/316) — the **sixth** submenu term, and it
+#: lands on #314's ratio rather than extending the sequence: **1 of 4 refused**, four
+#: `len()`s over four files for four rows.
+#:
+#: **What is new is where the split falls.** Two of the four are `ij.plugin.frame.PlugInFrame`
+#: subclasses whose constructor *is* the command, so a reading of the superclass would have
+#: refused both — and the reference refuses only one. `Color Threshold...`'s measured cell is
+#: an `IJ.error` and a `Macro.abort` reached **two statements above** the frame it never
+#: builds (`ColorThresholder.java:96-98`), where `LineWidthAdjuster.java:35` is already
+#: `WindowManager.addWindow(this)`. So this term's one gap and one of its three runs are the
+#: same Java superclass, told apart by the committed cells and not by the class hierarchy.
+#: `docs/wayfinder/adjust-rows.md` §1.
+#:
+#: No name to the mechanism vocabulary: `a non-image top-level window` is the queue's largest
+#: entry and has been since #147. `tests/test_adjust_rows.py` §1 asserts the pair from the
+#: registry.
+ADJUST_ROWS_316 = (len(line_width_adjuster.MENU_GAPS)
+                   + len(canvas_resizer.MENU_ROWS)
+                   + len(color_thresholder.MENU_ROWS)
+                   + len(coordinates.MENU_ROWS))
+
+#: The three of those four that run, spelled as the same three `len()`s so that a label
+#: moving into the gap changes this and not `ADJUST_ROWS_316` —
+#: `SELECTION_ROWS_314_RUN`'s arrangement.
+ADJUST_ROWS_316_RUN = (len(canvas_resizer.MENU_ROWS)
+                       + len(color_thresholder.MENU_ROWS)
+                       + len(coordinates.MENU_ROWS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -4450,6 +4480,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # the two rows' `after_a`, `after_b` and
                                   # `cell-reproducibility.tsv` fingerprint are all identical.
                                   - len(stack_reverser.MENU_ROWS)
+                                  # **`- ADJUST_ROWS_316` as of
+                                  # [#316](https://github.com/aseeber/PyFiji/issues/316)**,
+                                  # four rows off `NotBuilt`, three onto `runs` and one onto
+                                  # `NeedsMechanism` — the **sixth submenu** term, and it
+                                  # repeats #314's 1-of-4 rather than extending the sequence
+                                  # #321, #331, #335, #340 walked.
+                                  #
+                                  # What it adds is where the split falls: two of the four
+                                  # rows are `PlugInFrame` subclasses whose constructor is
+                                  # the command, and only one of the two refuses. See the
+                                  # constant, and `docs/wayfinder/adjust-rows.md` §1.
+                                  - ADJUST_ROWS_316
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4757,6 +4799,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # branch, which `run`'s own hyperstack guard makes unreachable
                                # — and that is `Add Selection...`'s point once more.
                                + len(stack_reverser.BUILT_LABELS)
+                               # **`+ ADJUST_ROWS_316_RUN` as of
+                               # [#316](https://github.com/aseeber/PyFiji/issues/316)**,
+                               # three rows out of the four its `NotBuilt` term takes — the
+                               # fourth addition here that is not one module's `len()`, after
+                               # `IMPORT_ROWS_331_RUN`, `IMAGE_COLOR_ROWS_335_RUN` and
+                               # `SELECTION_ROWS_314_RUN`, and for their reason: three rows,
+                               # three files.
+                               #
+                               # `UNBUILT_ARMS` is untouched, and for those three terms'
+                               # reason exactly — each module answers one label and
+                               # `IJ_Props.txt:125,127,129` gives all three a bare class
+                               # name, so there is no argument to have an unbuilt arm of.
+                               # **One of the three refuses inside a built row on an arm a
+                               # click reaches every day**: `Color Threshold...` answers a
+                               # non-RGB image and raises for an RGB one, where
+                               # `stack_reverser`'s refused branch is unreachable and
+                               # `Straighten...`'s needs a line selection. Same bucket, three
+                               # different distances from a user.
+                               + ADJUST_ROWS_316_RUN
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5386,7 +5447,15 @@ BACKLOG_GROUPS = 61
 #: leaving two groups without emptying either is `resizer`'s and `hyper_stack_maker`'s shape;
 #: what is new is that neither group survives on a `NeedsMechanism` row.
 #: `docs/wayfinder/stack-reverser-rows.md` §1.
-BACKLOG_ROWS = 245
+#:
+#: **245 -> 242 with [#316](https://github.com/aseeber/PyFiji/issues/316)**, and it is a
+#: three-row fall from a four-row ticket: `Canvas Size...`, `Color Threshold...` and
+#: `Coordinates...` leave the backlog and `Line Width... ` stays in it as a
+#: `NeedsMechanism`. So `BACKLOG_GROUPS` does not move and neither does `TICKETS` — the
+#: `Image > Adjust @ invariant` group survives on three refusing rows, which is the first
+#: entry here where a ticket discharges **every** row it owns and its own group outlives
+#: it. `docs/wayfinder/adjust-rows.md`.
+BACKLOG_ROWS = 242
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

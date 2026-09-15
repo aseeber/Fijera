@@ -1473,6 +1473,39 @@ GEL_HSCALE = Key(
          "as its vertical twin and the same reason.",
 )
 
+RESIZER_ZERO = Key(
+    ".resizer.zero", False,
+    load="CanvasResizer.java:14, an **instance** field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — and CanvasResizer.java:49 writes it "
+         "the moment the dialog is answered",
+    timing=CALL_SITE,
+    parse=parse_bool,
+    note="Whether `Image ▸ Adjust ▸ Canvas Size...` fills the new border with zero or "
+         "with the toolbar's background colour. An instance initialiser like "
+         "`ENLARGER_DISTANCE` below, so a fresh `CanvasResizer` per click reads the file "
+         "afresh and no JVM restart is needed to change this row's default.\n"
+         "\n"
+         "**The team's file says `true` and ij1's default is `false`**, which is the one "
+         "thing about this key worth measuring: `docs/wayfinder/ij-prefs-fixture.txt:141` "
+         "carries `.resizer.zero=true`, so the checkbox at `CanvasResizer.java:40` opens "
+         "**ticked** on that desktop while `Prefs.get(\"resizer.zero\", false)`'s own "
+         "default is clear. `docs/wayfinder/ij-prefs-audit.md:27` records the pair.\n"
+         "\n"
+         "**And the reference's cell is the row writing the other arm back.** "
+         "`docs/wayfinder/command-effects.tsv:161` records "
+         "`prefs=(~.resizer.zero=true>false)` on both specimens: `IJ.run` suppresses the "
+         "dialog, `getNextBoolean` under macro options answers *is this label in the "
+         "options string* and it is not, and `:49` saves that `false`. So the one "
+         "preference this row moves is moved by the instrument and not by a user — "
+         "`docs/wayfinder/macro-fork.tsv:161`'s `structural:checkbox@CanvasResizer.run:40` "
+         "is the site, verdict `one arm of two`. A `~` and not a `+` because the key was "
+         "already in the file.\n"
+         "\n"
+         "Out of `REGISTRY` for `ENLARGER_DISTANCE`'s reason: that tuple is the audited "
+         "set `tests/test_prefs.py` names key by key, and a dotted per-click plugin "
+         "preference joins it only when a ticket audits it there.",
+)
+
 ENLARGER_DISTANCE = Key(
     ".enlarger.distance", 15.0,
     load="RoiEnlarger.java:16, an **instance** field initialiser",

@@ -715,6 +715,32 @@ class Roi:
         that recomputed would be a second spelling of one rule."""
         return self.x, self.y, self.width, self.height
 
+    def float_bounds(self):
+        """`Roi.getFloatBounds()`, Roi.java:499-504 — `bounds` if there is one, else the box.
+
+            if (bounds!=null)
+                return new Rectangle2D.Double(bounds.x, bounds.y, bounds.width, bounds.height);
+            else
+                return new Rectangle2D.Double(x, y, width, height);
+
+        Returned as `(x, y, width, height)` of floats, which is `bounds_rect`'s tuple with
+        the type it is named for. **A base-class method with no override in the tree** — the
+        polygon family keeps `bounds` in step with `xs`/`ys` rather than recomputing here,
+        which is the arrangement the class docstring above describes — so this one reading
+        answers for every selection type, including the three `float_polygon` refuses.
+
+        `ij.plugin.Coordinates:45` is the caller [#316](https://github.com/aseeber/PyFiji/issues/316)
+        built it for, and it reads the **width and height** rather than the corners: a
+        selection whose box is `0x0` puts that row in its *Point Coordinates* mode
+        (`Coordinates.java:46-47`), so the difference between a `bounds` of `None` and one
+        of zero size decides which of three dialogs a click gets.
+        """
+        if self.bounds is not None:                               # :500
+            bx, by, bw, bh = self.bounds
+            return float(bx), float(by), float(bw), float(bh)     # :501
+        return (float(self.x), float(self.y),                     # :503
+                float(self.width), float(self.height))
+
     def float_polygon(self):
         """`Roi.getFloatPolygon()`, Roi.java:572-593 — **the outline, as `(xs, ys)` floats.**
 
