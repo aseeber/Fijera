@@ -77,7 +77,8 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, avi_reader, benchmark, binner, browser_launcher,
+from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
+                        batch_processor, benchmark, binner, browser_launcher,
                         channel_arranger, channel_splitter, channels, clipboard,
                         color_picker,
                         command_finder, commands, contrast_enhancer, control_panel, edm,
@@ -3096,6 +3097,28 @@ IMAGE_COLOR_ROWS_335_RUN = (len(channel_splitter.MENU_ROWS)
                             + len(channel_arranger.MENU_ROWS)
                             + len(rgb_stack_converter.MENU_ROWS))
 
+#: `Process ▸ Batch`'s four rows, [#340](https://github.com/aseeber/PyFiji/issues/340) — the
+#: **fourth** submenu term in this arithmetic after #321's, #331's and #335's, and the first
+#: of the four with **no matching addition below at all**: every one of the four moves from
+#: `NotBuilt` onto `NeedsMechanism`, so `counted["runs"]` does not change and there is no
+#: `_RUN` constant beside this one. #325's `profiler.MENU_GAPS` and #302's
+#: `ROI_DEFAULTS_ROWS` are the nearest shapes and both are single classes.
+#:
+#: **Three `len()`s for four rows, and that is the term's own finding.** Every earlier submenu
+#: constant here came out of as many files as it had rows; this one does not, because
+#: `ij.plugin.BatchProcessor` answers two labels one argument apart (`IJ_Props.txt`'s `batch03`
+#: and `batch04`). A class spanning two labels inside one submenu is what
+#: `hyper_stack_maker.MENU_ROWS` is across two submenus, seen from the other side.
+#:
+#: **Two of the three files cost the mechanism vocabulary a name each**, where #331's four
+#: gaps cost none: `batch_converter` declares `GenericDialog.addPanel` and `batch_processor`
+#: declares `ij.gui.NonBlockingGenericDialog`. `batch_measure` names `IJ.getDirectory`'s
+#: unbuilt arms, which `avi_reader` and `simple_commands` were already on.
+#: `tests/test_batch_rows.py` §6 is where that tally is asserted from the registry.
+BATCH_ROWS_340 = (len(batch_measure.MENU_GAPS)
+                  + len(batch_converter.MENU_GAPS)
+                  + len(batch_processor.MENU_GAPS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -4349,6 +4372,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # submenus in one ticket, and this is what that looks like
                                   # in the arithmetic.
                                   - len(hyper_stack_maker.MENU_ROWS)
+                                  # **`- BATCH_ROWS_340` as of
+                                  # [#340](https://github.com/aseeber/PyFiji/issues/340)**,
+                                  # four rows off `NotBuilt` and **none** onto `runs` — the
+                                  # fourth **submenu** term here and the first of the four
+                                  # with no matching addition below. #321 refused seven of
+                                  # eight, #331 four of seven and #335 three of six; this one
+                                  # refuses four of four, which is the end of that sequence
+                                  # rather than a new shape.
+                                  #
+                                  # It is also the first submenu term whose `len()`s come out
+                                  # of **fewer files than it has rows** — three, because
+                                  # `ij.plugin.BatchProcessor` answers two labels one argument
+                                  # apart. See the constant.
+                                  - BATCH_ROWS_340
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5192,6 +5229,29 @@ BACKLOG_GROUPS = 61
 #: waits on, two paragraphs up, reached through `ImageProcessor.drawString` instead of
 #: through a window. It costs this count nothing because it is not a row.
 #: `docs/wayfinder/hyper-stack-maker-rows.md` §1.
+#: **250 -> 250 with [#340](https://github.com/aseeber/PyFiji/issues/340)**: four rows
+#: discharged and the count moves by **nothing**. Every earlier entry in this block records a
+#: fall of at least one; this is the first that records none, and it is the honest end of the
+#: sentence #321's body wrote and #331's entry above began — *do not read the backlog count as
+#: the oracle*.
+#:
+#: All four of `Process ▸ Batch`'s rows refuse by a named mechanism, and a `NeedsMechanism`
+#: row stays here by [#147](https://github.com/aseeber/PyFiji/issues/147)'s precedent. So
+#: `destination_check.py 340` reads four discharged and this figure reads zero, and both are
+#: right: that reading subtracts the one bucket a ticket may honestly leave a row in and this
+#: one does not. The gap of four **ties** #331's seven-and-three rather than beating it, which
+#: is the same arithmetic #372's entry does against #307's fourteen.
+#:
+#: `BACKLOG_GROUPS` does not move either, for #331's reason one submenu over:
+#: `Process > Batch @ invariant` still keys a group, because a group empties when nothing in
+#: it is unbuilt *or* waiting and all four of these are waiting.
+#:
+#: What the four are waiting on is three different things, which is the ticket's finding and
+#: not this constant's: `Measure...` stops at a `DirectoryChooser` its first statement opens,
+#: `Convert...` at `GenericDialog.addPanel`, and `Macro... ` and `Virtual Stack...` — one
+#: class — at the *one-argument* `GUI.newNonBlockingDialog`, which is not the overload
+#: [#145](https://github.com/aseeber/PyFiji/issues/145) lifted three rows out of this count on.
+#: `docs/wayfinder/batch-rows.md` §6.
 BACKLOG_ROWS = 250
 
 

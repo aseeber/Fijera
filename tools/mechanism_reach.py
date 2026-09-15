@@ -396,7 +396,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: closing — the port said `File ▸ Import ▸ Text File... ` waits on that window and the walk
 #: ruled the row out — and it is the second time that clause has found a missing edge rather
 #: than a wrong ruling (#321's `super(` was the first).
-DIGEST = "81e63826062c3628724b09acc08c81f07b101e1131078b8af7542b20fef46e5f"
+DIGEST = "257d79817275c0da1822623799cb3da4ccbc164bdf92f93dcb352191944b7f11"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -498,6 +498,27 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # entry says both halves; this comment is the half a reader of the reach numbers needs.
     "java.awt.Graphics2D's own rasterisation": frozenset({
         ("ij.LookUpTable", "drawColorBar"),                   # LookUpTable.java:82
+    }),
+    # `Process ▸ Batch`'s two new names, [#340](https://github.com/aseeber/PyFiji/issues/340).
+    # Both are ij1 methods with a node in the graph, so neither has the growth pass's problem.
+    #
+    # **The first over-reports and it is the mildest case of it in this table.**
+    # `GenericDialog.addPanel` is reached by every class that puts a component in a dialog —
+    # `ChannelArranger`'s thumbnail strip is the one this tree already names — and not all of
+    # those rows are blocked by it: `Arrange Channels...` is *built*, because its measured
+    # click is a type guard two statements before the dialog. `a menu bar that gains a row
+    # after the build` is the precedent for a site reached without being the whole mechanism.
+    "GenericDialog.addPanel": frozenset({
+        ("ij.gui.GenericDialog", "addPanel"),                 # GenericDialog.java:1036
+    }),
+    # **The second does not over-report, and the reason is the overload.** The node is the
+    # dialog's own constructor rather than `GUI.newNonBlockingDialog`, which would have caught
+    # every caller of the *two-argument* factory — `GaussianBlur`, `ImageMath`, `Convolver`,
+    # `RankFilters` — whose rows #145 proved owe this nothing, because that overload's
+    # else-arm is the plain dialog. `<init>` is reached only from the arm that actually
+    # constructs one.
+    "ij.gui.NonBlockingGenericDialog": frozenset({
+        ("ij.gui.NonBlockingGenericDialog", "<init>"),        # NonBlockingGenericDialog.java:15
     }),
     # `Analyze ▸ Gels`' three plot rows, [#290](https://github.com/aseeber/PyFiji/issues/290).
     # **The mechanism those rows name is two things and this is only the first.** The second is

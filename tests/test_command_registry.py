@@ -879,13 +879,32 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     both ends: a mechanism queue grows a name when a row stops somewhere nothing has stopped
     before, and six rows of one submenu can produce one name while three rows of one class
     produce none.
+
+    **82 with [#340](https://github.com/aseeber/PyFiji/issues/340): four rows, two new names,
+    and the four go to three different entries.** `Process ▸ Batch` is a submenu, which the
+    paragraph above says is the end where rows sharing a mechanism is barely a finding — and
+    these four share nothing. `Measure...` joins `IJ.getDirectory's unbuilt arms`, where
+    `ij.plugin.SimpleCommands`' rows already are; `Convert...` opens
+    `GenericDialog.addPanel`; and `Macro... ` and `Virtual Stack...` — **one class, two
+    labels, one argument apart** — open `ij.gui.NonBlockingGenericDialog` together. So the
+    biggest block of rows in this ticket is the one the class explains, and the class is also
+    the only place the queue's grouping and the ticket unit agree.
+
+    That second name is worth reading against #335's above, because it is the opposite
+    discovery. There a row waited on something nothing had waited on before and the reading
+    was new. Here the *mechanism* was already read and ruled on:
+    [#145](https://github.com/aseeber/PyFiji/issues/145) lifted three rows out of this queue
+    by proving `GUI.newNonBlockingDialog(String,ImagePlus)`'s guard is a preference clear four
+    ways over. `BatchProcessor.java:124` calls the **one-argument** overload, whose only test
+    is `GraphicsEnvironment.isHeadless()` — so the same class name comes back into the queue
+    through a different door, and the ticket that retired it retired the right thing.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 78, (
+    assert sum(counts) == len(live) == 82, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1051,7 +1070,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # opposite of #331's four, and the reason is that a row stopping at
                        # statement one has nowhere else to cite.
                        "Channels.java", "ColorPicker.java",
-                       "LutViewer.java"}, sources
+                       "LutViewer.java",
+                       # **Thirty-four as of
+                       # [#340](https://github.com/aseeber/PyFiji/issues/340)**, whose four
+                       # rows add **one**, and it is #304's shape a third time: a sentence
+                       # citing the file its *arm* stops in. `Macro... ` and
+                       # `Virtual Stack...` both name `GUI.java:273-278` -- the one-argument
+                       # `newNonBlockingDialog` -- and spell their own class's line as a bare
+                       # `BatchProcessor.showDialog:124`, which is the `ThreadLister`
+                       # convention with the subject in the method name instead of the file.
+                       #
+                       # The other two add nothing. `Measure...` names `IJ.java:1904-1910`
+                       # for `getDirectory`'s else arm and its own line as a bare
+                       # `BatchMeasure.run:12`; `Convert...` spells **no** `.java` at all,
+                       # because `BatchConverter.addPanels`' two `addPanel` calls and the
+                       # `showDialog` above them are all in the refusing class and all
+                       # written as bare `:132`, `:140` and `:103`.
+                       #
+                       # So a queue keyed on the refusing class would point a reader at
+                       # `BatchProcessor.java`'s 482 lines for a gap that is six lines of
+                       # `ij/gui/GUI.java`, which is the argument this set was added to make.
+                       "GUI.java"}, sources
 
 
 # ---------------------------------------------------------------------------

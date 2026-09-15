@@ -983,6 +983,56 @@ MECHANISM_NAMES = (
     # it under-reports because most of the mechanism is below ij1 entirely. Both are said
     # rather than hidden.
     ("java.awt.Graphics2D's own rasterisation", r"Graphics2D's own rasterisation"),
+    # [#340](https://github.com/aseeber/PyFiji/issues/340)'s **two**, over three of
+    # `Process > Batch`'s four rows -- and the finding is that the four do not share one.
+    # `Measure...` waits on `IJ.getDirectory's unbuilt arms`, declared since this table
+    # existed; `Convert...` waits on the first of the two below; `Macro... ` and
+    # `Virtual Stack...` are **one class** and wait on the second. Four rows of one submenu,
+    # three mechanisms, and no two of them stop at the same statement.
+    #
+    # **The first is named for the method, which is `GenericDialog.addSlider`'s precedent and
+    # for its reason**: `ij.gui.GenericDialog` is a class `ij1/generic_dialog.py` builds two
+    # thousand lines of, so naming the class would price the whole dialog at one row. What is
+    # absent is the one door that takes a component the dialog did not make --
+    # `BatchConverter.addPanels` builds a `java.awt.Panel` of a `Button` and a 45-column
+    # `TextField` and hands it over (`BatchConverter.java:132`, `:140`) -- and every other
+    # widget call of that dialog is already here.
+    #
+    # **The name has been spelled in this tree since #335 and this is the first row to wait on
+    # it** -- which is not a superlative but this table's own rule read backwards, since a name
+    # here with no refused row behind it goes red on `test_no_declared_mechanism_is_dead_
+    # vocabulary` and so could not have been declared earlier.
+    # `channel_arranger.PANEL_ABSENT` has spelled `GenericDialog.addPanel` since
+    # [#335](https://github.com/aseeber/PyFiji/issues/335) and says in as many words why it is
+    # *not* a `MENU_GAPS` entry there: that row is built, its measured click is a type guard,
+    # and a name here with no refused row behind it is dead vocabulary. So the sentence was
+    # written before the vocabulary could hold it, and what changed is a row, not a reading.
+    ("GenericDialog.addPanel", r"addPanel"),
+    # The second is `Macro... ` and `Virtual Stack...`, and it is the entry
+    # [#145](https://github.com/aseeber/PyFiji/issues/145) makes look like a mistake until the
+    # overload is read. That ticket lifted three rows out of `MECHANISM_GAPS` by finding that
+    # `GUI.newNonBlockingDialog(String,ImagePlus)`'s guard is a preference clear four ways
+    # over and its else-arm is the dialog PyFiji has (`docs/wayfinder/non-blocking-dialogs.md`
+    # §1). **This is the other overload.** `GUI.newNonBlockingDialog(String)`
+    # (`GUI.java:273-278`) tests `GraphicsEnvironment.isHeadless()` and nothing else, so on a
+    # desktop the else-arm is `new NonBlockingGenericDialog(title)` -- there is no preference
+    # to point at, and the arm PyFiji builds is the *headless* one. Building it anyway would
+    # be `GenericDialog.addSlider`'s rejected move, *transcribing the branch this machine does
+    # not take*, one factory over.
+    #
+    # **Named for the class, which the entry above is named for a method to avoid -- and here
+    # the class is the right unit because PyFiji has no line of it.** `ij.io.FileOpener`'s
+    # distinction: `ij1/generic_dialog.py` is `ij.gui.GenericDialog`, the class this one
+    # extends, and it is a *different class in the same package* rather than a partial
+    # transcription of this one.
+    #
+    # **Both rows would refuse again one statement later**, on the entry above, and that is
+    # said out loud rather than left to be found by whoever lands the first of them:
+    # `showDialog:125` is
+    # `addPanels(gd)` and reaches `gd.addPanel` at `:282` or `:291`. `frame_commands.py:65`'s
+    # *"this dialog would refuse twice over"* is the same shape, and #324's *"this entry's row
+    # will not run the day this mechanism lands"* is the property both of these entries have.
+    ("ij.gui.NonBlockingGenericDialog", r"NonBlockingGenericDialog"),
 )
 
 
