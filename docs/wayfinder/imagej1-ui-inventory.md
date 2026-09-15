@@ -1191,11 +1191,15 @@ Everything below is traceable to ImageJ 1.54u source. Paths are repo-relative to
 
 Two shared bases give every auxiliary window its identical "feel": `ij/plugin/frame/PlugInFrame.java` (a `java.awt.Frame`) and `ij/plugin/frame/PlugInDialog.java` (a non-modal `java.awt.Dialog`). Both: enable `WINDOW_EVENT_MASK`; set the ImageJ icon image except on macOS; set `ImageJ.backgroundColor` on Linux only; register themselves with `WindowManager` on activate **and** on focus-gained (`PlugInFrame.java:45-51`, `PlugInDialog.java:47-53`); and on close `dispose()` + `WindowManager.removeWindow(this)` and, if recording, emit `run("Close")` (`PlugInFrame.java:30-43`).
 
-"Singleton window" is not enforced by the framework — each class holds a private `static instance` and the constructor does `instance.toFront(); return;` before building any widgets. Consequence a reimplementation must copy: re-running the menu command on an open window **raises it, does not reset it**.
+"Singleton window" is not enforced by the framework — **almost** every class holds a private `static instance` and the constructor does `instance.toFront(); return;` before building any widgets. Consequence a reimplementation must copy: re-running the menu command on an open window **raises it, does not reset it**.
+
+**One class does not, and it was missing from the table below when this paragraph said *each*.** Derived over the pinned 1.54p tree by [#329](https://github.com/aseeber/PyFiji/issues/329): of the 13 `ij.plugin.frame.*` classes that back a menu row, 12 declare a `static instance` field and `ij.plugin.frame.Fitter` does not — its statics are `cf`, `fitType`, `equation` and `USER_DEFINED` (`Fitter.java:36-39`). So a second `Analyze ▸ Tools ▸ Curve Fitting...` builds a **second** Curve Fitter window and `WindowManager.addWindow(this)` at `:43` registers it. The derivation is `tests/test_analyze_tools_rows.py`, so the word *almost* now has an oracle; findings, `docs/wayfinder/analyze-tools-rows.md` §3.
 
 | Window | Class | Base | Non-singleton? | Location pref key |
 |---|---|---|---|---|
 | Recorder | `ij/plugin/frame/Recorder.java:51` | PlugInFrame | no | — (centred) |
+| Curve Fitter | `ij/plugin/frame/Fitter.java:42` | PlugInFrame | **yes** (no `instance` field at all) | — (centred) |
+| ROI Manager | `ij/plugin/frame/RoiManager.java:88` | PlugInFrame | no | `manager.loc` |
 | Brightness/Contrast ("B&C") | `ij/plugin/frame/ContrastAdjuster.java:78-87` | PlugInDialog | no | `b&c.loc` |
 | Threshold | `ij/plugin/frame/ThresholdAdjuster.java` | PlugInDialog | no | `threshold.loc` |
 | Channels | `ij/plugin/frame/Channels.java:55` | PlugInDialog | no | (static `location`) |

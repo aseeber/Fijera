@@ -1072,6 +1072,36 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         here by *whose sentence it is* — the two rows whose modules write their own
         refusal land, and the one that borrows the dialog's does not.
 
+    **Forty-four to forty-six with [#329](https://github.com/aseeber/PyFiji/issues/329)**, and
+    **neither arrival is a sentence this ticket wrote about a thing this ticket is short of.**
+    Three rows refused, three sentences were written, and the set moved by two — one of them
+    from a sentence written three tickets ago and one through a window title. So this is the
+    first arrival here where the honest reading of *"which of the two moved, the sentence or
+    the tree"* is **the tree**, for both.
+
+      * `ij.plugin.frame.RoiManager` is #325's shape exactly, and its sharpest instance.
+        `ij1/overlay_commands.py`'s two rulings have named that class since
+        [#288](https://github.com/aseeber/PyFiji/issues/288) and neither changed a character;
+        what changed is that `ij1/roi_manager.py` now transcribes part of the class, so
+        `transcribes` answers yes and both rulings joined on the commit that added a **third**
+        row's refusal. #325's paragraph predicted this by construction — a module that
+        transcribes part of a class puts every refusal naming that class into this set at
+        once — and there it was one module's own file doing it. Here the module that moved the
+        set is not the module that wrote either sentence.
+      * `Fitter` is #335's boundary reached by accident, and measured: the sentence names the
+        class **twice**, once as `Fitter.java:42` and once inside `super("Curve Fitter")`, and
+        the citation contributes nothing. So the name is lifted out of **ij1's window title**,
+        whose second word happens to be the class's name. `Channels` is the standing precedent
+        — `super("Channels")`, the statement its row stops at, quoted verbatim — and the
+        difference is that there the title *is* the class name and here it merely ends in it.
+        The other two of this ticket's three sentences quote titles too (`ROI Manager`,
+        `Synchronize Windows`) and neither is a class name, so one of three lands.
+
+    So the boundary #335 drew by *where the name sits* and #301 redrew by *whose sentence it
+    is* has a third reading here: **what the sentence is quoting**. A refusal whose stopping
+    statement is `super(title)` must quote the title, and whether that costs this set an entry
+    is a fact about ij1's choice of window name.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -1133,7 +1163,12 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # naming a class PyFiji has to say what the absent window IS and what it is handed.
         # The ticket's fourth refusal borrows the dialog's own sentence and names no class.
         "Scale" + "Dialog.run", "Particle" + "Analyzer.showDialog",
-        "Distri" + "bution", "Float" + "Processor", "ij.gui." + "Image" + "Window"})
+        "Distri" + "bution", "Float" + "Processor", "ij.gui." + "Image" + "Window",
+        # #329's two -- see the docstring. Neither comes from a sentence that ticket wrote
+        # about a thing it is short of: one is another module's ruling joining because the
+        # class became transcribed, and one is lifted out of ij1's window title rather than
+        # out of the citation beside it.
+        "Fit" + "ter", "ij.plugin.frame." + "Roi" + "Manager"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

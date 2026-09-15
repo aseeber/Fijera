@@ -1,0 +1,611 @@
+"""`Analyze ▸ Tools`' three remaining rows — #329.
+
+All three refuse, by one mechanism, at one statement. Findings:
+`docs/wayfinder/analyze-tools-rows.md`.
+
+    Curve Fitting...       ij.plugin.frame.Fitter        NeedsMechanism
+    ROI Manager...         ij.plugin.frame.RoiManager    NeedsMechanism
+    Synchronize Windows    ij.plugin.frame.SyncWindows   NeedsMechanism
+
+WHAT A FILE OF THREE REFUSALS CAN ASSERT, AND WHAT IT CANNOT
+===========================================================
+No row here runs, so there is no arithmetic to grade and nothing to compare against a
+precondition. Three of the six committed cells' keys are `wins` and one is `roiman`, and
+`command_survey.snapshot` produces neither — so an assertion that *reproduced* a cell would be
+apparatus pretending, and every cell test below grades the committed cell's **shape** instead:
+the keys it moves, the window name it quotes, and the digest the second launch agreed on.
+
+What can be graded, and is, is everything the reading rests on. Six sections of this file
+derive a claim from the pinned 1.54p tree or from a committed asset rather than restating it:
+which of ij1's row-backing frame classes hold an `instance` field and where each assigns it;
+which entry of the mechanism vocabulary is itself a row's backing class; how many fork sites
+each of the three rows has and how that compares with every other row in the file; which
+window remembers its position where. Each of those is a sentence the wayfinder document makes,
+and a test that only checked `MENU_GAPS` would have left all of them unguarded.
+
+`build/ij1src` is gitignored, so the tree-reading tests **skip** rather than pass when it is
+not unpacked — `tests/test_clipboard.py`'s `needs_tree` idiom, and for its reason: a test that
+silently stopped comparing is the shape `tools/check_sweep.py`'s `DECLINES` exists for.
+"""
+from __future__ import annotations
+
+import collections
+import io
+import pathlib
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+
+import cell_reproducibility as cr                              # noqa: E402
+import command_survey as cs                                    # noqa: E402
+import macro_fork as mf                                        # noqa: E402
+
+from pyfiji.ij1 import executer, fitter, roi_manager, sync_windows   # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
+FRAMES = IJ1 / "plugin" / "frame"
+
+needs_tree = pytest.mark.skipif(not FRAMES.exists(),
+                                reason="build/ij1src is not unpacked")
+
+#: The three labels this ticket owns, exactly as `IJ_Props.txt` spells them. None of the three
+#: carries a trailing space, which is worth saying only because the ticket before this one
+#: turned on one that did (`ij1/line_width_adjuster.py`).
+CURVE = "Curve Fitting..."
+MANAGER = "ROI Manager..."
+SYNC = "Synchronize Windows"
+OURS = (CURVE, MANAGER, SYNC)
+
+#: `label -> (module, class, the .java file's stem)`. The classes are read back off the
+#: inventory below rather than trusted from here.
+MODULES = {
+    CURVE: (fitter, fitter.Fitter, "Fitter"),
+    MANAGER: (roi_manager, roi_manager.RoiManager, "RoiManager"),
+    SYNC: (sync_windows, sync_windows.SyncWindows, "SyncWindows"),
+}
+
+#: The one mechanism all three name. Spelled as a prefix rather than as the whole sentence,
+#: because the sentences differ below the mechanism and it is the mechanism that is pinned.
+MECHANISM = "a non-image top-level window"
+
+EFFECTS = {r["label"]: r for r in cs.effects()}
+FORKS = {r["label"]: r for r in cs.read_tsv("macro-fork.tsv")}
+AGAIN = {r["label"]: r for r in cs.read_tsv("cell-reproducibility.tsv")}
+INVENTORY = [r for r in cs.read_tsv("command-inventory.tsv")]
+
+#: The one row of the three whose cell moves a second key, and the key.
+SECOND_KEY = "roiman"
+
+#: `sha256("OK" + NUL + "-")[:16]` — the null digest #316 found 61 rows of
+#: `cell-reproducibility.tsv` carrying. Derived here rather than typed, so it cannot drift
+#: from `cell_reproducibility.digest`.
+NULL_DIGEST = cr.digest("OK" + "\x00" + "-")
+
+
+def java(stem):
+    """One `ij/plugin/frame/<stem>.java` as lines, 1-based when indexed through `at`."""
+    return (FRAMES / (stem + ".java")).read_text(encoding="utf-8",
+                                                 errors="replace").splitlines()
+
+
+def frame_classes():
+    """Every `ij.plugin.frame.*` class that backs a menu row, from the committed inventory.
+
+    Derived, not listed: a fourteenth arriving is a number that moves rather than a silent
+    omission, which is `macro_fork.no_entry_classes`' rule one package over.
+    """
+    return sorted({r["klass"] for r in INVENTORY
+                   if r["klass"].startswith("ij.plugin.frame.")})
+
+
+#: A `static instance` field declaration, in any of the four shapes the tree writes it:
+#: `private static Frame instance;`, `private static SyncWindows instance;`, and the two
+#: without a modifier. Anchored at the line start so a *use* of the name cannot match.
+INSTANCE_FIELD = re.compile(
+    r"^\s*(?:private|protected|public)?\s*static\s+[\w.<>\[\]]+\s+instance\s*(?:=|;)")
+INSTANCE_ASSIGN = re.compile(r"^\s*instance\s*=\s*this\s*;")
+SUPER_CALL = re.compile(r"^\s*super\s*\(")
+
+
+def first(lines, pattern):
+    """The 1-based line number of the first match, or `None`."""
+    for number, line in enumerate(lines, start=1):
+        if pattern.match(line):
+            return number
+    return None
+
+
+# ===========================================================================
+# 1. Three rows, three declarations, one mechanism
+# ===========================================================================
+
+def test_all_three_rows_refuse_by_the_one_mechanism_and_none_registers_a_command():
+    """Read back off the walk rather than off the modules, so this asserts what a click finds.
+
+    `MENU_GAPS` and no `MENU_ROWS` is what `executer._register_module` reads as *a module
+    which registers a refusal and no command*, and `COMMANDS[label][0] is NeedsMechanism` is
+    the other end of it.
+    """
+    for label in OURS:
+        module, _, _ = MODULES[label]
+        assert label in module.MENU_GAPS, label
+        assert not hasattr(module, "MENU_ROWS"), label
+        assert not hasattr(module, "MENU_COMMAND"), label
+        assert executer.MECHANISM_GAPS[label] == module.NOT_TRANSCRIBED_SENTENCE, label
+        assert executer.MECHANISM_GAPS[label].startswith(MECHANISM), label
+        assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
+
+
+def test_each_class_door_says_the_sentence_its_row_door_registers():
+    """One sentence, two doors. **No `_refuse` helper**, which is #301's finding applied:
+    `claim_audit.refusing_functions` grades a whole `def`, so a `run` whose body is a *call*
+    reads as a transcription. Here the `raise` is the body, so the two doors agree by
+    construction rather than by two spellings kept equal.
+    """
+    for label in OURS:
+        module, klass, _ = MODULES[label]
+        with pytest.raises(NotTranscribed) as caught:
+            klass().run("")
+        assert module.NOT_TRANSCRIBED_SENTENCE in str(caught.value), label
+        assert not hasattr(module, "_refuse"), label
+
+
+def test_the_mechanism_queue_gained_three_labels_and_no_name():
+    """The queue's largest entry is the one all three join, and the vocabulary does not move.
+
+    Derived off `command_survey`'s own two functions rather than off a pinned total, so this
+    survives another ticket adding a fourth row to the same mechanism — what it pins is that
+    **these three** are on it and that each names something `MECHANISM_NAMES` declares, which
+    is the assertion `report_mechanism_queue` goes red without.
+    """
+    live = cs.live_refusals()
+    for label in OURS:
+        assert cs.mechanism_named(live[label]) == MECHANISM, label
+    ranked = collections.Counter(cs.mechanism_named(s) for s in live.values())
+    assert None not in ranked
+    assert ranked.most_common(1)[0][0] == MECHANISM
+    # 21 before this ticket, and the wayfinder document says so — the largest single move
+    # this entry has had. A pin rather than a floor, so the next ticket to join it corrects
+    # the sentence in the same commit; `tests/test_command_registry.py` pins the total.
+    assert ranked[MECHANISM] == 24
+    assert len(cs.MECHANISM_NAMES) == 34
+
+
+def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
+    """The labels are this submenu's, the classes are ij1's, and all three are `PlugInFrame`.
+
+    Also the negative: `Analyze ▸ Tools` holds a `Sync Windows` two rows below
+    `Synchronize Windows` and it is a Fiji plugin class rather than ij1's, so a module keying
+    on the short name would claim a row this ticket does not own.
+    """
+    by_path = {r["path"]: r for r in INVENTORY}
+    for label in OURS:
+        row = by_path["Analyze > Tools > " + label]
+        assert row["label"] == label
+        assert row["klass"] == "ij.plugin.frame." + MODULES[label][2]
+        assert row["iface"] == "PlugInFrame"
+        assert row["super"] == "ij.plugin.frame.PlugInFrame"
+        assert row["arg"] == ""
+    other = by_path["Analyze > Tools > Sync Windows"]
+    assert other["klass"] == "Sync_Windows"
+    assert cs.kind_of(other) not in cs.IJ1_KINDS
+
+
+# ===========================================================================
+# 2. The six committed cells, and what each of them is worth
+# ===========================================================================
+
+@pytest.mark.parametrize("label", OURS)
+def test_the_cell_is_the_same_on_both_specimens_and_moves_only_the_window(label):
+    """An invariant-tier row measured on a 64x64x17 8-bit stack and a 96x64x16 16-bit one.
+
+    The keys are the assertion. Two of the three move `wins` alone; the third moves `wins`
+    and `roiman`, and §4a below is what that second key is.
+    """
+    row = EFFECTS[label]
+    assert row["outcome"] == row["outcome_a"] == row["outcome_b"] == "OK"
+    assert row["tier"] == "invariant"
+    assert row["after_a"] == row["after_b"], label
+    keys = {key for key, _ in cs.cell_keys(row["after_a"])}
+    assert keys == ({"wins", SECOND_KEY} if label == MANAGER else {"wins"})
+
+
+@pytest.mark.parametrize("label", OURS)
+def test_the_window_name_in_wins_is_the_frames_title_and_not_the_rows_label(label):
+    """`wins` gained exactly one name and it is `super(...)`'s argument.
+
+    **The titles are read out of the pinned tree**, not off the module constants, so a
+    constant that drifted from ij1 fails here rather than agreeing with itself.
+    """
+    module, _, stem = MODULES[label]
+    row = EFFECTS[label]
+    gained = dict(cs.cell_keys(row["after_a"]))["wins"]
+    assert " wins=2 " in row["pre_a"]
+    assert gained == "Results|" + module.WINDOW_TITLE
+    source = "\n".join(java(stem)) if FRAMES.exists() else None
+    if source is not None:
+        assert '"' + module.WINDOW_TITLE + '"' in source
+    assert (module.WINDOW_TITLE == label) is (label == SYNC)
+
+
+def test_only_one_of_the_three_windows_is_named_what_its_row_is():
+    """The finding §4 is named after, asserted as a count rather than three separate facts.
+
+    A reading that took `wins` for *the row's own name appeared* would be right once in
+    three, and one-in-three is what fails the day any of the three titles moves.
+    """
+    same = [label for label in OURS if MODULES[label][0].WINDOW_TITLE == label]
+    assert same == [SYNC]
+
+
+def test_the_second_key_is_the_roi_managers_static_and_it_says_which_branch_ran():
+    """§4a. `roiman=none>0` is `RoiManager.java:99`'s `instance = this`, not the window.
+
+    The `0` is `getCount()` on a live instance, so the constructor passed **both** early
+    returns — and the second of them is `IJ.isMacro() && Interpreter.getBatchModeRoiManager()
+    != null`, whose left conjunct is true under the harness's `IJ.run`. So one key of one cell
+    decides a branch two calls down: had the batch-mode arm been taken, `:99` would not have
+    run and the key would have stayed `none`.
+    """
+    row = EFFECTS[MANAGER]
+    terms = dict(cs.cell_keys(row["obs_a"]))
+    assert terms[SECOND_KEY] == "none>0"
+    assert dict(cs.cell_keys(row["after_a"]))[SECOND_KEY] == "0"
+    assert row["obs_a"] == row["obs_b"]
+    # And PyFiji says so rather than answering it: neither key is one `snapshot` produces.
+    assert SECOND_KEY not in cs.PRODUCED
+    assert "wins" not in cs.PRODUCED
+
+
+@pytest.mark.parametrize("label", OURS)
+def test_the_committed_digest_is_the_cells_own_and_none_of_them_is_the_null_one(label):
+    """§4b. `cell-reproducibility.tsv`'s digest re-derived from `command-effects.tsv`'s cell.
+
+    `fingerprint` is `digest(outcome + NUL + obs)`, so this asserts the two committed assets
+    agree with each other — and it is a derivation rather than three retyped hexadecimal
+    strings. `reproduces=yes` is the second launch's own verdict beside it.
+    """
+    effects, again = EFFECTS[label], AGAIN[label]
+    assert again["klass"] == effects["klass"]
+    assert again["reproduces"] == "yes"
+    # `fingerprint`'s own rule, with the effects file's per-specimen column names: that
+    # function reads a run-two row, whose `obs` is one column rather than `obs_a`/`obs_b`.
+    assert effects["obs_a"] == effects["obs_b"]
+    assert again["run_one_digest"] == cr.digest(
+        effects["outcome_a"] + "\x00" + effects["obs_a"])
+    assert again["run_one_digest"] != NULL_DIGEST
+
+
+def test_the_three_digests_are_distinct_because_the_cells_are_not_empty():
+    """The contrast #316 drew from the other side: 61 rows of that file share the null digest
+    and it says nothing about which row produced it. A window's name keeps these three apart.
+    """
+    ours = {AGAIN[label]["run_one_digest"] for label in OURS}
+    assert len(ours) == 3
+    shared = sum(1 for r in AGAIN.values() if r["run_one_digest"] == NULL_DIGEST)
+    assert shared > len(ours)
+
+
+# ===========================================================================
+# 3. `Fitter` has no `instance` field, and eleven of its twelve siblings' branches are dead
+# ===========================================================================
+
+@needs_tree
+def test_exactly_one_row_backing_frame_class_holds_no_instance_field():
+    """§3, and the claim `docs/wayfinder/imagej1-ui-inventory.md` used to make about *each*.
+
+    Derived over the committed inventory and the pinned tree together, so the population is
+    whatever backs a row today rather than a list somebody kept.
+    """
+    without = [k for k in frame_classes()
+               if first(java(k.rsplit(".", 1)[1]), INSTANCE_FIELD) is None]
+    assert without == ["ij.plugin.frame.Fitter"]
+    assert len(frame_classes()) == 13
+
+
+@needs_tree
+def test_the_four_statics_fitter_does_have_are_not_a_singleton():
+    """The absence read the other way: the class has statics, and none of them is the field.
+
+    A test that only asserted the regex found nothing would pass on a file that had been
+    emptied. This names what is there instead.
+    """
+    field = re.compile(r"^\s*static\s+(?:final\s+)?[\w.<>\[\]]+\s+(\w+)\s*(?:=|;)")
+    declared = [match.group(1) for match in
+                (field.match(line) for line in java("Fitter")) if match]
+    assert sorted(declared) == ["USER_DEFINED", "cf", "equation", "fitType"]
+    assert fitter.USER_DEFINED == -1
+    assert fitter.DEFAULT_EQUATION == "y = a + b*x + c*x*x"
+
+
+@needs_tree
+def test_every_instance_field_there_is_gets_assigned_below_the_first_super():
+    """§3a. #316 read this for two classes; here it is every one of the twelve.
+
+    `if (instance!=null) { WindowManager.toFront(instance); return; }` is dead where PyFiji
+    stops, by a statement upstream rather than by a missing feature — and the generalisation
+    is what makes `roi_manager` and `sync_windows` declare no `instance` at all.
+    """
+    for klass in frame_classes():
+        lines = java(klass.rsplit(".", 1)[1])
+        field = first(lines, INSTANCE_FIELD)
+        if field is None:
+            continue
+        assign, opener = first(lines, INSTANCE_ASSIGN), first(lines, SUPER_CALL)
+        assert opener is not None, klass
+        assert assign is not None and assign > opener, klass
+    assert (first(java("RoiManager"), INSTANCE_ASSIGN),
+            first(java("RoiManager"), SUPER_CALL)) == (99, 88)
+    assert (first(java("SyncWindows"), INSTANCE_ASSIGN),
+            first(java("SyncWindows"), SUPER_CALL)) == (98, 92)
+
+
+@needs_tree
+def test_the_stopping_statement_is_the_first_one_of_each_constructor():
+    """`super(title)` is where each module says it stops, read out of the tree.
+
+    The sentence carries the citation, so this is `tools/line_citations.py`'s checkable shape
+    made into an assertion: the cited line either holds that `super` or it does not.
+    """
+    expected = {CURVE: (42, '"Curve Fitter"'),
+                MANAGER: (88, '"ROI Manager"'),
+                SYNC: (92, "(s)")}
+    for label, (line, argument) in expected.items():
+        module, _, stem = MODULES[label]
+        text = java(stem)[line - 1]
+        assert SUPER_CALL.match(text), (label, text)
+        assert argument in text, (label, text)
+        assert stem + ".java:" + str(line) in module.NOT_TRANSCRIBED_SENTENCE
+
+
+@needs_tree
+def test_the_three_classes_run_string_is_the_empty_one_they_inherit():
+    """Why the constructor is the command: none of the three declares an entry method, so
+    ij1's framework call lands on `PlugInFrame.run(String)`, which is `{}`.
+
+    `macro_fork.no_entry_classes` derives the population and `empty_inherited_runs` reads the
+    inherited body; both are asked here rather than restated.
+    """
+    no_entry = mf.no_entry_classes()
+    for label in OURS:
+        klass = "ij.plugin.frame." + MODULES[label][2]
+        assert no_entry[klass] == "PlugInFrame", klass
+    opens_at, is_empty = mf.empty_inherited_runs()["PlugInFrame"]
+    assert is_empty and opens_at == 27
+
+
+# ===========================================================================
+# 4. The one mechanism in the vocabulary that is also a row
+# ===========================================================================
+
+def test_exactly_one_declared_mechanism_is_itself_a_menu_rows_backing_class():
+    """§2, and it is this ticket's row.
+
+    The vocabulary is free text a human wrote per refusal; the inventory's `klass` column is
+    generated. Intersecting them is what turns *"the ROI Manager is a special case"* into a
+    count, and the count is one.
+    """
+    backing = {r["klass"] for r in INVENTORY if r["klass"]}
+    assert len(backing) == 609
+    named = [name for name, _ in cs.MECHANISM_NAMES if name in backing]
+    assert named == ["ij.plugin.frame.RoiManager"]
+    rows = [r["path"] for r in INVENTORY if r["klass"] == named[0]]
+    assert rows == ["Analyze > Tools > " + MANAGER]
+
+
+def test_the_two_rows_waiting_on_this_class_are_still_waiting_on_it():
+    """The other half of the two-step: `Image ▸ Overlay`'s pair name the class, this row names
+    the window. Three labels, two tables, one absence.
+    """
+    live = cs.live_refusals()
+    waiting = sorted(label for label, sentence in live.items()
+                     if cs.mechanism_named(sentence) == "ij.plugin.frame.RoiManager")
+    assert waiting == ["From ROI Manager", "To ROI Manager"]
+    assert cs.mechanism_named(live[MANAGER]) == MECHANISM
+
+
+def test_the_refusal_does_not_quote_the_name_its_own_customers_use():
+    """The mechanical consequence, and the reason the sentence looks like it has a hole.
+
+    `mechanism_named` takes the first pattern that matches and the patterns are asserted
+    disjoint over every live refusal, so a sentence carrying this class's dotted name would be
+    filed under the entry its own two customers use. Asserted as *exactly one pattern matches*
+    rather than as *this substring is absent*, because the second would pass on a sentence
+    that had found some other way to collide.
+    """
+    sentence = roi_manager.NOT_TRANSCRIBED_SENTENCE
+    hits = [name for name, pattern in cs.MECHANISM_NAMES if re.search(pattern, sentence)]
+    assert hits == [MECHANISM]
+    assert "ij.plugin.frame.RoiManager" not in sentence
+    assert "RoiManager.java:88" in sentence
+
+
+# ===========================================================================
+# 5. Where each window remembers it was, and why no cell says so
+# ===========================================================================
+
+@needs_tree
+def test_the_three_windows_remember_their_position_in_three_different_places():
+    """§5. One reads a preference, one writes a static `Point`, one does neither.
+
+    Read out of the tree per class, so this is three readings rather than a table.
+    """
+    manager, sync, fit = java("RoiManager"), java("SyncWindows"), java("Fitter")
+    assert any("Prefs.saveLocation(LOC_KEY" in line for line in manager)
+    assert any("Prefs.getLocation(LOC_KEY)" in line for line in manager)
+    assert '"' + roi_manager.LOC_KEY + '"' in "\n".join(manager)
+    assert any(re.match(r"^\s*location\s*=\s*getLocation\(\)\s*;", line) for line in sync)
+    assert not any("Prefs.saveLocation" in line for line in sync)
+    assert not any("Prefs.getLocation" in line or "Prefs.saveLocation" in line
+                   for line in fit)
+    assert any("GUI.centerOnImageJScreen(this)" in line for line in fit)
+
+
+def test_the_managers_location_key_is_in_the_teams_file_where_line_widths_is_not():
+    """#316's evidence inverted. `.line.loc`'s absence said `LineWidthAdjuster.close` had
+    never run on that desktop; `.manager.loc`'s presence says this window has been shut there.
+
+    And the cell still moves no `prefs` term, for `Line Width... `'s reason: `saveLocation` is
+    inside `close()`, and a sweep records before it dismisses.
+    """
+    fixture = (ROOT / "docs" / "wayfinder" / "ij-prefs-fixture.txt").read_text(
+        encoding="utf-8")
+    assert "." + roi_manager.LOC_KEY + "=793,443" in fixture
+    assert ".line.loc=" not in fixture
+    assert "." + roi_manager.MULTI_CROP_DIR + "=" not in fixture
+    for label in OURS:
+        assert "prefs=" not in EFFECTS[label]["after_a"], label
+
+
+# ===========================================================================
+# 6. The fork table: 18, 1 and 0
+# ===========================================================================
+
+def test_the_roi_manager_is_the_fork_tables_largest_row_and_all_of_it_is_class_level():
+    """§6. 18 sites over five families, the most of any row in that file.
+
+    The maximum is derived over every row rather than asserted about this one, so a later
+    re-take that gave some other row more would fail here instead of leaving a superlative
+    standing.
+    """
+    def sites(row):
+        return [] if row["sites"] == "-" else row["sites"].split("|")
+
+    counts = {r["label"]: len(sites(r)) for r in FORKS.values()}
+    assert counts[MANAGER] == 18
+    assert counts[CURVE] == 1
+    assert counts[SYNC] == 0
+    assert max(counts.values()) == counts[MANAGER]
+    assert sorted(counts.values())[-2] == 12
+    mine = sites(FORKS[MANAGER])
+    assert all(s.startswith("class-level:") for s in mine)
+    assert set(FORKS[MANAGER]["families"].split("+")) == {
+        "checkbox", "macro-running", "open-dialog", "save-dialog", "yes-no-cancel"}
+    every = [s for r in FORKS.values() for s in sites(r)]
+    assert sum(1 for s in every if s.startswith("class-level:")) == 18 + 10
+
+
+def test_the_constructor_seed_reaches_none_of_them_and_the_pin_says_zero():
+    """The tool's own reading beside the transcription's, and they agree.
+
+    `macro_fork.CTOR_SEED_PRICE` was 14, then 11, and has been 0 since #226 took the seed:
+    with the constructor seeded the walk reaches no fork-site method at all. A hand
+    transcription that stops at `super("ROI Manager")` says the same thing from the other
+    side, and the two readings did not consult each other.
+    """
+    assert mf.CTOR_SEED_PRICE == {"attributions": 0, "rows": 0, "classes": 0}
+    assert mf.ctor_seed_price() == mf.CTOR_SEED_PRICE
+    assert FORKS[SYNC]["verdict"] == "no fork site"
+    assert FORKS[CURVE]["sites"] == "class-level:open-dialog@Fitter.open:206"
+
+
+@needs_tree
+def test_the_row_with_six_checkboxes_is_the_row_with_no_fork_site():
+    """§6a. A frame's `java.awt.Checkbox` is not a dialog's `addCheckbox`.
+
+    `macro_fork`'s `checkbox` family matches the `GenericDialog` call, whose `getNextBoolean`
+    discards the widget's state under macro options. `SyncWindows` builds six checkboxes and
+    none of them through that call, which is why the row with the most visible checkboxes in
+    this submenu is the one with no fork at all.
+    """
+    lines = java("SyncWindows")
+    made = re.compile(r'new Checkbox\("([^"]*)"\s*,\s*(true|false)\s*\)')
+    built = [match.groups() for match in
+             (made.search(line) for line in lines) if match]
+    assert [(name, state == "true") for name, state in built] == \
+        list(sync_windows.CONTROL_CHECKBOXES)
+    assert sum(state for _, state in sync_windows.CONTROL_CHECKBOXES) == 5
+    assert not any(".addCheckbox(" in line for line in lines)
+    family = dict((name, pattern) for name, pattern, _, _ in mf.FAMILIES)["checkbox"]
+    assert not any(re.search(family, line) for line in lines)
+    # And the contrast: the manager's three are inside a real `GenericDialog`.
+    manager = java("RoiManager")
+    assert sum(1 for line in manager if ".addCheckbox(" in line) >= 3
+
+
+# ===========================================================================
+# 7. The sizes, and the reading they are the limit case of
+# ===========================================================================
+
+@needs_tree
+def test_the_roi_manager_is_the_largest_class_backing_any_row_in_the_tree():
+    """§1. 2,987 lines against `ij.plugin.AVI_Reader`'s 1,634, over the row-backing classes
+    whose source the pinned tree holds.
+
+    #301 found that pricing a row by its class's size gets the answer upside down, over four
+    classes of 1244, 486, 209 and 191 lines. This is that reading's limit case: the biggest
+    file in the population reaches statement one, and costs what the smallest does.
+    """
+    sizes = {}
+    for row in INVENTORY:
+        klass = row["klass"]
+        if not klass.startswith("ij."):
+            continue
+        path = IJ1.parent / (klass.replace(".", "/") + ".java")
+        if path.exists():
+            sizes[klass] = len(path.read_text(encoding="utf-8",
+                                              errors="replace").splitlines())
+    assert len(sizes) == 155
+    ranked = sorted(sizes.items(), key=lambda pair: -pair[1])
+    assert ranked[0] == ("ij.plugin.frame.RoiManager", 2987)
+    assert ranked[1][1] == 1634
+    assert sizes["ij.plugin.frame.SyncWindows"] == 1208
+    assert sizes["ij.plugin.frame.Fitter"] == 328
+    assert sum(sizes["ij.plugin.frame." + MODULES[label][2]] for label in OURS) == 4523
+
+
+@needs_tree
+def test_the_declared_widget_constants_are_the_ones_the_tree_writes():
+    """The handful of constants these three modules do declare, checked against the source.
+
+    None of them is reached by a click — the point of declaring them is that a later reader
+    finding them absent would have to guess whether that was a reading or an oversight
+    (`line_width_adjuster.SLIDER_RANGE`'s rule) — so the tree is the only thing that can say
+    whether they are right.
+    """
+    manager, sync, fit = java("RoiManager"), java("SyncWindows"), java("Fitter")
+    # `BUTTONS = 11` counts grid cells: nine buttons and two checkboxes.
+    assert any(re.search(r"BUTTONS\s*=\s*11\s*;", line) for line in manager)
+    added = [line.split('"')[1] for line in manager
+             if re.match(r"^\s*addButton\(\"", line)]
+    assert len(added) == 8 and added == list(roi_manager.BUTTON_LABELS[:8])
+    assert any("addButton(moreButtonLabel)" in line for line in manager)
+    assert roi_manager.BUTTON_LABELS[8] == "More " + "»"
+    assert len(roi_manager.BUTTON_LABELS) + 2 == roi_manager.BUTTONS
+    assert any('"' + roi_manager.MULTI_CROP_DIR + '"' in line for line in manager)
+    assert any(re.search(r"\brows\s*=\s*15\s*;", line) for line in manager)
+    assert roi_manager.LIST_ROWS == 15
+    # SyncWindows' two buttons and its cursor triple.
+    for label in sync_windows.CONTROL_BUTTONS:
+        assert any('new Button("' + label + '")' in line for line in sync)
+    assert any(re.search(r"RSZ\s*=\s*16\s*;", line) for line in sync)
+    assert (sync_windows.CURSOR_BOX, sync_windows.CURSOR_HALF,
+            sync_windows.CURSOR_SCALE) == (16, 8, 3)
+    # Fitter's one literal item and its demo data.
+    assert any('"' + fitter.USER_DEFINED_ITEM + '"' in line for line in fit)
+    assert len(fitter.DEMO_DATA) == 6
+    assert [x for x, _ in fitter.DEMO_DATA] == [0, 1, 2, 3, 4, 5]
+    assert [y for _, y in fitter.DEMO_DATA] == [0, .9, 4.5, 8, 18, 24]
+
+
+@needs_tree
+def test_sync_windows_is_one_of_four_classes_in_its_own_file():
+    """The sibling-class shape #301 taught `mechanism_reach.Tree` to read.
+
+    One class per path answered `None` for a class declared beside its neighbour, so the
+    module's cited range is the class's extent and not the file's.
+    """
+    lines = java("SyncWindows")
+    declared = [(number, line.split()[line.split().index("class") + 1])
+                for number, line in enumerate(lines, start=1)
+                if re.match(r"^(?:public\s+)?(?:abstract\s+)?class\s", line)]
+    assert [name for _, name in declared] == [
+        "SyncWindows", "DisplayChangeEvent", "IJEventMulticaster"]
+    assert declared[0][0] == 33
+    assert lines[1061].strip().startswith("}")
+    assert len(lines) == 1208
