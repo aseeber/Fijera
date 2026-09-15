@@ -396,7 +396,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: closing — the port said `File ▸ Import ▸ Text File... ` waits on that window and the walk
 #: ruled the row out — and it is the second time that clause has found a missing edge rather
 #: than a wrong ruling (#321's `super(` was the first).
-DIGEST = "257d79817275c0da1822623799cb3da4ccbc164bdf92f93dcb352191944b7f11"
+DIGEST = "c0a2f1b1f650b17ec224f395ca5d2ba3a541ee00cdde2e87d94ddc6835f7530d"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -755,6 +755,22 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # that reaches either has reached the print subsystem.
     "java.awt.print.PrinterJob": frozenset({
         ("ij.plugin.filter.Printer", "print"),                # Printer.java:69,83
+    }),
+    # `Edit > Selection > Enlarge...`, [#314](https://github.com/aseeber/PyFiji/issues/314).
+    # **The other of the two names about where a widget goes, and the one with a real node**,
+    # which is worth saying beside the growth pass fifty lines up: that entry had to borrow
+    # `GenericDialog.addCheckbox` because `java.awt.GridBagLayout` is not ij1, and this one
+    # names the ij1 method that *is* the absence.
+    #
+    # Narrow by construction, like `enableYesNoCancel`: `addToSameRow` has **ten** call sites
+    # in the whole pinned tree outside `GenericDialog` itself, over six files, and exactly one
+    # of them is in a class that backs a row -- `RoiEnlarger.java:69`. The other nine are
+    # `PlotDialog` (3), `ImageProperties` (3), `RoiProperties`, `Functions` and
+    # `ResultsTableMacros`; `ij.gui.RoiProperties` is the one of those five that a backlog row
+    # already waits on, under `ij.gui.RoiProperties` above, so a walk that finds this call has
+    # found a dialog that really wants the flag and the population it can widen to is six.
+    "GenericDialog.addToSameRow": frozenset({
+        ("ij.gui.GenericDialog", "addToSameRow"),             # GenericDialog.java:1095
     }),
 }
 

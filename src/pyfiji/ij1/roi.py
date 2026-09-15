@@ -148,6 +148,58 @@ group_names: list[str] | None = None
 #: `Roi.groupNamesChanged` (`:83`). Read by `get_group_names` and cleared there.
 group_names_changed = False
 
+#: `Roi.previousRoi` (`Roi.java:86`) — **one slot for the whole application**, which is
+#: `undo.py`'s shape and not a coincidence: both are ij1 statics that survive switching
+#: windows, and `undo.py`'s own docstring warns that `Undo.ROI` and this are *"easy to
+#: conflate; #33's own text did"*. They are different mechanisms. `Undo.setup(Undo.ROI,…)`
+#: arms `Edit ▸ Undo`; this arms `Edit ▸ Selection ▸ Restore Selection`, and a row can do
+#: one, the other, or both — `ij.plugin.RoiScaler.run` does both (`:35`, `:38`) and
+#: `ij.plugin.RoiEnlarger.run` does only this one (`:38`).
+#:
+#: **Written since [#314](https://github.com/aseeber/PyFiji/issues/314) and still read by
+#: nothing**, which is `options.py`'s ruling applied for the third time in this file:
+#: *writing the value ij1 writes is the row's job, and having a reader for it is the other
+#: row's job*. The reader is `Restore Selection`, which is `ij.plugin.Selection`'s ticket
+#: and not this one — and it reads through a **third** class: `Selection.run:48-49`
+#: delegates to `ImagePlus.restoreRoi` (`ImagePlus.java:2261-2285`), which is where the
+#: `getPreviousRoi` call and the will-it-fit test live.
+previous_roi = None
+
+
+def set_previous_roi(roi):
+    """`Roi.setPreviousRoi(Roi)`, Roi.java:2701-2708 — **it clones, and it un-attaches.**
+
+        if (roi!=null) {
+            previousRoi = (Roi)roi.clone();
+            previousRoi.setImage(null);
+        } else
+            previousRoi = null;
+
+    The clone is the whole point: `RoiScaler.run:36` hands over a clone it made itself and
+    `RoiEnlarger.run:38` hands over the live selection, so without one of the two copies
+    the enlarger's saved selection would be the object the image is still holding — and
+    ij1's own `Roi.setLocation` mutates in place. Two callers, two different assumptions,
+    and this line is why both are safe.
+
+    `setImage(null)` has **no counterpart here** and does not need one: ADR 0007 §6 gives
+    `Roi` no reference to an `ImagePlus` at all, so the field ij1 is clearing does not
+    exist. Said rather than skipped, because the clearing is not decoration in ij1 — a
+    saved selection holding its image would keep a closed window's `ImagePlus` alive for
+    the rest of the session.
+    """
+    global previous_roi
+    previous_roi = roi.clone() if roi is not None else None       # :2703-2707
+
+
+def get_previous_roi():
+    """`Roi.getPreviousRoi()`, Roi.java:2710-2713 — the field, uncloned.
+
+    So the caller gets the object in the slot, and `ImagePlus.restoreRoi:2268-2274` relies
+    on that: it clones what it reads before installing it, which is what lets *Restore
+    Selection* be pressed twice and get the same selection both times.
+    """
+    return previous_roi                                           # :2712
+
 
 def get_color():
     """`Roi.getColor()`, Roi.java:1949-1951 — `return ROIColor`."""

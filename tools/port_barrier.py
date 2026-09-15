@@ -584,9 +584,32 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: is counted anyway because it is a raise in the body: it is the conversion loop's own gap
 #: (`IJ.saveAs`), declared outside `MENU_GAPS` so it costs the mechanism queue no vocabulary.
 #: `channel_arranger.PANEL_ABSENT`'s rule, one file over and with a raiser behind it.
-MODULES = 162               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 189         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 52    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **162 -> 165, 189 -> 194 and 52 -> 53 with
+#: [#314](https://github.com/aseeber/PyFiji/issues/314)** — three modules for four rows, and
+#: the entry above it is the one to read this against: there three modules bought four rows
+#: and the second and third counts moved by the same four, and here three modules buy four
+#: rows and the two counts move by **five and one**. Same ticket size, same module count,
+#: opposite arithmetic — which is what these three pins exist to make visible.
+#:
+#: The five arrivals are `roi_enlarger.enlarge`, `roi_enlarger.enlarge255`,
+#: `specify_roi.SpecifyROI.dialog_item_changed`, `straightener.Straightener.run` and
+#: `generic_dialog.GenericDialog.add_to_same_row`. Four of the five are **branch** refusals —
+#: the shape this walk needs its own predicate for — because every one of these rows does
+#: real work before it stops: the two enlargers dispatch a rectangle or an oval to eight
+#: lines of arithmetic and refuse only the distance-map routes below them,
+#: `dialog_item_changed` reads nine widgets and refuses only the live-event half, and
+#: `Straightener.run` answers its type guard and refuses only what is past it.
+#:
+#: **The fifth is the whole-body one and it is not in a row's module at all.**
+#: `add_to_same_row` is a `def` that is an address — #363's shape — and it lives in
+#: `ij1/generic_dialog.py`, which backs no row. #370's entry above is the pair to read it
+#: against and the two go opposite ways: there a refusal moved **out** of `ij1/ij.py` and
+#: into the class that owns it, and here one lands in a shared module a row only reaches
+#: through a call. `Edit ▸ Selection ▸ Enlarge...` is the row, `roi_enlarger.MENU_GAPS` is
+#: where it says so, and the sentence they share is `GenericDialog.SAME_ROW_ABSENT`.
+MODULES = 165               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 194         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 53    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

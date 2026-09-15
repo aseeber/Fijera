@@ -1473,6 +1473,52 @@ GEL_HSCALE = Key(
          "as its vertical twin and the same reason.",
 )
 
+ENLARGER_DISTANCE = Key(
+    ".enlarger.distance", 15.0,
+    load="RoiEnlarger.java:16, an **instance** field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — and RoiEnlarger.java:33 writes it early",
+    timing=CALL_SITE,
+    parse=parse_double,
+    note="How far `Edit ▸ Selection ▸ Enlarge...` grows a selection, in pixels. "
+         "**The only key in this registry whose load is an instance initialiser rather "
+         "than a static one**, and the difference is observable in the opposite direction "
+         "to `new.*`'s: a fresh `RoiEnlarger` is constructed per click "
+         "(`ij.Executer` → `IJ.runPlugIn`), so an edit to `IJ_Prefs.txt` reaches this row "
+         "on the very next click where a `CLASS_LOAD` key needs a JVM restart.\n"
+         "\n"
+         "It is also written **before the click's own answer is stored**: `run:33-34` "
+         "saves `defaultDistance`, which `showDialog:92` has already overwritten with the "
+         "dialog's number, and only then does `:39` assign the same value again. Two "
+         "writes of one field either side of a `Prefs.set`, which is why the measured cell "
+         "records the dialog's 15.0 and not the constructor's.\n"
+         "\n"
+         "`docs/wayfinder/command-effects.tsv:118` is the measurement: 96 keys before the "
+         "click and 98 after, the two new ones `+.enlarger.distance=15.0` and "
+         "`+.enlarger.pixels=false`, identical on both specimens. So the team's file "
+         "carried neither before the reference ran and this default is the value in force "
+         "on that desktop.",
+)
+
+ENLARGER_PIXELS = Key(
+    ".enlarger.pixels", False,
+    load="RoiEnlarger.java:17, an instance field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — and RoiEnlarger.java:34 writes it early",
+    timing=CALL_SITE,
+    parse=parse_bool,
+    note="Whether *Enlarge by* is read as pixels or as the calibrated unit. "
+         "**Its checkbox exists only on a calibrated image** (`RoiEnlarger.java:72-75` "
+         "adds it under `if (scaled)`), so on an uncalibrated one `showDialog:90`'s "
+         "`getNextBoolean` never runs and `:93` stores the value the constructor read — "
+         "the key round-trips through a dialog that never showed it. That is what the "
+         "reference measured: both ADR 0014 specimens are uncalibrated, and the cell's "
+         "`+.enlarger.pixels=false` is this default written straight back out.\n"
+         "\n"
+         "The *other* consumer of the same boolean is `dialogItemChanged:101`, which reads "
+         "`cal.scaled() ? gd.getNextBoolean() : true` — **`true`, not this key** — so the "
+         "listener and the dialog disagree about an uncalibrated image on purpose: the "
+         "listener only needs a unit to convert *with*, and there is none.",
+)
+
 BS_BACKGROUND = Key(
     ".bs.background", True,
     load="RankFilters.java:35 and BackgroundSubtracter.java:50, static field initialisers",

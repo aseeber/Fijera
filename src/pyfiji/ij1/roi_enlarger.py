@@ -1,0 +1,424 @@
+"""TRANSCRIPTION — ij/plugin/RoiEnlarger.java, `Edit ▸ Selection ▸ Enlarge...`.
+
+277 lines, one row, and **the row refuses three statements into its dialog** while the
+arithmetic its measured cell grades is built and driven from
+`tests/test_roi_enlarger.py`. For [#314](https://github.com/aseeber/PyFiji/issues/314);
+findings in `docs/wayfinder/selection-rows.md`.
+
+    Edit ▸ Selection ▸ Enlarge...    ij.plugin.RoiEnlarger    IJ_Props.txt:87 selection18
+
+THE CELL IS A RECTANGLE GROWING BY FIFTEEN, AND NOTHING ELSE IS
+===============================================================
+`docs/wayfinder/command-effects.tsv:118`, identical on both specimens:
+
+    prefs=96:8c932e80>98:cc51960d(+.enlarger.distance=15.0,+.enlarger.pixels=false)
+    img.roi=0:32,32,16,16>0:17,17,46,46
+
+Type 0 in and type 0 out — `enlargeRectOrOval` (`:173-188`) is the whole of what ran, and
+it is eight lines of integer arithmetic on a `java.awt.Rectangle`: `x -= 15`, `y -= 15`,
+`width += 30`, `height += 30`. 32-15 is 17 and 16+30 is 46. **Every other route through
+this class builds a `ByteProcessor` and runs a distance map over it**, and the reference
+never went near one, because the selection ADR 0014's precondition sets is a rectangle.
+
+So the class's 277 lines are four public entry points over two arithmetics, and the split
+is not where the method names put it. `enlarge` and `enlarge255` differ only in *which*
+distance map they use — `EDM.makeFloatEDM` for the first, `EDM.toEDM` for the second — and
+both dispatch a rectangle or an oval to the same eight lines before they reach it. The
+`255` in the name is a range, not a route: `run:35` picks `enlarge255` for any distance
+under 256 because `toEDM` writes a byte.
+
+WHY THE ROW REFUSES, AND WHY IT IS NOT THE ARITHMETIC
+=====================================================
+`showDialog:69` is `gd.addToSameRow()` — the units label goes *beside* the *Enlarge by*
+field rather than under it — and `ij1/generic_dialog.py` has named `addToSameRow` as an
+absence since #37. It is two booleans in ij1 and fifteen readers, and what they decide is
+`gridx`, `gridy`, whether the row's insets are recomputed, and whether the button row spans
+(`GenericDialog.java:1551`). PyFiji's `arrange_grid` is measured against real AWT dialogs
+and **no dialog this repository has measured puts two components on one row**, so a
+transcription of the flags would be a layout with nothing behind it that still draws.
+`generic_dialog.SAME_ROW_ABSENT` is the sentence and `MENU_GAPS` below is where the row
+says it.
+
+**The refusal is at `:69` and the first three statements of that dialog are built**, which
+is what makes the queue's promise real here: `new GenericDialog`, `addNumericField`, and
+the `getDecimalPlaces` arithmetic that decides how many decimals the field shows are all
+transcribed below the raise.
+
+WHAT THE CELL'S TWO PREFERENCE KEYS ARE, AND WHICH WRITE THEY RECORD
+====================================================================
+`prefs.ENLARGER_DISTANCE` and `prefs.ENLARGER_PIXELS` (`.enlarger.distance`,
+`.enlarger.pixels`) — 96 keys in the team's file before the click and 98 after, so neither
+existed and both defaults are the values in force. They are read by **instance** field
+initialisers (`:16-17`), which is the one timing in that registry that is neither
+class-load nor a call site in the ordinary sense: a `RoiEnlarger` is constructed per click,
+so an edit to `IJ_Prefs.txt` reaches this row on the next click rather than on the next
+JVM.
+
+`run:33-34` writes them **before** `:39` assigns the value it just used, and the order
+matters: `showDialog:92` has already overwritten `defaultDistance` with the dialog's
+answer, so what `Prefs.set` stores is the dialog's number and not the constructor's. Two
+writes of one field either side of the save.
+
+THE THREE ARMS THAT ARE NOT TRANSCRIBED, AND THE ONE STATEMENT THAT STOPS ALL THREE
+===================================================================================
+`enlarge`'s and `enlarge255`'s polygon arms and both `shrink` helpers all open with a
+`ByteProcessor` the shape of the selection's box, and the **first** statement on each of
+those four routes is `ip.invert()` (`:151`, `:227`) or `ip.setColor(255)`/`ip.fill(roi)`
+(`:196-197`, `:257-258`). `image_processor.process_table` refuses `INVERT` by name — it is
+one of the three of ij1's sixteen ops with no caller here — and `ip.fill(Roi)` goes through
+`ImageProcessor.setRoi(Roi)` (`ImageProcessor.java:1747-1751`), which wants
+`ij.gui.Roi.getMask`, a method ADR 0007's dataclass `Roi` does not have.
+
+Below those, two more absences that no route reaches first: `ip.setThreshold(...,
+NO_LUT_UPDATE)` is the `a processor-level threshold` mechanism ADR 0007 created by moving
+the threshold onto `ImagePlus`, and `ij.plugin.filter.ThresholdToSelection` is a class this
+tree holds no line of — wanted **twice** on each enlarge route (`:232`, `:242`). Named at
+the arm rather than at the row, because the row's measured cell is a rectangle and reaches
+none of them.
+
+NOT TRANSCRIBED, each named where it is: `dialogItemChanged`'s live half (`:102-116`) —
+the *Pixel units* checkbox rewriting the numeric field through `TextField.setText` and
+`updateWarning` rewriting a `MultiLineLabel`, both of which want widgets a disposed macro
+dialog never built; `Recorder.recordCall` (`:42`), which is ij1's macro recorder and PyFiji
+has none; and `roi.getStroke()`/`setStroke` (`:168-169`, `:247-248`), which are
+`java.awt.BasicStroke` where PyFiji's `Roi` carries a width.
+"""
+from __future__ import annotations
+
+import math
+
+from pyfiji.ij1 import generic_dialog, prefs, roi as roi_module
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import java_round_to_int
+from pyfiji.ij1.roi import OVAL, RECTANGLE
+from pyfiji.ij1.shortfall import NotTranscribed
+
+#: `DISTANCE_KEY` and `USE_PIXELS_KEY` (`:14-15`) — ij1 spells them undotted and
+#: `Prefs.get`/`Prefs.set` add the `"."` (`Prefs.java:41`, `:232`), which is why the
+#: measured cell's lines are `.enlarger.distance` and `.enlarger.pixels`. The `Key` objects
+#: carry the citations; these names exist so the two spellings sit next to each other once.
+DISTANCE_KEY = "enlarger.distance"
+USE_PIXELS_KEY = "enlarger.pixels"
+
+#: What every route that is not a rectangle or an oval refuses with. One sentence for four
+#: arms, because all four stop on the same two doors — see the module docstring. Not a
+#: `MENU_GAPS` entry and therefore not a `command_survey.MECHANISM_NAMES` name: the row
+#: this module declares stops higher up, at the dialog, so a second mechanism here would
+#: put a name in the queue with no row behind it.
+DISTANCE_MAP_ABSENT = (
+    "the four distance-map routes of ij.plugin.RoiEnlarger, whose first statements are "
+    "ImageProcessor.invert (RoiEnlarger.java:151, :227) and ImageProcessor.fill(Roi) "
+    "(:197, :258). image_processor.process_table refuses INVERT as one of the three of "
+    "ij1's sixteen ops with no caller here, and fill(Roi) reaches ij.gui.Roi.getMask "
+    "through ImageProcessor.setRoi(Roi) (ImageProcessor.java:1747-1751), which ADR 0007's "
+    "Roi does not have. Below them the arm still wants a processor-level threshold and "
+    "ij.plugin.filter.ThresholdToSelection, twice each. Only a selection that is neither a "
+    "rectangle nor an oval, or any selection shrunk rather than grown, reaches it")
+
+
+def get_decimal_places(pixel_width: float, number: float) -> int:
+    """getDecimalPlaces, RoiEnlarger.java:128-134 — how many decimals the field shows.
+
+        if (number == (int)number || pixelWidth == 1) return 0;
+        int decimalPlaces = (int)(-Math.log10(pixelWidth)+1.9);
+        if (decimalPlaces < 0) decimalPlaces = 0;
+        if (decimalPlaces >9) decimalPlaces = 9;
+
+    **`(int)` on a negative is a truncation toward zero, not a floor**, which is why the
+    clamp at `-1` exists at all: a `pixelWidth` of 100 gives `-2+1.9 = -0.1`, and Java's
+    cast makes that `0` where a floor would make it `-1`. The clamp below it is therefore
+    dead for that input and live for `pixelWidth` above 794, where `-log10(w)+1.9` drops
+    below `-1`. Transcribed as the cast rather than as the clamp, because the two disagree
+    on exactly one decade and the clamp is what a reader would keep.
+
+    `pixelWidth == 1` short-circuits before the log, so an uncalibrated image never divides
+    by a zero logarithm — and the `number == (int)number` test in front of it is what makes
+    the reference's own cell `15` and not `15.0`: `IJ.d2s(15.0, 0)` is `"15"`.
+    """
+    if number == int(number) or pixel_width == 1:                 # :129
+        return 0
+    decimal_places = int(-math.log10(pixel_width) + 1.9)          # :130, and `(int)` truncates
+    if decimal_places < 0:                                        # :131
+        decimal_places = 0
+    if decimal_places > 9:                                        # :132
+        decimal_places = 9
+    return decimal_places                                         # :133
+
+
+def _enlarge_rect_or_oval(roi, n: int):
+    """enlargeRectOrOval, RoiEnlarger.java:173-188 — **the arithmetic the reference graded.**
+
+        Rectangle bounds = roi.getBounds();
+        bounds.x -= n; bounds.y -= n;
+        bounds.width += 2*n; bounds.height += 2*n;
+        if (bounds.width<=0 || bounds.height<=0)
+            return roi;
+        Roi roi2 = roi.getType()==Roi.RECTANGLE ? new Roi(bounds) : new OvalRoi(bounds);
+        roi2.copyAttributes(roi);
+
+    Private in ij1 and private here, reached only through `enlarge` and `enlarge255`.
+
+    **`getBounds()` returns a fresh `Rectangle` and ij1 mutates it**, which is why nothing
+    puts the original selection back afterwards: the four assignments touch a copy. PyFiji's
+    `bounds_rect()` returns a tuple, so the copy is free and the four lines are one
+    expression — said rather than silently simplified, because the same four lines written
+    against `roi.x` directly would move the caller's selection.
+
+    **The degenerate guard returns the argument itself, not a clone**, so shrinking a 16×16
+    rectangle by 8 or more hands back the very object it was given. A caller that then set
+    it on the image would be setting the selection that is already there, which is exactly
+    what `run:36-37` does — and is why `run`'s `if (roi2!=null)` cannot tell the two apart.
+    """
+    x, y, width, height = roi.bounds_rect()                       # :174
+    x -= n                                                        # :175
+    y -= n                                                        # :176
+    width += 2 * n                                                # :177
+    height += 2 * n                                               # :178
+    if width <= 0 or height <= 0:                                 # :179-180
+        return roi
+    kind = RECTANGLE if roi.type == RECTANGLE else OVAL           # :182-185
+    roi2 = roi_module.Roi(x, y, width, height, type=kind)
+    roi2.copy_attributes(roi)                                     # :186
+    return roi2                                                   # :187
+
+
+def enlarge(roi, pixels: float):
+    """enlarge(Roi,double), RoiEnlarger.java:136-171 — the public static, float-EDM arm.
+
+        if (pixels==0) return roi;
+        int type = roi.getType();
+        int n = (int)Math.round(pixels);
+        if (type==Roi.RECTANGLE || type==Roi.OVAL)
+            return enlargeRectOrOval(roi, n);
+        if (n<0) return shrink(roi, -n);
+
+    **`Math.round` and not Python's `round`**, which is `image_plus.java_round_to_int`'s
+    whole reason for existing: `round(0.5)` is 0 here and 1 in Java, and a distance of 0.5
+    is what a calibrated image's `n/pixelWidth` lands on often enough to matter.
+
+    **`pixels==0` returns the argument and not a copy**, the same identity `_enlarge_rect_or_oval`'s
+    degenerate guard has, and it is reachable from the row: the dialog accepts 0.
+
+    Everything below the two guards refuses — `DISTANCE_MAP_ABSENT`. The difference between
+    this and `enlarge255` is one call: `new EDM().makeFloatEDM(ip, 0, false)` here against
+    `new EDM().toEDM(ip)` there, so this one measures in float and is what `run` picks for a
+    distance of 256 or more.
+    """
+    if pixels == 0:                                               # :137-138
+        return roi
+    kind = roi.type                                               # :139
+    n = java_round_to_int(pixels)                                 # :140
+    if kind in (RECTANGLE, OVAL):                                 # :141-142
+        return _enlarge_rect_or_oval(roi, n)
+    raise NotTranscribed(f"PyFiji has no {DISTANCE_MAP_ABSENT}")  # :143-170
+
+
+def enlarge255(roi, pixels: float):
+    """enlarge255(Roi,double), RoiEnlarger.java:212-250 — `enlarge`'s byte-EDM twin.
+
+    **The row's own route, and the two are the same function above the distance map.** Same
+    three guards, same dispatch to `_enlarge_rect_or_oval`, same `shrink` on a negative;
+    `run:35` chooses between them on `Math.abs(n)<256` because `EDM.toEDM` writes into the
+    8-bit processor it was handed and so cannot represent a distance past 255.
+
+    The one thing this arm does that its twin does not is **borrow a global**: `:237-240`
+    saves `Prefs.blackBackground`, forces it true for the `toEDM` call and puts it back. So
+    a row that never shows a preference dialog still depends on one — and repairs it, which
+    is the difference between this and #189's `Conversions...` static. Named here because
+    the repair is what makes the borrow invisible to the next row, and a transcription that
+    kept the force and dropped the restore would leak it.
+    """
+    if pixels == 0:                                               # :213-214
+        return roi
+    kind = roi.type                                               # :215
+    n = java_round_to_int(pixels)                                 # :216
+    if kind in (RECTANGLE, OVAL):                                 # :217-218
+        return _enlarge_rect_or_oval(roi, n)
+    raise NotTranscribed(f"PyFiji has no {DISTANCE_MAP_ABSENT}")  # :219-249
+
+
+def enlarge_imp(imp, pixels: int):
+    """enlarge(ImagePlus,int), RoiEnlarger.java:45-52 — **the other public door, and it
+    admits less than the row does.**
+
+        Roi roi = imp.getRoi();
+        if (roi==null || roi.isLine() || (roi instanceof PointRoi))
+            return;
+        Roi roi2 = Math.abs(pixels)<256?enlarge255(roi,pixels):enlarge(roi,pixels);
+        if (roi2!=null)
+            imp.setRoi(roi2);
+
+    `RoiEnlarger.enlarge(imp, n);` is the line ij1's macro recorder writes for this row
+    (`:42`), so this is the shape a recorded macro replays — and it is **not** the shape the
+    row runs. Three differences, all of them silent:
+
+    * it excludes a `PointRoi` where `run` does not, so a recorded macro declines a
+      selection the click would have grown;
+    * it never asks `okToDeleteRoi`, so it discards a multi-point selection without the
+      prompt `run:28` would have shown;
+    * it never calls `Roi.setPreviousRoi`, so *Restore Selection* cannot undo it.
+
+    A `PointRoi` is `type == POINT` here — ADR 0007's `Roi` carries a type where ij1 carries
+    a class — so the third disjunct is a type test rather than an `instanceof`, and
+    `is_line()` is `Roi.java:2311`'s range, `LINE` through `ANGLE`, with `POINT` at 10
+    deliberately outside it. That is why ij1 needs both tests and so does this.
+    """
+    from pyfiji.ij1.roi import POINT
+
+    roi = imp.roi                                                 # :46
+    if roi is None or roi.is_line() or roi.type == POINT:         # :47-48
+        return
+    roi2 = (enlarge255(roi, pixels) if abs(pixels) < 256          # :49
+            else enlarge(roi, pixels))
+    if roi2 is not None:                                          # :50
+        imp.roi = roi2                                            # :51
+
+
+class RoiEnlarger:
+    """RoiEnlarger, RoiEnlarger.java:13-277 — a `PlugIn` **and** a `DialogListener`.
+
+    The two interfaces are why `showDialog` returns a `double` rather than a `boolean`: the
+    listener has already consumed the fields once by the time `run` reads the answer, and
+    `GenericDialog.dispose` resets the counters between the two (`GenericDialog.java:1947-
+    1949`), so both readings start at index 0 and see the same numbers.
+    """
+
+    def __init__(self):
+        """`:16-19`, the instance field initialisers — **and they read the file per click.**
+
+            private double defaultDistance = Prefs.get(DISTANCE_KEY, 15); // pixels
+            private boolean defaultUsePixels = Prefs.get(USE_PIXELS_KEY, false);
+
+        Not statics, which is what separates this class from `ij.plugin.RoiScaler` one row
+        away: `RoiScaler.defaultXScale` is a `private static double` that survives the
+        session and ignores the file, and these two are the file's own values read afresh
+        each time `IJ.runPlugIn` constructs the plugin. Two adjacent rows, two opposite
+        answers about where a dialog's memory lives.
+        """
+        self.default_distance = prefs.get(prefs.ENLARGER_DISTANCE)   # :16
+        self.default_use_pixels = prefs.get(prefs.ENLARGER_PIXELS)   # :17
+        #: `:18-19` — the two fields `showDialog` writes for `dialogItemChanged` to read.
+        #: `cal` is the calibration both halves ask about; `unitsLabel` is the `Label` the
+        #: live listener rewrites, taken at `:71` through `gd.getMessage()` and never
+        #: reached on the macro arm, where no event ever arrives.
+        self.cal = None
+        self.units_label = None
+
+    def run(self, arg):
+        """RoiEnlarger.run, RoiEnlarger.java:21-43 — the row.
+
+        Two guards, a dialog, and three writes. The **first** guard is the one a click can
+        actually reach with the toolbar as ij1 leaves it — `roi==null` for no selection at
+        all, `roi.isLine()` for any of the four line types — and it is `IJ.error("Enlarge",
+        ...)`, which aborts a macro as well as showing a box (`ij1/ij.py`). The reference's
+        precondition sets a rectangle, so its cell records neither.
+
+        `Roi.setPreviousRoi(roi)` at `:38` is handed the **live** selection rather than a
+        clone, and `Roi.setPreviousRoi` clones for it (`roi.set_previous_roi`) — which is
+        what makes it safe, since `_enlarge_rect_or_oval` has already returned a different
+        object and `imp.setRoi` has already installed it. `ij.plugin.RoiScaler.run:36` does
+        the copy on its own side instead, so the two rows depend on opposite ends of the
+        same pair of clones.
+
+        **`defaultDistance = n` at `:39` is the third write of that field in eleven lines**
+        and the only one a reader would predict: `showDialog:92` set it from the dialog,
+        `:33` saved that to the file, and this puts back the value the dialog returned —
+        which is the same number, because `:91-94` returns exactly what it stored. So the
+        statement is a no-op on every path that reaches it, and it is transcribed because
+        the *path* is what decides it: `Double.isNaN` at `:31` returns before the write on a
+        cancel, and `roi2==null` at `:36` skips it while still having written the file.
+        """
+        imp = IJ.get_image()                                      # :22
+        roi = imp.roi                                             # :23
+        if roi is None or roi.is_line():                          # :24
+            IJ.error("Enlarge", "This command requires an area selection")   # :25
+            return                                                # :26
+        if not imp.ok_to_delete_roi():                            # :28-29
+            return
+        n = self.show_dialog(imp, self.default_distance)          # :30, and it raises
+        if n != n:                                                # :31-32, Double.isNaN
+            return
+        prefs.set(prefs.ENLARGER_DISTANCE, self.default_distance)    # :33
+        prefs.set(prefs.ENLARGER_PIXELS, self.default_use_pixels)    # :34
+        roi2 = (enlarge255(roi, n) if abs(n) < 256 else enlarge(roi, n))   # :35
+        if roi2 is not None:                                      # :36
+            imp.roi = roi2                                        # :37
+            roi_module.set_previous_roi(roi)                      # :38
+            self.default_distance = n                             # :39
+        # `:41-42`'s `Recorder.recordCall("RoiEnlarger.enlarge(imp, "+pixels+");")` is ij1's
+        # macro recorder, which PyFiji has none of — `generic_dialog.py`'s docstring rules
+        # the whole `Recorder` bracket out. `enlarge_imp` above is the method it names.
+
+    def show_dialog(self, imp, pixels: float):
+        """showDialog, RoiEnlarger.java:54-95 — **built to `:68` and refused at `:69`.**
+
+        The six lines above the raise are the ones that decide what the field says, and
+        they are a fork on the calibration rather than on the preference:
+
+            boolean scaled = cal.scaled();
+            boolean usePixels = defaultUsePixels;
+            double n = pixels;
+            int decimalPlaces = 0;
+            if (scaled && !usePixels) { n *= pixelWidth; decimalPlaces = getDecimalPlaces(...); }
+
+        so on an uncalibrated image — which is both of ADR 0014's specimens — `n` is the
+        preference's 15 untouched, `decimalPlaces` is 0, and the units label reads
+        `"pixels "` with the trailing space ij1 put there. `xyScaleDifferent` is computed
+        two lines earlier and used only by the warning label, which is the live listener's.
+
+        **It is `cal.scaled()` here and `cal.scaledOrOffset()` in `SpecifyROI` one row
+        away**, and the pair is the reason both predicates are transcribed: this row wants a
+        *unit name* to print and that one wants a *conversion* to do, so an image whose unit
+        was renamed without its pixel size moving is calibrated for this dialog and not for
+        that one.
+
+        Returns `Double.NaN` on cancel (`:86-87`), which `run:31` tests with
+        `Double.isNaN` — reproduced as `n != n` there rather than with `math.isnan`, because
+        that is the test ij1 writes and the two agree on every float.
+        """
+        self.cal = imp.calibration                                # :55
+        scaled = self.cal.scaled()                                # :56
+        pixel_width = self.cal.pixel_width                        # :57
+        # `:58` — computed here as ij1 does, read only by `updateWarning`, which is the live
+        # listener's and is not transcribed. Kept because dropping it would hide that the
+        # dialog has a third state.
+        _xy_scale_different = scaled and self.cal.pixel_width != self.cal.pixel_height
+        use_pixels = self.default_use_pixels                      # :59
+        n = pixels                                                # :60
+        decimal_places = 0                                        # :61
+        if scaled and not use_pixels:                             # :62
+            n *= pixel_width                                      # :63
+            decimal_places = get_decimal_places(pixel_width, n)   # :64
+        gd = generic_dialog.GenericDialog("Enlarge Selection")    # :66
+        gd.add_numeric_field("Enlarge by", n, decimal_places)     # :67
+        # `:68` — the trailing spaces are ij1's and are part of the label's width.
+        units = (self.cal.get_units() + "       ") if scaled and not use_pixels else "pixels "
+        gd.add_to_same_row()                                      # :69, and it raises
+        # Below the raise, and left unwritten rather than written dead: the remaining eleven
+        # statements are `addMessage`, `getMessage`, an `addCheckbox` under `if (scaled)`,
+        # two `setInsets`, `addDialogListener`, `showDialog` and the four readers at
+        # `:88-94`. Every one of them is a call `ij1/generic_dialog.py` already has, which is
+        # what makes `addToSameRow` the whole of this row's shortfall.
+        #
+        # The line below cannot run and is not a placeholder: it names the invariant this
+        # method depends on, so a future `add_to_same_row` that returns instead of raising
+        # fails here rather than laying the dialog out one component short.
+        raise AssertionError(                                     # pragma: no cover
+            f"GenericDialog.add_to_same_row returned instead of raising, so the units "
+            f"label {units!r} has nowhere to go -- see roi_enlarger's docstring")
+
+
+# ---------------------------------------------------------------------------
+# Row declarations — executer.ROW_DECLARATIONS
+# ---------------------------------------------------------------------------
+
+#: The one row, and it names a mechanism rather than running.
+#:
+#: **No `MENU_ROWS` and no `MENU_COMMAND`**, which `_register_module` reads as a module that
+#: registers a refusal and no command — `ij1/fft.py` declares both kinds and this one has
+#: only gaps. `RoiEnlarger` above is therefore constructed by `tests/test_roi_enlarger.py`
+#: and by nothing else until the mechanism lands, which is the day this dict empties and the
+#: two lines that replace it are `MENU_ROWS = {"Enlarge...": ""}` and `MENU_COMMAND`.
+MENU_GAPS = {
+    "Enlarge...": generic_dialog.GenericDialog.SAME_ROW_ABSENT,   # IJ_Props.txt:87
+}

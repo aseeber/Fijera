@@ -1033,6 +1033,34 @@ MECHANISM_NAMES = (
     # *"this dialog would refuse twice over"* is the same shape, and #324's *"this entry's row
     # will not run the day this mechanism lands"* is the property both of these entries have.
     ("ij.gui.NonBlockingGenericDialog", r"NonBlockingGenericDialog"),
+    # [#314](https://github.com/aseeber/PyFiji/issues/314)'s **one**, over one of
+    # `Edit > Selection @ invariant`'s four rows -- and the reason it is only one is the
+    # ticket's finding: the other three are four distinct ij1 classes and none of the four
+    # stops in the same place. `Scale... ` and `Specify...` run, `Straighten...` is measured
+    # reaching a type guard and is therefore built, and this is the fourth.
+    #
+    # **Named for the method, which is `GenericDialog.addSlider`'s precedent and for its
+    # reason**: `ij.gui.GenericDialog` is a class `ij1/generic_dialog.py` builds two thousand
+    # lines of, so naming the class would price the whole dialog at one row. `addToSameRow` is
+    # two assignments there and fifteen readers, and what they decide is where a component
+    # goes.
+    #
+    # **The pair to read this against is `GridBagLayout's column-growth pass`**, because they
+    # are the two entries here named for *where a widget goes* rather than for a widget. That
+    # one is the width a spanning cell needs; this one is `gridx = RELATIVE` instead of
+    # `gridx = 0; gridy++`, plus a row whose insets are not recomputed, plus
+    # `showDialog:1551`'s button row spanning where it otherwise would not. Four geometry
+    # consequences, and `arrange_grid` is measured against real AWT dialogs -- none of which,
+    # in this repository, puts two components on one row. That is why the answer is a refusal
+    # and not fifteen small branches: a layout nothing has seen still draws, and a dialog that
+    # draws wrongly is the false green ADR 0012 forbids.
+    #
+    # **`mechanism_reach.SITES` has a node for it** -- `ij.gui.GenericDialog.addToSameRow` is
+    # a real ij1 method, where that pair's other half has to borrow `addCheckbox` because
+    # `java.awt.GridBagLayout` is not in ij1's class graph -- and #290's rule is what makes
+    # the node mandatory rather than tidy: a name here with no site there is a mechanism the
+    # ranking is blind to.
+    ("GenericDialog.addToSameRow", r"addToSameRow"),
 )
 
 
@@ -3616,27 +3644,59 @@ def overlay_string(imp):
     return ";".join(parts)
 
 
+#: The `Roi` types whose mask ij1 builds with `ij.process.PolygonFiller`, which is the one
+#: mask maker this tool has a measured cell for. All three are `PolygonRoi` instances in ij1
+#: — a traced selection comes out of `ij.gui.Wand` as one and a freehand selection is
+#: `FreehandRoi`, which extends it — so all three reach `PolygonRoi.getMask()`
+#: (`PolygonRoi.java:1236-1256`). Listed as types rather than derived from anything, because
+#: ADR 0007's `Roi` carries a type where ij1 carries a class and there is no hierarchy here
+#: to walk.
+_MASKED_BY_POLYGON_FILLER = (2, 3, 4)               # roi.POLYGON, FREEROI, TRACED_ROI
+
+
 def roi_string(roi):
     """`roiStr` — `type:x,y,w,h`, plus a mask digest for anything but a rectangle.
 
         var s = roi.getType() + ":" + b.x + "," + b.y + "," + b.width + "," + b.height;
         if (roi.getType() !== Roi.RECTANGLE) s += ":" + hexOfPixels(roi.getMask());
 
-    The mask arm is not transcribed: `Roi.getMask()` returns null for a rectangle and
-    a `ByteProcessor` for every other type, and PyFiji's `Roi` has no mask at all
-    (`roi.py` is bounds plus appearance). The precondition's selection is a rectangle,
-    which is the only kind any measured row's `img.roi` shows — so the arm is named
-    rather than guessed at, and a non-rectangular Roi raises.
+    **The polygon arm arrived with [#314](https://github.com/aseeber/PyFiji/issues/314) and
+    this docstring used to rule the whole mask out**, in these words: *"PyFiji's `Roi` has no
+    mask at all (`roi.py` is bounds plus appearance). The precondition's selection is a
+    rectangle, which is the only kind any measured row's `img.roi` shows."* Both halves were
+    wrong by then. `ij1/polygon_filler.py` is `ij.process.PolygonFiller`, which is precisely
+    what `PolygonRoi.getMask()` runs, and `command-effects.tsv:115` shows a measured row
+    whose `img.roi` is a **polygon**: `Edit ▸ Selection ▸ Scale... ` records
+    `2:48,48,24,24:a240facb`, and building the mask off the scaled outline's vertices
+    relative to its own bounds reproduces `a240facb` byte for byte.
+
+    So the arm is transcribed for the polygon family and still raises for everything else —
+    `OVAL` has `ij1/oval_mask.py` and no measured cell to check it against, and the line and
+    point types have no mask in ij1 either. A type this cannot answer raises rather than
+    returning a shortened string, because an `img.roi` missing its digest would compare equal
+    to nothing and *look* like a value.
+
+    The vertices go in **relative to the bounds**, which is `PolygonRoi`'s own storage
+    (`PolygonRoi.java:555-568`) and not this tool's convention: PyFiji's `Roi.xs`/`ys` are
+    absolute image pixels, so the subtraction below is the conversion ij1 never has to make.
     """
-    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1 import polygon_filler, roi as roi_module
 
     if roi is None:
         return "none"
-    if roi.type != roi_module.RECTANGLE:
+    box = f"{roi.type}:{roi.x},{roi.y},{roi.width},{roi.height}"
+    if roi.type == roi_module.RECTANGLE:
+        return box                                  # `roiStr` appends nothing for a rect
+    if roi.type not in _MASKED_BY_POLYGON_FILLER:
         raise Unmeasured(
             f"roiStr appends a mask digest for a non-rectangular Roi (type "
-            f"{roi.type}), and PyFiji's Roi has no mask — see `roi.py`")
-    return f"{roi.type}:{roi.x},{roi.y},{roi.width},{roi.height}"
+            f"{roi.type}), and PyFiji builds a mask for the polygon family only — "
+            f"ij.gui.OvalRoi.getMask has ij1/oval_mask.py behind it and no measured cell "
+            f"to check it against, and the line and point types have no mask in ij1")
+    filler = polygon_filler.PolygonFiller()
+    filler.set_polygon([v - roi.x for v in roi.xs],
+                       [v - roi.y for v in roi.ys], len(roi.xs))
+    return f"{box}:{hex8(hashlib.sha256(filler.get_mask(roi.width, roi.height).tobytes()).digest())}"
 
 
 # ---- redaction -------------------------------------------------------------
