@@ -935,6 +935,71 @@ class Ij:
         gd.show_dialog()                                              # :879
         return not gd.was_canceled                                    # :880
 
+    # -- IJ.getNumber, IJ.java:885-900 ------------------------------------
+    #: `IJ.java:883`, `public static final int CANCELED = Integer.MIN_VALUE`. Declared an
+    #: **`int`** and returned from a method whose type is `double`, so the widening is
+    #: silent and the sentinel a caller compares against is `-2147483648.0`. Named here
+    #: rather than written out at the one return, because every caller in ij1 tests
+    #: `==IJ.CANCELED` and a caller that spelled the literal would be testing a different
+    #: number the day the field moved.
+    CANCELED = -(2 ** 31)
+
+    def get_number(self, prompt, default_value):
+        """`IJ.getNumber(String, double)`, IJ.java:888-900 — one field, three answers.
+
+            GenericDialog gd = new GenericDialog("");
+            int decimalPlaces = (int)defaultValue==defaultValue?0:2;
+            gd.addNumericField(prompt, defaultValue, decimalPlaces);
+            gd.showDialog();
+            if (gd.wasCanceled()) return CANCELED;
+            double v = gd.getNextNumber();
+            if (gd.invalidNumber()) return defaultValue;
+            else return v;
+
+        **The dialog has no title.** `new GenericDialog("")` — an empty string, not a
+        prompt — so the prompt is the *field's* label and the window's caption is blank.
+        That is the whole visual difference from the dozen rows that build a titled
+        `GenericDialog` of their own, and it is transcribed as the empty string rather
+        than dropped because `GenericDialog.__init__` takes the title as its first
+        positional argument and a caller reading this would otherwise expect one.
+
+        **`decimalPlaces` is computed here and not left to `addNumericField`'s own
+        two-argument rule, and the two disagree.** `(int)defaultValue==defaultValue?0:2`
+        gives **2** for a fractional default; `addNumericField(label, value)` with no
+        digits gives **3** (`GenericDialog.java:131-136`, and
+        `generic_dialog.add_numeric_field`'s `digits=None` arm). So a caller passing 3.0
+        and a caller passing 3.5 get 0 and 2 places, never 3 — this method always passes
+        `digits` explicitly, which is why it reaches the three-argument overload and the
+        6-column default rather than the two-argument one's 8.
+
+        **An invalid entry is not a cancel**: `invalidNumber` returns the *default*, and a
+        cancel returns `CANCELED`. Two different non-answers with two different values,
+        and a caller that folded them together would treat a typo as an abort.
+
+        **The one caller in the pinned tree that a PyFiji row reaches is
+        `Binary.java:48`** — `medianRadius = IJ.getNumber("Radius:", medianRadius)`, in
+        `setup` and not in `showDialog`, which makes `Process ▸ Binary ▸ Median` the only
+        one of that class's nine rows whose dialog is asked **before**
+        `PlugInFilterRunner`'s type check (`:400` here against `:403`). See
+        `docs/wayfinder/binary-rows.md` §3, which is also where the reference's silence
+        about this dialog is accounted for: under macro options `showDialog` disposes
+        without showing, `wasCanceled` is false, `getNextNumber` reads the empty options
+        string, and the default comes back — so the 16-bit specimen's cell records the
+        type refusal and no trace of a prompt that did run.
+        """
+        from pyfiji.ij1 import generic_dialog
+
+        gd = generic_dialog.GenericDialog("")                         # :889
+        decimal_places = 0 if int(default_value) == default_value else 2   # :890
+        gd.add_numeric_field(prompt, default_value, decimal_places)   # :891
+        gd.show_dialog()                                              # :892
+        if gd.was_canceled:                                           # :893-894
+            return float(self.CANCELED)
+        v = gd.get_next_number()                                      # :895
+        if gd.invalid_number:                                         # :896-897
+            return default_value
+        return v                                                      # :899
+
     # -- IJ.noImage, IJ.java:742-749 --------------------------------------
     def no_image(self):
         """IJ.noImage, IJ.java:742-748 — `error("No Image", msg)`, with a **title**.

@@ -167,11 +167,24 @@ FLOAT_MAX = np.float32(np.finfo(np.float32).max)
 #: the `distSqr` `edmLine` starts each foreground pixel with (`:326`).
 INT_MAX = 2 ** 31 - 1
 
-#: The static of `:101`, and `docs/wayfinder/edm-rows.md` §4 is about it: `BYTE_OVERWRITE`
-#: is the value every click sees, because the two rows that call `set_output_type` are both
-#: unbuilt. Module-level rather than a class attribute because it is `private static` — one
-#: value for the process, which `Selection.makeBand:924-927` relies on by saving and
-#: restoring it around a run.
+#: The static of `:101`, and `docs/wayfinder/edm-rows.md` §4 is about it. Module-level rather
+#: than a class attribute because it is `private static` — one value for the process, which
+#: `Selection.makeBand:924-927` relies on by saving and restoring it around a run.
+#:
+#: **This comment used to say `BYTE_OVERWRITE` is the value every click sees, "because the two
+#: rows that call `set_output_type` are both unbuilt", and
+#: [#412](https://github.com/aseeber/PyFiji/issues/412) made half of that false.** The two
+#: setters are still the only two (`Binary.java:99`, `Selection.java:925`) and `Make Band...`
+#: is still unbuilt; `Process ▸ Binary ▸ Options...` is not, so a user who picks *32-bit* from
+#: its *EDM output:* choice moves this static and makes three arms of `run` and all of
+#: `showOutput` reachable from the menu. Nothing here changed and nothing in ij1 changed — a
+#: different class's row was built three files away — which is exactly how a correctly
+#: measured reading goes stale. `tests/test_edm.py` asserts the new shape in both directions.
+#:
+#: **What no *measurement* has reached is still `BYTE_OVERWRITE`.** Both of #412's reference
+#: arms drove `Options...` under macro options, where `getNextChoiceIndex` answers the
+#: choice's own default — which is `outputTypes[getOutputType()]`, the value already in force
+#: — so the cell records this static going out and coming back unchanged.
 _output_type = BYTE_OVERWRITE
 
 

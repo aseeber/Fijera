@@ -33,7 +33,7 @@ pytest.importorskip("PySide6")
 from PySide6.QtGui import QFontInfo                       # noqa: E402
 from PySide6.QtWidgets import QApplication                # noqa: E402
 
-from pyfiji.ij1 import executer, fonts, menus, prefs      # noqa: E402
+from pyfiji.ij1 import binary, executer, fonts, menus, prefs   # noqa: E402
 from pyfiji.ui.fonts import ij_font                       # noqa: E402
 
 
@@ -189,6 +189,14 @@ def _fresh_menu_bar():
     yield
     menus.reset_menu_bar()
     prefs.reset()
+    # **And `ij.plugin.filter.Binary`'s three statics**, which is the same argument in the
+    # one place a *command's own* fields have it. `iterations`, `count` and `medianRadius`
+    # are Java statics, so `Process ▸ Binary ▸ Options...` setting *Iterations* to 4 decides
+    # every later `Erode` in the process — and two of the three have no preferences file to
+    # fall back to, so `prefs.reset()` above cannot reach them. `binary.reset_statics` is
+    # what a fresh JVM's class initialiser would do; called from here rather than from
+    # inside `prefs.reset` so that `prefs` does not import a command module.
+    binary.reset_statics()
     # **And the command registry**, which is the same argument a third time.
     # `executer.register_menu_rows` is callable more than once and `MainWindow`'s menu
     # build calls it, so a test that built a window against an install left 103 refusals

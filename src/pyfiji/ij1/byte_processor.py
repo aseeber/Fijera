@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from pyfiji.ij1 import float_processor, image_plus, image_processor
+from pyfiji.ij1 import float_processor, image_plus, image_processor, shortfall
 
 
 def ramp(dmin, dmax):
@@ -355,3 +355,290 @@ def noise(pixels, standard_deviation):
                 flat[i] = v                               # :888
                 break                                     # :889
     return out
+
+
+# ---------------------------------------------------------------------------
+# ByteProcessor.java:568-844 — the 3x3 neighbourhood filter and the four binary
+# morphology doors that reach it. `Process ▸ Binary`'s Erode, Dilate, Open,
+# Close-, Outline and Skeletonize all bottom out here
+# ([#412](https://github.com/aseeber/PyFiji/issues/412)).
+# ---------------------------------------------------------------------------
+
+#: `ImageProcessor.java:58` — the six types every subclass's `filter(int)` shares.
+BLUR_MORE, FIND_EDGES, MEDIAN_FILTER, MIN, MAX, CONVOLVE = 0, 1, 2, 3, 4, 5
+
+#: `ByteProcessor.java:15` — `static final int ERODE=10, DILATE=11`, **package-private and
+#: only on this class**. The gap from `CONVOLVE`'s 5 to 10 is ij1's, not a transcription
+#: artefact, and the two values are reachable from outside the package only through
+#: `erode(count,background)` and `dilate(count,background)` below — which is why the
+#: binary arms of the switch have no `ImageProcessor`-level name.
+ERODE, DILATE = 10, 11
+
+#: The five `filter` arms this ticket did not read. `Process ▸ Smooth` (`BLUR_MORE`),
+#: `Process ▸ Find Edges` (`FIND_EDGES`) and the `MIN`/`MAX`/`MEDIAN_FILTER` doors are
+#: separate backlog rows with references of their own that nobody has taken. Named here so
+#: that `filter_` refuses by arm rather than silently computing the wrong thing.
+_UNREAD_ARMS = {
+    BLUR_MORE: "Process > Smooth's 3x3 mean",
+    FIND_EDGES: "Process > Find Edges' 3x3 Sobel",
+    MEDIAN_FILTER: "the 3x3 median findMedian(int[]) selects",
+    MIN: "the 3x3 minimum ByteProcessor.erode() reaches on a normal LUT",
+    MAX: "the 3x3 maximum ByteProcessor.dilate() reaches on a normal LUT",
+}
+
+
+def _roi_bounds(pixels, roi):
+    """`ImageProcessor.setRoi`'s `xMin`/`xMax`/`yMin`/`yMax`, ImageProcessor.java:881-884.
+
+        xMin = Math.max(roiX, 1);
+        xMax = Math.min(roiX + roiWidth - 1, width - 2);
+        yMin = Math.max(roiY, 1);
+        yMax = Math.min(roiY + roiHeight - 1, height - 2);
+
+    **The interior, and it is the roi's intersection with it rather than the roi.** Every
+    3x3 filter in ij1 loops these four and therefore never reads off the array: the border
+    ring is handed to `filter_edge` instead, and a roi that does not touch the border does
+    not reach `filter_edge` at all — the four guards at `:678-681` test exactly that.
+
+    `roi=None` is `resetRoi()` (`ImageProcessor.java:952-957`), which sets the same four
+    **directly** to `1`, `width-2`, `1`, `height-2` rather than through the clamp. The same
+    numbers a full-plane rectangle gives, which is why one arm serves both.
+    """
+    height, width = pixels.shape
+    if roi is None:                                          # :954
+        return 1, width - 2, 1, height - 2
+    roi_x, roi_y, roi_w, roi_h = (int(v) for v in roi)
+    return (max(roi_x, 1), min(roi_x + roi_w - 1, width - 2),
+            max(roi_y, 1), min(roi_y + roi_h - 1, height - 2))
+
+
+def _edge_pixel(pixels2, x, y):
+    """`getEdgePixel`, ByteProcessor.java:782-788 — **clamped**, i.e. edge replication."""
+    height, width = pixels2.shape
+    x = 0 if x <= 0 else (width - 1 if x >= width else x)     # :783-784
+    y = 0 if y <= 0 else (height - 1 if y >= height else y)   # :785-786
+    return int(pixels2[y, x])                                 # :787
+
+
+def _edge_pixel_const(pixels2, value, x, y):
+    """`getEdgePixel0`/`getEdgePixel1`, ByteProcessor.java:790-802 — **one body twice**.
+
+    ij1 writes them out separately, one taking `background` and one `foreground`, and the
+    bodies are identical: out of bounds answers the argument, in bounds answers the pixel.
+    Folded into one here with the value as the parameter it already was, because two
+    spellings of one body is how the two would drift — and the *choice* between them, which
+    is the part that carries meaning, stays where ij1 has it, in `filter_edge`'s branch.
+    """
+    height, width = pixels2.shape
+    if x < 0 or x > width - 1 or y < 0 or y > height - 1:      # :791 / :798
+        return value
+    return int(pixels2[y, x])                                 # :794 / :801
+
+
+def _binary_step(p, centre_is, other_is, binary_count):
+    """The body of the `ERODE` and `DILATE` arms, which are one rule at two polarities.
+
+    `ByteProcessor.java:635-653` and `:654-672` are twenty lines each and differ only in
+    which value is tested. Both read:
+
+        if the centre already holds `centre_is`, keep it;
+        otherwise count how many of the eight neighbours hold `centre_is`,
+        and take it when that count reaches `binaryCount`, else take `other_is`.
+
+    So an erode with `binaryCount == 1` removes any foreground pixel with a single
+    background neighbour, and one with `binaryCount == 8` removes only pixels wholly
+    surrounded by background — **the larger the count, the less an erode eats.** That is
+    the opposite of what the dialog's *Count (1-8)* label suggests, and it is worth
+    stating, because it is the one thing about this row a reader will guess backwards.
+
+    `p` is the nine neighbours in ij1's own order — `p1 p2 p3 / p4 p5 p6 / p7 p8 p9`, the
+    layout the javadoc at `:560-566` draws — so `p[4]` is the centre.
+    """
+    if p[4] == centre_is:
+        return centre_is
+    count = sum(1 for i in (0, 1, 2, 3, 5, 6, 7, 8) if p[i] == centre_is)
+    return centre_is if count >= binary_count else other_is
+
+
+def filter_edge(pixels, pixels2, filter_type, n, x, y, xinc, yinc,
+                binary_count, binary_background, pad_edges):
+    """`filterEdge`, ByteProcessor.java:684-780 — the border ring, `n` pixels of it.
+
+    Walks `n` steps from `(x, y)` by `(xinc, yinc)`, reading the **pre-filter** copy
+    `pixels2` and writing `pixels`, so it may be run before or after the interior loop
+    without changing the answer. The write at `:777` is `pixels[x+y*width]` with **no
+    bounds test**, where `ByteProcessor.drawPixel` has one; the walks stay inside because
+    `filter_` derives every one of them from a clipped roi.
+
+    **The three-way branch at `:693-705` is where `Prefs.padEdges` lives, and it is not
+    symmetric between the two operations:**
+
+        (!padEdges && ERODE) || DILATE    out of bounds reads BACKGROUND
+        padEdges && ERODE                 out of bounds reads FOREGROUND
+        anything else                     out of bounds reads the nearest pixel
+
+    `DILATE` takes the first arm *whatever `padEdges` says* — the `|| type==DILATE` sits
+    outside the `padEdges` test — so the checkbox labelled *Pad edges when eroding* really
+    does mean when eroding, and `Close-` (dilate then erode) feels it on its second half
+    only. With padding off an erode sees background beyond the edge and eats any object
+    touching the border; with it on it sees foreground and the object survives.
+
+    The third arm, edge replication, is unreachable from `Process ▸ Binary`: the only two
+    types this function is called with from here are `ERODE` and `DILATE`, which the first
+    two arms partition between them.
+    """
+    fg = 255 - binary_background                              # :688
+    bg = binary_background                                    # :689
+    for _ in range(n):                                        # :692
+        if (not pad_edges and filter_type == ERODE) or filter_type == DILATE:  # :693
+            p = [_edge_pixel_const(pixels2, bg, x + dx, y + dy)                 # :694-696
+                 for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+        elif pad_edges and filter_type == ERODE:                                # :697
+            p = [_edge_pixel_const(pixels2, fg, x + dx, y + dy)                 # :698-700
+                 for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+        else:                                                                   # :701
+            p = [_edge_pixel(pixels2, x + dx, y + dy)                           # :702-704
+                 for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
+        if filter_type == ERODE:                              # :738-756
+            value = _binary_step(p, bg, fg, binary_count)
+        elif filter_type == DILATE:                           # :757-775
+            value = _binary_step(p, fg, bg, binary_count)
+        else:
+            raise shortfall.NotTranscribed(
+                "PyFiji has no " + _UNREAD_ARMS[filter_type] + " yet, so "
+                "ByteProcessor.filterEdge cannot answer filter type "
+                + str(filter_type))
+        pixels[y, x] = value                                  # :777
+        x += xinc                                             # :778
+        y += yinc
+
+
+def filter_(pixels, filter_type, roi=None, binary_count=1, binary_background=0,
+            pad_edges=False, pixels2=None):
+    """`filter(int)`, ByteProcessor.java:568-682 — **the interior, then four edges**.
+
+    Returns a new array; ij1 writes `pixels` in place while reading the copy `pixels2`
+    (`:570`, `:675`), and the separation of the two is the whole reason the 3x3 answer does
+    not depend on the scan order. `pixels2=None` makes that copy here.
+
+    **`pixels2` is a parameter because `getPixelsCopy` is not always a copy.**
+    `ImageProcessor.setSnapshotCopyMode(true)` (`ImageProcessor.java:2688-2690`) makes the
+    *next* `getPixelsCopy` hand back the snapshot buffer itself and clear the flag
+    (`ByteProcessor.java:401-410`) — one-shot, an allocation saved, and `Binary.run:122`
+    sets it before every one of its arms. It is unobservable exactly when the snapshot
+    still equals the pixels, which is the only state a `PlugInFilterRunner` call can be in:
+    the runner snapshots before `run`, and `Binary` writes nothing before its first filter.
+    `tests/test_binary_rows.py` §2 asserts that premise rather than assuming it, and this
+    parameter is where a caller holding a *stale* snapshot would have to say so.
+
+    **Only the two binary arms are transcribed.** The other five are `_UNREAD_ARMS`: they
+    back `Process ▸ Smooth`, `Sharpen` and `Find Edges`, which are other rows of the
+    backlog whose references nobody has read, and computing them here on a guess would be
+    building three rows' answers out of this row's evidence. They raise by name.
+    """
+    if filter_type not in (ERODE, DILATE):
+        raise shortfall.NotTranscribed(
+            "PyFiji has no " + _UNREAD_ARMS[filter_type] + " yet, so "
+            "ByteProcessor.filter has nothing to answer filter type "
+            + str(filter_type) + " with")
+    src = (np.array(pixels, dtype=np.uint8, copy=True) if pixels2 is None
+           else np.asarray(pixels2, dtype=np.uint8))          # :570
+    out = np.array(pixels, dtype=np.uint8, copy=True)
+    height, width = out.shape
+    roi_x, roi_y, roi_w, roi_h = ((0, 0, width, height) if roi is None
+                                  else tuple(int(v) for v in roi))
+    x_min, x_max, y_min, y_max = _roi_bounds(out, roi)
+    fg = 255 - binary_background                              # :580
+    bg = binary_background
+    if width == 1:                                            # :571-574
+        filter_edge(out, src, filter_type, roi_h, roi_x, roi_y, 0, 1,
+                    binary_count, binary_background, pad_edges)
+        return out
+    if x_max >= x_min and y_max >= y_min:
+        centre_is, other_is = ((bg, fg) if filter_type == ERODE else (fg, bg))
+        # `:581-596`'s sliding `p1..p9`, as nine shifted views of one array. ij1 carries
+        # six of the nine across each step of `x` and reads three; the window is the same
+        # 3x3 either way, and `_binary_step`'s docstring holds the rule they feed.
+        win = [src[y_min - 1 + dy:y_max + dy, x_min - 1 + dx:x_max + dx]
+               for dy in (0, 1, 2) for dx in (0, 1, 2)]
+        count = np.zeros(win[4].shape, dtype=np.int16)
+        for i in (0, 1, 2, 3, 5, 6, 7, 8):                    # :639-647 / :658-666
+            count += (win[i] == centre_is)
+        keep = win[4] == centre_is                            # :636 / :655
+        taken = np.where(count >= binary_count, centre_is, other_is)  # :648-651 / :667-670
+        out[y_min:y_max + 1, x_min:x_max + 1] = np.where(keep, centre_is, taken)
+    # `:678-681`. The first two start at the **roi's** corner and not at the image's, so a
+    # roi whose left edge is column 1 has that column written twice — once by the interior
+    # loop above and once here, with the edge rule winning. Transcribed as ij1 has it.
+    if x_min == 1:                                            # :678
+        filter_edge(out, src, filter_type, roi_h, roi_x, roi_y, 0, 1,
+                    binary_count, binary_background, pad_edges)
+    if y_min == 1:                                            # :679
+        filter_edge(out, src, filter_type, roi_w, roi_x, roi_y, 1, 0,
+                    binary_count, binary_background, pad_edges)
+    if x_max == width - 2:                                    # :680
+        filter_edge(out, src, filter_type, roi_h, width - 1, roi_y, 0, 1,
+                    binary_count, binary_background, pad_edges)
+    if y_max == height - 2:                                   # :681
+        filter_edge(out, src, filter_type, roi_w, roi_x, height - 1, 1, 0,
+                    binary_count, binary_background, pad_edges)
+    return out
+
+
+def erode(pixels, count, background, roi=None, pad_edges=False, pixels2=None):
+    """`erode(int count, int background)`, ByteProcessor.java:818-822.
+
+        binaryCount = count;
+        binaryBackground = background;
+        filter(ERODE);
+
+    Three statements, and the two fields are what carry the arguments into `filter`'s
+    switch. **`binaryForeground` is not among them** — `filter` derives it as
+    `255 - binaryBackground` (`:580`) — so a caller names the background and never the
+    foreground, and the pair is always complementary. `Binary.run:120-121` computes exactly
+    that complement one class up and passes only the background down.
+
+    **Not the no-argument `erode()` at `:804-809`**, which is a *greyscale* morphological
+    erode: `filter(isInvertedLut() ? MIN : MAX)`. The naming looks inverted and is not —
+    with a normal LUT high values are white, and eroding the dark objects means taking the
+    maximum. Nothing in `Process ▸ Binary` calls it.
+    """
+    return filter_(pixels, ERODE, roi, count, background, pad_edges, pixels2)   # :819-821
+
+
+def dilate(pixels, count, background, roi=None, pad_edges=False, pixels2=None):
+    """`dilate(int count, int background)`, ByteProcessor.java:824-828 — `erode`'s mirror.
+
+    The no-argument `dilate()` at `:811-816` is `filter(isInvertedLut() ? MAX : MIN)`, the
+    greyscale counterpart, and is likewise unreached from this submenu.
+    """
+    return filter_(pixels, DILATE, roi, count, background, pad_edges, pixels2)  # :825-827
+
+
+def outline(pixels, inverted_lut, roi=None):
+    """`outline()`, ByteProcessor.java:830-832 — `new BinaryProcessor(this).outline()`.
+
+    One statement, and the whole of it is a delegation to a class whose constructor shares
+    this one's pixel array by reference (`BinaryProcessor.java:13-17`). `inverted_lut` is
+    the *parent's*, because `BinaryProcessor.process` reads `parent.isInvertedLut()` and
+    not its own — the child was built with `super(w, h, pixels, colorModel)` and would
+    answer the same, so ij1's indirection through `parent` is belt and braces. Passed
+    explicitly here for `binary_processor.process`'s reason: a `Plane` is not a processor
+    and has no parent to ask.
+    """
+    from pyfiji.ij1 import binary_processor
+
+    return binary_processor.outline(pixels, inverted_lut, roi)
+
+
+def skeletonize(pixels, foreground):
+    """`skeletonize(int foreground)`, ByteProcessor.java:842-844.
+
+    The no-argument `skeletonize()` at `:835-837` is the same delegation with the
+    foreground read off the LUT (`BinaryProcessor.java:115-118`);
+    `Binary.skeletonize:176-179` computes the same value itself and calls this overload, so
+    the other one has no caller on any PyFiji path.
+    """
+    from pyfiji.ij1 import binary_processor
+
+    return binary_processor.skeletonize(pixels, foreground)

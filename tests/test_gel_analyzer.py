@@ -543,6 +543,24 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     `cs.PRODUCED` holds no window at all — so the instrument's gap is one window short of
     every row that opens one, and `tests/test_plug_in_frame.py` grades this cell instead, by
     deriving the reference's own **delta** out of `obs_a`.
+
+    **Thirty-eight to forty-seven with [#412](https://github.com/aseeber/PyFiji/issues/412),
+    and all nine arrivals are blind** — the largest single move this list has had, and the
+    first ticket every one of whose rows lands on it with nothing answerable beside any of
+    them. `ij.plugin.filter.Binary`'s eight operational rows take the eighteen-shape to
+    twenty-six, and `Options...` takes `("prefs",)` from one row to two.
+
+    The fourteenth reading is the one this ticket is the clearest case of anywhere in the
+    file: **`command_survey.observable` and the destination oracle can disagree completely
+    about a ticket and both be right.** `destination_check.py` reads nine rows discharged and
+    the backlog falls by nine — its largest single fall — while this instrument's answer is
+    that it cannot check a single one of the eighteen cells involved. Neither is wrong.
+    `PRODUCED` is 29 image-and-window keys and the cells here are made of `log`, `threw`,
+    `wins` and `prefs`; what the rows did is measured, it is simply measured in channels this
+    census does not carry. `tests/test_binary_rows.py` §2 and §3 grade them against
+    `IJ.logs`, `macro.aborted()` and `prefs.get`, and its §2 adds the half this list *can*
+    contribute: a full `snapshot()` before against after, asserting that every one of the 29
+    keys stayed put. A blind cell and an unmoved snapshot together say more than either.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -562,29 +580,47 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 38, "built rows with an unanswerable key in their cell"
-    assert sorted(blind) == ["Arrange Channels...", "Clear Results", "Color Threshold...",
+    assert len(unanswerable) == 47, "built rows with an unanswerable key in their cell"
+    assert sorted(blind) == ["Arrange Channels...", "Clear Results",
+                             # #412's nine, and **all nine of them are blind** -- see the
+                             # docstring's fourteenth reading. The largest single arrival this
+                             # list has had, and the first ticket every one of whose rows
+                             # lands on it.
+                             "Close-",
+                             "Color Threshold...",
                              "Concatenate...",
                              "Copy to System",
-                             "Distance Map", "Find Commands...", "Gel Analyzer Options...",
+                             "Dilate",
+                             "Distance Map", "Erode", "Fill Holes",
+                             "Find Commands...", "Gel Analyzer Options...",
                              "Image Sequence...", "Install...", "Inverse FFT", "LUT... ",
                              # #406's one -- see the docstring's thirteenth reading.
                              "Line Width... ",
                              "Make Subset...", "Make Substack...",
-                             "Merge Channels...", "Redisplay Power Spectrum",
-                             "Remove NaNs...", "Split Channels", "Stack From List...",
+                             "Median",
+                             "Merge Channels...", "Open", "Options...", "Outline",
+                             "Redisplay Power Spectrum",
+                             "Remove NaNs...", "Skeletonize", "Split Channels",
+                             "Stack From List...",
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and twenty-eight with nothing answerable beside it")
+        "and thirty-seven with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 18, (
-        "eighteen of the twenty-seven are one shape — a window, a log line and a throw")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 26, (
+        "twenty-six of the thirty-seven are one shape — a window, a log line and a throw")
+    # #412's eight operational rows are eight of that twenty-six, which is the whole of the
+    # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
+    # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,
+    # whose cell is a **preference alone** — the second such on this list, and the pair is
+    # what makes that shape a shape rather than an accident.
+    assert list(shapes.values()).count(("prefs",)) == 2
+    assert shapes["Options..."] == ("prefs",), "a preference alone, as one other row is"
     # #320's, and the shortest cell this list has ever held: a throw and nothing else, where
     # `Find Commands...` below held the previous record with a window alone. Its reason is the
     # sweep's **dismisser** rather than its suppression — see the docstring's twelfth reading.

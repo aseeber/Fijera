@@ -694,7 +694,30 @@ POPULATION_FLOOR = 300
 #: second half, which `Roi.getPreviousRoi`'s image identity would reach and which ADR 0007 §6
 #: makes unreachable. Neither raises, both are named, and that is exactly the population this
 #: tool exists for — #150's hand sweep found `Find Maxima...` in the same state.
-ROW_EXPOSURE = 104
+#:
+#: **104 -> 113 with [#412](https://github.com/aseeber/PyFiji/issues/412)**, nine rows in one
+#: move and the largest this pin has taken. `ij1/binary.py` backs all nine `Process ▸ Binary`
+#: rows, names three absences, and declares no `MECHANISM_GAPS` at all — so every one of the
+#: nine satisfies both halves at once, which is #406's entry above arriving nine times rather
+#: than a new shape.
+#:
+#: **The three absences, and what each costs a click.** `ThresholdAdjuster.update()`
+#: (`Binary.java:96`) fires when the *Black background* checkbox flips and is a repaint of a
+#: window PyFiji does not have; the comparison that decides whether to fire it *is*
+#: transcribed, so what is missing is the repaint and not the condition. The **preview
+#: thread** is `plugin_filter_runner`'s standing absence and it is why `KEEP_PREVIEW` is
+#: dormant — `Options...` builds its preview checkbox, its dialog listener and its *Do:*
+#: choice on any genuinely binary image and nothing drives them. And
+#: `ij.setup_dialog`'s *Process all N images?* raises by name, so the one arm of these nine
+#: that a **stack** reaches is a refusal rather than an exposure; it is the arm three of
+#: #145's rows already stop at.
+#:
+#: **The exposure is real for one of the three and this pin cannot say which**, which is the
+#: caution every entry above repeats. Only the preview one is reachable by a click on an image
+#: PyFiji can make: a user who opens `Binary Options` with a binary image in front sees a
+#: checkbox that does nothing. The other two need a window that does not exist and a stack that
+#: raises first.
+ROW_EXPOSURE = 113
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
