@@ -27,13 +27,64 @@ that agrees with the tokeniser on every file anybody reads is the honest stand-i
 `installLibrary` (`:266-270`) is *not* here for a sharper reason than scope: it hands the
 text to `Interpreter.setAdditionalFunctions` and adds no row at all. It is counted, though
 — see `install_startup_macro_set` on why `Menus.nMacros` is 17 rather than 14.
+
+THE ROW ARRIVED FOUR TICKETS AFTER THE CLASS
+============================================
+`install` has been here since [#65](https://github.com/aseeber/PyFiji/issues/65) and has had
+exactly one caller: `menus.install_startup_macro_set`, which ij1 calls from
+`ImageJ.java:193` at boot. **`Plugins ▸ Macros ▸ Install...` is this class's own row and
+nothing had ever opened its door** —
+[#320](https://github.com/aseeber/PyFiji/issues/320) is where `run`, `show_dialog` and
+`open_file` below were written, and it is the ticket's finding that the row cost three
+methods because the fourth was already paid.
+
+So of that ticket's three rows this is the one that **runs**: its siblings `Run...` and
+`Record...` are `ij1/macro_runner.py` and `ij1/recorder.py`, both refusals. The asymmetry
+is not about difficulty — `ij.plugin.Macro_Runner` is 354 lines against this file's 586 —
+it is that the thing under this row is a *menu*, which PyFiji has, and the thing under the
+other two is an interpreter and a window, which it has not.
+
+NOT TRANSCRIBED, and each of these is on the row's own path
+===========================================================
+The block below is what `tools/silent_arms.py` counts as this row's exposure. Every item is
+reachable from a click on `Install...`; none of them is reachable from
+`install_startup_macro_set`, which is why the marker arrives with the row rather than with
+the class.
+
+* **A modal message box, twice.** `showDialog:391-393` refuses a file whose name does not end
+  `.txt` or `.ijm`, and `install:188-190` reports a keyboard shortcut already in use. Both are
+  `IJ.showMessage`, which `ij.py`'s own ruling calls *"a raw modal `java.awt.Dialog`"* with no
+  stand-in here, and `ij.IJ.error` is not it — `error` aborts the macro where `showMessage`
+  does not. `NOT_TRANSCRIBED["message"]` is the first; the second is inside `install` and is
+  named here only.
+* **The anonymous-name fallback**, `install:191-206`: a file that declares no macro and no
+  tool gets **one** row named after the file with its extension stripped. `install`'s own
+  docstring has said since #65 that this arm needs `fileName`, *"which `installFile` sets and
+  this signature does not carry"* — and as of this ticket `show_dialog` does carry it, so the
+  arm is one argument away rather than unreachable. Not taken here: the arm also wants
+  `toolCount`, which `install`'s loop discards, and rearranging that loop is `install`'s work
+  and not the row's.
+* **The toolbar block**, `install:166-183`, and the status line, `install:207-209`. The first
+  is the macro-tool slots, a mechanism `command_survey.MECHANISM_NAMES` declares; the second
+  is `IJ.showStatus` on the string *"N macros installed"*, which PyFiji could write and does
+  not, because it is inside a method this ticket did not widen.
+* **The `instance` static, `install:184-187`.** ij1 keeps the macro names on the *installer
+  object* and `IJ.runPlugIn` builds a fresh one per click, so installing a second file
+  replaces the set `isMacroCommand` answers from — and, when the new file declares nothing,
+  deliberately does **not**, because `:184` is guarded on `nMacros>0`. PyFiji merged the
+  object's list and the static into one module-level list (`menus.macro_names`), which
+  predates this row, so a second `Install...` **appends** where ij1 replaces. Named rather
+  than repaired: the statement that decides it lives in `install`'s body, and PyFiji has no
+  second structure for it to write.
 """
 
 from __future__ import annotations
 
+import io
 import re
 
 from pyfiji.ij1 import menus
+from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `MacroInstaller.MACROS_MENU_COMMANDS`, `:22` — *"number of commands in Plugins>Macros
 #: submenu"*. **Exactly the size of `IJ_Props.txt`'s `macros` family**: `macros01` through
@@ -47,6 +98,51 @@ MACROS_MENU_COMMANDS = 7
 #: menu one. `docs/wayfinder/startup-line-reference.tsv` measures ij1's own table as
 #: `74 -> ^Save As JPEG... [j]`.
 COMMAND_PREFIX = "^"
+
+#: `showDialog:387`'s title, and it is also the **macro key** `OpenDialog`'s three-argument
+#: constructor looks up (`OpenDialog.java:70`). That constructor has no `path=` fallback, so
+#: an options string that does not spell `Install Macros=` puts a real file dialog on screen —
+#: which is what `command-effects.tsv:375` measured and what `ij1/macro_runner.py`'s module
+#: docstring reads against this row's sibling.
+DIALOG_TITLE = "Install Macros"
+
+#: `showDialog:391`, the two suffixes a file must carry. The test is `endsWith` on the **file
+#: name** the dialog returned, so a directory ending `.txt` is irrelevant and a file with no
+#: extension is refused.
+MACRO_EXTENSIONS = (".txt", ".ijm")
+
+#: `:42`, `private static String defaultDir, fileName` — two **statics**, so the dialog opens
+#: where it opened last and on the name chosen last, for the whole session. Module-level here
+#: for `contrast_enhancer._g_saturated`'s reason: ij1's are statics and only `showDialog`
+#: reads or writes them (`:386`, `:394-395`), so they are this dialog's memory between clicks
+#: and nothing else touches them.
+_default_dir: str | None = None
+_file_name: str | None = None
+
+
+def default_dir() -> str | None:
+    """`defaultDir`, `:42` — a reader, so a test can assert where the dialog would open."""
+    return _default_dir
+
+
+def file_name() -> str | None:
+    """`fileName`, `:42`. ij1 also exposes it through `getFileName` (`:545-547`) and lets the
+    Script Editor write it through `setFileName` (`:540-543`); neither caller exists here, so
+    this is the reader alone."""
+    return _file_name
+
+
+def reset() -> None:
+    """NOT ij1's — there is no way to clear these in ij1, because a JVM is one session.
+
+    Two module-level slots that survive between tests are two ways for one test to decide
+    another's outcome; `open_dialog.reset` carries the same shape for the same reason.
+    """
+    global _default_dir, _file_name
+
+    _default_dir = None
+    _file_name = None
+
 
 #: The declaration ij1's lexer recognises. `macro` at the start of a statement followed by
 #: a double-quoted name; ij1 allows any whitespace between the two (`Tokenizer`), so this
@@ -291,14 +387,30 @@ def popup_action_performed(cmd):
 
 
 def is_macro_command(cmd):
-    """`MacroInstaller.runMacroCommand`'s lookup, `MacroInstaller.java:505-517`, without
-    the run.
+    """`MacroInstaller.isMacroCommand`, `MacroInstaller.java:482-492` — *"Returns 'true' if
+    the macro command 'name' exists."*
 
         if (instance==null) return false;
         if (name.startsWith(commandPrefixS)) name = name.substring(1);
-        for (...) if (name.equals(instance.macroNames.get(i))) { ...run...; return true; }
+        for (...) if (name.equals(instance.macroNames.get(i))) return true;
+        return false;
 
-    **`instance` is a single static `MacroInstaller`** (`:29`), set at `:184-187` only when
+    **This docstring named the wrong method for four tickets**, and
+    [#320](https://github.com/aseeber/PyFiji/issues/320) is where it was read. It said
+    *"`MacroInstaller.runMacroCommand`'s lookup, `MacroInstaller.java:505-517`, without the
+    run"* — and ij1 declares that lookup-without-the-run itself, three lines below
+    `runMacroCommand` (`:466-479`) and under the name this function already had. So the
+    transcription was right, its citation was 39 lines off, and its *sentence* described
+    reinventing a method ij1 ships. `tools/range_citations.py` had measured the span as wrong
+    since [#235](https://github.com/aseeber/PyFiji/issues/235) and could not see the second
+    half: an oracle that asks whether a range points into the method named beside it has
+    nothing to say about a *better* method one screen away.
+
+    The two ij1 methods are identical but for the body of the `if`: `runMacroCommand` starts
+    a `MacroRunner` on the match (`:473-474`) and this one returns `true`. PyFiji has the
+    second and refuses the first — `popup_action_performed` above is where that refusal is.
+
+    **`instance` is a single static `MacroInstaller`** (`:43`), set at `:184-187` only when
     a file installed at least one macro — so before any file is read this returns false for
     everything, which is what makes the first rung of `Executer`'s ladder cheap.
     `menus.macro_names()` being empty is the same condition.
@@ -306,9 +418,9 @@ def is_macro_command(cmd):
     The `^` strip is why a keyboard shortcut and a click reach the same row: the shortcut
     table stores `^Save As JPEG... [j]` and the menu delivers `Save As JPEG... [j]`.
     """
-    if cmd.startswith(COMMAND_PREFIX):                               # :507-508
+    if cmd.startswith(COMMAND_PREFIX):                               # :485-486
         cmd = cmd[1:]
-    return cmd in menus.macro_names()                                # :509-515
+    return cmd in menus.macro_names()                                # :487-491
 
 
 def is_tool(name):
@@ -515,3 +627,192 @@ def add_shortcut(name):
     if menus.shortcuts().get(code) is not None:                      # :373-380
         return                        # `shortcutsInUse`; the existing entry wins
     menus.shortcuts()[code] = COMMAND_PREFIX + name                  # :381
+
+
+NOT_TRANSCRIBED = {
+    "message": (
+        "a modal message box, which Install... needs on a file whose name ends in neither "
+        "\".txt\" nor \".ijm\": MacroInstaller.java:391-393 is "
+        "IJ.showMessage(\"Macro Installer\", \"File name must end with \\\".txt\\\" or "
+        "\\\".ijm\\\" .\") and then a return, so the row has to say no and carry on. "
+        "ij.gui.MessageDialog is a raw modal java.awt.Dialog (ij.py's showMessage ruling) "
+        "and IJ.error is not it, because error aborts the macro where showMessage does not"),
+}
+
+
+def show_dialog():
+    """`MacroInstaller.showDialog`, `MacroInstaller.java:385-398` — ask for the file.
+
+        if (defaultDir==null) defaultDir = Menus.getMacrosPath();
+        OpenDialog od = new OpenDialog("Install Macros", defaultDir, fileName);
+        String name = od.getFileName();
+        if (name==null) return null;
+        String dir = od.getDirectory();
+        if (!(name.endsWith(".txt")||name.endsWith(".ijm"))) { IJ.showMessage(...); return null; }
+        fileName = name; defaultDir = dir;
+        return dir+name;
+
+    Returns the path, or `None` for a cancel — which is `name` staying null and is the only
+    thing a cancel is here, as `open_dialog.OpenDialog._open` already says.
+
+    **The three-argument constructor, and it is what makes this row's committed cell a
+    `THREW`.** `OpenDialog.with_default_dir` reads a **title**-keyed macro option and nothing
+    else (`OpenDialog.java:70`), where the two-argument constructor `ij.plugin.Macro_Runner`
+    uses falls back to `path=` (`:41`). So under the sweep's one options string this row
+    reached a real dialog and its sibling did not; `docs/wayfinder/macros-rows.md` §3 reads
+    the pair.
+
+    **`:390`'s `getDirectory()` is below `:388`'s `getFileName()` and that order is
+    load-bearing**, though not here: `OpenDialog.getDirectory` *writes* the static `lastDir`
+    on every call including one that returns null, and `getFileName` writes `lastName` only
+    on success (`open_dialog.py:408-436`). Reading them the other way round would leave the
+    application's idea of the last directory moved by a cancel. ij1 returns before the
+    directory read on a cancel, so it does not.
+
+    The bad-extension arm refuses by name rather than being dropped —
+    `contrast_enhancer.NOT_TRANSCRIBED["message"]`'s shape, and a raise at the site rather
+    than an entry in `MENU_GAPS`, which would price the whole row at a dialog it needs only
+    when somebody picks the wrong file.
+    """
+    from pyfiji.ij1 import open_dialog
+
+    global _default_dir, _file_name
+
+    if _default_dir is None:                                         # :386
+        _default_dir = menus.macros_path()                           # :386
+    od = open_dialog.OpenDialog.with_default_dir(                    # :387
+        DIALOG_TITLE, _default_dir, _file_name)
+    name = od.get_file_name()                                        # :388
+    if name is None:                                                 # :389
+        return None                                                  # :389
+    directory = od.get_directory()                                   # :390
+    if not name.endswith(MACRO_EXTENSIONS):                          # :391
+        # `:392` — `IJ.showMessage("Macro Installer", ...)`, then `:393`'s `return null`.
+        raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED['message']} yet")
+    _file_name = name                                                # :395
+    _default_dir = directory                                         # :396
+    return directory + name                                          # :397
+
+
+def open_file(path):
+    """`MacroInstaller.open`, `MacroInstaller.java:400-419` — read the file, or report.
+
+        if (path==null) return null;
+        try { ...BufferedReader(new FileReader(path)); read every line, append "\\n"... }
+        catch (Exception e) { IJ.error(e.getMessage()); return null; }
+
+    **ij1 re-joins the lines with `\\n` rather than returning the file**, so a CRLF file
+    arrives at the tokeniser with its carriage returns gone and a file with no final newline
+    gains one. Reproduced by reading in text mode and re-joining, which is the same
+    normalisation Python's universal newlines already performs on the first half.
+
+    **THE CHARSET IS THE JVM'S DEFAULT AND NOT LATIN-1**, and correcting that is
+    [#320](https://github.com/aseeber/PyFiji/issues/320)'s smallest finding. `FileReader`
+    takes no charset argument, so `:404` decodes with whatever `file.encoding` is — on the
+    target install, a Java 8 on Windows (`docs/wayfinder/command-effects-env.tsv:3` measures
+    `1.8.0_322`), that is the ANSI code page and not ISO-8859-1.
+    `menus.install_startup_macro_set` read its file as `latin-1` and cited this method for
+    it; the citation was lifted from the *other* door onto the same kind of file,
+    `Macro_Runner.runMacroFile:135`, which does spell `ISO8859_1`. Two doors, two decodings,
+    and that is ij1's rather than a transcription artefact.
+
+    PyFiji reads `latin-1` at both doors and says so rather than reading the machine's own
+    code page: a decoder chosen by the desktop's locale would make this function's answer a
+    property of whoever ran it, which is the one thing a transcription may not be. The two
+    agree on ASCII, and nothing in this repo measures them anywhere else — no committed cell
+    has a non-ASCII macro file in it.
+
+    `IJ.error` on a failure rather than a raise, because ij1's `catch` swallows the exception
+    and returns null: `run` then does nothing, which is a **different** outcome from a row
+    that refuses. `ij.IJ.error` stores the message and logs it (`ij.py:816-878`).
+    """
+    from pyfiji.ij1.ij import IJ
+
+    if path is None:                                                 # :401
+        return None                                                  # :401
+    try:                                                             # :402
+        with io.open(path, encoding="latin-1") as handle:            # :404
+            lines = handle.read().splitlines()                       # :405-411
+    except OSError as exc:                                           # :415
+        IJ.error(str(exc))                                           # :416
+        return None                                                  # :417
+    return "".join(line + "\n" for line in lines)                    # :410, :413
+
+
+class MacroInstaller:
+    """MacroInstaller, MacroInstaller.java:17-586 — *"implements the Plugins/Macros/Install
+    Macros command"*, and the one row of `Plugins ▸ Macros` that runs.
+
+    A class here, where the rest of this module is functions, because `executer` registers a
+    **factory**: `COMMANDS[label]` is `(factory, argument)` and `Executer` calls
+    `factory().run(arg)`. ij1's object has eleven instance fields and PyFiji's has none —
+    everything ij1 keeps per installer is either module state above (`_default_dir`,
+    `_file_name`) or, for `macroNames`, `menus.macro_names`, which this module's docstring
+    records as a merge of two ij1 structures into one.
+    """
+
+    def run(self, path):
+        """MacroInstaller.run(String path), MacroInstaller.java:52-68.
+
+            if (path==null || path.equals("")) path = showDialog();
+            if (path==null) return;
+            openingStartupMacrosInEditor = path.indexOf("StartupMacros")!=-1;
+            String text = open(path);
+            if (text!=null) {
+                String functions = Interpreter.getAdditionalFunctions();
+                if (functions!=null) { ...concatenate... }
+                install(text);
+            }
+
+        `IJ_Props.txt:385`'s `macros01` is a bare class name, so `arg` is `""` and the dialog
+        always opens — the `path!=null` arm exists for `IJ.run("Install...", "path=…")` and
+        for the Script Editor, neither of which reaches this method in PyFiji.
+
+        **`openingStartupMacrosInEditor` (`:56`) is not carried**, and it is dead for this
+        row by construction: its one reader is `install:112`'s `AutoRun` guard, and PyFiji's
+        `install` does not run an `AutoRun` macro at all — it decrements `count` and
+        continues. The field exists so that opening `StartupMacros.ijm` *in the editor* does
+        not fire its `AutoRun`; with no editor and no interpreter there are two reasons it
+        cannot matter, and a field with neither reader would be state pretending to be a
+        mechanism.
+
+        **`Interpreter.getAdditionalFunctions` (`:59`) is always null here, and that is a
+        proof rather than a guess.** Its only writer in the whole of `ij/` is
+        `MacroInstaller.installLibrary:269`, which this module's docstring already records as
+        absent — so the concatenation at `:60-65` cannot be entered by any PyFiji path. Named
+        rather than stubbed, `CONTEXT.md`'s twelfth caution: a branch transcribed with a
+        comment saying it is reachable would be the untrue part.
+        """
+        if path is None or path == "":                               # :53
+            path = show_dialog()                                     # :54
+        if path is None:                                             # :55
+            return                                                   # :55
+        # `:56` — `openingStartupMacrosInEditor`, and `:59-65` — the additional functions.
+        # Both named in this docstring; neither has a reader in PyFiji.
+        text = open_file(path)                                       # :57
+        if text is not None:                                         # :58
+            install(text)                                            # :66
+
+
+# ---------------------------------------------------------------------------
+# Row declarations — executer.ROW_DECLARATIONS
+# ---------------------------------------------------------------------------
+
+#: The one label this class answers — `IJ_Props.txt:385`'s `macros01`, whose value is the
+#: bare class name `ij.plugin.MacroInstaller`, so the argument is the empty string and `run`
+#: takes its dialog arm.
+#:
+#: **`Plugins ▸ Install... ` is a different row**, one trailing space away and backed by
+#: `ij.plugin.PluginInstaller` — `command-inventory.tsv` has both, and `macro-fork.tsv:410`
+#: is the other one. A label that differs from another only in whitespace is the kind
+#: `executer._claim` exists to keep honest: two modules claiming one label raises rather than
+#: overwriting, and these two strings are not equal.
+#:
+#: **No `BUILT_LABELS`**: `executer.is_built` reads that declaration only from a module
+#: registering more than one label, and this one registers one.
+MENU_ROWS = {
+    "Install...": "",                                    # IJ_Props.txt:385 macros01
+}
+
+#: The factory `executer.register` stores beside each label of `MENU_ROWS`.
+MENU_COMMAND = MacroInstaller

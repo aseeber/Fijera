@@ -758,9 +758,29 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: customers and this class is the third. So a reader counting refused arms off this pin
 #: would read two rows as having one, which is the same shape as #317's *coverage gained with
 #: no movement* read from the refusing side.
-MODULES = 180               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 212         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 60    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **180 -> 182, 212 -> 215 and 60 -> 62 with
+#: [#320](https://github.com/aseeber/PyFiji/issues/320)**, and the three pins move by three
+#: different amounts over three rows of one submenu, which no earlier entry has done:
+#:
+#:     whole body  recorder.Recorder.run                   :50
+#:     whole body  macro_runner.Macro_Runner.run           :34-39
+#:     branch      macro_installer.show_dialog             :391-393
+#:
+#: Two new modules and **two** whole-body refusals, so `MODULES` and `WHOLE_BODY_REFUSALS`
+#: move together — the #393 entry above is where one module moved all three and the entry
+#: above that is where a module moved them by its own count. The third arrival is in a module
+#: that was already here and gains **no** whole-body refusal: `ij1/macro_installer.py`'s row
+#: runs, and its one raise is the bad-extension arm of the file dialog.
+#:
+#: **That third one is why this ticket is worth reading off these pins rather than off the
+#: backlog.** `REFUSING_DEFS` rose by three and the number of *rows* that refuse rose by two,
+#: because the module whose row now runs contributed a refusing `def` all the same. A reader
+#: taking this pin for a count of refused rows would have read the ticket as answering one row
+#: fewer than it did — the same direction of error `#393`'s entry records from the other side,
+#: where two rows shared one raise.
+MODULES = 182               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 215         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 62    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

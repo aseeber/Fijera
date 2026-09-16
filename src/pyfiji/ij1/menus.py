@@ -3066,7 +3066,14 @@ def install_startup_macro_set():
         # lines #68 found, this one is not merely inert: it is why `Toolbar.restoreTools`
         # has to exist.
         pass
-    with open(path, encoding="latin-1") as f:                        # MacroInstaller:246
+    # `MacroInstaller:246`'s `open(path)`, whose `:404` is a `FileReader` and therefore the
+    # **JVM's default charset** rather than ISO-8859-1. The `latin-1` here was cited to that
+    # line until [#320](https://github.com/aseeber/PyFiji/issues/320) read it; the charset was
+    # lifted from the other door onto the same kind of file,
+    # `Macro_Runner.runMacroFile:135`, which does spell `ISO8859_1`.
+    # `macro_installer.open_file` carries the whole of the note and reads `latin-1` too, so
+    # the two doors agree with each other where ij1's disagree.
+    with open(path, encoding="latin-1") as f:                        # MacroInstaller:245-246
         text = f.read()
     rows, _ = macro_installer.install(text)                          # :1618-1619
     _n_macros += len(_macro_names)                                   # :1620
