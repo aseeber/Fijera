@@ -279,7 +279,18 @@ TICKET_MODULES = ("ij1/recorder.py", "ij1/macro_runner.py", "ij1/macro_installer
 #: (`PlugInFrame.java:33-34`), and `ui/line_width_adjuster.py` because that class's own
 #: `close()` carries a second bracket. `ij1/line_width_adjuster.py` is **not** here: it named
 #: the recorder before #406 and was already inside both figures.
-LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py")
+#:
+#: [#412](https://github.com/aseeber/PyFiji/issues/412) added **one of its three, and not
+#: the one a reader would pick**. `ij1/flood_filler.py` names the recorder — `fill8`'s two
+#: callers in ij1 are the macro function `floodFill(x,y,"8-connected")` and the recorder's
+#: replay of it, which is why that method has no PyFiji caller at all. `ij1/binary.py` does
+#: **not**, even though it is the module with the dialog and the one that transcribes
+#: `setSmartRecording`: `dialogItemChanged:98-100`'s bracket is described there as *PyFiji
+#: records no macros (ADR 0008)*, without the class's name. So the module that names the
+#: absence is the one with no dialog in it, which is this pin's own point arriving from the
+#: far side — the recorder is named by files that have nothing to do with recording.
+LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py",
+                 "ij1/flood_filler.py")
 
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
@@ -301,10 +312,18 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     `close()`. So a mechanism ticket that touched no macro row moved this figure by two, which
     is the pin behaving exactly as its last paragraph asks: the ratio is the point and the
     ratio held (38 against 26).
+
+    **38/185 -> 39/188 with [#412](https://github.com/aseeber/PyFiji/issues/412)**, and the
+    one arrival is not the module anyone would guess. Three files came — `ij1/binary.py`,
+    `ij1/binary_processor.py`, `ij1/flood_filler.py` — and the one that names the recorder is
+    **`flood_filler.py`**, whose `fill8` has no PyFiji caller precisely because its two ij1
+    callers are a macro function and the recorder replaying it. `binary.py` is the module
+    with the dialog and it does *not* name the class, even where it transcribes
+    `setSmartRecording`. The ratio held (39 against 26) while the denominator moved by three.
     """
     recorder_hits, total = _modules_naming(RECORDER_WORD)
     interpreter_hits, _ = _modules_naming(INTERPRETER_WORD)
-    assert (recorder_hits, total) == (38, 185)
+    assert (recorder_hits, total) == (39, 188)
     assert interpreter_hits == 26
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

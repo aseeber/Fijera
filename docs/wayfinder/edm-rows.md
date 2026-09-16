@@ -166,12 +166,28 @@ two setters in the pinned tree are
     Binary.java:99         Process ▸ Binary ▸ Options...     ij.plugin.filter.Binary
     Selection.java:925     Edit ▸ Selection ▸ Make Band...   ij.plugin.Selection
 
-and neither row is built. `Options...` is the one row left in this submenu's invariant
-backlog group; `Make Band...` is [#293](https://github.com/aseeber/PyFiji/issues/293)'s. So a
-click always takes the `BYTE_OVERWRITE` arm, and the other three are transcribed and driven
-through `edm.set_output_type` directly — which is what those two rows will do when they
-arrive. The `outStack` half of them needs `DOES_STACKS` as well, granted only by the question
+and when this was written neither row was built. `Options...` was the one row left in this
+submenu's invariant backlog group; `Make Band...` is
+[#293](https://github.com/aseeber/PyFiji/issues/293)'s. So a click always took the
+`BYTE_OVERWRITE` arm, and the other three were transcribed and driven through
+`edm.set_output_type` directly — which is what those two rows would do when they arrived. The
+`outStack` half of them needs `DOES_STACKS` as well, granted only by the question
 `ij.setup_dialog` refuses, so it is transcribed and left unasserted.
+
+> **Half of this section was overturned by
+> [#412](https://github.com/aseeber/PyFiji/issues/412), and the half that went is the
+> conclusion rather than the measurement.** The two setters are still the only two and
+> `Make Band...` is still unbuilt; `Process ▸ Binary ▸ Options...` is built, so a user who
+> picks *32-bit* from its *EDM output:* choice moves the static, and three arms of `run` plus
+> all of `showOutput` are reachable from the menu. Nothing in this file changed and nothing in
+> ij1 changed — a different class's row landed three files away.
+>
+> What is still true is the sentence about *clicks the reference measured*: both of #412's
+> arms drove `Options...` under macro options, where `getNextChoiceIndex` answers the choice's
+> own default, which is `outputTypes[getOutputType()]` — the value already in force. So the
+> static is reachable and no committed cell has reached it, and the three arms remain
+> transcribed and unasserted for exactly the reason this section gives.
+> `docs/wayfinder/binary-rows.md` §2; `tests/test_edm.py` asserts both directions.
 
 **`Selection.makeBand` is the second reason to build rather than name.** It runs
 `IJ.run(edm, "Distance Map", "")` (`Selection.java:926`) with `Prefs.blackBackground` forced

@@ -1049,10 +1049,17 @@ def test_the_process_table_refuses_exactly_the_ops_with_no_caller():
         with pytest.raises(NotTranscribed) as excinfo:
             image_processor.process_table(op, 1.0)
         assert str(op) in str(excinfo.value)
-    assert every - image_processor.TABLE_OPS == {image_processor.INVERT,
-                                                 image_processor.FILL,
+    # **`INVERT` left this set on [#412](https://github.com/aseeber/PyFiji/issues/412)**, and
+    # it left on the condition the rule states rather than by an exception to it. It was
+    # refused because *"`Edit ▸ Invert` is not built"* — still true — and `Edit ▸ Invert` was
+    # never its only caller: `Binary.outline:163-167` inverts the pixels either side of
+    # `BinaryProcessor.outline`, because that method hard-codes *white is background* and
+    # `Prefs.blackBackground` has no other way in. So the arm now has a caller and a row, which
+    # is the whole of what `TABLE_OPS` asks for. `FILL` and `GAMMA` still have neither.
+    assert every - image_processor.TABLE_OPS == {image_processor.FILL,
                                                  image_processor.GAMMA,
                                                  image_processor.ABS}
+    assert image_processor.INVERT in image_processor.TABLE_OPS
     for op in sorted(image_processor.TABLE_OPS):
         assert len(image_processor.process_table(op, 1.0)) == 256
 

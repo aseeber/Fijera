@@ -1579,14 +1579,23 @@ SCALE = 255.0 / np.log(255.0)
 #: chain because it is the thing the refusal message counts, and because #87's caution is
 #: that a table for an op with no caller is a constant no reference can check.
 #:
-#: Three of the sixteen are missing and each for its own reason. `INVERT` and `FILL` have no
-#: row here — `Edit > Invert` and `Edit > Fill` are not built. `GAMMA` has one,
-#: `Process > Math > Gamma...`, and it is `NeedsMechanism` on `GenericDialog.addSlider`
+#: Two of the sixteen are missing and each for its own reason. `FILL` has no row here —
+#: `Edit > Fill` is not built. `GAMMA` has one, `Process > Math > Gamma...`, and it is
+#: `NeedsMechanism` on `GenericDialog.addSlider`
 #: ([#307](https://github.com/aseeber/PyFiji/issues/307)), so its table would be three
-#: expressions nothing drives. `ABS` is absent for a fourth reason that is not an omission:
+#: expressions nothing drives. `ABS` is absent for a third reason that is not an omission:
 #: `ImageProcessor.abs()` is an **empty body** (`:2212`), so an 8-bit or RGB `abs` never
 #: reaches `process` at all and the switch's `default: v = i` is unreachable from it.
-TABLE_OPS = frozenset({SET, ADD, MULT, AND, OR, XOR, LOG, EXP, SQR, SQRT,
+#:
+#: **`INVERT` joined the set on [#412](https://github.com/aseeber/PyFiji/issues/412), and
+#: the condition it joined on is the one this comment had already written down.** It was
+#: refused because *"`Edit > Invert` is not built"*, which is still true; what changed is
+#: that `Edit > Invert` was never its only caller. `Binary.outline:163-167` inverts the
+#: pixels either side of `BinaryProcessor.process` — twice per click, or not at all — because
+#: that method hard-codes *white is background* and `Prefs.blackBackground` has no other way
+#: in. So `Process > Binary > Outline` drives this arm, and the rule the comment states is
+#: satisfied rather than bent: the table now has a caller and a reference row behind it.
+TABLE_OPS = frozenset({INVERT, SET, ADD, MULT, AND, OR, XOR, LOG, EXP, SQR, SQRT,
                        MINIMUM, MAXIMUM})
 
 #: `setThreshold`'s fourth argument, `:59` — and **the order is not the obvious one**:
@@ -1630,15 +1639,16 @@ def process_table(op: int, value: float) -> np.ndarray:
     because `Math.round(NaN)` is 0 and `0 * Infinity` is NaN, so index 0 gets there twice.
     `image_plus.java_round_to_int` is that whole expression and is not re-derived here.
 
-    **Twelve of the sixteen arms are transcribed and the other four are refused**, which is
-    #307's change to a function that carried two. What decides the twelve is not effort but
-    callers: `Process ▸ Math` gives fourteen rows to `ImageMath`, and every one of them ends
-    in an `ImageProcessor` method that reaches this table on a `ByteProcessor` or a
-    `ColorProcessor`. `INVERT`, `FILL` and `GAMMA` still have none and are still refused for
-    #87's reason — a table nothing drives is a constant no reference can check. `ABS` is the
-    fourth and it is not an omission at all: `ImageProcessor.abs()` is `{}` (`:2212`), so the
-    switch's `default: v = i` is unreachable from an 8-bit `abs` and transcribing it would
-    invent an arm ij1 does not take. See `TABLE_OPS`.
+    **Thirteen of the sixteen arms are transcribed and the other three are refused**, which
+    is #307's change to a function that carried two, plus #412's one. What decides them is
+    not effort but callers: `Process ▸ Math` gives fourteen rows to `ImageMath`, and every
+    one of them ends in an `ImageProcessor` method that reaches this table on a
+    `ByteProcessor` or a `ColorProcessor`; `INVERT`'s caller is `Binary.outline`, and
+    `TABLE_OPS` records how it arrived. `FILL` and `GAMMA` still have none and are still
+    refused for #87's reason — a table nothing drives is a constant no reference can check.
+    `ABS` is the third and it is not an omission at all: `ImageProcessor.abs()` is `{}`
+    (`:2212`), so the switch's `default: v = i` is unreachable from an 8-bit `abs` and
+    transcribing it would invent an arm ij1 does not take. See `TABLE_OPS`.
 
     **The `SQRT` and `LOG` arms are why the clamp is not decoration.** `sqrt(255)` is 15, so
     a square root darkens a byte image to a sixteenth of its range, while `SQR` sends
@@ -1661,9 +1671,9 @@ def process_table(op: int, value: float) -> np.ndarray:
         # the import had to be local to break the cycle. `shortfall` imports nothing (#118).
         raise shortfall.NotTranscribed(
             f"ImageProcessor.process's op {op} (:1028-1100): {len(TABLE_OPS)} of the "
-            f"sixteen arms have callers in PyFiji, and this is not one of them. INVERT, "
-            f"FILL and GAMMA build the same 256-entry table from a different expression "
-            f"at :1035-1068 — INVERT and FILL because no PyFiji row reaches them, GAMMA "
+            f"sixteen arms have callers in PyFiji, and this is not one of them. FILL and "
+            f"GAMMA build the same 256-entry table from a different expression "
+            f"at :1037-1068 — FILL because no PyFiji row reaches it, GAMMA "
             f"because `Process > Math > Gamma...` waits on GenericDialog.addSlider and a "
             f"table no caller reaches is a constant no reference can check")
 
@@ -1675,7 +1685,16 @@ def process_table(op: int, value: float) -> np.ndarray:
     # two spellings is a measured cell rather than a defensive cast.
     int_value = int(float_processor.java_int(float(value)))
 
-    if op == SET:                                          # :1041
+    if op == INVERT:                                       # :1035-1036
+        # `v = 255 - i`, and the whole arm is that one expression. **It ignores the display
+        # range**, where `ImageProcessor.invert()`'s siblings do not: `ShortProcessor.invert`
+        # reflects about `(min+max)/2` of the *actual* data (`:585-594`) and
+        # `FloatProcessor.invert` refuses outright (`:521-522`). So an 8-bit invert is a
+        # complement of the storage and not of the visible window — the two coincide only
+        # because a `ByteProcessor`'s range is the flat `0..255` of `ByteProcessor.java:20`.
+        # Neither clamp below can bite: `255 - i` for `i` in `0..255` is already in range.
+        table = 255 - i
+    elif op == SET:                                        # :1041
         table = np.full(256, int_value, dtype=np.int64)
     elif op == ADD:                                        # :1045
         # `i + (int)value` is **`int` arithmetic and it wraps** — see

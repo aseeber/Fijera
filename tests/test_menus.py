@@ -78,7 +78,7 @@ import zipfile
 import pytest
 
 from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
-                        batch_processor, benchmark, binner, browser_launcher,
+                        batch_processor, benchmark, binary, binner, browser_launcher,
                         calibrator, canvas_resizer, channel_arranger, channel_splitter,
                         channels,
                         clipboard, color_picker, color_thresholder, coordinates,
@@ -4717,6 +4717,35 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # table, so a `MENU_GAPS` entry keyed by label answers two
                                   # paths and moves one count.
                                   - MACROS_ROWS_320
+                                  # **`- len(binary.MENU_ROWS)` as of
+                                  # [#412](https://github.com/aseeber/PyFiji/issues/412)**,
+                                  # **nine** rows off `NotBuilt` and all nine onto `runs` —
+                                  # the largest single class term this expression has, and
+                                  # the fourth with no `MENU_GAPS` half after `binner`'s,
+                                  # `stack_reverser`'s and `substack_maker`'s.
+                                  #
+                                  # **Nine rows and eighteen measured cells, not one of which
+                                  # contains a pixel the class wrote.** Eight of the nine
+                                  # `THREW` on both specimens and they threw in two different
+                                  # places: the 16-bit arm never reaches this class at all
+                                  # (`PlugInFilterRunner`'s type check against
+                                  # `DOES_8G|DOES_8C`), and the 8-bit arm stops one method
+                                  # later at `showDialog:82`'s `isBinary()`. The ninth,
+                                  # `Options...`, is the only `OK` and its whole effect is
+                                  # `prefs=(+.binary.count=1)`. So the term is nine and the
+                                  # evidence behind it is guards — `edm.MENU_ROWS`' shape one
+                                  # class over, and the same answer: the far side of the
+                                  # guard is one `Convert to Mask` away, so the rows are
+                                  # answered by transcribing the class.
+                                  #
+                                  # `UNBUILT_ARMS` is untouched even though this is a
+                                  # nine-argument dispatch, because every one of the nine
+                                  # arms is built. What the class refuses it refuses below
+                                  # the row, in `byte_processor.filter_`'s five unread filter
+                                  # types — which back `Process ▸ Smooth`, `Sharpen` and
+                                  # `Find Edges`, three other tickets' rows, and which no
+                                  # argument of *this* class can reach.
+                                  - len(binary.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5096,6 +5125,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # `.txt` nor `.ijm` — which is `Add Selection...`'s point
                                # again and the one `silent_arms.ROW_EXPOSURE` counts.
                                + MACROS_ROWS_320_RUN
+                               # **`+ len(binary.BUILT_LABELS)` as of
+                               # [#412](https://github.com/aseeber/PyFiji/issues/412)**, nine
+                               # rows, and `BUILT_LABELS` equals `MENU_ROWS` because every
+                               # one of the nine arguments is built — a nine-way dispatch
+                               # with no unbuilt arm, where `converter`'s and `animator`'s
+                               # nine and six each left most of theirs behind.
+                               #
+                               # Two of the nine run only under macro options, and they are
+                               # the two that build a dialog: `Options...` and `Median`,
+                               # whose prompt is `IJ.getNumber`'s in `setup` rather than
+                               # `showDialog`'s. `z_projector.MENU_ROWS` is the precedent
+                               # that says the bucket is still `runs`, and it is the arm both
+                               # measured cells were taken on.
+                               + len(binary.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5323,7 +5366,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: behind in one of them; this class spanned two tiers and left none. That is also why the
 #: ticket unit was `ij.plugin.Converter @ all tiers` rather than two submenu tickets: ADR 0014
 #: makes a spanning class its own unit precisely so that the two groups fall together.
-BACKLOG_GROUPS = 61
+#:
+#: **61 → 59 with [#412](https://github.com/aseeber/PyFiji/issues/412), and it is the second
+#: entry to take two groups at once — for the same structural reason and on a bigger class.**
+#: `ij.plugin.filter.Binary`'s nine rows are eight `specimen-dependent` and one `invariant`,
+#: all in `Process > Binary`, so the class spans two tiers inside **one** submenu where
+#: #365's `ij.plugin.Converter` spanned two tiers inside `Image > Type`. Both groups empty
+#: together because the class is the unit, which is ADR 0014's rule doing exactly what #365's
+#: entry says it is for. What the two cases do not share is the evidence: #365's seven rows
+#: all did work, and eight of these nine never got past a guard on either specimen.
+BACKLOG_GROUPS = 59
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -5781,7 +5833,18 @@ BACKLOG_GROUPS = 61
 #: ticket discharged every row it owned, and this one takes the third of those three away and
 #: leaves two. A group that outlived the ticket that owned it now outlives the ticket that
 #: paid its mechanism as well. `docs/wayfinder/non-image-windows.md` §1.
-BACKLOG_ROWS = 237
+#:
+#: **237 → 228 with [#412](https://github.com/aseeber/PyFiji/issues/412), the largest single
+#: fall this constant has recorded**, and the one whose *reason* is furthest from the number.
+#: Nine rows leave together because `ij.plugin.filter.Binary` backs all nine, and the
+#: evidence behind eight of them is a guard: `command-effects.tsv:284-291` has them `THREW`
+#: on both specimens, in two different places — the 16-bit arm at
+#: `PlugInFilterRunner`'s `DOES_8G|DOES_8C` check, the 8-bit arm at `showDialog:82`'s
+#: `isBinary()`. So the fall of nine measures the class's reach and not the work's depth: the
+#: reference could not have graded the morphology however much of it had been written, and
+#: what actually grades it is `tests/test_binary_rows.py`'s second implementation of
+#: `ByteProcessor.filter`. `docs/wayfinder/binary-rows.md` §1 and §6.
+BACKLOG_ROWS = 228
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -6447,8 +6510,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: statement this file holds of what the two instruments are for: the row queue says *which
 #: rows are left* and the mechanism queue says *what is in the way*, and a ticket can be third
 #: on one while being invisible to the other.
-TICKETS = 81
-TICKETS_BY_CLASS = 59
+#:
+#: **81 → 80 with [#412](https://github.com/aseeber/PyFiji/issues/412), and this time the
+#: class half moves and the submenu half does not** — the mirror of #406's entry above.
+#: `ij.plugin.filter.Binary` earned a class ticket because it spans two tiers, so its nine
+#: rows were lifted out of `Process > Binary`'s submenu tickets the moment #142's rule saw
+#: them; discharging them therefore retires exactly one class ticket and leaves every submenu
+#: ticket in the queue untouched. Read against #406's paragraph, the two entries between them
+#: show both halves of this pair moving independently, which is what makes the split worth
+#: pinning separately at all.
+TICKETS = 80
+TICKETS_BY_CLASS = 58
 TICKETS_BY_SUBMENU = 22
 
 
@@ -6684,8 +6756,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # signatures was six spanning classes and the seventh is the null case -- which says the
     # signature is what a *discharged ticket* looks like rather than what a *spanning class*
     # looks like, and six entries in a row had left that ambiguous.
+    # **55 -> 54 with [#412](https://github.com/aseeber/PyFiji/issues/412), gap held at 26**,
+    # the same signature an **eighth** time running — and this one is the case the seventh's
+    # note said was still ambiguous. `ij.plugin.filter.Binary` *is* a spanning class, so it is
+    # not the null case #406 was; and it spans two **tiers inside one submenu**, so a rule
+    # keyed on the submenu alone would have earned the same ticket by accident. Both counts
+    # fall together because `Process > Binary`'s two groups empty on the same commit, which is
+    # the shape #365's `Converter` had. Eight identical signatures over three different causes
+    # is now the strongest statement this block can make that the signature belongs to
+    # *discharging a ticket* rather than to any property of the class.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 55
+    assert len(span_only) == 54
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -6968,7 +7049,18 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # before and after and only the coupling count falls. Third of the four whose two rows are
     # **one argument**, and the first where the duplicate is witnessed by a digest taken in a
     # second JVM rather than by two cells read side by side.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 114)
+    #
+    # **[#412](https://github.com/aseeber/PyFiji/issues/412) breaks the run of four** --
+    # 61/114 -> 59/113, against `TICKETS` 81 -> 80. This is the first entry in this block
+    # where the rival's *item* count moves too, and the reason is that
+    # `ij.plugin.filter.Binary` spans two **tiers of one submenu** rather than two submenus:
+    # `Process > Binary @ specimen-dependent` (eight rows) and `Process > Binary @ invariant`
+    # (one), so a `(submenu, tier)` queue was already holding both and both empty together.
+    # So the four consecutive entries above measured the rival's blindness to a class that
+    # spans *sideways*, and this one measures what happens when it spans *downwards*: the
+    # rival gets the right answer, one commit late and for the wrong reason, because it
+    # counted the same work as two units until the moment both were finished.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (59, 113)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -7042,8 +7134,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # it: each of those is a spanning class where the agreement had to be argued, and four
     # consecutive entries of one shape is exactly when a reader starts taking the shape for
     # the rule. This one is the null case and it moves the same number.
+    # **#412 moves this rival by TWO and its residual pairs by one -- 70/16 -> 68/15**, the
+    # first entry in this block where either number moves by anything but one, and the first
+    # where the residual moves at all. `ij.plugin.filter.Binary` is in `spanning` and its nine
+    # rows are **eight specimen-dependent and one invariant**, so `(klass, tier)` splits them
+    # into two keys where the chosen rule keys all nine on the class — the same disagreement
+    # #365's `Converter` produced and the only other instance of it. So the five consecutive
+    # entries above, all at one-and-none, were five classes whose rows shared a tier; this is
+    # what the rival is actually kept for, and it has now fired twice in eighty tickets.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (70, 16)
+                 else (r["submenu"], r["tier"])) == (68, 15)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
