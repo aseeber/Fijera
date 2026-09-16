@@ -553,7 +553,40 @@ DECLINES = (
 #: reached GitHub's 256 KiB ceiling ([#331](https://github.com/aseeber/PyFiji/issues/331)'s
 #: finding); the repository knows nothing it did not know, and the index can now be read by
 #: a sweep. The harness is +801 (0.05%).
-TRACKED_BYTES = 28_994_404
+#:
+#: **11 commits** later (the #385 landing -> this commit, 2026-09-14 -> 2026-09-16) the staged
+#: index is 30_491_925, so **+1_497_521 (+5.2%)** against the recorded figure and +1_408_912
+#: against `a67d2f3`'s own tree — a ~1.8 KB gap between the index and `git ls-tree`, the same
+#: kind as every band above. Per commit, largest first, `git ls-tree -r -l <rev>` summed:
+#:
+#:   +180_397  6930249  #301, `Analyze`: four rows, four classes, four stops, all inside one dialog
+#:   +155_072  6dd045c  #316, `Image > Adjust`: two frames and two plain plugins, one frame refuses
+#:   +153_102  64814ba  #314, `Edit > Selection`: four classes stopping in four places
+#:   +146_686  8d4548f  #388, `StackEditor`: three rows split 2/1 across a window-lifecycle boundary
+#:   +142_538  963903a  #335, `Image > Color`: three of six measured reaching a type guard
+#:   +135_994  6da047c  #317, `Image > Hyperstacks`: one class, two rows, two buckets
+#:   +129_797  22a222e  #393, `SubstackMaker`: two rows the menu draws in two submenus
+#:   +103_804  898f2d5  #340, `Process > Batch`: four rows, four statements, three classes
+#:   +100_114  6ddaef4  #329, `Analyze > Tools`: three frames stopping at one superclass statement
+#:    +84_795  8ed25f6  #333, `HyperStackMaker`: a dialog whose shipped default the harness inverts
+#:    +76_613  ef3b2e7  #391, `StackReverser`: two rows that are one click drawn twice
+#:
+#: **This band is the one above with the last non-row entry gone: eleven of eleven entries are
+#: row landings, 100%, and the harness is +0.** #226's 6% fell to #307's 4%, then to #351's
+#: 0.4%, then to #385's 0.05%, and now to nothing at all — the harness was built once and every
+#: night since has been spent on rows, which is what the sequence of five bands was measuring
+#: without any one of them being able to say so.
+#:
+#: **Per landing it is 128 KB**, against the band above's 33 KB a row over seven landings and
+#: the #351 band's 109 KB over thirteen — the unit that entry corrected to, and this band is
+#: where the correction earns its keep: several of these eleven discharge a row by refusing it
+#: rather than by building it, so the rows that leave the backlog and the rows the landing
+#: answered are different counts and neither is the work. The queue holds **82**
+#: tickets, which at this rate is roughly 10.5 MB and **+34%** on today's tree. The rate has now
+#: risen across three consecutive bands (109 -> 123 -> 128 KB a landing) and the reason is the
+#: one #385's entry gave: the classes left carry a module and a wayfinder document each whether
+#: they back one row or fourteen, so the cheap landings are the ones already spent.
+TRACKED_BYTES = 30_491_925
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

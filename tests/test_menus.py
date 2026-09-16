@@ -92,7 +92,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         hotkeys, image_math, imagej, java_properties, list_virtual_stack,
                         lut_applier,
                         line_width_adjuster,
-                        lut_loader, memory_monitor, menus, new_plugin, options,
+                        lut_loader, macro_installer, macro_runner, memory_monitor, menus,
+                        new_plugin, options, recorder,
                         overlay_commands, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, scale_dialog, specify_roi, straightener,
@@ -1609,14 +1610,24 @@ def test_a_commented_out_declaration_is_not_a_macro():
 
 
 def test_the_shortcut_a_macro_declares_goes_in_a_second_table():
-    """`MacroInstaller.addShortcut`, `:355-401` — and **the bracket is not stripped.**
+    """`MacroInstaller.addShortcut`, `MacroInstaller.java:336-383` — and **the bracket is not
+    stripped.**
 
     Every props row loses its `[j]` before the label is keyed (`Menus.java:529-537`); a
     macro's does not, which is why `Save As JPEG... [j]` is the whole label in
     `docs/wayfinder/command-inventory.tsv`. And a **one-character** shortcut goes into
     `Menus.getMacroShortcuts()` rather than `getShortcuts()`, *"to avoid conflicts with
-    ImageJ menu shortcuts"* (`:369-370`) — so `[j]` here and `Ctrl+J` on
+    ImageJ menu shortcuts"* (`:360-364`) — so `[j]` here and `Ctrl+J` on
     `Plugins ▸ Macros ▸ Interactive Interpreter...` coexist, and both are measured.
+
+    The two spans read `:355-401` and `:369-370` until
+    [#320](https://github.com/aseeber/PyFiji/issues/320), which is 19 lines off at the first
+    and lands on the numeric-keypad arm at the second. No oracle could see either: both were
+    written bare, and `tools/range_citations.py` reads a range only where a `<Class>.java:`
+    anchor is written beside it — which is why the first one now carries the file.
+    `ij1/macro_installer.add_shortcut`'s own five citations were checked against the pinned
+    tree at the same time and every one of them was already right, so this was the test's
+    numbering and not the module's.
 
     `docs/wayfinder/startup-line-reference.tsv` records ij1's own table as
     `74 -> ^Save As JPEG... [j]`, `^` and bracket included.
@@ -3254,6 +3265,33 @@ ANALYZE_TOOLS_ROWS_329 = (len(fitter.MENU_GAPS)
                           + len(roi_manager.MENU_GAPS)
                           + len(sync_windows.MENU_GAPS))
 
+#: `Plugins ▸ Macros`' three remaining rows,
+#: [#320](https://github.com/aseeber/PyFiji/issues/320) — the **tenth** submenu term. Three
+#: `len()`s over three files for three rows, which is the usual shape; what is unusual is that
+#: the three files are three *classes with nothing in common but a submenu*, where every
+#: submenu term before it found at least two rows sharing a class or a statement.
+#:
+#: **1 of 3 runs, and the one that runs is the one whose class was already here.**
+#: `ij1/macro_installer.py` has transcribed `install` since #65 for
+#: `menus.install_startup_macro_set`'s sake and had no row of its own; this ticket wrote
+#: `run`, `show_dialog` and `open_file` on top of it, so the row cost three methods rather
+#: than a module. The other two are a refusal apiece —
+#: `ij.plugin.Macro_Runner` on `ij.macro.Interpreter` and `ij.plugin.frame.Recorder` on
+#: `a non-image top-level window` — and neither names anything the vocabulary lacked.
+#:
+#: **The three classes are 586, 354 and 1,029 lines and the smallest job is the largest
+#: file's**, which is #301's *"pricing a row by its class's size gets the answer upside
+#: down"* read from the opposite end to #329's: there the largest class in the tree cost one
+#: mechanism name, here the largest of three costs a `super(title)` and the middling one costs
+#: the whole macro language. `docs/wayfinder/macros-rows.md` §1.
+MACROS_ROWS_320 = (len(macro_installer.MENU_ROWS)
+                   + len(macro_runner.MENU_GAPS)
+                   + len(recorder.MENU_GAPS))
+
+#: The one of those three that runs, spelled as the same `len()` so that the label moving into
+#: a gap changes this and not `MACROS_ROWS_320` — `HYPERSTACK_ROWS_317_RUN`'s arrangement.
+MACROS_ROWS_320_RUN = len(macro_installer.MENU_ROWS)
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -4638,6 +4676,30 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `MENU_GAPS` entry would turn away the plain stack both
                                   # committed cells are taken on.
                                   - len(substack_maker.MENU_ROWS)
+                                  # **`- MACROS_ROWS_320` as of
+                                  # [#320](https://github.com/aseeber/PyFiji/issues/320)**,
+                                  # three rows off `NotBuilt`, one onto `runs` and two onto
+                                  # `NeedsMechanism` — the **tenth submenu** term. The
+                                  # sequence is now 7-of-8, 4-of-7, 3-of-6, 4-of-4, 1-of-4,
+                                  # 1-of-4, 4-of-4, 2-of-3, 3-of-3 and 1-of-3.
+                                  #
+                                  # **The first submenu term whose running row comes from a
+                                  # module that was already in the tree.** Every earlier one
+                                  # counted `len()`s of files its own ticket wrote;
+                                  # `macro_installer` has been here since #65 with `install`
+                                  # transcribed and no row registered, because its one caller
+                                  # was `menus.install_startup_macro_set` at boot. So this
+                                  # term's `MENU_ROWS` is a declaration added to an old file
+                                  # rather than a new file's, and the ticket's cost was three
+                                  # methods — `run`, `show_dialog`, `open_file`.
+                                  #
+                                  # No popup addend: `Record...` is drawn twice (`<popup>`
+                                  # has it at idx 9) and the second path is not in this
+                                  # bucket at all — `classify_row` files every `<popup>` row
+                                  # under *the popup installer's* before it looks at the
+                                  # table, so a `MENU_GAPS` entry keyed by label answers two
+                                  # paths and moves one count.
+                                  - MACROS_ROWS_320
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5000,6 +5062,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # only under macro options, and `z_projector.MENU_ROWS` is the
                                # precedent that says the bucket is still `runs`.
                                + len(substack_maker.BUILT_LABELS)
+                               # **`+ MACROS_ROWS_320_RUN` as of
+                               # [#320](https://github.com/aseeber/PyFiji/issues/320)**, one
+                               # row, spelled `MENU_ROWS` with **no** `BUILT_LABELS` beside
+                               # it — `binner`'s and `contrast_enhancer`'s shape, because
+                               # `executer.is_built` reads that declaration only from a
+                               # module registering more than one label and this one
+                               # registers one.
+                               #
+                               # `UNBUILT_ARMS` is untouched for `IMPORT_ROWS_331_RUN`'s
+                               # reason: `IJ_Props.txt:385` gives the row a bare class name,
+                               # so `run` is entered at the empty string and there is no
+                               # second argument to be short of. What the class refuses it
+                               # refuses **inside** the built row — `show_dialog:391-393`'s
+                               # modal message box, on a file whose name ends in neither
+                               # `.txt` nor `.ijm` — which is `Add Selection...`'s point
+                               # again and the one `silent_arms.ROW_EXPOSURE` counts.
+                               + MACROS_ROWS_320_RUN
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5653,7 +5732,21 @@ BACKLOG_GROUPS = 61
 #: one argument, so one module discharges two rows and neither is a `NeedsMechanism`.
 #: `BACKLOG_GROUPS` does not move: both groups still hold plainly unbuilt rows of other
 #: classes. `docs/wayfinder/substack-maker-rows.md`.
-BACKLOG_ROWS = 239
+#:
+#: **239 -> 238 with [#320](https://github.com/aseeber/PyFiji/issues/320)**, a one-row fall
+#: from a three-row ticket — #317's ratio exactly, and for #317's reason: `Install...` leaves
+#: the backlog and `Run...` and `Record...` stay in it as `NeedsMechanism` rows. So the
+#: backlog and the destination disagree by two on this ticket, which is #147's precedent for
+#: the third time.
+#:
+#: `BACKLOG_GROUPS` does not move and neither does `TICKETS`: the group
+#: `Plugins > Macros @ invariant` survives on those two refusing rows, which is #316's shape
+#: and #317's. **What is new is that the row leaving is the one whose module the backlog had
+#: already been told about** — `ij1/macro_installer.py` transcribed `install` for #65 and
+#: registered no label, so this is the first fall here produced by a *declaration* added to a
+#: file the tree already had rather than by a file the ticket wrote.
+#: `docs/wayfinder/macros-rows.md`.
+BACKLOG_ROWS = 238
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

@@ -476,9 +476,17 @@ def report_shortfall(command, exc):
 #: earlier one, so `Save As JPEG... [j]` is a macro and not an example even though nothing
 #: about the label says so.
 LADDER_GAPS = {
-    #: `MacroInstaller.runMacroCommand` (`MacroInstaller.java:505-518`) — the installer
+    #: `MacroInstaller.runMacroCommand` (`MacroInstaller.java:466-479`) — the installer
     #: keeps `pgm` and `macroStarts` and hands them to a `MacroRunner`. PyFiji keeps the
     #: names and not the program, which is the same gap under a different name.
+    #:
+    #: The span read `:505-518` from #70 until
+    #: [#320](https://github.com/aseeber/PyFiji/issues/320), which is where
+    #: `range_citations.CITATION_DEBT`'s entry for it was paid: `:505-518` is `runMacro`'s
+    #: two overloads, and what `ij1/macro_installer.is_macro_command` transcribes is the
+    #: **other** method at the right address — `isMacroCommand`, `:482-492`, the same loop
+    #: without the `MacroRunner`. This rung is the one that wants the run, so it is the one
+    #: that keeps `runMacroCommand`.
     "macro": "macro interpreter",
     #: `Executer.loadLut` (`Executer.java:211-237`) — five spellings of the label tried
     #: against `luts/`, then `IJ.open(path)`.

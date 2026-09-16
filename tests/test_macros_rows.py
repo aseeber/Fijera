@@ -1,0 +1,739 @@
+"""`Plugins ▸ Macros`' three remaining rows — #320.
+
+One runs and two refuse, and no two of them stop in the same place. Findings:
+`docs/wayfinder/macros-rows.md`.
+
+    Install...    ij.plugin.MacroInstaller       runs
+    Run...        ij.plugin.Macro_Runner         NeedsMechanism  ij.macro.Interpreter
+    Record...     ij.plugin.frame.Recorder       NeedsMechanism  a non-image top-level window
+
+WHAT THIS FILE GRADES, AND WHAT IT CANNOT
+=========================================
+Neither committed cell for a refusing row can be reproduced: `Record...`'s moves `wins` and
+`command_survey.snapshot` does not produce that key, and `Run...`'s moves nothing at all. So
+both cell tests grade the committed cell's **shape** — which keys it moves, which window name
+it quotes — and the running row's cell is graded the same way, because its outcome is a
+`THREW` produced by the harness's own dismisser rather than by anything the row computes.
+
+What can be graded, and is, is every reading the wayfinder document rests on. Five sections
+below derive a claim from the pinned 1.54p tree or from a committed asset rather than
+restating it: the arity split behind `macro-fork.tsv`'s `open-dialog` family, the two module
+counts behind *the most-named absent class*, the corrected `isMacroCommand` citation, the
+two charsets ij1 uses on one kind of file, and the path ladder's five rungs.
+
+**Two names are spelled in halves below** — `redaction_sweep`'s and `test_claim_audit.py`'s
+idiom. The counts in §2 sweep `src/pyfiji` for the literal strings `Recorder` and
+`Interpreter`, and this file is outside that corpus today; spelling them whole would make it
+its own fixture the day somebody widens the corpus, which is the defect
+[#241](https://github.com/aseeber/PyFiji/issues/241) and
+[#235](https://github.com/aseeber/PyFiji/issues/235) each shipped once.
+
+`build/ij1src` is gitignored, so the tree-reading tests **skip** rather than pass when it is
+not unpacked — `tests/test_clipboard.py`'s `needs_tree` idiom, and for its reason: a test that
+silently stopped comparing is the shape `tools/check_sweep.py`'s `DECLINES` exists for.
+"""
+from __future__ import annotations
+
+import io
+import os
+import pathlib
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+
+import command_survey as cs                                    # noqa: E402
+import macro_fork as mf                                        # noqa: E402
+
+from pyfiji.ij1 import (executer, macro_installer, macro_runner,  # noqa: E402
+                        menus, open_dialog, recorder)
+from pyfiji.ij1.ij import IJ                                   # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
+SRC = ROOT / "src" / "pyfiji"
+
+needs_tree = pytest.mark.skipif(not IJ1.exists(),
+                                reason="build/ij1src is not unpacked")
+
+#: The three labels this ticket owns, exactly as `IJ_Props.txt` spells them. None carries a
+#: trailing space — which matters here more than it usually does, because `Plugins` holds an
+#: `Install... ` that does and is a different class.
+INSTALL = "Install..."
+RUN = "Run..."
+RECORD = "Record..."
+OURS = (INSTALL, RUN, RECORD)
+
+#: `label -> the ij1 class the inventory gives it`. Read back off the inventory below rather
+#: than trusted from here.
+CLASSES = {
+    INSTALL: "ij.plugin.MacroInstaller",
+    RUN: "ij.plugin.Macro_Runner",
+    RECORD: "ij.plugin.frame.Recorder",
+}
+
+#: The two mechanisms the ticket's two refusals name, neither of them new.
+INTERPRETER = "ij.macro.Interpreter"
+WINDOW = "a non-image top-level window"
+
+EFFECTS = {r["label"]: r for r in cs.effects()}
+FORKS = {r["label"]: r for r in cs.read_tsv("macro-fork.tsv")}
+INVENTORY = list(cs.read_tsv("command-inventory.tsv"))
+
+#: The two class names §2 counts, each in halves so this file cannot be its own hit. See the
+#: module docstring.
+RECORDER_WORD = "Record" + "er"
+INTERPRETER_WORD = "Interpret" + "er"
+
+
+def java(relative):
+    return io.open(IJ1 / relative, encoding="utf-8", errors="replace").read().splitlines()
+
+
+@pytest.fixture(autouse=True)
+def _isolated():
+    """Both module-level slots this ticket adds, and the menu state `install` writes into.
+
+    `macro_installer.reset` is not ij1's — ij1 has no way to clear a static and a JVM is one
+    session — and it exists for the reason `open_dialog.reset` does: a slot that survives
+    between tests is a way for one test to decide another's outcome.
+    """
+    menus.reset_menu_bar()
+    macro_installer.reset()
+    open_dialog.reset()
+    yield
+    menus.reset_menu_bar()
+    macro_installer.reset()
+    open_dialog.reset()
+
+
+# ===========================================================================
+# 1. The three rows, the three answers
+# ===========================================================================
+
+def test_the_three_rows_are_registered_at_the_classes_the_inventory_gives_them():
+    """The labels are this submenu's, the classes are ij1's, and all three props keys are
+    `macros0N`.
+
+    Also the negative that this submenu needs and `Analyze ▸ Tools` needed in the other
+    direction: `Plugins ▸ Install... ` carries a **trailing space** and is
+    `ij.plugin.PluginInstaller`, so a module keying on the stripped label would claim a row
+    this ticket does not own. `executer._claim` would raise rather than overwrite, which is
+    what makes that a guarantee and not a habit.
+    """
+    by_path = {r["path"]: r for r in INVENTORY}
+    for label in OURS:
+        row = by_path["Plugins > Macros > " + label]
+        assert row["label"] == label
+        assert row["klass"] == CLASSES[label]
+        assert row["arg"] == ""
+        assert row["props_key"].startswith("macros")
+    other = by_path["Plugins > Install... "]
+    assert other["label"] == "Install... "
+    assert other["klass"] == "ij.plugin.PluginInstaller"
+    assert other["label"] != INSTALL
+
+
+def test_one_row_runs_and_two_refuse_by_a_mechanism_the_survey_recognises():
+    """The ticket's whole answer, asked of the registry rather than of the modules.
+
+    `classify_row` is what `destination_check` grades, so this is the assertion that says the
+    ticket discharged its rows: one `runs`, two `NeedsMechanism`, none left in a bucket a
+    ticket owes.
+    """
+    ours, commands = cs.pyfiji_rows()
+    by_path = {r["path"]: r for r in ours}
+    buckets = {label: cs.classify_row(by_path["Plugins > Macros > " + label], commands)
+               for label in OURS}
+    assert buckets == {INSTALL: "runs", RUN: "NeedsMechanism", RECORD: "NeedsMechanism"}
+    live = cs.live_refusals()
+    assert cs.mechanism_named(live[RUN]) == INTERPRETER
+    assert cs.mechanism_named(live[RECORD]) == WINDOW
+    assert INSTALL not in live
+
+
+def test_each_refusal_names_exactly_one_of_the_declared_mechanisms():
+    """One sentence, one mechanism — and asserted as *exactly one pattern matches* rather
+    than as *this substring is absent*.
+
+    [#329](https://github.com/aseeber/PyFiji/issues/329)'s rule, and here it costs something
+    to keep on both rows. `Recorder`'s *Run* button reaches a macro interpreter and its
+    *Create* button reaches the Script Editor, either of which would file the row under a
+    mechanism it meets only **after** the window it cannot open; `Macro_Runner`'s own
+    docstring names `IJ.getDirectory` and a file dialog, neither of which stops it.
+    `mechanism_named` takes the first matching pattern, so a second mechanism in either
+    string would move the row rather than describe it.
+    """
+    for label, want in ((RUN, INTERPRETER), (RECORD, WINDOW)):
+        sentence = executer.MECHANISM_GAPS[label]
+        matched = [name for name, pattern in cs.MECHANISM_NAMES
+                   if re.search(pattern, sentence)]
+        assert matched == [want], label
+
+
+def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
+    """`Record...` is the 25th label on `a non-image top-level window` and one of **nine**
+    whose sentence cites a constructor's `super(`.
+
+    The two numbers answer different questions and the queue can only answer the first: it
+    ranks *labels a mechanism turns green*, and a row stopping at `super(title)` is a
+    narrower thing than a row waiting on a window. Derived here so
+    `docs/wayfinder/macros-rows.md` §2 can name both without either going stale, and pinned
+    in both directions — a tenth arriving is a finding and so is a ninth leaving.
+    """
+    live = cs.live_refusals()
+    on_entry = {label: sentence for label, sentence in live.items()
+                if cs.mechanism_named(sentence) == WINDOW}
+    assert len(on_entry) == 25
+    at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
+    assert len(at_super) == 9
+    assert RECORD in at_super
+    assert RUN not in on_entry
+
+
+def test_both_refusals_raise_in_place_with_no_helper():
+    """The raise is in the `run` body of each class, and neither module has a `_refuse`.
+
+    [#301](https://github.com/aseeber/PyFiji/issues/301)'s finding applied:
+    `claim_audit.refusing_functions` grades a whole `def`, so a `run` whose body is a *call*
+    reads as a transcription and `mechanism_reach`'s `sealed` walk seals on it.
+    """
+    for module, klass, label in ((macro_runner, macro_runner.Macro_Runner, RUN),
+                                 (recorder, recorder.Recorder, RECORD)):
+        with pytest.raises(NotTranscribed) as caught:
+            klass().run("")
+        assert module.NOT_TRANSCRIBED_SENTENCE in str(caught.value), label
+        assert not hasattr(module, "_refuse"), label
+
+
+def test_the_record_label_answers_two_paths_and_only_one_is_in_the_backlog():
+    """One `MECHANISM_GAPS` entry, two menu paths, one backlog row.
+
+    `Record...` is drawn on the menu bar and in the image canvas's popup, and `MECHANISM_GAPS`
+    is keyed by **label** — which is what `report_mechanism_queue`'s *"a label is not always
+    one row"* paragraph is about. The popup path never reaches an `Executer` at all
+    (`MacroInstaller.actionPerformed`), so `classify_row` files it under *the popup
+    installer's* before it looks at the table, and the ticket's row count and the queue's
+    label count agree by accident rather than by construction.
+    """
+    rows = [r for r in INVENTORY if r["label"] == RECORD and r["kind"] == "item"]
+    paths = sorted(r["path"] for r in rows)
+    assert paths == ["<popup> > Record...", "Plugins > Macros > Record..."]
+    assert EFFECTS[RECORD]["paths"] == " | ".join(reversed(paths))
+    # **The popup family stores a bare label**, so the popup row has no class of its own and
+    # both paths resolve through the *menu bar's* props entry. `IJ_Props.txt:20` is
+    # `popup09=Record...` where `:390` is `macros06="Record...[u]",ij.plugin.frame.Recorder`.
+    assert {r["props_key"] for r in rows} == {"macros06"}
+    # One entry, keyed by label, standing behind both.
+    assert list(recorder.MENU_GAPS) == [RECORD]
+    # And PyFiji's own tree draws the menu-bar path only: the image canvas's popup is
+    # `Menus.installPopupMenu`'s and `ij1/menus.py` builds it outside the row tree, so
+    # `pyfiji_rows` has the `<roipopup>` paths and none of the `<popup>` ones.
+    ours, _ = cs.pyfiji_rows()
+    shown = {r["path"] for r in ours}
+    assert "Plugins > Macros > Record..." in shown
+    assert not [p for p in shown if p.startswith("<popup> > ")]
+
+
+# ===========================================================================
+# 2. The most-named absent class
+# ===========================================================================
+
+def _modules_naming(word, skip=()):
+    hits = 0
+    total = 0
+    for path in sorted(SRC.rglob("*.py")):
+        relative = path.relative_to(SRC).as_posix()
+        if relative in skip:
+            continue
+        total += 1
+        hits += word in io.open(path, encoding="utf-8").read()
+    return hits, total
+
+
+#: The three modules this ticket owns, excluded for the second half of the pair below.
+TICKET_MODULES = ("ij1/recorder.py", "ij1/macro_runner.py", "ij1/macro_installer.py")
+
+
+def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
+    """`ij1/macro.py` names two absences side by side; this is which of them the tree leans on.
+
+    Derived, not quoted — `docs/wayfinder/macros-rows.md` §2 carries the same two figures and
+    this is what they are read off. The second pair subtracts the ticket's own three modules,
+    which is the gap as it stood the moment before the row was answered.
+
+    A pin rather than a floor, so the next module to mention either name corrects the document
+    in the same commit. Both words are spelled in halves — see the module docstring.
+    """
+    recorder_hits, total = _modules_naming(RECORDER_WORD)
+    interpreter_hits, _ = _modules_naming(INTERPRETER_WORD)
+    assert (recorder_hits, total) == (36, 182)
+    assert interpreter_hits == 26
+    before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES)
+    before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES)
+    assert (before, before_interp) == (34, 23)
+    assert recorder_hits > interpreter_hits
+
+
+def test_the_recorder_is_named_as_an_absence_by_the_module_that_owns_the_options_string():
+    """`ij1/macro.py`'s docstring is where the pair is declared, and it is still both of them.
+
+    The sentence it makes is the premise of §2, so a rewrite that dropped either name would
+    leave the document's *"names two absences side by side"* true of nothing.
+    """
+    doc = " ".join(io.open(SRC / "ij1" / "macro.py", encoding="utf-8").read().split())
+    assert "the interpreter that would write this string and the" in doc
+    assert "`" + RECORDER_WORD + "` that would record one. Neither is stubbed." in doc
+
+
+# ===========================================================================
+# 3. The open-dialog family's two constructors
+# ===========================================================================
+
+def _open_dialog_sites():
+    """Every `new OpenDialog(` site `macro-fork.tsv` records, with the arity it was called at.
+
+    The arity is counted over the call's own argument list with string literals skipped,
+    because two of the fifteen titles hold a comma — `Install Plugin, Macro or Script...` is
+    one, and a naive split reads it as three arguments and files a two-argument site under the
+    three-argument constructor. That is the same class of mistake `range_citations`' first
+    gate exists for: a name outside the citation's own segment is somebody else's claim.
+    """
+    index = {}
+    for path in (IJ1).rglob("*.java"):
+        index.setdefault(path.name, path)
+    sites = {}
+    for row in FORKS.values():
+        for site in row["sites"].split("|"):
+            if "@" not in site:
+                continue
+            kind_family, where = site.split("@", 1)
+            if kind_family.split(":")[-1] != "open-dialog":
+                continue
+            class_method, line = where.rsplit(":", 1)
+            sites[(class_method.split(".")[0], int(line))] = None
+    out = {}
+    for (stem, line) in sorted(sites):
+        source = io.open(index[stem + ".java"], encoding="utf-8",
+                         errors="replace").read().splitlines()
+        blob = source[line - 1].split("new OpenDialog", 1)[1].split("(", 1)[1]
+        out[(stem, line)] = _top_level_commas(blob) + 1
+    return out
+
+
+def _top_level_commas(blob):
+    depth = commas = 0
+    in_string = escaped = False
+    for ch in blob:
+        if in_string:
+            if escaped:
+                escaped = False
+            elif ch == "\\":
+                escaped = True
+            elif ch == '"':
+                in_string = False
+            continue
+        if ch == '"':
+            in_string = True
+        elif ch in "([":
+            depth += 1
+        elif ch in ")]":
+            if depth == 0:
+                break
+            depth -= 1
+        elif ch == "," and depth == 0:
+            commas += 1
+    return commas
+
+
+@needs_tree
+def test_the_open_dialog_family_rules_on_a_constructor_two_of_its_fifteen_sites_use():
+    """`macro_fork`'s `open-dialog` ruling is true of the three-argument constructor and of
+    2 of the 15 sites it is applied to.
+
+    The family says *"has no `path=` fallback, so the dialog showed and the dismisser
+    cancelled it"*. That is `OpenDialog.java:66-81`. The two-argument constructor
+    (`:36-62`) reads `path=` at `:41`, and `path=` is the only key the sweep's one options
+    string carries — so on 13 of these sites the reference arm opened the harness's own file
+    instead of cancelling a dialog.
+
+    **Not corrected here**: `reference_arm` is a per-family constant, so splitting the family
+    re-derives every row carrying it, `Image ▸ Lookup Tables`' fourteen included. What this
+    test does is hold the split still, so the count in
+    `docs/wayfinder/macros-rows.md` §3 cannot rot while the ticket waits.
+    """
+    sites = _open_dialog_sites()
+    assert len(sites) == 15
+    three = sorted(k for k, n in sites.items() if n == 3)
+    assert three == [("Compiler", 219), ("MacroInstaller", 387)]
+    assert sum(1 for n in sites.values() if n == 2) == 13
+    assert set(sites.values()) == {2, 3}
+    assert sites[("Macro_Runner", 34)] == 2
+
+
+def test_the_two_committed_cells_of_this_submenu_are_a_matched_pair():
+    """One threw and one did not, and the difference is which constructor the row reached.
+
+    Had both dialogs been cancelled, both cells would read `THREW`: `OpenDialog.open:185`
+    calls `Macro.abort()`, which on a thread not named `…Macro$` only sets the static flag,
+    and `IJ.run` ends with `testAbort()`. So the pair is the evidence behind §3 and this is
+    the assertion that keeps it.
+    """
+    install, run = EFFECTS[INSTALL], EFFECTS[RUN]
+    assert install["klass"] == CLASSES[INSTALL]
+    assert run["klass"] == CLASSES[RUN]
+    assert install["outcome"] == install["outcome_a"] == install["outcome_b"] == "THREW"
+    assert install["after_a"] == install["after_b"] == (
+        "threw=java.lang.RuntimeException: Macro canceled")
+    assert run["outcome"] == run["outcome_a"] == run["outcome_b"] == "OK"
+    assert run["after_a"] == run["after_b"] == "-"
+    # The reference arm the fork table records for both, and it is right about one of them.
+    assert FORKS[INSTALL]["reference_arm"] == "open-dialog=cancelled"
+    assert FORKS[RUN]["reference_arm"] == "open-dialog=cancelled"
+
+
+def test_the_record_cell_moves_one_key_and_it_is_the_window_the_class_opens():
+    """`command-effects.tsv`'s row for `Record...`, graded by shape.
+
+    `wins` is the only key it moves and the name in it is the class's window title, which is
+    **not** the row's label. `command_survey.snapshot` produces no `wins` key, so this grades
+    the committed cell rather than reproducing it.
+    """
+    cell = EFFECTS[RECORD]
+    assert cell["klass"] == CLASSES[RECORD]
+    assert cell["outcome"] == "OK"
+    assert cell["after_a"] == cell["after_b"] == "wins=Results|" + recorder.WINDOW_TITLE
+    assert recorder.WINDOW_TITLE != RECORD
+    assert RECORD.rstrip(".") + "er" == recorder.WINDOW_TITLE
+    # `wins` is a key a *cell* can carry and not a key PyFiji can produce: it is one of the
+    # reference's 42 and it is not one of `PRODUCED`, so `observable` would raise `Unmeasured`
+    # rather than drop it. That is what makes this a grading of the committed cell's shape
+    # rather than a reproduction of it.
+    assert "wins" in cs.OBSERVABLE_KEYS
+    assert "wins" not in cs.PRODUCED
+
+
+# ===========================================================================
+# 4. `Install...` — the row that runs
+# ===========================================================================
+
+def _macros_menu(count=macro_installer.MACROS_MENU_COMMANDS):
+    """A `Plugins ▸ Macros` with the props rows in it and nothing else.
+
+    `reset_menu` trims back to `MACROS_MENU_COMMANDS`, so a menu with fewer items than that
+    would make a second install look like a first. Seven items, the size of `IJ_Props.txt`'s
+    `macros` family.
+    """
+    menu = menus.Menu("Macros")
+    for i in range(count):
+        menu.add(menus.MenuItem("props%02d" % (i + 1)))
+    return menu
+
+
+def test_installing_a_macro_file_adds_its_rows_and_a_second_install_replaces_them(
+        tmp_path, monkeypatch):
+    """`run` end to end, through the dialog, the read and `install`.
+
+    The second half is `reset_menu`'s whole point: installing a second set **replaces** the
+    first's rows rather than appending, and the floor is the props family.
+    """
+    menu = _macros_menu()
+    monkeypatch.setattr(menus, "macros_menu", lambda: menu)
+    first = tmp_path / "first.ijm"
+    first.write_text('macro "Alpha" {}\nmacro "Beta" {}\n', encoding="latin-1")
+    second = tmp_path / "second.txt"
+    second.write_text('macro "Gamma" {}\n', encoding="latin-1")
+
+    monkeypatch.setattr(open_dialog, "show_listener",
+                        lambda title, path, name: (str(tmp_path) + "\\", "first.ijm"))
+    macro_installer.MacroInstaller().run("")
+    labels = [item.label for item in menu.items[macro_installer.MACROS_MENU_COMMANDS:]]
+    assert labels == ["Alpha", "Beta"]
+
+    monkeypatch.setattr(open_dialog, "show_listener",
+                        lambda title, path, name: (str(tmp_path) + "\\", "second.txt"))
+    macro_installer.MacroInstaller().run("")
+    labels = [item.label for item in menu.items[macro_installer.MACROS_MENU_COMMANDS:]]
+    assert labels == ["Gamma"]
+    # The divergence this module's marker names: ij1 keeps `macroNames` on the installer
+    # object and builds a fresh one per click, so its second install answers from `Gamma`
+    # alone. PyFiji's single list accumulates.
+    assert menus.macro_names() == ["Alpha", "Beta", "Gamma"]
+
+
+def test_a_cancelled_dialog_installs_nothing_and_moves_neither_static(tmp_path, monkeypatch):
+    """`showDialog`'s `name==null` arm, and the two statics it does not reach.
+
+    `defaultDir` is written at `:396` and `fileName` at `:395`, both **below** the cancel
+    return — so a cancelled install leaves the dialog opening where it opened last.
+    """
+    menu = _macros_menu()
+    monkeypatch.setattr(menus, "macros_menu", lambda: menu)
+    monkeypatch.setattr(open_dialog, "show_listener", lambda title, path, name: None)
+    assert macro_installer.show_dialog() is None
+    assert macro_installer.file_name() is None
+    macro_installer.MacroInstaller().run("")
+    assert len(menu.items) == macro_installer.MACROS_MENU_COMMANDS
+    assert menus.macro_names() == []
+
+
+def test_a_file_the_dialog_returns_with_the_wrong_extension_refuses_by_name(monkeypatch):
+    """`showDialog:391-393` — `IJ.showMessage` and a return, and PyFiji has no message box.
+
+    A raise at the site rather than an entry in `MENU_GAPS`, which would price the whole row
+    at a dialog it needs only when somebody picks the wrong file —
+    `contrast_enhancer.NOT_TRANSCRIBED["message"]`'s shape. The row therefore classifies as
+    `runs` and this arm is what `silent_arms.ROW_EXPOSURE` counts.
+    """
+    monkeypatch.setattr(open_dialog, "show_listener",
+                        lambda title, path, name: ("C:\\x\\", "notes.rtf"))
+    with pytest.raises(NotTranscribed) as caught:
+        macro_installer.show_dialog()
+    assert macro_installer.NOT_TRANSCRIBED["message"] in str(caught.value)
+    assert "modal message box" in macro_installer.NOT_TRANSCRIBED["message"]
+    for extension in macro_installer.MACRO_EXTENSIONS:
+        assert extension in macro_installer.NOT_TRANSCRIBED["message"]
+
+
+def test_the_dialog_remembers_where_it_was_and_what_was_chosen(tmp_path, monkeypatch):
+    """`fileName` and `defaultDir` are statics, so the second click opens on the first's answer.
+
+    And the *first* click opens on `Menus.getMacrosPath()` (`:386`), which is `None` here
+    because no install has been read — the guard is `defaultDir==null` and not
+    `macrosPath!=null`, so a null macros path is stored as the default and asked for again
+    next time.
+    """
+    seen = []
+    monkeypatch.setattr(open_dialog, "show_listener",
+                        lambda title, path, name: (seen.append((title, path, name))
+                                                   or (str(tmp_path) + "\\", "a.ijm")))
+    assert macro_installer.show_dialog() == str(tmp_path) + "\\a.ijm"
+    assert seen[0] == (macro_installer.DIALOG_TITLE, menus.macros_path(), None)
+    assert macro_installer.file_name() == "a.ijm"
+    assert macro_installer.default_dir() == str(tmp_path) + "\\"
+    macro_installer.show_dialog()
+    assert seen[1] == (macro_installer.DIALOG_TITLE, str(tmp_path) + "\\", "a.ijm")
+
+
+def test_the_file_is_read_line_by_line_and_rejoined_with_newlines(tmp_path):
+    """`open:405-411` builds the answer out of `readLine`, so the line endings are ij1's.
+
+    A CRLF file arrives with its carriage returns gone and a file with no final newline gains
+    one. Both halves asserted, because a transcription that returned the file's bytes would
+    pass the first.
+    """
+    crlf = tmp_path / "crlf.ijm"
+    crlf.write_bytes(b'macro "A" {}\r\nmacro "B" {}')
+    text = macro_installer.open_file(str(crlf))
+    assert text == 'macro "A" {}\nmacro "B" {}\n'
+    assert macro_installer.open_file(None) is None
+
+
+def test_a_file_that_cannot_be_read_is_an_ij_error_and_not_a_raise(tmp_path):
+    """`open`'s `catch` swallows and returns null (`:415-417`), so `run` does nothing.
+
+    A **different outcome** from a row that refuses, and the reason the transcription reports
+    through `IJ.error` rather than raising: `ij.IJ.error` stores the message and logs it.
+    """
+    IJ.get_error_message()
+    assert macro_installer.open_file(str(tmp_path / "absent.ijm")) is None
+    assert IJ.get_error_message() is not None
+
+
+# ===========================================================================
+# 5. `Run...` — the ladder under the refusal
+# ===========================================================================
+
+def test_a_full_path_is_four_rules_and_the_drive_letter_is_one_character():
+    """`:56`, and again at `:74` — ij1 writes the same expression twice.
+
+    The last two rules are `indexOf(...)==1`, so the colon has to be at index 1: a
+    single-character drive letter and nothing else. `CC:\\x` is not a full path by this rule.
+    """
+    for full in ("/tmp/a.ijm", "\\\\server\\a.ijm", "C:\\a.ijm", "C:/a.ijm"):
+        assert macro_runner.is_full_path(full), full
+    for relative in ("a.ijm", "CC:\\a.ijm", "CC:/a.ijm", "macros/a.ijm", ""):
+        assert not macro_runner.is_full_path(relative), relative
+
+
+def test_an_extension_is_a_dot_anywhere_in_the_last_segment():
+    """`:83`'s `f.getName().contains(".")` — not a suffix test.
+
+    Computed once, above every fallback, and never recomputed, which is what makes the
+    `.txt`/`.ijm` probes reachable only for a name with no dot at all.
+    """
+    assert macro_runner.has_extension("a.ijm")
+    assert macro_runner.has_extension("my.macro")
+    assert macro_runner.has_extension(".hidden")
+    assert not macro_runner.has_extension("Foo")
+    assert not macro_runner.has_extension("dotted.dir/Foo")
+
+
+def test_the_path_ladder_takes_its_five_rungs_in_order(tmp_path):
+    """`runMacroFile:74-128`, rung by rung — the half of that method that decides which file.
+
+    Rung 3 probes `.txt` before `.ijm`, so a directory holding both answers a bare name with
+    the `.txt`. Rung 4 is the one that finds an extension-less **file**, which no rung above
+    it can. Rung 5 repeats the whole thing under `user.dir` and only for a relative name.
+    """
+    macros = tmp_path / "macros"
+    macros.mkdir()
+    work = tmp_path / "work"
+    work.mkdir()
+    resolve = macro_runner.resolve_path
+
+    (macros / "named.ijm").write_text("", encoding="latin-1")
+    assert resolve("named.ijm", str(macros) + "/", str(work)) == str(macros) + "/named.ijm"
+
+    (macros / "Both.txt").write_text("", encoding="latin-1")
+    (macros / "Both.ijm").write_text("", encoding="latin-1")
+    assert resolve("Both", str(macros) + "/", str(work)) == str(macros) + "/Both.txt"
+
+    (macros / "Bare").write_text("", encoding="latin-1")
+    assert resolve("Bare", str(macros) + "/", str(work)) == str(macros) + "/Bare"
+
+    (work / "OnlyHere.ijm").write_text("", encoding="latin-1")
+    assert resolve("OnlyHere", str(macros) + "/", str(work)) == (
+        str(work) + os.sep + "OnlyHere.ijm")
+
+    absolute = tmp_path / "loose.ijm"
+    absolute.write_text("", encoding="latin-1")
+    assert resolve(str(absolute), str(macros) + "/", str(work)) == str(absolute)
+    assert resolve("absent", str(macros) + "/", str(work)) is None
+    # A **full** path never reaches rung 5, so a name that exists under `user.dir` and is
+    # spelled absolutely against a directory that has not got it is not found.
+    assert resolve(str(work.parent / "OnlyHere"), str(macros) + "/", str(work)) is None
+
+
+def test_a_null_macros_directory_leaves_the_name_bare(tmp_path):
+    """`:77-79`'s inner guard — `if (macrosDir!=null)`, so a relative name survives unjoined.
+
+    It is what makes rung 4 the one that finds a relative file on an install with no
+    `macros/`, and PyFiji reaches it on every headless run, because `menus.macros_path` is
+    `None` until an install is read.
+    """
+    (tmp_path / "Loose.txt").write_text("", encoding="latin-1")
+    assert macro_runner.resolve_path("Loose", None, str(tmp_path)) == (
+        str(tmp_path) + os.sep + "Loose.txt")
+
+
+def test_the_thread_rename_is_declared_and_not_applied():
+    """`:24-31`'s two suffixes, kept as data. `ij1/macro.py` is where the ruling is.
+
+    The rename decides whether a cancelled dialog unwinds in place or at `IJ.run`'s
+    `testAbort`, and PyFiji names a command thread after its command — so no thread here can
+    satisfy either of `Macro.getOptions`' or `Macro.abort`'s name tests. Declared so that a
+    later reader finding them absent would not have to guess whether that was a reading or an
+    oversight.
+    """
+    assert macro_runner.THREAD_SUFFIX == "_Macro$"
+    assert macro_runner.SCRIPT_THREAD_SUFFIX.endswith(macro_runner.THREAD_SUFFIX)
+    source = io.open(SRC / "ij1" / "macro_runner.py", encoding="utf-8").read()
+    assert "setName" not in source
+    ruling = io.open(SRC / "ij1" / "macro.py", encoding="utf-8").read()
+    assert "no thread-*name* gate" in ruling
+
+
+@needs_tree
+def test_the_two_doors_onto_a_macro_file_decode_it_differently_in_ij1():
+    """`Macro_Runner.runMacroFile:135` names a charset and `MacroInstaller.open:404` does not.
+
+    `FileReader` takes no charset argument, so it decodes with the JVM's default — which the
+    measured environment records as Java 1.8 on Windows, i.e. the machine's code page rather
+    than ISO-8859-1. PyFiji reads `latin-1` at both doors and says so;
+    `docs/wayfinder/macros-rows.md` §6 is the whole note.
+    """
+    runner = java("plugin/Macro_Runner.java")
+    installer = java("plugin/MacroInstaller.java")
+    assert "ISO8859_1" in runner[134]
+    assert "new FileReader(path)" in installer[403]
+    assert "ISO8859_1" not in "\n".join(installer)
+    env = {r[0]: r[1] for r in
+           (line.rstrip("\n").split("\t")
+            for line in io.open(ROOT / "docs" / "wayfinder" / "command-effects-env.tsv",
+                                encoding="utf-8"))
+           if len(r) > 1}
+    assert env["java.version"].startswith("1.8")
+    for module in ("macro_installer", "menus"):
+        assert "latin-1" in io.open(SRC / "ij1" / (module + ".py"), encoding="utf-8").read()
+
+
+# ===========================================================================
+# 6. The citation this ticket paid, and the one no oracle could see
+# ===========================================================================
+
+@needs_tree
+def test_is_macro_command_transcribes_the_method_ij1_declares_under_that_name():
+    """`isMacroCommand` (`:482-492`), not `runMacroCommand`'s lookup at a span 39 lines off.
+
+    The docstring named the wrong method for four tickets. `range_citations.CITATION_DEBT`
+    had measured the *span* as wrong since #235 and could not see the rest: an oracle that
+    asks whether a range points into the method written beside it has nothing to say about a
+    better method one screen away. The entry is paid, and this is what keeps it paid.
+    """
+    source = java("plugin/MacroInstaller.java")
+    spans = {name: (a, b) for name, _, a, b in mf._method_spans(source)}
+    assert spans["isMacroCommand"] == (482, 492)
+    assert spans["runMacroCommand"] == (466, 479)
+    # The two are identical but for the body of the `if`.
+    assert "MacroRunner" in "\n".join(source[465:479])
+    assert "MacroRunner" not in "\n".join(source[481:492])
+    doc = macro_installer.is_macro_command.__doc__
+    assert "MacroInstaller.java:482-492" in doc
+    assert "MacroInstaller.isMacroCommand" in doc
+    import range_citations as rc
+    assert not [key for key in rc.CITATION_DEBT if key.startswith("MacroInstaller.")]
+
+
+@needs_tree
+def test_the_instance_static_is_declared_where_the_module_now_says_it_is():
+    """`:43`, and the docstring said `:29` — a second slip, and a different offset.
+
+    Fourteen lines rather than thirty-nine, so this module was not transcribed against one
+    wrong listing. Asserted rather than described, because a bare `:29` is exactly the shape
+    `line_citations` cannot check: no value in the statement to compare.
+    """
+    source = java("plugin/MacroInstaller.java")
+    assert "private static MacroInstaller instance" in source[42]
+    assert "instance" not in source[28]
+    assert "(`:43`)" in macro_installer.is_macro_command.__doc__
+
+
+# ===========================================================================
+# 7. What the row costs the pins
+# ===========================================================================
+
+def test_the_submenu_declares_one_row_and_two_gaps_over_three_modules():
+    """The shape `tests/test_menus.py`'s `MACROS_ROWS_320` is a sum of, asserted here too.
+
+    `macro_installer` declares a `MENU_ROWS` and no `BUILT_LABELS` — `executer.is_built`
+    reads that declaration only from a module registering more than one label — and the other
+    two declare a `MENU_GAPS` and no `MENU_COMMAND`, which `_register_module` reads as a
+    module registering a refusal and no command.
+    """
+    assert macro_installer.MENU_ROWS == {INSTALL: ""}
+    assert macro_installer.MENU_COMMAND is macro_installer.MacroInstaller
+    assert not hasattr(macro_installer, "BUILT_LABELS")
+    assert not hasattr(macro_installer, "MENU_GAPS")
+    for module in (macro_runner, recorder):
+        assert list(module.MENU_GAPS) == [RUN if module is macro_runner else RECORD]
+        assert not hasattr(module, "MENU_ROWS")
+        assert not hasattr(module, "MENU_COMMAND")
+
+
+def test_the_three_classes_are_of_three_sizes_and_the_cheapest_row_is_the_largest_file():
+    """§1's table, derived. 586, 354 and 1,029 lines against runs, interpreter, window.
+
+    #301's *"pricing a row by its class's size gets the answer upside down"* read on three
+    rows at once rather than on four rows of one class.
+    """
+    if not IJ1.exists():
+        pytest.skip("build/ij1src is not unpacked")
+    sizes = {INSTALL: len(java("plugin/MacroInstaller.java")),
+             RUN: len(java("plugin/Macro_Runner.java")),
+             RECORD: len(java("plugin/frame/Recorder.java"))}
+    assert sizes == {INSTALL: 586, RUN: 354, RECORD: 1029}
+    assert sizes[RECORD] > sizes[INSTALL] > sizes[RUN]

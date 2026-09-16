@@ -503,6 +503,28 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     either the port or the class. `docs/wayfinder/substack-maker-rows.md` §2, and
     `tests/test_substack_maker.py` grades both cells by asserting their *silence* -- 29
     produced keys, none moved -- because there is no answerable key left over to compare.
+
+    **Thirty-six to thirty-seven with [#320](https://github.com/aseeber/PyFiji/issues/320), and
+    the one new row is blind** -- `Install...`, and it is the **shortest cell this list has
+    ever held**: `("threw",)`, one key, where `Find Commands...`' single-key `("wins",)` was
+    the record and the eighteen-shape carries three. It is a sixth ticket every one of whose
+    built rows lands on both lists, after #351's four, #331's three, #335's three, #314's
+    one-of-three and #393's two -- and the arithmetic is #314's, because the ticket built one
+    row of three and the other two are `MECHANISM_GAPS` entries this loop never reaches.
+
+    The twelfth reason to read the split is that this row's cell is blind for a **fourth**
+    reason, and the fourth one is the harness's *dismisser* rather than its suppression.
+    #393's two were the macro fork's reference arm feeding a parser a field ij1 ships empty;
+    this one never reaches a parser at all. `MacroInstaller.showDialog:387` is `OpenDialog`'s
+    **three**-argument constructor, which reads a title-keyed option and has no `path=`
+    fallback, so a real `java.awt.FileDialog` went on screen, the sweep's dismisser cancelled
+    it, `OpenDialog.open:185` set `Macro.abort`, and `IJ.run`'s `testAbort` threw on the way
+    out. So the whole cell is an artefact of the instrument having to answer a question only a
+    person can -- *which file?* -- and the row's own work is ungraded by any cell.
+    `docs/wayfinder/macros-rows.md` §3 reads it against `Run...`, whose cell is `-` because the
+    **two**-argument constructor took `path=` and opened the harness's own file; the pair is
+    the only place in this repo where one ticket's two cells differ by a constructor.
+    `tests/test_macros_rows.py` grades both by shape.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -522,19 +544,19 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 36, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 37, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results", "Color Threshold...",
                              "Concatenate...",
                              "Copy to System",
                              "Distance Map", "Find Commands...", "Gel Analyzer Options...",
-                             "Image Sequence...", "Inverse FFT", "LUT... ",
+                             "Image Sequence...", "Install...", "Inverse FFT", "LUT... ",
                              "Make Subset...", "Make Substack...",
                              "Merge Channels...", "Redisplay Power Spectrum",
                              "Remove NaNs...", "Split Channels", "Stack From List...",
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and twenty-six with nothing answerable beside it")
+        "and twenty-seven with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -542,7 +564,11 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
     assert list(shapes.values()).count(("log", "threw", "wins")) == 18, (
-        "eighteen of the twenty-six are one shape — a window, a log line and a throw")
+        "eighteen of the twenty-seven are one shape — a window, a log line and a throw")
+    # #320's, and the shortest cell this list has ever held: a throw and nothing else, where
+    # `Find Commands...` below held the previous record with a window alone. Its reason is the
+    # sweep's **dismisser** rather than its suppression — see the docstring's twelfth reading.
+    assert shapes["Install..."] == ("threw",), "and this one is a throw alone"
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.

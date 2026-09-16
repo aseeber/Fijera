@@ -172,7 +172,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # 21 before this ticket, and the wayfinder document says so — the largest single move
     # this entry has had. A pin rather than a floor, so the next ticket to join it corrects
     # the sentence in the same commit; `tests/test_command_registry.py` pins the total.
-    assert ranked[MECHANISM] == 24
+    #
+    # **24 -> 25 with [#320](https://github.com/aseeber/PyFiji/issues/320)**, and it is the
+    # next ticket doing exactly that. `Plugins ▸ Macros ▸ Record...` is
+    # `ij.plugin.frame.Recorder`, one more `PlugInFrame` stopping at its constructor's
+    # `super(title)` — `docs/wayfinder/macros-rows.md` §2, where that sub-population is derived
+    # rather than counted here. One row where this ticket's three arrived together, so the pin
+    # moves by one and the vocabulary still does not.
+    assert ranked[MECHANISM] == 25
     assert len(cs.MECHANISM_NAMES) == 34
 
 
