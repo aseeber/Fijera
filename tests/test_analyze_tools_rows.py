@@ -179,7 +179,20 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `super(title)` — `docs/wayfinder/macros-rows.md` §2, where that sub-population is derived
     # rather than counted here. One row where this ticket's three arrived together, so the pin
     # moves by one and the vocabulary still does not.
-    assert ranked[MECHANISM] == 25
+    #
+    # **25 -> 24 with [#406](https://github.com/aseeber/PyFiji/issues/406), the first fall this
+    # pin has recorded.** Every entry above it is an arrival; that ticket built
+    # `ij.plugin.frame.PlugInFrame` as `ui/plug_in_frame.py` and
+    # `Image ▸ Adjust ▸ Line Width... ` left. **This ticket's three did not**, and the line
+    # above is why they could not: the assertion that survives is that these three are *on*
+    # the entry, and all three still are — a frame is not a window's contents, and what
+    # `Curve Fitting...`, `ROI Manager...` and `Synchronize Windows` are now short of is 4,523
+    # lines of their own classes below a `super(title)` they can finally make.
+    #
+    # The entry holds 24 labels naming **seven** different window classes, of which
+    # `PlugInFrame` is one with six — so a reader taking this number for *rows waiting on the
+    # frame* would be over by eighteen. `tests/test_plug_in_frame.py` derives the split.
+    assert ranked[MECHANISM] == 24
     assert len(cs.MECHANISM_NAMES) == 34
 
 

@@ -778,9 +778,34 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: taking this pin for a count of refused rows would have read the ticket as answering one row
 #: fewer than it did — the same direction of error `#393`'s entry records from the other side,
 #: where two rows shared one raise.
-MODULES = 182               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 215         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 62    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **182 -> 185, 215 -> 214 and 62 -> 61 with
+#: [#406](https://github.com/aseeber/PyFiji/issues/406)**, and it is the first entry in this
+#: block where the second and third pins move **down**:
+#:
+#:     gone        line_width_adjuster._refuse             (the whole module's only raise)
+#:
+#: Three new modules — `ij1/line.py`, `ui/plug_in_frame.py`, `ui/line_width_adjuster.py` —
+#: and none of them refuses anything, which is what a *mechanism* ticket looks like from here:
+#: it adds files that let other files stop refusing. `Image ▸ Adjust ▸ Line Width... ` runs,
+#: so its module's one raiser goes, and because that raiser was a whole-body helper both of
+#: the refusal pins fall by exactly one.
+#:
+#: **The helper is why the two fell together, and #301's ruling is why it existed to fall.**
+#: That ticket deleted three `_refuse` helpers on the ground that `barrier` asks whether a
+#: `def` can reach a raise in PyFiji's own call graph, so an indirection makes a transcribed
+#: `run` look built; this module kept its helper because its `run` *was* the refusal. Both
+#: readings are consistent and the pins record the difference: a module whose row refuses
+#: through a helper contributes two `def`s to `REFUSING_DEFS` if the helper is called from a
+#: transcribed body and one if it is the body, and this was the second case.
+#:
+#: **Every other module that names this mechanism still refuses**, which is the honest reading
+#: of a fall of one against a mechanism queue that fell from 25 labels to 24. A reader taking
+#: `REFUSING_DEFS` for progress against `a non-image top-level window` would have read this
+#: ticket as 1/25 of it; what it actually did is build the superclass all 25 stop at, which
+#: these pins have no way to show at all.
+MODULES = 185               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 214         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 61    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

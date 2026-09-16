@@ -3565,6 +3565,35 @@ class ImagePlus:
             self.file_info = FileInfo(directory=None, url=self.url)
         return self.file_info
 
+    def draw(self):
+        """`ImagePlus.draw()`, ImagePlus.java:285-289 — *"Draws the image. If there is an ROI,
+        its outline is also displayed."*
+
+            public void draw() {
+                if (win!=null)
+                    win.getCanvas().repaint();
+            }
+
+        **One seam serves this and `repaint_window` below, and the reduction is stated rather
+        than hidden.** ij1 has two methods because it has two components: this one repaints
+        the `ImageCanvas` and `repaintWindow` repaints the whole `ImageWindow`, chrome and
+        sliders included. PyFiji's `repaint_listener` reaches `ui/image_window`, which
+        re-reads the pixels and lays the window out again — so a `draw()` here does slightly
+        more work than ij1's and produces the same picture. The two are kept as two methods
+        anyway, because which one a transcribed statement calls is part of what that statement
+        *is*, and a later `ui/` that separates them needs the call sites already sorted.
+
+        `if (win!=null)` (`:287`) is the `repaint_listener is not None` test: an image that
+        was never shown draws nothing, which is how a headless `IJ.run(imp, ...)` gets through
+        a filter that calls this.
+
+        Built by [#406](https://github.com/aseeber/PyFiji/issues/406) for
+        `LineWidthAdjuster.updateRoi` (`:127`, `:140`), which is the first transcribed
+        statement in this port to call it.
+        """
+        if self.repaint_listener is not None:                 # :287
+            self.repaint_listener(self)                       # :288
+
     def repaint_window(self):
         """ImagePlus.repaintWindow, ImagePlus.java:1466-1469 — no-op with no window."""
         if self.repaint_listener is not None:

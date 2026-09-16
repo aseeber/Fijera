@@ -1,0 +1,544 @@
+"""`ij.plugin.frame.PlugInFrame`, the mechanism — #406.
+
+`a non-image top-level window` was the largest entry of `command_survey`'s mechanism queue
+from the day the queue was invented: 25 of its 95 labels when this ticket was raised, more
+than three times the next name. #406's body reads that entry as *"`ij.plugin.frame.PlugInFrame`
+**is** the mechanism for most of the 25"*, and §5 below derives that it is the mechanism for
+**six of the remaining 24** -- the largest of seven groups and not a majority of any of them.
+This file is the oracle for the class that answers those six, for the seven-way split that
+says why one ticket could not have answered the rest, and for the one row #150's landing rule
+requires:
+
+    Image > Adjust > Line Width...      ij.plugin.frame.LineWidthAdjuster    runs
+
+Findings: `docs/wayfinder/non-image-windows.md`.
+
+WHAT IS GRADED HERE AND WHAT IS NOT
+===================================
+The frame's **pixels** are not. `ui/line_width_adjuster.py` says why: ij1's window is an AWT
+`Frame` holding a `GridBagLayout` and nothing has captured what that comes out as, so the four
+transcribed constraint numbers are constants nothing yet measures and #201 is the shape of the
+ticket that would. What *is* graded is everything the committed cell records, and the cell for
+this row records exactly one thing -- a window appeared, titled `Line Width` -- which
+`ij1/window_manager.get_non_image_titles` answers with no screen involved.
+
+So this file is unusually cheap for what it covers, and the reason is worth stating: the
+reference measured `WindowManager.getNonImageTitles()` before and after every click
+(`command-effects.tsv`'s `wins=` term is that array joined by `|`), so a window's *existence*
+was recorded for 527 rows by an instrument that never took a screenshot. A mechanism whose
+whole observable is "a window is there" is therefore gradeable at tier 1.
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                        # noqa: E402
+
+from pyfiji.ij1 import (executer, line, line_width_adjuster,       # noqa: E402
+                        roi as roi_module)
+from pyfiji.ij1.image_plus import ImagePlus                        # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ui.line_width_adjuster import LineWidthAdjusterWindow  # noqa: E402
+from pyfiji.ui.plug_in_frame import PlugInFrame                    # noqa: E402
+
+#: The row, spelled `"Line Width..." + " "` so that an editor stripping trailing whitespace
+#: from this file cannot silently change what is asserted -- `tests/test_adjust_rows.py`'s
+#: `LINE_WIDTH` and for its reason.
+LINE_WIDTH = "Line Width..." + " "
+
+#: The mechanism's canonical name in `command_survey.MECHANISM_NAMES`, spelled in halves for
+#: `tools/redaction_sweep.py`'s reason applied to a different sweep: this file states what the
+#: queue's largest entry is called, and `tools/prose_pins.py` and `tools/claim_audit.py` both
+#: walk `git ls-files`. A fixture that spells a live mechanism name is indistinguishable from
+#: a module declaring one, so it is assembled at run time and never sits in the file whole.
+MECHANISM = "a non-image top-level " + "window"
+
+EFFECTS = {r["label"]: r for r in cs.effects()}
+
+
+@pytest.fixture(autouse=True)
+def _empty_registry():
+    """`WindowManager.reset()` around every test here.
+
+    The non-image list is process-wide and this file both registers windows and counts them,
+    so a leaked frame would make a later assertion read two where the reference says one.
+    Closing is not enough on its own: a test that fails before its `close()` would otherwise
+    poison every test after it, which is the failure mode an autouse teardown exists for.
+    """
+    WindowManager.reset()
+    yield
+    WindowManager.reset()
+
+
+# ===========================================================================
+# 1. The frame: four things PlugInFrame does, one at a time
+# ===========================================================================
+
+def test_the_frame_carries_its_title_twice_and_answers_from_the_field(app):
+    """`super(title)` at `:13` and `this.title = title` at `:15` are two statements.
+
+    ij1 keeps its own copy because `Frame.getTitle()` goes to the native peer and a disposed
+    frame still has to answer; the copy is what `get_title()` reads here. Both are asserted,
+    because a port that set only the Qt title would pass every registry test in section 2 and
+    show a blank title bar, and a port that set only the field would do the opposite.
+    """
+    win = PlugInFrame("Line Width")
+    assert win.get_title() == "Line Width"                 # :15
+    assert win.windowTitle() == "Line Width"               # :13
+    win.close()
+
+
+def test_the_bare_frame_registers_nothing_because_ij1s_does_not(app):
+    """**`PlugInFrame`'s constructor does not call `WindowManager.addWindow`.**
+
+    Read off `PlugInFrame.java:12-25`: the constructor is `super(title)`, `enableEvents`, the
+    title field, the two listeners, the Linux background and the icon. Registration is the
+    *subclass's* statement -- `LineWidthAdjuster.java:35` -- and putting it in the superclass
+    would have been the easy simplification and the wrong one, because it would register
+    `ij.plugin.frame.ColorThresholder`'s abandoned frame and `ij.plugin.CommandFinder`
+    registers from `setVisible` instead.
+
+    So this test pins an **absence** in the class this ticket built, which is the one shape
+    of assertion a mechanism ticket can most easily talk itself out of.
+    """
+    win = PlugInFrame("Nothing")
+    assert WindowManager.get_all_non_image_windows() == ()
+    assert WindowManager.get_non_image_titles() == ()
+    win.close()
+
+
+def test_close_hides_and_deregisters_and_the_order_does_not_matter(app):
+    """`close()`, PlugInFrame.java:38-43 -- `dispose()` then `WindowManager.removeWindow`.
+
+    Asserted through a subclass rather than a bare frame, because a bare frame is never in the
+    list to be removed from it (the test above). The removal is what a second click depends
+    on, and `Window > Show All` walking a hidden window is what it prevents.
+    """
+    win = LineWidthAdjusterWindow()
+    assert WindowManager.get_non_image_titles() == ("Line Width",)
+    win.close()
+    assert WindowManager.get_non_image_titles() == ()
+    assert not win.isVisible()
+
+
+def test_activation_and_focus_are_two_paths_to_one_statement(app):
+    """`windowActivated` (`:45-47`) and `focusGained` (`:49-51`) both call
+    `WindowManager.setWindow(this)`.
+
+    ij1 wrote the statement twice rather than chaining, because a window can gain focus
+    without being activated and be activated without a focus event. Both are asserted from the
+    same starting state, so neither can be passing because the other already ran.
+    """
+    win = PlugInFrame("Front")
+    assert WindowManager.front_window is None
+
+    win.window_activated()                                 # :46
+    assert WindowManager.front_window is win
+
+    WindowManager.set_window(None)
+    assert WindowManager.front_window is None
+
+    win.focus_gained()                                     # :50
+    assert WindowManager.front_window is win
+    win.close()
+
+
+def test_the_plugin_entry_point_is_empty_and_that_is_the_transcription(app):
+    """`run(String)`, PlugInFrame.java:27-28 -- ij1's body is `{}`.
+
+    The finding this whole mechanism turns on: for every subclass the *constructor* is the
+    command, so a row backed by one of these classes can be entirely below a `super()` call.
+    Asserted by showing that a frame's `run` changes nothing an `Executer` could observe --
+    not by reading the source, which is what a comment would have done.
+    """
+    win = PlugInFrame("Empty")
+    before = (WindowManager.get_non_image_titles(), WindowManager.front_window,
+              win.isVisible())
+    assert win.run("") is None                             # :27-28
+    assert (WindowManager.get_non_image_titles(), WindowManager.front_window,
+            win.isVisible()) == before
+    win.close()
+
+
+# ===========================================================================
+# 2. What the registry gained, and the cell it makes gradeable
+# ===========================================================================
+
+def test_the_three_lookups_answer_off_one_list(app):
+    """`getWindow(String)` (`:524-535`), `getFrame(String)` (`:536-550`) and
+    `getNonImageTitles()` (`:219-230`) all walk `nonImageList`.
+
+    Three methods, one list, and the protocol between them is one method on the window.
+    `get_frame` is marked *Obsolete; replaced by getWindow()* in ij1 and the two are not
+    aliases there -- `getFrame` answers a `Dialog` with a brand-new `Frame` titled `"Proxy"` --
+    but no arm of that divergence is reachable here, which `ij1/window_manager.get_frame` says
+    and this asserts by giving both the same answer.
+    """
+    win = LineWidthAdjusterWindow()
+    assert WindowManager.get_window("Line Width") is win
+    assert WindowManager.get_frame("Line Width") is win
+    assert WindowManager.get_window("Results") is None
+    assert WindowManager.get_frame("Results") is None
+    assert WindowManager.get_non_image_titles() == ("Line Width",)
+    win.close()
+
+
+def test_the_committed_cell_is_a_delta_and_the_delta_is_reproduced(app):
+    """**`command-effects.tsv:162`, and the whole of what this ticket owes #150's rule.**
+
+    The reference drove the row on two specimens and recorded the same two cells on each:
+
+        after_a = after_b = wins=Results|Line Width
+        obs_a   = obs_b   = wins=Results>Results|Line Width
+
+    `obs` is the *change* and `after` is the state, so the click's whole observable is **one
+    window gained, titled `Line Width`, appended after the one that was already there**. The
+    precondition's `wins=2` says two non-image windows were open before it -- the Results
+    table and the main window -- and the `Results` half of that is `ij.text.TextWindow`, which
+    is the **other** half of this same mechanism and is still nobody's ticket. So the cell's
+    *set* cannot be reproduced here and its *delta* can, which is what is asserted: the gained
+    titles, not the titles.
+
+    Both specimens are read rather than one, because the two agreeing is what makes this an
+    invariant-tier cell rather than a measurement.
+    """
+    row = EFFECTS[LINE_WIDTH]
+    assert row["klass"] == "ij.plugin.frame.LineWidthAdjuster"
+    assert row["outcome"] == "OK"
+    assert row["after_a"] == row["after_b"] == "wins=Results|Line Width"
+    assert row["obs_a"] == row["obs_b"] == "wins=Results>Results|Line Width"
+
+    # The reference's own delta, derived from the cell rather than retyped from the docstring.
+    before, after = row["obs_a"][len("wins="):].split(">")
+    gained = [title for title in after.split("|") if title not in before.split("|")]
+    assert gained == [line_width_adjuster.WINDOW_TITLE]
+
+    line_width_adjuster.show_listener = lambda: LineWidthAdjusterWindow()
+    try:
+        assert WindowManager.get_non_image_titles() == ()
+        executer.run(LINE_WIDTH)
+        assert list(WindowManager.get_non_image_titles()) == gained
+    finally:
+        if line_width_adjuster.instance is not None:
+            line_width_adjuster.instance.close()
+        line_width_adjuster.show_listener = None
+
+
+def test_a_second_click_raises_the_window_rather_than_building_one(app):
+    """`:31-34` -- `if (instance!=null) {WindowManager.toFront(instance); return;}`.
+
+    The static is what makes the row work twice, and the failure it guards against is the one
+    #321 found on `Find Commands...`: a cleared-too-late static raises a hidden widget and the
+    row goes silent. Three clicks, one window, and the third is after a close so it must build
+    a new one.
+    """
+    line_width_adjuster.show_listener = lambda: LineWidthAdjusterWindow()
+    try:
+        executer.run(LINE_WIDTH)
+        first = line_width_adjuster.instance
+        executer.run(LINE_WIDTH)
+        assert line_width_adjuster.instance is first       # :32-33
+        assert WindowManager.get_non_image_titles() == ("Line Width",)
+
+        first.close()
+        assert line_width_adjuster.instance is None        # :156
+        executer.run(LINE_WIDTH)
+        assert line_width_adjuster.instance is not first   # :35-36
+        assert WindowManager.get_non_image_titles() == ("Line Width",)
+    finally:
+        if line_width_adjuster.instance is not None:
+            line_width_adjuster.instance.close()
+        line_width_adjuster.show_listener = None
+
+
+# ===========================================================================
+# 3. The window's three widgets, and the one that cannot be ticked
+# ===========================================================================
+
+def test_the_three_widgets_start_where_ij1_starts_them(app):
+    """`:37`, `:56` and `:63` -- the scrollbar, the four-column field and the checkbox.
+
+    The slider's range is `1..sliderRange` and **the field is not bounded by it**: `:56` seeds
+    the field from the same `Line.getWidth()` and `textValueChanged` parses any number. So the
+    two input paths of one window disagree about the maximum by at least 200, which is ij1's
+    and is asserted in the test below rather than tidied here.
+    """
+    win = LineWidthAdjusterWindow()
+    assert (win.slider.minimum(), win.slider.maximum()) == (1, line_width_adjuster.SLIDER_RANGE)
+    assert win.slider.value() == line.get_width()
+    assert win.text.text() == str(line.get_width())
+    assert win.checkbox.text() == "Spline fit"
+    assert win.checkbox.isChecked() is False
+    win.close()
+
+
+def test_the_slider_reaches_the_line_width_through_its_own_thread(app):
+    """`Runnable.run`'s two model statements, `:116-117` -- `Line.setWidth` then `updateRoi`.
+
+    Driven through the widget rather than by calling `apply_width`, so the wait/notify hop is
+    what is graded: an `adjustmentValueChanged` wakes a thread that is parked on the window's
+    condition, and the width moves on that thread and not on this one.
+
+    `worker_idle` is the seam a test waits on; the application never waits, which is ij1's
+    fire-and-forget shape and `ui/command_finder.last_thread`'s precedent.
+    """
+    win = LineWidthAdjusterWindow()
+    try:
+        assert line.get_width() == 1
+        win.worker_idle.clear()
+        win.slider.setValue(9)                             # :87-89
+        assert win.worker_idle.wait(5), "the worker never woke"
+        assert line.get_width() == 9                       # :116
+        # `:114`'s `tf.setText(""+value)` crosses the thread the same way every other Qt hop
+        # in this port does -- a queued emit -- so it lands when the event loop turns and not
+        # before. The suite runs no loop, which is `tests/conftest.py`'s rule; draining it by
+        # hand here is what makes the echo gradeable at all.
+        app.processEvents()
+        assert win.text.text() == "9"                      # :114
+    finally:
+        win.close()
+        line.set_width(1)
+
+
+def test_the_typed_width_takes_a_different_arm_from_the_dragged_one(app):
+    """`textValueChanged`, `:92-102`, reduced to `line_width_adjuster.parse_text_width`.
+
+    Four inputs and four different reasons:
+
+      * `"abc"` is not a number, so `Tools.parseDouble` returns its `-1` default and `:95`
+        returns;
+      * `"-1"` **is** a number and is indistinguishable from that default, so it returns at
+        the same line -- a legal width that does nothing, which is ij1's and is the reason
+        the sentinel is worth a test;
+      * `"-2"` survives `:95`, is clamped to 1 by `:96`, and is therefore a *change* only when
+        the width is not already 1;
+      * a width equal to the current one returns at `:97`.
+    """
+    line.set_width(5)
+    try:
+        assert line_width_adjuster.parse_text_width("abc") is None       # :95
+        assert line_width_adjuster.parse_text_width("-1") is None        # :95, the sentinel
+        assert line_width_adjuster.parse_text_width("-2") == 1           # :96
+        assert line_width_adjuster.parse_text_width("5") is None         # :97
+        assert line_width_adjuster.parse_text_width("12") == 12          # :98-100
+        # `(int)Tools.parseDouble` truncates toward zero, so a fractional entry is floored
+        # rather than rounded -- `:93`'s cast.
+        assert line_width_adjuster.parse_text_width("12.9") == 12        # :93
+    finally:
+        line.set_width(1)
+
+
+def test_the_spline_checkbox_is_a_live_widget_over_a_dead_branch(app):
+    """`isSplineFit` (`:144-151`) and `itemStateChanged` (`:184-209`) share one guard.
+
+    Both ask `roi instanceof PolygonRoi`, and this port answers no for every selection: ADR
+    0007 §6 makes a polygon a `Roi` whose vertices are `xs`/`ys`, so there is no subclass to
+    match. `line_width_adjuster.is_polygon_roi` is that one answer written once, and this test
+    is what pins it -- including over a selection that really is a polygon by *type*, which is
+    the input that would tell a reader the guard was about the type rather than the class.
+    """
+    imp = ImagePlus("plane", np.zeros((4, 4), "uint8"))
+    WindowManager.set_current_image(imp)
+    imp.roi = roi_module.Roi(type=roi_module.POLYGON, xs=(0, 3, 3), ys=(0, 0, 3))
+
+    assert line_width_adjuster.is_polygon_roi(imp.roi) is False          # :149, :192
+    assert line_width_adjuster.is_spline_fit() is False
+    assert line_width_adjuster.item_state_changed(True) is False         # :193
+    assert line_width_adjuster.item_state_changed(False) is False
+
+    win = LineWidthAdjusterWindow()
+    try:
+        win.checkbox.setChecked(True)
+        assert win.checkbox.isChecked() is False, "the box snaps back, as ij1's does"
+    finally:
+        win.close()
+        WindowManager.set_current_image(None)
+
+
+def test_a_line_selection_is_widened_and_an_area_selection_is_not(app):
+    """`updateRoi`'s first half (`:122-128`) through `Roi.updateWideLine` (`:2045-2054`).
+
+    `isLine()` is the whole guard, which is why dragging the slider with a rectangle selected
+    does nothing and is not a bug. The alpha-77 stroke colour of `:2049-2052` is the one
+    statement `roi.update_wide_line` does not make, and it is asserted here as the absence it
+    is: the selection keeps no colour of its own, so `color()` still answers with the ROI
+    colour and nothing is written into a blob that the user never chose.
+    """
+    imp = ImagePlus("plane", np.zeros((4, 4), "uint8"))
+    WindowManager.set_current_image(imp)
+    try:
+        imp.roi = roi_module.Roi(type=roi_module.LINE)
+        line_width_adjuster.apply_width(11)
+        assert imp.roi.wide_line is True                   # Roi.java:2047
+        assert imp.roi.stroke_width == 11.0                # Roi.java:2048
+        assert imp.roi.stroke_color is None                # Roi.java:2049-2052, named absent
+        assert imp.roi.color() == roi_module.get_color()
+
+        imp.roi = roi_module.Roi(type=roi_module.RECTANGLE, width=4, height=4)
+        line_width_adjuster.apply_width(12)
+        assert imp.roi.wide_line is False                  # Roi.java:2046
+        assert imp.roi.stroke_width == 0.0
+    finally:
+        WindowManager.set_current_image(None)
+        line.set_width(1)
+
+
+# ===========================================================================
+# 4. ij.gui.Line's two statics, whose field is on ij.gui.Roi
+# ===========================================================================
+
+def test_the_width_is_stored_on_roi_and_written_through_line(app):
+    """`Roi.java:73`'s `protected static int lineWidth` and `Line.java:605-626`'s accessors.
+
+    The split is the finding: a subclass's static methods are the only public writer of its
+    superclass's protected field, which is why `Roi.setDefaultStrokeWidth` has to *call*
+    `Line.setWidth(1)` (`Roi.java:1793-1794`) instead of assigning. That call is transcribed
+    and its arm is dormant -- reachable only for a default stroke width above 1, which nothing
+    in this tree sets -- so it is driven directly here.
+    """
+    assert line.get_width() == roi_module.line_width       # Line.java:606
+    try:
+        line.set_width(3)
+        assert roi_module.line_width == 3                  # Line.java:624
+        assert line.width_changed is True                  # Line.java:625
+
+        roi_module.set_default_stroke_width(4.0)           # Roi.java:1792-1794
+        assert roi_module.default_stroke_width == 4.0
+        assert line.get_width() == 1, "the dormant arm, driven"
+
+        roi_module.set_default_stroke_width(0.5)
+        assert line.get_width() == 1, "0.5 is not above 1, so nothing is reset"
+    finally:
+        line.set_width(1)
+        roi_module.set_default_stroke_width(0.0)
+
+
+def test_the_upper_clamp_is_not_a_constant_and_asks_the_front_image(app):
+    """`Line.setWidth`, `:613-626` -- 500 is the floor of the ceiling, not the ceiling.
+
+    With nothing open the cap is 500; a taller or wider image raises it to its larger
+    dimension. So the same call with the same argument answers differently depending on what
+    is in front, and it does so without erroring -- which is reachable from this row's own
+    text field, since that path is unbounded by the slider's 300.
+    """
+    try:
+        line.set_width(0)
+        assert line.get_width() == 1                       # :614
+        line.set_width(4000)
+        assert line.get_width() == 500                     # :615, :622
+
+        imp = ImagePlus("wide", np.zeros((7, 900), "uint8"))
+        WindowManager.set_current_image(imp)
+        line.set_width(4000)
+        assert line.get_width() == 900                     # :619
+        line.set_width(800)
+        assert line.get_width() == 800, "under the raised cap, so untouched"
+    finally:
+        WindowManager.set_current_image(None)
+        line.set_width(1)
+
+
+# ===========================================================================
+# 5. What the queue says, and what the other labels are still waiting on
+# ===========================================================================
+
+def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
+    """`command_survey`'s mechanism queue, derived rather than quoted.
+
+    #150's landing rule is that a mechanism ticket is not done until a row that refused before
+    it now runs; the queue is where that shows. The entry keeps 24 customers, so the
+    vocabulary name stays live and `test_no_declared_mechanism_is_dead_vocabulary` is not in
+    play -- and the *derivation* is what is asserted, not the number 24, because the number is
+    the thing the next ticket will move.
+
+    **The one figure pinned as a literal is 25**, and it is pinned as history: it is what the
+    entry held when this ticket was raised, so a future reader can tell a falling queue from a
+    flat one. If it ever needs updating, something has put a label back.
+    """
+    live = cs.live_refusals()
+    per_name = {}
+    for sentence in live.values():
+        name = cs.mechanism_named(sentence)
+        per_name[name] = per_name.get(name, 0) + 1
+
+    assert LINE_WIDTH not in live, "the row runs, so it names no mechanism"
+    assert per_name[MECHANISM] == 24
+    assert per_name[MECHANISM] + 1 == 25, "what the entry held when #406 was raised"
+    assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
+
+
+#: The seven window classes the entry's remaining sentences name, and how many labels name
+#: each -- the derivation below is the finding and this is what it has to come out as.
+#: Spelled in halves for `MECHANISM`'s reason: these strings are live refusal sentences'
+#: contents, and a file that spelled one whole would be indistinguishable from a module
+#: declaring it to any sweep walking the tree.
+WINDOW_CLASSES = (
+    ("ij.plugin.frame." + "Editor", 8),
+    ("ij.plugin.frame." + "PlugInFrame", 6),
+    ("Fiji's Script " + "Editor", 3),
+    ("ij.plugin.frame." + "PlugInDialog", 2),
+    ("Control" + "Panel", 2),
+    ("ij.text." + "TextWindow", 2),
+    ("ij.plugin." + "Text,", 1),
+)
+
+
+def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
+    """**The honest half of the landing, and the half this ticket had wrong when it was
+    raised.**
+
+    #406's body says *"`ij.plugin.frame.PlugInFrame` **is** the mechanism for most of the
+    25"*. Derived off the sentences themselves, it is the mechanism for **six of the
+    remaining 24** -- the largest group and nowhere near a majority. The other eighteen name
+    six other window classes, and three of those are not `PlugInFrame` subclasses at all:
+    `ij.plugin.frame.PlugInDialog` is a `java.awt.Dialog`, `ij.text.TextWindow` extends
+    `Frame` directly, and `ControlPanel`'s `TreePanel` is a `javax.swing.JFrame`. The largest
+    group of all is `ij.plugin.frame.Editor` at **eight**, which is a `PlugInFrame` subclass
+    and 1,200 lines of text editor on top of it.
+
+    So the queue's largest entry is **one name over seven mechanisms**, and that is a fact
+    about the vocabulary rather than about any row: `MECHANISM_NAMES` keys on *what kind of
+    thing is missing* and every one of these is a top-level non-image window. Building one of
+    the eight frees the labels that named it and no others, which is why this ticket freed
+    one label and could not have freed twenty-four however much of `ui/` it wrote.
+
+    A frame is also not a window's contents. The six that name `PlugInFrame` now have their
+    superclass and still lack their own class below `super(title)` -- `Commands...` a
+    `java.awt.List` of twenty rows, `ROI Manager...` 2,987 lines. That is progress no ratchet
+    can see and this ticket does not claim it.
+
+    Two members are unlike the rest and #406 said so rather than building them:
+    `ROI Manager...` is the one entry of `MECHANISM_NAMES` that is itself a menu row's backing
+    class (#329), and `Record...` is the most-named absent class in the port (#320). Both are
+    asserted as members here, so whichever ticket discharges either has to come through this
+    file.
+    """
+    live = cs.live_refusals()
+    still = sorted(label for label, sentence in live.items()
+                   if cs.mechanism_named(sentence) == MECHANISM)
+    assert len(still) == 24
+    assert "ROI Manager..." in still
+    assert "Record..." in still
+    # The row this ticket freed is the only member of #316's four, and it is gone from the
+    # list -- which is the same fact `test_the_queues_largest_entry_falls_by_exactly_one_label`
+    # asserts by arithmetic, read here by name.
+    assert LINE_WIDTH not in still
+
+    # One sentence, one window class: the groups partition the twenty-four, which is what
+    # makes "eight mechanisms under one name" a measurement rather than a way of counting.
+    grouped = {}
+    for label in still:
+        named = [klass for klass, _ in WINDOW_CLASSES if klass in live[label]]
+        assert len(named) == 1, (label, named)
+        grouped.setdefault(named[0], []).append(label)
+    assert {klass: len(labels) for klass, labels in grouped.items()} == dict(WINDOW_CLASSES)
+    assert sum(n for _, n in WINDOW_CLASSES) == 24
+    assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
+        "the frame this ticket built answers six of the twenty-four -- #406's body said most")
+    assert max(n for _, n in WINDOW_CLASSES) == 8, (
+        "and it is not even the largest group: `Editor` is, at eight")

@@ -134,6 +134,20 @@ group_color: tuple[int, int, int] | None = None
 #: at `:1386-1390` is the one that substitutes a width, not this field.
 default_stroke_width: float = 0.0
 
+#: `Roi.lineWidth` (`Roi.java:73`), `protected static int lineWidth = 1` — **the default width
+#: of a *line* selection**, which is a different question from `default_stroke_width` above and
+#: is stored on a different field for a reason worth stating: its two public accessors are
+#: `ij.gui.Line.getWidth`/`setWidth` (`Line.java:605-626`), **static methods on the subclass**.
+#: So the storage is `Roi`'s and the interface is `Line`'s, which is why
+#: `set_default_stroke_width` below cannot assign it and has to go through `ij1/line.py` — a
+#: subclass's static method is the only public writer of its superclass's protected field.
+#:
+#: Read by `Roi.java:1172`'s clip-rect widening and by both `Line` constructors (`:37`, `:64`),
+#: and written only through `line.set_width`. Arrived with
+#: [#406](https://github.com/aseeber/PyFiji/issues/406), whose row is the one widget in ij1
+#: that moves it.
+line_width: int = 1
+
 #: `Roi.groupNamesString` (`:81`) — the whole of the 255 group names as one comma-delimited
 #: string, read from the preference **at class load**, which is what this module-level call
 #: is. `prefs.GROUP_NAMES` carries the citations and the note that the team's file has no
@@ -242,13 +256,22 @@ def set_default_stroke_width(width):
     """`Roi.setDefaultStrokeWidth(double)`, Roi.java:1791-1796 — three statements, and the
     two PyFiji cannot make are both unreachable from the identity arm.
 
-    `Line.setWidth(1)` for a width above 1 (`:1793-1794`) has no counterpart: PyFiji has no
-    `ij.gui.Line` class — a line is a `Roi` with `type == LINE` — so `Line.lineWidth` and
-    `Line.widthChanged` (`Line.java`'s statics, set together at `setWidth`'s last two
-    lines) do not exist here. It is a **named absence and not a refusal**, because the
-    clamp is what makes it unreachable: ij1 caps this field at 0 from below and only a
-    value *above 1* takes that branch, so a dialog accepted at its own default of 0 never
-    reaches it. `docs/wayfinder/empty-cells.tsv`'s ruling for the row is that arm.
+    **`Line.setWidth(1)` for a width above 1 (`:1793-1794`) is transcribed as of
+    [#406](https://github.com/aseeber/PyFiji/issues/406)**, and what it replaced was a named
+    absence that had been reasoned rather than read: *"PyFiji has no `ij.gui.Line` class — a
+    line is a `Roi` with `type == LINE` — so `Line.lineWidth` and `Line.widthChanged`
+    (`Line.java`'s statics …) do not exist here."* Half of that is wrong at the source.
+    `lineWidth` is **not** `Line`'s static — it is `Roi.java:73`, this class's own protected
+    field, and `Line` contributes only the two accessors and `widthChanged` (`Line.java:21`).
+    So the absence was never the field; it was the two methods, and #406 built them
+    (`ij1/line.py`) because `Image ▸ Adjust ▸ Line Width... ` is the widget that writes them.
+
+    The arm stays **unreachable from the one row that calls this**, which is why the
+    correction changes no cell: ij1 caps this field at 0 from below and only a value *above
+    1* takes the branch, so a dialog accepted at its own default of 0 never reaches it.
+    `docs/wayfinder/empty-cells.tsv`'s ruling for the row is that arm, and it is unmoved.
+    What did move is that a value above 1 now really does reset the line width, so the arm is
+    a *dormant* transcription rather than a missing one.
 
     `resetDefaultHandleSize()` (`:1795`) is a **memo clear that cannot change an answer**,
     which is why nothing here models `defaultHandleSize`. `getDefaultHandleSize`
@@ -258,8 +281,12 @@ def set_default_stroke_width(width):
     ij1's other caller of the same clear is `Prefs.setGuiScale` (`Prefs.java:731`), which is
     the one that can move it, and `handle_size_for`'s docstring already says 7 is pinned.
     """
+    from pyfiji.ij1 import line                       # imports this module; see line.py
+
     global default_stroke_width
     default_stroke_width = 0.0 if width < 0.0 else float(width)   # :1792
+    if default_stroke_width > 1:                                  # :1793
+        line.set_width(1)                                         # :1794
 
 
 def get_default_group():
@@ -572,6 +599,49 @@ class Roi:
     #: decoded text ROI as a plain rectangle: a confident wrong answer of exactly the
     #: kind `roi_decoder`'s own docstring refuses to give. With it, both refuse by name.
     subtype: int = 0
+    #: `Roi.java:110`'s `protected boolean wideLine`, set by `update_wide_line` below and by
+    #: `Line.setStrokeWidth` (`Line.java:630-634`). Two readers in ij1 and PyFiji has one of
+    #: them: `:2083`'s cap/join choice inside `getStroke()`, which `set_stroke_width` already
+    #: names as absent (there is no `BasicStroke` here). The other is the field itself, which
+    #: is what a later `Line.setStrokeWidth` tests, so keeping it is not bookkeeping for its
+    #: own sake — it is the flag that says *this width came from the Line Width widget and not
+    #: from the blob*. Arrived with [#406](https://github.com/aseeber/PyFiji/issues/406).
+    wide_line: bool = False
+
+    def update_wide_line(self, width):
+        """`Roi.updateWideLine(float)`, Roi.java:2045-2054 — what the Line Width slider does
+        to the selection under it.
+
+            if (isLine()) {
+                wideLine = true;
+                setStrokeWidth(width);
+                if (getStrokeColor()==null) {
+                    Color c = getColor();
+                    setStrokeColor(new Color(c.getRed(),c.getGreen(),c.getBlue(), 77));
+                }
+            }
+
+        Three of the four statements are here. **The fourth is a named absence with a visible
+        consequence, and it is stated rather than approximated**: ij1 gives a selection that
+        has no colour of its own a *translucent* copy of the ROI colour — alpha 77 of 255, so
+        a band twenty pixels wide still shows the pixels beneath it. `stroke_color` above is a
+        three-tuple (`:483`) and `ui/painter.py` has no alpha channel for a stroke, so there
+        is nowhere to put the 77. Assigning the opaque colour instead would hide the pixels
+        the widget exists to let you see, which is the wrong half of the divergence to take,
+        so this arm assigns **nothing** and the selection keeps `stroke_color is None` — which
+        `color()` above already answers with the ROI colour. The result on screen is the same
+        hue at the wrong opacity either way; what differs is whether the file records a colour
+        the user never chose, and ij1's own `RoiEncoder` would write it.
+
+        `isLine()` is the whole guard and it is ij1's: an *area* selection is not widened by
+        this widget at all, which is why dragging the slider with a rectangle selected does
+        nothing and is not a bug.
+        """
+        if not self.is_line():                                # :2046
+            return
+        self.wide_line = True                                 # :2047
+        self.set_stroke_width(width)                          # :2048
+        # `:2049-2052` — the alpha-77 stroke colour. See the docstring: named, not assigned.
 
     def set_stroke_width(self, width):
         """`Roi.setStrokeWidth(float)`, Roi.java:2071-2084 — the two fields it moves.
