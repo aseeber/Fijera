@@ -334,7 +334,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
     it with a message about flags.
     """
-    from pyfiji.ij1 import analyzer, edm, image_math, rank_filters
+    from pyfiji.ij1 import analyzer, binary, edm, image_math, rank_filters
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -351,14 +351,15 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # this predicate would be handed to the runner and fail inside it about flags.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
-        edm.MENU_ROWS), (
+        edm.MENU_ROWS) | set(binary.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
         "whose *work* is another class's, so is_filter picking it is what sends the row "
         "through the runner and gets the two lines (:116-118, :122-123) that separate its "
         "cell from Make Binary's — ImageMath's other fourteen as of #307, RankFilters' "
-        "nine as of #328, and Analyzer's Summarize and Clear Results as of #327")
+        "nine as of #328, Analyzer's Summarize and Clear Results as of #327, and "
+        "Binary's nine as of #412")
     # **28 as of [#328](https://github.com/aseeber/PyFiji/issues/328)**, and the shape of this
     # set has changed rather than only its size: two classes now supply 25 of the 28 between
     # them, so the three named literals are no longer the interesting part of the assertion —
@@ -378,7 +379,20 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # and returns at `PlugInFilterRunner.java:49` for the rows the reference recorded, and
     # reaches `run` for the binary images `tests/test_edm.py` builds. Four labels off
     # `edm.MENU_ROWS` rather than typed, for the reason the note above gives.
-    assert len(filters) == 34
+    # **43 as of [#412](https://github.com/aseeber/PyFiji/issues/412)**, and its nine are
+    # the first entries here whose `setup` answers `DONE` on *neither* reference specimen
+    # while eight of the nine rows still refuse. `Binary.setup` returns its full flag word
+    # unconditionally (`Binary.java:49`); what stops the 16-bit arm is
+    # `check_image_plus` one line later, and what stops the 8-bit arm is `show_dialog`'s
+    # own `isBinary()` guard two lines after that. So these nine sit a step further into
+    # the runner than #351's four — reached, past `setup`, and turned away by the
+    # *runner's* type check or by the filter's second method — which is worth recording
+    # here because `is_filter` is blind to all of it: it asks for `setup` and every one of
+    # the three outcomes above has one.
+    #
+    # Nine labels off `binary.MENU_ROWS` rather than typed, and this is now the second
+    # largest table in the union after `image_math`'s.
+    assert len(filters) == 43
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

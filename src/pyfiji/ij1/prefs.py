@@ -997,6 +997,32 @@ def black_background() -> bool:
     return bit(BLACK_BACKGROUND_BIT)
 
 
+#: `Prefs.padEdges` (`Prefs.java:116`) — **and it is not a preference either, in the same
+#: sense `disable_undo` above is not.**
+#:
+#: A plain `public static boolean` with *no initialiser*, so Java's own `false`; no load
+#: line, no save line, no bit in either options word. `grep -rn padEdges` over the whole of
+#: 1.54p returns **five** sites and not one of them touches `IJ_Prefs.txt`:
+#: `Binary.java:62` reads it as a checkbox default, `Binary.java:97` writes it from that
+#: checkbox, `Prefs.java:116` declares it, and `ByteProcessor.java:693` and `:697` are the
+#: two arms of `filterEdge`'s three-way branch that read it. So it is one dialog's field,
+#: consumed by one method, and it dies with the JVM.
+#:
+#: **That is the asymmetry `Process ▸ Binary ▸ Options...`'s measured cell records.** Its
+#: dialog carries two checkboxes — *Black background*, which is `BLACK_BACKGROUND_BIT`, a
+#: loaded bit of `prefs.options`, and *Pad edges when eroding*, which is this. The cell
+#: (`docs/wayfinder/command-effects.tsv:296`) moves exactly one key, `.binary.count`, and
+#: this is half the reason why: `padEdges` has no name in the file to move.
+#:
+#: A module-level `bool` and not a `Key` or a `Bit`, which is `disable_undo`'s shape and for
+#: the same stated reason — both of those carriers would claim a provenance ij1 does not
+#: have. Assignable, because ij1's is, and `reset()` clears it: unlike `disable_undo`, whose
+#: only writer is a macro function PyFiji has no interpreter for, this one is written by a
+#: **built row**, so one test's `Options...` would otherwise decide the next test's `Erode`
+#: at the image border. That is `_black_background`'s argument one field over.
+pad_edges: bool = False
+
+
 #: `Prefs.autoRunExamples`'s in-memory override, set by `ImageJ.itemStateChanged`
 #: (`ImageJ.java:347`). `None` means *nobody has toggled it*, so `bit()`'s answer stands.
 #: A separate slot rather than editing the loaded word, because `options2` is a **read** of
@@ -1074,7 +1100,7 @@ def reset() -> None:
     _file.clear()
     _read.clear()
     global _loaded_path, _imagej_dir, _props_loaded, _properties_path, _images_url
-    global _auto_run_examples, _black_background
+    global _auto_run_examples, _black_background, pad_edges
     _loaded_path = None
     _imagej_dir = None
     # The checkbox's in-memory override, for the same reason as everything else here: a
@@ -1085,6 +1111,11 @@ def reset() -> None:
     # between `:100` and there does not. So this line is not only test hygiene — it is what
     # keeps one row's abandoned bracket out of the next launch's masks.
     _black_background = None
+    # `Prefs.padEdges` back to the `false` Java's own static default gives it. No `None`
+    # sentinel here, because there is no file behind it to fall through to: this field's
+    # declared value *is* its only value on a fresh JVM. See its declaration for the five
+    # sites and for why `Process ▸ Binary ▸ Options...` can change it and never save it.
+    pad_edges = False
     # **`IJ_Props.txt` goes too, and for the same reason the capture does**: which of
     # its two rungs answers depends on `--ijpath`, so a props table left behind by a
     # test that pointed at an install would be the *install's* menu rows in a test that
@@ -1471,6 +1502,42 @@ GEL_HSCALE = Key(
          "(`GelAnalyzer.java:321-324`), so a factor above 1 can put the plot wider than "
          "the screen the clamp two lines up was protecting. Same `+.gel.hscale=1.0` cell "
          "as its vertical twin and the same reason.",
+)
+
+BINARY_COUNT = Key(
+    ".binary.count", 1,
+    load="Binary.java:23, a static field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — and Binary.java:75 writes it the moment "
+         "the Binary Options dialog is answered, before the operation is even chosen",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="*Count (1-8)*, the number of background neighbours an erode needs before it "
+         "eats the centre pixel — `ByteProcessor.filter`'s `binaryCount` "
+         "(`ByteProcessor.java:648`, `:667`). **The only preference the nine "
+         "`Process ▸ Binary` rows this class backs touch at all**, and the whole of "
+         "`Process ▸ Binary ▸ Options...`'s measured effect: "
+         "`docs/wayfinder/command-effects.tsv:296` records "
+         "`prefs=(+.binary.count=1)` on both specimens and nothing else. A `+` because "
+         "the key was not in the team's `IJ_Prefs.txt` — `grep binary "
+         "docs/wayfinder/ij-prefs-fixture.txt` finds nothing — so the 1 in that cell is "
+         "ij1's own default written straight back out.\n"
+         "\n"
+         "**Its neighbour in the same dialog is not a preference and cannot become one.** "
+         "`Prefs.padEdges` (`pad_edges` above) is a bare static with no load line and no "
+         "save line, so the two checkboxes either side of it in `Binary Options` — "
+         "*Black background*, a loaded bit, and *Pad edges when eroding*, nothing — "
+         "survive a restart differently. That asymmetry is why the measured cell shows "
+         "one key moving and not three.\n"
+         "\n"
+         "**A `CLASS_LOAD` read, so the file reaches this row only on a fresh JVM**: "
+         "`Binary.java:23` is `static int count = (int)Prefs.get(COUNT_KEY, 1)`, an "
+         "initialiser on the class and not on the instance, where `RESIZER_ZERO` below "
+         "is per click. Editing `IJ_Prefs.txt` between two clicks of `Erode` changes "
+         "nothing until ij1 restarts.\n"
+         "\n"
+         "Out of `REGISTRY` for `ENLARGER_DISTANCE`'s reason: that tuple is the audited "
+         "set `tests/test_prefs.py` names key by key, and a dotted per-plugin preference "
+         "joins it only when a ticket audits it there.",
 )
 
 RESIZER_ZERO = Key(

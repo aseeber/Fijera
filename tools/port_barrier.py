@@ -803,8 +803,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `REFUSING_DEFS` for progress against `a non-image top-level window` would have read this
 #: ticket as 1/25 of it; what it actually did is build the superclass all 25 stop at, which
 #: these pins have no way to show at all.
-MODULES = 185               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 214         # defs with a reachable-in-body `raise NotTranscribed`
+#: **185 -> 188, 214 -> 216 and 61 unchanged with
+#: [#412](https://github.com/aseeber/PyFiji/issues/412)**, and the third pin holding still is
+#: the entry worth reading:
+#:
+#:     new         ij1/binary.py, ij1/binary_processor.py, ij1/flood_filler.py
+#:     new raises  byte_processor.filter_, byte_processor.filter_edge
+#:
+#: Three modules and nine rows, and **neither of the two new raises is a row's refusal**.
+#: Both are `_UNREAD_ARMS`: `ByteProcessor.filter`'s switch has seven cases, this ticket read
+#: the two binary ones, and the other five back `Process ▸ Smooth`, `Sharpen` and `Find
+#: Edges` — separate backlog rows whose references nobody has taken. So a transcription that
+#: computed them here would be building three other tickets' answers out of this one's
+#: evidence.
+#:
+#: `WHOLE_BODY_REFUSALS` does not move because neither raise is a whole body: both sit behind
+#: an `if` at the top of a function that goes on to do the work for the arms it *did* read.
+#: That is the shape #301's ruling asks for — the refusal is *in* the transcribed body rather
+#: than behind a `_refuse` helper that would make the body look built — and this is the first
+#: entry where the two refusal pins therefore part company in the *upward* direction, where
+#: #406's entry above records them falling together.
+MODULES = 188               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 216         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 61    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

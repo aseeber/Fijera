@@ -235,22 +235,40 @@ def test_the_edm_argument_matches_no_branch_at_all():
     assert "else\n            IJ.error" not in JAVA
 
 
-def test_the_output_type_static_is_the_one_a_click_always_sees():
-    """`:101`, and the two rows that could move it are both unbuilt.
+def test_the_output_type_static_is_now_reachable_from_one_of_its_two_rows():
+    """`:101`, and **this test's own claim was overturned by
+    [#412](https://github.com/aseeber/PyFiji/issues/412)**.
 
-    `grep` over the pinned tree for `setOutputType(` finds exactly two call sites outside
-    the class — `Binary.java:99` (`Process ▸ Binary ▸ Options...`) and `Selection.java:925`
-    (`Edit ▸ Selection ▸ Make Band...`) — and neither label is registered to a built class.
-    So the `FLOAT`/`SHORT`/`BYTE` half of `run` and all of `showOutput` are reachable in
-    this file and not from the menu, which is `docs/wayfinder/edm-rows.md` §4.
+    It used to read *"the two rows that could move it are both unbuilt"*, and concluded that
+    *"the `FLOAT`/`SHORT`/`BYTE` half of `run` and all of `showOutput` are reachable in this
+    file and not from the menu"*. `grep` over the pinned tree for `setOutputType(` still finds
+    exactly the same two call sites outside the class — `Binary.java:99`
+    (`Process ▸ Binary ▸ Options...`) and `Selection.java:925`
+    (`Edit ▸ Selection ▸ Make Band...`) — and **one of those two labels is now built**, so a
+    user who opens `Binary Options` and picks *32-bit* from the *EDM output:* choice moves a
+    static that #351 recorded as unmovable, and three arms of `EDM.run` plus the whole of
+    `showOutput` become reachable from the menu.
+
+    That is worth a test rather than a sentence, because it is the shape a stale claim takes:
+    nothing about `edm.py` changed and nothing about ij1 changed — a *different* class's row
+    got built, three files away, and a reading that had been measured correctly stopped being
+    true. `docs/wayfinder/edm-rows.md` §4 and `docs/wayfinder/binary-rows.md` §2.
+
+    **What has not changed is what every *measured* click sees.** Both of #412's reference
+    arms drove `Options...` under macro options, where `getNextChoiceIndex` answers the
+    choice's own default — which is `outputTypes[EDM.getOutputType()]`, i.e. the value already
+    in force — so the cell records `BYTE_OVERWRITE` going in and coming back out. The static
+    is reachable and no reference has reached it.
     """
     callers = sorted(path.relative_to(IJ1).as_posix()
                      for path in IJ1.rglob("*.java")
                      if "EDM.setOutputType(" in path.read_text(encoding="utf-8"))
     assert callers == ["ij/plugin/Selection.java", "ij/plugin/filter/Binary.java"]
-    for label in ("Options...", "Make Band..."):
-        factory, _ = executer.COMMANDS[label]
-        assert factory.__name__ == "NotBuilt", label
+    built = {label: executer.is_built(executer.COMMANDS[label][0], label)
+             for label in ("Options...", "Make Band...")}
+    assert built == {"Options...": True, "Make Band...": False}
+    assert executer.COMMANDS["Make Band..."][0].__name__ == "NotBuilt"
+    assert executer.COMMANDS["Options..."][0].__module__ == "pyfiji.ij1.binary"
     assert edm.get_output_type() == edm.BYTE_OVERWRITE
     with pytest.raises(ValueError, match="Invalid type: 4"):
         edm.set_output_type(4)
