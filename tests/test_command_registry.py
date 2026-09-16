@@ -1000,13 +1000,26 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     use. That is `GenericDialog.SAME_ROW_ABSENT`'s rule with the reason inverted — there a
     row could not quote the mechanism it reaches second, here it may not quote the one it
     **is**.
+
+    **95 with [#320](https://github.com/aseeber/PyFiji/issues/320): three rows, two arrivals,
+    no new name — and the two land on two different entries, which is #317's shape rather
+    than #329's.** `Plugins ▸ Macros ▸ Record...` makes `a non-image top-level window` 24 → 25
+    and `Run...` makes `ij.macro.Interpreter` 5 → 6. The ticket's third row is
+    `Plugins ▸ Macros ▸ Install...` and it **runs**, so it reaches this queue not at all.
+
+    **And that third row is why the pair is worth a paragraph.** Every earlier entry here
+    counted a ticket's rows and its arrivals as the same ticket's work; this one is the first
+    where the row that did *not* arrive is the row whose class the tree already had.
+    `ij1/macro_installer.py` has transcribed `install` since #65 with no label registered, so
+    the ticket's cheapest row was the one with the most code behind it and the two refusals
+    are the ones whose classes nobody had read. `docs/wayfinder/macros-rows.md` §1.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 93, (
+    assert sum(counts) == len(live) == 95, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1267,7 +1280,28 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # same one #316's paragraph above states: a row that stops **at** the
                        # superclass's call names the class without a number, and only a row
                        # stopping **inside** it gives it a line.
-                       "Fitter.java", "RoiManager.java", "SyncWindows.java"}, sources
+                       "Fitter.java", "RoiManager.java", "SyncWindows.java",
+                       # **Forty-three as of
+                       # [#320](https://github.com/aseeber/PyFiji/issues/320)**, whose
+                       # three rows add **two** — one per refusal, and both the refusing
+                       # class's own file, which is #335's shape rather than #331's.
+                       #
+                       # `Recorder.java` is `LineWidthAdjuster.java`'s case exactly: the
+                       # statement the sentence names is a constructor's `super("Recorder")`
+                       # and a bare `:50` would point a reader at one word, so the file is
+                       # spelled even though the refusing class is the sentence's own
+                       # subject. `PlugInFrame.java` is re-cited by neither, which keeps the
+                       # rule #329's paragraph states — a row stopping **at** the
+                       # superclass's call names the class without a number.
+                       #
+                       # `Macro_Runner.java` is the odd one and the only underscore in this
+                       # set. Its sentence names `Macro_Runner.runMacro:162` bare — the
+                       # `ThreadLister` convention — *and* `Macro_Runner.java:33-39` with the
+                       # file, because the two are different places: the first is where the
+                       # interpreter is constructed and the second is the row's own arm
+                       # around it. One sentence, one class, two citations, and the set gains
+                       # the name once.
+                       "Recorder.java", "Macro_Runner.java"}, sources
 
 
 # ---------------------------------------------------------------------------

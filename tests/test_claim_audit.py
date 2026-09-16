@@ -1168,7 +1168,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # about a thing it is short of: one is another module's ruling joining because the
         # class became transcribed, and one is lifted out of ij1's window title rather than
         # out of the citation beside it.
-        "Fit" + "ter", "ij.plugin.frame." + "Roi" + "Manager"})
+        "Fit" + "ter", "ij.plugin.frame." + "Roi" + "Manager",
+        # #320's one, and it is the **first member that arrives on the same commit that made
+        # its class transcribed**. Every earlier arrival of this shape was somebody else's
+        # ruling joining later: #329's `RoiManager` came in because another module's #288
+        # sentence suddenly named a class the tree had gained, and #325 measured four rulings
+        # joining at once with none of them changing. This one is both halves at once —
+        # `ij1/recorder.py` is the module and `Record...`'s own sentence is the ruling.
+        #
+        # It is `Chan` + `nels`' shape and it could not have been otherwise. A refusal whose
+        # stopping statement is `super(title)` must quote the title, and this class's title is
+        # its own name: `super("Recorder")`. `Synchronize Windows` is the one row in the tree
+        # where that quote is the *label* instead, and `Curve Fitter` and `ROI Manager` are
+        # two where it is neither — so whether a `PlugInFrame` refusal costs this set an entry
+        # is decided by ij1's choice of window name and by nothing the refusal can do.
+        "Record" + "er"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

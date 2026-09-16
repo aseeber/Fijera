@@ -763,9 +763,18 @@ def _fmt(ext: list[tuple[int, int]]) -> str:
 #: reading. The entries below are unchanged: which copy a citation followed is a question about
 #: how to CORRECT them, and correcting any of them lowers a pin in the same commit.
 #:
-#: Every entry was read against the pinned tree before it was written down. **One of the thirty
-#: is not a wrong citation** and says so: `Opener.allSameSizeAndType@818-819` cites the call
-#: site, and the oracle is the thing that is short there.
+#: Every entry was read against the pinned tree before it was written down. **One of them is not
+#: a wrong citation** and says so: `Opener.allSameSizeAndType@818-819` cites the call site, and
+#: the oracle is the thing that is short there.
+#:
+#: That sentence said *"one of the thirty"* until
+#: [#320](https://github.com/aseeber/PyFiji/issues/320), which read it while paying an entry and
+#: found the table held **29** — a running total in prose, going stale exactly the way
+#: `CLAUDE.md`'s own tool-count sentence has, and for the same reason: nothing derives it. The
+#: count belongs to `len()` and to the report this module prints, so the word is gone rather
+#: than corrected. **The entry count and the site count are different numbers** and always were
+#: — several entries carry two or three sites — so a sentence naming one of them would be
+#: ambiguous even while it was true.
 CITATION_DEBT: dict[str, tuple[int, str]] = {
     "Calibration.calibrated@326-328":
         (1, "#235: `calibrated` is :322-324; :326 is `getFunction`'s javadoc, four lines late"),
@@ -804,8 +813,20 @@ CITATION_DEBT: dict[str, tuple[int, str]] = {
     "LutLoader@596-610":
         (1, "#235: past the end -- LutLoader.java has 460 lines, so the cited span is 136 lines "
             "beyond it and cannot be a slip"),
-    "MacroInstaller.runMacroCommand@505-518":
-        (1, "#235: `runMacroCommand` is :466-479, 39 lines from the cited start"),
+    # **`MacroInstaller.runMacroCommand@505-518` was here and is PAID**
+    # ([#320](https://github.com/aseeber/PyFiji/issues/320)), the first entry of this table to
+    # leave it. #235 measured the span as *"`runMacroCommand` is :466-479, 39 lines from the
+    # cited start"* and the correction turned out to be a rename rather than a renumber: the
+    # body `ij1/macro_installer.is_macro_command` transcribes is ij1's **`isMacroCommand`**
+    # (`:482-492`), a method three lines below the one the sentence named and the one whose
+    # name the function already had. So the site now cites `MacroInstaller.isMacroCommand` at
+    # a span that points into it, and this table has one fewer wrong citation rather than one
+    # relocated.
+    #
+    # Worth a line rather than a silent deletion, because it is this table's own limit read
+    # from inside: the `METHOD` clause asks whether a range points into the method written
+    # beside it, so it could see that the span was wrong and could not see that the *method*
+    # was. A debt entry is a measurement of a disagreement, not a diagnosis of it.
     "Menus.addCheckboxItem@449-456":
         (1, "#235: `addCheckboxItem` is :457-465 -- eight lines, the same eight as "
             "`addPlugInItem` below, which is one copy of the file and not two mistakes"),

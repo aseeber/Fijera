@@ -278,7 +278,18 @@ WINDOW = 4
 #: 179/63 and now 215/70 — from about two and a half to about three, drifting one way and
 #: never below. So a clause set above the larger part is set above roughly three quarters of
 #: the corpus, and the *half*-loss it is written for is comfortably inside its reach.
-POPULATION_FLOOR = 250
+#: **300 with [#320](https://github.com/aseeber/PyFiji/issues/320)**, forced a fifth time, and
+#: by the narrowest margin of the five: `block` 215 -> 257 and `inline` 70 -> 73 over the
+#: eleven landings since #335, of which **eight block sites are this ticket's three modules**.
+#: Take those eight away and `block` is 249 — *one short* of the old floor, so the corpus had
+#: been a single marker item from forcing this bound before the ticket that forced it arrived,
+#: which is the third paragraph's sentence again: this number tracks the corpus and not the
+#: defect rate, and nothing in those eight is a finding. Set above 257 with the same headroom
+#: — about a sixth — for the fifth time. The `block`-over-`inline` ratio across the six
+#: readings this comment records is 103/43, 127/47, 144/50, 179/63, 215/70 and now 257/73 —
+#: about 2.4 rising to about 3.5, drifting one way and never back, so a clause set above the
+#: larger part now sits above more than three quarters of the corpus.
+POPULATION_FLOOR = 300
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
@@ -651,7 +662,22 @@ POPULATION_FLOOR = 250
 #: this pin cannot see it at all, because the raise is in another file. So for these two rows
 #: the count is an **under**-statement of the exposure and every entry above it is an upper
 #: bound on its own. One pin, two directions, and nothing in the number says which.
-ROW_EXPOSURE = 102
+#: **102 -> 103 with [#320](https://github.com/aseeber/PyFiji/issues/320)**, and its one row
+#: is `Plugins ▸ Macros ▸ Install...`. The ticket built three rows and only this one can move
+#: the pin: the other two are `MECHANISM_GAPS` entries and `declared` subtracts those, which
+#: is #317's and #393's sentence for the third time. What is different here is that the module
+#: **gained** the marker with the row rather than having carried it already —
+#: `ij1/macro_installer.py` had been in the tree since #65 with one caller at boot and no
+#: block at all, because nothing it left out was on any row's path until its own row had a
+#: door.
+#:
+#: **And this is the first entry where the exposure is the row's own dialog.** #316's
+#: `Color Threshold...` was the nearest before — every RGB image walks into it — and this is
+#: nearer in one way and further in another: the arm is `showDialog`'s bad-extension refusal,
+#: which a user reaches by picking a file whose name ends in neither `.txt` nor `.ijm` from a
+#: chooser this row opened *for macro files*. So the click that reaches it is a mistake rather
+#: than a specimen, and no image can select it. One pin, and it still cannot say which.
+ROW_EXPOSURE = 103
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
