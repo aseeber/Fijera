@@ -634,7 +634,24 @@ POPULATION_FLOOR = 250
 #: each learned that the hard way about their own test files; this is the same lesson on a
 #: third tool and from the other direction — not a fixture read as a claim, but a real module
 #: invisible until it was staged. **Stage, then `--check`.**
-ROW_EXPOSURE = 100
+#: **100 -> 102 with [#393](https://github.com/aseeber/PyFiji/issues/393)**, which built two
+#: rows in one module and exposed **both**: `ij1/substack_maker.py` carries the block marker
+#: and neither `Make Substack...` nor `Make Subset...` is in `MECHANISM_GAPS`. That is #391's
+#: shape exactly — one module, two rows, one argument, because the class answers two menu
+#: paths off two bare props entries.
+#:
+#: **It is the nearest thing to a user this pin has counted, and the module's own two arms
+#: are at opposite ends of the range the entries above lay out.** The absence *named here* is
+#: `ij.plugin.SubHyperstackMaker`, and `run:37`'s `isHyperStack() || isComposite()` is entered
+#: by any hyperstack or any composite — reachable through `IJ.create_hyper_stack`, which is
+#: #316's `Color Threshold...` distance rather than #391's unreachable branch, and sharper
+#: than either: the row it stops is `Image ▸ Hyperstacks ▸ Make Subset...`, filed under the
+#: submenu named for the images it turns away. The module's **other** refusal is nearer still
+#: — every windowed click stops in `generic_dialog.layout` on `ij.gui.MultiLineLabel` — and
+#: this pin cannot see it at all, because the raise is in another file. So for these two rows
+#: the count is an **under**-statement of the exposure and every entry above it is an upper
+#: bound on its own. One pin, two directions, and nothing in the number says which.
+ROW_EXPOSURE = 102
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

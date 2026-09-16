@@ -737,8 +737,29 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `def` that can refuse, and a `run` that only *calls* one is a `def`
 #: `claim_audit.refusing_functions` reads as a transcription — so the older four contribute
 #: their helper to the count and their `run` to the transcribed set, and these three do not.
-MODULES = 179               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 211         # defs with a reachable-in-body `raise NotTranscribed`
+#: **179 -> 180 and 211 -> 212 with
+#: [#393](https://github.com/aseeber/PyFiji/issues/393), and `WHOLE_BODY_REFUSALS` holds at
+#: 60** — one module, one `def` that can refuse, and 265 lines of Java transcribed around it:
+#:
+#:     branch      substack_maker.SubstackMaker.run   :38
+#:
+#: The entry above is the degenerate case where all three pins move by the module count
+#: because nothing is transcribed; this is the other end of the same axis. `run` is six
+#: statements past its raise and every other method of the class — `run_image`,
+#: `make_substack`, `show_dialog`, `stack_list`, `stack_range` — is transcribed whole, so the
+#: second pin moves by one and the third cannot move at all. Two entries, two rows apiece,
+#: and the pins say the same thing about both.
+#:
+#: **And the two arms this module refuses on are not both counted, because only one is its
+#: own raise.** `run:38` hands every hyperstack and every composite to
+#: `ij.plugin.SubHyperstackMaker` and is the `branch` above; the **windowed** arm stops in
+#: `generic_dialog.layout` on `ij.gui.MultiLineLabel`, a raise that was already here and
+#: already counted — `ij.plugin.ZProjector` and `ij.plugin.LutApplier` are its two existing
+#: customers and this class is the third. So a reader counting refused arms off this pin
+#: would read two rows as having one, which is the same shape as #317's *coverage gained with
+#: no movement* read from the refusing side.
+MODULES = 180               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 212         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 60    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
