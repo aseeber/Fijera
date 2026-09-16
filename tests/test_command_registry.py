@@ -1013,13 +1013,35 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     `ij1/macro_installer.py` has transcribed `install` since #65 with no label registered, so
     the ticket's cheapest row was the one with the most code behind it and the two refusals
     are the ones whose classes nobody had read. `docs/wayfinder/macros-rows.md` §1.
+
+    **94 with [#406](https://github.com/aseeber/PyFiji/issues/406), and it is the first entry
+    in this paragraph that goes *down*.** Every number above is a row ticket adding refusals:
+    the queue has grown at every landing since it was invented, because a submenu ticket's
+    ordinary outcome is to transcribe a class far enough to find out what it needs. This one
+    subtracts, and it subtracts from the largest entry — `a non-image top-level window` 25 →
+    24 — because #406 built `ij.plugin.frame.PlugInFrame` and `Image ▸ Adjust ▸ Line Width... `
+    came back. One label of twenty-five, so the vocabulary entry keeps twenty-four customers
+    and `test_no_declared_mechanism_is_dead_vocabulary` is not in play.
+
+    **What the single label buys is the shape of the other twenty-four, and it is not the
+    shape #406's body predicted.** That body reads the entry as *"`ij.plugin.frame.PlugInFrame`
+    **is** the mechanism for most of the 25"*; derived off the sentences,
+    `tests/test_plug_in_frame.py` §5 finds the 24 naming **seven** different window classes,
+    with `PlugInFrame` at six and `ij.plugin.frame.Editor` at eight. So one vocabulary name
+    covers seven mechanisms — `MECHANISM_NAMES` keys on what *kind* of thing is missing — and
+    a ticket that built one of the seven could free only the labels that named it.
+
+    That is what makes this queue the right instrument to watch the claim on: the entry will
+    fall in groups of six, eight, three, two, two, two and one as each window class lands, and
+    a fall of a different size means a sentence was pointing at the wrong class.
+    `docs/wayfinder/non-image-windows.md` §3 is the argument for stopping at one.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 95, (
+    assert sum(counts) == len(live) == 94, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1177,6 +1199,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # *inside* it; this one does not, because the row stops at the call and the class below
     # is named without a number. `ImageRoi.java`'s rule, read at the granularity of one
     # sentence rather than one class.
+    #
+    # **And `LineWidthAdjuster.java` left the set with
+    # [#406](https://github.com/aseeber/PyFiji/issues/406), which is the first departure this
+    # set has had.** The paragraph above is kept whole rather than rewritten, because the two
+    # halves of it came apart in exactly the way it predicted: the row's own file goes when
+    # the row goes, and `PlugInFrame.java` stays — put there by `frame_commands`' sentence,
+    # which stops *inside* the constructor and still refuses. A set that only ever grows
+    # cannot show that distinction; one departure does.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -1222,11 +1252,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # `BatchProcessor.java`'s 482 lines for a gap that is six lines of
                        # `ij/gui/GUI.java`, which is the argument this set was added to make.
                        "GUI.java",
-                       # **Thirty-five as of
-                       # [#316](https://github.com/aseeber/PyFiji/issues/316)** — see the
-                       # paragraph above the `sources` line for why its one row cites its own
-                       # class's file and does not re-cite the superclass's.
-                       "LineWidthAdjuster.java",
+                       # **`LineWidthAdjuster.java` was thirty-five as of
+                       # [#316](https://github.com/aseeber/PyFiji/issues/316) and is the first
+                       # name this set has ever *lost***:
+                       # [#406](https://github.com/aseeber/PyFiji/issues/406) built
+                       # `ij.plugin.frame.PlugInFrame`, the row runs, and its sentence is gone
+                       # with it. Every entry above and below arrived; this is what a
+                       # departure looks like, and it is worth a comment rather than a
+                       # deletion because three later entries still cite it *by name* for its
+                       # rule — #329's three files and #320's `Recorder.java` all spell the
+                       # file because the statement they name is a constructor's
+                       # `super(title)` and a bare line number would point at one word. The
+                       # rule outlives the specimen, so the specimen stays readable here.
+                       #
+                       # `PlugInFrame.java` does **not** leave with it, and that is the other
+                       # half of #316's paragraph coming good: this row named the superclass
+                       # without a number, so it never put it in the set —
+                       # `frame_commands`' sentence did, and that row still refuses.
                        # **Thirty-six as of
                        # [#301](https://github.com/aseeber/PyFiji/issues/301)**, whose
                        # four rows add **one** — and three of the four add none, which is

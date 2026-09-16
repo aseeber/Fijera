@@ -68,6 +68,15 @@ class WindowManagerState:
         #: (Frames and Dialogs)"*. A `list` because ij1's is a `Vector` and #172 measured
         #: that the duplicate matters; see `get_all_non_image_windows`.
         self._non_image: list = []
+        #: `frontWindow`, `WindowManager.java:22`, and `frontFrame`, `:24` — **two fields for
+        #: one fact in ij1 and one here**, which is the only reduction in this pair. Java
+        #: needs both because `getFrontWindow()` (`:154-156`) is declared to return a `Frame`
+        #: while `setWindow(Window)` can be handed a `Dialog`, so the second field is the
+        #: narrowed copy. Python has no such declaration to satisfy, and nothing in this port
+        #: asks the two questions separately. Arrived with
+        #: [#406](https://github.com/aseeber/PyFiji/issues/406), whose frame sets it on every
+        #: activation.
+        self._front_window = None
 
     # -- WindowManager.getCurrentImage, WindowManager.java:96-105 ----------
     @property
@@ -389,9 +398,21 @@ class WindowManagerState:
         and the main window (`WindowOrganizer.java:180-184`), and with no list that middle
         loop would have been a silence rather than a walk.
 
-        **`ij.plugin.CommandFinder` is the one caller PyFiji has**, and it registers from
-        inside `setVisible` rather than from its constructor (`CommandFinder.java:476-481`)
-        — which is why `ui/command_finder.py` calls this on show and not on build.
+        **What a registered window has to be.** ij1 requires a `java.awt.Window` and casts to
+        `Frame` or `Dialog` to ask its title; the protocol here is one method, `get_title()`,
+        and `get_non_image_titles`, `get_window` and `get_frame` below are its three readers.
+        `window_manager.to_front` adds `to_front()` for the same reason and by the same rule:
+        `ij1/` names the method and `ui/` supplies it, so nothing in this file knows what a
+        widget is. `ui/plug_in_frame.PlugInFrame` carries both, which is what
+        [#406](https://github.com/aseeber/PyFiji/issues/406) built.
+
+        **`ij.plugin.CommandFinder` was the one caller PyFiji had** until #406, and it
+        registers from inside `setVisible` rather than from its constructor
+        (`CommandFinder.java:476-481`) — which is why `ui/command_finder.py` calls this on
+        show and not on build. A `PlugInFrame` subclass is the other convention and the
+        commoner one: `LineWidthAdjuster.java:35` calls `WindowManager.addWindow(this)` from
+        the constructor, forty-four lines before its `show()`. The two are not a choice
+        somebody made twice — they are two classes' own code, and this method is indifferent.
         """
         if win is None:                                       # :295
             return
@@ -444,6 +465,122 @@ class WindowManagerState:
         """
         return tuple(self._non_image)                         # :209-217
 
+    def get_non_image_titles(self):
+        """`getNonImageTitles()`, WindowManager.java:219-230 — **the reference's `wins=` term,
+        spelled by ij1 itself.**
+
+        Every `wins=` cell in `docs/wayfinder/command-effects.tsv` is this array joined by
+        `|`: `tools/command_effects.js` calls it before a row and after it, and the difference
+        is what a row is recorded as having opened. So this is not a convenience over
+        `get_all_non_image_windows` above — it is the one method whose output a committed cell
+        is literally made of, which is why `Image ▸ Adjust ▸ Line Width... ` can be graded
+        against `wins=Results|Line Width` (`:162`) with no screen involved.
+
+        **Order is the list's**, not sorted: ij1 walks the `Vector` in registration order and
+        so does the reference, which is what makes `Results|Line Width` a stronger statement
+        than a set would be — the Results table was registered first.
+
+        `win instanceof Frame ? getTitle() : getTitle()` (`:224`) is one call written twice
+        because Java needs the cast; `get_title()` is the protocol member a registered window
+        carries here — see `add_window`.
+        """
+        return tuple(win.get_title() for win in self._non_image)   # :221-228
+
+    # -- the front window, WindowManager.java:22,154-156,436-451 ------------
+    def set_window(self, win):
+        """`setWindow(Window)`, WindowManager.java:435-441 — *"The specified Window becomes
+        the front window."*
+
+            frontWindow = win;
+            if (win instanceof Frame)
+                frontFrame = (Frame)win;
+
+        Two statements collapsed into one field; see `_front_window` for why the pair exists
+        in Java and not here.
+
+        **The `Frame` overload (`:443-451`) is a different method and its extra arm is a named
+        absence.** It keeps `frontTable` pointing at the last `TextWindow` that was neither an
+        `Editor` nor the Log, which is how `Analyze ▸ Summarize` finds a results table to
+        append to. PyFiji has no `ij.text.TextWindow` — it is the other half of the
+        *non-image top-level window* mechanism, and `ij1/text_file_reader.py` and the nine
+        `New` rows of #294 all still wait on it — so there is no window here that could ever
+        satisfy that test. When there is, the overload is a second method rather than a branch
+        in this one, exactly as ij1 has them.
+
+        Called from a `PlugInFrame`'s activation and focus-gained paths
+        (`PlugInFrame.java:45-51`), which is the only writer this port has.
+        """
+        self._front_window = win                              # :437-440
+
+    @property
+    def front_window(self):
+        """`getFrontWindow()`, WindowManager.java:153-156 — `return frontFrame`.
+
+        A property rather than a method for `current_image`'s reason: it reads a field and
+        answers a question, and the module docstring's arrangement is that such a read looks
+        like an attribute. **Nothing in this port reads it yet** — ij1's readers are
+        `IJ.getInstance`-adjacent window bookkeeping and the `Window` menu's own rows, both
+        still fog on the map — and it is here because `set_window` has to write *somewhere*
+        for the write to be the statement. `options.py`'s ruling again.
+        """
+        return self._front_window                             # :155
+
+    # -- lookup by title, WindowManager.java:524-550 ------------------------
+    def get_window(self, title):
+        """`getWindow(String)`, WindowManager.java:524-535 — ij1's own *"Returns the window (a
+        Frame or a Dialog) with the specified title, or null if a window with that title is
+        not found."*
+
+        The `nonImageList` walk is here. **`getImageWindow(title)`'s fallback (`:534`) is
+        not**, and it is a named absence rather than a silent one: ij1 ends by searching the
+        open images for one whose title matches and returning *its* window, so
+        `getWindow("blobs.gif")` answers with an `ImageWindow`. `ImagePlus.win` is held
+        opaquely here (`image_plus.py:739`) and `WindowManagerState` keeps images rather than
+        image windows — the class docstring's first sentence — so there is no object to
+        return. A caller asking for an image by title has `get_image` and the ID list;
+        a caller asking for *this* — a non-image window by its title — is what the method is
+        for and what `PlugInFrame` populates.
+
+        First match wins, and duplicates are reachable: #172 measured two `Control Panel...`
+        windows, so this answers with the older of the two.
+        """
+        for win in self._non_image:                           # :526-533
+            if title == win.get_title():
+                return win
+        return None                                           # `:534`'s image fallback: see above
+
+    def get_frame(self, title):
+        """`getFrame(String)`, WindowManager.java:536-550 — marked *"Obsolete; replaced by
+        getWindow()"* in ij1 and **kept anyway, because the two do not agree**.
+
+        Same walk, same first-match rule, and then three lines that are the reason this is not
+        an alias:
+
+            Frame frame = getImageWindow(title);
+            if (frame==null) {
+                Window win = getWindow(title);
+                if (win!=null)
+                    frame = new Frame("Proxy");
+            }
+            return frame;
+
+        A caller that names a `Dialog` gets back **a brand-new empty `Frame` titled
+        "Proxy"** — not the dialog, not null. That is ij1 keeping a method's declared return
+        type honest at the cost of answering with an object that is not the window asked for,
+        and a macro calling `getFrame` on a dialog gets a window it can neither read nor
+        close.
+
+        PyFiji reaches neither arm and says so rather than reproducing them: every member of
+        `_non_image` is a top-level frame (nothing here registers a dialog — `ui/generic_dialog`
+        is modal and unregistered), so the walk either finds the window or there is nothing to
+        proxy for; and `getImageWindow` is the same absence `get_window` above names. So this
+        method's whole *divergence* is an arm no input in this tree can take.
+        """
+        for win in self._non_image:                           # :538-543
+            if title == win.get_title():
+                return win
+        return None                                           # `:544-549`: see above
+
     def reset(self):
         """Not ij1's — there is no way to empty ij1's window list, because
         quitting the application is how ij1 does it. Tests need one."""
@@ -451,6 +588,7 @@ class WindowManagerState:
         self._current = None
         self._temp.clear()
         self._non_image.clear()
+        self._front_window = None
 
 
 def to_front(win):

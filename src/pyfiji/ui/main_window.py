@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (command_finder, executer, gui, image_canvas, image_plus,
-                        imagej, macro_installer, menus)
+                        imagej, line_width_adjuster, macro_installer, menus)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -301,6 +301,14 @@ class MainWindow(QWidget):
         # does with its two callers.
         command_finder.show_listener = self._open_command_finder
         self.marshal.command_finder.connect(self._open_finder_window)
+        # The eighth seam, and the first that is about a **class** rather than a window:
+        # `ij.plugin.frame.PlugInFrame`, whose constructor *is* the command for eleven ij1
+        # classes and which 25 of the mechanism queue's 95 labels stopped at until #406.
+        # One slot for every subclass — the payload is a factory, see
+        # `ui/command_thread.Marshal.plug_in_frame` — and each subclass keeps its own window
+        # in its own module static, as ij1's do, so there is nothing here to remember.
+        line_width_adjuster.show_listener = self._open_line_width_adjuster
+        self.marshal.plug_in_frame.connect(self._build_plug_in_frame)
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -928,6 +936,65 @@ class MainWindow(QWidget):
             box["error"] = e
         finally:
             box["done"].set()
+
+    # -- ij.plugin.frame.PlugInFrame's far end, for #406 --------------------
+    def _open_plug_in_frame(self, factory):
+        """`Marshal.plug_in_frame`'s near end — runs on whatever thread the command is on.
+
+        `_open_command_finder`'s mechanism exactly, and for its reason: ij1 builds the frame
+        inside a constructor `Executer` is running on a command's own thread, Qt forbids
+        building a widget there, and the caller needs the window back because it keeps it in
+        a static. So it emits and waits; a same-thread emit is delivered directly and a
+        cross-thread one is queued, one emit for both of ADR 0009's entry points.
+
+        `factory` is a class rather than an instance — the whole point of one seam for every
+        `PlugInFrame` subclass. It is called on the GUI thread with this window as parent.
+        """
+        box = {"done": threading.Event(), "win": None, "error": None}
+        self.marshal.plug_in_frame.emit((factory, box))
+        box["done"].wait()
+        if box["error"] is not None:
+            raise box["error"]
+        return box["win"]
+
+    def _build_plug_in_frame(self, payload):
+        """The GUI-thread end. Always sets the Event, however it goes.
+
+        The `finally` is load-bearing for `_open_shown_image`'s reason: a throw in here would
+        otherwise park the command thread on `wait()` for the rest of the session with nothing
+        on screen to say why.
+
+        **`show()` is here and not in the constructor**, where `LineWidthAdjuster.java:79`
+        has it. The suite builds these windows and never shows them —
+        `tests/conftest.py`'s rule is that nothing in it paints on anybody's desktop — and
+        `ui/command_finder.CommandFinderWindow` made the same split for the same reason. What
+        the constructor keeps is everything ij1 does *before* `show()`, which includes
+        `WindowManager.addWindow` at `:35`; so a window built and not shown is already
+        registered, and `get_non_image_titles()` answers with it. That is not a convenience —
+        it is ij1's own order, and it is why the row's committed cell can be graded with no
+        screen.
+        """
+        factory, box = payload
+        try:
+            win = factory(self)
+            win.show()                                      # LineWidthAdjuster.java:79
+            win.raise_()
+            box["win"] = win
+        except BaseException as e:                          # noqa: BLE001
+            box["error"] = e
+        finally:
+            box["done"].set()
+
+    def _open_line_width_adjuster(self):
+        """`line_width_adjuster.show_listener` — `Image ▸ Adjust ▸ Line Width... `.
+
+        The import is inside for `_open_finder_window`'s reason: `ui/line_width_adjuster`
+        imports Qt widgets this module does not otherwise need, and a module-level import
+        would make every `ui/` consumer pay for a window most sessions never open.
+        """
+        from pyfiji.ui.line_width_adjuster import LineWidthAdjusterWindow
+
+        return self._open_plug_in_frame(LineWidthAdjusterWindow)
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

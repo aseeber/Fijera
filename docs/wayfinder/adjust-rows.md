@@ -23,6 +23,17 @@ The modules are `src/pyfiji/ij1/canvas_resizer.py`, `ij1/color_thresholder.py`,
 | tickets | 83 | **83** — the submenu ticket survives on its three `NeedsMechanism` rows |
 | mechanism queue, labels | 83 | **84**; `a non-image top-level window` 20 → **21** |
 
+> **Superseded in one row by [#406](https://github.com/aseeber/PyFiji/issues/406), and in
+> nothing else.** That ticket built the mechanism `Line Width... ` was filed under —
+> `ui/plug_in_frame.PlugInFrame` — so the submenu is now **4 of 4 running**, the backlog is 237
+> and the queue's entry is 24. Everything below stands, including §1's whole argument: the two
+> `PlugInFrame`s in this submenu are *still* told apart by their cells rather than by the class
+> hierarchy, and what changed is the outcome and not the reason. `Color Threshold...` runs
+> because its `IJ.error` guard returns two statements above a frame it never builds;
+> `Line Width... ` runs because the frame exists. The table row *PyFiji's answer:
+> `NeedsMechanism`* in §1 is that ticket's reading on the day it landed and is kept as such.
+> `docs/wayfinder/non-image-windows.md`.
+
 ## 1. Two `PlugInFrame`s in one submenu, and the one key their cells share says opposite things
 
 `Color Threshold...` and `Line Width... ` are both `ij.plugin.frame.PlugInFrame` subclasses

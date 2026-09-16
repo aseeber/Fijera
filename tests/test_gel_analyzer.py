@@ -525,6 +525,24 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     **two**-argument constructor took `path=` and opened the harness's own file; the pair is
     the only place in this repo where one ticket's two cells differ by a constructor.
     `tests/test_macros_rows.py` grades both by shape.
+
+    **Thirty-seven to thirty-eight with [#406](https://github.com/aseeber/PyFiji/issues/406),
+    and the one new row joined this list by starting to work.** Every arrival above is a row a
+    ticket *built*; `Image ▸ Adjust ▸ Line Width... ` was on the tree already, refusing, and
+    crossed onto this list the moment `cs.is_built` began answering yes for it. So the list's
+    own membership rule is doing exactly what it says — *built rows whose cell this instrument
+    cannot check* — and the thirteenth reading is that the two halves of that phrase move
+    independently: nothing about the cell changed.
+
+    Its cell is `("wins",)`, a window and nothing else, which ties the record `Find Commands...`
+    held alone. Those two rows reached the same shape from opposite ends: that one is
+    `ij.plugin.CommandFinder`, whose window `ui/` had drawn since #15 and whose row #321
+    registered on finding nothing missing, and this one is `ij.plugin.frame.LineWidthAdjuster`,
+    whose window did not exist until #406 built the superclass it stops at. What makes both
+    blind is neither of those — `wins` is `WindowManager.getNonImageTitles()` joined by `|` and
+    `cs.PRODUCED` holds no window at all — so the instrument's gap is one window short of
+    every row that opens one, and `tests/test_plug_in_frame.py` grades this cell instead, by
+    deriving the reference's own **delta** out of `obs_a`.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -544,19 +562,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 37, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 38, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results", "Color Threshold...",
                              "Concatenate...",
                              "Copy to System",
                              "Distance Map", "Find Commands...", "Gel Analyzer Options...",
                              "Image Sequence...", "Install...", "Inverse FFT", "LUT... ",
+                             # #406's one -- see the docstring's thirteenth reading.
+                             "Line Width... ",
                              "Make Subset...", "Make Substack...",
                              "Merge Channels...", "Redisplay Power Spectrum",
                              "Remove NaNs...", "Split Channels", "Stack From List...",
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and twenty-seven with nothing answerable beside it")
+        "and twenty-eight with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -569,6 +589,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # `Find Commands...` below held the previous record with a window alone. Its reason is the
     # sweep's **dismisser** rather than its suppression — see the docstring's twelfth reading.
     assert shapes["Install..."] == ("threw",), "and this one is a throw alone"
+    # #406's, and it is the **second** row on this list whose whole cell is a window: the
+    # record `Find Commands...` set alone is now shared, and the two got there by opposite
+    # routes. That row is `ij.plugin.CommandFinder`, whose window `ui/` had drawn since #15 and
+    # whose row was registered in #321 because nothing was missing; this one is
+    # `ij.plugin.frame.LineWidthAdjuster`, whose window did not exist at all until #406 built
+    # the superclass it stops at. Same cell, same blindness, and the reason the instrument
+    # cannot answer either is the same in both: `wins` is a title list and `PRODUCED` has no
+    # window in it.
+    assert shapes["Line Width... "] == ("wins",), "a window alone, as `Find Commands...` is"
+    assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
+        "Find Commands...", "Line Width... "]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.

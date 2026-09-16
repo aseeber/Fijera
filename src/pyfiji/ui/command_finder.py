@@ -132,6 +132,20 @@ class CommandFinderWindow(QWidget):
         WindowManager.remove_window(self)                  # :484
         command_finder.frame = None                        # :486
 
+    def get_title(self):
+        """`java.awt.Frame.getTitle()` — the second member of the registered-window protocol.
+
+        `ij1/window_manager.add_window` names it and `get_non_image_titles`, `get_window` and
+        `get_frame` read it ([#406](https://github.com/aseeber/PyFiji/issues/406)). This
+        window had been registered since #326 with no way to be *found*, which nothing noticed
+        because `WindowOrganizer.showAll` walks the list and asks each member for nothing.
+
+        Qt's own `windowTitle()` is the answer and the method exists to keep that name on this
+        side of the seam: `ij1/` must not spell a Qt method, which is the same rule
+        `ui/image_window.to_front` follows.
+        """
+        return self.windowTitle()
+
     def to_front(self):
         """`java.awt.Window.toFront()` — what `Window ▸ Show All` does to a registered window.
 

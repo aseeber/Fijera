@@ -1,0 +1,250 @@
+# `ij.plugin.frame.PlugInFrame` — the queue's largest entry is seven mechanisms wearing one name
+
+[#406](https://github.com/aseeber/PyFiji/issues/406). `a non-image top-level window` has been
+the largest entry of `command_survey`'s mechanism queue since the queue was invented, and when
+this ticket was raised it held **25 of the queue's 95 labels** — more than three times the next
+name. This ticket builds `ij.plugin.frame.PlugInFrame`, the 59-line `java.awt.Frame` six of
+those labels stop at, and turns one row green: `Image ▸ Adjust ▸ Line Width... `. Six and not
+twenty-five is §1, and it is the half the ticket body had wrong. **No Fiji was launched, no
+`jjs` was run and no reference was taken**: every figure below comes off `docs/wayfinder/command-effects.tsv`,
+`docs/wayfinder/ij-prefs-fixture.txt` and the pinned 1.54p tree under `build/ij1src/`.
+
+The modules are `src/pyfiji/ui/plug_in_frame.py`, `src/pyfiji/ui/line_width_adjuster.py`,
+`src/pyfiji/ij1/line.py` and `src/pyfiji/ij1/line_width_adjuster.py`, with four methods added
+to `ij1/window_manager.py`, one to `ij1/image_plus.py` and one to `ij1/roi.py`; the evidence is
+`tests/test_plug_in_frame.py`.
+
+| | before | after |
+| --- | --- | --- |
+| rows of `Image ▸ Adjust` that run | 3 of 4 | **4 of 4** |
+| mechanism queue, labels | 95 | **94**; `a non-image top-level window` 25 → **24** |
+| new mechanism names | — | **0** |
+| purpose-built references taken | — | **0** |
+| committed cells asserted | — | **2** — one row × two specimens, agreeing first run |
+| backlog rows | 238 | **237** |
+| tickets | 82 | **81** — the *submenu* half, 23 → 22, which no earlier entry has moved |
+| `port_barrier` modules / refusing defs / whole-body | 182 / 215 / 62 | **185 / 214 / 61** |
+
+## 1. The entry is one name over seven window classes, and #406's body said otherwise
+
+The ticket body reads the queue's largest entry as *"`ij.plugin.frame.PlugInFrame` **is** the
+mechanism for most of the 25"*. Derived off the refusal sentences themselves — one sentence per
+label, each naming the window class it stops in front of — the 24 that remain split **seven**
+ways:
+
+| window class named | labels |
+| --- | --- |
+| `ij.plugin.frame.Editor` | 8 |
+| `ij.plugin.frame.PlugInFrame` | **6** |
+| Fiji's own Script Editor, through ij1-patcher's `createMacro` | 3 |
+| `ij.plugin.frame.PlugInDialog` | 2 |
+| `ControlPanel`'s `TreePanel` (`javax.swing.JFrame`) | 2 |
+| `ij.text.TextWindow` | 2 |
+| `ij.plugin.Text` | 1 |
+
+So the class this ticket built is the **second** largest group and answers a quarter of the
+entry, and three of the other six are not `PlugInFrame` subclasses at all:
+`ij.plugin.frame.PlugInDialog` is a `java.awt.Dialog`, `ij.text.TextWindow` extends `Frame`
+directly, and `ControlPanel`'s panel is Swing.
+
+That is not a defect in `MECHANISM_NAMES`. The vocabulary keys on **what kind of thing is
+missing**, and every one of the seven is a top-level window that is not an image — which is
+exactly the right granularity for a queue whose job is to rank *what is in the way*, and the
+wrong granularity for predicting how many labels a ticket will free. The reading to carry
+forward is the second half: the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1 as each
+window class lands, and **a fall of a different size means a sentence was pointing at the wrong
+class**. `tests/test_command_registry.py` is where that is written down beside the count.
+
+## 2. 59 lines of Java, and the load-bearing two are empty
+
+`PlugInFrame.java` is `extends Frame implements PlugIn, WindowListener, FocusListener` (`:8`)
+and four things:
+
+    :12-25   the constructor — super(title), enableEvents, this.title, the two listeners,
+             a Linux background colour and the ImageJ icon
+    :27-28   public void run(String arg) { }
+    :30-43   windowClosing -> close() = dispose() + WindowManager.removeWindow(this)
+    :45-51   windowActivated / focusGained -> WindowManager.setWindow(this)
+
+**`:27-28` is the finding.** For every subclass the *constructor* is the command: `IJ.runPlugIn`
+builds the object, the constructor draws the window and returns, and then the `PlugIn` entry
+point does nothing. That is why a row backed by one of these classes can be entirely below a
+`super()` call, and why `ij1/line_width_adjuster.py` and `ij1/color_thresholder.py` both
+transcribe a constructor into a method called `run`.
+
+Four constructor statements have no counterpart and each for its own reason, written up in the
+module: `enableEvents` is AWT asking to be delivered events Qt delivers unasked; the two
+`addXListener(this)` calls are spelled by overriding handlers instead; the Linux background is
+a branch ADR 0001 does not take; and **the ImageJ icon is a real gap in `ui/main_window.py`** —
+`grep -rn setWindowIcon src/pyfiji/` finds nothing, so PyFiji has no icon image to give a
+frame, and ADR 0001's bar for window chrome is perceptual.
+
+**Registration is the subclass's statement, not this class's.** `PlugInFrame`'s constructor
+never calls `WindowManager.addWindow`; `LineWidthAdjuster.java:35` does, forty-four lines
+before its own `show()`, and `ij.plugin.CommandFinder` registers from `setVisible` instead
+(`CommandFinder.java:477-480`). Putting the call in the superclass would have been the easy
+simplification and the wrong one — it would register `ij.plugin.frame.ColorThresholder`'s
+abandoned frame, the one its `IJ.error` guard walks away from. `tests/test_plug_in_frame.py`
+pins that absence, because it is the sort of thing a mechanism ticket can talk itself out of.
+
+## 3. One row, and the argument for stopping at one
+
+#150's landing rule, quoted from the map's index: *a mechanism ticket is not done until at
+least one row that refused before it now runs, with its cell asserted.* The row is
+`Image ▸ Adjust ▸ Line Width... `, nominated in the ticket body and taken, and the reason it is
+the cheapest is §4.
+
+The argument for **not** doing more is §1's table read the other way. Building a second label
+from the same group means transcribing a second ij1 class's window in full —
+`ij.plugin.frame.Commands`' `java.awt.List` of twenty rows, `ij.plugin.frame.Fitter`'s simplex
+plot, `ij.plugin.frame.RoiManager`'s 2,987 lines — and each of those is a row ticket with its
+own cells and its own reference. A ticket that did three of them would be three row tickets
+wearing one number, which is exactly the shape ADR 0014 and #142's ticket unit exist to
+prevent. What this ticket owes the other six is the *frame*, and they have it.
+
+Two of the 24 are unlike the rest and the body said so rather than building them:
+`ROI Manager...` is the one entry of `MECHANISM_NAMES` that is itself a menu row's backing
+class (#329, and the two-step dependency the queue has no edges to show), and `Record...` is
+the most-named absent class in the port — 36 of 182 modules (#320). Both are asserted as
+members of the remaining 24, so whichever ticket discharges either comes through this file.
+
+## 4. The cell is a delta, and `wins=` is a method
+
+`command-effects.tsv:162` is the whole of what the reference recorded, identical on both
+specimens:
+
+    after_a = after_b = wins=Results|Line Width
+    obs_a   = obs_b   = wins=Results>Results|Line Width
+
+`obs` is the change and `after` is the state, so the click's entire observable is **one window
+gained, titled `Line Width`, appended after the one already there**. No preference moved, no
+image changed, nothing was logged.
+
+That cell is gradeable at tier 1 because `wins=` is not a screenshot: it is
+`WindowManager.getNonImageTitles()` (`WindowManager.java:219-230`) joined by `|`, taken before
+and after every click by `tools/command_effects.js`. So a window's *existence* was recorded for
+527 rows by an instrument that never took a pixel, and this ticket transcribes the method the
+recording was made with — `ij1/window_manager.get_non_image_titles`.
+
+**The `Results` half cannot be reproduced and the delta can**, which is what
+`tests/test_plug_in_frame.py` asserts. The precondition's `wins=2` is a Results table and the
+main window; `Results` is an `ij.text.TextWindow`, which is *another* of §1's seven groups and
+is still nobody's ticket. So the test derives the gained titles from the reference's own `obs`
+term and compares those, rather than pretending to a set it cannot build.
+
+`WindowManager` gained four methods for this: `get_non_image_titles` (`:219-230`), `set_window`
+(`:435-441`), `get_window` (`:524-535`) and `get_frame` (`:536-550`), plus the `frontWindow`
+field. The protocol a registered window has to carry is now two methods — `get_title()` and
+`to_front()` — and `ui/command_finder.CommandFinderWindow` had been registered since #326 with
+**no way to be found**, which nothing noticed because `WindowOrganizer.showAll` walks the list
+and asks each member for nothing.
+
+Two of the four are divergences worth stating rather than smoothing:
+
+* `getWindow`'s **`getImageWindow(title)` fallback** (`:534`) is absent. ij1 ends by searching
+  the open images for one whose title matches and returning its window; `ImagePlus.win` is
+  held opaquely here and `WindowManagerState` keeps images rather than image windows, so there
+  is no object to return.
+* `getFrame` answers a `Dialog` with **a brand-new empty `Frame` titled `"Proxy"`**
+  (`:544-548`) — not the dialog and not null, which is ij1 keeping a declared return type
+  honest at the cost of handing back an object that is not the window asked for. No input in
+  this tree reaches it: nothing here registers a dialog.
+
+## 5. `ij.gui.Line`'s width is stored on `ij.gui.Roi`, and a named absence had it backwards
+
+`ij1/roi.py`'s `set_default_stroke_width` carried this since it was written:
+
+> `Line.setWidth(1)` for a width above 1 (`:1793-1794`) has no counterpart: PyFiji has no
+> `ij.gui.Line` class — a line is a `Roi` with `type == LINE` — so `Line.lineWidth` and
+> `Line.widthChanged` (`Line.java`'s statics, set together at `setWidth`'s last two lines) do
+> not exist here.
+
+**Half of that is wrong at the source.** `lineWidth` is not `Line`'s static — it is
+`Roi.java:73`, `protected static int lineWidth = 1`, declared on the superclass. `Line`
+contributes the two *accessors* (`Line.java:605-626`) and `widthChanged` (`:21`). So the
+absence was never the field; it was the two methods.
+
+That split is why `Roi.setDefaultStrokeWidth` has to **call** `Line.setWidth(1)` instead of
+assigning: a subclass's static method is the only public writer of its superclass's protected
+field. `src/pyfiji/ij1/line.py` is those two methods, the statement at `Roi.java:1793-1794` is
+now made, and its arm stays dormant — the clamp puts the field at 0 from below and only a value
+*above 1* takes the branch, so `docs/wayfinder/empty-cells.tsv`'s ruling for that row is
+unmoved.
+
+Two readings fell out of transcribing them:
+
+* **`widthChanged` has no reader in ij1 1.54p at all.** `grep -rn widthChanged build/ij1src/`
+  finds exactly two sites, the declaration and `setWidth`'s last line. It is a write-only
+  static in the original, not one PyFiji has failed to reach.
+* **`Line.setWidth`'s upper clamp is not a constant.** 500 is the floor of the ceiling: above
+  it, ij1 asks the front image for its width and height and raises the cap to the larger
+  (`:615-622`). So the same call with the same argument answers differently depending on what
+  is in front, and it does so without erroring — which is reachable from this row's own text
+  field, since that path is unbounded by the slider's 300.
+
+## 6. A live widget over a dead branch, and a stroke colour with nowhere to go
+
+`LineWidthAdjuster`'s window is a scrollbar, a four-column text field and a *Spline fit*
+checkbox. Two of the three work; the third cannot be ticked, and the reason is one absence
+asked twice.
+
+`isSplineFit` (`:144-151`) and `itemStateChanged` (`:184-209`) both guard on
+`roi instanceof PolygonRoi`, and **PyFiji has no `ij.gui.PolygonRoi`**: ADR 0007 §6 makes a
+polygon a `Roi` whose vertices are `xs`/`ys`, so there is no subclass for `instanceof` to match
+and no `isSplineFit()`, `fitSpline()` or `removeSplineFit()` to delegate to.
+`line_width_adjuster.is_polygon_roi` is that one answer written once, so the two callers cannot
+drift apart. The observable is one ij1 itself produces — a user with a rectangle selected sees
+the box snap back — and the *reason* is this port's, which is why both are stated: they come
+apart the day a `PolygonRoi` exists.
+
+`Roi.updateWideLine` (`Roi.java:2045-2054`) is three statements of four. The fourth gives a
+selection that has no colour of its own a **translucent** copy of the ROI colour — alpha 77 of
+255, so a band twenty pixels wide still shows the pixels beneath it. `Roi.stroke_color` here is
+a three-tuple and `ui/painter.py` has no alpha channel for a stroke, so there is nowhere to put
+the 77. Assigning the opaque colour instead would hide the pixels the widget exists to let you
+see, which is the wrong half of the divergence to take, so the arm assigns **nothing** and the
+selection keeps `stroke_color is None` — which `Roi.color()` already answers with the ROI
+colour. Same hue, wrong opacity, and no colour written into a blob the user never chose.
+
+## 7. Two orders reversed, and why neither is observable
+
+**ij1 builds the frame before it tests its own singleton.** `LineWidthAdjuster.java:30` is
+`super("Line Width")` and `:31-34` is `if (instance!=null) {toFront; return;}`, so a second
+click builds a whole `java.awt.Frame` and abandons it. `ij1/line_width_adjuster.run` tests
+first. The divergence is checkable rather than arguable: the abandoned frame is never shown,
+never registered and never titled on screen, and `command-effects.tsv` drives each row once per
+specimen so no cell distinguishes the two orders.
+
+**`show()` moved out of the constructor.** `:79` shows the window; here `ui/main_window.
+_build_plug_in_frame` does, because `tests/conftest.py`'s rule is that nothing in the suite
+paints on anybody's desktop. What the constructor keeps is everything ij1 does *before* `:79`,
+and that includes `WindowManager.addWindow` at `:35` — so a window built and not shown is
+already registered, and `get_non_image_titles()` answers with it. That is ij1's own order, and
+it is why the committed cell is gradeable with no screen at all.
+
+## 8. What this leaves behind
+
+* **Six refusal sentences now point at a class that is transcribed.** `Commands...`,
+  `Curve Fitting...`, `Monitor Memory...`, `ROI Manager...`, `Record...` and
+  `Synchronize Windows` each read *"a non-image top-level window for
+  `ij.plugin.frame.PlugInFrame`, which this class's constructor is"*, and after this ticket the
+  frame is there while the subclass's window is not. `claim_audit` says so by putting
+  `ij.plugin.frame.PlugInFrame` into its declared residue, which `tests/test_claim_audit.py`
+  records with the reason. Re-pointing the six at their own class is six edits with a real
+  blast radius — `test_command_registry.py`'s `sources` set would lose `PlugInFrame.java` and
+  gain up to six files — and it is not done here.
+* **The frame has no icon**, because the application has none. §2.
+* **`Prefs.getLocation` / `Prefs.saveLocation` do not exist in this port**, so the window is
+  centred on every open and remembers nothing. It costs this row's cell nothing —
+  `docs/wayfinder/ij-prefs-fixture.txt` carries no `.line.loc` line, because Fiji has never
+  reached `LineWidthAdjuster.java:158` on that desktop either — and it is where
+  `Monitor Memory...`'s cell, which records `prefs=(+.memory.loc=…)` and no window, would
+  disagree.
+* **`updateRoi`'s second half is unreachable and it is a property of `Roi`.**
+  `:133`'s `previousRoi.getImageID()` reads a private `imageID` that only `Roi.clone()` writes
+  (`Roi.java:849`); ADR 0007 §6 gives PyFiji's `Roi` no image identity, so `:134`'s
+  `if (id>=0) return;` is where every call ends. Building it means giving `Roi` an image
+  identity, which is an ADR and not a row.
+* **`Menus.insertWindowMenuItem`** (`WindowManager.java:300`) is still named and absent where
+  `add_window` names it, so a registered window is reachable by `Window ▸ Show All` and has no
+  row of its own — unchanged by this ticket and unchanged since #326.

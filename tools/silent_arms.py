@@ -677,7 +677,24 @@ POPULATION_FLOOR = 300
 #: which a user reaches by picking a file whose name ends in neither `.txt` nor `.ijm` from a
 #: chooser this row opened *for macro files*. So the click that reaches it is a mistake rather
 #: than a specimen, and no image can select it. One pin, and it still cannot say which.
-ROW_EXPOSURE = 103
+#: **103 -> 104 with [#406](https://github.com/aseeber/PyFiji/issues/406)**, and its one row is
+#: `Image ▸ Adjust ▸ Line Width... ` — the row that ticket turned green. Every entry above is
+#: a row *arriving* in the tree and carrying its module's marker in with it; this one is a row
+#: that was already here, sitting in `MECHANISM_GAPS` where `declared` subtracted it, and
+#: **crossing into this count by ceasing to refuse**. So the pin rises on a ticket whose whole
+#: subject is a row that now works, which is the sharpest statement of what this number is not:
+#: it counts rows whose module names an absence and whose own door does not raise, and *a row
+#: that starts working satisfies both halves.*
+#:
+#: The exposure is real and there are two of it, both named in `ij1/line_width_adjuster.py`.
+#: The nearer is the **Spline fit checkbox**: `isSplineFit` and `itemStateChanged` both guard
+#: on `roi instanceof PolygonRoi`, PyFiji has no such class, and every selection therefore
+#: takes the arm that leaves the box clear — which is what ij1 does to a rectangle, so a user
+#: sees ij1's own behaviour for a reason that is this port's. The further is `updateRoi`'s
+#: second half, which `Roi.getPreviousRoi`'s image identity would reach and which ADR 0007 §6
+#: makes unreachable. Neither raises, both are named, and that is exactly the population this
+#: tool exists for — #150's hand sweep found `Find Maxima...` in the same state.
+ROW_EXPOSURE = 104
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

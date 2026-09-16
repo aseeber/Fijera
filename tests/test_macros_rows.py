@@ -183,13 +183,21 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     narrower thing than a row waiting on a window. Derived here so
     `docs/wayfinder/macros-rows.md` §2 can name both without either going stale, and pinned
     in both directions — a tenth arriving is a finding and so is a ninth leaving.
+
+    **25/9 -> 24/8 with [#406](https://github.com/aseeber/PyFiji/issues/406), and both halves
+    moved by the same one row**, which is the first time this pair has moved at all.
+    `Image ▸ Adjust ▸ Line Width... ` was a label on this entry *and* one of the nine citing a
+    `super(`, so building `ui/plug_in_frame.PlugInFrame` took it out of both counts together.
+    That is the case this pin was written to be able to see: the narrower number is the one a
+    frame can move, and the two falling in step says the mechanism that landed was the one the
+    sentence named. A fall in the wider number alone would have meant something else landed.
     """
     live = cs.live_refusals()
     on_entry = {label: sentence for label, sentence in live.items()
                 if cs.mechanism_named(sentence) == WINDOW}
-    assert len(on_entry) == 25
+    assert len(on_entry) == 24
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 9
+    assert len(at_super) == 8
     assert RECORD in at_super
     assert RUN not in on_entry
 
@@ -257,6 +265,22 @@ def _modules_naming(word, skip=()):
 #: The three modules this ticket owns, excluded for the second half of the pair below.
 TICKET_MODULES = ("ij1/recorder.py", "ij1/macro_runner.py", "ij1/macro_installer.py")
 
+#: The modules a **later** ticket added that name the same word, excluded alongside those so
+#: that the counterfactual below stays the quantity it was named for.
+#:
+#: Without this the second half of the pair drifts into a different measurement: *today's tree
+#: minus #320's three* is not *the tree the moment before #320's row was answered*, and a
+#: figure whose meaning changes under it while its number still looks plausible is the failure
+#: mode this whole file is written against.
+#:
+#: [#406](https://github.com/aseeber/PyFiji/issues/406) added two. Both name the recorder for
+#: the same reason and neither is about macros: `ui/plug_in_frame.py` because
+#: `PlugInFrame.windowClosing` is the site that makes *closing a window* recordable at all
+#: (`PlugInFrame.java:33-34`), and `ui/line_width_adjuster.py` because that class's own
+#: `close()` carries a second bracket. `ij1/line_width_adjuster.py` is **not** here: it named
+#: the recorder before #406 and was already inside both figures.
+LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py")
+
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     """`ij1/macro.py` names two absences side by side; this is which of them the tree leans on.
@@ -267,13 +291,23 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
 
     A pin rather than a floor, so the next module to mention either name corrects the document
     in the same commit. Both words are spelled in halves — see the module docstring.
+
+    **36/182 -> 38/185 with [#406](https://github.com/aseeber/PyFiji/issues/406)**, and the
+    two arrivals are the first this pin has recorded from a ticket that is not about the macro
+    recorder at all. `ui/plug_in_frame.py` names it because `PlugInFrame.windowClosing` is the
+    site that makes *closing a window* a recordable action — `Recorder.record("run", "Close")`
+    at `PlugInFrame.java:33-34` is what puts `run("Close");` in a user's macro and nothing else
+    produces it — and `ij1/line_width_adjuster.py` names it for the bracket in that class's own
+    `close()`. So a mechanism ticket that touched no macro row moved this figure by two, which
+    is the pin behaving exactly as its last paragraph asks: the ratio is the point and the
+    ratio held (38 against 26).
     """
     recorder_hits, total = _modules_naming(RECORDER_WORD)
     interpreter_hits, _ = _modules_naming(INTERPRETER_WORD)
-    assert (recorder_hits, total) == (36, 182)
+    assert (recorder_hits, total) == (38, 185)
     assert interpreter_hits == 26
-    before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES)
-    before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES)
+    before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
+    before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     assert (before, before_interp) == (34, 23)
     assert recorder_hits > interpreter_hits
 

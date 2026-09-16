@@ -3203,15 +3203,32 @@ ANALYZE_ROWS_301 = (len(particle_analyzer.MENU_GAPS)
 #: No name to the mechanism vocabulary: `a non-image top-level window` is the queue's largest
 #: entry and has been since #147. `tests/test_adjust_rows.py` §1 asserts the pair from the
 #: registry.
-ADJUST_ROWS_316 = (len(line_width_adjuster.MENU_GAPS)
+#:
+#: **4 of 4 as of [#406](https://github.com/aseeber/PyFiji/issues/406), and this is the first
+#: submenu term in this file whose gap a subsequent ticket paid.** Every other term here is a
+#: standing photograph of one ticket's ratio; this one has moved, because #406 built the
+#: mechanism `Line Width... ` was filed under — `ui/plug_in_frame.PlugInFrame` — and the row
+#: came back. That is what a mechanism ticket is supposed to do to a submenu ticket's ledger,
+#: and #150's landing rule says so in as many words: *a mechanism ticket is not done until at
+#: least one row that refused before it now runs, with its cell asserted.*
+#:
+#: **The reading #316 recorded above survives the move and is worth keeping for that reason.**
+#: It said the two `PlugInFrame` rows were told apart *by the committed cells and not by the
+#: class hierarchy* — and it is still the cells that tell them apart, just not the same way
+#: round: `Color Threshold...` runs because its `IJ.error` arm returns before the frame, and
+#: `Line Width... ` runs because the frame exists. One superclass, two rows, two different
+#: reasons to be green, and neither of them is *the class is transcribed*.
+ADJUST_ROWS_316 = (len(line_width_adjuster.MENU_ROWS)
                    + len(canvas_resizer.MENU_ROWS)
                    + len(color_thresholder.MENU_ROWS)
                    + len(coordinates.MENU_ROWS))
 
-#: The three of those four that run, spelled as the same three `len()`s so that a label
-#: moving into the gap changes this and not `ADJUST_ROWS_316` —
-#: `SELECTION_ROWS_314_RUN`'s arrangement.
-ADJUST_ROWS_316_RUN = (len(canvas_resizer.MENU_ROWS)
+#: The four that run, spelled as the same four `len()`s so that a label moving into a gap
+#: changes this and not `ADJUST_ROWS_316` — `SELECTION_ROWS_314_RUN`'s arrangement. It was
+#: three `len()`s until #406 and the fourth is the one the arrangement was for: the twin
+#: stayed correct across a move it was written before anybody expected.
+ADJUST_ROWS_316_RUN = (len(line_width_adjuster.MENU_ROWS)
+                       + len(canvas_resizer.MENU_ROWS)
                        + len(color_thresholder.MENU_ROWS)
                        + len(coordinates.MENU_ROWS))
 
@@ -5746,7 +5763,25 @@ BACKLOG_GROUPS = 61
 #: registered no label, so this is the first fall here produced by a *declaration* added to a
 #: file the tree already had rather than by a file the ticket wrote.
 #: `docs/wayfinder/macros-rows.md`.
-BACKLOG_ROWS = 238
+#:
+#: **238 -> 237 with [#406](https://github.com/aseeber/PyFiji/issues/406)**, a one-row fall
+#: from a ticket that owns **no rows at all**, and that is the first of its kind in this block.
+#: Every entry above is a submenu or a class ticket: it names a set of rows, builds some of
+#: them and leaves the rest. #406 is a *mechanism* ticket — its unit is
+#: `ij.plugin.frame.PlugInFrame`, which backs no menu row anywhere — and the row that leaves
+#: the backlog is one it inherited from #316. So the sentence this block keeps repeating gets
+#: its sharpest case yet: **the backlog count is not this ticket's oracle and could not be.**
+#: A mechanism ticket that freed nothing would look identical here to one that was never
+#: raised, and what says #406 landed is `command_survey --pane mechanism` — where
+#: `a non-image top-level window` falls 25 -> 24 — plus the cell asserted in
+#: `tests/test_adjust_rows.py`.
+#:
+#: `BACKLOG_GROUPS` does **not** move, for #316's own reason read the other way round: that
+#: entry recorded `Image > Adjust @ invariant` surviving on three refusing rows when its
+#: ticket discharged every row it owned, and this one takes the third of those three away and
+#: leaves two. A group that outlived the ticket that owned it now outlives the ticket that
+#: paid its mechanism as well. `docs/wayfinder/non-image-windows.md` §1.
+BACKLOG_ROWS = 237
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -6390,9 +6425,31 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: one class at one argument and the cells were read as identical off `command-effects.tsv`,
 #: and here `cell-reproducibility.tsv:201`/`:212` give them **one** `run_one_digest`, so the
 #: duplicate the rival queue cannot see is witnessed in a second JVM rather than in one.
-TICKETS = 82
+#: **82 → 81 with [#406](https://github.com/aseeber/PyFiji/issues/406)**, and it is the
+#: **submenu** half that moves — 59 held, 23 → 22 — which breaks a run of four consecutive
+#: entries whose class half moved alone and is the first submenu-side fall this block has
+#: recorded at all. Every *"`TICKETS_BY_SUBMENU` does not move"* above (#358's entry, #372's,
+#: #377's, #370's, #391's, #393's) is a class ticket emptying; this is a submenu ticket
+#: emptying, and the pair of facts around it is the interesting part:
+#:
+#: **`BACKLOG_GROUPS` holds at 61 while a submenu ticket disappears**, which looks like a
+#: contradiction and is not. The group `Image > Adjust @ invariant` still holds two backlog
+#: rows — but both of them key on their own *class*, because their classes span or measure,
+#: and `Line Width... ` was the only row in that group keying on the submenu. So the group
+#: and the submenu ticket are not the same set and this is the case that proves it: a group
+#: can outlive the submenu ticket drawn over it, because #142's rule lifts a row out of its
+#: submenu the moment its class earns a ticket of its own.
+#:
+#: **And the ticket that produced the move is not in this queue and never was.** #406's unit
+#: is `ij.plugin.frame.PlugInFrame`, which backs no menu row anywhere, so the queue this
+#: constant counts could not have raised it — #150's mechanism ranking did, off
+#: `command_survey --pane mechanism`. Read with `BACKLOG_ROWS`' entry, that is the clearest
+#: statement this file holds of what the two instruments are for: the row queue says *which
+#: rows are left* and the mechanism queue says *what is in the way*, and a ticket can be third
+#: on one while being invisible to the other.
+TICKETS = 81
 TICKETS_BY_CLASS = 59
-TICKETS_BY_SUBMENU = 23
+TICKETS_BY_SUBMENU = 22
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -6619,8 +6676,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # third time (one row per submenu, one argument across the pair), so three of the six
     # entries in this block are now a class spanning on a single row per side *and* a single
     # behaviour -- which makes that the block's ordinary case rather than its curiosity.
+    # **56 -> 55 with [#406](https://github.com/aseeber/PyFiji/issues/406), gap held at 26**,
+    # the same signature a **seventh** time running and the first that is not a spanning class
+    # at all: `ij.plugin.frame.LineWidthAdjuster` backs one row, spans nothing and measures
+    # nothing, so under both rules its row keys to `Image > Adjust @ invariant` and both
+    # counts fall together because that submenu ticket empties. So the run of six identical
+    # signatures was six spanning classes and the seventh is the null case -- which says the
+    # signature is what a *discharged ticket* looks like rather than what a *spanning class*
+    # looks like, and six entries in a row had left that ambiguous.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 56
+    assert len(span_only) == 55
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -6969,8 +7034,16 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # gives it one key here too, and this rule and the chosen one agree while the first rival
     # stays at 61. Four classes, one signature -- the disagreement this rival is kept for is
     # still #365's tier split alone.
+    # **#406 moves this rival by one and its residual pairs by none -- 71/16 -> 70/16**, a
+    # fifth consecutive entry with that signature and **the first produced by a class that is
+    # in neither `spanning` nor `measuring`**: `ij.plugin.frame.LineWidthAdjuster` backs one
+    # row, so this rival and the chosen rule both key it on `(submenu, tier)` and they agree
+    # trivially. That is worth recording precisely because the four entries above do not say
+    # it: each of those is a spanning class where the agreement had to be argued, and four
+    # consecutive entries of one shape is exactly when a reader starts taking the shape for
+    # the rule. This one is the null case and it moves the same number.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (71, 16)
+                 else (r["submenu"], r["tier"])) == (70, 16)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
