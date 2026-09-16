@@ -1277,7 +1277,24 @@ def create_image_plus(imp, title, source, image_type=None):
       reference's `c256` row is one cell wide and this is it.
     """
     if hasattr(source, "volume"):
-        planes = image_plus.ArrayPlanes(source.volume()[:, None, None, :, :])
+        # **A z-stack, and it was a t-stack for eight tickets**
+        # ([#393](https://github.com/aseeber/PyFiji/issues/393)). The canonical axes are
+        # `(nT, nZ, nC, H, W)` (`image_plus.ArrayPlanes`), and this line spelled the volume's
+        # depth into the **first** of them — so `setStack(title, stack)` produced
+        # `nFrames=n, nSlices=1` where ij1's `setProcessor2` produces `nChannels=1,
+        # nSlices=stackSize, nFrames=1` (`ImagePlus.java:794-822`, and `ArrayPlanes`' own
+        # 3-D promotion is that rule). Handing the 3-D volume over and letting `ArrayPlanes`
+        # promote it is the same statement written once.
+        #
+        # **Nothing could see it until a caller arrived that does not overwrite the answer.**
+        # Three of `Duplicator`'s four stack doors set the dimensions on the next line —
+        # `:270`, `:383-386`, `:425` — and ij1 has those lines for its own reasons, so the
+        # wrong shape was assigned and immediately replaced every time. `binner.shrink`'s
+        # `else` arm (`Binner.java:93-94`) does **not**, and neither does
+        # `substack_maker.stack_list`/`stack_range`, because ij1's `SubstackMaker` has no
+        # `setDimensions` at all outside `makeSubstack:137-138`. Measured before the fix:
+        # `Image ▸ Transform ▸ Bin...` on an 8-slice stack answered `nSlices=1, nFrames=8`.
+        planes = image_plus.ArrayPlanes(source.volume())
         labels = tuple(source.get_slice_label(i) for i in range(1, source.size() + 1))
         if all(label is None for label in labels):
             labels = None

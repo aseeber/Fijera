@@ -480,6 +480,29 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     because of a shape of the instrument rather than a gap in the port, and
     `tests/test_adjust_rows.py`'s own cell test asserts that half directly instead --
     the first time a ticket has had to split a cell into two graders for that reason.
+
+    **Thirty-four to thirty-six with [#393](https://github.com/aseeber/PyFiji/issues/393), and
+    both new rows are blind** -- `Make Substack...` and `Make Subset...`, one class at one
+    argument, on `("log", "threw", "wins")`, which takes the eleven-shape to **eighteen**. It
+    is a fifth ticket every one of whose built rows lands on both lists, after #351's four,
+    #331's three, #335's three and #314's one-of-three; and it is the first whose two arrivals
+    are one behaviour rather than two, because `ij.plugin.SubstackMaker` answers both menu
+    paths off bare props entries and `cell-reproducibility.tsv:201`/`:212` give the pair one
+    `run_one_digest`.
+
+    The eleventh reason to read the split is that these two are the first rows here whose cell
+    is blind for a reason that is **neither** the row's measured behaviour being a refusal nor
+    a gap in `PRODUCED`. `Remove NaNs...`, the FFT pair, #335's three and `Straighten...` are
+    all rows whose whole behaviour *is* an error message, and rightly so. These two are rows
+    whose behaviour is to build a substack, and what the reference recorded is the **parser**
+    failing -- because `showDialog:156` ships the `Slices:` field empty and the macro fork's
+    reference arm reads an absent key back as the widget's own text, so `Integer.valueOf("")`
+    throws before the command starts. So the cell is blind because the instrument's own
+    suppression arm cannot reach this dialog's subject, which is a third reason for a row to
+    be on this list and the first that says something about the harness rather than about
+    either the port or the class. `docs/wayfinder/substack-maker-rows.md` §2, and
+    `tests/test_substack_maker.py` grades both cells by asserting their *silence* -- 29
+    produced keys, none moved -- because there is no answerable key left over to compare.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -499,26 +522,27 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 34, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 36, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results", "Color Threshold...",
                              "Concatenate...",
                              "Copy to System",
                              "Distance Map", "Find Commands...", "Gel Analyzer Options...",
                              "Image Sequence...", "Inverse FFT", "LUT... ",
+                             "Make Subset...", "Make Substack...",
                              "Merge Channels...", "Redisplay Power Spectrum",
                              "Remove NaNs...", "Split Channels", "Stack From List...",
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and twenty-four with nothing answerable beside it")
+        "and twenty-six with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 16, (
-        "sixteen of the twenty-four are one shape — a window, a log line and a throw")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 18, (
+        "eighteen of the twenty-six are one shape — a window, a log line and a throw")
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.
