@@ -716,9 +716,30 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: the second pin did not move for it. The two pins above have spent three consecutive entries
 #: saying that a rise cannot be read as coverage lost; this is the other direction, and it is
 #: the sharper half: **coverage can be gained with no movement in either.**
-MODULES = 176               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 208         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 57    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **176 -> 179, 208 -> 211 and 57 -> 60 with
+#: [#329](https://github.com/aseeber/PyFiji/issues/329)** — and this is the first entry here
+#: where all three move by the **same** number, which is what three rows look like when each
+#: is a `ij.plugin.frame.PlugInFrame` whose whole class is below `super(title)`:
+#:
+#:     whole-body  fitter.Fitter.run              :42
+#:     whole-body  roi_manager.RoiManager.run     :88
+#:     whole-body  sync_windows.SyncWindows.run   :92
+#:
+#: One module, one `def`, one raise, one row, three times over. The entry above spends a
+#: paragraph on coverage being gained with no movement in either pin; this is the degenerate
+#: opposite — the pins move by exactly the module count, and the reason is that **not one
+#: statement of 4,523 lines of Java is transcribed**. A reader should take nothing about
+#: coverage from a rise of three here.
+#:
+#: **And none of the three has a `_refuse` helper**, where `ij1/memory_monitor.py`,
+#: `ij1/line_width_adjuster.py`, `ij1/profiler.py` and `ij1/thread_lister.py` do. That is
+#: [#301](https://github.com/aseeber/PyFiji/issues/301)'s finding applied: this pin counts a
+#: `def` that can refuse, and a `run` that only *calls* one is a `def`
+#: `claim_audit.refusing_functions` reads as a transcription — so the older four contribute
+#: their helper to the count and their `run` to the transcribed set, and these three do not.
+MODULES = 179               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 211         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 60    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

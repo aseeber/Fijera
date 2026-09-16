@@ -1,0 +1,273 @@
+# `Analyze ▸ Tools`' three remaining rows — three `PlugInFrame`s that stop at `super(title)`, and the one whose mechanism is its own class
+
+[#329](https://github.com/aseeber/PyFiji/issues/329). The three rows this submenu had left at
+the invariant tier are `Curve Fitting...`, `ROI Manager...` and `Synchronize Windows`
+(`IJ_Props.txt:361`, `:362`, `:365` — `tools04`, `tools05`, `tools08`). All three refuse, by
+one mechanism, at one statement. **No Fiji was launched, no `jjs` was run and no reference was
+taken**: every figure below comes off `docs/wayfinder/command-effects.tsv`,
+`docs/wayfinder/macro-fork.tsv`, `docs/wayfinder/cell-reproducibility.tsv`,
+`docs/wayfinder/command-inventory.tsv`, `docs/wayfinder/ij-prefs-fixture.txt` and the pinned
+1.54p tree under `build/ij1src/`.
+
+The modules are `src/pyfiji/ij1/fitter.py`, `ij1/roi_manager.py` and `ij1/sync_windows.py`;
+the evidence is `tests/test_analyze_tools_rows.py`.
+
+| | before | after |
+| --- | --- | --- |
+| rows of this submenu that are answered | 0 of 3 | **3 of 3** — 0 run, 3 `NeedsMechanism` |
+| new mechanism names | — | **0** — `a non-image top-level window` was already the queue's largest |
+| purpose-built references taken | — | **0** |
+| committed cells asserted | 0 | **6** — three rows × two specimens, all agreeing first run |
+| backlog rows | 241 | **241** — every one of the three is discharged *in place* |
+| rows still somebody's to build | 149 | **146** |
+| tickets | 83 | **83** |
+| mechanism queue, labels | 90 | **93**; `a non-image top-level window` 21 → **24** |
+| `port_barrier` pins | 176 / 208 / 57 | **179 / 211 / 60** |
+
+## 1. One refusal, three times, under 4,523 lines of Java
+
+`Fitter` is 328 lines, `SyncWindows` 1,208 and `RoiManager` **2,987** — the largest class
+backing any row in this tree, nearly twice the second (`ij.plugin.AVI_Reader`, 1,634), measured
+over the 155 row-backing ij1 classes whose source the pinned tree holds. Each of the three is a
+`ij.plugin.frame.PlugInFrame` subclass that declares no entry method at all, so ij1's framework
+call is `PlugInFrame`'s empty `run(String)` (`PlugInFrame.java:27-28`) and the class's
+unconditional path is its **constructor**. `macro_fork.no_entry_classes` derives that
+population and it has twelve members; three of them are this submenu's.
+
+And each constructor's first statement is `super(title)`:
+
+    Fitter.java:42        super("Curve Fitter");
+    RoiManager.java:88    super("ROI Manager");
+    SyncWindows.java:92   super(s);            // s == "Synchronize Windows", from :88
+
+`PlugInFrame`'s constructor is `java.awt.Frame` plus `enableEvents`, two listener installs and
+a `setIconImage` (`:12-24`) — **no `show()` and no `WindowManager.addWindow`**. So all three
+rows stop in the same place, under wildly different amounts of code, and the submenu costs
+**one** mechanism name, which the queue has held since before any of these tickets.
+
+[#301](https://github.com/aseeber/PyFiji/issues/301) found that *pricing a row by its class's
+size gets the answer upside down*, over four classes of 1244, 486, 209 and 191 lines. This is
+that reading's limit case and its cheapest confirmation: the population's biggest file reaches
+statement one of statement one, and costs exactly what the smallest does.
+
+**Where the transcription stops is not where `mechanism_reach` stops, and the two are
+consistent.** `docs/wayfinder/organizer-rows.md` names `Curve Fitting...` and
+`Synchronize Windows` among the ten rows whose ij1-side walk now halts at
+`WindowManager.addWindow` — because PyFiji built `window_manager.add_window`. That call is one
+line below this one in `Fitter` (`:43`) and thirty-one lines and one method below it in
+`RoiManager` (`showWindow:119`). The ij1-side walk asks *where does a walk over ij1 reach
+something PyFiji has*; this asks *where does the transcription end*. The second is always at or
+above the first, and for these three it is above.
+
+## 2. `ij.plugin.frame.RoiManager` is the one mechanism in the vocabulary that is also a row
+
+`tools/command_survey.py`'s `MECHANISM_NAMES` is the mechanism queue's closed vocabulary — 34
+entries, a refusal naming none of them makes the pane red. Measured against
+`command-inventory.tsv`'s 609 distinct backing classes, **exactly one of the 34 is itself a
+menu row's backing class**, and the row is `Analyze ▸ Tools ▸ ROI Manager...`.
+
+[#288](https://github.com/aseeber/PyFiji/issues/288) made `Image ▸ Overlay ▸ From ROI Manager`
+and `To ROI Manager` name that class as the thing they are held up by
+(`ij1/overlay_commands.NOT_TRANSCRIBED`). As of this ticket the class's own row is in the same
+queue, one entry down, waiting on the window it is. So the queue holds a two-step dependency
+and has no way to show one: it ranks mechanisms by rows that refuse today and has no edges.
+That is not a defect in the ranking — `the-mechanism-queue.md` §7 already says it cannot see a
+row nobody has transcribed — but it is a shape the vocabulary had not held, and the *"one label
+here is one label that runs the day that mechanism lands"* floor now has a third way of being
+one: paying `a non-image top-level window` is a prerequisite for paying
+`ij.plugin.frame.RoiManager`, so two of the queue's entries cannot be taken in either order.
+
+**The consequence for the refusal's text is mechanical and worth stating**, because it looks
+like an omission. `roi_manager.NOT_TRANSCRIBED_SENTENCE` does not contain the string
+`ij.plugin.frame.RoiManager`. `MECHANISM_NAMES`' patterns are asserted disjoint over every live
+refusal and `mechanism_named` takes the first that matches, so a sentence quoting the class
+would be filed under the entry its own two customers use. `generic_dialog.SAME_ROW_ABSENT` and
+`ij1/calibrator.py` state the same rule from the other side: a refusal's sentence may not quote
+another refusal's name.
+
+## 3. `Fitter` has no `instance` field, and a committed document said every one of them does
+
+`docs/wayfinder/imagej1-ui-inventory.md`'s *Singleton window base classes* said:
+
+> "Singleton window" is not enforced by the framework — each class holds a private `static
+> instance` and the constructor does `instance.toFront(); return;` before building any widgets.
+
+Derived over the pinned tree: of the **13** `ij.plugin.frame.*` classes that back a row, **12**
+declare a `static instance` field and **one does not** — `ij.plugin.frame.Fitter`. Its statics
+are `cf`, `fitType`, `equation` and `USER_DEFINED` (`:36-39`) and there is no fifth. So a
+second click on `Curve Fitting...` runs the constructor again, `WindowManager.addWindow(this)`
+at `:43` registers a second frame, and two `Curve Fitter` windows stand where every sibling
+would have raised the one that is up.
+
+The sentence is corrected in place there and the derivation is in
+`tests/test_analyze_tools_rows.py`, so it cannot go false again without a test saying so. The
+table it heads has gained the two rows it was missing — `Curve Fitter` and `ROI Manager` — for
+the same reason: a generalisation over a table that omits its counterexample is the shape this
+one failed in.
+
+### 3a. And in all twelve, the `instance` branch cannot be entered
+
+[#316](https://github.com/aseeber/PyFiji/issues/316) read that for two classes:
+`if (instance!=null) { WindowManager.toFront(instance); return; }` is dead where PyFiji stops,
+because the static is assigned *below* that point. Derived here over the whole population:
+in **every one of the twelve**, the line holding `instance = this;` is below the line holding
+the constructor's first `super(`. `RoiManager` is `:99` against `:88` and `SyncWindows` is
+`:98` against `:92`, the narrowest is `PasteController`'s `:23` against `:17`, and the widest
+is `ContrastAdjuster`'s `:87` against `:64`.
+
+So the finding generalises without exception, and the thirteenth class has no branch to be
+unable to enter. `roi_manager.py` and `sync_windows.py` therefore declare no `instance`, where
+`color_thresholder.instance` holds `None` — that module had a second reason (its own guard arm
+is reachable) and these do not.
+
+## 4. The three cells: one key, one key, two keys — and the second is not a window
+
+`command-effects.tsv:369`, `:370` and `:373`, `after_a` identical to `after_b` in all three:
+
+| | `Curve Fitting...` | `ROI Manager...` | `Synchronize Windows` |
+| --- | --- | --- | --- |
+| `outcome` | `OK` | `OK` | `OK` |
+| `after` | `wins=Results\|Curve Fitter` | `wins=Results\|ROI Manager; roiman=0` | `wins=Results\|Synchronize Windows` |
+| `ms_a` / `ms_b` | 69 / 122 | 69 / 77 | 99 / 82 |
+| keys moved | `wins` | `wins`, `roiman` | `wins` |
+| window title is the row's label | no | no | **yes** |
+
+Three rows, and the name in `wins` is the name that was clicked exactly **once**. `:88`'s
+`this("Synchronize Windows")` hands the label straight down to `super`; the other two open
+`Curve Fitter` under `Curve Fitting...` and `ROI Manager` under `ROI Manager...`. A reading
+that took `wins` for *the row's own name appeared* would be right one time in three, which is
+`Line Width... ` against `Line Width` one ticket back and `Monitor Memory...` against `Memory`
+two before that.
+
+### 4a. `roiman` is written by a static assignment, and it grades two branches
+
+`command_effects.js:1694-1697` reads the key as `RoiManager.getInstance()`, answering `none`
+for null and `getCount()` otherwise. `getInstance:2081-2086` returns the `instance` static
+unless that is null *and* a macro is running. So `roiman=none>0` is `:99`'s `instance = this` —
+three statements above `showWindow()` and twenty above the `WindowManager.addWindow` inside it.
+It is the only term in this submenu's three cells that a window going up did not produce.
+
+It also decides two branches nothing else in the cell mentions. `:99` is reached only if both
+early returns are skipped:
+
+    :89   if (instance!=null) { WindowManager.toFront(instance); return; }
+    :93   if (IJ.isMacro() && Interpreter.getBatchModeRoiManager()!=null) { …; return; }
+
+The harness drives every row through `IJ.run`, which sets `macroRunning`
+(`IJ.java:325-326`), so `IJ.isMacro()` (`:440-442`) is **true** on the measured arm and the
+second guard turns entirely on its right conjunct. `Interpreter.getBatchModeRoiManager` answers
+non-null only for a running interpreter in batch mode, and the reference is driven from `jjs`
+rather than from ij1's macro interpreter. Had that arm been taken, `:99` would not have run and
+the key would have stayed `none`. **One key of one cell, discriminating a branch two calls
+down.**
+
+PyFiji cannot assert that term and says so rather than answering it: `roiman` is one of the
+thirteen keys `command_survey.snapshot` refuses to produce, the list `wins` is on, for
+`the-image-census.md`'s reason.
+
+### 4b. The digests are derivable, and none of them is the null one
+
+`cell-reproducibility.tsv:369`, `:370` and `:373` read `reproduces=yes` with
+`c43696addb5782d8`, `828c9ee4ef9689a4` and `a9e3842e30b27a40`. Each is
+`cell_reproducibility.digest(outcome + NUL + obs)` over the *effects* file's own cell,
+reproduced to the character — so the two committed assets agree with each other and the
+assertion is a derivation rather than three retyped hexadecimal strings.
+
+The three are distinct, and none is `fb14e6689bfff61a`. #316 found **61** rows of that file
+carrying that one value — the null digest, `sha256("OK" + NUL + "-")`, evidence that a whole
+observable held still and no evidence at all about which row produced it. These three rows are
+the other case: an empty cell would have collapsed them into one another, and a window's name
+keeps them apart.
+
+## 5. Three windows, three places to remember where they were, and no cell records any of them
+
+| | remembers its position | where | written by |
+| --- | --- | --- | --- |
+| `Fitter` | **not at all** | — | nothing; `GUI.centerOnImageJScreen(this)`, `:75` |
+| `RoiManager` | across sessions | `IJ_Prefs.txt`, `.manager.loc` | `close:2664`, read at `showWindow:157` |
+| `SyncWindows` | within one session | a `static Point` (`:82`) | `close:1022`, read at `:105-108` |
+
+`Fitter` overrides neither `close()` nor holds a location key; `RoiManager.close:2660-2683` and
+`SyncWindows.close:1019-1023` both override it and both do something different with the
+position.
+
+**And `docs/wayfinder/ij-prefs-fixture.txt:39` carries `.manager.loc=793,443`**, filed as
+geometry at `ij-prefs-audit.md:80`. That is #316's evidence inverted: there, `.line.loc`'s
+*absence* from the same file was the proof that `LineWidthAdjuster.close` had never run on the
+team's desktop. Here the key is present, so this window has been opened and shut there — and
+the cell still moves no `prefs` term, for `Line Width... `'s reason and not a different one:
+`Prefs.saveLocation` is inside `close()`, these constructors' last statements return at once,
+and a sweep records before it dismisses ([#210](https://github.com/aseeber/PyFiji/issues/210)).
+The key in the file is residue of an earlier session.
+
+So three rows remember their position in three different places and **none of the three cells
+records it**. `Monitor Memory...` (`:394`) is the fourth member of the family and the only one
+whose cell holds the preference instead of the window, because its constructor's last statement
+is a loop the click never returns from — which is exactly the same rule with the one input that
+differs.
+
+## 6. The fork table says 18, 1 and 0, and the biggest count is the least reachable
+
+`macro-fork.tsv:370` gives `ROI Manager...` **18 sites over five families** — `checkbox`,
+`macro-running`, `open-dialog`, `save-dialog` and `yes-no-cancel` — which is the largest count
+of any row in that file (the next is 12) and 18 of its 28 `class-level` attributions. Every one
+of them is a button handler: `delete:562`, `open:804,811`, `saveOne:916`, `saveMultiple:948`,
+`multiMeasure:1128-1130`, `multiCrop:1352-1353`, `removePositions:1852-1856`,
+`options:1922-1924`, `scale:2411`, `close:2665`. `Curve Fitting...` has one —
+`open-dialog@Fitter.open:206`, the *Open* button — and `Synchronize Windows` reads `no fork
+site`.
+
+`class-level` is `tools/macro_fork.py` saying *nothing here decides whether this row reaches
+these sites*, and this row is the one that whole reading was built around.
+[#191](https://github.com/aseeber/PyFiji/issues/191) priced seeding the structural walk at the
+constructor and refused, because the entire price fell here and every attribution it would have
+bought was false. `macro_fork.CTOR_SEED_PRICE` was 14, then 11, and has been **0** since
+[#226](https://github.com/aseeber/PyFiji/issues/226) took the seed: with the constructor seeded,
+the walk reaches no fork-site method at all.
+
+**A hand transcription that stops at `super("ROI Manager")` says the same thing from the other
+side, and the two readings did not consult each other.** That is worth recording because
+`class-level` is a *bound* and a bound is the kind of answer nobody checks: it asserts that the
+tool cannot tell, not that the answer is no. Here the answer is no, read a second way.
+
+### 6a. The row with six checkboxes is the row with no fork site
+
+`SyncWindows`' control panel holds six checkboxes and five open ticked — *Sync cursor*
+(`:707`), *Sync z-slices* (`:712`), *Sync channels* (`:719`), *Sync t-frames* (`:724`) and
+*Image coordinates* (`:729`) are `true`, *Image scaling* (`:735`) is `false`. `macro_fork`'s
+`checkbox` family matches `.addCheckbox(` — `ij.gui.GenericDialog`'s call, whose
+`getNextBoolean` discards the widget's state under macro options — and every one of these is a
+`java.awt.Checkbox` constructed straight into a `Panel`.
+
+So a frame's checkbox is not a dialog's: nothing reads it through an options string, and the
+arm [#370](https://github.com/aseeber/PyFiji/issues/370) found inverting a shipped default
+cannot arise. The row with the most visible checkboxes in this submenu is the row with no fork
+at all, and the two facts have one cause. `RoiManager`'s three `checkbox` sites are in
+`options:1918-1959`, which *is* a `GenericDialog`, behind the *More »* menu.
+
+## 7. What this ticket did not add, and one thing it did not chase
+
+* **No mechanism name.** Three rows, one existing entry, and the queue's largest goes 21 → 24.
+* **No `_refuse` helper.** `ij1/memory_monitor.py`, `ij1/line_width_adjuster.py`,
+  `ij1/profiler.py` and `ij1/thread_lister.py` each route their `run` through one; these three
+  raise in place, which is #301's finding applied — `claim_audit.refusing_functions` grades a
+  whole `def`, so a `run` whose body is a *call* reads as a transcription and
+  `mechanism_reach`'s `sealed` walk seals on it.
+* **Two names joined `claim_audit`'s prose residue and neither is about this ticket's gap.**
+  `ij.plugin.frame.RoiManager` arrives because `ij1/overlay_commands.py`'s two rulings — #288's,
+  unchanged — name a class that is now transcribed, which is
+  [#325](https://github.com/aseeber/PyFiji/issues/325)'s property with the module that moved the
+  set and the module that wrote the sentence being different files for the first time. `Fitter`
+  arrives out of `super("Curve Fitter")`: measured, the citation `Fitter.java:42` in the same
+  sentence contributes **nothing**, so the name is lifted from ij1's window title, whose second
+  word happens to be the class's. The other two titles this ticket quotes are not class names,
+  so one sentence of three costs an entry. `tests/test_claim_audit.py` holds the census.
+* **No `prefs.REGISTRY` entry** for `manager.loc` or `multi-crop.dir`. Both are declared in
+  `roi_manager.py` and neither joins the audited tuple, which is `prefs.RESIZER_ZERO`'s and
+  `ENLARGER_DISTANCE`'s arrangement: a dotted per-window key joins it when a ticket audits it
+  there.
+* **`origin=null` is not chased.** `ROI Manager...` is `null` in `command-inventory.tsv` where
+  its two neighbours are `ij-1.54p.jar`. That is `class_census.null_origin_rows`' known
+  population — Fiji reloads a patched ij1 through `ij1-patcher` — and it is recorded in
+  `roi_manager.py` rather than investigated, because `command-inventory.md` already rules on
+  the column.
