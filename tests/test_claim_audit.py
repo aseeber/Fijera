@@ -1182,7 +1182,36 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # where that quote is the *label* instead, and `Curve Fitter` and `ROI Manager` are
         # two where it is neither — so whether a `PlugInFrame` refusal costs this set an entry
         # is decided by ij1's choice of window name and by nothing the refusal can do.
-        "Record" + "er"})
+        "Record" + "er",
+            # **#406's one, and it is the first member this set has gained from a *mechanism*
+            # ticket rather than from a row ticket.** `ui/plug_in_frame.PlugInFrame` is now
+            # transcribed, and **six** refusal sentences still name the class it is --
+            # `Commands...`, `Curve Fitting...`, `Monitor Memory...`, `ROI Manager...`,
+            # `Record...` and `Synchronize Windows`, whose own stopping statement is a
+            # `super(title)` call into it. So this is `Roi` + `Manager`'s shape at six times
+            # the scale: other modules' rulings joining the residue because the class became
+            # transcribed underneath them, and not one sentence rewritten.
+            #
+            # **What those six sentences say is now imprecise, and the imprecision is worth
+            # stating exactly rather than being repaired in passing.** Each reads *"a non-image
+            # top-level window for ij.plugin.frame.PlugInFrame, which this class's constructor
+            # is"*, and after #406 the frame is there while the subclass's window is not: what
+            # `Commands...` is short of is a `java.awt.List` of 20 rows it fills from a
+            # preference. The mechanism queue's name is still the right name -- a *window* is
+            # what is missing -- and the class the sentence points at is no longer the thing it
+            # lacks.
+            #
+            # **Six and not twenty-four is itself the reading**, and it is the one #406 got
+            # wrong at raising time: that entry of the queue holds 24 labels naming **eight**
+            # different window classes, and `PlugInFrame` is the largest group rather than the
+            # whole of it. `tests/test_plug_in_frame.py` derives the split; the consequence
+            # here is that re-pointing the sentences is six edits and not eighteen, against a
+            # blast radius -- `test_command_registry.py`'s `sources` set losing
+            # `PlugInFrame.java` and gaining up to six files -- that is the same either way.
+            # #406 states it and does not do it, which is why this entry is a paragraph and not
+            # a name: a residue member nobody wrote down a reason for is indistinguishable from
+            # one nobody noticed.
+            "ij.plugin.frame." + "Plug" + "InFrame"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

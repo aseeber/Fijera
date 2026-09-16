@@ -110,6 +110,24 @@ class Marshal(QObject):
     #: payload is a query string and not an `ImagePlus`, and there is no canvas, no
     #: `WindowManager.add_image` and no `install_image` at the far end.
     command_finder = Signal(object)
+    #: `(factory, box)` — the seventh backwards seam, and the first that is **about a class
+    #: rather than about a window**: `ij.plugin.frame.PlugInFrame` is what 25 of the mechanism
+    #: queue's 95 labels stopped at when [#406](https://github.com/aseeber/PyFiji/issues/406)
+    #: built it, and every one of them opens its window the same way — `Executer` runs a
+    #: constructor on a command's thread and the constructor makes a `java.awt.Frame`.
+    #:
+    #: So the payload is a **factory**, not a query and not an `ImagePlus`: one slot serves
+    #: every `PlugInFrame` subclass, and what varies between them is which class to build.
+    #: That is the difference from `command_finder` above, which is otherwise the same shape
+    #: — it carries `CommandFinder`'s initial search string because `ij.plugin.CommandFinder`
+    #: has one, and it keeps its window in `ui/main_window` because that class rebuilds its
+    #: frame per query. A `PlugInFrame` subclass keeps its own window in its own `static`
+    #: (`line_width_adjuster.instance`), so there is nothing for the far end to remember.
+    #:
+    #: Emits and waits, for `show_image`'s and `command_finder`'s shared reason: the answer
+    #: **is** the window, and a queued emit would leave the module static unset for a window
+    #: of time in which a second click would build a second frame.
+    plug_in_frame = Signal(object)
 
     def __init__(self):
         super().__init__()

@@ -1,12 +1,14 @@
-"""`Image ▸ Adjust`'s last four rows — #316.
+"""`Image ▸ Adjust`'s last four rows — #316, and the fourth of them since
+[#406](https://github.com/aseeber/PyFiji/issues/406).
 
-Three run and one refuses by a mechanism already in the queue. Findings:
-`docs/wayfinder/adjust-rows.md`.
+Three ran and one refused by a mechanism already in the queue; #406 built that mechanism —
+`ij.plugin.frame.PlugInFrame`, as `ui/plug_in_frame.py` — and the fourth came back. Findings:
+`docs/wayfinder/adjust-rows.md`, `docs/wayfinder/non-image-windows.md`.
 
     Canvas Size...       ij.plugin.CanvasResizer               runs
     Color Threshold...   ij.plugin.frame.ColorThresholder      runs (the guard arm)
     Coordinates...       ij.plugin.Coordinates                 runs
-    Line Width...        ij.plugin.frame.LineWidthAdjuster     NeedsMechanism
+    Line Width...        ij.plugin.frame.LineWidthAdjuster     runs (#406)
 
 SIX CELLS, AND WHAT EACH OF THEM IS WORTH
 ==========================================
@@ -17,9 +19,14 @@ the two specimens sit on is not a fixed point at all. That split is the point of
 the cells say *PyFiji agrees with Fiji where Fiji was measured*, and the synthetic sections
 say *and for the reason Fiji has, rather than by landing on the same identity*.
 
-`Line Width... `'s cell is asserted too, as the refusal it is — the window in `wins` is what
-makes `MENU_GAPS` the right declaration for it and `MENU_ROWS` the right one for its
-neighbouring `PlugInFrame`, which is §1's whole subject.
+`Line Width... `'s cell is asserted too, and §1 is where the two `PlugInFrame`s in this
+submenu are told apart. The reading has survived the row turning green and it is worth saying
+how: before #406 the pair was *a refusal and a run*, and the argument was that the cells and
+not the class hierarchy decided which was which. Both run now, and it is **still** the cells
+that separate them — `Color Threshold...` returns two statements above a frame it never builds
+and `Line Width... ` builds one — so the thing that changed is the outcome and not the reason.
+The row's own window is asserted against `wins=Results|Line Width` in
+`tests/test_plug_in_frame.py`, which owns the mechanism.
 """
 from __future__ import annotations
 
@@ -187,20 +194,29 @@ def test_the_three_built_rows_are_registered_against_their_own_class_at_one_argu
         assert executer.is_built(executer.COMMANDS[label][0], label)
 
 
-def test_line_width_refuses_by_mechanism_and_keeps_its_trailing_space():
-    """The gap, the label, and the neighbour it would otherwise steal.
+def test_line_width_runs_and_keeps_its_trailing_space():
+    """The row, the label, and the neighbour it would otherwise steal.
 
     `IJ_Props.txt:128` is `"Line Width... "` and `:106` is `"Line Width..."`; the trailing
     blank is ij1's own disambiguator and `command-inventory.tsv` records it as
-    `trailing=yes`. So this test asserts three things at once: the spaced label refuses by
-    mechanism, the unspaced one still belongs to `ij.plugin.Options("line")`, and the two
-    are not the same key.
+    `trailing=yes`. So this test asserts three things at once: the spaced label runs its own
+    class, the unspaced one still belongs to `ij.plugin.Options("line")`, and the two are not
+    the same key.
+
+    **The trailing space is the reason this test kept its shape across #406.** A module moving
+    a label from `MENU_GAPS` to `MENU_ROWS` normally only has to spell it once; here it has to
+    spell it identically in a second table, and `executer._claim` would have raised
+    `MisdeclaredRows` only for the *collision* — a label silently losing its space would have
+    claimed `Edit ▸ Options ▸ Line Width...`, which `ij.plugin.Options` already owns, and
+    `_claim` would then have said so. That is a ratchet by luck rather than by design, which
+    is why the assertion below is on the character and not on the registration.
     """
     assert LINE_WIDTH.endswith(" ") and not LINE_WIDTH.rstrip().endswith(" ")
-    assert LINE_WIDTH in line_width_adjuster.MENU_GAPS
-    assert not hasattr(line_width_adjuster, "MENU_ROWS")
-    assert executer.MECHANISM_GAPS[LINE_WIDTH].startswith("a non-image top-level window")
-    assert executer.COMMANDS[LINE_WIDTH][0] is executer.NeedsMechanism
+    assert LINE_WIDTH in line_width_adjuster.MENU_ROWS
+    assert not hasattr(line_width_adjuster, "MENU_GAPS")
+    assert LINE_WIDTH not in executer.MECHANISM_GAPS
+    assert executer.COMMANDS[LINE_WIDTH] == (line_width_adjuster.LineWidthAdjuster, "")
+    assert executer.is_built(executer.COMMANDS[LINE_WIDTH][0], LINE_WIDTH)
     assert executer.COMMANDS["Line Width..."] == (options.Options, "line")
     inventory = {(r["path"], r["label"]): r for r in cs.read_tsv("command-inventory.tsv")}
     spaced = inventory[("Image > Adjust > Line Width... ", LINE_WIDTH)]
@@ -216,8 +232,15 @@ def test_the_two_frames_share_one_key_and_it_says_opposite_things():
     the whole story the two cells would look alike. The only key they have in common is
     `wins`, and in one of them it names a window the class opened while in the other it
     names the **Log** — opened by the `IJ.error` that stopped the class two statements above
-    its own frame. That is what makes `MENU_ROWS` right for one and `MENU_GAPS` right for
-    the other, and it is measured rather than argued.
+    its own frame.
+
+    **#316 read that as what made `MENU_ROWS` right for one and `MENU_GAPS` right for the
+    other, and #406 turned both into `MENU_ROWS` without touching a word of the reading.**
+    The pair still says opposite things and the difference is still the cell: one row is green
+    because its guard returns before the frame, and the other is green because there is now a
+    frame. So the cells decided the *declarations* for one ticket and decide the *reasons* for
+    the next, which is more than a table of outcomes could have carried. Measured rather than
+    argued, both times.
 
     **This test asserted `share no moved key` in its first draft and the file said
     otherwise**, which is the reason it is written as a set equality now: `wins` is the
