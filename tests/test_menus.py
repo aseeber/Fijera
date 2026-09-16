@@ -96,7 +96,7 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         overlay_commands, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, scale_dialog, specify_roi, straightener,
-                        simple_commands, stack_editor, stack_reverser,
+                        simple_commands, stack_editor, stack_reverser, substack_maker,
                         text_file_reader, text_reader,
                         thread_lister, thresholder, window_organizer, xy_reader, zoom)
 
@@ -4613,6 +4613,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # each of its labels once — and no name to the mechanism
                                   # vocabulary. See the constant.
                                   - ANALYZE_TOOLS_ROWS_329
+                                  # **`- len(substack_maker.MENU_ROWS)` as of
+                                  # [#393](https://github.com/aseeber/PyFiji/issues/393)**,
+                                  # two rows off `NotBuilt` and **both onto `runs`**, so
+                                  # there is no `MENU_GAPS` half — the third class term with
+                                  # none, after `binner`'s and `stack_reverser`'s.
+                                  #
+                                  # `stack_reverser`'s shape repeated, down to the bare props
+                                  # entries (`IJ_Props.txt:176`, `:189`): two submenus, one
+                                  # argument, one behaviour the menu draws twice. What it
+                                  # adds is a **stronger witness** than that term had —
+                                  # `cell-reproducibility.tsv:201`/`:212` give both rows one
+                                  # `run_one_digest`, `cecdad65557b88e0`, which is the whole
+                                  # observable agreeing in a second JVM rather than the three
+                                  # keys a cell names.
+                                  #
+                                  # **And the second label names the arm the module refuses.**
+                                  # `Image ▸ Hyperstacks ▸ Make Subset...` is
+                                  # `ij.plugin.SubstackMaker` too, and `run:37` hands every
+                                  # hyperstack and every composite to
+                                  # `ij.plugin.SubHyperstackMaker`, which is not transcribed.
+                                  # Both rows are still `runs` for `Color Threshold...`'s
+                                  # reason (#316): the refusal is inside a built row, and a
+                                  # `MENU_GAPS` entry would turn away the plain stack both
+                                  # committed cells are taken on.
+                                  - len(substack_maker.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -4956,6 +4981,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # The two tables are what make a two-argument class say which of
                                # the two it means, and `ij1/stack_editor.py` is the precedent.
                                + HYPERSTACK_ROWS_317_RUN
+                               # **`+ len(substack_maker.BUILT_LABELS)` as of
+                               # [#393](https://github.com/aseeber/PyFiji/issues/393)**, two
+                               # rows, and `BUILT_LABELS` equals `MENU_ROWS` for
+                               # `stack_reverser`'s reason: the class has **one arm**. `run`
+                               # reads no argument and branches on the image alone, so there
+                               # is no second arm for a label to be short of.
+                               #
+                               # `UNBUILT_ARMS` is untouched, because both props entries are
+                               # bare class names and there is no argument to have an unbuilt
+                               # arm of. What this class refuses it refuses **inside** a built
+                               # row, twice over and at two distances: `run:37`'s hyperstack
+                               # and composite dispatch, which any `IJ.create_hyper_stack`
+                               # image walks into, and `ij.gui.MultiLineLabel`, which **every
+                               # windowed click** on either row stops at — the same wall
+                               # `Z Project...` and `Apply LUT` already stand behind with no
+                               # gap declared. So this is the first term here whose rows run
+                               # only under macro options, and `z_projector.MENU_ROWS` is the
+                               # precedent that says the bucket is still `runs`.
+                               + len(substack_maker.BUILT_LABELS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5601,7 +5645,15 @@ BACKLOG_GROUPS = 61
 #: two on this ticket. The group `Image > Hyperstacks @ invariant` survives on those two, so
 #: `BACKLOG_GROUPS` does not move — the same shape as #316's entry above, one row shallower.
 #: `docs/wayfinder/hyperstack-rows.md`.
-BACKLOG_ROWS = 241
+#:
+#: **241 -> 239 with [#393](https://github.com/aseeber/PyFiji/issues/393)**, a two-row fall
+#: from a two-row ticket, and the **largest ratio** any entry here has posted since #391's —
+#: for the same reason, because it is the same shape. `ij.plugin.SubstackMaker` answers
+#: `Image > Stacks > Tools  > Make Substack...` and `Image > Hyperstacks > Make Subset...` at
+#: one argument, so one module discharges two rows and neither is a `NeedsMechanism`.
+#: `BACKLOG_GROUPS` does not move: both groups still hold plainly unbuilt rows of other
+#: classes. `docs/wayfinder/substack-maker-rows.md`.
+BACKLOG_ROWS = 239
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -6233,8 +6285,20 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: three consecutive spanning classes are **two** combinations and not three, and the pair
 #: that shares one (#377 and this) differs on something the rule does not read: `Resizer`'s
 #: two rows take different arguments and these two take the same one.
-TICKETS = 83
-TICKETS_BY_CLASS = 60
+#: **83 → 82 with [#393](https://github.com/aseeber/PyFiji/issues/393)**, 60 → 59 and 23
+#: held — the class half moving alone a **fourth** consecutive time, and `BACKLOG_GROUPS`
+#: unmoved for the same reason a fourth time: `ij.plugin.SubstackMaker` is in two groups and
+#: is the last class in neither.
+#:
+#: What this one adds is that the two combinations the entry above counted have now each been
+#: seen twice. `Make Substack...` and `Make Subset...` are **both invariant**, so only the
+#: spanning clause holds them together — #370's combination, not #377's — and the pair that
+#: shares it differs on the thing that made #370 worth writing down: there the two rows are
+#: one class at one argument and the cells were read as identical off `command-effects.tsv`,
+#: and here `cell-reproducibility.tsv:201`/`:212` give them **one** `run_one_digest`, so the
+#: duplicate the rival queue cannot see is witnessed in a second JVM rather than in one.
+TICKETS = 82
+TICKETS_BY_CLASS = 59
 TICKETS_BY_SUBMENU = 23
 
 
@@ -6454,8 +6518,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the five entries in this block are therefore a class spanning on a single row per side
     # *and* a single behaviour, which is where the `spans` clause stops being about the class's
     # size at all and is only about where the menu draws it.
+    # **57 -> 56 with [#393](https://github.com/aseeber/PyFiji/issues/393), gap held at 26**,
+    # the same signature a sixth time running, and it is #370's shape rather than #377's:
+    # `ij.plugin.SubstackMaker` **spans** -- `Image > Stacks > Tools ` and
+    # `Image > Hyperstacks` -- so the `spans`-only rule raises the same ticket, and its
+    # `measures` clause is **idle**, both rows being invariant. Thinnest possible shape a
+    # third time (one row per submenu, one argument across the pair), so three of the six
+    # entries in this block are now a class spanning on a single row per side *and* a single
+    # behaviour -- which makes that the block's ordinary case rather than its curiosity.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 57
+    assert len(span_only) == 56
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -6730,7 +6802,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # merely a coupling the rival cannot see but a *duplicate* it cannot see -- which was as
     # true of #370's pair and is written down here rather than there because this ticket is
     # where the identity was measured three ways instead of read off one table.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 115)
+    #
+    # **[#393](https://github.com/aseeber/PyFiji/issues/393) does it a fourth consecutive
+    # time** -- 61/115 -> 61/114, against `TICKETS` 83 -> 82. `ij.plugin.SubstackMaker` spans
+    # `Image > Stacks > Tools  @ invariant` and `Image > Hyperstacks @ invariant` and is the
+    # last class in neither, so the plain `(submenu, tier)` queue reports 61 items of work
+    # before and after and only the coupling count falls. Third of the four whose two rows are
+    # **one argument**, and the first where the duplicate is witnessed by a digest taken in a
+    # second JVM rather than by two cells read side by side.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (61, 114)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -6790,8 +6870,14 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # rule and the chosen one agree while the first rival stays at 61. Three classes, one
     # signature -- so the disagreement this rival is kept for is still #365's tier split
     # alone, and nothing since has produced a second.
+    # **#393 moves this rival by one and its residual pairs by none -- 72/16 -> 71/16**, a
+    # fourth consecutive entry with that signature and a fourth class producing it:
+    # `SubstackMaker` is in `spanning` and both its rows are invariant, so `(klass, tier)`
+    # gives it one key here too, and this rule and the chosen one agree while the first rival
+    # stays at 61. Four classes, one signature -- the disagreement this rival is kept for is
+    # still #365's tier split alone.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (72, 16)
+                 else (r["submenu"], r["tier"])) == (71, 16)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
