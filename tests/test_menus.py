@@ -85,6 +85,7 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         command_finder, commands, contrast_enhancer, control_panel, edm,
                         distribution,
                         event_listener, executer, fft, file_info_virtual_stack, filters3d,
+                        fitter, roi_manager, sync_windows,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -3232,6 +3233,27 @@ HYPERSTACK_ROWS_317 = (len(hyper_stack_converter.MENU_ROWS)
 #: the gap changes this and not `HYPERSTACK_ROWS_317` — `ADJUST_ROWS_316_RUN`'s arrangement.
 HYPERSTACK_ROWS_317_RUN = len(hyper_stack_converter.MENU_ROWS)
 
+#: `Analyze ▸ Tools`' three remaining rows,
+#: [#329](https://github.com/aseeber/PyFiji/issues/329) — the **ninth** submenu term, and the
+#: third of the nine to refuse **all** of its rows, after #340's 4-of-4 and #301's. So there is
+#: no `_RUN` constant beside it and `counted["runs"]` does not move. Three `len()`s over three
+#: files for three rows, which is the usual shape.
+#:
+#: **What is new is that all three stop at the same *statement*, not merely at the same
+#: mechanism.** `Fitter.java:42`, `RoiManager.java:88` and `SyncWindows.java:92` are each a
+#: constructor's `super(title)` — `ij.plugin.frame.PlugInFrame`'s, whose `run(String)` is empty
+#: (`:27-28`), so the constructor is the command for all three. #316's term had two such
+#: classes and refused one of them; this one has three and refuses three, and the classes are
+#: 328, 2,987 and 1,208 lines. `ij.plugin.frame.RoiManager` is the **largest class backing any
+#: row in the tree**, which makes this term #301's *"pricing a row by its class's size gets the
+#: answer upside down"* at its limit: 4,523 lines of Java, one mechanism, already declared.
+#:
+#: No name to the mechanism vocabulary: `a non-image top-level window` goes 21 → 24, which is
+#: the largest single move that entry has had. `docs/wayfinder/analyze-tools-rows.md` §1.
+ANALYZE_TOOLS_ROWS_329 = (len(fitter.MENU_GAPS)
+                          + len(roi_manager.MENU_GAPS)
+                          + len(sync_windows.MENU_GAPS))
+
 
 def built_window(home=None, prefs_file=None):
     """A real `MainWindow`, and `tree_rows`' answer for it.
@@ -4575,6 +4597,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # over two files, where every submenu term before it took
                                   # one per row or one fewer.
                                   - HYPERSTACK_ROWS_317
+                                  # **`- ANALYZE_TOOLS_ROWS_329` as of
+                                  # [#329](https://github.com/aseeber/PyFiji/issues/329)**,
+                                  # three rows off `NotBuilt` and **none** onto `runs` — the
+                                  # **ninth submenu** term and the third with no matching
+                                  # addition below, after `BATCH_ROWS_340` and
+                                  # `ANALYZE_ROWS_301`. The sequence is now 7-of-8, 4-of-7,
+                                  # 3-of-6, 4-of-4, 1-of-4, 1-of-4, 4-of-4, 2-of-3 and 3-of-3.
+                                  #
+                                  # **The first term here whose rows all stop at the same
+                                  # statement of the same superclass.** #316's had two
+                                  # `PlugInFrame`s and refused one; this has three and refuses
+                                  # three, at each constructor's `super(title)`. Three files
+                                  # for three rows, no popup addend — `Analyze ▸ Tools` draws
+                                  # each of its labels once — and no name to the mechanism
+                                  # vocabulary. See the constant.
+                                  - ANALYZE_TOOLS_ROWS_329
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

@@ -975,13 +975,38 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     for every image alike. Every other entry in this queue names something the refusing module
     could not write. This one names something it wrote correctly and cannot place, which is the
     distinction ADR 0018 draws between `NotBuilt` and `NeedsMechanism` taken to its limit.
+
+    **93 with [#329](https://github.com/aseeber/PyFiji/issues/329): three rows, three
+    arrivals, no new name — and all three on one entry, which no earlier ticket has done.**
+    `Analyze ▸ Tools @ invariant`'s three are `ij.plugin.frame.Fitter` (328 lines),
+    `RoiManager` (2,987) and `SyncWindows` (1,208), and each refuses at its constructor's
+    `super(title)`, so `a non-image top-level window` goes 21 → **24**. #317's two arrivals
+    split across two entries; these three do not split at all.
+
+    **And the thirteenth entry of this vocabulary is now also a menu row's backing class,
+    which is the first time that has been true of any of them.**
+    `ij.plugin.frame.RoiManager` was declared by #288 for `Image ▸ Overlay ▸ From ROI
+    Manager` and `To ROI Manager`; as of this ticket the class's own row is one entry below
+    it, waiting on the window it is. Measured against `command-inventory.tsv`'s 609 distinct
+    backing classes, exactly one of this table's names is a row's class and that is it. So
+    the queue now holds a two-step dependency and has no way to show one — it ranks
+    mechanisms and has no edges — and two of its entries cannot be paid in either order.
+    `tests/test_analyze_tools_rows.py` derives the intersection;
+    `docs/wayfinder/analyze-tools-rows.md` §2.
+
+    The refusal's own sentence therefore may not name its class: `mechanism_named` takes the
+    first pattern that matches and these patterns are asserted disjoint, so quoting
+    `ij.plugin.frame.RoiManager` would file this row under the entry its own two customers
+    use. That is `GenericDialog.SAME_ROW_ABSENT`'s rule with the reason inverted — there a
+    row could not quote the mechanism it reaches second, here it may not quote the one it
+    **is**.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 90, (
+    assert sum(counts) == len(live) == 93, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1225,7 +1250,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # the first entry in this set pointing at ij1 code PyFiji has
                        # transcribed line for line: every other `.java` here marks something
                        # the tree could not write.
-                       "HyperStackConverter.java", "HyperStackReducer.java"}, sources
+                       "HyperStackConverter.java", "HyperStackReducer.java",
+                       # **Forty-one as of
+                       # [#329](https://github.com/aseeber/PyFiji/issues/329)**, whose
+                       # three rows add **three** — every one of them the refusing class's
+                       # own file, and every one of them spelled with the file rather than
+                       # bare. That is `LineWidthAdjuster.java`'s reason three times over:
+                       # the statement each sentence names is a constructor's
+                       # `super(title)`, and a bare `:42`, `:88` or `:92` would point a
+                       # reader at one word.
+                       #
+                       # **The largest single arrival this set has had**, and the cheapest:
+                       # three files, no new mechanism name, and `PlugInFrame.java` — which
+                       # all three sentences are *about* — is re-cited by none of them. It
+                       # arrived from #321 and the rule that keeps it at one entry is the
+                       # same one #316's paragraph above states: a row that stops **at** the
+                       # superclass's call names the class without a number, and only a row
+                       # stopping **inside** it gives it a line.
+                       "Fitter.java", "RoiManager.java", "SyncWindows.java"}, sources
 
 
 # ---------------------------------------------------------------------------
