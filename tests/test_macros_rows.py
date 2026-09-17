@@ -405,7 +405,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `ij1/text_writer.py` does not because its whole class is 23 lines that write nothing.
     # A writer that never reaches its write still names the recorder; a row that only reports an
     # absent window has nothing for one to record.
-    assert (recorder_hits, total) == (42, 198)
+    # **42/198 -> 42/200 with [#336](https://github.com/aseeber/PyFiji/issues/336)**, two
+    # modules and **neither** of them a recorder namer -- the second entry in this block to add
+    # nothing but denominator, after #356's, and the first where two modules do it. Both
+    # classes are read-only in the sense this pin cares about: `ij.plugin.StackInserter` writes
+    # pixels into an image it was given and `ij.plugin.StackMaker` builds a new one, and
+    # neither calls `setSmartRecording` or opens an `IJ.recording()` block anywhere in its own
+    # source. So the rule this pin keeps finding holds once more -- the recorder is named by
+    # the classes that write *through a runner*, and a class whose whole output is a new
+    # window is not one of them.
+    assert (recorder_hits, total) == (42, 200)
     # **27 -> 28 with the same ticket**, and the one that joins is the transform, not the
     # filter: `ij1/fht.py` names the interpreter once, at `fourier1D`, whose only caller in
     # the pinned tree is `ij/macro/Functions.java:6226` -- the macro language's
