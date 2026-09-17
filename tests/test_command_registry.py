@@ -1089,7 +1089,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # sibling under the same submenu at the same tier runs, because the arm its own reference
     # measured is `IJ.error` and not `IJ.showMessage`. So a ticket answering two rows added one
     # here -- the first split pair this comment records.
-    assert sum(counts) == len(live) == 103, (
+    # **103 -> 104 with [#334](https://github.com/aseeber/PyFiji/issues/334), one row onto the
+    # same entry, and it is the first row to reach that entry by a different door.** `a modal
+    # message box` has three declared sites (`tools/mechanism_reach.py`) and until now every
+    # label behind it named one of them: `IJ.showMessage`, three times over
+    # `SimpleCommands.java`, `StackInserter.java` and `GelAnalyzer.java`. `File > Open Next`
+    # names `ij.gui.YesNoCancelDialog` instead -- a box with three answers and no default to
+    # accept, where the other three are notices with one.
+    #
+    # So a mechanism entry that looked like one absent widget is two, filed together because
+    # both are a raw modal `java.awt.Dialog`. That is the ranking working rather than a
+    # mis-filing: whoever pays this entry pays both, and the site list said so before any row
+    # arrived to prove it -- the third site had been declared since the table existed with
+    # nothing behind it.
+    assert sum(counts) == len(live) == 104, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

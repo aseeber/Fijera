@@ -414,7 +414,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # source. So the rule this pin keeps finding holds once more -- the recorder is named by
     # the classes that write *through a runner*, and a class whose whole output is a new
     # window is not one of them.
-    assert (recorder_hits, total) == (42, 200)
+    # **42/200 -> 42/201 with [#334](https://github.com/aseeber/PyFiji/issues/334)**, one module
+    # and no recorder namer -- the third entry in this block to add nothing but denominator,
+    # after #356's and #336's. `ij.plugin.NextImageOpener` contains the string `Recorder`
+    # **zero** times, and `Interpreter` zero times as well, which is the cleanest instance of
+    # the rule this pin keeps finding: the class opens a file and replaces an image in place,
+    # and neither of those is a *state write a runner would play back* -- ij1 records
+    # `open(path)` from the opener, not from this walk over a directory.
+    assert (recorder_hits, total) == (42, 201)
     # **27 -> 28 with the same ticket**, and the one that joins is the transform, not the
     # filter: `ij1/fht.py` names the interpreter once, at `fourier1D`, whose only caller in
     # the pinned tree is `ij/macro/Functions.java:6226` -- the macro language's

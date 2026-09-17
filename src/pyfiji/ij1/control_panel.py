@@ -73,8 +73,11 @@ WHAT IS NOT TRANSCRIBED
 * `populateNode` (`:148-...`) and `buildTreePath` — the **second** tree builder, which
   `doRootFromMenus`' own javadoc says it *"bypasses"* (`:110-111`). It sorts the command
   table's keys with `ij.util.StringSorter.sort` and builds paths from them; the table is what
-  `load` reads at `:74` and PyFiji has it, so what is absent here is the sorter and the path
-  builder. Nothing in the row's measured arm reaches either.
+  `load` reads at `:74` and PyFiji has it, so what is absent here is the path builder.
+  **The sorter is not, as of [#334](https://github.com/aseeber/PyFiji/issues/334)** —
+  `folder_opener.sort` is `StringSorter.sort`, built for `File > Open Next`, which is the
+  third of that class's methods to land in this port and the first with a caller. Nothing in
+  the row's measured arm reaches either half.
 * `TreePanel` (`:643-1092`), which is two thirds of the file: a `JTree`, a `JFrame`, a
   `MouseListener` and the double-click rule. It is the window.
 """
