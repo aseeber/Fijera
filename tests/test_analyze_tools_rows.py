@@ -212,8 +212,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `Edit ▸ Selection ▸ Enlarge...` had been the only row on. So a two-row ticket bought two
     # queue labels and no new vocabulary at all, which is what the campaign looks like once
     # the mechanisms are named: the queue grows and the alphabet does not.
+    #
+    # **26 unmoved and `MECHANISM_NAMES` 35 -> 36 with
+    # [#380](https://github.com/aseeber/PyFiji/issues/380)**, which is the pair parting in the
+    # *other* direction for the first time: #319 moved this entry and not the vocabulary, and
+    # `ij.plugin.ScreenGrabber`'s three rows move the vocabulary and not this entry. They end
+    # at `java.awt.Robot` -- a subsystem rather than a window -- so none of the three is a
+    # `non-image top-level window` and the largest queue entry does not hear about them. Both
+    # halves of this assertion are now known to move independently, which is what the two lines
+    # standing together were for.
     assert ranked[MECHANISM] == 26
-    assert len(cs.MECHANISM_NAMES) == 35
+    assert len(cs.MECHANISM_NAMES) == 36
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -1061,7 +1061,13 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 98, (
+    # **98 -> 101 with [#380](https://github.com/aseeber/PyFiji/issues/380)**, three labels on
+    # one new entry: `ij.plugin.ScreenGrabber`'s whole class answers `java.awt.Robot`, which
+    # enters the queue at three rows. The three sentences differ from each other -- what each
+    # row does before it reaches `:48` or `:78` is not the same -- and all three match exactly
+    # one `MECHANISM_NAMES` pattern, which
+    # `test_the_patterns_are_disjoint_over_every_live_refusal` is what checks rather than this.
+    assert sum(counts) == len(live) == 101, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
