@@ -823,9 +823,34 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: than behind a `_refuse` helper that would make the body look built — and this is the first
 #: entry where the two refusal pins therefore part company in the *upward* direction, where
 #: #406's entry above records them falling together.
-MODULES = 188               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 216         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 61    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **188 -> 189, 216 -> 220 and 61 -> 62 with
+#: [#356](https://github.com/aseeber/PyFiji/issues/356)**, and this is the entry where one
+#: module moves all three and **not one of its four raises is either of its two rows'**:
+#:
+#:     new         ij1/compiler.py
+#:     new raises  Compiler.edit, Compiler.compile_and_run, Compiler.run_plugin,
+#:                 Compiler.get_class_path
+#:
+#: Both rows of `ij.plugin.Compiler` refuse through `MENU_GAPS`, so a click reaches
+#: `executer.NeedsMechanism` and never this module at all -- `Compiler.edit`'s raise is below a
+#: file chooser that the measured cell *cancelled*, and the other three are below
+#: `compileAndRun`, whose row the scope floor drops because the install answers it from
+#: `sc.fiji.compat`. So four `def`s joined `REFUSING_DEFS` for a ticket whose rows are answered
+#: somewhere else entirely.
+#:
+#: Read against #412's entry above, the pair says what these pins can and cannot see from
+#: opposite sides: there, two raises arrived that were `_UNREAD_ARMS` of *other* tickets' rows;
+#: here, four arrived that are arms of a class whose own rows are refused one layer up. Neither
+#: count is a count of refused rows, and this is the clearest instance of that the block has --
+#: `REFUSING_DEFS` rose by four while the number of rows refusing rose by two.
+#:
+#: `WHOLE_BODY_REFUSALS` moves by exactly one, and the one is `get_class_path`: its body *is*
+#: the raise, where `edit` and `compile_and_run` refuse after doing the part of the work
+#: PyFiji can (the chooser, the extension gate, the `.class` test) and `run_plugin` refuses
+#: after ij1's five-character truncation. That is #301's ruling working as written.
+MODULES = 189               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 220         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 62    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

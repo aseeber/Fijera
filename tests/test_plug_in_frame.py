@@ -459,6 +459,17 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     **The one figure pinned as a literal is 25**, and it is pinned as history: it is what the
     entry held when this ticket was raised, so a future reader can tell a falling queue from a
     flat one. If it ever needs updating, something has put a label back.
+
+    **Something has: [#356](https://github.com/aseeber/PyFiji/issues/356) put one back**, and
+    the sentence above predicted exactly this without predicting which direction the reading
+    would run in. `Plugins > Macros > Edit...` stops at `ij.plugin.frame.Editor`, so the entry
+    is 25 again -- the same number, one label different. The literal below is therefore no
+    longer only history: 25 is what the entry held before #406 took one away *and* what it
+    holds now that this row has put one back, and the assertions are written so the two cannot
+    be confused. What #406 freed is still freed; what is asserted here is that the entry
+    re-formed at the same size from a different row, which is ADR 0014's #106 addendum
+    (*"the queue behind a mechanism does not empty, it re-forms behind the next one"*) read
+    over one label instead of a bucket.
     """
     live = cs.live_refusals()
     per_name = {}
@@ -467,8 +478,8 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
         per_name[name] = per_name.get(name, 0) + 1
 
     assert LINE_WIDTH not in live, "the row runs, so it names no mechanism"
-    assert per_name[MECHANISM] == 24
-    assert per_name[MECHANISM] + 1 == 25, "what the entry held when #406 was raised"
+    assert per_name[MECHANISM] == 25
+    assert per_name[MECHANISM] - 1 == 24, "what #406 left the entry holding"
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -477,8 +488,14 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
 #: Spelled in halves for `MECHANISM`'s reason: these strings are live refusal sentences'
 #: contents, and a file that spelled one whole would be indistinguishable from a module
 #: declaring it to any sweep walking the tree.
+#:
+#: **`Editor` is 8 -> 9 with [#356](https://github.com/aseeber/PyFiji/issues/356)** and the
+#: total 24 -> 25. The arriving label is `Plugins > Macros > Edit...`, whose class is
+#: transcribed whole and whose arm stops at `IJ.runPlugIn("ij.plugin.frame.Editor", "")` --
+#: so the largest group under the largest entry grows by the ordinary means, and the ratio
+#: the paragraph below states (one name, seven mechanisms) is unchanged in kind.
 WINDOW_CLASSES = (
-    ("ij.plugin.frame." + "Editor", 8),
+    ("ij.plugin.frame." + "Editor", 9),
     ("ij.plugin.frame." + "PlugInFrame", 6),
     ("Fiji's Script " + "Editor", 3),
     ("ij.plugin.frame." + "PlugInDialog", 2),
@@ -521,9 +538,12 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     live = cs.live_refusals()
     still = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence) == MECHANISM)
-    assert len(still) == 24
+    assert len(still) == 25
     assert "ROI Manager..." in still
     assert "Record..." in still
+    # #356's arrival, and it is `Editor`'s ninth. Named here rather than left to the
+    # arithmetic, so the group that grew is readable beside the two that are pinned above.
+    assert "Edit..." in still
     # The row this ticket freed is the only member of #316's four, and it is gone from the
     # list -- which is the same fact `test_the_queues_largest_entry_falls_by_exactly_one_label`
     # asserts by arithmetic, read here by name.
@@ -537,8 +557,8 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
         assert len(named) == 1, (label, named)
         grouped.setdefault(named[0], []).append(label)
     assert {klass: len(labels) for klass, labels in grouped.items()} == dict(WINDOW_CLASSES)
-    assert sum(n for _, n in WINDOW_CLASSES) == 24
+    assert sum(n for _, n in WINDOW_CLASSES) == 25
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
-        "the frame this ticket built answers six of the twenty-four -- #406's body said most")
-    assert max(n for _, n in WINDOW_CLASSES) == 8, (
-        "and it is not even the largest group: `Editor` is, at eight")
+        "the frame this ticket built answers six of the twenty-five -- #406's body said most")
+    assert max(n for _, n in WINDOW_CLASSES) == 9, (
+        "and it is not even the largest group: `Editor` is, at nine")

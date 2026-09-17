@@ -1035,13 +1035,33 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     fall in groups of six, eight, three, two, two, two and one as each window class lands, and
     a fall of a different size means a sentence was pointing at the wrong class.
     `docs/wayfinder/non-image-windows.md` §3 is the argument for stopping at one.
+
+    **96 with [#356](https://github.com/aseeber/PyFiji/issues/356), and it is the first entry
+    in this paragraph where one class adds two labels to two different entries.** #320's three
+    rows split across two entries as well, but one of its three ran; here both rows of
+    `ij.plugin.Compiler` refuse, `a non-image top-level window` goes 24 -> 25 and
+    `ij.gui.MultiLineLabel` arrives at 1.
+
+    **The new name is the first entry this table has gained for an absence that was already
+    written down.** `ij1/generic_dialog.py` has carried `MultiLineLabel` as a named absence
+    since [#167](https://github.com/aseeber/PyFiji/issues/167) -- `addMessage` with a newline
+    in it builds a `Canvas` that measures its own lines -- and until this row nothing in the
+    backlog stopped there. So the vocabulary grew because a *row* arrived at a gap, not
+    because a gap was discovered, which is #324's shape one layer earlier: that ticket named
+    the growth pass the same way, and this row stops one rule above it.
+
+    **And the promise fails for this label the way it fails for `ij.process.FHT`'s**: landing
+    `MultiLineLabel` alone does not turn `Compiler...` green, because the growth pass is
+    behind it at 262 px against 101. The refusal's own sentence says so, in words chosen not
+    to spell the other entry's pattern -- `test_the_patterns_are_disjoint_over_every_live_refusal`
+    is what would catch it if they had been.
     """
     failures, printed = _queue_findings(monkeypatch)
     assert failures == 0
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 94, (
+    assert sum(counts) == len(live) == 96, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1343,7 +1363,30 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # interpreter is constructed and the second is the row's own arm
                        # around it. One sentence, one class, two citations, and the set gains
                        # the name once.
-                       "Recorder.java", "Macro_Runner.java"}, sources
+                       "Recorder.java", "Macro_Runner.java",
+                       # **Forty-four as of
+                       # [#356](https://github.com/aseeber/PyFiji/issues/356)**, whose
+                       # two rows add **one** between them -- both sentences spell
+                       # `Compiler.java`, and each also cites a file this set already had.
+                       #
+                       # `Edit...` names `Compiler.edit:46` bare and `Compiler.java:44-49`
+                       # with the file, because the sentence then walks a reader out to
+                       # `OpenDialog`'s three-argument constructor at `:219`: two spans of
+                       # two classes in one sentence, so neither can be a bare number.
+                       # `Compiler...` names `Compiler.java:18-22, :275-276` for the message
+                       # and its `addMessage` call, and `GenericDialog.java:794-795` -- here
+                       # since #307 -- for the component ij1 builds out of it.
+                       #
+                       # **The gap the second sentence is about is not in a `.java` file at
+                       # all**, which is new: what `Compiler...` waits on is two rules of
+                       # `ij1/generic_dialog.py`, one at `layout` and one at
+                       # `:702-711`, so the `.java` citations are where ij1 *makes* the
+                       # component and the absence is PyFiji's own. `GUI.java`'s argument
+                       # (#340) with the direction reversed -- there the refusing class was
+                       # the wrong place to look because the gap was six lines of somebody
+                       # else's ij1 file; here it is the wrong place to look because the
+                       # class is transcribed whole and the gap is in `ij1/`.
+                       "Compiler.java"}, sources
 
 
 # ---------------------------------------------------------------------------

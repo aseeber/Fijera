@@ -137,6 +137,12 @@ ij.gui.ImageWindow.close	method	422	0	422
 ij.gui.ImageWindow.close	guarded	421	1	422
 ij.gui.ImageWindow.close	partial	367	55	422
 ij.gui.ImageWindow.close	sealed	334	88	422
+ij.gui.MultiLineLabel	name	2	420	422
+ij.gui.MultiLineLabel	class	422	0	422
+ij.gui.MultiLineLabel	method	422	0	422
+ij.gui.MultiLineLabel	guarded	421	1	422
+ij.gui.MultiLineLabel	partial	374	48	422
+ij.gui.MultiLineLabel	sealed	334	88	422
 ij.gui.NonBlockingGenericDialog	name	0	422	422
 ij.gui.NonBlockingGenericDialog	class	422	0	422
 ij.gui.NonBlockingGenericDialog	method	422	0	422
