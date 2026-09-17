@@ -1061,7 +1061,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     live = cs.live_refusals()
     counts = [int(line.split()[0]) for line in printed.splitlines()
               if line.strip()[:1].isdigit()]
-    assert sum(counts) == len(live) == 98, (
+    # **98 -> 97 with [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the
+    # first entry in this docstring where a label leaves this queue by having its mechanism
+    # *paid*.** `Process > FFT > FFT` waited on `ij.process.FHT` from #324; that transform
+    # landed for two other rows of the same submenu and the label was built in the same
+    # commit. Every arrival above is a class being transcribed and leaving its unbuilt arms
+    # here; this is the reverse trip, and the name went with it -- `MECHANISM_NAMES` 35 to 34,
+    # the first fall that table has recorded. What the row did **not** do is turn green on its
+    # own, which the paragraph two above predicted of it for a reason that had itself gone
+    # stale: see `docs/wayfinder/fft-invariant-rows.md` §6.
+    assert sum(counts) == len(live) == 97, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1235,7 +1244,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
                        "Analyzer.java", "ResultsTable.java",
-                       "Hotkeys.java", "Menus.java", "FFT.java",
+                       "Hotkeys.java", "Menus.java",
+                       # **`FFT.java` LEFT THIS SET with
+                       # [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the
+                       # first departure since #158's** -- the paragraph above is written
+                       # about exactly this case and had never had an instance of it. `FFT`'s
+                       # sentence was the only one citing that file; the transform landed, the
+                       # row was built, and the sentence went with it. `FFT Options...`'
+                       # sentence stays in the queue and cites `GenericDialog.java:558`, which
+                       # is already here from other rows -- so a class can leave this set while
+                       # keeping a row in the queue, which is the distinction the
+                       # docstring says a count could not show.
                        "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
                        "MemoryMonitor.java", "PlugInFrame.java",
                        "ImportDialog.java", "TextWindow.java",

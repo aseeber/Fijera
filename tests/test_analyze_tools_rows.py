@@ -212,8 +212,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `Edit ▸ Selection ▸ Enlarge...` had been the only row on. So a two-row ticket bought two
     # queue labels and no new vocabulary at all, which is what the campaign looks like once
     # the mechanisms are named: the queue grows and the alphabet does not.
+    #
+    # **`MECHANISM_NAMES` falls for the first time with
+    # [#352](https://github.com/aseeber/PyFiji/issues/352), 35 -> 34, and these three rows do
+    # not move on that commit either.** `ij.process.FHT` was **paid**: the Fast Hartley
+    # Transform landed, the one row naming it ran, and a name with no row refusing on it is
+    # dead vocabulary by that table's own rule. So the pair has now parted in both directions
+    # — #319 grew the queue without growing the alphabet, #352 shrank the alphabet without
+    # touching the queue — which is the clearest statement available that the two count
+    # different things.
     assert ranked[MECHANISM] == 26
-    assert len(cs.MECHANISM_NAMES) == 35
+    assert len(cs.MECHANISM_NAMES) == 34
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -420,7 +420,20 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: and already reachable, and what was missing was a `SITES` key pointing at it. So this
 #: re-derivation is the clean case #301's note had to be read apart from, and the two together
 #: are the pair that says which kind of delta a digest change is.
-DIGEST = "5088f78f70f75adf9232fe8590d6afa388c1ddb099a0e7cbe7b562ba90f805ba"
+#:
+#: **Re-derived by [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the first
+#: delta in this asset's history that is a *subtraction*.** Six rows are gone — one mechanism,
+#: `ij.process.FHT`, times six readings — and not one surviving row changed, which is the
+#: mirror image of #356's clean case and says the same thing about the walk: the class is
+#: still in ij1's tree and still reachable, and what left was a `SITES` key, because the
+#: mechanism was **paid**. 35 mechanisms down to 34.
+#:
+#: The re-derivation costs nothing a Python module could have changed, which is #406's
+#: reading: the walk is over `build/ij1src/` and `ij1/fht.py` landing cannot move an edge of
+#: it. So `--write` was run here for exactly one reason — to drop the rows whose key no
+#: longer exists — and the `0 added, 6 removed` in the ticket's numstat is that claim's
+#: evidence.
+DIGEST = "2a5e0042127e5e536d0af7828ddf32ed3a7e3d6b41cc57be9fe59fc6fe5e2b58"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -708,21 +721,20 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "Menus.uninstallPlugin": frozenset({
         ("ij.Menus", "uninstallPlugin"),                      # Menus.java:1529
     }),
-    # `Process > FFT > FFT`, [#324](https://github.com/aseeber/PyFiji/issues/324). **The
-    # constructor and the two transforms, and `getPowerSpectrum` deliberately beside them.**
-    # `newFHT` constructs (`FFT.java:317,320`), `doForwardTransform` transforms (`:250`) and
-    # `doFHTInverseTransform`/`doInverseTransform` inverse-transform (`:529`, `:206`) -- but
-    # a walk seeded on the constructor alone would read `Redisplay Power Spectrum`, whose
-    # only use of the class is `fht.getPowerSpectrum()` off a property somebody else wrote
-    # (`:454`), as reaching nothing. That row is built here and its raise is behind a null
-    # test, which is exactly the state a call graph cannot see -- so the site is included and
-    # the verdict stays authored, as this tool's own closing note says.
-    "ij.process.FHT": frozenset({
-        ("ij.process.FHT", "<init>"),                         # FHT.java:42,46,53
-        ("ij.process.FHT", "transform"),                      # FHT.java:66
-        ("ij.process.FHT", "inverseTransform"),               # FHT.java:72
-        ("ij.process.FHT", "getPowerSpectrum"),               # FHT.java:401
-    }),
+    # **`ij.process.FHT` HAD A SITE SET HERE FROM #324 UNTIL
+    # [#352](https://github.com/aseeber/PyFiji/issues/352) PAID THE MECHANISM.** It was the
+    # constructor, both transforms and `getPowerSpectrum` — the last one deliberately, because
+    # a walk seeded on the constructor alone would read `Redisplay Power Spectrum`, whose only
+    # use of the class is `fht.getPowerSpectrum()` off a property somebody else wrote
+    # (`FFT.java:454`), as reaching nothing. Retired with the name, which is the rule the
+    # `vocabulary` clause below enforces in both directions: a site set for a mechanism
+    # `MECHANISM_NAMES` no longer declares is a reading nothing can be graded against.
+    #
+    # It is the **first** entry here retired for being *paid* rather than renamed, and the
+    # re-derivation it forced is the first *subtraction* this asset has recorded: six rows
+    # out, none changed, 35 mechanisms down to 34. #406's reading is why that is the whole
+    # delta — the walk is over `build/ij1src/` and a Python module landing cannot move a
+    # single edge of it — so the six rows left because their key did, and for no other reason.
     # `Process > FFT > FFT Options...`, same ticket. **The one entry whose mechanism has no
     # node in ij1's class graph at all**, because the absence is `java.awt.GridBagLayout`'s
     # column-growth pass and AWT is not ij1. So this site is a *substitute* and the tool that

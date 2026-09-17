@@ -717,7 +717,22 @@ POPULATION_FLOOR = 300
 #: PyFiji can make: a user who opens `Binary Options` with a binary image in front sees a
 #: checkbox that does nothing. The other two need a window that does not exist and a stack that
 #: raises first.
-ROW_EXPOSURE = 113
+#:
+#: **113 -> 114 with [#352](https://github.com/aseeber/PyFiji/issues/352), and the one row is
+#: `Process ▸ FFT ▸ FFT`** — a row that moved *out* of `MECHANISM_GAPS` and straight into
+#: this pin, which is the one transition this tool exists to catch and the first time it has
+#: been recorded. Its module named three absences and refused on the first of them, so the row
+#: was a declared gap and invisible here; the transform landed, the row was built, and two of
+#: the three absences are still named and still unreachable by the arm the row takes —
+#: `GUI.showCompositeAdvisory` (a composite image only) and `ColorProcessor.getBrightness`
+#: (an RGB one). Both now raise by name rather than being exposed, which is why this is +1 and
+#: not +3: what the pin counts is the *row*, once.
+#:
+#: **Neither of the ticket's own two rows moves it.** `fft_math.py` names no absence at all —
+#: `ij.plugin.FFTMath` is transcribed whole — and `fft_custom_filter.py`'s one absence is a
+#: `NOT_TRANSCRIBED` sentence behind a `_refuse`, so its row raises rather than running on.
+#: That is the shape this pin is supposed to reward and it is worth naming beside the +1.
+ROW_EXPOSURE = 114
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

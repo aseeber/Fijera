@@ -74,7 +74,11 @@ does not.
 
 So `GenericDialog.addCheckboxGroup` joins `ij.process.FHT` as a name in the mechanism queue
 carrying a row that will still refuse after the name is paid. Two of the queue's twenty-five
-names now do. A queue whose unit is *rows waiting on a mechanism* cannot say which of them the
+names now do. (`ij.process.FHT` left the queue with
+[#352](https://github.com/aseeber/PyFiji/issues/352), which paid it — and the prediction held
+while the reason behind it did not, because the second absence that sentence named had been
+built in the meantime. `addCheckboxGroup` is the surviving example and this paragraph's claim
+about it is untouched.) A queue whose unit is *rows waiting on a mechanism* cannot say which of them the
 mechanism would free; `ij1/profiler.py`'s own refusal sentence says it per row instead, and
 `tests/test_profiler.py` is the oracle under it.
 

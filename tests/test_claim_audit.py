@@ -1121,9 +1121,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Event" + "Listener.run", "Bench" + "mark.analyzeParticles",
         "Control" + "Panel", "Window" + "Manager",
         "Undo." + "setup", "IJ." + "currentMemory",
-        # #358's two.
+        # #358's two -- and it is one now.
         "ij.process." + "Image" + "Statistics",
-        "ImageStatistics." + "getStatistics",
+        # **`ImageStatistics.getStatistics` LEFT THIS SET with
+        # [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the first departure
+        # this set has recorded.** #358 admitted it as the *fourth* shape -- a method named in
+        # a sentence as the thing a caller asks for -- and the sentence was `ij1/fft.py`'s
+        # `NOT_TRANSCRIBED["forward"]`, the only one in the tree that named it. #352 built the
+        # row that sentence refused for, the sentence went, and the entry went with it. The
+        # class above stays, because `image_statistics.NOT_TRANSCRIBED["options"]` still names
+        # it for the eight option bits.
+        #
+        # What that pair shows is what #388's entry argued in the abstract: the two
+        # granularities are one fact and this set holds both because nothing here can tell,
+        # so **they do not have to leave together** -- the method's ruling was retired by a
+        # ticket and the class's is still live. A departure is as much a finding as an
+        # arrival, and this is the shape that says so.
         # #331's three, and not one of them is a missing class — all three are the
         # granularity shape `IJ.getDirectory` is the first of.
         #

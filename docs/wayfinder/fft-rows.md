@@ -149,6 +149,23 @@ floor rather than a promise. `FFT`'s refusal sentence says the second absence ou
 `tests/test_fft.py` asserts both citations against `FFT.java`, because a sentence naming a
 second gap is worth exactly as much as the citation under it.
 
+### Corrected by [#352](https://github.com/aseeber/PyFiji/issues/352): the floor held, the
+### reason did not, and the name is gone from the table
+
+The prediction above came true — `ij.process.FHT` landing did not, by itself, turn the row
+green. The stated cause was wrong by the time it was tested. #327 and #329 built
+`ij1/image_statistics.py` in the interval, so when #352 transcribed the transform the `fft`
+arm had **no absent mechanism left at all**, only untranscribed lines, and the row was built
+in the same commit out of `pad` and `doForwardTransform`. `ij.process.FHT` then had no row
+refusing on it and left `MECHANISM_NAMES` by that table's own rule, 35 names to 34, taking
+`mechanism_reach.SITES`' key and six rows of `mechanism-reach.tsv` with it.
+
+The half of the paragraph above that survives is the one worth keeping: *a sentence naming a
+second gap is worth exactly as much as the citation under it* — and the citation under this
+one stayed true of `FFT.java` while the conclusion drawn from it rotted, because nothing
+refused on the second name and so nothing checked it. `docs/wayfinder/fft-invariant-rows.md`
+§6.
+
 `ij.process.ImageStatistics` is deliberately **not** in `command_survey.MECHANISM_NAMES`.
 [#327](https://github.com/aseeber/PyFiji/issues/327) put that rule in words — a name in that
 table with no row refusing on it *first* is dead vocabulary — and read the same class name off
