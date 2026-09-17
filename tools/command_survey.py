@@ -884,6 +884,26 @@ MECHANISM_NAMES = (
     # [#288](https://github.com/aseeber/PyFiji/issues/288)'s and #324 does not re-verdict it;
     # it is recorded here so the second row on this name is a re-reading and not a discovery.
     ("GridBagLayout's column-growth pass", r"column-growth pass"),
+    # `Edit > Options > Compiler...`, [#356](https://github.com/aseeber/PyFiji/issues/356), and
+    # it is the entry above read one rule earlier. `ij1/generic_dialog.layout` tests for a
+    # `Label` whose text has a newline *before* it calls `arrange_grid` (`:1655-1662`), because
+    # `GenericDialog.addMessage` builds an `ij.gui.MultiLineLabel` for such a string
+    # (`GenericDialog.java:794-795`) -- a `Canvas` that measures its own lines, so no peer
+    # metric answers for it. `Compiler.info` is four lines, so the `Compiler...` dialog stops
+    # here and never reaches the growth pass.
+    #
+    # **The gap has been named since #167 and this is its first customer**, which is the shape
+    # #324 landed one rule down: the absence is old, the *row* waiting on it is new, and the
+    # name arrives with the row rather than with the absence. `a modal message box` has carried
+    # the same gap as an *internal* step since then (`mechanism_reach`'s note on the growth
+    # pass says so), and that is a different mechanism -- a message box is a whole window ij1
+    # puts up, where this row's dialog is one ij1 command's own and is otherwise built.
+    #
+    # **And landing it does not turn the row green**, which is `ij.process.FHT`'s property and
+    # now the fourth name in this table to have it: take the newlines out of `info` and the
+    # checkbox at `Compiler.java:273` wants 262 px where the `Target:` pair gives 101, which is
+    # the entry above. `docs/wayfinder/compiler-rows.md` §3 has both measurements.
+    ("ij.gui.MultiLineLabel", r"ij\.gui\.MultiLineLabel"),
     # `File > Page Setup...`, [#308](https://github.com/aseeber/PyFiji/issues/308), and it is
     # the entry the row above should be read beside: **the same dialog refuses twice and the
     # two refusals are on two arms of one click.** `Printer.pageSetup` reads the current image

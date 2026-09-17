@@ -82,7 +82,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         calibrator, canvas_resizer, channel_arranger, channel_splitter,
                         channels,
                         clipboard, color_picker, color_thresholder, coordinates,
-                        command_finder, commands, contrast_enhancer, control_panel, edm,
+                        command_finder, commands, compiler, contrast_enhancer,
+                        control_panel, edm,
                         distribution,
                         event_listener, executer, fft, file_info_virtual_stack, filters3d,
                         fitter, roi_manager, sync_windows,
@@ -4746,6 +4747,32 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `Find Edges`, three other tickets' rows, and which no
                                   # argument of *this* class can reach.
                                   - len(binary.MENU_ROWS)
+                                  # **`- len(compiler.MENU_GAPS)` as of
+                                  # [#356](https://github.com/aseeber/PyFiji/issues/356)**,
+                                  # two rows off `NotBuilt` and **none** onto `runs` — the
+                                  # sixth `MENU_GAPS`-only term after `new_plugin`'s,
+                                  # `commands`', `profiler`'s, `ROI_DEFAULTS_ROWS`' and
+                                  # `printer`'s, and the first whose class leaves `NotBuilt`
+                                  # entire on two mechanisms of which it declares **one**.
+                                  # #325's class declared neither of its two and #308's
+                                  # declared both; this one is the remaining combination, and
+                                  # the name it adds (`ij.gui.MultiLineLabel`) is a component
+                                  # `ij1/generic_dialog.py` had carried as a named absence
+                                  # since #167 with no row waiting on it.
+                                  #
+                                  # **Both rows refuse and the class is transcribed whole**,
+                                  # which is why the term has no `MENU_ROWS` half to pair
+                                  # with: `showDialog` runs end to end under macro options
+                                  # and writes the preference the reference measured, and it
+                                  # is the *layout* of its own dialog that no click can get
+                                  # past. `ij1/fft.py`'s ruling, one class over.
+                                  #
+                                  # The class's third props row, `Plugins ▸ Compile and
+                                  # Run...`, is not in this term and never was: the install
+                                  # answers it from `sc.fiji.compat`, so
+                                  # `command_survey.backlog_rows`' scope floor drops it and it
+                                  # is `NotBuilt` here without being anybody's work.
+                                  - len(compiler.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

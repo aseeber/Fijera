@@ -192,8 +192,20 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # The entry holds 24 labels naming **seven** different window classes, of which
     # `PlugInFrame` is one with six — so a reader taking this number for *rows waiting on the
     # frame* would be over by eighteen. `tests/test_plug_in_frame.py` derives the split.
-    assert ranked[MECHANISM] == 24
-    assert len(cs.MECHANISM_NAMES) == 34
+    #
+    # **24 -> 25 with [#356](https://github.com/aseeber/PyFiji/issues/356)**, and the entry is
+    # back where #406 found it by a different label: `Plugins ▸ Macros ▸ Edit...` stops at
+    # `IJ.runPlugIn("ij.plugin.frame.Editor", "")`, so `Editor` is the group that grew and it
+    # is the largest of the seven at nine. The fall #406 recorded is not undone — what is
+    # asserted here is still that these three are *on* the entry, and they are — which is
+    # ADR 0014's #106 addendum read over one label: the queue behind a mechanism re-forms.
+    #
+    # `MECHANISM_NAMES` moves too, 34 -> 35, and this is the first time that pin has moved on
+    # a commit where these three rows did not. The new name is `ij.gui.MultiLineLabel`, the
+    # *other* row of #356's class, and it is declared here only because this line counts the
+    # whole vocabulary rather than this submenu's share of it.
+    assert ranked[MECHANISM] == 25
+    assert len(cs.MECHANISM_NAMES) == 35
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():
