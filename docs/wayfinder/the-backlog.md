@@ -209,6 +209,11 @@ something PyFiji *has*.
 > free** — `Plots...` will still refuse the day that widget lands, exactly as #324's
 > `ij.process.FHT` leaves `Process ▸ FFT ▸ FFT` one `getStats()` short. Two of the 25 names now
 > carry such a row, and both say so per row in the module rather than in the count.
+> ([#352](https://github.com/aseeber/PyFiji/issues/352) settled the FFT half and not the way
+> the sentence expected: the `getStats()` had been built by #327 and #329 in the meantime, so
+> the row was one *transcription* short rather than one mechanism short, and it was built in
+> the commit that paid the transform. The name then had no row refusing on it and left the
+> vocabulary. `Plots...` is unaffected and is still the live example.)
 > `docs/wayfinder/profiler-rows.md` §3.
 >
 > **61 labels on 25 mechanisms with [#302](https://github.com/aseeber/PyFiji/issues/302), and

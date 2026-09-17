@@ -254,6 +254,40 @@ class WindowManagerState:
             return imp2
         return imp                                            # :257
 
+    def get_image_by_title(self, title):
+        """`getImage(String)`, `:282-291` — the *other* `getImage`, by title.
+
+            int[] wList = getIDList();
+            if (wList==null) return null;
+            for (int i=0; i<wList.length; i++) {
+                ImagePlus imp = getImage(wList[i]);
+                if (imp!=null && imp.getTitle().equals(title)) return imp;
+            }
+            return null;
+
+        **A separate name because Python has no overloading and the two arguments mean
+        different things**, not because ij1 draws a distinction: an id is a negative int and
+        a title is a string, so a type test inside `get_image` would work and would put a
+        branch in front of a method nine callers reach with an id. `get_unique_name` above
+        takes the other route — two arities of one name — because there the second form
+        *extends* the first rather than replacing its lookup.
+
+        **It walks `getIDList` and therefore skips nothing `is_duplicate_name` skips**: both
+        answer over shown images only. The difference is what they return, and
+        `FFTMath.showDialog:59` needs the image rather than the fact — it asks whether
+        `Result` is taken so that it can ask `getUniqueName` for the next free name.
+
+        First caller: `ij1/fft_math.py` ([#352](https://github.com/aseeber/PyFiji/issues/352)).
+        """
+        w_list = self.get_id_list()                           # :283
+        if w_list is None:                                    # :284
+            return None
+        for image_id in w_list:                               # :285-289
+            imp = self.get_image(image_id)                    # :286
+            if imp is not None and imp.title == title:        # :287-288
+                return imp
+        return None                                           # :290
+
     def get_nth_image_id(self, n):
         """`getNthImageID(int)`, `:262-278` — ij1's own *"Returns zero if n<=0 or n greater
         than the number of open image windows."*

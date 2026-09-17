@@ -35,6 +35,13 @@ the first two mechanisms with that property; this is the third of the three, and
 them whose evidence is a *second arm of the row itself* — `FHT`'s is one call further along the
 same arm and `addCheckboxGroup`'s is the same dialog constructed separately.
 
+**`ij.process.FHT` has since been paid and its entry retired**
+([#352](https://github.com/aseeber/PyFiji/issues/352)), so this and `addCheckboxGroup` are the
+two that remain. The way it was paid sharpens the property rather than weakening it: the
+warning held — landing the transform did not turn the row green — and the one-call-further
+absence its sentence named had been *built* by two tickets in between, unnoticed, because no
+row refused on it.
+
 THE DIALOG, MEASURED — AND THE FIRST OF THE FIVE THAT A ZERO MEASURER LAYS OUT
 ==============================================================================
 `page_setup_dialog` below is the seam, for `profiler.plot_defaults_dialog`'s reason: a geometry

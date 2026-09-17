@@ -85,7 +85,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         command_finder, commands, compiler, contrast_enhancer,
                         control_panel, edm,
                         distribution,
-                        event_listener, executer, fft, file_info_virtual_stack, filters3d,
+                        event_listener, executer, fft, fft_custom_filter, fft_math,
+                        file_info_virtual_stack, filters3d,
                         fitter, image_info, image_properties, roi_manager, screen_grabber,
                         sync_windows,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
@@ -4788,6 +4789,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `ij.plugin.ScreenGrabber` at three arguments, so the
                                   # class is the unit here where the submenu was there.
                                   - len(screen_grabber.MENU_GAPS)
+                                  # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s
+                                  # two, and they are two modules of one row each** — #319's
+                                  # shape, one submenu over. `Process ▸ FFT ▸ FD Math...` is
+                                  # `ij.plugin.FFTMath` and `Custom Filter...` is
+                                  # `ij.plugin.filter.FFTCustomFilter`, different classes that
+                                  # share a submenu and a tier.
+                                  #
+                                  # **The ticket's third row costs this term nothing and moves
+                                  # the one above `- len(profiler.MENU_GAPS)` by one.** `FFT`
+                                  # was `fft.MENU_GAPS`' first entry and is now in
+                                  # `fft.MENU_ROWS` and `fft.BUILT_LABELS`, so `FFT_ROWS`
+                                  # — a sum of the two `len()`s — is unchanged at five and
+                                  # `+ len(fft.BUILT_LABELS)` below goes three to four on its
+                                  # own. That is the arithmetic's first row to cross from
+                                  # `NeedsMechanism` to `runs` inside a class already counted,
+                                  # and it is spelled as two `len()`s precisely so that it
+                                  # needs no term of its own.
+                                  - len(fft_math.MENU_ROWS)
+                                  - len(fft_custom_filter.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5181,6 +5201,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # that says the bucket is still `runs`, and it is the arm both
                                # measured cells were taken on.
                                + len(binary.BUILT_LABELS)
+                               # **`+ len(fft_math.MENU_ROWS) + len(fft_custom_filter
+                               # .MENU_ROWS)` as of
+                               # [#352](https://github.com/aseeber/PyFiji/issues/352)**, two
+                               # rows in two one-row modules — `binner`'s and
+                               # `contrast_enhancer`'s spelling, twice, because neither module
+                               # registers more than one label and `executer.is_built` reads
+                               # `BUILT_LABELS` only from one that does.
+                               #
+                               # **The third row this ticket built is not here and needs no
+                               # term**: `+ len(fft.BUILT_LABELS)` above went three to four on
+                               # its own when `FFT` moved out of `fft.MENU_GAPS`, and
+                               # `FFT_ROWS` on the subtraction side is the sum of the two
+                               # `len()`s and did not move. So a row crossing from
+                               # `NeedsMechanism` to `runs` inside an already-counted class is
+                               # invisible in this arithmetic by construction — which is what
+                               # every `len()` spelling here is for, and the first time it has
+                               # been load-bearing.
+                               #
+                               # `UNBUILT_ARMS` is untouched. Both new classes refuse
+                               # **inside** their built rows — the RGB brightness pair, on an
+                               # image shape — which is `Add Selection...`'s point again;
+                               # `fft` gains two such raises on the same commit and still
+                               # declares no new unbuilt argument.
+                               + len(fft_math.MENU_ROWS)
+                               + len(fft_custom_filter.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5886,7 +5931,16 @@ BACKLOG_GROUPS = 59
 #: reference could not have graded the morphology however much of it had been written, and
 #: what actually grades it is `tests/test_binary_rows.py`'s second implementation of
 #: `ByteProcessor.filter`. `docs/wayfinder/binary-rows.md` §1 and §6.
-BACKLOG_ROWS = 228
+#:
+#: **228 → 225 with [#352](https://github.com/aseeber/PyFiji/issues/352), and the third of
+#: the three was not that ticket's row.** `FD Math...` and `Custom Filter...` are the ticket;
+#: `Process ▸ FFT ▸ FFT` had been sitting in `NeedsMechanism` since
+#: [#324](https://github.com/aseeber/PyFiji/issues/324), and the mechanism it named is the one
+#: the other two forced — `ij1/fht.py`, which now transcribes it. So this fall is the first here to mix the two kinds of
+#: discharge in one commit — two rows a ticket owed and one the mechanism queue did — and it
+#: is the only shape in which `BACKLOG_ROWS` and the undischarged count fall by different
+#: amounts. `docs/wayfinder/fft-invariant-rows.md` §6.
+BACKLOG_ROWS = 225
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -6561,8 +6615,25 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: ticket in the queue untouched. Read against #406's paragraph, the two entries between them
 #: show both halves of this pair moving independently, which is what makes the split worth
 #: pinning separately at all.
-TICKETS = 80
-TICKETS_BY_CLASS = 58
+#:
+#: **80 → 79 with [#352](https://github.com/aseeber/PyFiji/issues/352), and the ticket it
+#: retired is not the ticket that was resolved.** #352's unit is `Process > FFT @ invariant`,
+#: a *submenu* ticket over `FD Math...` and `Custom Filter...` — two rows in two classes,
+#: neither of which backs enough rows to earn a class ticket. Both were discharged and that
+#: ticket **survives**, because the submenu still holds `FFT Options...`. What went instead is
+#: `ij.plugin.FFT`'s *class* ticket: that class spans five rows, so every backlog row of it was
+#: lifted out of the submenu tickets by #142's rule, and paying `ij.process.FHT` left it with
+#: one — too few to span, so `FFT Options...` fell back into the submenu ticket it had been
+#: lifted out of and the class ticket vanished.
+#:
+#: So the class half moves and the submenu half does not, a *second* time and for a reason
+#: unrelated to #412's: there a class ticket was retired by discharging its own nine rows, and
+#: here one is retired by a class **ceasing to span**. That is the first time this pin has
+#: moved without the rows underneath the retired ticket being the rows anybody built, and it is
+#: the sharpest statement available of what the ticket unit is: a query over the backlog, not a
+#: record of work. `docs/wayfinder/fft-invariant-rows.md` §6.
+TICKETS = 79
+TICKETS_BY_CLASS = 57
 TICKETS_BY_SUBMENU = 22
 
 
@@ -6807,8 +6878,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the shape #365's `Converter` had. Eight identical signatures over three different causes
     # is now the strongest statement this block can make that the signature belongs to
     # *discharging a ticket* rather than to any property of the class.
+    # **54 -> 53 with [#352](https://github.com/aseeber/PyFiji/issues/352), gap held at 26**,
+    # the same signature a **ninth** time running -- and this one breaks the causal pattern the
+    # eighth's note had just finished describing. The other eight fell because a ticket was
+    # *discharged*; this one falls because a class **stopped spanning**. `ij.plugin.FFT` had
+    # five backlog rows and now has one, so it is no longer lifted out of the submenu tickets at
+    # all, its class entry leaves `span_only` and its last row keys back to
+    # `Process > FFT @ invariant` -- a ticket that was already there and stays there, which is
+    # why the gap holds. So the signature is what a ticket *leaving the queue* looks like,
+    # discharged or not, and nine entries have now been needed to say that precisely.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 54
+    assert len(span_only) == 53
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -7102,7 +7182,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # spans *sideways*, and this one measures what happens when it spans *downwards*: the
     # rival gets the right answer, one commit late and for the wrong reason, because it
     # counted the same work as two units until the moment both were finished.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (59, 113)
+    #
+    # **[#352](https://github.com/aseeber/PyFiji/issues/352) is the first entry here where the
+    # rival's item count holds and the coupling count falls *because a class stopped
+    # spanning*** -- 59/113 -> 59/112, against `TICKETS` 80 -> 79. Nothing was lifted out of a
+    # submenu key and nothing emptied: `Process > FFT @ invariant` holds `FFT Options...`
+    # before and after. What changed is that `ij.plugin.FFT` fell from five backlog rows to
+    # one when the transform landed, so it no longer spans, its class ticket vanished and its
+    # last row fell **back** into the submenu key it had been lifted out of. The rival cannot
+    # see that at all -- it never lifted the row out, so its own count was right the whole
+    # time and is right now for a third distinct reason.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (59, 112)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -7184,8 +7274,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # #365's `Converter` produced and the only other instance of it. So the five consecutive
     # entries above, all at one-and-none, were five classes whose rows shared a tier; this is
     # what the rival is actually kept for, and it has now fired twice in eighty tickets.
+    # **#352 moves this rival by TWO and its residual pairs by one -- 68/15 -> 66/14**, the
+    # second entry to move either by more than one and the first to do it **without a class
+    # being discharged**. `ij.plugin.FFT` is in `spanning` before the commit and not after, and
+    # its two backlog rows sat at **different tiers** -- `FFT` specimen-dependent and
+    # `FFT Options...` invariant --
+    # so `(klass, tier)` was holding it as two keys where the chosen rule held one. Paying the
+    # transform emptied one of those keys and dropped the class out of `spanning` entirely, so
+    # both of the rival's keys go and the survivor re-keys onto a submenu pair that already
+    # existed. Third firing of the disagreement this rival is kept for, in eighty tickets.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (68, 15)
+                 else (r["submenu"], r["tier"])) == (66, 14)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

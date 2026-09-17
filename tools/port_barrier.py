@@ -903,9 +903,33 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: one. That is the `ij1/scale_dialog.py` hazard arriving in the one place it is harmless:
 #: `mechanism_reach`'s `sealed` walk would read `capture_screen` as built, and the row it backs
 #: refuses one frame up through `executer.NeedsMechanism` before any of this module runs.
-MODULES = 192               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 225         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 65    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **[#352](https://github.com/aseeber/PyFiji/issues/352) moves `MODULES` by four (192 -> 196 on top of #380's) and the
+#: other two by one each (225 -> 226, 65 -> 66), which is the widest that gap has been.** The four modules are
+#: `fht.py` (the Fast Hartley Transform), `fft_math.py` and `fft_custom_filter.py` (the
+#: ticket's two rows), and `fft_filter.py` — which is a **partial** transcription of
+#: `ij.plugin.filter.FFTFilter` holding `tileMirror` alone, because `FFTCustomFilter.newFHT`
+#: calls it and `Bandpass Filter...` is #414's row. So a fourth module arrives that answers no
+#: click, declares no row, and cannot change any row's bucket by existing.
+#:
+#: `REFUSING_DEFS` rises by exactly one and `WHOLE_BODY_REFUSALS` by the same one, and the
+#: relation between them and the four modules is the reading. Three of the four have **no**
+#: raise in them at all: `fht.py` is 662 lines of arithmetic with no absent collaborator,
+#: `fft_math.py` transcribes its class whole, and `fft_filter.py`'s one method needs nothing
+#: PyFiji lacks. The single new refusal is `fft_custom_filter._refuse`, the one-raiser helper
+#: for an RGB image's brightness plane — a whole-body raise on purpose
+#: (`thread_lister._refuse`'s contract), which is why both counts move by one together.
+#:
+#: **And `fft.py`'s own refusals net to zero across the same commit**, which is worth naming
+#: because it would otherwise look like an omission: that module lost `NOT_TRANSCRIBED
+#: ["forward"]` when `Process > FFT > FFT` was built and gained `["rgb"]` and `["reuse"]` for
+#: two arms the built row makes reachable, all through the `_refuse` helper it already had.
+#: Sentences moved; no `def` did. Four consecutive entries have now said in four ways that
+#: neither count is a count of refused rows, and this is the first to say it about a module
+#: whose refusal *sentences* changed while its raising `def`s did not.
+MODULES = 196               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 226         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 66    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
