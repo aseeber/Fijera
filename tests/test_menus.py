@@ -88,6 +88,7 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         event_listener, executer, fft, fft_custom_filter, fft_math,
                         file_info_virtual_stack, filters3d,
                         fitter, image_info, image_properties, roi_manager, screen_grabber,
+                        stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
@@ -4822,6 +4823,28 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # them for tickets.
                                   - len(stack_writer.MENU_GAPS)
                                   - len(text_writer.MENU_GAPS)
+                                  # **[#336](https://github.com/aseeber/PyFiji/issues/336)'s
+                                  # two, and they are the first pair of this shape to land on
+                                  # **different sides**.** #319's, #352's and #333's were each
+                                  # two modules of one row each sharing a submenu and a tier,
+                                  # and each pair went the same way — both refusing or both
+                                  # running. `Image ▸ Stacks ▸ Tools  ▸ Insert...` refuses and
+                                  # `Montage to Stack...` runs, so this is the only term here
+                                  # spelled as one `MENU_GAPS` and one `MENU_ROWS` from two
+                                  # different files.
+                                  #
+                                  # **The split is not about the classes and it is not about
+                                  # the submenu.** Both rows' measured cells are a refusal ij1
+                                  # itself wrote, one statement into `run`, on a guard neither
+                                  # class had to think about. What differs is which notice
+                                  # call the author reached for: `ij.plugin.StackMaker` used
+                                  # `IJ.error`, which is a stored message, a log line and a
+                                  # `Macro.abort` and which `ij1/ij.py` has; `ij.plugin
+                                  # .StackInserter` used `IJ.showMessage`, which `ij.py`
+                                  # ruled has no stand-in. So the arithmetic splits on one
+                                  # line of ij1 and on nothing else.
+                                  - len(stack_inserter.MENU_GAPS)
+                                  - len(stack_maker.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5240,6 +5263,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # declares no new unbuilt argument.
                                + len(fft_math.MENU_ROWS)
                                + len(fft_custom_filter.MENU_ROWS)
+                               # **`+ len(stack_maker.MENU_ROWS)` as of
+                               # [#336](https://github.com/aseeber/PyFiji/issues/336)**, one
+                               # row, and the *other* row of the same ticket has no term on
+                               # this side at all — see the subtraction above. A one-row
+                               # module with no second label, so `MENU_ROWS` and not
+                               # `BUILT_LABELS`, which is `binner`'s and `contrast_enhancer`'s
+                               # spelling.
+                               #
+                               # `UNBUILT_ARMS` is untouched: the class is transcribed whole
+                               # and the one raise the ticket added is not in it —
+                               # `ImagePlus.get_string_property`'s DICOM arm, a member of a
+                               # third class that `StackMaker.info` calls, refusing inside a
+                               # built row on a key shape this row cannot produce.
+                               + len(stack_maker.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5954,7 +5991,14 @@ BACKLOG_GROUPS = 59
 #: discharge in one commit — two rows a ticket owed and one the mechanism queue did — and it
 #: is the only shape in which `BACKLOG_ROWS` and the undischarged count fall by different
 #: amounts. `docs/wayfinder/fft-invariant-rows.md` §6.
-BACKLOG_ROWS = 225
+#:
+#: **225 → 224 with [#336](https://github.com/aseeber/PyFiji/issues/336), which answered two
+#: rows and moved this by one.** `Montage to Stack...` runs and leaves the backlog;
+#: `Insert...` is `NeedsMechanism` and stays in it, because a row waiting on a mechanism is
+#: still somebody's to build — the mechanism queue's, not the row ticket's. That is the
+#: ordinary case rather than a new one (#333's two rows moved this by zero), and it is worth
+#: a line here only because the pair is *split*: one ticket, one submenu, two rows, one fall.
+BACKLOG_ROWS = 224
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

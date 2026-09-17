@@ -1083,7 +1083,13 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # earlier note in this comment is a class arriving with its rows together or a name leaving;
     # this is the queue growing by two rows and zero names, which is what the ranking is *for*:
     # the two mechanisms it makes more valuable are ones somebody else's ticket will pay.
-    assert sum(counts) == len(live) == 102, (
+    # **102 -> 103 with [#336](https://github.com/aseeber/PyFiji/issues/336), one row onto one
+    # entry that already existed.** `Image > Stacks > Tools  > Insert...` joins `a modal
+    # message box`, and it is the *only* one of that ticket's two rows to arrive here: its
+    # sibling under the same submenu at the same tier runs, because the arm its own reference
+    # measured is `IJ.error` and not `IJ.showMessage`. So a ticket answering two rows added one
+    # here -- the first split pair this comment records.
+    assert sum(counts) == len(live) == 103, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

@@ -1176,6 +1176,143 @@ class ImagePlus:
         """
         return self._properties
 
+    # -- reading a key out of the metadata ----------------------------------
+    def get_string_property(self, key):
+        """getStringProperty(String), ImagePlus.java:1441-1460 — **three sources, in order**.
+
+            if (key==null) return null;
+            if (isDicomTag(key)) return DicomTools.getTag(this, key);
+            if (getStackSize()>1) {
+                String label = getStack().getSliceLabel(getCurrentSlice());
+                if (label!=null && label.indexOf('\\n')>0) { ... }
+            }
+            Object obj = getProperty("Info");
+            if (obj==null || !(obj instanceof String)) return null;
+            return getStringProperty(key, (String)obj);
+
+        ij1's own javadoc calls it *"the string value from the "Info" property string"*, and
+        that is the third of the three: a DICOM tag, then the **current slice's** label, then
+        `Info`. The middle one is why the method is not a lookup — on a stack, the answer
+        depends on which slice is showing.
+
+        **The DICOM arm is refused by name.** `ij.util.DicomTools` is a class this port has
+        no line of, and `ij1/folder_opener.py` already refuses another of its members
+        (`DicomTools.sort`) for the same reason `ij1/dicom.py` gives for everything it left
+        out: *the row does not reach it and nothing else in PyFiji's evidence does either*.
+        No row measured here asks for a tag, and `_is_dicom_tag` below is what decides
+        whether one did — nine characters with a comma at index 4 — so a caller that reaches
+        the raise has asked for something this port could not have answered honestly.
+
+        `ij.plugin.StackMaker` is the first caller (`StackMaker.java:55`), and **two of the
+        three sources are statically unreachable from it**: `xMontage` is eight characters,
+        and `StackMaker.run:24-26` has just returned on `getStackSize()>1`.
+        """
+        from pyfiji.ij1 import image_stack
+        from pyfiji.ij1.shortfall import NotTranscribed
+
+        if key is None:                                            # :1442-1443
+            return None
+        if self._is_dicom_tag(key):                                # :1444
+            raise NotTranscribed(
+                "PyFiji has no ij.util.DicomTools, so ImagePlus.getStringProperty cannot "
+                f"answer the DICOM tag {key!r} — ImagePlus.java:1445 is "
+                "DicomTools.getTag(this, key), and folder_opener already names "
+                "DicomTools.sort as the other member of that class nothing here has")
+        if self.stack_size() > 1:                                  # :1446
+            stack2 = image_stack.stack_of(self)                    # :1447
+            label = stack2.get_slice_label(self.current_slice)     # :1448
+            if label is not None and label.find("\n") > 0:         # :1449
+                value = self._string_property(key, label)          # :1450
+                if value is not None:                              # :1451
+                    return value                                   # :1452
+        obj = self.get_property("Info")                            # :1455
+        if obj is None or not isinstance(obj, str):                # :1456-1457
+            return None
+        return self._string_property(key, obj)                     # :1459
+
+    def _is_dicom_tag(self, key):
+        """isDicomTag(String), ImagePlus.java:1462-1472 — nine characters and a comma.
+
+            if (key.length()!=9 || key.charAt(4)!=',') return false;
+            key = key.toLowerCase();
+            for (int i=0; i<9; i++) {
+                char c = i!=4?key.charAt(i):'0';
+                if (!(Character.isDigit(c)||(c=='a'||...||c=='f'))) return false;
+            }
+
+        A shape test and not a dictionary lookup: `0018,0050` passes and so does `ffff,ffff`.
+        The comma's own position is skipped by substituting `'0'` for it rather than by
+        skipping the index, which is why the loop runs nine times and not eight.
+
+        **`str.isdecimal` and not `str.isdigit`.** `Character.isDigit` is true for exactly the
+        Unicode decimal digits, which is what `isdecimal` tests; `isdigit` additionally admits
+        superscripts, so `"¹²³4,5678"` would be a DICOM tag here and is not one in ij1.
+        `image_properties.py`'s `Character.isLetter` note is the same reading one method over.
+        """
+        if len(key) != 9 or key[4] != ",":                         # :1463-1464
+            return False
+        key = key.lower()                                          # :1465
+        for i in range(9):                                         # :1466
+            c = key[i] if i != 4 else "0"                          # :1467
+            if not (c.isdecimal() or c in "abcdef"):               # :1468
+                return False                                       # :1469
+        return True                                                # :1471
+
+    def _string_property(self, key, info):
+        """getStringProperty(String, String), ImagePlus.java:1485-1501 — **three spellings**.
+
+        `key: ` first, then `key = `, then `key=` — ij1's own comments call the second
+        *"Bio-Formats metadata"* and the third *"'=' with no spaces"*, which is the one
+        `ij.plugin.MontageMaker` writes (`MontageMaker.java:244`).
+
+        **The value is the rest of the line**, not a token: everything from the character
+        after the key up to the next newline, or to the end of the string when there is
+        none. So `xMontage=4 ` answers `"4 "` and `info` one frame up hands that to a parser.
+        A key that ends the string exactly answers `""` rather than `None` (`:1494-1495`),
+        which is a *found* empty value and is why the two cannot be collapsed.
+        """
+        index1 = self._find_key(info, key + ": ")                  # :1487
+        if index1 < 0:                                             # :1488
+            index1 = self._find_key(info, key + " = ")             # :1489
+        if index1 < 0:                                             # :1490
+            index1 = self._find_key(info, key + "=")               # :1491
+        if index1 < 0:                                             # :1492
+            return None                                            # :1493
+        if index1 == len(info):                                    # :1494
+            return ""                                              # :1495
+        index2 = info.find("\n", index1)                           # :1496
+        if index2 == -1:                                           # :1497
+            index2 = len(info)                                     # :1498
+        return info[index1:index2]                                 # :1499-1500
+
+    def _find_key(self, s, key):
+        """findKey(String, String), ImagePlus.java:1506-1516 — ij1's own *"words merely
+        ending with 'key' don't qualify"*.
+
+            int i = s.indexOf(key);
+            if (i<0) return -1;
+            while (i>0 && Character.isLetterOrDigit(s.charAt(i-1)))
+                i = s.indexOf(key, i+key.length());
+            if (i>=0) return i + key.length();
+            else return -1;
+
+        **The guard is one character wide and it is a letter-or-digit test, not a word
+        boundary.** `MyxMontage=1` does not match `xMontage=`, and neither does `4xMontage=`;
+        `-xMontage=` does, because a hyphen is neither. The loop exits on `i==-1` through its
+        own `i>0` conjunct, so the `-1` falls out of the bottom without a second test.
+
+        `str.isalpha` is `Character.isLetter` and `str.isdecimal` is `Character.isDigit` —
+        see `_is_dicom_tag` on why the second is not `str.isdigit`.
+        """
+        i = s.find(key)                                            # :1507
+        if i < 0:                                                  # :1508
+            return -1                                              # :1509
+        while i > 0 and (s[i - 1].isalpha() or s[i - 1].isdecimal()):   # :1510
+            i = s.find(key, i + len(key))                          # :1511
+        if i >= 0:                                                 # :1512
+            return i + len(key)                                    # :1513
+        return -1                                                  # :1515
+
     @property
     def info(self):
         """`getProperty("Info")` — what `Image ▸ Show Info...` prints above ij1's own

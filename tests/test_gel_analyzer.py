@@ -219,10 +219,24 @@ def test_the_message_box_gated_one_row_before_this_ticket_and_gates_two_classes_
     `Help ▸ About Plugins ▸ About This Submenu...` — and `Select Next Lane` is the second, from
     a different class. Read off `executer.MECHANISM_GAPS` rather than off either module, so a
     third arrival makes this fail and the sentence gets corrected rather than quoted.
+
+    **The third arrived with [#336](https://github.com/aseeber/PyFiji/issues/336), and the
+    sentence is corrected here exactly as this docstring asked.** `Image ▸ Stacks ▸ Tools  ▸
+    Insert...` is `ij.plugin.StackInserter`, a third class, and its refusal is the first of the
+    three that has to say **which** `IJ.showMessage` it means: that class writes the call four
+    times with one title, and the reference's `dlg=` term records the title. So the set grows
+    by one and what the sentence has to carry grows by a line number.
+
+    It is also the first arrival whose *sibling row* is evidence for the ruling rather than
+    more of it. `Montage to Stack...` shares the submenu and the tier and **runs**, because
+    `ij.plugin.StackMaker` spelled the same kind of guard with `IJ.error`. That is
+    `gel_analyzer.py`'s own reading — `error` records, logs and aborts the caller's macro and
+    `showMessage` does none of those — measured on two rows of one submenu instead of argued
+    from one.
     """
     behind = {label for label, mechanism in executer.MECHANISM_GAPS.items()
               if "IJ.showMessage" in mechanism}
-    assert behind == {"About This Submenu...", "Select Next Lane"}
+    assert behind == {"About This Submenu...", "Select Next Lane", "Insert..."}
 
 
 def test_show_is_one_line_with_six_call_sites_and_the_rows_reach_four_of_them():
@@ -580,7 +594,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 48, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 49, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -606,22 +620,33 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Line Width... ",
                              "Make Subset...", "Make Substack...",
                              "Median",
-                             "Merge Channels...", "Open", "Options...", "Outline",
+                             "Merge Channels...",
+                             # **#336's one, and the ticket's *other* row is why it is here
+                             # alone.** `Image > Stacks > Tools ` had two invariant rows and
+                             # only `Montage to Stack...` is built, because the arm its
+                             # reference measured is `IJ.error` and its sibling's is
+                             # `IJ.showMessage`. So the fifteenth reading of this list is the
+                             # narrowest yet: a cell this instrument cannot check at all is
+                             # what a row looks like when ij1's own guard answered it, and
+                             # which of two such rows lands here is decided by which notice
+                             # call PyFiji can speak rather than by anything in the cell.
+                             "Montage to Stack...",
+                             "Open", "Options...", "Outline",
                              "Redisplay Power Spectrum",
                              "Remove NaNs...", "Skeletonize", "Split Channels",
                              "Stack From List...",
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and thirty-eight with nothing answerable beside it")
+        "and thirty-nine with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 27, (
-        "twenty-seven of the thirty-eight are one shape — a window, a log line and a throw")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 28, (
+        "twenty-eight of the thirty-nine are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,
