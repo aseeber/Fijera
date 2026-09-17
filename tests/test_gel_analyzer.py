@@ -580,7 +580,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 47, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 48, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -590,6 +590,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Color Threshold...",
                              "Concatenate...",
                              "Copy to System",
+                             # **#352's one, and its two siblings are the finding.** That
+                             # ticket built three rows and only `Custom Filter...` lands here:
+                             # `FD Math...` and `FFT` both produce a window, and every key of
+                             # their cells -- 22 of them, `img.px` included -- is in
+                             # `cs.PRODUCED`. So a ticket whose rows this instrument can check
+                             # **entirely** is the first since this list was written, and it is
+                             # the direct inverse of #412's nine, which were all blind.
+                             "Custom Filter...",
                              "Dilate",
                              "Distance Map", "Erode", "Fill Holes",
                              "Find Commands...", "Gel Analyzer Options...",
@@ -605,15 +613,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and thirty-seven with nothing answerable beside it")
+        "and thirty-eight with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 26, (
-        "twenty-six of the thirty-seven are one shape — a window, a log line and a throw")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 27, (
+        "twenty-seven of the thirty-eight are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,

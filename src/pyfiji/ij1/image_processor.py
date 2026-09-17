@@ -1170,6 +1170,76 @@ def insert(dst: Plane, src: Plane, xloc: int, yloc: int) -> Plane:
     return copy_bits(dst, src, xloc, yloc, blitter.COPY)
 
 
+def flip_vertical(plane: Plane, rect=None) -> Plane:
+    """`flipVertical()` — **abstract in `ImageProcessor` and four identical overrides**.
+
+    `ImageProcessor.java:1656` declares it and `ByteProcessor.java:1122`,
+    `ShortProcessor.java:806`, `FloatProcessor.java:727` and `ColorProcessor.java:1090`
+    each write the same fourteen lines: two indices walking the ROI's top and bottom rows
+    toward each other, a temporary, and a swap. The **only** difference between the four is
+    the declared type of that temporary (`byte`, `short`, `float`, `int`), which is what
+    makes them four methods in Java and one here.
+
+    `roiHeight/2` is integer division, so an odd-height ROI keeps its middle row exactly
+    where it was — the same arithmetic `fft.swap_quadrants` documents for an odd width.
+
+    Mutates in place and returns the plane, as ij1's does (`void`, on the processor's own
+    array). The ROI is a parameter because a `Plane` has none; `set_roi`'s docstring is where
+    that arrangement is argued.
+    """
+    x, y, w, h = set_roi(plane, rect)
+    view = plane.pixels[y:y + h, x:x + w]
+    view[:] = view[::-1]
+    return plane
+
+
+def flip_horizontal(plane: Plane, rect=None) -> Plane:
+    """`flipHorizontal()`, ImageProcessor.java:1659-1668 — **one concrete method, and it
+    goes through `int`**.
+
+        int[] col1 = new int[roiHeight];
+        int[] col2 = new int[roiHeight];
+        for (int x=0; x<roiWidth/2; x++) {
+            getColumn(roiX+x, roiY, col1, roiHeight);
+            getColumn(roiX+roiWidth-x-1, roiY, col2, roiHeight);
+            putColumn(roiX+x, roiY, col2, roiHeight);
+            putColumn(roiX+roiWidth-x-1, roiY, col1, roiHeight);
+        }
+
+    Where `flipVertical` above is four overrides that move the pixel array's own type, this
+    one is a single method in the base class that moves every pixel through `getPixel`/
+    `putPixel` — an `int` (`:1157-1160`, `:1187-1190`). For three of the four pixel types the
+    detour is exactly lossless: `ByteProcessor.putPixel` clamps to 0..255 and
+    `ShortProcessor.putPixel` to 0..65535, which cannot bite a value that came out of the
+    same array, and `ColorProcessor`'s pair is a raw `int` copy that keeps the alpha byte.
+
+    **The fourth is not, and it is the one finding here.** `FloatProcessor.getPixel` returns
+    `Float.floatToIntBits(...)` (`:302-307`) and `putPixel` writes
+    `Float.intBitsToFloat(...)` (`:383-386`), and `floatToIntBits` **collapses every NaN to
+    the canonical `0x7fc00000`** — so flipping a 32-bit image horizontally rewrites a
+    negative or signalling NaN and flipping it *vertically* does not. Reproduced rather than
+    smoothed over, and it applies only to the columns actually swapped: an odd-width ROI
+    leaves its middle column, and its NaNs, alone.
+
+    Mutates in place and returns the plane. First caller: `ij1/fft_filter.tile_mirror`
+    ([#352](https://github.com/aseeber/PyFiji/issues/352)).
+    """
+    x, y, w, h = set_roi(plane, rect)
+    half = w // 2                                           # :1661
+    if half == 0:
+        return plane
+    view = plane.pixels[y:y + h, x:x + w]
+    left = view[:, :half].copy()                            # `col1`
+    right = view[:, w - half:].copy()                       # `col2`
+    if plane.image_type == GRAY32:
+        # `Float.floatToIntBits`, :304 — one canonical NaN out of every NaN in.
+        left = np.where(np.isnan(left), np.float32(np.nan), left)
+        right = np.where(np.isnan(right), np.float32(np.nan), right)
+    view[:, :half] = right[:, ::-1]                         # :1664
+    view[:, w - half:] = left[:, ::-1]                      # :1665
+    return plane
+
+
 # ---------------------------------------------------------------------------
 # The float round trip — `toFloat`/`setPixels(int, FloatProcessor)`, four
 # overrides each. #87 is what needed them: `GaussianBlur` filters a

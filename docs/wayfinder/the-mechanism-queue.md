@@ -75,9 +75,12 @@ enforced, so a mechanism paid and a mechanism created both go red on the commit 
 > sentence naming nothing the table declares fails `command_survey --check`. So the choice was
 > a site that over-reports or a row left `NotBuilt` with its reading unwritten.
 >
-> The other of #324's two, `ij.process.FHT`, is the ordinary shape and carries an ordinary
-> warning: **its row will not run the day the mechanism lands, and its sentence says so out
-> loud.** Whether an earlier entry is in the same position is not claimed here — nothing
+> The other of #324's two, `ij.process.FHT`, **left this queue with
+> [#352](https://github.com/aseeber/PyFiji/issues/352) and is the first name here retired for
+> being paid** — 25 names to 24 at the time, 35 to 34 in `MECHANISM_NAMES` as a whole. What it
+> left behind is the warning it was carrying, which came true for the wrong reason: *its row
+> will not run the day the mechanism lands, and its sentence says so out
+> loud.* Whether an earlier entry is in the same position is not claimed here — nothing
 > derives it, and the pane's own closing line already says this queue counts rows that *run*
 > and not rows that are gated.
 > `pad` reads `ImageStatistics.getStatistics(ip, MEAN, null)` for a padded border's

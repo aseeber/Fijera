@@ -703,7 +703,11 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     compare against.
     """
     assert [name for name, _ in cs.MECHANISM_NAMES].count(MECHANISM) == 1
-    assert len(cs.MECHANISM_NAMES) == 36
+    # 36 when this landed; 35 once #352 landed behind it, because that ticket paid
+    # `ij.process.FHT` and a name with no row refusing on it leaves the vocabulary.
+    # The count is the other ticket's to move and is asserted here only so that a
+    # duplicate declaration of this name cannot hide inside a coincidental total.
+    assert len(cs.MECHANISM_NAMES) == 35
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

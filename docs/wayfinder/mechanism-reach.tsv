@@ -185,12 +185,6 @@ ij.plugin.frame.RoiManager	method	422	0	422
 ij.plugin.frame.RoiManager	guarded	421	1	422
 ij.plugin.frame.RoiManager	partial	367	55	422
 ij.plugin.frame.RoiManager	sealed	334	88	422
-ij.process.FHT	name	14	408	422
-ij.process.FHT	class	422	0	422
-ij.process.FHT	method	422	0	422
-ij.process.FHT	guarded	421	1	422
-ij.process.FHT	partial	367	55	422
-ij.process.FHT	sealed	336	86	422
 java.awt.Graphics2D's own rasterisation	name	5	417	422
 java.awt.Graphics2D's own rasterisation	class	422	0	422
 java.awt.Graphics2D's own rasterisation	method	1	421	422

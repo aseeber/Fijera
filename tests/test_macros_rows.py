@@ -306,7 +306,17 @@ TICKET_MODULES = ("ij1/recorder.py", "ij1/macro_runner.py", "ij1/macro_installer
 LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py",
                  "ij1/flood_filler.py",
                  # #319's two, which are the first pair to land one of each name.
-                 "ij1/image_properties.py", "ij1/image_info.py")
+                 "ij1/image_properties.py", "ij1/image_info.py",
+                 # #352's two. Four modules landed and two name a word, one each:
+                 # `FFTCustomFilter.run:58-59` has an `IJ.recording()` block and
+                 # `ij1/fft_custom_filter.py` records it as omitted; `ij1/fht.py` names the
+                 # interpreter once, at `fourier1D`, as the one door to a method no menu
+                 # row reaches (`Functions.java:6226`). `ij1/fft_math.py` and
+                 # `ij1/fft_filter.py` name neither -- a plugin that writes no state through
+                 # a runner, and one method. The ticket's own draft listed the transform
+                 # among the three that name neither; its final ratchet run never returned
+                 # to say otherwise, and the salvage did.
+                 "ij1/fft_custom_filter.py", "ij1/fht.py")
 
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
@@ -365,8 +375,23 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # state change for `Recorder` to record and the class names neither absence. A module can
     # join the denominator for a ticket that discharges three rows without touching either
     # count -- the first entry in this pin's history where a whole class arrives silent on both.
-    assert (recorder_hits, total) == (40, 192)
-    assert interpreter_hits == 27
+    #
+    # **40/192 -> 41/196 with [#352](https://github.com/aseeber/PyFiji/issues/352)**, four
+    # modules and one recorder namer, and the namer is the one of the four that transcribes a
+    # `PlugInFilter`: `ij1/fft_custom_filter.py` records `FFTCustomFilter.run:58-59`'s
+    # `IJ.recording()` block as omitted, where `ij1/fft_math.py`, `ij1/fft_filter.py` and
+    # `ij1/fht.py` have no recorder to name at all -- `FFTMath` and `FHT` never call one, and
+    # the third file is one method. So the ratio holds its direction for a reason this pin
+    # keeps finding: the recorder is named by the classes that *write through a runner*, and a
+    # transform is not one of them.
+    assert (recorder_hits, total) == (41, 196)
+    # **27 -> 28 with the same ticket**, and the one that joins is the transform, not the
+    # filter: `ij1/fht.py` names the interpreter once, at `fourier1D`, whose only caller in
+    # the pinned tree is `ij/macro/Functions.java:6226` -- the macro language's
+    # `Array.fourier` -- so the name is the one door to a method no menu row reaches,
+    # not a mechanism a row waits on. The paragraph above kept the recorder count right
+    # and left this one at 27; the ticket's own final ratchet run was the one that would
+    assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     assert (before, before_interp) == (34, 23)

@@ -44,8 +44,12 @@ get *differently* is the text, and a divergence is recorded (ADR 0013's preceden
 refused.
 
 **Paying the window does not make this row faithful, and the sentence says so out loud** —
-`tools/command_survey.py`'s `ij.process.FHT` entry is the precedent for an entry that states
-that property rather than leaving the queue's standing promise to be read as one.
+`tools/command_survey.py`'s `GenericDialog.enableYesNoCancel` entry is the precedent for an
+entry that states that property rather than leaving the queue's standing promise to be read
+as one. `ij.process.FHT` was that precedent until
+[#352](https://github.com/aseeber/PyFiji/issues/352) paid it, and what that ticket found is
+worth carrying here: the warning held, and the *second* absence its sentence named had been
+built in the meantime without anything noticing, because nothing refused on it.
 
 WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 ================================================
