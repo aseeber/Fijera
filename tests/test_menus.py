@@ -88,7 +88,7 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         event_listener, executer, fft, fft_custom_filter, fft_math,
                         file_info_virtual_stack, filters3d,
                         fitter, image_info, image_properties, roi_manager, screen_grabber,
-                        sync_windows,
+                        stack_writer, sync_windows, text_writer,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -4808,6 +4808,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # needs no term of its own.
                                   - len(fft_math.MENU_ROWS)
                                   - len(fft_custom_filter.MENU_ROWS)
+                                  # **[#333](https://github.com/aseeber/PyFiji/issues/333)'s
+                                  # two, and they are #319's and #352's shape a third time**
+                                  # — two modules of one row each, sharing `File ▸ Save As`
+                                  # and the invariant tier. What is new is on the other side
+                                  # of the arithmetic: **neither row costs a mechanism name**,
+                                  # so this is the first pair here whose two terms leave
+                                  # `MECHANISM_NAMES` where they found it. #319's pair added
+                                  # `GenericDialog.addToSameRow`, #352's removed
+                                  # `ij.process.FHT`, and these two join
+                                  # `IJ.getDirectory's unbuilt arms` and `a non-image
+                                  # top-level window`, both of which have had rows behind
+                                  # them for tickets.
+                                  - len(stack_writer.MENU_GAPS)
+                                  - len(text_writer.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

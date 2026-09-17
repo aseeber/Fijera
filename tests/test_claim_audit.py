@@ -1271,7 +1271,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # Spelled in halves like every name above, for the reason this whole literal is:
             # this file is inside `claim_audit`'s own corpus, so a name written whole here is
             # indistinguishable from a refusal sentence naming the same class.
-            "Screen" + "Grabber.captureScreen", "Screen" + "Grabber.captureImage"})
+            "Screen" + "Grabber.captureScreen", "Screen" + "Grabber.captureImage",
+            # **#333's one, and it is the pair's *asymmetry* that is worth recording.**
+            # `File ▸ Save As`'s two invariant rows both name a method of their own refusing
+            # class -- `Stack` + `Writer.showDialog:189` and this one -- and only one of them
+            # lands here, because `transcribes` asks whether a `def` of that name exists.
+            # `ij1/text_writer.py` has `save_text`, so the sentence's method is transcribed and
+            # the name joins; `ij1/stack_writer.py` has no `show_dialog`, because the statement
+            # that stops it is inside an *argument* and `default_directory` is what that
+            # argument's evaluation was given as a name.
+            #
+            # So two modules written to one pattern, refusing on one commit, split across this
+            # boundary on nothing but which Python `def` the reading happened to want. That is
+            # the same blindness `Screen` + `Grabber.capture_screen` shows `port_barrier` one
+            # tool over -- a predicate over `def`s cannot see the shape of the Java -- and it is
+            # the first time this set has had both halves of it on the same commit.
+            "Text" + "Writer.saveText"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

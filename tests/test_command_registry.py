@@ -1076,7 +1076,14 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the first fall that table has recorded. What the row did **not** do is turn green on its
     # own, which the paragraph two above predicted of it for a reason that had itself gone
     # stale: see `docs/wayfinder/fft-invariant-rows.md` §6.
-    assert sum(counts) == len(live) == 100, (
+    # **100 -> 102 with [#333](https://github.com/aseeber/PyFiji/issues/333), and it is the
+    # first arrival here that lengthens no entry by more than one and creates none.** `File >
+    # Save As`'s two invariant rows join two entries that already existed --
+    # `IJ.getDirectory's unbuilt arms` and `a non-image top-level window` -- one row each. Every
+    # earlier note in this comment is a class arriving with its rows together or a name leaving;
+    # this is the queue growing by two rows and zero names, which is what the ranking is *for*:
+    # the two mechanisms it makes more valuable are ones somebody else's ticket will pay.
+    assert sum(counts) == len(live) == 102, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
