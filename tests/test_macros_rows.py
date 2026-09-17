@@ -203,7 +203,12 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     live = cs.live_refusals()
     on_entry = {label: sentence for label, sentence in live.items()
                 if cs.mechanism_named(sentence) == WINDOW}
-    assert len(on_entry) == 25
+    # **25 -> 26 with [#319](https://github.com/aseeber/PyFiji/issues/319)** and `at_super`
+    # unmoved at 8, which is the pair's third reading and the same shape as the last:
+    # `Image ▸ Show Info...` waits on a `TextWindow` that `ImageInfo.showInfo` *constructs*
+    # (`:526`) rather than extends, so the wider number moves alone again. Two labels have now
+    # joined this entry through a constructor call and none through a subclass since #406.
+    assert len(on_entry) == 26
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     assert len(at_super) == 8
     assert "Edit..." in on_entry and "Edit..." not in at_super
@@ -299,7 +304,9 @@ TICKET_MODULES = ("ij1/recorder.py", "ij1/macro_runner.py", "ij1/macro_installer
 #: absence is the one with no dialog in it, which is this pin's own point arriving from the
 #: far side — the recorder is named by files that have nothing to do with recording.
 LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py",
-                 "ij1/flood_filler.py")
+                 "ij1/flood_filler.py",
+                 # #319's two, which are the first pair to land one of each name.
+                 "ij1/image_properties.py", "ij1/image_info.py")
 
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
@@ -339,8 +346,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     """
     recorder_hits, total = _modules_naming(RECORDER_WORD)
     interpreter_hits, _ = _modules_naming(INTERPRETER_WORD)
-    assert (recorder_hits, total) == (39, 189)
-    assert interpreter_hits == 26
+    # **39/189 -> 40/191 with [#319](https://github.com/aseeber/PyFiji/issues/319)**, whose
+    # two modules are `ij1/image_properties.py` and `ij1/image_info.py` and whose recorder
+    # namer is the first of them: `ImageProperties` calls `setSmartRecording` three times and
+    # closes on an `IJ.recording()` block, and `ImageInfo` writes no state at all and so has
+    # no recorder to name.
+    #
+    # **The interpreter count moves too, 26 -> 27, and it is the first time it has moved on a
+    # commit where the recorder count did.** `ij1/image_info.py` names both, one module apart
+    # from the other half of its own ticket — the recorder in `image_properties` because that
+    # class *writes* and the interpreter in `image_info` because `getInfo:409` asks whether a
+    # macro is running in order to print one line about it. So a pair of rows in one submenu
+    # split the two absences cleanly between them, which is the closest this pin has come to
+    # separating *writing state* from *reading the interpreter*.
+    assert (recorder_hits, total) == (40, 191)
+    assert interpreter_hits == 27
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     assert (before, before_interp) == (34, 23)

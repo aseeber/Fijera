@@ -478,8 +478,10 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
         per_name[name] = per_name.get(name, 0) + 1
 
     assert LINE_WIDTH not in live, "the row runs, so it names no mechanism"
-    assert per_name[MECHANISM] == 25
-    assert per_name[MECHANISM] - 1 == 24, "what #406 left the entry holding"
+    # **25 -> 26 with [#319](https://github.com/aseeber/PyFiji/issues/319)**, whose
+    # `Image > Show Info...` is the entry's third `ij.text.TextWindow` -- see WINDOW_CLASSES.
+    assert per_name[MECHANISM] == 26
+    assert per_name[MECHANISM] - 2 == 24, "what #406 left the entry holding"
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -494,13 +496,20 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
 #: transcribed whole and whose arm stops at `IJ.runPlugIn("ij.plugin.frame.Editor", "")` --
 #: so the largest group under the largest entry grows by the ordinary means, and the ratio
 #: the paragraph below states (one name, seven mechanisms) is unchanged in kind.
+#:
+#: **`ij.text.TextWindow` is 2 -> 3 with [#319](https://github.com/aseeber/PyFiji/issues/319)**
+#: and the total 25 -> 26. The arriving label is `Image > Show Info...`, whose class builds a
+#: 360-line string and then hands it to a `TextWindow` constructor -- the same shape as the
+#: two already here, which is the point: this group is the one whose members are *finished*
+#: above the window, and #319's census of what is missing above **its** window (eight names,
+#: five of them ruled) is the first evidence that the group is not uniform in that respect.
 WINDOW_CLASSES = (
     ("ij.plugin.frame." + "Editor", 9),
     ("ij.plugin.frame." + "PlugInFrame", 6),
     ("Fiji's Script " + "Editor", 3),
     ("ij.plugin.frame." + "PlugInDialog", 2),
     ("Control" + "Panel", 2),
-    ("ij.text." + "TextWindow", 2),
+    ("ij.text." + "TextWindow", 3),
     ("ij.plugin." + "Text,", 1),
 )
 
@@ -538,12 +547,14 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     live = cs.live_refusals()
     still = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence) == MECHANISM)
-    assert len(still) == 25
+    assert len(still) == 26
     assert "ROI Manager..." in still
     assert "Record..." in still
     # #356's arrival, and it is `Editor`'s ninth. Named here rather than left to the
     # arithmetic, so the group that grew is readable beside the two that are pinned above.
     assert "Edit..." in still
+    # #319's arrival, and it is `ij.text.TextWindow`'s third. Named here for the same reason.
+    assert "Show Info..." in still
     # The row this ticket freed is the only member of #316's four, and it is gone from the
     # list -- which is the same fact `test_the_queues_largest_entry_falls_by_exactly_one_label`
     # asserts by arithmetic, read here by name.
@@ -557,8 +568,8 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
         assert len(named) == 1, (label, named)
         grouped.setdefault(named[0], []).append(label)
     assert {klass: len(labels) for klass, labels in grouped.items()} == dict(WINDOW_CLASSES)
-    assert sum(n for _, n in WINDOW_CLASSES) == 25
+    assert sum(n for _, n in WINDOW_CLASSES) == 26
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
-        "the frame this ticket built answers six of the twenty-five -- #406's body said most")
+        "the frame this ticket built answers six of the twenty-six -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 9, (
         "and it is not even the largest group: `Editor` is, at nine")
