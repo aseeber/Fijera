@@ -191,13 +191,22 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     That is the case this pin was written to be able to see: the narrower number is the one a
     frame can move, and the two falling in step says the mechanism that landed was the one the
     sentence named. A fall in the wider number alone would have meant something else landed.
+
+    **24/8 -> 25/8 with [#356](https://github.com/aseeber/PyFiji/issues/356)**, and this is
+    the other case the pair was written to be able to see: the wider number moves **alone**.
+    `Plugins ▸ Macros ▸ Edit...` joins the entry and cites no `super(` at all, because
+    `Compiler.edit:46` reaches its window through `IJ.runPlugIn` rather than by extending
+    anything. So the entry is back at the size #406 found it and the narrower count is not,
+    which is exactly the reading a single total could not produce: the label arriving waits on
+    the same *kind* of thing and stops at a different *kind* of statement.
     """
     live = cs.live_refusals()
     on_entry = {label: sentence for label, sentence in live.items()
                 if cs.mechanism_named(sentence) == WINDOW}
-    assert len(on_entry) == 24
+    assert len(on_entry) == 25
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     assert len(at_super) == 8
+    assert "Edit..." in on_entry and "Edit..." not in at_super
     assert RECORD in at_super
     assert RUN not in on_entry
 
@@ -313,6 +322,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     is the pin behaving exactly as its last paragraph asks: the ratio is the point and the
     ratio held (38 against 26).
 
+    **39/188 -> 39/189 with [#356](https://github.com/aseeber/PyFiji/issues/356)**, and the
+    numerator holding still is the reading: `ij1/compiler.py` is a whole class transcribed and
+    it spells neither name, because what its two rows stop at is a chooser and a layout rule.
+    Every earlier entry in this block moved both halves or moved the numerator; this is the
+    first module to arrive that adds nothing but a denominator, which is what the ratio is
+    supposed to be able to show.
+
     **38/185 -> 39/188 with [#412](https://github.com/aseeber/PyFiji/issues/412)**, and the
     one arrival is not the module anyone would guess. Three files came — `ij1/binary.py`,
     `ij1/binary_processor.py`, `ij1/flood_filler.py` — and the one that names the recorder is
@@ -323,7 +339,7 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     """
     recorder_hits, total = _modules_naming(RECORDER_WORD)
     interpreter_hits, _ = _modules_naming(INTERPRETER_WORD)
-    assert (recorder_hits, total) == (39, 188)
+    assert (recorder_hits, total) == (39, 189)
     assert interpreter_hits == 26
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

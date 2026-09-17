@@ -1746,6 +1746,47 @@ THREADS = Key(
          "where that gap closes.",
 )
 
+JAVAC_TARGET = Key(
+    ".javac.target", 8.0,
+    load="Compiler.java:29, a static field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — and Compiler.java:291 writes it inside "
+         "validateTarget, which showDialog calls **before** the dialog is shown as well as "
+         "after it is answered",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="The `-source`/`-target` level `Edit ▸ Options ▸ Compiler...` offers, and the "
+         "whole of that row's measured effect: `docs/wayfinder/command-effects.tsv:130` "
+         "records `prefs=(+.javac.target=8)` on both specimens and nothing else, with the "
+         "file going 96 keys to 97. A `+` because the key was not in the team's file — "
+         "`grep javac docs/wayfinder/ij-prefs-fixture.txt` finds nothing — so the 8 in that "
+         "cell is ij1's own default written straight back out, exactly as "
+         "`BINARY_COUNT`'s 1 is.\n"
+         "\n"
+         "**A `CLASS_LOAD` read whose class is loaded by a click**, which is a third timing "
+         "this pair of constants cannot express and is worth saying rather than filing under "
+         "either. `BINARY_COUNT`'s note says a `CLASS_LOAD` key reaches its row *only on a "
+         "fresh JVM*, and that is right about the *second* click; boot comes first and the "
+         "first click does not, because `IJ.runPlugIn` loads `ij.plugin.Compiler` when one of its two "
+         "rows is first clicked. `ij1/compiler.py`'s `_target` is `None` until something "
+         "asks, for that reason and for a harder one: `executer.command_modules` imports "
+         "every module of the package at boot to read its row declarations, so a "
+         "module-level read here would trip `PrefsLoadedTooLate`.\n"
+         "\n"
+         "**`parse_double` where `BINARY_COUNT` one screen up says `parse_int`, and the two "
+         "keys are the same shape.** Both are `(int)Prefs.get(KEY, <int literal>)` at load "
+         "and `Prefs.set(KEY, <int>)` at save, so both are written to the file as `8` and `1` "
+         "rather than as `8.0` and `1.0`, and both are read back through "
+         "`Prefs.get(String,double)` — `Tools.parseDouble`. `ZPROJECT_METHOD` argued that "
+         "case first and this follows it: *a double because that is the overload ij1 calls*. "
+         "The disagreement is reachable only from a hand-edited file — `8.9` is 8 here and a "
+         "`ValueError` under `parse_int` — and it is named rather than resolved, because "
+         "re-deciding `.binary.count` is nine rows away from this one.\n"
+         "\n"
+         "ADR 0011 keeps `set` session-scoped, so the value in force for the rest of the "
+         "session is ij1's and the line ij1 would add to `IJ_Prefs.txt` on quit is the half "
+         "PyFiji declines.",
+)
+
 # ---------------------------------------------------------------------------
 # In the registry for the evidence, not read: no `parse`.
 # ---------------------------------------------------------------------------

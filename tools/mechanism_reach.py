@@ -412,7 +412,15 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: chosen: `new HistogramWindow(` has three callers in the tree and `guarded` rules out all
 #: but one of the 422, so the pin fired in the direction it exists to fire in. That is the
 #: first time a member has arrived as a finding on the commit that created the mechanism.
-DIGEST = "bc5e067085b228dcb77877667656fafc2f8a7c7bee89d7edbb3008c1307b27e4"
+#:
+#: **Re-derived by [#356](https://github.com/aseeber/PyFiji/issues/356), and this delta has
+#: only the first of those two causes.** Six rows are new — one mechanism,
+#: `ij.gui.MultiLineLabel`, times six readings — and not one existing row changed, which is
+#: what a mechanism arriving *with no new edges* looks like: the class was already in the tree
+#: and already reachable, and what was missing was a `SITES` key pointing at it. So this
+#: re-derivation is the clean case #301's note had to be read apart from, and the two together
+#: are the pair that says which kind of delta a digest change is.
+DIGEST = "5088f78f70f75adf9232fe8590d6afa388c1ddb099a0e7cbe7b562ba90f805ba"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -735,6 +743,19 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # `MultiLineLabel` gap `tests/test_plugin_filter_runner.py:986-994` reaches first.
     "GridBagLayout's column-growth pass": frozenset({
         ("ij.gui.GenericDialog", "addCheckbox"),              # GenericDialog.java:534,542
+    }),
+    # `Edit > Options > Compiler...`, [#356](https://github.com/aseeber/PyFiji/issues/356), and
+    # **the entry above's opposite**: that one has no node in ij1's class graph and had to take
+    # a substitute, and this one is a real ij1 class with a real constructor -- the only thing
+    # PyFiji lacks here *is* `ij.gui.MultiLineLabel`, a 96-line `Canvas` in `ij/gui/`.
+    #
+    # `<init>` and not `GenericDialog.addMessage`, which is the same trade the growth pass
+    # makes and comes out the other way. `addMessage` over-reports enormously -- most dialogs
+    # in the tree call it and only a message with a newline in it builds this component -- and
+    # unlike the growth pass there is no need to accept that, because the class the walk would
+    # be pointed at exists. The over-report is left to the one place it cannot be avoided.
+    "ij.gui.MultiLineLabel": frozenset({
+        ("ij.gui.MultiLineLabel", "<init>"),                  # GenericDialog.java:794-795
     }),
     # `File > Page Setup...`, [#308](https://github.com/aseeber/PyFiji/issues/308). **Both
     # overloads are one site**, for `IJ.selectWindow`'s reason — the walk is keyed on the

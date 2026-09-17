@@ -1211,7 +1211,32 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # #406 states it and does not do it, which is why this entry is a paragraph and not
             # a name: a residue member nobody wrote down a reason for is indistinguishable from
             # one nobody noticed.
-            "ij.plugin.frame." + "Plug" + "InFrame"})
+            "ij.plugin.frame." + "Plug" + "InFrame",
+            # **#356's three, and the third is a shape this set has not had: a class named in
+            # a refusal sentence because it WORKS.**
+            #
+            #   * `Compiler.edit` is `Batch` + `Measure.run`'s shape exactly -- the refusing
+            #     class's own method, named so the sentence can say where the row stops, on a
+            #     class `ij1/compiler.py` transcribes whole.
+            #   * `GenericDialog.addMessage` is `GUI.newNonBlockingDialog`'s: a method of a
+            #     class that is neither refusing nor missing. `ij1/generic_dialog.py` is two
+            #     thousand lines and `add_message` is built; what is absent is the component
+            #     ij1's own `addMessage` constructs for a string with a newline in it, and the
+            #     sentence has to name the method to say which of that class's many widgets
+            #     leads there.
+            #   * `OpenDialog` is the new one. It reaches `Edit...`'s sentence through
+            #     *"OpenDialog's three-argument constructor at :219 is title-keyed with no
+            #     path= fallback, so the dialog showed and the sweep's dismisser cancelled
+            #     it"* -- which is not a statement about anything PyFiji lacks. The chooser is
+            #     built (`ij1/open_dialog.py`, #43); the sentence names it to explain why the
+            #     row's measured cell never reached the window below it.
+            #
+            # So every earlier member here is a class the sentence names because something
+            # about it is absent, borrowed, or handed to the absence; this one is named
+            # because the row got past it. `transcribes` cannot tell the two apart and no rule
+            # over English could -- which is this set's whole subject, arrived at from the one
+            # direction it had not been approached from.
+            "Compiler." + "edit", "GenericDialog." + "addMessage", "Open" + "Dialog"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "
