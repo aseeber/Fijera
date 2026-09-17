@@ -157,12 +157,21 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     window is a whole class and `Analyze ▸ Histogram` wants one too, but that row has no
     module, so the graph pins the name to one row today. `NARROW_REACH`'s note is the
     distinction, and this membership is the kind that should be expected to lapse.
+
+    **Six to seven with [#380](https://github.com/aseeber/PyFiji/issues/380)**, and it is the
+    second that arrived as this clause firing — `java.awt.Robot` was declared, the pin's second
+    direction said the calibration did not derive it, and the reason turned out to be
+    `NARROW_REACH` rather than the mechanism: three rows over **two** arms, where the threshold
+    counts rows. So this membership cost a threshold change as well as an entry, and the clause
+    that made that visible is this one. The raise from 2 to 3 swept in nothing else, which is
+    what the *first* direction below is checking on every run since.
     """
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
                          "a menu bar that gains a row after the build",
                          "java.awt.Graphics2D's own rasterisation",
                          "ij.gui.HistogramWindow",
-                         "java.awt.print.PrinterJob"), (
+                         "java.awt.print.PrinterJob",
+                         "java.awt.Robot"), (
         "this test's premise; re-read the pin before editing")
 
     monkeypatch.setattr(mr, "NARROW", mr.NARROW + ("ij.io.SaveDialog",))

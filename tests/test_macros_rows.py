@@ -359,7 +359,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # macro is running in order to print one line about it. So a pair of rows in one submenu
     # split the two absences cleanly between them, which is the closest this pin has come to
     # separating *writing state* from *reading the interpreter*.
-    assert (recorder_hits, total) == (40, 191)
+    # **40/191 -> 40/192 with [#380](https://github.com/aseeber/PyFiji/issues/380)**, and the
+    # numerator holding is the reading: `ij1/screen_grabber.py` writes one static that ij1 itself
+    # never writes back (`ScreenGrabber.java:32` shadows `:12` with a local), so there is no
+    # state change for `Recorder` to record and the class names neither absence. A module can
+    # join the denominator for a ticket that discharges three rows without touching either
+    # count -- the first entry in this pin's history where a whole class arrives silent on both.
+    assert (recorder_hits, total) == (40, 192)
     assert interpreter_hits == 27
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

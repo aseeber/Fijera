@@ -1128,6 +1128,38 @@ MECHANISM_NAMES = (
     # is the second row on the same name and is not #301's to build, which is why the site
     # set below is the constructor rather than anything `Distribution` reaches through it.
     ("ij.gui.HistogramWindow", r"ij\.gui\.HistogramWindow"),
+    # [#380](https://github.com/aseeber/PyFiji/issues/380)'s **one**, over all three rows of
+    # `ij.plugin.ScreenGrabber` -- and it is the third entry here whose site is not an ij1
+    # class, after `GridBagLayout's column-growth pass` and `java.awt.print.PrinterJob`.
+    #
+    # **The narrowest door in the tree, measured the same way `PrinterJob`'s was.**
+    # `grep -rn "new Robot\|java\.awt\.Robot" ij/ --include=*.java` over the 352 files
+    # `tools/outside_jvm.SCANNED_FILES` counts answers `ij/plugin/ScreenGrabber.java:48` and
+    # `:78` and nothing else, so one class holds the whole population and all three of its rows
+    # reach it. `tools/cause_bounds.py` had already committed that from the other side: its
+    # `the desktop` cause is *"the pinned tree: the classes reaching
+    # java.awt.Robot.createScreenCapture"*, 3 candidates, `keeps 3`, `drops 0`.
+    #
+    # **A mechanism and not a ruling, for `PrinterJob`'s reason exactly.** The row is buildable
+    # -- Qt reads the screen and `tools/capture.py` does it three ways -- and what is absent is
+    # a screen read inside `src/pyfiji`, where `grep` finds none of any kind.
+    # `ADR 0001:52` rules screenshot diffing out as the *fidelity test* and rules nothing about
+    # a row whose product is a screenshot, which is the distinction
+    # `docs/wayfinder/the-scope-floor.md` §5 draws for the printer.
+    #
+    # **Named for the Robot and not for `GUI.getScreenBounds`**, which is the other absence on
+    # two of the three rows. Order decides it: `captureScreen` constructs the Robot at `:48`
+    # and reads the rectangle at `:49`, so the rectangle is below the refusal and naming it
+    # would price a row at a statement it never reaches. `captureImage` has them the other way
+    # round and reaches the Robot anyway. The same argument rules out naming
+    # `ImageCanvas.hideZoomIndicator` (`:75`): it is three statements above `:78` and returns
+    # immediately on the unzoomed canvas both cells record, so paying it turns no row green.
+    #
+    # **`mechanism_reach.SITES` resolves it the way it resolves `PrinterJob`**: the sites are
+    # the two ij1 methods whose bodies *are* the subsystem, `captureScreen` and `captureImage`.
+    # `java.awt` has no node in the pinned tree, which #290 measured as the failure mode of
+    # naming a mechanism a class-graph walk cannot find.
+    ("java.awt.Robot", r"java\.awt\.Robot"),
 )
 
 
