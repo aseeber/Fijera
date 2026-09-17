@@ -77,7 +77,7 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
+from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_measure,
                         batch_processor, benchmark, binary, binner, browser_launcher,
                         calibrator, canvas_resizer, channel_arranger, channel_splitter,
                         channels,
@@ -91,7 +91,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
-                        hotkeys, image_math, imagej, java_properties, list_virtual_stack,
+                        hotkeys, image_math, imagej, imagej_updater, java_properties,
+                        list_virtual_stack,
                         lut_applier,
                         line_width_adjuster,
                         lut_loader, macro_installer, macro_runner, memory_monitor, menus,
@@ -4788,11 +4789,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `ij.plugin.ScreenGrabber` at three arguments, so the
                                   # class is the unit here where the submenu was there.
                                   - len(screen_grabber.MENU_GAPS)
+                                  # [#315](https://github.com/aseeber/PyFiji/issues/315)'s
+                                  # two, and they are the third shape this chain has seen:
+                                  # two modules of one row each, like #319's pair, but the
+                                  # unit is the **submenu** and the two classes are
+                                  # unrelated — `ij.plugin.AboutBox` and
+                                  # `ij.plugin.ImageJ_Updater`, which share `Help` and
+                                  # nothing else.
+                                  - len(about_box.MENU_GAPS)
+                                  - len(imagej_updater.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
-    # is the **same class** at `arg="menus"` and stays `NotBuilt`, so a ruling that had been
-    # written per class rather than per row would show up here as 2.
+    # is the **same class** at `arg="menus"`, so a ruling that had been written per class
+    # rather than per row would show up here as 2.
+    #
+    # **[#315](https://github.com/aseeber/PyFiji/issues/315) took that sibling and this number
+    # did not move**, which is the sharper form of the same claim. This comment used to end
+    # *"and stays `NotBuilt`"*; the row is now `NeedsMechanism`, on a mechanism `Update
+    # ImageJ...` cannot reach and could not be filed under. One class, two rows, two refusal
+    # vocabularies — and the branch that separates them is `arg.equals("menus")` at
+    # `ImageJ_Updater.java:17`, one statement above everything ADR 0018 §7 speaks about.
     assert counted["NoFaithfulForm"] == len(executer.NO_FAITHFUL_FORM) == 1
     # The other side of that subtraction, asserted rather than inferred from the sum: a
     # mutation that registered the row and left it refusing would keep the total right.

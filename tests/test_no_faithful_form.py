@@ -169,18 +169,35 @@ def test_the_updater_answers_the_ruling_at_the_vendored_floor():
     assert arg == executer.NO_FAITHFUL_FORM[THE_RULED_ROW]
 
 
-def test_the_sibling_arm_of_the_same_class_is_not_ruled():
-    """`Help ▸ Refresh Menus` is `ij.plugin.ImageJ_Updater("menus")` — the same file, and
-    **buildable**: the arm calls `Menus.updateImageJMenus()` and touches no jar.
+def test_the_sibling_arm_of_the_same_class_is_answered_by_a_different_vocabulary():
+    """`Help ▸ Refresh Menus` is `ij.plugin.ImageJ_Updater("menus")` — the same file, and it
+    touches no jar: the arm calls `Menus.updateImageJMenus()` and returns.
 
     The pair is the reason the ruling is per **row** and not per class. A class-shaped ruling
-    would take this row with it and promise *never* to something PyFiji can transcribe today,
-    which is the #76 defect in the opposite direction.
+    would take this row with it and promise *never* to something the jar argument says nothing
+    about, which is the #76 defect in the opposite direction.
+
+    **This test said `NotBuilt` and called the row *buildable* until
+    [#315](https://github.com/aseeber/PyFiji/issues/315) took it, and half of that was
+    wrong.** Nothing on the row goes near a jar — that half holds, and it is the half the
+    ruling turns on. It is not buildable: five of `Menus.updateImageJMenus`' six statements
+    are answered in `ij1/imagej_updater.py` and the sixth has no counterpart, but what no part
+    of PyFiji can do is *show* a rebuilt bar, so the row refuses on
+    `a menu bar that gains a row after the build`.
+
+    So the pair is now sharper than when it was written: one class, two rows, and **two
+    different refusal vocabularies**. There is no table either row could have shared, which a
+    per-class ruling could not have expressed at all.
     """
     factory, arg = executer.COMMANDS["Refresh Menus"]
-    assert factory is executer.NotBuilt
-    assert arg == 'ij.plugin.ImageJ_Updater("menus")'
+    assert factory is executer.NeedsMechanism
+    assert factory is not executer.NoFaithfulForm
     assert "Refresh Menus" not in executer.NO_FAITHFUL_FORM
+    assert "Refresh Menus" in executer.MECHANISM_GAPS
+    assert arg == executer.MECHANISM_GAPS["Refresh Menus"]
+    # The entry the two rows are told apart by is still the props table's, read where the
+    # registry cannot have rewritten it.
+    assert menus.get_commands()["Refresh Menus"] == 'ij.plugin.ImageJ_Updater("menus")'
 
 
 # ---------------------------------------------------------------------------
@@ -433,10 +450,23 @@ def test_a_refusal_re_registers_when_the_table_entry_it_was_read_from_changes():
     Asserted here on a **synthetic** relabel rather than on those two rows, because the claim
     is about the guard and not about Fiji: any entry that changes must be followed.
     `tests/test_fiji_hooks.py` asserts it for the two rows that actually change.
+
+    **The subject is chosen rather than named, as of
+    [#315](https://github.com/aseeber/PyFiji/issues/315).** It used to be `Refresh Menus`,
+    picked because that row was a stable `NotBuilt` — which made this test hostage to
+    whichever ticket eventually built it, and #315 is that ticket. Any row still answered
+    from the table exercises the guard identically, so the test takes the first one and the
+    campaign cannot walk into it again. The `assert` below is the real guard: the day the
+    backlog empties, this test needs a different premise rather than a new label.
     """
     prefs.reset()
     prefs.load()
-    label = "Refresh Menus"
+    from_the_table = sorted(candidate for candidate in executer.DERIVED_FROM
+                            if executer.COMMANDS[candidate][0] is executer.NotBuilt)
+    assert from_the_table, (
+        "no row is still answered from the props table, so there is nothing left whose "
+        "re-registration this test can drive; the guard needs a synthetic entry instead")
+    label = from_the_table[0]
     before = executer.COMMANDS[label]
     table = menus.get_commands()
     original = table[label]

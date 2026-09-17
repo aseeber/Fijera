@@ -365,7 +365,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # state change for `Recorder` to record and the class names neither absence. A module can
     # join the denominator for a ticket that discharges three rows without touching either
     # count -- the first entry in this pin's history where a whole class arrives silent on both.
-    assert (recorder_hits, total) == (40, 192)
+    #
+    # **40/192 -> 40/194 with [#315](https://github.com/aseeber/PyFiji/issues/315)**, two
+    # modules and the numerator holding a second consecutive time. `ij1/about_box.py` composes
+    # seven strings and a rectangle and writes no state; `ij1/imagej_updater.py` refuses above
+    # every write `Menus.updateImageJMenus` would do. So the denominator has now moved by five
+    # across three tickets while `recorder_hits` has not moved at all -- which is the reading
+    # the #380 entry above offered and this is the run that tests it: a class that changes
+    # nothing gives `Recorder` nothing to name, and three quarters of the backlog's remaining
+    # rows are classes that refuse before they change anything.
+    assert (recorder_hits, total) == (40, 194)
     assert interpreter_hits == 27
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

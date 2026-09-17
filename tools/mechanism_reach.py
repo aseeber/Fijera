@@ -429,7 +429,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: could in principle have moved a reading of some other mechanism; the unchanged 210 rows are
 #: the evidence that it did not, and `NARROW`'s two-way pin is the evidence that it swept in
 #: nothing but the mechanism it was raised for.
-DIGEST = "839298237c99e7963ec00180ce1a30b487de3b02b9d88d84723bff913c230be8"
+DIGEST = "cd1a1f2b72223e68039b1debcd955a690af61d8d4a8f08dbc242ae1893a333c6"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -707,8 +707,27 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # `installPlugin` alone, and not `Menus.addPlugInItem` beside it: the second is how the
     # bar is *built*, reached by every row there is at startup, and seeding on it would
     # report a mechanism reached by the whole population.
+    # **A second door was added by [#315](https://github.com/aseeber/PyFiji/issues/315), and
+    # the walk is what found it.** `Help > Refresh Menus` waits on this mechanism and reaches
+    # `installPlugin` from nowhere: `ImageJ_Updater.updateMenus` calls `Menus.update
+    # ImageJMenus` (`:186`, `:189`), which rebuilds the *whole* bar through `addMenuBar` and
+    # never adds a row to a built one. `--check`'s `second-reading` clause reported the
+    # disagreement in as many words -- *"1 row(s) the port says are waiting on a mechanism,
+    # which the `sealed` walk rules out"* -- which is the pair working in the direction it was
+    # built for: a refusal sentence naming a mechanism its row cannot reach is a claim nothing
+    # else grades.
+    #
+    # `updateImageJMenus` and not `addMenuBar`, which is the same distinction the paragraph
+    # below draws against `addPlugInItem`: `addMenuBar` is how the bar is built and every row
+    # there is reaches it at startup, while `updateImageJMenus` is how it is **re**built and
+    # `grep -rn updateImageJMenus ij/` answers with one declaration and three calls in two
+    # classes -- `ImageJ_Updater`'s two arms and `PluginInstaller.java:97`. That second caller
+    # is `Plugins > Install...`, which is still `NotBuilt` and belongs to
+    # [#339](https://github.com/aseeber/PyFiji/issues/339), so this site is narrow today and is
+    # expected to answer a second row the day that ticket is taken.
     "a menu bar that gains a row after the build": frozenset({
         ("ij.Menus", "installPlugin"),                        # Menus.java:1479
+        ("ij.Menus", "updateImageJMenus"),                    # Menus.java:1705
     }),
     # `Plugins > Shortcuts > Remove Shortcut...`, same ticket. **One method with one caller
     # in the tree**, and that caller is `Hotkeys.removeHotkey` (`:117`) — the narrowest site
@@ -865,6 +884,27 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.plugin.ScreenGrabber", "captureScreen"),         # ScreenGrabber.java:48
         ("ij.plugin.ScreenGrabber", "captureImage"),          # ScreenGrabber.java:78
     }),
+    # `Help > About ImageJ...`, [#315](https://github.com/aseeber/PyFiji/issues/315).
+    # **Both methods, and the second is the first's only caller** -- `updateBounds` is where the
+    # measurement is asked for and `stringWidth` is where it is taken, and neither is reachable
+    # from outside `ij.gui.TextRoi`, since both are package-private or private. So this is the
+    # first site set whose two nodes are one call apart inside one class, where
+    # `ImagePlus.flatten`'s two are siblings and `ScreenGrabber`'s two are alternatives.
+    #
+    # `stringWidth` alone would have been the tighter reading and is wrong for the walk's
+    # purpose: a row reaches the mechanism by constructing a `TextRoi` at all, and every such
+    # row lands in `updateBounds` through `init` (`TextRoi.java:112`) whether or not it ever
+    # names the measuring method. Seeding on the measurement and not on its caller would read
+    # every overlay-building row as reaching nothing.
+    #
+    # Not seeded on `<init>`, which is this table's usual instinct and is wrong here for
+    # `ij.gui.RoiProperties`' reason in reverse: the constructors decide nothing, `init` is a
+    # field copy and a `setAntiAlias`, and the number that decides the box is taken two calls
+    # below. Whether this lands in `NARROW` below is the calibration's to say.
+    "an unmeasured Java2D advance": frozenset({
+        ("ij.gui.TextRoi", "updateBounds"),                   # TextRoi.java:489
+        ("ij.gui.TextRoi", "stringWidth"),                    # TextRoi.java:544
+    }),
 }
 
 #: The mechanisms the **graph itself** pins to a single row, so that no boundary and no
@@ -893,8 +933,21 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
 #: nothing else in the tree adds or removes a menu row at run time. So a third of this tuple is
 #: now a submenu rather than a command, and the reading holds: a mechanism whose ij1 callers
 #: are countable on one hand is a mechanism this walk has nothing to be blind about.
+#: **[#315](https://github.com/aseeber/PyFiji/issues/315) took one back out, and it is the
+#: first member this set has ever lost.** `a menu bar that gains a row after the build` stood
+#: here on #306's argument above — *"the two rows that call them are the only rows in ij1 that
+#: can … nothing else in the tree adds or removes a menu row at run time"* — and that sentence
+#: was true of `Menus.installPlugin` and false of the mechanism. `Help ▸ Refresh Menus` also
+#: changes the bar at run time, by rebuilding it whole through `Menus.updateImageJMenus`, and
+#: so does `Plugins ▸ Install...` at `PluginInstaller.java:97`. Adding the second door to
+#: `SITES` is what widened the reach past one row, and the pin fired in the direction it exists
+#: to fire in: the calibration stopped deriving the membership on the same run that the
+#: `second-reading` clause stopped reporting a row waiting on a mechanism it could not reach.
+#:
+#: So the removal is not a loosening. It is the tuple recording that a mechanism named for an
+#: *effect* had been calibrated against one of the two ij1 methods that produce it, and that
+#: the narrowness belonged to the site rather than to the name.
 NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
-          "a menu bar that gains a row after the build",
           # [#308](https://github.com/aseeber/PyFiji/issues/308)'s, and the fourth. Its site is
           # `ij.plugin.filter.Printer.print`, whose only callers in the tree are that class's
           # own two arms — so `guarded` rules out 420 of 422 and the two rows it leaves are

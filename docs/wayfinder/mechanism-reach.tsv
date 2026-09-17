@@ -97,10 +97,10 @@ a listener registry	partial	368	54	422
 a listener registry	sealed	337	85	422
 a menu bar that gains a row after the build	name	83	339	422
 a menu bar that gains a row after the build	class	422	0	422
-a menu bar that gains a row after the build	method	7	415	422
-a menu bar that gains a row after the build	guarded	2	420	422
-a menu bar that gains a row after the build	partial	2	420	422
-a menu bar that gains a row after the build	sealed	2	420	422
+a menu bar that gains a row after the build	method	422	0	422
+a menu bar that gains a row after the build	guarded	421	1	422
+a menu bar that gains a row after the build	partial	367	55	422
+a menu bar that gains a row after the build	sealed	334	88	422
 a modal message box	name	405	17	422
 a modal message box	class	422	0	422
 a modal message box	method	422	0	422
@@ -119,6 +119,12 @@ a processor-level threshold	method	422	0	422
 a processor-level threshold	guarded	421	1	422
 a processor-level threshold	partial	367	55	422
 a processor-level threshold	sealed	339	83	422
+an unmeasured Java2D advance	name	15	407	422
+an unmeasured Java2D advance	class	422	0	422
+an unmeasured Java2D advance	method	422	0	422
+an unmeasured Java2D advance	guarded	421	1	422
+an unmeasured Java2D advance	partial	367	55	422
+an unmeasured Java2D advance	sealed	337	85	422
 ij.gui.HistogramWindow	name	3	419	422
 ij.gui.HistogramWindow	class	422	0	422
 ij.gui.HistogramWindow	method	2	420	422
