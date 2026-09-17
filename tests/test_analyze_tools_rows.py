@@ -204,7 +204,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # a commit where these three rows did not. The new name is `ij.gui.MultiLineLabel`, the
     # *other* row of #356's class, and it is declared here only because this line counts the
     # whole vocabulary rather than this submenu's share of it.
-    assert ranked[MECHANISM] == 25
+    #
+    # **25 -> 26 with [#319](https://github.com/aseeber/PyFiji/issues/319)**, whose
+    # `Image ▸ Show Info...` joins the entry — and `MECHANISM_NAMES` does **not** move on that
+    # commit, which is the first time this pair has parted since the vocabulary pin was added.
+    # #319's other row takes `GenericDialog.addToSameRow`, a name #335 declared and
+    # `Edit ▸ Selection ▸ Enlarge...` had been the only row on. So a two-row ticket bought two
+    # queue labels and no new vocabulary at all, which is what the campaign looks like once
+    # the mechanisms are named: the queue grows and the alphabet does not.
+    assert ranked[MECHANISM] == 26
     assert len(cs.MECHANISM_NAMES) == 35
 
 

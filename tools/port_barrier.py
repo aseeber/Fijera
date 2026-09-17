@@ -848,9 +848,42 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: the raise, where `edit` and `compile_and_run` refuse after doing the part of the work
 #: PyFiji can (the chooser, the extension gate, the `.class` test) and `run_plugin` refuses
 #: after ij1's five-character truncation. That is #301's ruling working as written.
-MODULES = 189               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 220         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 62    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **189 -> 191, 220 -> 224 and 62 -> 64 with
+#: [#319](https://github.com/aseeber/PyFiji/issues/319)**, two modules for two rows of one
+#: submenu, and the four raises split two and two across a boundary the previous three entries
+#: could not draw:
+#:
+#:     new         ij1/image_properties.py, ij1/image_info.py
+#:     new raises  image_properties.split, image_properties.apply_properties,
+#:                 ImageProperties.text_value_changed, image_info._refuse
+#:
+#: **Neither row's refusal is any of the four.** `Image > Properties...` stops on the seventh
+#: call of its dialog, and the raise comes out of `generic_dialog.add_to_same_row` — a `def` in
+#: a module this ticket did not touch — while `Image > Show Info...` stops at `image_info._refuse`,
+#: which *is* one of the four. So one row of the two is refused by a raise this entry counts and
+#: the other by one it does not, on the same commit. #356's entry above has four raises and
+#: **no** row refused by any of them; #412's has two that belong to other tickets' rows. Three
+#: consecutive entries, three different relations between a raise and a row, and the reading
+#: they converge on is the one #356 stated: neither count is a count of refused rows.
+#:
+#: The other three raises are the two arms of `ImageProperties` that a click cannot reach —
+#: `apply_properties`' *Global* checkbox (`:197`) and `text_value_changed`'s whole body, which
+#: is unreachable because `generic_dialog.notify_listeners` has no caller in `ui/` — and
+#: `split`'s newline delimiter, a `Tools.split` overload with no caller in either module. Every
+#: one of the three is an arm named rather than guessed at, which is what `REFUSING_DEFS`
+#: counts and why it rises faster than the row count does.
+#:
+#: `WHOLE_BODY_REFUSALS` moves by two, `image_info._refuse` and
+#: `ImageProperties.text_value_changed`, and the pair is worth reading together: a `_refuse`
+#: helper is a whole-body raise **on purpose** (`thread_lister._refuse`'s contract — one raiser
+#: so the class door and the row door cannot drift), and `text_value_changed` is one because
+#: there is genuinely nothing above the raise, its arithmetic having been lifted out into two
+#: module-level functions a test can grade. Both are the shape `ij1/scale_dialog.py` warns
+#: about — `mechanism_reach`'s `sealed` walk reads a `def` with no raise in it as built — and
+#: neither is that case, because the row each belongs to refuses elsewhere.
+MODULES = 191               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 224         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 64    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
