@@ -941,9 +941,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: #380's entry above took on `ScreenGrabber.capture_screen`, now with three specimens instead
 #: of one. So the lockstep is a property of how these two modules are written and not a
 #: relation between the quantities.
-MODULES = 198               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 228         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 68    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **[#336](https://github.com/aseeber/PyFiji/issues/336) moves `MODULES` by two and the other
+#: two by two and one, which is the entry directly after the lockstep one and breaks it in the
+#: smallest possible way.**
+#:
+#:     new         ij1/stack_inserter.py, ij1/stack_maker.py
+#:     new raises  stack_inserter._refuse, ImagePlus.get_string_property
+#:
+#: `Image ▸ Stacks ▸ Tools `'s two invariant rows, and **only one of the two modules refuses at
+#: all**: `stack_maker.py` transcribes `ij.plugin.StackMaker` whole, because the arm both
+#: reference specimens took is `IJ.error` and this port has it. So the second new raise is not
+#: in either new module — it is `ImagePlus.get_string_property`'s DICOM arm, a member of a
+#: *third* class that `StackMaker.info` needed, and it is a raise inside a branch of a built
+#: method rather than a `_refuse` helper. That is why `WHOLE_BODY_REFUSALS` moves by one where
+#: `REFUSING_DEFS` moves by two.
+#:
+#: Five entries above say *neither count is a count of refused rows*; this is the first to say
+#: that neither is a count of refused **modules** either. Two modules, one refusing row, one
+#: running row, and a raise that belongs to neither of them.
+MODULES = 200               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 230         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 69    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

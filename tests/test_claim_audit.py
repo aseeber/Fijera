@@ -1286,7 +1286,23 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # the same blindness `Screen` + `Grabber.capture_screen` shows `port_barrier` one
             # tool over -- a predicate over `def`s cannot see the shape of the Java -- and it is
             # the first time this set has had both halves of it on the same commit.
-            "Text" + "Writer.saveText"})
+            "Text" + "Writer.saveText",
+            # **#336's one, and it is the first entry here whose sentence names a method in
+            # order to say which of *four* statements of that method it means.** `Stack` +
+            # `Inserter.run` writes `IJ.showMessage` four times with one title, and the cell
+            # the reference recorded is that title -- so the sentence has to carry a line
+            # number, and carrying one means naming the method it is in. `Batch` +
+            # `Measure.run`'s shape with the reason inverted: #340 named the method because
+            # four rows stopped in four classes, and here one row stops at one of four
+            # statements in one method.
+            #
+            # It lands because `ij1/stack_inserter.py` has a `run` def -- `transcribes`' test
+            # -- and the module transcribes the whole of that method down to the refusing
+            # line, which is the ticket's own point rather than an accident of the predicate.
+            # **Its sibling row on the same commit contributes nothing here**, which is the
+            # other half of the reading: the same submenu, the same tier, and a class that
+            # runs has no ruling to owe.
+            "Stack" + "Inserter.run"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

@@ -176,10 +176,13 @@ class StackProcessor:
     passes one, and `applyTable` is why: `process` reads the caller's processor for its roi
     and its interpolation setting before touching a slice.
 
-    Four of the fourteen methods `StackProcessor.java` declares — `applyTable`, `filter3D` and
-    **both `resize` overloads**, added by
+    Five of the fourteen methods `StackProcessor.java` declares — `applyTable`, `filter3D`,
+    **both `resize` overloads** and `crop`. The first four came from
     [#377](https://github.com/aseeber/PyFiji/issues/377) for `Image ▸ Adjust ▸ Size...` and
-    `Image ▸ Crop`. `crop`, `scale`, `rotate`, `flip`, `invert` and `copyBits` are absent
+    `Image ▸ Crop`; `crop` from
+    [#336](https://github.com/aseeber/PyFiji/issues/336) for
+    `Image ▸ Stacks ▸ Tools  ▸ Montage to Stack...`, whose `makeStack` is its **only** caller
+    in the pinned tree. `scale`, `rotate`, `flip`, `invert` and `copyBits` are absent
     rather than stubbed; `process` exists only as much as `apply_table` needs it. (Fourteen is
     a hand count — sixteen `public` declarations in the pinned 1.54p file, less the two
     constructors. Nothing derives it, so it goes stale if ij1 adds one. This sentence said
@@ -344,6 +347,52 @@ class StackProcessor:
             IJ.show_progress(i / self.n_slices)                  # :125
         IJ.show_progress(1.0)                                    # :127
         return stack2                                            # :134
+
+    def crop(self, x: int, y: int, width: int, height: int) -> image_stack.Stack:
+        """crop, `:137-152` — ij1's own *"Crops the stack to the specified rectangle."*
+
+            ImageStack stack2 = new ImageStack(width, height);
+            for (int i=1; i<=nSlices; i++) {
+                ImageProcessor ip1 = stack.getProcessor(1);
+                ip1.setRoi(x, y, width, height);
+                String label = stack.getSliceLabel(1);
+                stack.deleteSlice(1);
+                ip2 = ip1.crop();
+                stack2.addSlice(label, ip2);
+                IJ.showProgress((double)i/nSlices);
+            }
+
+        **`resize`'s loop with a different middle**, and the same two consequences: it
+        **empties the stack it was given** one slice at a time, always reading slice 1, and
+        the labels therefore come out in order. `nSlices` is the constructor's snapshot
+        (`:35`), so the count is fixed while the source shrinks under it — read it off
+        `stack.getSize()` instead and the loop stops half way.
+
+        **Nothing here reads `this.ip`**, unlike `resize` and `applyTable`: each slice's own
+        processor is built by `getProcessor(1)`, so the palette and display range are that
+        slice's rather than slice 1's for all of them. That is a real difference between the
+        two methods and not a tidy-up — `add_slice_processor` copies the **first** added
+        slice's pair onto the output stack either way, but every later slice keeps its own.
+
+        The `setRoi`/`crop()` pair at `:143`/`:146` is one call here for
+        `image_processor.crop`'s reason: ADR 0007's `Plane` is frozen and takes the rectangle
+        as an argument where ij1 stores it on the processor.
+
+        `ij.plugin.StackMaker.makeStack` is the caller (`StackMaker.java:75-76`), and it is
+        the only one in the pinned tree — reached when *Montage to Stack...*' third field is
+        positive, which the always-on dismisser's default of 0 never makes it.
+        """
+        stack2 = image_stack.Stack(width, height, None)          # :139
+        rect = (x, y, width, height)                             # :143, setRoi
+        for i in range(1, self.n_slices + 1):                    # :141
+            ip1 = self.stack.get_processor(1)                    # :142
+            label = self.stack.get_slice_label(1)                # :144
+            self.stack.delete_slice(1)                           # :145
+            ip2 = image_processor.crop(ip1, rect)                # :146
+            stack2.add_slice_processor(ip2, label)               # :147
+            IJ.show_progress(i / self.n_slices)                  # :148
+        IJ.show_progress(1.0)                                    # :150
+        return stack2                                            # :151
 
     def filter3D(self, out: image_stack.Stack, radx, rady, radz,
                  zmin: int, zmax: int, which: int) -> None:
