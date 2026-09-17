@@ -86,7 +86,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         control_panel, edm,
                         distribution,
                         event_listener, executer, fft, file_info_virtual_stack, filters3d,
-                        fitter, image_info, image_properties, roi_manager, sync_windows,
+                        fitter, image_info, image_properties, roi_manager, screen_grabber,
+                        sync_windows,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -4781,6 +4782,12 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # ticket unit is for.
                                   - len(image_properties.MENU_GAPS)
                                   - len(image_info.MENU_GAPS)
+                                  # [#380](https://github.com/aseeber/PyFiji/issues/380)'s
+                                  # three, and they are one module of three rows — the
+                                  # mirror of the pair above. All three are
+                                  # `ij.plugin.ScreenGrabber` at three arguments, so the
+                                  # class is the unit here where the submenu was there.
+                                  - len(screen_grabber.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
