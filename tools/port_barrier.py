@@ -881,8 +881,31 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: module-level functions a test can grade. Both are the shape `ij1/scale_dialog.py` warns
 #: about — `mechanism_reach`'s `sealed` walk reads a `def` with no raise in it as built — and
 #: neither is that case, because the row each belongs to refuses elsewhere.
-#: **[#352](https://github.com/aseeber/PyFiji/issues/352) moves `MODULES` by four and the
-#: other two by one each, which is the widest that gap has been.** The four modules are
+#: **191 -> 192, 224 -> 225 and 64 -> 65 with
+#: [#380](https://github.com/aseeber/PyFiji/issues/380)**, and it is the **smallest** delta this
+#: block has recorded for a ticket that discharged rows -- one module, one raise, three rows:
+#:
+#:     new         ij1/screen_grabber.py
+#:     new raises  screen_grabber._refuse
+#:
+#: Read against the four entries above, this is the fourth distinct relation between a raise and
+#: a row and the only one where the arithmetic runs the other way. #356 moved `REFUSING_DEFS` by
+#: four for two rows and #319 by four for two; here **one** raise answers **three** rows, because
+#: all three arms of `ij.plugin.ScreenGrabber` reach the same absent thing and the module uses the
+#: single-raiser idiom (`printer._refuse`'s contract). So the block now holds an entry where the
+#: count rises slower than the row count as well as ones where it rises faster, and #356's reading
+#: -- *neither count is a count of refused rows* -- is bounded from both sides rather than one.
+#:
+#: `WHOLE_BODY_REFUSALS` moves by one and it is `_refuse` itself, which is the deliberate case
+#: #319's entry above describes. `ScreenGrabber.capture_screen` is also a whole-body refusal in
+#: the ordinary English sense -- its only statement is the call -- and this pin does **not** see
+#: it, because `claim_audit.refusing_functions` reads a `raise` and a call to a raiser is not
+#: one. That is the `ij1/scale_dialog.py` hazard arriving in the one place it is harmless:
+#: `mechanism_reach`'s `sealed` walk would read `capture_screen` as built, and the row it backs
+#: refuses one frame up through `executer.NeedsMechanism` before any of this module runs.
+#:
+#: **[#352](https://github.com/aseeber/PyFiji/issues/352) moves `MODULES` by four (192 -> 196 on top of #380's) and the
+#: other two by one each (225 -> 226, 65 -> 66), which is the widest that gap has been.** The four modules are
 #: `fht.py` (the Fast Hartley Transform), `fft_math.py` and `fft_custom_filter.py` (the
 #: ticket's two rows), and `fft_filter.py` — which is a **partial** transcription of
 #: `ij.plugin.filter.FFTFilter` holding `tileMirror` alone, because `FFTCustomFilter.newFHT`
@@ -904,9 +927,9 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: Sentences moved; no `def` did. Four consecutive entries have now said in four ways that
 #: neither count is a count of refused rows, and this is the first to say it about a module
 #: whose refusal *sentences* changed while its raising `def`s did not.
-MODULES = 195               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 225         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 65    # of those, the ones `claim_audit.refusing_functions` also sees
+MODULES = 196               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 226         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 66    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

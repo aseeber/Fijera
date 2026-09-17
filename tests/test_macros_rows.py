@@ -369,8 +369,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # macro is running in order to print one line about it. So a pair of rows in one submenu
     # split the two absences cleanly between them, which is the closest this pin has come to
     # separating *writing state* from *reading the interpreter*.
+    # **40/191 -> 40/192 with [#380](https://github.com/aseeber/PyFiji/issues/380)**, and the
+    # numerator holding is the reading: `ij1/screen_grabber.py` writes one static that ij1 itself
+    # never writes back (`ScreenGrabber.java:32` shadows `:12` with a local), so there is no
+    # state change for `Recorder` to record and the class names neither absence. A module can
+    # join the denominator for a ticket that discharges three rows without touching either
+    # count -- the first entry in this pin's history where a whole class arrives silent on both.
     #
-    # **40/191 -> 41/195 with [#352](https://github.com/aseeber/PyFiji/issues/352)**, four
+    # **40/192 -> 41/196 with [#352](https://github.com/aseeber/PyFiji/issues/352)**, four
     # modules and one recorder namer, and the namer is the one of the four that transcribes a
     # `PlugInFilter`: `ij1/fft_custom_filter.py` records `FFTCustomFilter.run:58-59`'s
     # `IJ.recording()` block as omitted, where `ij1/fft_math.py`, `ij1/fft_filter.py` and
@@ -378,14 +384,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the third file is one method. So the ratio holds its direction for a reason this pin
     # keeps finding: the recorder is named by the classes that *write through a runner*, and a
     # transform is not one of them.
-    assert (recorder_hits, total) == (41, 195)
+    assert (recorder_hits, total) == (41, 196)
     # **27 -> 28 with the same ticket**, and the one that joins is the transform, not the
     # filter: `ij1/fht.py` names the interpreter once, at `fourier1D`, whose only caller in
     # the pinned tree is `ij/macro/Functions.java:6226` -- the macro language's
     # `Array.fourier` -- so the name is the one door to a method no menu row reaches,
     # not a mechanism a row waits on. The paragraph above kept the recorder count right
     # and left this one at 27; the ticket's own final ratchet run was the one that would
-    # have said so, and it never returned.
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

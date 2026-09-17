@@ -421,6 +421,15 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: re-derivation is the clean case #301's note had to be read apart from, and the two together
 #: are the pair that says which kind of delta a digest change is.
 #:
+#: **Re-derived by [#380](https://github.com/aseeber/PyFiji/issues/380), and it is #356's kind
+#: twice over.** Six rows are new — one mechanism, `java.awt.Robot`, times six readings — and
+#: not one existing row changed, measured as `git diff --numstat` on the asset: `6 0`. That is
+#: the clean shape again, and here it is *load-bearing* rather than incidental, because the same
+#: commit raised `NARROW_REACH` from 2 to 3. A threshold that widens the derived narrow set
+#: could in principle have moved a reading of some other mechanism; the unchanged 210 rows are
+#: the evidence that it did not, and `NARROW`'s two-way pin is the evidence that it swept in
+#: nothing but the mechanism it was raised for.
+#:
 #: **Re-derived by [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the first
 #: delta in this asset's history that is a *subtraction*.** Six rows are gone — one mechanism,
 #: `ij.process.FHT`, times six readings — and not one surviving row changed, which is the
@@ -433,7 +442,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: it. So `--write` was run here for exactly one reason — to drop the rows whose key no
 #: longer exists — and the `0 added, 6 removed` in the ticket's numstat is that claim's
 #: evidence.
-DIGEST = "2a5e0042127e5e536d0af7828ddf32ed3a7e3d6b41cc57be9fe59fc6fe5e2b58"
+DIGEST = "a1953bdc4c5296b65fcca44aa3551f22ea85d54944b6f89b2b589bdc0955a5ee"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -849,6 +858,25 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.gui.HistogramWindow": frozenset({
         ("ij.gui.HistogramWindow", "<init>"),                 # Distribution.java:117
     }),
+    # `Plugins > Utilities`' three capture rows, [#380](https://github.com/aseeber/PyFiji/issues/380).
+    # **The third site set in this table whose mechanism is not an ij1 class**, after the growth
+    # pass and `java.awt.print.PrinterJob`, and it is resolved the way `PrinterJob` is: the sites
+    # are the ij1 methods whose bodies *are* the subsystem. `java.awt.Robot` has no node in the
+    # pinned tree, which is #290's measured failure mode for a name a walk cannot find.
+    #
+    # **Two methods rather than one, and the class's own fork is why.** `run`'s three arms send
+    # `""` and `delay` to `captureScreen` and `image` to `captureImage` (`ScreenGrabber.java:16-21`),
+    # so a single site would leave one of the three rows unreached by a walk that is asked whether
+    # the mechanism was hit. That is `PrinterJob`'s two-arm case with the two arms in *different*
+    # methods instead of two overloads of one name, so the walk sees two nodes here and one there.
+    #
+    # Narrow by grep and not by reading: `new Robot`/`java.awt.Robot` has no other class in the
+    # 352 files `outside_jvm.SCANNED_FILES` counts, so the reach of this name is bounded by one
+    # file. Whether it lands in `NARROW` below is the calibration's to say, not this comment's.
+    "java.awt.Robot": frozenset({
+        ("ij.plugin.ScreenGrabber", "captureScreen"),         # ScreenGrabber.java:48
+        ("ij.plugin.ScreenGrabber", "captureImage"),          # ScreenGrabber.java:78
+    }),
 }
 
 #: The mechanisms the **graph itself** pins to a single row, so that no boundary and no
@@ -915,7 +943,21 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # name and not yet transcribed, so the graph pins the mechanism to one row today and
           # this membership is the kind that should be expected to lapse.
           "ij.gui.HistogramWindow",
-          "java.awt.print.PrinterJob")
+          "java.awt.print.PrinterJob",
+          # [#380](https://github.com/aseeber/PyFiji/issues/380)'s, and the seventh. **The
+          # second member that arrived as a finding on the commit that created the mechanism**,
+          # after `ij.gui.HistogramWindow`, and the first whose narrowness was known before the
+          # walk ran: `new Robot`/`java.awt.Robot` has exactly one class in the 352 files
+          # `outside_jvm.SCANNED_FILES` counts, so no row outside `ij.plugin.ScreenGrabber` can
+          # reach either site and `guarded` rules out every row but its own.
+          #
+          # It is also the first member that reaches **three** rows, which is worth saying
+          # beside `NARROW_REACH = 2`: that constant bounds the arms and not the rows, and this
+          # mechanism has two arms — `captureScreen`, which `""` and `delay` share, and
+          # `captureImage` — with three menu rows hung off them. `Hotkeys`' two labels on one
+          # branch is the same distinction seen at the other end, and the reading it produces
+          # is the same: `partial == guarded` exactly, so the completions buy nothing here.
+          "java.awt.Robot")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
 #: the row**, and this constant is where the difference shows: it was `1` from
@@ -939,7 +981,23 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
 #: left standing rather than rewritten, because what it names is still the hazard; what has
 #: changed is that the hazard has now been met once and measured, and one instance is not a
 #: reason to raise the constant again.
-NARROW_REACH = 2
+#:
+#: **[#380](https://github.com/aseeber/PyFiji/issues/380) met it a second time and raised it to
+#: `3`, and the paragraph above is the reason this needed arguing rather than typing.**
+#: `java.awt.Robot` is reached by `ij.plugin.ScreenGrabber`'s `captureScreen` and `captureImage`
+#: — two different arms again, and this time with **three** menu rows hung off them, because
+#: `run`'s `""` and `delay` arms share `captureScreen` (`ScreenGrabber.java:16-21`). So the
+#: reading the constant bounds moved from 2 to 3 without the *arm* count moving at all, which is
+#: the clearest case yet of the distinction the first paragraph draws: `of_rows - guarded` is a
+#: row count standing in for an arm count, and ij1 decides how many labels hang off an arm.
+#:
+#: It does **not** owe `partial > guarded` either: `partial == guarded` exactly, so the
+#: completions buy nothing here and the stronger equality holds for a second two-arm member.
+#: The hazard has now been met **twice** and bitten neither time. That is still not a licence —
+#: the guard that makes raising this safe is unchanged and is the one that fired on this commit:
+#: `NARROW` is pinned in both directions against the derived set, so a member swept in by the
+#: raise is a finding rather than a silent exemption, and nothing else was swept in.
+NARROW_REACH = 3
 
 #: The two site classes #150 read by hand when it measured *"a class over-counts the arm"* — a
 #: modal **question**, as against the `IJ.error`/`IJ.showMessage` notice its second failure mode

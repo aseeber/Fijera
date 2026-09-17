@@ -1102,6 +1102,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     statement is `super(title)` must quote the title, and whether that costs this set an entry
     is a fact about ij1's choice of window name.
 
+    **Fifty-one to fifty-three with [#380](https://github.com/aseeber/PyFiji/issues/380)** — and
+    *fifty-one* is measured off the literal below as it stood one commit earlier, where the
+    paragraph above closes at forty-six, which is #301's discrepancy again and recorded the same
+    way: the derivation is the number and the running total in these headings is not.
+
+    Both arrivals are `BatchMeasure.run`'s shape — the refusing class's own method, named so the
+    sentence can say **where** the row stops, on the commit that transcribed that class. What is
+    new is that they are two methods of **one** class, arriving together: `ij.plugin.ScreenGrabber`
+    has three rows and they stop in two of its own methods, `captureScreen` at `:48` for two of
+    them and `captureImage` at `:78` for the third. #340's argument for naming the method rather
+    than the mechanism was that *"four rows stop at four different statements in three classes, so
+    a sentence that named only the mechanism would leave a reader unable to tell which of the four
+    it was about"* — here all three rows name one mechanism, `java.awt.Robot`, and the method is
+    the only thing in the sentence that tells them apart. So the reason holds inside a single class
+    as well as across three, which is the direction it had not been tested from.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -1249,7 +1265,13 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # because the row got past it. `transcribes` cannot tell the two apart and no rule
             # over English could -- which is this set's whole subject, arrived at from the one
             # direction it had not been approached from.
-            "Compiler." + "edit", "GenericDialog." + "addMessage", "Open" + "Dialog"})
+            "Compiler." + "edit", "GenericDialog." + "addMessage", "Open" + "Dialog",
+            # **#380's two, and they are one class's two refusing methods** -- `captureScreen`
+            # for `Capture Screen` and `Capture Delayed...`, `captureImage` for `Capture Image`.
+            # Spelled in halves like every name above, for the reason this whole literal is:
+            # this file is inside `claim_audit`'s own corpus, so a name written whole here is
+            # indistinguishable from a refusal sentence naming the same class.
+            "Screen" + "Grabber.captureScreen", "Screen" + "Grabber.captureImage"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

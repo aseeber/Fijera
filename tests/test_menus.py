@@ -87,7 +87,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         distribution,
                         event_listener, executer, fft, fft_custom_filter, fft_math,
                         file_info_virtual_stack, filters3d,
-                        fitter, image_info, image_properties, roi_manager, sync_windows,
+                        fitter, image_info, image_properties, roi_manager, screen_grabber,
+                        sync_windows,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -4782,6 +4783,12 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # ticket unit is for.
                                   - len(image_properties.MENU_GAPS)
                                   - len(image_info.MENU_GAPS)
+                                  # [#380](https://github.com/aseeber/PyFiji/issues/380)'s
+                                  # three, and they are one module of three rows — the
+                                  # mirror of the pair above. All three are
+                                  # `ij.plugin.ScreenGrabber` at three arguments, so the
+                                  # class is the unit here where the submenu was there.
+                                  - len(screen_grabber.MENU_GAPS)
                                   # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s
                                   # two, and they are two modules of one row each** — #319's
                                   # shape, one submenu over. `Process ▸ FFT ▸ FD Math...` is
