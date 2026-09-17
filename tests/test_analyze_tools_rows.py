@@ -229,7 +229,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # — #319 grew the queue without growing the alphabet, #352 shrank the alphabet without
     # touching the queue — which is the clearest statement available that the two count
     # different things.
-    assert ranked[MECHANISM] == 26
+    # **26 -> 27 and `MECHANISM_NAMES` unmoved with
+    # [#333](https://github.com/aseeber/PyFiji/issues/333)**, which is #319's shape again --
+    # the queue grows and the alphabet does not -- and the first time this entry has gained a
+    # label whose sentence names **two** of its window classes. `File > Save As > Text...`
+    # tests the front window against `ij.text.TextWindow` and then against
+    # `ij.plugin.frame.Editor` in one method, so `tests/test_plug_in_frame.py`'s partition of
+    # this entry by window class stops being a partition on the same commit. These three rows
+    # are unaffected either way, which is what the derivation above is for.
+    assert ranked[MECHANISM] == 27
     assert len(cs.MECHANISM_NAMES) == 35
 
 

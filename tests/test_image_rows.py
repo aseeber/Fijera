@@ -406,9 +406,17 @@ def test_the_no_image_arm_is_a_different_window_with_a_different_title():
     assert 'new TextWindow("Info", s, 600, 300)' in java_lines(INFO_JAVA)[56]
 
 
-def test_this_row_is_the_twenty_sixth_label_on_the_queues_largest_entry():
+def test_this_row_is_a_label_on_the_queues_largest_entry():
     """§0's table. The mechanism was not invented here — `thread_lister` is one of the
-    twenty-five that were already on it, and this row joins them."""
+    twenty-five that were already on it, and this row joins them.
+
+    **The name said *twenty-sixth* until [#333](https://github.com/aseeber/PyFiji/issues/333)**,
+    whose `File ▸ Save As ▸ Text...` made it twenty-seventh. An ordinal in a test's *name* is a
+    pin nothing can update but a rename, and a rename cannot be made without touching a file the
+    renaming ticket has no other business in — which is what happened here. The
+    ordinal is gone and the count below is kept, because the count is what a reader of §0's table
+    needs and the position never was.
+    """
     from tools import command_survey
 
     on_the_window = [label for label, sentence in MECHANISM_GAPS.items()
@@ -417,9 +425,12 @@ def test_this_row_is_the_twenty_sixth_label_on_the_queues_largest_entry():
     assert "Show Info..." in on_the_window
     assert "Threads" in on_the_window
     assert thread_lister.NOT_TRANSCRIBED_SENTENCE in MECHANISM_GAPS.values()
-    assert len(on_the_window) == 26
+    # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)**, whose
+    # `File ▸ Save As ▸ Text...` is the entry's fourth `ij.text.TextWindow` and its first label
+    # to name two window classes at once.
+    assert len(on_the_window) == 27
     # The predicate is the survey's own and not a substring test, because some of the
-    # twenty-six reach this name through the pattern's other two alternatives —
+    # twenty-seven reach this name through the pattern's other two alternatives —
     # `Script Editor` and `ControlPanel` — rather than through the phrase itself.
     assert sum(1 for label in on_the_window
                if "non-image top-level window" not in MECHANISM_GAPS[label]) == 1

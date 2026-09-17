@@ -208,7 +208,14 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # `Image ▸ Show Info...` waits on a `TextWindow` that `ImageInfo.showInfo` *constructs*
     # (`:526`) rather than extends, so the wider number moves alone again. Two labels have now
     # joined this entry through a constructor call and none through a subclass since #406.
-    assert len(on_entry) == 26
+    # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)** and `at_super`
+    # unmoved at 8, the pair's fourth reading and the third running in the same direction:
+    # `File > Save As > Text...` reaches its two window kinds through `instanceof` tests rather
+    # than by extending either, so the wider number moves alone once more. Three labels have now
+    # joined this entry without a `super(` and none through a subclass since #406 -- which is
+    # the narrower count earning its keep, because a single total would read those three as the
+    # same kind of arrival as `Record...`.
+    assert len(on_entry) == 27
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     assert len(at_super) == 8
     assert "Edit..." in on_entry and "Edit..." not in at_super
@@ -316,7 +323,14 @@ LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py",
                  # a runner, and one method. The ticket's own draft listed the transform
                  # among the three that name neither; its final ratchet run never returned
                  # to say otherwise, and the salvage did.
-                 "ij1/fft_custom_filter.py", "ij1/fht.py")
+                 "ij1/fft_custom_filter.py", "ij1/fht.py",
+                 # #333's one of two. `ij1/stack_writer.py` names the recorder --
+                 # `StackWriter.showDialog:210` calls `setSmartRecording` and `:228-238` is an
+                 # `IJ.recording()` block -- and `ij1/text_writer.py` names neither, because
+                 # its whole class is 23 lines that write nothing at all. It is #412's split
+                 # inverted: there the module with the dialog was the one that did *not* name
+                 # the class, and here it is.
+                 "ij1/stack_writer.py")
 
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
@@ -384,7 +398,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the third file is one method. So the ratio holds its direction for a reason this pin
     # keeps finding: the recorder is named by the classes that *write through a runner*, and a
     # transform is not one of them.
-    assert (recorder_hits, total) == (41, 196)
+    # **41/196 -> 42/198 with [#333](https://github.com/aseeber/PyFiji/issues/333)**, two
+    # modules and one recorder namer, and the split between them is the same rule read one more
+    # time: `ij1/stack_writer.py` names the recorder because `StackWriter.showDialog:210` calls
+    # `setSmartRecording` and `:228-238` closes on an `IJ.recording()` block, and
+    # `ij1/text_writer.py` does not because its whole class is 23 lines that write nothing.
+    # A writer that never reaches its write still names the recorder; a row that only reports an
+    # absent window has nothing for one to record.
+    assert (recorder_hits, total) == (42, 198)
     # **27 -> 28 with the same ticket**, and the one that joins is the transform, not the
     # filter: `ij1/fht.py` names the interpreter once, at `fourier1D`, whose only caller in
     # the pinned tree is `ij/macro/Functions.java:6226` -- the macro language's

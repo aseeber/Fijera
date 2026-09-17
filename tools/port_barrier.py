@@ -927,9 +927,23 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: Sentences moved; no `def` did. Four consecutive entries have now said in four ways that
 #: neither count is a count of refused rows, and this is the first to say it about a module
 #: whose refusal *sentences* changed while its raising `def`s did not.
-MODULES = 196               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 226         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 66    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#333](https://github.com/aseeber/PyFiji/issues/333) moves all three by two, which is the
+#: first entry in this ledger where they move in lockstep.** `ij1/stack_writer.py` and
+#: `ij1/text_writer.py` are `File ▸ Save As`'s two invariant rows, and each is a module whose
+#: only raising `def` is the `_refuse` one-raiser `thread_lister._refuse`'s contract asks for —
+#: so two modules bring exactly two refusing defs and both of those are whole-body.
+#:
+#: Four entries above say *neither count is a count of refused rows*, and this one says the
+#: complement rather than contradicting it: the three counts agree **only** when a module is
+#: nothing but its refusal. `stack_writer.default_directory`, `StackWriter.run` and
+#: `TextWriter.save_text` are three more functions that stop a caller dead and **none** of them
+#: is in either pin, because each one *calls* `_refuse` rather than raising — the same reading
+#: #380's entry above took on `ScreenGrabber.capture_screen`, now with three specimens instead
+#: of one. So the lockstep is a property of how these two modules are written and not a
+#: relation between the quantities.
+MODULES = 198               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 228         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 68    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
