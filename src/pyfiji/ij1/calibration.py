@@ -177,6 +177,23 @@ class Calibration:
         """
         self.unit = sanitize_unit(unit)
 
+    def set_x_unit(self, unit) -> None:
+        """Calibration.setXUnit, Calibration.java:108-110 — `setUnit(unit)`, one statement.
+
+        **The same statement as `set_unit`, under a different name**, and both are kept for
+        `get_unit`/`get_x_unit`'s reason one screen down: ij1 keeps both because the X unit
+        *is* the default unit, having no field of its own, and a caller asking to set the X
+        unit is asking a different question from a caller setting the default. Collapsing the
+        pair would put `ij.plugin.filter.ImageProperties:150` — which sets X because its three
+        unit boxes are X, Y and Z — under a name that says *default*.
+
+        Added by [#319](https://github.com/aseeber/PyFiji/issues/319), whose row is the only
+        caller of it in this package. Its sibling `:146` calls `setUnit` in the *legacy macro*
+        arm, where there is one unit field and the question really is about the default — so
+        that one class reaches both names, five lines apart, and the distinction is visible.
+        """
+        self.set_unit(unit)                                               # :109
+
     def set_y_unit(self, unit) -> None:
         """Calibration.setYUnit, Calibration.java:114-119.
 
@@ -191,6 +208,36 @@ class Calibration:
     def set_z_unit(self, unit) -> None:
         """Calibration.setZUnit, Calibration.java:120-126 — `setYUnit`'s twin."""
         self.z_unit = None if unit is None or unit == "" else sanitize_unit(unit)
+
+    def set_time_unit(self, unit) -> None:
+        """Calibration.setTimeUnit, Calibration.java:193-198.
+
+            if (unit==null || unit.equals("")) timeUnit = "sec"; else timeUnit = unit;
+
+        **The third rule of the three, and it is neither of the other two.** `setUnit` sends
+        an empty string through `sanitizeUnit` and gets `"pixel"`; `setYUnit` stores `None`;
+        this one substitutes the field initialiser. So the time unit can never be null and
+        never be empty, and there is nothing for `get_time_unit` to fall back through.
+
+        **No `sanitizeUnit`**, which is the other half of the asymmetry: a time unit of
+        `"um"` stays `"um"` where a length unit of `"um"` becomes `"µm"`. The one rewrite this
+        field does get is its caller's — `ImageProperties:179-180` turns `"usec"` into
+        `"µsec"` before calling, using `IJ.micronSymbol` directly.
+
+        Added by [#319](https://github.com/aseeber/PyFiji/issues/319). Written as a setter
+        rather than left to the field for exactly the reason `set_unit`'s docstring gives:
+        assigning `cal.time_unit = ""` bypasses the substitution and lands an empty unit in a
+        saved TIFF's `tunit=` line, where ij1 can only write `sec`.
+        """
+        self.time_unit = "sec" if unit is None or unit == "" else unit     # :194-197
+
+    def get_time_unit(self) -> str:
+        """Calibration.getTimeUnit, Calibration.java:200-203 — `return timeUnit`.
+
+        A plain read, kept beside its setter so the pair reads as ij1's does and so a caller
+        that has one does not have to know the field name to get the other.
+        """
+        return self.time_unit                                             # :202
 
     def get_units(self) -> str:
         """Calibration.getUnits, Calibration.java:173-175 — `pluralForm(getUnit())`.
@@ -558,6 +605,56 @@ class Calibration:
             if image_type == GRAY32:                                # :293
                 self.value_unit = save_unit
         self.bit_depth = new_bit_depth                              # :295
+
+    def equals(self, cal) -> bool:
+        """Calibration.equals(Calibration), Calibration.java:475-486 — **five fields of twenty.**
+
+            if (cal==null) return false;
+            boolean equal = true;
+            if (cal.pixelWidth!=pixelWidth || cal.pixelHeight!=pixelHeight
+                || cal.pixelDepth!=pixelDepth) equal = false;
+            if (!cal.unit.equals(unit)) equal = false;
+            if (!cal.valueUnit.equals(valueUnit) || cal.function!=function) equal = false;
+            return equal;
+
+        **It is not `==` and the difference is the point.** This class is a dataclass, so
+        Python generates an `__eq__` that compares *every* field — the three origins, the
+        frame interval, `fps`, `loop`, `invert_y`, the Y and Z units, the time unit, the
+        coefficients, `bit_depth`, `info` and `zero_clip` included. ij1's method compares
+        three pixel dimensions, the default unit, the value unit and the function, and nothing
+        else. So a calibration that differs only in its origin is `equals` and not `==`, and
+        the two answers are both correct about different questions.
+
+        **Four callers in ij1, and three of them ask a question the fourth does not.**
+        `ScaleDialog:109`, `ImageProperties:195` and `Calibrator:196` are all *"has the user
+        changed anything worth writing back"* — each against a `calOrig` copy of the same
+        image's calibration — and every one of them mutates the image's live calibration
+        *before* asking, so what the test decides is whether `setCalibration` replaces the
+        object with a copy of itself, not whether the image keeps the change. The six fields
+        it does not compare therefore take effect either way, which is the reading
+        [#319](https://github.com/aseeber/PyFiji/issues/319) took off
+        `ij1/image_properties.py`'s `apply_properties`. `FFTMath:154` is the fourth and asks
+        whether **two different images** are calibrated alike before it does arithmetic
+        between them — the one site where the short field list is the whole of the answer
+        rather than a formality.
+
+        `cal.unit` and `cal.valueUnit` are dereferenced without a null test where `cal` itself
+        gets one; neither field can be null, because `setUnit` routes an empty string through
+        `sanitizeUnit` to `"pixel"` and `value_unit` has a non-null initialiser. A name
+        rather than a defence.
+        """
+        if cal is None:                                                   # :476-477
+            return False
+        equal = True                                                      # :478
+        if (cal.pixel_width != self.pixel_width                           # :479-480
+                or cal.pixel_height != self.pixel_height
+                or cal.pixel_depth != self.pixel_depth):
+            equal = False
+        if cal.unit != self.unit:                                         # :481-482
+            equal = False
+        if cal.value_unit != self.value_unit or cal.function != self.function:   # :483-484
+            equal = False
+        return equal                                                      # :485
 
     def copy(self) -> "Calibration":
         """Calibration.copy, Calibration.java:465-467 — `(Calibration)clone()`.

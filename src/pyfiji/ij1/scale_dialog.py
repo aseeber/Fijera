@@ -345,11 +345,19 @@ class ScaleDialog:
         the call graph: ij1 has exactly **three** writers that can make it non-null —
         `ScaleDialog:113`, `Calibrator:199` and `ImageProperties:197` — and they are this
         row, `Analyze ▸ Calibrate...` (which refuses too, one widget later) and
-        `Image ▸ Properties...`, which has no module in this package at all. Every other
-        site in ij1 (`FileOpener:500`, `Analyzer:486`, `Slicer:103`) clears it or restores
-        what it just cleared. So no PyFiji gesture can produce a non-null global
-        calibration, and the two rows that *read* one are two of the three that could have
-        set it.
+        `Image ▸ Properties...`. Every other site in ij1 (`FileOpener:500`, `Analyzer:486`,
+        `Slicer:103`) clears it or restores what it just cleared. So no PyFiji gesture can
+        produce a non-null global calibration, and the two rows that *read* one are two of
+        the three that could have set it.
+
+        **This sentence said `Image ▸ Properties...` "has no module in this package at all"
+        until [#319](https://github.com/aseeber/PyFiji/issues/319), and that half went
+        false while the reading it supports stayed true.** `ij1/image_properties.py` exists
+        now and its `GLOBAL_CALIBRATION_ABSENT` points back here rather than re-deriving the
+        call graph; what makes the conclusion survive is that the new module refuses too —
+        one widget *earlier* than this one. The third writer being built would have ended
+        the argument, and a reader who found the module and not this correction would have
+        had no way to tell which.
 
         `imp.getCalibration()` is `self.imp.calibration` for the same reason: ij1's accessor
         (`ImagePlus.java:2736-2745`) returns a copy of the global one when there is one and
