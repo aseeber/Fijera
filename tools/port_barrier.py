@@ -961,7 +961,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: that neither is a count of refused **modules** either. Two modules, one refusing row, one
 #: running row, and a raise that belongs to neither of them.
 #:
-#: **[#334](https://github.com/aseeber/PyFiji/issues/334) moves all three by one, which is the
+#: **[#337](https://github.com/aseeber/PyFiji/issues/337) moves `MODULES` by one and the other
+#: two by nothing, and it is the first entry where a module arrives carrying a *whole* ij1
+#: class and no `raise` of any kind.**
+#:
+#:     new         ij1/images_to_stack.py
+#:     new raises  none
+#:
+#: `ij.plugin.ImagesToStack` is 295 lines and all of them are transcribed: the count guard,
+#: the dialog, `convert`, `findMinMaxSize`, `exclude`, the static `run(ImagePlus[])` door and
+#: `Colors.decode`, which `:111` needs and which is built on `roi_defaults_dialog.get_color`
+#: rather than respelled. The three lines it does not transcribe are the macro Recorder's, and
+#: a guarded Recorder branch is named in prose rather than refused — `ij1/duplicator.py`'s
+#: standing ruling, which is why this module has no `_refuse` helper to count.
+#:
+#: #326's entry above is the nearest precedent and the difference is worth keeping: that one
+#: was a module with no refusal because all four of its arms were built and its three
+#: absences were *unreachable*. This one is a module with no refusal because the class's
+#: dependencies were already here — six `image_processor` functions, `image_stack`, the
+#: `GenericDialog` widgets and one function of another row's module. So `MODULES` moving alone
+#: has two different causes now, and neither of them is *"the module is small"*.
+#:
+#: **[#334](https://github.com/aseeber/PyFiji/issues/334) moves all three by one (201 -> 202, 230 -> 231, 69 -> 70 on top of #337's), which is the
 #: second lockstep entry and has #333's reason** — `ij1/next_image_opener.py` is `File ▸ Open
 #: Next`, one module whose only raising `def` is the `_refuse` one-raiser, and a one-raiser is
 #: whole-body by construction.
@@ -977,7 +998,7 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: what is *refused*; this one says they do not measure what is *built* either. They measure
 #: one shape — a `def` whose body raises — and a ticket that closes a gap by building the thing
 #: moves them exactly as far as a ticket that closes nothing.
-MODULES = 201               # .py files under src/pyfiji that parse
+MODULES = 202               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 231         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 70    # of those, the ones `claim_audit.refusing_functions` also sees
 

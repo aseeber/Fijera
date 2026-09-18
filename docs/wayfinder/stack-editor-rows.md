@@ -262,10 +262,15 @@ what the test drives.
   build the widget half as well as the `ij1/` half — `ij1/image_plus.close` already does the
   manager half, and a close that only removed the image from the manager would leave the
   widget on screen, which is the whole reason this row refuses rather than nearly working.
-* **`ij.plugin.ImagesToStack`** — `convertImagesToStack` (`:236-238`) is two lines that
+* ~~**`ij.plugin.ImagesToStack`** — `convertImagesToStack` (`:236-238`) is two lines that
   construct it. It has no row on *this* class (`Image ▸ Stacks ▸ Images to Stack` is that class
   in its own right, `IJ_Props.txt:153`), so what is absent is a class rather than an arm and
-  naming a mechanism for it would put something in the queue with no row behind it.
+  naming a mechanism for it would put something in the queue with no row behind it.~~
+  **Done by [#337](https://github.com/aseeber/PyFiji/issues/337)**, which built that class for
+  the row it backs in its own right — so the arm here became one statement and
+  `stack_editor.convert_images_to_stack` is it. Nothing on either running row's route
+  changed: `run`'s ladder has no fourth arm, so this is still a public entry point nothing in
+  PyFiji calls. `docs/wayfinder/images-to-stack-rows.md`.
 * **`ImagePlus.setIJMenuBar`** (`:286`) is reached only by the refusing row, and its whole
   reach is `ImagePlus.show`'s `IJ.wait(25)` and the AWT menu bar a window installs on macOS.
   ADR 0001 pins the platform to Windows.
