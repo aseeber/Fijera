@@ -1272,6 +1272,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # this file is inside `claim_audit`'s own corpus, so a name written whole here is
             # indistinguishable from a refusal sentence naming the same class.
             "Screen" + "Grabber.captureScreen", "Screen" + "Grabber.captureImage",
+            # **#315's one, from a two-row ticket, and it is the shape #356 opened three
+            # entries up: a class named in a refusal sentence because it WORKS.**
+            # `Help ▸ About ImageJ...` names `Text` + `Roi` to say where it stops --
+            # `AboutBox.java:48` hands it `SansSerif PLAIN 45` and `updateBounds` asks
+            # `stringWidth` for an advance `src/pyfiji/ij1/font_advances.txt` has no row at --
+            # and on the *same call* that module answers the row's other six boxes. So it is
+            # `Open` + `Dialog`'s member rather than `Compiler.edit`'s: named because the row
+            # got past it, not because anything about it is absent. What is absent is one line
+            # of a data file, which no class name can point at.
+            #
+            # **The ticket's other row contributed nothing, and that is the entry worth
+            # reading.** `Help ▸ Refresh Menus` first carried a sentence that *listed* the
+            # five statements of `Menus.updateImageJMenus` PyFiji answers, and this sweep read
+            # all five as owed -- `ij.IJ.error` among them -- because it cannot tell a class
+            # named because it is absent from one named because it is present, which is this
+            # set's whole subject. The sentence was rewritten to refer to
+            # `imagej_updater.UPDATE_IMAGEJ_MENUS` instead, which is `image_info`'s rule for
+            # the same hazard, and the residue fell by one before this literal was touched.
+            # A refusal that itemises what it has already built pays for it here.
+            "Text" + "Roi",
             # **#333's one, and it is the pair's *asymmetry* that is worth recording.**
             # `File ▸ Save As`'s two invariant rows both name a method of their own refusing
             # class -- `Stack` + `Writer.showDialog:189` and this one -- and only one of them

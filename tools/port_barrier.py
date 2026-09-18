@@ -998,9 +998,39 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: what is *refused*; this one says they do not measure what is *built* either. They measure
 #: one shape — a `def` whose body raises — and a ticket that closes a gap by building the thing
 #: moves them exactly as far as a ticket that closes nothing.
-MODULES = 202               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 231         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 70    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **202 -> 204, 231 -> 235 and 70 -> 72 (on top of the five landings since this branch's base) with
+#: [#315](https://github.com/aseeber/PyFiji/issues/315)**, two modules and four raises for two
+#: rows:
+#:
+#:     new         ij1/about_box.py, ij1/imagej_updater.py
+#:     new raises  about_box._refuse, about_box.run,
+#:                 imagej_updater._refuse, imagej_updater.run
+#:
+#: Both modules use the single-raiser idiom, so the two `_refuse` helpers are the deliberate
+#: whole-body pair and are the whole of the `WHOLE_BODY_REFUSALS` move. **The two `run`s are
+#: the entry worth reading, because neither is its row's refusal.** Each raises for a statement
+#: *below* where its row stops: `about_box.run` for the window the row never reaches, and
+#: `imagej_updater.run` for the arm `executer.NO_FAITHFUL_FORM` rules. Nothing reaches either
+#: today. They exist so that the day the absence above them is filled the function reports the
+#: next one instead of falling off the end and returning `None`.
+#:
+#: That is a fifth relation between a raise and a row, and it is the one that most clearly
+#: breaks the arithmetic: a raise here can belong to no row at all. #356's reading -- *neither
+#: count is a count of refused rows* -- was bounded from both sides by #380's entry above; this
+#: one says the lower bound is zero.
+#:
+#: **Two refusals of this ticket are invisible to all three counts, and each for a different
+#: reason already recorded here.** `about_box.text_roi_bounds` refuses on the unmeasured font
+#: size and is not in `REFUSING_DEFS`, because it *calls* `_refuse` and a call to a raiser is
+#: not a raise -- the #380 entry above says the same of `ScreenGrabber.capture_screen`.
+#: `about_box.about_resource` raises `NoAboutResource`, a module-local subclass in
+#: `text_roi.NotTranscribed`'s and `roi_decoder.NotTranscribed`'s idiom, and this predicate
+#: matches the base class's *name*. So the row that these counts see least of is the one whose
+#: refusal is best measured, which is worth knowing before reading a delta here as coverage.
+MODULES = 204               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 235         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 72    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
