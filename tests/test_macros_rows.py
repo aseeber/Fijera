@@ -330,7 +330,14 @@ LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py",
                  # its whole class is 23 lines that write nothing at all. It is #412's split
                  # inverted: there the module with the dialog was the one that did *not* name
                  # the class, and here it is.
-                 "ij1/stack_writer.py")
+                 "ij1/stack_writer.py",
+                 # #337's one, and it is the entry that makes the pattern the four notes above
+                 # were building a statement about a *dialog* rather than about a class's
+                 # output. `ij1/images_to_stack.py` names the recorder twice -- `:96`'s
+                 # `setSmartRecording(true)` and `:130-131`'s `IJ.recording()` block -- and
+                 # its class builds a new window exactly as `ij.plugin.StackMaker` does, which
+                 # names it not at all.
+                 "ij1/images_to_stack.py")
 
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
@@ -414,7 +421,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # source. So the rule this pin keeps finding holds once more -- the recorder is named by
     # the classes that write *through a runner*, and a class whose whole output is a new
     # window is not one of them.
-    assert (recorder_hits, total) == (42, 200)
+    # **42/200 -> 43/201 with [#337](https://github.com/aseeber/PyFiji/issues/337)**, one
+    # module and it **is** a recorder namer -- which is the entry that breaks the rule the four
+    # above it kept finding. `ij.plugin.ImagesToStack`'s whole output is a new window, exactly
+    # like `StackMaker`'s one entry above, and it calls `setSmartRecording(true)` at `:96` and
+    # opens an `IJ.recording()` block at `:130-131` regardless.
+    #
+    # So the rule was never about what the class writes; it is about whether the class has a
+    # **dialog whose answers a macro would otherwise have to replay**. `StackMaker` has one and
+    # names no recorder because `ij.plugin.MontageMaker` is what a montage macro records; this
+    # class has one and records `ImagesToStack.run(arrayOfImages)` itself, which is a *static
+    # door* rather than a command replay -- the shape `ij1/duplicator.py` and
+    # `ij1/concatenator.py` also have. Four entries agreeing on a reason that turns out to be
+    # the wrong one is what a pin like this is for.
+    assert (recorder_hits, total) == (43, 201)
     # **27 -> 28 with the same ticket**, and the one that joins is the transform, not the
     # filter: `ij1/fht.py` names the interpreter once, at `fourier1D`, whose only caller in
     # the pinned tree is `ij/macro/Functions.java:6226` -- the macro language's
