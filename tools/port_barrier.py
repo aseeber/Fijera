@@ -903,7 +903,103 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: one. That is the `ij1/scale_dialog.py` hazard arriving in the one place it is harmless:
 #: `mechanism_reach`'s `sealed` walk would read `capture_screen` as built, and the row it backs
 #: refuses one frame up through `executer.NeedsMechanism` before any of this module runs.
-#: **192 -> 194, 225 -> 229 and 65 -> 67 with
+#:
+#: **[#352](https://github.com/aseeber/PyFiji/issues/352) moves `MODULES` by four (192 -> 196 on top of #380's) and the
+#: other two by one each (225 -> 226, 65 -> 66), which is the widest that gap has been.** The four modules are
+#: `fht.py` (the Fast Hartley Transform), `fft_math.py` and `fft_custom_filter.py` (the
+#: ticket's two rows), and `fft_filter.py` — which is a **partial** transcription of
+#: `ij.plugin.filter.FFTFilter` holding `tileMirror` alone, because `FFTCustomFilter.newFHT`
+#: calls it and `Bandpass Filter...` is #414's row. So a fourth module arrives that answers no
+#: click, declares no row, and cannot change any row's bucket by existing.
+#:
+#: `REFUSING_DEFS` rises by exactly one and `WHOLE_BODY_REFUSALS` by the same one, and the
+#: relation between them and the four modules is the reading. Three of the four have **no**
+#: raise in them at all: `fht.py` is 662 lines of arithmetic with no absent collaborator,
+#: `fft_math.py` transcribes its class whole, and `fft_filter.py`'s one method needs nothing
+#: PyFiji lacks. The single new refusal is `fft_custom_filter._refuse`, the one-raiser helper
+#: for an RGB image's brightness plane — a whole-body raise on purpose
+#: (`thread_lister._refuse`'s contract), which is why both counts move by one together.
+#:
+#: **And `fft.py`'s own refusals net to zero across the same commit**, which is worth naming
+#: because it would otherwise look like an omission: that module lost `NOT_TRANSCRIBED
+#: ["forward"]` when `Process > FFT > FFT` was built and gained `["rgb"]` and `["reuse"]` for
+#: two arms the built row makes reachable, all through the `_refuse` helper it already had.
+#: Sentences moved; no `def` did. Four consecutive entries have now said in four ways that
+#: neither count is a count of refused rows, and this is the first to say it about a module
+#: whose refusal *sentences* changed while its raising `def`s did not.
+#: **[#333](https://github.com/aseeber/PyFiji/issues/333) moves all three by two, which is the
+#: first entry in this ledger where they move in lockstep.** `ij1/stack_writer.py` and
+#: `ij1/text_writer.py` are `File ▸ Save As`'s two invariant rows, and each is a module whose
+#: only raising `def` is the `_refuse` one-raiser `thread_lister._refuse`'s contract asks for —
+#: so two modules bring exactly two refusing defs and both of those are whole-body.
+#:
+#: Four entries above say *neither count is a count of refused rows*, and this one says the
+#: complement rather than contradicting it: the three counts agree **only** when a module is
+#: nothing but its refusal. `stack_writer.default_directory`, `StackWriter.run` and
+#: `TextWriter.save_text` are three more functions that stop a caller dead and **none** of them
+#: is in either pin, because each one *calls* `_refuse` rather than raising — the same reading
+#: #380's entry above took on `ScreenGrabber.capture_screen`, now with three specimens instead
+#: of one. So the lockstep is a property of how these two modules are written and not a
+#: relation between the quantities.
+#:
+#: **[#336](https://github.com/aseeber/PyFiji/issues/336) moves `MODULES` by two and the other
+#: two by two and one, which is the entry directly after the lockstep one and breaks it in the
+#: smallest possible way.**
+#:
+#:     new         ij1/stack_inserter.py, ij1/stack_maker.py
+#:     new raises  stack_inserter._refuse, ImagePlus.get_string_property
+#:
+#: `Image ▸ Stacks ▸ Tools `'s two invariant rows, and **only one of the two modules refuses at
+#: all**: `stack_maker.py` transcribes `ij.plugin.StackMaker` whole, because the arm both
+#: reference specimens took is `IJ.error` and this port has it. So the second new raise is not
+#: in either new module — it is `ImagePlus.get_string_property`'s DICOM arm, a member of a
+#: *third* class that `StackMaker.info` needed, and it is a raise inside a branch of a built
+#: method rather than a `_refuse` helper. That is why `WHOLE_BODY_REFUSALS` moves by one where
+#: `REFUSING_DEFS` moves by two.
+#:
+#: Five entries above say *neither count is a count of refused rows*; this is the first to say
+#: that neither is a count of refused **modules** either. Two modules, one refusing row, one
+#: running row, and a raise that belongs to neither of them.
+#:
+#: **[#337](https://github.com/aseeber/PyFiji/issues/337) moves `MODULES` by one and the other
+#: two by nothing, and it is the first entry where a module arrives carrying a *whole* ij1
+#: class and no `raise` of any kind.**
+#:
+#:     new         ij1/images_to_stack.py
+#:     new raises  none
+#:
+#: `ij.plugin.ImagesToStack` is 295 lines and all of them are transcribed: the count guard,
+#: the dialog, `convert`, `findMinMaxSize`, `exclude`, the static `run(ImagePlus[])` door and
+#: `Colors.decode`, which `:111` needs and which is built on `roi_defaults_dialog.get_color`
+#: rather than respelled. The three lines it does not transcribe are the macro Recorder's, and
+#: a guarded Recorder branch is named in prose rather than refused — `ij1/duplicator.py`'s
+#: standing ruling, which is why this module has no `_refuse` helper to count.
+#:
+#: #326's entry above is the nearest precedent and the difference is worth keeping: that one
+#: was a module with no refusal because all four of its arms were built and its three
+#: absences were *unreachable*. This one is a module with no refusal because the class's
+#: dependencies were already here — six `image_processor` functions, `image_stack`, the
+#: `GenericDialog` widgets and one function of another row's module. So `MODULES` moving alone
+#: has two different causes now, and neither of them is *"the module is small"*.
+#:
+#: **[#334](https://github.com/aseeber/PyFiji/issues/334) moves all three by one (201 -> 202, 230 -> 231, 69 -> 70 on top of #337's), which is the
+#: second lockstep entry and has #333's reason** — `ij1/next_image_opener.py` is `File ▸ Open
+#: Next`, one module whose only raising `def` is the `_refuse` one-raiser, and a one-raiser is
+#: whole-body by construction.
+#:
+#: What is new is the other half of the same commit, and it is the reading these three pins
+#: have not had yet: **the ticket added five transcribed functions to two existing modules and
+#: not one of the counts can see them.** `folder_opener` gained `sort`, `already_sorted`,
+#: `compare_to` and `_sort_range` — `ij.util.StringSorter`'s quicksort, which `getNext:122`
+#: needs — and `ij.py` gained `open_image`, the `IJ.openImage(String)` door this port had never
+#: built. None of the five raises, so all five are invisible here.
+#:
+#: So the ledger's running claim is now two-sided. Six entries say these counts do not measure
+#: what is *refused*; this one says they do not measure what is *built* either. They measure
+#: one shape — a `def` whose body raises — and a ticket that closes a gap by building the thing
+#: moves them exactly as far as a ticket that closes nothing.
+#:
+#: **202 -> 204, 231 -> 235 and 70 -> 72 (on top of the five landings since this branch's base) with
 #: [#315](https://github.com/aseeber/PyFiji/issues/315)**, two modules and four raises for two
 #: rows:
 #:
@@ -932,9 +1028,9 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `text_roi.NotTranscribed`'s and `roi_decoder.NotTranscribed`'s idiom, and this predicate
 #: matches the base class's *name*. So the row that these counts see least of is the one whose
 #: refusal is best measured, which is worth knowing before reading a delta here as coverage.
-MODULES = 194               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 229         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 67    # of those, the ones `claim_audit.refusing_functions` also sees
+MODULES = 204               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 235         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 72    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -24,8 +24,12 @@ already names — 25 labels before this one.
 
 **Paying the window does not make this row faithful, and the sentence says so out loud.**
 `thread_lister`'s entry is the precedent for a refusal that states that property rather than
-leaving the queue's standing promise to be read as one, and `command_survey`'s `ij.process.FHT`
-entry is the precedent in the table itself. What is different here is that the shortfall above
+leaving the queue's standing promise to be read as one, and
+`command_survey.MECHANISM_NAMES`' `GenericDialog.enableYesNoCancel` entry is the precedent in
+the table itself. (`ij.process.FHT` was that precedent until
+[#352](https://github.com/aseeber/PyFiji/issues/352) paid it and the entry left the table; its
+warning came true and the second absence it named had been built in the meantime, which is
+the sharper version of the same point.) What is different here is that the shortfall above
 the window is **countable**, and `ABSENT_ABOVE_THE_WINDOW` below is the count: eight
 collaborators of `getInfo` that this package has not got, each with the line of
 `ImageInfo.java` that reaches it and the reason PyFiji has nothing to reach.

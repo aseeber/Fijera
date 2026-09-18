@@ -703,6 +703,10 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     compare against.
     """
     assert [name for name, _ in cs.MECHANISM_NAMES].count(MECHANISM) == 1
+    # 36 when this landed; 35 once #352 landed behind it, because that ticket paid
+    # `ij.process.FHT` and a name with no row refusing on it leaves the vocabulary.
+    # The count is the other ticket's to move and is asserted here only so that a
+    # duplicate declaration of this name cannot hide inside a coincidental total.
     # **36 -> 37 with [#315](https://github.com/aseeber/PyFiji/issues/315)**, which declared
     # `an unmeasured Java2D advance`. The total is a *second* pin on a number
     # `tests/test_analyze_tools_rows.py` already owns, and it is kept rather than deferred to
@@ -710,7 +714,7 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # name, neither ratchet has a prior state to compare against, so the count arriving here
     # too is how a second name sneaking in on that commit would have shown up. It costs every
     # later mechanism ticket one edit, which is the price of the one commit it guards.
-    assert len(cs.MECHANISM_NAMES) == 37
+    assert len(cs.MECHANISM_NAMES) == 36
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

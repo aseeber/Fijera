@@ -1137,9 +1137,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Event" + "Listener.run", "Bench" + "mark.analyzeParticles",
         "Control" + "Panel", "Window" + "Manager",
         "Undo." + "setup", "IJ." + "currentMemory",
-        # #358's two.
+        # #358's two -- and it is one now.
         "ij.process." + "Image" + "Statistics",
-        "ImageStatistics." + "getStatistics",
+        # **`ImageStatistics.getStatistics` LEFT THIS SET with
+        # [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the first departure
+        # this set has recorded.** #358 admitted it as the *fourth* shape -- a method named in
+        # a sentence as the thing a caller asks for -- and the sentence was `ij1/fft.py`'s
+        # `NOT_TRANSCRIBED["forward"]`, the only one in the tree that named it. #352 built the
+        # row that sentence refused for, the sentence went, and the entry went with it. The
+        # class above stays, because `image_statistics.NOT_TRANSCRIBED["options"]` still names
+        # it for the eight option bits.
+        #
+        # What that pair shows is what #388's entry argued in the abstract: the two
+        # granularities are one fact and this set holds both because nothing here can tell,
+        # so **they do not have to leave together** -- the method's ruling was retired by a
+        # ticket and the class's is still live. A departure is as much a finding as an
+        # arrival, and this is the shape that says so.
         # #331's three, and not one of them is a missing class — all three are the
         # granularity shape `IJ.getDirectory` is the first of.
         #
@@ -1278,7 +1291,55 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # `imagej_updater.UPDATE_IMAGEJ_MENUS` instead, which is `image_info`'s rule for
             # the same hazard, and the residue fell by one before this literal was touched.
             # A refusal that itemises what it has already built pays for it here.
-            "Text" + "Roi"})
+            "Text" + "Roi",
+            # **#333's one, and it is the pair's *asymmetry* that is worth recording.**
+            # `File ▸ Save As`'s two invariant rows both name a method of their own refusing
+            # class -- `Stack` + `Writer.showDialog:189` and this one -- and only one of them
+            # lands here, because `transcribes` asks whether a `def` of that name exists.
+            # `ij1/text_writer.py` has `save_text`, so the sentence's method is transcribed and
+            # the name joins; `ij1/stack_writer.py` has no `show_dialog`, because the statement
+            # that stops it is inside an *argument* and `default_directory` is what that
+            # argument's evaluation was given as a name.
+            #
+            # So two modules written to one pattern, refusing on one commit, split across this
+            # boundary on nothing but which Python `def` the reading happened to want. That is
+            # the same blindness `Screen` + `Grabber.capture_screen` shows `port_barrier` one
+            # tool over -- a predicate over `def`s cannot see the shape of the Java -- and it is
+            # the first time this set has had both halves of it on the same commit.
+            "Text" + "Writer.saveText",
+            # **#336's one, and it is the first entry here whose sentence names a method in
+            # order to say which of *four* statements of that method it means.** `Stack` +
+            # `Inserter.run` writes `IJ.showMessage` four times with one title, and the cell
+            # the reference recorded is that title -- so the sentence has to carry a line
+            # number, and carrying one means naming the method it is in. `Batch` +
+            # `Measure.run`'s shape with the reason inverted: #340 named the method because
+            # four rows stopped in four classes, and here one row stops at one of four
+            # statements in one method.
+            #
+            # It lands because `ij1/stack_inserter.py` has a `run` def -- `transcribes`' test
+            # -- and the module transcribes the whole of that method down to the refusing
+            # line, which is the ticket's own point rather than an accident of the predicate.
+            # **Its sibling row on the same commit contributes nothing here**, which is the
+            # other half of the reading: the same submenu, the same tier, and a class that
+            # runs has no ruling to owe.
+            "Stack" + "Inserter.run",
+            # **#334's one, and it is the answer to the assertion directly below this
+            # literal.** That assertion says `Printer.` + `print` is absent *because
+            # `ij1/printer.py` renamed the method around a Python builtin*. `Next` +
+            # `ImageOpener.open` is the same collision resolved the other way:
+            # `ij1/next_image_opener.py` keeps ij1's name, because `open` is a **method** of
+            # a class and shadows nothing, where `printer`'s was a module-level `def`.
+            #
+            # So the two together are what turn that paragraph from an anecdote into a rule.
+            # This set does not care whether a name collides with a Python builtin; it cares
+            # whether the port had to spend the name to avoid the collision. A method could
+            # keep it and a module function could not, and the residue records exactly that
+            # difference — one absent member and one present one, from one language quirk.
+            #
+            # `Batch` + `Measure.run`'s shape otherwise: the refusing class's own method,
+            # named so the sentence can say where the row stops, on a class this port
+            # transcribes down to the refusing line.
+            "Next" + "ImageOpener.open"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

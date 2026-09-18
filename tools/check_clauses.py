@@ -177,6 +177,42 @@ CLAUSE_DEBT = {
     # unfireable with its reason, and split `check` into a `findings` seam so a test could read
     # which clause fired at all. The fall is the pin's own rule working: a count that grows is
     # the finding and one that falls is a pin to lower.
+    #
+    # **27 -> 26 with [#352](https://github.com/aseeber/PyFiji/issues/352), and that ticket
+    # edited no test of this tool.** What it did edit is the tree the tool reads: it retired
+    # `ij.process.FHT` from `command_survey.MECHANISM_NAMES`, retired `SITES`' key with it --
+    # which this tool's own `vocabulary` clause is what *required* -- and re-derived
+    # `docs/wayfinder/mechanism-reach.tsv` and its `DIGEST`. So one clause that no test could
+    # previously tell from being deleted now can, and the cause is a changed asset rather than
+    # a new assertion.
+    #
+    # **Which clause it is was not identified, and saying so is cheaper than guessing.** The
+    # reading that would settle it is `tools/check_clauses.py --tool mechanism_reach` run
+    # against this commit's parent and against this commit, diffed on the `NEVER FIRES` column;
+    # each run is about five minutes and #352's session had a 31-minute suite in flight. The
+    # pin is lowered on the tool's own derivation, which is what it is for -- a count that grows
+    # is the finding and one that falls is a pin to lower -- and the attribution is owed to
+    # whoever next touches this entry.
+    #
+    # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333), which is the reading
+    # above being taken and coming back with NO clause having moved.** That ticket touched this
+    # entry, so it owed the attribution, and it ran exactly the diff the paragraph asks for:
+    #
+    #     --tool mechanism_reach at 1daf978 (#352's parent):  38 clauses, 27 + 1 unfireable
+    #     --tool mechanism_reach at 79372f7 (#352 itself):    38 clauses, 27 + 1 unfireable
+    #     --tool mechanism_reach on #333's branch:            38 clauses, 27 + 1 unfireable
+    #
+    # The three verdict columns are **identical, clause for clause**. So the fall #352 recorded
+    # happened on neither side of its own commit: the pin went to 26 against a tree that read 27,
+    # and `--check` has been red on `main` from that merge until this one. The number here is the
+    # one all three runs measure, and the entry is restored rather than raised -- #333 built two
+    # modules that add two rows to `MECHANISM_GAPS`, which this tool's `second-reading` clause
+    # reads, and the with/without diff over those two modules is empty as well.
+    #
+    # **The lesson is the one #352's own paragraph was written to prevent, arriving one entry
+    # later.** A pin lowered without the reading that would attribute the fall is a number nobody
+    # measured, and here it was wrong in the direction that turns a ratchet red for every ticket
+    # behind it. A count that falls is a pin to lower *once somebody has watched it fall*.
     "mechanism_reach": 27,
     "menu_census": 45,
     "options_census": 58,

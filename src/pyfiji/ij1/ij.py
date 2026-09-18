@@ -1474,6 +1474,38 @@ class Ij:
         self._macro_running = False                                        # :2383
         return imp
 
+    def open_image(self, path):
+        """`IJ.openImage(String)`, IJ.java:1982-1987 — `Opener.openImage` inside the bracket.
+
+            macroRunning = true;
+            ImagePlus imp = (new Opener()).openImage(path);
+            macroRunning = false;
+            return imp;
+
+        **The same unconditional clear `new_image` above documents**, and here it is easier to
+        walk into: a reader inside `Opener` that needed the flag set would find it cleared by
+        any nested open. The one reader on this path is `Opener.java:369`'s
+        `reader.displayDialog(!IJ.macroRunning())`, which is the AVI arm — `ij1/opener.py`'s
+        `TRANSCRIBED_TYPES` does not include AVI, so the bracket has no observable here and
+        this sentence is what says so rather than a line that looks load-bearing.
+
+        **Returns `None` for a cancelled or unreadable file** and raises for a format the
+        reader does not have, which is `opener.open_image`'s split and not this door's: ij1
+        returns null for both and leaves the caller to guess. `NextImageOpener.open:78` is the
+        caller that reads the null, and it asks `WindowManager` whether the count moved rather
+        than trusting it — see that module.
+
+        The `(String, int)` overload at `:1990-1994` is a different door: it calls
+        `doNotUseBioFormats()` first, so it is *not* what this one reduces to with `n=0`.
+        Not transcribed; no row reaches it.
+        """
+        from pyfiji.ij1 import opener
+
+        self._macro_running = True                                         # :1983
+        imp = opener.open_image(path)                                      # :1984
+        self._macro_running = False                                        # :1985
+        return imp                                                         # :1986
+
 
 #: The module-level instance. Swap it to redirect a command's world; see the
 #: module docstring on why this is an instance and not a set of module functions.

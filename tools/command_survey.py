@@ -824,35 +824,33 @@ MECHANISM_NAMES = (
     # `ImagePlus.flatten`'s precedent: `ij.Menus` is a class PyFiji builds three thousand
     # lines of, and this is the one public method of it with no transcription.
     ("Menus.uninstallPlugin", r"Menus\.uninstallPlugin"),
-    # [#324](https://github.com/aseeber/PyFiji/issues/324)'s one, over one of
-    # `ij.plugin.FFT`'s five rows -- and the reason it is only one is worth recording: three of
-    # the class's other four rows never reach the transform, and
-    # `docs/wayfinder/command-effects.tsv:316-323` said so before the module existed.
-    # `Inverse FFT` and `Redisplay Power Spectrum` both end at `imp.getProperty("FHT")`
-    # answering null (`FFT.java:91-93`, `:451-453`) and both were measured as `THREW` with
-    # that error's own log line; `Swap Quadrants` is four crops and four inserts; and
-    # `FFT Options...` is a dialog whose own absence is the entry below. So five rows cost two
-    # names and only one of them is the class's own subject.
+    # **`ij.process.FHT` WAS AN ENTRY HERE FROM [#324](https://github.com/aseeber/PyFiji/issues/324)
+    # UNTIL [#352](https://github.com/aseeber/PyFiji/issues/352), AND WHAT IT LEFT BEHIND IS A
+    # RULE ABOUT THIS TABLE RATHER THAN A GAP IN IT.** It carried one row, `Process > FFT >
+    # FFT`, and its comment said out loud that landing the mechanism would *not* turn that row
+    # green: `pad` reads `ImageStatistics.getStatistics(ip, MEAN, null)` for a padded border's
+    # fill value (`FFT.java:348`) and `doForwardTransform` reads `ps.getStats().mean` two
+    # statements after the window is shown (`:289`), so `ij.process.ImageStatistics` was said
+    # to gate the row from behind the transform. It was named in `ij1/fft.py`'s header rather
+    # than here, for this table's own rule: a name here with no row refusing on it first is
+    # dead vocabulary.
     #
-    # **Named for the class, which two entries above are named for a method to avoid --
-    # and here the class is the right unit because PyFiji has no line of it.** That is
-    # `ij.io.FileOpener`'s distinction exactly: `ij1/float_processor.py` is
-    # `ij.process.FloatProcessor`, the class `FHT` extends, and it is a *different class in
-    # the same package* rather than a partial transcription of this one.
+    # The prediction held and its cause did not. #327 and #329 built `ij1/image_statistics.py`
+    # in between, so when #352 transcribed the Hartley transform the arm had **no absent
+    # mechanism left at all** -- only untranscribed lines -- and the row was built in the same
+    # commit rather than turning green on its own. The entry then had no row refusing on it,
+    # which is the condition its own comment gave for dead vocabulary, so it went. The three
+    # places that cited it as the precedent for *"landing this does not turn the row green"*
+    # (`ij1/image_info.py`, `ij1/printer.py`, `ij1/thread_lister.py`) now cite
+    # `GenericDialog.enableYesNoCancel` below, which still carries a row and still has the
+    # property.
     #
-    # **This entry's row will not run the day this mechanism lands, and the sentence says so
-    # out loud** -- which is the point of writing it down rather than leaving the queue's
-    # standing promise to be read as one. Whether any earlier entry here is in the same
-    # position is not claimed: nothing derives it, and
-    # `report_mechanism_queue`'s own closing line already says the queue counts rows that run
-    # and not rows that are gated. `pad` reads
-    # `ImageStatistics.getStatistics(ip, MEAN, null)` for a padded border's fill value
-    # (`:348`) and `doForwardTransform` reads `ps.getStats().mean` two statements after the
-    # window is shown (`:289`), so `ij.process.ImageStatistics` gates the row behind the
-    # transform. It is named in `ij1/fft.py`'s header rather than here, for this table's own
-    # rule and #327's reading of it: a name here with no row refusing on it first is dead
-    # vocabulary, and every sentence that reaches the engine reaches the transform earlier.
-    ("ij.process.FHT", r"ij\.process\.FHT"),
+    # **The lesson is about a sentence naming two absences.** A refusal that names a second
+    # gap behind the first is right to say so and cannot be graded on it: this table keys off
+    # the first name, and the second one goes stale silently, because nothing refuses on it
+    # and so nothing checks it. `tests/test_fft.py`'s
+    # `test_the_forward_arm_reached_the_statistics_engine_and_that_stopped_being_a_gap` is
+    # what now holds both halves.
     # `Process > FFT > FFT Options...`, same ticket, and **it is the one this table did not
     # expect**: the class's `silent` row, the one the generated body called *cheaper than
     # its row count suggests*, is the one whose absence had never been named. Every widget
@@ -4305,6 +4303,7 @@ def precondition(which, directory):
     arr, labels, display_range = specimen_planes(which)
     path = directory / "s.tif"
     _write_specimen(path, arr, labels, display_range)
+    _write_other(directory / "o.tif")
     imp = _reopen(path)
     imp.title = "s.tif"
     imp.show()
@@ -4415,6 +4414,31 @@ def _write_specimen(path, arr, labels, display_range=None):
     if display_range is not None:
         metadata["min"], metadata["max"] = display_range
     tifffile.imwrite(str(path), arr, imagej=True, metadata=metadata)
+
+
+def _write_other(path):
+    """`o.tif`, the reference's **second** file in the working directory.
+
+    `command_effects.js:2177` copies it into `W` beside `s.tif` on every reset, and
+    `:1973-1979` is what built it: an 8x8 `ByteProcessor` whose (x, y) holds `x*8+y`, saved
+    once and specimen-independent on purpose — *"`File > Open...` opening this must be the
+    same operation on both passes"*. Written through `tifffile` here for `_write_specimen`'s
+    reason: PyFiji has no TIFF writer, and what has to match is the content.
+
+    **This was missing until [#334](https://github.com/aseeber/PyFiji/issues/334)**, and it
+    was invisible until a row read the directory rather than a file in it. `File > Open Next`
+    lists `W`, sorts it, and walks from the current image to the next name; with only `s.tif`
+    staged, the walk wraps straight back onto itself and the row returns having done nothing
+    — one arm short of the `YesNoCancelDialog` both reference specimens recorded. Every row
+    before it took the working directory as a *place* and this one takes it as a *listing*.
+    """
+    import tifffile
+
+    arr = np.zeros((8, 8), np.uint8)
+    for x in range(8):
+        for y in range(8):
+            arr[y, x] = x * 8 + y                  # command_effects.js:1976
+    tifffile.imwrite(str(path), arr, imagej=True)
 
 
 def _reopen(path):

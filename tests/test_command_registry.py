@@ -1067,13 +1067,48 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # row does before it reaches `:48` or `:78` is not the same -- and all three match exactly
     # one `MECHANISM_NAMES` pattern, which
     # `test_the_patterns_are_disjoint_over_every_live_refusal` is what checks rather than this.
+    # **98 -> 97 with [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the
+    # first entry in this docstring where a label leaves this queue by having its mechanism
+    # *paid*.** `Process > FFT > FFT` waited on `ij.process.FHT` from #324; that transform
+    # landed for two other rows of the same submenu and the label was built in the same
+    # commit. Every arrival above is a class being transcribed and leaving its unbuilt arms
+    # here; this is the reverse trip, and the name went with it -- `MECHANISM_NAMES` 35 to 34,
+    # the first fall that table has recorded. What the row did **not** do is turn green on its
+    # own, which the paragraph two above predicted of it for a reason that had itself gone
+    # stale: see `docs/wayfinder/fft-invariant-rows.md` §6.
+    # **100 -> 102 with [#333](https://github.com/aseeber/PyFiji/issues/333), and it is the
+    # first arrival here that lengthens no entry by more than one and creates none.** `File >
+    # Save As`'s two invariant rows join two entries that already existed --
+    # `IJ.getDirectory's unbuilt arms` and `a non-image top-level window` -- one row each. Every
+    # earlier note in this comment is a class arriving with its rows together or a name leaving;
+    # this is the queue growing by two rows and zero names, which is what the ranking is *for*:
+    # the two mechanisms it makes more valuable are ones somebody else's ticket will pay.
+    # **102 -> 103 with [#336](https://github.com/aseeber/PyFiji/issues/336), one row onto one
+    # entry that already existed.** `Image > Stacks > Tools  > Insert...` joins `a modal
+    # message box`, and it is the *only* one of that ticket's two rows to arrive here: its
+    # sibling under the same submenu at the same tier runs, because the arm its own reference
+    # measured is `IJ.error` and not `IJ.showMessage`. So a ticket answering two rows added one
+    # here -- the first split pair this comment records.
+    # **103 -> 104 with [#334](https://github.com/aseeber/PyFiji/issues/334), one row onto the
+    # same entry, and it is the first row to reach that entry by a different door.** `a modal
+    # message box` has three declared sites (`tools/mechanism_reach.py`) and until now every
+    # label behind it named one of them: `IJ.showMessage`, three times over
+    # `SimpleCommands.java`, `StackInserter.java` and `GelAnalyzer.java`. `File > Open Next`
+    # names `ij.gui.YesNoCancelDialog` instead -- a box with three answers and no default to
+    # accept, where the other three are notices with one.
+    #
+    # So a mechanism entry that looked like one absent widget is two, filed together because
+    # both are a raw modal `java.awt.Dialog`. That is the ranking working rather than a
+    # mis-filing: whoever pays this entry pays both, and the site list said so before any row
+    # arrived to prove it -- the third site had been declared since the table existed with
+    # nothing behind it.
     # **101 -> 103 with [#315](https://github.com/aseeber/PyFiji/issues/315)**, two labels
     # split across two entries and one of them new: `Help ▸ About ImageJ...` opens
     # `an unmeasured Java2D advance` at one row, and `Help ▸ Refresh Menus` is a *third* row on
     # `a menu bar that gains a row after the build`, which had carried `Plugins ▸ Shortcuts`'
     # two since this table existed. So one ticket moved the vocabulary and an existing entry at
     # once, which neither #319 nor #380 did.
-    assert sum(counts) == len(live) == 103, (
+    assert sum(counts) == len(live) == 106, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1262,7 +1297,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
                        "Analyzer.java", "ResultsTable.java",
-                       "Hotkeys.java", "Menus.java", "FFT.java",
+                       "Hotkeys.java", "Menus.java",
+                       # **`FFT.java` LEFT THIS SET with
+                       # [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the
+                       # first departure since #158's** -- the paragraph above is written
+                       # about exactly this case and had never had an instance of it. `FFT`'s
+                       # sentence was the only one citing that file; the transform landed, the
+                       # row was built, and the sentence went with it. `FFT Options...`'
+                       # sentence stays in the queue and cites `GenericDialog.java:558`, which
+                       # is already here from other rows -- so a class can leave this set while
+                       # keeping a row in the queue, which is the distinction the
+                       # docstring says a count could not show.
                        "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
                        "MemoryMonitor.java", "PlugInFrame.java",
                        "ImportDialog.java", "TextWindow.java",

@@ -208,7 +208,14 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # `Image ▸ Show Info...` waits on a `TextWindow` that `ImageInfo.showInfo` *constructs*
     # (`:526`) rather than extends, so the wider number moves alone again. Two labels have now
     # joined this entry through a constructor call and none through a subclass since #406.
-    assert len(on_entry) == 26
+    # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)** and `at_super`
+    # unmoved at 8, the pair's fourth reading and the third running in the same direction:
+    # `File > Save As > Text...` reaches its two window kinds through `instanceof` tests rather
+    # than by extending either, so the wider number moves alone once more. Three labels have now
+    # joined this entry without a `super(` and none through a subclass since #406 -- which is
+    # the narrower count earning its keep, because a single total would read those three as the
+    # same kind of arrival as `Record...`.
+    assert len(on_entry) == 27
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     assert len(at_super) == 8
     assert "Edit..." in on_entry and "Edit..." not in at_super
@@ -306,7 +313,31 @@ TICKET_MODULES = ("ij1/recorder.py", "ij1/macro_runner.py", "ij1/macro_installer
 LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py",
                  "ij1/flood_filler.py",
                  # #319's two, which are the first pair to land one of each name.
-                 "ij1/image_properties.py", "ij1/image_info.py")
+                 "ij1/image_properties.py", "ij1/image_info.py",
+                 # #352's two. Four modules landed and two name a word, one each:
+                 # `FFTCustomFilter.run:58-59` has an `IJ.recording()` block and
+                 # `ij1/fft_custom_filter.py` records it as omitted; `ij1/fht.py` names the
+                 # interpreter once, at `fourier1D`, as the one door to a method no menu
+                 # row reaches (`Functions.java:6226`). `ij1/fft_math.py` and
+                 # `ij1/fft_filter.py` name neither -- a plugin that writes no state through
+                 # a runner, and one method. The ticket's own draft listed the transform
+                 # among the three that name neither; its final ratchet run never returned
+                 # to say otherwise, and the salvage did.
+                 "ij1/fft_custom_filter.py", "ij1/fht.py",
+                 # #333's one of two. `ij1/stack_writer.py` names the recorder --
+                 # `StackWriter.showDialog:210` calls `setSmartRecording` and `:228-238` is an
+                 # `IJ.recording()` block -- and `ij1/text_writer.py` names neither, because
+                 # its whole class is 23 lines that write nothing at all. It is #412's split
+                 # inverted: there the module with the dialog was the one that did *not* name
+                 # the class, and here it is.
+                 "ij1/stack_writer.py",
+                 # #337's one, and it is the entry that makes the pattern the four notes above
+                 # were building a statement about a *dialog* rather than about a class's
+                 # output. `ij1/images_to_stack.py` names the recorder twice -- `:96`'s
+                 # `setSmartRecording(true)` and `:130-131`'s `IJ.recording()` block -- and
+                 # its class builds a new window exactly as `ij.plugin.StackMaker` does, which
+                 # names it not at all.
+                 "ij1/images_to_stack.py")
 
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
@@ -366,6 +397,55 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # join the denominator for a ticket that discharges three rows without touching either
     # count -- the first entry in this pin's history where a whole class arrives silent on both.
     #
+    # **40/192 -> 41/196 with [#352](https://github.com/aseeber/PyFiji/issues/352)**, four
+    # modules and one recorder namer, and the namer is the one of the four that transcribes a
+    # `PlugInFilter`: `ij1/fft_custom_filter.py` records `FFTCustomFilter.run:58-59`'s
+    # `IJ.recording()` block as omitted, where `ij1/fft_math.py`, `ij1/fft_filter.py` and
+    # `ij1/fht.py` have no recorder to name at all -- `FFTMath` and `FHT` never call one, and
+    # the third file is one method. So the ratio holds its direction for a reason this pin
+    # keeps finding: the recorder is named by the classes that *write through a runner*, and a
+    # transform is not one of them.
+    # **41/196 -> 42/198 with [#333](https://github.com/aseeber/PyFiji/issues/333)**, two
+    # modules and one recorder namer, and the split between them is the same rule read one more
+    # time: `ij1/stack_writer.py` names the recorder because `StackWriter.showDialog:210` calls
+    # `setSmartRecording` and `:228-238` closes on an `IJ.recording()` block, and
+    # `ij1/text_writer.py` does not because its whole class is 23 lines that write nothing.
+    # A writer that never reaches its write still names the recorder; a row that only reports an
+    # absent window has nothing for one to record.
+    # **42/198 -> 42/200 with [#336](https://github.com/aseeber/PyFiji/issues/336)**, two
+    # modules and **neither** of them a recorder namer -- the second entry in this block to add
+    # nothing but denominator, after #356's, and the first where two modules do it. Both
+    # classes are read-only in the sense this pin cares about: `ij.plugin.StackInserter` writes
+    # pixels into an image it was given and `ij.plugin.StackMaker` builds a new one, and
+    # neither calls `setSmartRecording` or opens an `IJ.recording()` block anywhere in its own
+    # source. So the rule this pin keeps finding holds once more -- the recorder is named by
+    # the classes that write *through a runner*, and a class whose whole output is a new
+    # window is not one of them.
+    # **42/200 -> 43/201 with [#337](https://github.com/aseeber/PyFiji/issues/337)**, one
+    # module and it **is** a recorder namer -- which is the entry that breaks the rule the four
+    # above it kept finding. `ij.plugin.ImagesToStack`'s whole output is a new window, exactly
+    # like `StackMaker`'s one entry above, and it calls `setSmartRecording(true)` at `:96` and
+    # opens an `IJ.recording()` block at `:130-131` regardless.
+    #
+    # So the rule was never about what the class writes; it is about whether the class has a
+    # **dialog whose answers a macro would otherwise have to replay**. `StackMaker` has one and
+    # names no recorder because `ij.plugin.MontageMaker` is what a montage macro records; this
+    # class has one and records `ImagesToStack.run(arrayOfImages)` itself, which is a *static
+    # door* rather than a command replay -- the shape `ij1/duplicator.py` and
+    # `ij1/concatenator.py` also have. Four entries agreeing on a reason that turns out to be
+    # the wrong one is what a pin like this is for.
+    # **43/201 -> 43/202 with [#334](https://github.com/aseeber/PyFiji/issues/334)**, one module
+    # and no recorder namer -- the third entry in this block to add nothing but denominator,
+    # after #356's and #336's. `ij.plugin.NextImageOpener` contains the string `Recorder`
+    # **zero** times, and `Interpreter` zero times as well, which is the cleanest instance of
+    # the rule this pin keeps finding: the class opens a file and replaces an image in place,
+    # and neither of those is a *state write a runner would play back* -- ij1 records
+    # `open(path)` from the opener, not from this walk over a directory.
+    # **27 -> 28 with the same ticket**, and the one that joins is the transform, not the
+    # filter: `ij1/fht.py` names the interpreter once, at `fourier1D`, whose only caller in
+    # the pinned tree is `ij/macro/Functions.java:6226` -- the macro language's
+    # `Array.fourier` -- so the name is the one door to a method no menu row reaches,
+    # not a mechanism a row waits on. The paragraph above kept the recorder count right
     # **40/192 -> 40/194 with [#315](https://github.com/aseeber/PyFiji/issues/315)**, two
     # modules and the numerator holding a second consecutive time. `ij1/about_box.py` composes
     # seven strings and a rectangle and writes no state; `ij1/imagej_updater.py` refuses above
@@ -374,8 +454,8 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the #380 entry above offered and this is the run that tests it: a class that changes
     # nothing gives `Recorder` nothing to name, and three quarters of the backlog's remaining
     # rows are classes that refuse before they change anything.
-    assert (recorder_hits, total) == (40, 194)
-    assert interpreter_hits == 27
+    assert (recorder_hits, total) == (43, 204)
+    assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     assert (before, before_interp) == (34, 23)

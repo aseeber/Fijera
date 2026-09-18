@@ -283,6 +283,101 @@ def get_filtered_list(file_list, filter_text, title):
     return kept
 
 
+def compare_to(s1, s2):
+    """java.lang.String.compareTo — over **UTF-16 code units**, then the length.
+
+    Split out from `sort` because it is the one place the two languages disagree. Java
+    compares `char`s, which are UTF-16 code units, so a supplementary character (encoded as a
+    surrogate pair beginning `\\ud800`) sorts *below* `\\ue000`; Python's `<` compares code
+    points and puts it above. Filenames that reach this are ASCII and both orders agree on
+    them, which is why the difference is transcribed rather than argued about: a comparator
+    that quietly used Python's order would be right about every name this repo has measured
+    and wrong about the rule.
+
+    `compare_ignore_case` above is the other comparator ij1 sorts names with, and the pair is
+    worth reading together — that one folds case and this one does not, so `A.tif` and
+    `a.tif` come out in different orders depending on which of ij1's two sorts a row used.
+    """
+    a = s1.encode("utf-16-be")
+    b = s2.encode("utf-16-be")
+    for i in range(0, min(len(a), len(b)), 2):
+        u1 = int.from_bytes(a[i:i + 2], "big")
+        u2 = int.from_bytes(b[i:i + 2], "big")
+        if u1 != u2:
+            return u1 - u2
+    return (len(a) - len(b)) // 2
+
+
+def already_sorted(a):
+    """StringSorter.alreadySorted, StringSorter.java:27-33 — the fast path's test.
+
+    A separate function because it is the whole of what makes `sort` cheap on an
+    already-ordered listing, and because it is the reason a *stable* answer is not promised:
+    a list that passes here is returned untouched and one that does not goes through an
+    unstable quicksort.
+    """
+    for i in range(1, len(a)):                          # :28
+        if compare_to(a[i], a[i - 1]) < 0:              # :29
+            return False                                # :30
+    return True                                         # :32
+
+
+def sort(a):
+    """StringSorter.sort(String[]), StringSorter.java:7-25 — **in place**, and a quicksort.
+
+        public static void sort(String[] a) {
+            if (a==null) return;
+            if (!alreadySorted(a)) sort(a, 0, a.length - 1);
+        }
+
+    ij1's own comment calls it *"A simple QuickSort for String arrays"* (`:3`). It mutates
+    and returns nothing, which is what the list argument is for — `next_image_opener.get_next`
+    calls it exactly as `:122` does, on the array it just listed.
+
+    **Not `list.sort()`**, for two reasons that are the same reason twice: the partition at
+    `:14-25` is an unstable Hoare quicksort, so equal elements come out in an order
+    `sorted()` would not produce, and the comparator is `compare_to` above rather than
+    Python's. Names in one directory are distinct, so no measured row can tell the two apart
+    — which is precisely why the algorithm is here rather than a call that happens to agree.
+
+    `ij.util.StringSorter`'s other two methods have been in this module since
+    `File > Import > Image Sequence...`; this is the third, and
+    [#334](https://github.com/aseeber/PyFiji/issues/334) is what wanted it.
+    """
+    if a is None:                                       # :8
+        return                                          # :9
+    if not already_sorted(a):                           # :10
+        _sort_range(a, 0, len(a) - 1)                   # :11
+
+
+def _sort_range(a, from_, to):
+    """StringSorter.sort(String[], int, int), StringSorter.java:14-25 — the partition.
+
+    `center` is read **once**, before the swaps, so it is a value and not a moving pivot —
+    which is what makes the two inner `while`s terminate. Transcribed with the same two
+    bounds tests ij1 has (`i < to`, `j > from`), which are what keep the scan inside the
+    range rather than relying on the pivot being present.
+    """
+    i, j = from_, to                                    # :15
+    center = a[(from_ + to) // 2]                       # :16
+    while True:                                         # :17
+        while i < to and compare_to(center, a[i]) > 0:  # :18
+            i += 1
+        while j > from_ and compare_to(center, a[j]) < 0:   # :19
+            j -= 1
+        if i < j:                                       # :20
+            a[i], a[j] = a[j], a[i]
+        if i <= j:                                      # :21
+            i += 1
+            j -= 1
+        if i > j:                                       # :22
+            break
+    if from_ < j:                                       # :23
+        _sort_range(a, from_, j)
+    if i < to:                                          # :24
+        _sort_range(a, i, to)
+
+
 def rank(data):
     """Tools.rank(String[]), Tools.java:305-319 — and it is **case-insensitive**.
 

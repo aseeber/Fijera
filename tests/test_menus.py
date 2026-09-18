@@ -85,9 +85,12 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_
                         command_finder, commands, compiler, contrast_enhancer,
                         control_panel, edm,
                         distribution,
-                        event_listener, executer, fft, file_info_virtual_stack, filters3d,
+                        event_listener, executer, fft, fft_custom_filter, fft_math,
+                        file_info_virtual_stack, filters3d,
                         fitter, image_info, image_properties, roi_manager, screen_grabber,
-                        sync_windows,
+                        images_to_stack, next_image_opener,
+                        stack_inserter, stack_maker,
+                        stack_writer, sync_windows, text_writer,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -4789,6 +4792,100 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `ij.plugin.ScreenGrabber` at three arguments, so the
                                   # class is the unit here where the submenu was there.
                                   - len(screen_grabber.MENU_GAPS)
+                                  # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s
+                                  # two, and they are two modules of one row each** — #319's
+                                  # shape, one submenu over. `Process ▸ FFT ▸ FD Math...` is
+                                  # `ij.plugin.FFTMath` and `Custom Filter...` is
+                                  # `ij.plugin.filter.FFTCustomFilter`, different classes that
+                                  # share a submenu and a tier.
+                                  #
+                                  # **The ticket's third row costs this term nothing and moves
+                                  # the one above `- len(profiler.MENU_GAPS)` by one.** `FFT`
+                                  # was `fft.MENU_GAPS`' first entry and is now in
+                                  # `fft.MENU_ROWS` and `fft.BUILT_LABELS`, so `FFT_ROWS`
+                                  # — a sum of the two `len()`s — is unchanged at five and
+                                  # `+ len(fft.BUILT_LABELS)` below goes three to four on its
+                                  # own. That is the arithmetic's first row to cross from
+                                  # `NeedsMechanism` to `runs` inside a class already counted,
+                                  # and it is spelled as two `len()`s precisely so that it
+                                  # needs no term of its own.
+                                  - len(fft_math.MENU_ROWS)
+                                  - len(fft_custom_filter.MENU_ROWS)
+                                  # **[#333](https://github.com/aseeber/PyFiji/issues/333)'s
+                                  # two, and they are #319's and #352's shape a third time**
+                                  # — two modules of one row each, sharing `File ▸ Save As`
+                                  # and the invariant tier. What is new is on the other side
+                                  # of the arithmetic: **neither row costs a mechanism name**,
+                                  # so this is the first pair here whose two terms leave
+                                  # `MECHANISM_NAMES` where they found it. #319's pair added
+                                  # `GenericDialog.addToSameRow`, #352's removed
+                                  # `ij.process.FHT`, and these two join
+                                  # `IJ.getDirectory's unbuilt arms` and `a non-image
+                                  # top-level window`, both of which have had rows behind
+                                  # them for tickets.
+                                  - len(stack_writer.MENU_GAPS)
+                                  - len(text_writer.MENU_GAPS)
+                                  # **[#336](https://github.com/aseeber/PyFiji/issues/336)'s
+                                  # two, and they are the first pair of this shape to land on
+                                  # **different sides**.** #319's, #352's and #333's were each
+                                  # two modules of one row each sharing a submenu and a tier,
+                                  # and each pair went the same way — both refusing or both
+                                  # running. `Image ▸ Stacks ▸ Tools  ▸ Insert...` refuses and
+                                  # `Montage to Stack...` runs, so this is the only term here
+                                  # spelled as one `MENU_GAPS` and one `MENU_ROWS` from two
+                                  # different files.
+                                  #
+                                  # **The split is not about the classes and it is not about
+                                  # the submenu.** Both rows' measured cells are a refusal ij1
+                                  # itself wrote, one statement into `run`, on a guard neither
+                                  # class had to think about. What differs is which notice
+                                  # call the author reached for: `ij.plugin.StackMaker` used
+                                  # `IJ.error`, which is a stored message, a log line and a
+                                  # `Macro.abort` and which `ij1/ij.py` has; `ij.plugin
+                                  # .StackInserter` used `IJ.showMessage`, which `ij.py`
+                                  # ruled has no stand-in. So the arithmetic splits on one
+                                  # line of ij1 and on nothing else.
+                                  - len(stack_inserter.MENU_GAPS)
+                                  - len(stack_maker.MENU_ROWS)
+                                  # **`- len(images_to_stack.MENU_ROWS)` as of
+                                  # [#337](https://github.com/aseeber/PyFiji/issues/337)**,
+                                  # one row off `NotBuilt` and **one onto `runs`** — the
+                                  # fifth class term with no `MENU_GAPS` half, after
+                                  # `binner`'s, `stack_reverser`'s, `substack_maker`'s and
+                                  # `binary`'s.
+                                  #
+                                  # It is `stack_maker`'s term one submenu over and for the
+                                  # same one line of ij1: the arm both reference specimens
+                                  # took is an `IJ.error`, which this port has. What it adds
+                                  # is that the refusal is about a **count**, and the
+                                  # precondition looks like it satisfies it — two image
+                                  # windows are open and `ImagesToStack.java:62` counts only
+                                  # the flat ones, of which there is one. So the term is a
+                                  # row that runs by reproducing a refusal whose own evidence
+                                  # is a sentence the log line does *not* carry; see
+                                  # `docs/wayfinder/images-to-stack-rows.md` §2.
+                                  - len(images_to_stack.MENU_ROWS)
+                                  # **`- len(next_image_opener.MENU_GAPS)` as of
+                                  # [#334](https://github.com/aseeber/PyFiji/issues/334)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # seventh `MENU_GAPS`-only term after `new_plugin`'s,
+                                  # `commands`', `profiler`'s, `ROI_DEFAULTS_ROWS`,
+                                  # `printer`'s and `compiler`'s, and the **smallest term
+                                  # this expression has ever taken from a class of its own**:
+                                  # `File` has exactly one row left at the invariant tier.
+                                  #
+                                  # **What it adds is how far the row gets before it stops.**
+                                  # Every earlier `MENU_GAPS`-only term refuses at or within
+                                  # a statement or two of the class door — a window
+                                  # constructor, a dialog layout, a text window. This one
+                                  # lists a directory, sorts the names with a sorter the port
+                                  # did not have, walks a ring to the next name, sniffs that
+                                  # file's type, decodes a TIFF off disk and re-counts the
+                                  # window list, and *then* meets the box. So the term is one
+                                  # and the transcription behind it is two whole methods —
+                                  # which is why `- UNBUILT_ARMS` does not move either: there
+                                  # is one arm, and it is the one that refuses.
+                                  - len(next_image_opener.MENU_GAPS)
                                   # [#315](https://github.com/aseeber/PyFiji/issues/315)'s
                                   # two, and they are the third shape this chain has seen:
                                   # two modules of one row each, like #319's pair, but the
@@ -5198,6 +5295,58 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # that says the bucket is still `runs`, and it is the arm both
                                # measured cells were taken on.
                                + len(binary.BUILT_LABELS)
+                               # **`+ len(fft_math.MENU_ROWS) + len(fft_custom_filter
+                               # .MENU_ROWS)` as of
+                               # [#352](https://github.com/aseeber/PyFiji/issues/352)**, two
+                               # rows in two one-row modules — `binner`'s and
+                               # `contrast_enhancer`'s spelling, twice, because neither module
+                               # registers more than one label and `executer.is_built` reads
+                               # `BUILT_LABELS` only from one that does.
+                               #
+                               # **The third row this ticket built is not here and needs no
+                               # term**: `+ len(fft.BUILT_LABELS)` above went three to four on
+                               # its own when `FFT` moved out of `fft.MENU_GAPS`, and
+                               # `FFT_ROWS` on the subtraction side is the sum of the two
+                               # `len()`s and did not move. So a row crossing from
+                               # `NeedsMechanism` to `runs` inside an already-counted class is
+                               # invisible in this arithmetic by construction — which is what
+                               # every `len()` spelling here is for, and the first time it has
+                               # been load-bearing.
+                               #
+                               # `UNBUILT_ARMS` is untouched. Both new classes refuse
+                               # **inside** their built rows — the RGB brightness pair, on an
+                               # image shape — which is `Add Selection...`'s point again;
+                               # `fft` gains two such raises on the same commit and still
+                               # declares no new unbuilt argument.
+                               + len(fft_math.MENU_ROWS)
+                               + len(fft_custom_filter.MENU_ROWS)
+                               # **`+ len(stack_maker.MENU_ROWS)` as of
+                               # [#336](https://github.com/aseeber/PyFiji/issues/336)**, one
+                               # row, and the *other* row of the same ticket has no term on
+                               # this side at all — see the subtraction above. A one-row
+                               # module with no second label, so `MENU_ROWS` and not
+                               # `BUILT_LABELS`, which is `binner`'s and `contrast_enhancer`'s
+                               # spelling.
+                               #
+                               # `UNBUILT_ARMS` is untouched: the class is transcribed whole
+                               # and the one raise the ticket added is not in it —
+                               # `ImagePlus.get_string_property`'s DICOM arm, a member of a
+                               # third class that `StackMaker.info` calls, refusing inside a
+                               # built row on a key shape this row cannot produce.
+                               + len(stack_maker.MENU_ROWS)
+                               # **`+ len(images_to_stack.MENU_ROWS)` as of
+                               # [#337](https://github.com/aseeber/PyFiji/issues/337)**, one
+                               # row, and unlike the term above it this ticket's *only* row
+                               # is on this side — a submenu x tier ticket of one row that
+                               # runs.
+                               #
+                               # `UNBUILT_ARMS` is untouched, and here for a reason no term
+                               # above has had: the module raises `NotTranscribed` **nowhere
+                               # at all**. `ij.plugin.ImagesToStack` is transcribed whole,
+                               # its three untranscribed lines are the macro Recorder's
+                               # guarded branch, and `tools/port_barrier.py`'s `MODULES`
+                               # moves without either refusal pin following it.
+                               + len(images_to_stack.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5434,7 +5583,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: together because the class is the unit, which is ADR 0014's rule doing exactly what #365's
 #: entry says it is for. What the two cases do not share is the evidence: #365's seven rows
 #: all did work, and eight of these nine never got past a guard on either specimen.
-BACKLOG_GROUPS = 59
+#:
+#: **59 → 58 with [#337](https://github.com/aseeber/PyFiji/issues/337)**, one group, by the
+#: only route a group can go: `Image > Stacks @ invariant` held one backlog row and that row
+#: was answered. The two entries above both took **two** groups because a class spanned two
+#: tiers; this one is the floor case, where the group is one row deep and the class backs
+#: nothing else — so the group, the ticket and the row are the same thing counted three ways.
+BACKLOG_GROUPS = 58
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -5903,7 +6058,32 @@ BACKLOG_GROUPS = 59
 #: reference could not have graded the morphology however much of it had been written, and
 #: what actually grades it is `tests/test_binary_rows.py`'s second implementation of
 #: `ByteProcessor.filter`. `docs/wayfinder/binary-rows.md` §1 and §6.
-BACKLOG_ROWS = 228
+#:
+#: **228 → 225 with [#352](https://github.com/aseeber/PyFiji/issues/352), and the third of
+#: the three was not that ticket's row.** `FD Math...` and `Custom Filter...` are the ticket;
+#: `Process ▸ FFT ▸ FFT` had been sitting in `NeedsMechanism` since
+#: [#324](https://github.com/aseeber/PyFiji/issues/324), and the mechanism it named is the one
+#: the other two forced — `ij1/fht.py`, which now transcribes it. So this fall is the first here to mix the two kinds of
+#: discharge in one commit — two rows a ticket owed and one the mechanism queue did — and it
+#: is the only shape in which `BACKLOG_ROWS` and the undischarged count fall by different
+#: amounts. `docs/wayfinder/fft-invariant-rows.md` §6.
+#:
+#: **225 → 224 with [#336](https://github.com/aseeber/PyFiji/issues/336), which answered two
+#: rows and moved this by one.** `Montage to Stack...` runs and leaves the backlog;
+#: `Insert...` is `NeedsMechanism` and stays in it, because a row waiting on a mechanism is
+#: still somebody's to build — the mechanism queue's, not the row ticket's. That is the
+#: ordinary case rather than a new one (#333's two rows moved this by zero), and it is worth
+#: a line here only because the pair is *split*: one ticket, one submenu, two rows, one fall.
+#:
+#: **224 → 223 with [#337](https://github.com/aseeber/PyFiji/issues/337)**, one row answered
+#: and one fall, which is the plainest shape this pin has and is worth a line for the
+#: comparison it completes. The three entries above it are a nine-row class ticket, a
+#: three-row mixed discharge and a split pair; this is a submenu x tier ticket of **one** row,
+#: the unit's smallest legal size, and the pin moves by exactly the ticket's own rows. That
+#: `Image > Stacks @ invariant` empties is why `TICKETS` falls with it below — a fact the
+#: nine-row entry above could not show, because its class ticket was retired by its rows and
+#: not by its submenu.
+BACKLOG_ROWS = 223
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -6578,9 +6758,38 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: ticket in the queue untouched. Read against #406's paragraph, the two entries between them
 #: show both halves of this pair moving independently, which is what makes the split worth
 #: pinning separately at all.
-TICKETS = 80
-TICKETS_BY_CLASS = 58
-TICKETS_BY_SUBMENU = 22
+#:
+#: **80 → 79 with [#352](https://github.com/aseeber/PyFiji/issues/352), and the ticket it
+#: retired is not the ticket that was resolved.** #352's unit is `Process > FFT @ invariant`,
+#: a *submenu* ticket over `FD Math...` and `Custom Filter...` — two rows in two classes,
+#: neither of which backs enough rows to earn a class ticket. Both were discharged and that
+#: ticket **survives**, because the submenu still holds `FFT Options...`. What went instead is
+#: `ij.plugin.FFT`'s *class* ticket: that class spans five rows, so every backlog row of it was
+#: lifted out of the submenu tickets by #142's rule, and paying `ij.process.FHT` left it with
+#: one — too few to span, so `FFT Options...` fell back into the submenu ticket it had been
+#: lifted out of and the class ticket vanished.
+#:
+#: So the class half moves and the submenu half does not, a *second* time and for a reason
+#: unrelated to #412's: there a class ticket was retired by discharging its own nine rows, and
+#: here one is retired by a class **ceasing to span**. That is the first time this pin has
+#: moved without the rows underneath the retired ticket being the rows anybody built, and it is
+#: the sharpest statement available of what the ticket unit is: a query over the backlog, not a
+#: record of work. `docs/wayfinder/fft-invariant-rows.md` §6.
+#:
+#: **79 → 78 with [#337](https://github.com/aseeber/PyFiji/issues/337), and this time the
+#: *submenu* half moves and the class half does not** — the mirror of both entries above,
+#: which is what makes the pair of sub-pins worth keeping. `Image > Stacks @ invariant` held
+#: exactly one backlog row, `Images to Stack`, and `ij.plugin.ImagesToStack` backs exactly
+#: that row — too few to span, so the row was never lifted into a class ticket and the
+#: submenu ticket empties with it.
+#:
+#: So the three most recent entries are one of each: a class ticket retired by its own rows
+#: (#412), a class ticket retired by a class ceasing to span (#352), and a submenu ticket
+#: retired by emptying (#337). Nothing here has yet retired a submenu ticket any other way,
+#: because emptying is the only way one can go.
+TICKETS = 78
+TICKETS_BY_CLASS = 57
+TICKETS_BY_SUBMENU = 21
 
 
 def test_the_ticket_unit_is_computed_and_holds_its_two_invariants(app):
@@ -6824,8 +7033,24 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the shape #365's `Converter` had. Eight identical signatures over three different causes
     # is now the strongest statement this block can make that the signature belongs to
     # *discharging a ticket* rather than to any property of the class.
+    # **54 -> 53 with [#352](https://github.com/aseeber/PyFiji/issues/352), gap held at 26**,
+    # the same signature a **ninth** time running -- and this one breaks the causal pattern the
+    # eighth's note had just finished describing. The other eight fell because a ticket was
+    # *discharged*; this one falls because a class **stopped spanning**. `ij.plugin.FFT` had
+    # five backlog rows and now has one, so it is no longer lifted out of the submenu tickets at
+    # all, its class entry leaves `span_only` and its last row keys back to
+    # `Process > FFT @ invariant` -- a ticket that was already there and stays there, which is
+    # why the gap holds. So the signature is what a ticket *leaving the queue* looks like,
+    # discharged or not, and nine entries have now been needed to say that precisely.
+    # **53 -> 52 with [#337](https://github.com/aseeber/PyFiji/issues/337), gap held at 26**,
+    # the same signature a **tenth** time -- and this one is the discharged case again rather
+    # than the ninth's. `Image > Stacks @ invariant` is a one-row submenu ticket whose class
+    # backs no other row, so it never spanned, it was never lifted, and answering the row
+    # empties it. The gap holds because `span_only` and `TICKETS` fall together, which is what
+    # the eight discharged entries above it all did; the ninth is still the only entry where
+    # nothing was built.
     assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
-    assert len(span_only) == 54
+    assert len(span_only) == 52
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -7119,7 +7344,26 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # spans *sideways*, and this one measures what happens when it spans *downwards*: the
     # rival gets the right answer, one commit late and for the wrong reason, because it
     # counted the same work as two units until the moment both were finished.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (59, 113)
+    #
+    # **[#352](https://github.com/aseeber/PyFiji/issues/352) is the first entry here where the
+    # rival's item count holds and the coupling count falls *because a class stopped
+    # spanning*** -- 59/113 -> 59/112, against `TICKETS` 80 -> 79. Nothing was lifted out of a
+    # submenu key and nothing emptied: `Process > FFT @ invariant` holds `FFT Options...`
+    # before and after. What changed is that `ij.plugin.FFT` fell from five backlog rows to
+    # one when the transform landed, so it no longer spans, its class ticket vanished and its
+    # last row fell **back** into the submenu key it had been lifted out of. The rival cannot
+    # see that at all -- it never lifted the row out, so its own count was right the whole
+    # time and is right now for a third distinct reason.
+    #
+    # **[#337](https://github.com/aseeber/PyFiji/issues/337) moves this rival and the chosen
+    # rule by one each** -- 59/112 -> 58/112, against `TICKETS` 79 -> 78 -- which is the case
+    # where the two agree completely, and the first entry here to record one. `Image > Stacks
+    # @ invariant` held one row backed by a class that backs no other, so there was nothing
+    # for either rule to key differently: the submenu key empties, the chosen rule's submenu
+    # ticket empties, and no pair is created or destroyed. Worth the line because every entry
+    # above it is a disagreement, and a rival that never agreed anywhere would be a rival
+    # nobody had to argue against.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (58, 112)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -7201,8 +7445,23 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # #365's `Converter` produced and the only other instance of it. So the five consecutive
     # entries above, all at one-and-none, were five classes whose rows shared a tier; this is
     # what the rival is actually kept for, and it has now fired twice in eighty tickets.
+    # **#352 moves this rival by TWO and its residual pairs by one -- 68/15 -> 66/14**, the
+    # second entry to move either by more than one and the first to do it **without a class
+    # being discharged**. `ij.plugin.FFT` is in `spanning` before the commit and not after, and
+    # its two backlog rows sat at **different tiers** -- `FFT` specimen-dependent and
+    # `FFT Options...` invariant --
+    # so `(klass, tier)` was holding it as two keys where the chosen rule held one. Paying the
+    # transform emptied one of those keys and dropped the class out of `spanning` entirely, so
+    # both of the rival's keys go and the survivor re-keys onto a submenu pair that already
+    # existed. Third firing of the disagreement this rival is kept for, in eighty tickets.
+    # **#337 moves this rival by one and its residual pairs by none -- 66/14 -> 65/14**, which
+    # is the agreement case: `ij.plugin.ImagesToStack` backs one backlog row, so it is not in
+    # `spanning`, so this rule keys the row by its submenu exactly as the chosen one does and
+    # both counts fall by one. Every entry above is a disagreement; this is the first to record
+    # what the rival looks like when there is nothing to disagree about, which is what makes
+    # the three firings above it measurable at all.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (68, 15)
+                 else (r["submenu"], r["tier"])) == (65, 14)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

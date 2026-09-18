@@ -334,7 +334,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
     it with a message about flags.
     """
-    from pyfiji.ij1 import analyzer, binary, edm, image_math, rank_filters
+    from pyfiji.ij1 import analyzer, binary, edm, fft_custom_filter, image_math, rank_filters
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -351,15 +351,24 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # this predicate would be handed to the runner and fail inside it about flags.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
-        edm.MENU_ROWS) | set(binary.MENU_ROWS), (
+        edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
         "whose *work* is another class's, so is_filter picking it is what sends the row "
         "through the runner and gets the two lines (:116-118, :122-123) that separate its "
         "cell from Make Binary's — ImageMath's other fourteen as of #307, RankFilters' "
-        "nine as of #328, Analyzer's Summarize and Clear Results as of #327, and "
-        "Binary's nine as of #412")
+        "nine as of #328, Analyzer's Summarize and Clear Results as of #327, "
+        "Binary's nine as of #412, and Custom Filter... as of #352")
+    # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s one is the first
+    # `PlugInFilter` here whose *dialog runs inside `setup`*, and that is what
+    # `is_filter` has to pick it up for**: `FFTCustomFilter` is a plain `PlugInFilter`
+    # and not an `ExtendedPlugInFilter`, so there is no `showDialog(imp, cmd, pfr)` for
+    # the runner to call -- and the class cannot say which image types it handles until
+    # the user has answered, because the *Process entire stack* checkbox is what puts
+    # `DOES_STACKS` in the flags (`FFTCustomFilter.java:40`). So the flags this runner
+    # reads are computed from a dialog the runner never saw, which is the opposite of
+    # `Binary`'s arrangement one submenu over.
     # **28 as of [#328](https://github.com/aseeber/PyFiji/issues/328)**, and the shape of this
     # set has changed rather than only its size: two classes now supply 25 of the 28 between
     # them, so the three named literals are no longer the interesting part of the assertion —
@@ -392,7 +401,16 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     #
     # Nine labels off `binary.MENU_ROWS` rather than typed, and this is now the second
     # largest table in the union after `image_math`'s.
-    assert len(filters) == 43
+    #
+    # **44 as of [#352](https://github.com/aseeber/PyFiji/issues/352)**, and the one that joins
+    # is the first `PlugInFilter` in this union that `is_filter` picks up *before anybody could
+    # have known which image types it handles*: `FFTCustomFilter` runs its dialog inside
+    # `setup` and computes `DOES_STACKS` from the answer, where every other entry here declares
+    # a fixed flag word. `is_filter` is blind to that too -- it asks for `setup` and this class
+    # has one -- which is the same blindness the paragraph above records about `Binary`, from
+    # the other end: there the flags were unconditional and the refusal came later, here the
+    # flags are conditional and the refusal came earlier, in `getFilter`.
+    assert len(filters) == 44
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

@@ -1,8 +1,37 @@
-"""TRANSCRIPTION — ij/plugin/FFT.java, every arm that is not the transform.
+"""TRANSCRIPTION — ij/plugin/FFT.java: four rows built, one dialog still refusing.
 
 `ij.plugin.FFT` backs five rows of `Process > FFT` — `fft`, `inverse`, `redisplay`,
 `options` and `swap` (`IJ_Props.txt:311-314,319`, keys `fft01`-`fft04` and `fft09`) — and
 [#324](https://github.com/aseeber/PyFiji/issues/324) is the ticket for all five.
+
+WHAT [#352](https://github.com/aseeber/PyFiji/issues/352) CHANGED, AND WHY IT IS AT THE TOP
+===========================================================================================
+
+**The `fft` row was `MENU_GAPS`' first entry and is now built.** Everything below this
+section was written by #324 against a tree with no Fast Hartley Transform in it; #352
+transcribed `ij.process.FHT` for two rows of its own — `FD Math...` and `Custom Filter...` —
+and the engine this row had been queued behind arrived with them. Three sections below say
+*"PyFiji has none of it"* about the transform and *"the engine gates one row of five"*; both
+were true when written and the second one's arithmetic still is, read as history.
+
+**The queue's promise held and its stated cause did not**, which is the finding and is why
+this is corrected in place rather than rewritten away. #324 wrote down that landing the
+transform would *not* turn this row green, because `pad:348` and `doForwardTransform:289`
+read an `ij.process.ImageStatistics` nothing built. The row did not turn green by itself —
+but not for that reason: #327 and #329 had built `ij1/image_statistics.py` in the interval,
+so by the time the engine landed the arm had **no absent mechanism at all**, only
+untranscribed lines, and it was built in the same commit out of `pad`,
+`doForwardTransform`, `set_image_properties` and `enhance_contrast`. A sentence naming a
+second absence behind the first cannot be graded on the second, because nothing refuses on
+it. `docs/wayfinder/fft-invariant-rows.md` §6, and `command_survey.MECHANISM_NAMES` where
+`ij.process.FHT`'s entry used to be.
+
+**Three arms became reachable on the same commit and each refuses by name.**
+`doForwardTransform:290` is ij1's single writer of the `"FHT"` property, so `run:88`'s
+`instanceof` test stopped being vacuous — and `doInverseTransform` (`FFT.doMasking`),
+`doFHTInverseTransform` and `doComplexInverseTransform` (`FFT.unpad`) are now paths a user
+can get to. A user can take a forward transform here and cannot take it back. That seam is
+named rather than hidden and belongs to whoever next picks this class up.
 
 THREE OF THE FIVE NEVER REACH THE TRANSFORM, AND THE REFERENCE PROVED IT FIRST
 ==============================================================================
@@ -68,33 +97,47 @@ empty cell the reference recorded is reproduced exactly — but a row whose only
 path raises is not a row that runs, and calling it built would put a black label on a menu
 row that cannot answer. `tests/test_fft.py` asserts both halves.
 
-WHAT THE ONE REFUSAL WAITS ON, AND WHY THE QUEUE'S PROMISE IS ONLY TRUE OF THE THIRD
-====================================================================================
+WHAT THE ONE REFUSAL WAITED ON — #324'S READING, AND WHERE EACH HALF STANDS NOW
+==============================================================================
 
-`FFT` is `MENU_GAPS`' single entry and it names `ij.process.FHT`, because that is the
-**first** absent collaborator on its path: `newFHT(ip)` at `:101`. It is not the only one,
+*Written by #324, corrected by #352 in the line after each item; the structure is kept
+because the item that was wrong is only legible beside the two that were right.*
+
+`FFT` was `MENU_GAPS`' single entry and it named `ij.process.FHT`, because that was the
+**first** absent collaborator on its path: `newFHT(ip)` at `:101`. It was not the only one,
 and the mechanism queue's standing promise — *a row that names its mechanism turns green
-the day the mechanism lands* — is not true of this row. Three absences stand on the
-`fft` arm, in the order a click meets them:
+the day the mechanism lands* — was said not to be true of this row. Three absences were
+read as standing on the `fft` arm, in the order a click meets them:
 
   1. **`GUI.showCompositeAdvisory`** (`:60-63`), for a composite image only.
      `ij1/gui.py:71` has named it *NOT TRANSCRIBED (needs composite images)* since #29, so
      this module adds no name for it; `_refuse("composite")` is the door.
-  2. **`ij.process.FHT`** (`:101`, `newFHT` → `new FHT(pad(ip))`), for every image. This is
+     — **Still true, still conditional**, and now a refusal inside a built row.
+  2. **`ij.process.FHT`** (`:101`, `newFHT` → `new FHT(pad(ip))`), for every image. This was
      the declared mechanism.
+     — **Paid by #352**; `ij1/fht.py` is the transcription and the entry has left
+     `command_survey.MECHANISM_NAMES`.
   3. **`ij.process.ImageStatistics`**, twice. `pad` reads
      `ImageStatistics.getStatistics(ip, MEAN, null)` for the fill value of a padded border
      (`:348`) — reached only when the image is not already a square power of two — and
      `doForwardTransform` reads `ps.getStats().mean` into `fht.powerSpectrumMean` two
      statements after the window is shown (`:289`). The second is unconditional.
+     — **Both citations still exactly true of `FFT.java`, and the conclusion drawn from
+     them was already false when it was written down.** `ij1/image_statistics.py` was built
+     by #327 and #329, and `get_statistics` fills the mean whatever the option word asks
+     for. Nothing caught it, because no row refused on the name.
 
-So landing the FHT alone leaves this row one `getStats()` short, and #327's finding is the
-reason that is worth saying out loud rather than leaving for the next iteration to
-discover: *three other tickets name the statistics engine as what stands between PyFiji
-and a measurement*, and the queue is not a promise that one name is one row's whole debt.
-`ij.process.ImageStatistics` is named **here** and not in
+So the sentence *"landing the FHT alone leaves this row one `getStats()` short"* was the
+one thing here that did not survive contact with the engine. The half that did survive is
+the warning it was attached to: **the queue is not a promise that one name is one row's
+whole debt**, and this row is still the proof — it needed forty lines of transcription
+after the mechanism was paid, and it was those lines and not the mechanism that made it
+run.
+
+`ij.process.ImageStatistics` was named **here** and not in
 `command_survey.MECHANISM_NAMES`, for that table's own rule: a name there with no row
-refusing on it is dead vocabulary, and no row of this class refuses on the engine first.
+refusing on it is dead vocabulary. That rule is what kept it out and is also what stopped
+anybody noticing it had been built, which is the cost of the rule stated plainly.
 
 THE ONE PLACE THE TRANSFORM IS NAMED ON A ROW THAT RUNS, AND IT IS DEAD CODE
 ===========================================================================
@@ -153,7 +196,9 @@ here, and `reset()` is what keeps it from leaking between tests.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import generic_dialog, image_processor, shortfall
+from pyfiji.ij1 import fht as fht_module
+from pyfiji.ij1 import (generic_dialog, image_plus, image_processor, shortfall,
+                        window_manager)
 from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.image_plus import COLOR_RGB
 
@@ -224,15 +269,12 @@ def reset():
 #: call nothing can reach would be a line doing nothing while its sentence claims a
 #: mechanism.
 NOT_TRANSCRIBED = {
-    "forward": (
-        "ij.process.FHT, the Fast Hartley Transform itself — newFHT(ip) at FFT.java:101 "
-        "constructs one for every image and doForwardTransform:250 transforms it. That is "
-        "the first absence on this row and not the last: pad(:348) reads "
-        "ImageStatistics.getStatistics(ip, MEAN, null) for the fill value of a border, and "
-        ":289 reads ps.getStats().mean into fht.powerSpectrumMean two statements after the "
-        "window is shown, so an ij.process.ImageStatistics nothing in ij1/ builds gates "
-        "this row as well. The engine is named because it is the collaborator a walk of "
-        "ij1's classes finds first"),
+    "inverse": (
+        "FFT.doMasking (:246-296), which doInverseTransform runs before it transforms "
+        "anything: it reads the displayed 8-bit mask's own statistics, calls changeValues "
+        "twice and smooths the result with a 3x3 periodic average, and it is the whole of "
+        "how a user filters a spectrum by painting on it. Reachable only from an image "
+        "carrying an FHT property, which since #352 is an image doForwardTransform made"),
     "options": (
         "GridBagLayout's column-growth pass, which every widget of this dialog needs and "
         "no field of it supplies. ij1 gives a checkbox gridwidth 2 (GenericDialog.java:558) "
@@ -243,21 +285,36 @@ NOT_TRANSCRIBED = {
         "width, and this dialog has no addNumericField, addStringField or addChoice. The "
         "macro arm runs: GenericDialog.show_dialog returns at :1509-1512 before it lays "
         "anything out, which is the empty cell the reference recorded"),
+    "rgb": (
+        "ColorProcessor.getBrightness and ColorProcessor.setBrightness, which newFHT:316 "
+        "and doInverseTransform:223-228 use to transform an RGB image's brightness plane "
+        "alone and write the filtered brightness back into a saved copy. "
+        "ij1/color_processor.py has neither; ij1/fft_custom_filter.py refuses on the same "
+        "pair from the other end of the submenu"),
+    "reuse": (
+        "ImagePlus.setImage(ImagePlus), which doForwardTransform:285 uses to replace an "
+        "existing \"FFT of ...\" window's contents in place rather than opening a second "
+        "one. Reachable only with FFT Options...' Reuse \"FFT of...\" window ticked, which "
+        "is a static this module writes and nothing else in ij1 reads"),
     "composite": (
         "GUI.showCompositeAdvisory, the advisory ij1 puts in front of a composite image "
         "before it transforms one (FFT.java:60-63). ij1/gui.py has carried it as NOT "
         "TRANSCRIBED since #29 for the reason it still gives — it needs composite images "
         "— and this is its first caller"),
     "fht_inverse": (
-        "ij.process.FHT, which doFHTInverseTransform:527 constructs directly from the "
-        "displayed pixels rather than off a property — new FHT(imp.getProcessor()."
-        "duplicate(), true) — and then inverse-transforms. Reachable only from an image "
-        "titled \"FHT of ...\", which is a title only doForwardTransform:263 writes"),
+        "FFT.unpad (:559-570), which doFHTInverseTransform:534 runs on its result: it reads "
+        "the image's Original width and Original height numeric properties and crops the "
+        "stack back to them. ij1/image_plus.py has no getNumericProp and no crop(\"stack\"), "
+        "and both are ij.plugin.FFT's own collaborators rather than this arm's. Reachable "
+        "only from an image titled \"FHT of ...\", which is a title only "
+        "doForwardTransform:263 writes and only when the Fast Hartley Transform checkbox "
+        "of FFT Options... is ticked"),
     "complex_inverse": (
-        "ij.process.FHT, which doComplexInverseTransform reaches through c2c2DFFT:577 for "
-        "a two-slice stack whose first slice is labelled Real. The complex-to-complex "
-        "arithmetic at :597-611 is transcribable arithmetic; what it writes into is an "
-        "FHT's own pixel array and what runs it is fht.inverseTransform()"),
+        "FFT.unpad again, through doComplexInverseTransform:556, plus ij.plugin.FFT's own "
+        "c2c2DFFT/cplxFHT pair at :577-611. The complex-to-complex arithmetic is "
+        "transcribable arithmetic over an ij.process.FHT this port now has; what it still "
+        "waits on is the unpad above it and a two-slice stack whose first slice is labelled "
+        "Real, which only the Complex Fourier Transform checkbox produces"),
 }
 
 
@@ -422,29 +479,145 @@ class FFT:
                 self.do_complex_inverse_transform()               # :82
                 return                                            # :83
         ip = imp.processor()                                       # :86
-        # :87-88 — `Object obj = imp.getProperty("FHT"); FHT fht = (obj instanceof FHT)
-        # ? (FHT)obj : null`. **The cast can only ever answer null here**, and it is worth
-        # being explicit about why rather than leaving a `None` that looks like a stub:
-        # there is no `ij.process.FHT` type to test against, and if there were, nothing
-        # PyFiji can reach would have put an instance on an image — `setProperty("FHT",
-        # fht)` has one writer in the whole of ij1 (`:290`), inside the refusal below. A
-        # foreign value under the same key answers null in ij1 too, so this is faithful
-        # for every property map either side can hold.
-        imp.get_property("FHT")                                    # :87
-        fht = None                                                 # :88
+        # `:87-88` — `Object obj = imp.getProperty("FHT"); FHT fht = (obj instanceof FHT)
+        # ? (FHT)obj : null`. **The `instanceof` is load-bearing and it was not before
+        # [#352](https://github.com/aseeber/PyFiji/issues/352)**: until the engine landed,
+        # nothing PyFiji could reach had ever put an instance under that key, so the cast
+        # could only answer null and this module said so. `do_forward_transform` below is
+        # the writer now — the same single writer ij1 has (`:290`) — so the test is real,
+        # and a foreign value under the key answers null here exactly as it does there.
+        obj = imp.get_property("FHT")                              # :87
+        fht = obj if isinstance(obj, fht_module.FHT) else None      # :88
         self.stack_size = imp.stack_size()                         # :89
         if fht is None and arg == "inverse":                        # :91
             # `:92`, and the measured cell of two rows: `Inverse FFT` on both specimens
             # and `Redisplay Power Spectrum` through its own copy of this line.
             IJ.error("FFT", "Frequency domain image required")      # :92
             return                                                 # :93
-        # `:95-103`'s else arm — `fht` is null, so this is a forward transform of the
-        # selection if there is one and of the whole image if not.
-        if imp.roi is not None:                                    # :99
-            ip = image_processor.crop(ip, imp.roi.bounds_rect())    # :100
-        self.new_fht(ip)                                           # :101
+        if fht is not None:                                         # :95-97
+            inverse = True
+            imp.delete_roi()                                        # :97
+        else:                                                       # :98-103
+            if imp.roi is not None:                                 # :99
+                ip = image_processor.crop(ip, imp.roi.bounds_rect())   # :100
+            fht = self.new_fht(ip)                                  # :101
+            inverse = False                                         # :102
+        if inverse:                                                 # :104-105
+            self.do_inverse_transform(fht)
+        else:                                                       # :106-109
+            global FILE_NAME
+            FILE_NAME = imp.title                                   # :107
+            self.do_forward_transform(fht)                          # :108
+        IJ.show_progress(1.0)                                       # :110
+        # `:111-116` — `IJ.recording()` and two `Recorder.recordCall` lines. PyFiji has no
+        # macro recorder; `ij1/fft.py`'s standing ruling for this family is that a call
+        # recording into nothing would be a line claiming a channel.
 
-    # -- the forward half, all of which waits on the engine ----------------
+    # -- the forward half --------------------------------------------------
+
+    def do_forward_transform(self, fht):
+        """`doForwardTransform(FHT)`, FFT.java:247-299 — four outputs and only one by default.
+
+        The three optional windows — raw power spectrum, Fast Hartley Transform, complex
+        transform — are each `iDisplayX || (displayX && !IJ.isMacro())`, so an
+        interactive session can show them and a macro cannot unless its own `FFT Options...`
+        click set the instance flag. `:274-275` then forces `iDisplayFFT` true when none of
+        the three is wanted, which is why a plain `FFT` click always produces exactly one
+        window.
+
+        **The measured cell is that one window and its digest is this method's oracle**:
+        `command-effects.tsv:316` records `img.px=132896f8` for a 16×16 8-bit
+        `FFT of s.tif`, taken from a running Fiji, and `tests/test_fft.py` recomputes it
+        from `ij1/fht.py`'s transform. That is the purpose-built reference #324 said the
+        engine would owe, arriving as a cell somebody had already recorded — see
+        `docs/wayfinder/fft-invariant-rows.md` §6.
+
+        `System.currentTimeMillis()` bounds the status string `show` is given (`:284`); the
+        elapsed time is not measured here because nothing reads it back and a clock in a
+        transcription is a value no test can pin.
+        """
+        self.show_status("Forward transform")                       # :248
+        fht.transform()                                             # :250
+        if self.i_display_raw_ps or (DISPLAY_RAW_PS and not IJ.is_macro()):   # :251
+            rawps = fht.get_raw_power_spectrum()                    # :252
+            if rawps is not None:                                   # :253
+                swap_quadrants(rawps)                               # :254
+                imp2 = image_plus.ImagePlus.from_array(             # :255
+                    "PS of " + str(FILE_NAME), rawps.pixels)
+                self.enhance_contrast(imp2)                         # :256
+                imp2.show()                                         # :257
+        if self.i_display_fht or (DISPLAY_FHT and not IJ.is_macro()):   # :260
+            ip2 = fht.duplicate()                                   # :261
+            swap_quadrants(ip2)                                     # :262
+            imp2 = image_plus.ImagePlus.from_array(                 # :263
+                "FHT of " + str(FILE_NAME), ip2.pixels)
+            self.enhance_contrast(imp2)                             # :264
+            self.set_image_properties(imp2, "Fast Hartley Transform")   # :265
+            imp2.show()                                             # :266
+        if self.i_display_complex or (DISPLAY_COMPLEX and not IJ.is_macro()):   # :268
+            ct = fht.get_complex_transform()                        # :269
+            imp2 = image_plus.ImagePlus("Complex of " + str(FILE_NAME), ct.volume())   # :270
+            self.enhance_contrast(imp2)                             # :271
+            self.set_image_properties(imp2, "Complex Fourier Transform")   # :272
+            imp2.show()                                             # :273
+        if not (self.i_display_fht or self.i_display_complex        # :274
+                or self.i_display_raw_ps):
+            self.i_display_fft = True                               # :275
+        if self.i_display_fft:                                      # :276
+            self.show_status("Calculating power spectrum")          # :278
+            ps = fht.get_power_spectrum()                           # :278
+            title = "FFT of " + self.imp.title                      # :279
+            imp2 = image_plus.ImagePlus.from_array(title, ps.pixels)   # :280
+            if self.show_output:                                    # :281
+                fft_image = (window_manager.WindowManager.get_image_by_title(title)
+                             if REUSE_WINDOW else None)             # :282-283
+                if fft_image is not None:                           # :284-285
+                    # `:285` — `fftImage.setImage(imp2)`, `ImagePlus.setImage(ImagePlus)`.
+                    # Reachable only with `Reuse "FFT of..." window` ticked, which is a
+                    # static this module writes and nothing else sets.
+                    _refuse("reuse")
+                else:                                               # :286-287
+                    imp2.show("0 ms")
+            # `:289` — `fht.powerSpectrumMean = ps.getStats().mean`. The default option word
+            # is `ImageStatistics.getStatistics(ip)`'s, and the mean is filled whatever it
+            # says (`image_statistics._byte_statistics`' own docstring).
+            from pyfiji.ij1 import image_statistics
+            fht.power_spectrum_mean = image_statistics.get_statistics(ps).mean
+            imp2.set_property("FHT", fht)                           # :290
+            imp2.set_calibration(self.imp.calibration)              # :291
+            properties = "Fast Hartley Transform\n"                 # :292
+            properties += "width: " + str(fht.original_width) + "\n"        # :293
+            properties += "height: " + str(fht.original_height) + "\n"      # :294
+            properties += "bitdepth: " + str(fht.original_bit_depth) + "\n"  # :295
+            imp2.set_property("Info", properties)                   # :296
+            if not self.show_output:                                # :297-298
+                self.imp2 = imp2
+        return None
+
+    def set_image_properties(self, imp, type_):
+        """`setImageProperties`, FFT.java:302-306 — three `setProp` calls.
+
+        `setProp(" ", type)` puts the transform's name under a **single-space** key, which is
+        `ImagePlus.setProp`'s convention for a line of the Info panel with no label. Both
+        callers are optional-window arms above.
+        """
+        imp.set_prop(" ", type_)                                    # :303
+        imp.set_prop("Original width", self.original_width)         # :304
+        imp.set_prop("Original height", self.original_height)       # :305
+
+    def enhance_contrast(self, imp):
+        """`enhanceContrast`, FFT.java:308-310 — `IJ.run(imp, "Enhance Contrast", ...)`.
+
+        Spelled as the class the command reaches rather than through `IJ.run`, because
+        `ij1/ij.py`'s `run(imp, command, options)` would look the label up in the same
+        registry this module is registered in and `ContrastEnhancer` is one call away. The
+        option string is `saturated=0.35` and `stretchHistogram` is what reads it.
+
+        Unreachable from a default click: all three of its callers are the optional-window
+        arms, and `:274-275` is what makes those false by default.
+        """
+        from pyfiji.ij1 import contrast_enhancer
+        contrast_enhancer.ContrastEnhancer().stretch_histogram(imp, 0.35)   # :309
 
     def new_fht(self, ip):
         """`newFHT`, FFT.java:312-330 — and `pad` before it.
@@ -452,11 +625,90 @@ class FFT:
         Four statements, and the first is `new FHT(...)` either way: the `ColorProcessor`
         arm takes `getBrightness()` and keeps the RGB aside so the inverse can put the
         brightness back (`:314-318`), the other takes the padded processor whole (`:320`).
-        `pad`'s own `ImageStatistics` read is behind that constructor and is named in this
-        module's `forward` sentence rather than in a second entry, because a caller that
-        cannot make an FHT never reaches it.
+
+        **`originalWidth`/`originalHeight` are copied only when `pad` actually padded**
+        (`:321-324`), so an image that was already a square power of two leaves them 0 — and
+        `doInverseTransform:211` tests `originalWidth>0` to decide whether to crop. Two
+        fields doing duty as a flag.
         """
-        _refuse("forward")                                         # :317, :320
+        if ip.image_type == COLOR_RGB:                             # :314
+            self.show_status("Extracting brightness")              # :315
+            # `:316-318` — `((ColorProcessor)ip).getBrightness()` and a duplicate kept in
+            # `fht.rgb` so `doInverseTransform` can put the filtered brightness back.
+            _refuse("rgb")
+        fht = fht_module.FHT(self.pad(ip))                         # :320
+        if self.padded:                                            # :321-324
+            fht.original_width = self.original_width
+            fht.original_height = self.original_height
+        bit_depth = self.imp.bit_depth()                           # :325
+        fht.original_bit_depth = bit_depth                         # :326
+        if bit_depth != 24:                                        # :327-328
+            fht.original_color_model = ip.palette
+        return fht                                                 # :329
+
+    def pad(self, ip):
+        """`pad`, FFT.java:331-356 — to the next square power of two, filled with the mean.
+
+            int maxN = Math.max(originalWidth, originalHeight);
+            int i = 2;
+            while(i<maxN) i *= 2;
+            if (i==maxN && originalWidth==originalHeight) { padded = false; return ip; }
+
+        **The early return is the common case and it is what the measured cell takes**:
+        specimen a's selection is 16×16, which is square and a power of two, so nothing is
+        padded and `originalWidth`/`originalHeight` stay 0 on the FHT.
+
+        The fill value is `ImageStatistics.getStatistics(ip, MEAN, null).mean` — the *whole
+        image's* mean, so the border fades into the picture's own average rather than into
+        black. `ij1/image_statistics.py` fills the mean whatever the option word asks for,
+        which is why `MEAN` alone is enough here.
+
+        `Undo.reset()` at `:354` throws away the undo buffer, because a padded processor is
+        a different array from the one the buffer belongs to.
+        """
+        from pyfiji.ij1 import image_statistics, measurements, undo
+
+        self.original_width = ip.width                             # :332
+        self.original_height = ip.height                           # :333
+        max_n = max(self.original_width, self.original_height)      # :334
+        i = 2                                                       # :335
+        while i < max_n:                                            # :336
+            i *= 2
+        if i == max_n and self.original_width == self.original_height:   # :337-340
+            self.padded = False
+            return ip
+        max_n = i                                                   # :341
+        self.show_status(f"Padding to {max_n}x{max_n}")             # :342
+        if max_n >= 65536:                                          # :343-346
+            IJ.error("FFT", f"Padded image is too large ({max_n}x{max_n})")
+            return None
+        stats = image_statistics.get_statistics(ip, measurements.MEAN, None)   # :347
+        ip2 = ip.create_processor(max_n, max_n)                     # :348
+        # `:349-350` — `ip2.setValue(stats.mean); ip2.fill();`. `image_processor.fill` takes
+        # the value directly, which is `fill_value`'s own arrangement for a `Plane` with no
+        # drawing colour to set.
+        ip2 = image_processor.fill(ip2, None, stats.mean)           # :349-350
+        ip2 = image_processor.insert(ip2, ip, 0, 0)                 # :351
+        self.padded = True                                          # :352
+        undo.Undo.reset()                                           # :354
+        return ip2                                                  # :355
+
+    def show_status(self, msg):
+        """`showStatus`, FFT.java:358-362 — the slice counter wins on a stack."""
+        if self.stack_size > 1:                                     # :359-360
+            IJ.show_status(f"FFT: {self.slice}/{self.stack_size}")
+        else:                                                       # :361
+            IJ.show_status(msg)
+
+    def do_inverse_transform(self, fht):
+        """`doInverseTransform(FHT)`, FFT.java:202-244 — and it opens on `doMasking`.
+
+        Reachable since [#352](https://github.com/aseeber/PyFiji/issues/352) and not before:
+        it needs an image carrying an `FHT` property, which `do_forward_transform` above is
+        the only writer of. What it waits on is `doMasking` — the painted-mask filter — and
+        that is what `NOT_TRANSCRIBED["inverse"]` names.
+        """
+        _refuse("inverse")                                          # :204
 
     def do_fht_inverse_transform(self):
         """`doFHTInverseTransform`, FFT.java:526-536 — `Inverse FFT` on an `FHT of ...`.
@@ -607,7 +859,8 @@ class FFT:
 #: *Image must be square* error with an unmoved digest on b. `tests/test_fft.py` is all of
 #: it, plus the quadrant permutation swept over four pixel types and both parities of size.
 MENU_ROWS = {
-    "Inverse FFT": "inverse",                       # IJ_Props.txt:312 fft02
+    "FFT": "fft",                                   # IJ_Props.txt:311 fft01
+    "Inverse FFT": "inverse",                       # :312 fft02
     "Redisplay Power Spectrum": "redisplay",        # :313 fft03
     "Swap Quadrants": "swap",                       # :319 fft09
 }
@@ -618,19 +871,36 @@ MENU_COMMAND = FFT
 #: [#141](https://github.com/aseeber/PyFiji/issues/141) because `is_built` asked the
 #: **class** and `FFT.run` dispatches on the argument (`FFT.java:50-117`).
 #:
-#: **One of the three keeps a reachable `NotTranscribed` inside it**, which is #141's point
-#: exactly: `Inverse FFT` reaches the engine down either of its two special-case branches —
-#: an image titled `FHT of ...` and a two-slice stack labelled `Real` — and runs its measured
-#: arm past both. A built label is not a built method.
+#: **Three of the four keep a reachable `NotTranscribed` inside them**, which is #141's point
+#: exactly: `Inverse FFT` reaches an unbuilt arm down either of its two special-case branches
+#: — an image titled `FHT of ...` and a two-slice stack labelled `Real` — and runs its
+#: measured arm past both; `FFT` refuses on an RGB image and on a composite. A built label is
+#: not a built method.
+#:
+#: **`FFT` is on this list from [#352](https://github.com/aseeber/PyFiji/issues/352) and was
+#: `MENU_GAPS`' first entry before it.** Its measured cell is
+#: `command-effects.tsv:316`, `img.px=132896f8` over a 16×16 8-bit power spectrum, and
+#: `tests/test_fft.py` recomputes that digest from `ij1/fht.py`'s transform — which makes it
+#: the only row in this module graded against a *pixel* a running Fiji produced rather than
+#: against an error it logged.
 BUILT_LABELS = tuple(MENU_ROWS)
 
-#: The two rows that refuse, and the two mechanisms they name.
+#: The one row that refuses, and the mechanism it names.
 #:
-#: `command_survey.MECHANISM_NAMES` declares both for #324. The header says why `FFT`'s name
-#: is the transform and not the statistics engine standing behind it — and why the queue's
-#: *green the day it lands* is not true of that row — and why `FFT Options...`, whose every
-#: widget PyFiji has, is stopped by the layout of a dialog with no labelled field in it.
+#: **`FFT` left this table when the engine landed**, and what it left behind is written down
+#: rather than quietly dropped. #324 filed it here naming `ij.process.FHT` and said out loud
+#: that landing the engine *would not* turn the row green, because `pad` and
+#: `doForwardTransform` read `ij.process.ImageStatistics` two statements past the transform.
+#: The prediction held for the wrong reason: the statistics engine had been built by #327 and
+#: #329 in the meantime, so when #352 transcribed the Hartley transform the arm had **no
+#: absent mechanism left at all** — only untranscribed lines. So the row did not "turn green
+#: the day the mechanism landed"; it turned green the day somebody transcribed the forty
+#: lines above it, in the same commit, which is a different claim. `docs/wayfinder/
+#: fft-invariant-rows.md` §6.
+#:
+#: `FFT Options...` is unmoved: every widget of its dialog is transcribed and every answer it
+#: reads back is a `getNextBoolean` PyFiji has, and it is stopped by the layout of a dialog
+#: with no labelled field in it. `command_survey.MECHANISM_NAMES` declares that one.
 MENU_GAPS = {
-    "FFT": NOT_TRANSCRIBED["forward"],              # IJ_Props.txt:311 fft01
-    "FFT Options...": NOT_TRANSCRIBED["options"],   # :314 fft04
+    "FFT Options...": NOT_TRANSCRIBED["options"],   # IJ_Props.txt:314 fft04
 }

@@ -1,0 +1,353 @@
+"""`File > Save As`'s two invariant rows — [#333](https://github.com/aseeber/PyFiji/issues/333).
+
+    label                 class                   bucket           mechanism
+    Image Sequence...     ij.plugin.StackWriter   NeedsMechanism   IJ.getDirectory's unbuilt arms
+    Text...               ij.plugin.TextWriter    NeedsMechanism   a non-image top-level window
+
+(the first label carries a trailing space that this docstring cannot show and
+`test_the_two_labels_are_ij1s_own_spelling` asserts.)
+
+WHAT THIS FILE GRADES
+=====================
+The registry, the two refusals, and — the part worth having — the **readings** that
+`docs/wayfinder/save-as-rows.md` states as facts about ij1. Every one of those is re-derived
+here from the pinned tree under `build/ij1src/` and from `docs/wayfinder/*.tsv`, so the
+document cannot rot in place:
+
+1. The `IJ.getDir("downloads")` population — four sites, and every one of them inside a
+   `Prefs.get` argument. Re-grepped, not read off the document's table.
+2. That neither class constructs an `ij.io.SaveDialog`, and that both of `TextWriter`'s
+   working arms do.
+3. That no other class in 1.54p mentions either of these two, which is what makes
+   `firstTime` a flag that can never be false and `useLabels` unticked on every click.
+4. Every module constant, against the line it cites.
+5. The two committed cells, and the one preference key between them.
+6. That the two classes PyFiji is said to lack are still absent from `src/pyfiji`, and that
+   the `downloads` arm is still unbuilt — so whoever builds either is told to come back here.
+
+**No Fiji was launched, no `jjs` was run and no reference was taken.** None was owed: both
+rows are at the invariant tier and their evidence was already committed.
+
+A NOTE ON SPELLING, WHICH IS THIS REPO'S MOST REPEATED TEST-FILE DEFECT
+=======================================================================
+Two instruments sweep every tracked file for prose written in their own vocabulary, and both
+have been tripped by a test file's fixtures before ([#241](
+https://github.com/aseeber/PyFiji/issues/241), [#235](
+https://github.com/aseeber/PyFiji/issues/235)). So nothing here spells a refusal sentence:
+every assertion about one reads it off the module that owns it, and the two Java strings this
+file needs are extracted from `build/ij1src` at run time rather than typed.
+"""
+
+from __future__ import annotations
+
+import io
+import pathlib
+import re
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                         # noqa: E402
+
+from pyfiji.ij1 import executer, stack_writer, text_writer, writer   # noqa: E402
+from pyfiji.ij1.ij import unbuilt_directory_arm                      # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+from pyfiji.ij1.window_manager import WindowManagerState             # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
+SRC = ROOT / "src" / "pyfiji"
+
+#: `build/ij1src` is gitignored, so the readings that parse ij1 **skip** rather than pass where
+#: nobody has unpacked the tarball. `tests/test_screen_grabber_rows.py`'s gate, verbatim.
+needs_tree = pytest.mark.skipif(not IJ1.exists(), reason="build/ij1src is not unpacked")
+
+#: The two paths this ticket owns, off the issue body's own `pyfiji-ticket-paths` marker.
+#: Written out rather than re-derived so that a row silently leaving the menu fails here too.
+OWNED_PATHS = ("File > Save As > Image Sequence... ",
+               "File > Save As > Text...")
+
+#: label -> the module that answers it.
+OURS = {"Image Sequence... ": stack_writer, "Text...": text_writer}
+
+EFFECTS = {r["paths"]: r for r in cs.effects()}
+
+
+def java(relative):
+    return io.open(IJ1 / relative, encoding="utf-8").read()
+
+
+def line_of(text, n):
+    """One 1-indexed line of a Java file, so a citation can be checked against it."""
+    return text.split("\n")[n - 1]
+
+
+# --------------------------------------------------------------- 1. the two rows are answered
+def test_both_rows_are_registered_and_each_is_answered_by_its_own_module():
+    claimed = executer._register_command_modules()
+    for label, module in OURS.items():
+        assert claimed[label] == module.__name__
+        assert executer.MECHANISM_GAPS[label] == module.NOT_TRANSCRIBED_SENTENCE
+
+
+@pytest.mark.parametrize("label", sorted(OURS))
+def test_a_click_refuses_rather_than_running(label):
+    executer._register_command_modules()
+    factory, arg = executer.COMMANDS[label]
+    assert factory is executer.NeedsMechanism
+    with pytest.raises(NotTranscribed):
+        factory().run(arg)
+    assert not executer.is_built(factory, label)
+
+
+@pytest.mark.parametrize("label", sorted(OURS))
+def test_the_class_door_and_the_row_door_say_the_same_sentence(label):
+    """`avi_reader._refuse`'s contract — one raiser, so the two cannot drift apart."""
+    module = OURS[label]
+    executer._register_command_modules()
+    klass = module.StackWriter if module is stack_writer else module.TextWriter
+    with pytest.raises(NotTranscribed) as through_the_class:
+        klass().run("")
+    with pytest.raises(NotTranscribed) as through_the_row:
+        executer.NeedsMechanism().run(executer.MECHANISM_GAPS[label])
+    assert str(through_the_class.value) == str(through_the_row.value)
+
+
+@pytest.mark.parametrize("label", sorted(OURS))
+def test_each_refusal_names_exactly_one_declared_mechanism(label):
+    """The vocabulary is closed and its patterns are disjoint over live refusals, so a
+    sentence matching none makes `--pane mechanism` red and one matching two is ambiguous."""
+    sentence = OURS[label].NOT_TRANSCRIBED_SENTENCE
+    matched = [name for name, pattern in cs.MECHANISM_NAMES if re.search(pattern, sentence)]
+    assert len(matched) == 1, matched
+
+
+def test_the_two_rows_wait_on_two_names_the_vocabulary_already_had():
+    """**Neither row cost a new mechanism name**, which is this ticket's shape. Derived by
+    naming the two and asserting they are not new, rather than by asserting a count that
+    every future mechanism would have to move."""
+    named = {label: [n for n, p in cs.MECHANISM_NAMES
+                     if re.search(p, OURS[label].NOT_TRANSCRIBED_SENTENCE)][0]
+             for label in OURS}
+    assert named == {"Image Sequence... ": "IJ.getDirectory's unbuilt arms",
+                     "Text...": "a non-image top-level window"}
+
+
+def test_neither_module_declares_a_running_row():
+    for module in OURS.values():
+        assert getattr(module, "MENU_ROWS", None) is None
+        assert getattr(module, "MENU_COMMAND", None) is None
+
+
+# ------------------------------------------------------------------ 2. the labels are ij1's
+def test_the_two_labels_are_ij1s_own_spelling():
+    """The trailing space on one and not the other is the whole of what keeps
+    `File ▸ Save As ▸ Image Sequence... ` and `File ▸ Import ▸ Image Sequence...` apart in a
+    registry that allows one owning module per label."""
+    rows = {r["path"]: r for r in cs.leaves()}
+    for path in OWNED_PATHS:
+        assert path in rows, "a row this ticket answers has left the menu"
+    save = rows["File > Save As > Image Sequence... "]
+    imp = rows["File > Import > Image Sequence..."]
+    assert save["label"] == imp["label"] + " "
+    assert save["props_key"] == "save07" and imp["props_key"] == "import01"
+    assert save["klass"] == "ij.plugin.StackWriter"
+    assert rows["File > Save As > Text..."]["props_key"] == "save17"
+    assert rows["File > Save As > Text..."]["klass"] == "ij.plugin.TextWriter"
+
+
+# ------------------------------------- 3. the arm is never asked for directly, in all of 1.54p
+@needs_tree
+def test_every_downloads_site_in_the_tree_is_inside_a_prefs_get_argument():
+    """`docs/wayfinder/save-as-rows.md` §1's table, re-derived. The finding is the *shape*:
+    the arm is asked for exactly where the preference it backs makes it irrelevant, because
+    Java evaluates the default before the call that might not need it."""
+    arm = stack_writer.DIRECTORY_ARM
+    call = "getDir" + f'("{arm}")'
+    sites, wrapped = [], []
+    for path in sorted(IJ1.rglob("*.java")):
+        text = io.open(path, encoding="utf-8", errors="replace").read()
+        for hit in re.finditer(re.escape(call), text):
+            where = (path.relative_to(IJ1).as_posix(), text[:hit.start()].count("\n") + 1)
+            sites.append(where)
+            if re.search(r"Prefs\.get\w*\([^;]*$", text[:hit.start()]):
+                wrapped.append(where)
+    assert sites == [("plugin/AVI_Reader.java", 513),
+                     ("plugin/FolderOpener.java", 569),
+                     ("plugin/frame/RoiManager.java", 1344),
+                     ("plugin/StackWriter.java", 189)]
+    assert wrapped == sites, "a site of this arm that is not a Prefs.get default"
+
+
+@needs_tree
+def test_the_row_stops_on_the_third_statement_of_its_dialog():
+    """`:186` is reached and `:189` is not: the two statements between them are a test and an
+    assignment on `Macro`, which this port builds."""
+    text = java("plugin/StackWriter.java")
+    assert "Macro.getOptions()" in line_of(text, 186)
+    assert "Macro.setOptions" in line_of(text, 188)
+    #: `:189` names the Java constant, not its value: the literal is declared at `:18` and
+    #: `test_the_stack_writer_constants_hold_at_the_lines_they_cite` is where that is graded.
+    assert "Prefs.get(DIR_KEY," in line_of(text, 189)
+    assert stack_writer.DEFAULT_FOLDER_NAME in line_of(text, 189)
+    assert "getDir" in line_of(text, 189)
+
+
+@needs_tree
+def test_the_arm_is_still_unbuilt_and_the_sentence_still_comes_from_one_place():
+    """If somebody builds `IJ.getDirectory('downloads')` this goes red, which is the point:
+    the row's refusal would then be false and `docs/wayfinder/save-as-rows.md` §6 is the
+    reading that has to move with it."""
+    needs = unbuilt_directory_arm(stack_writer.DIRECTORY_ARM)
+    assert needs is not None
+    assert needs in stack_writer.NOT_TRANSCRIBED_SENTENCE, (
+        "the clause saying what an arm needs lives in ij._UNBUILT_ARMS and nowhere else")
+
+
+# ------------------------------------------------ 4. one submenu, one wall, two rows in front
+@needs_tree
+def test_neither_class_constructs_a_save_dialog_and_both_of_the_text_arms_do():
+    """The submenu's characteristic wall is `ij.io.SaveDialog`, and these two rows are the
+    two it does not explain — one in front of it and one beside it."""
+    assert "SaveDialog" not in java("plugin/StackWriter.java")
+    assert "SaveDialog" not in java("plugin/TextWriter.java")
+    assert "new SaveDialog" in line_of(java("text/TextPanel.java"), 1022)
+    assert "new SaveDialog" in line_of(java("text/TextPanel.java"), 1041)
+    assert "new SaveDialog" in line_of(java("plugin/frame/Editor.java"), 1327)
+
+
+def test_eleven_of_the_submenus_seventeen_ij1_rows_are_one_class():
+    rows = [r for r in cs.leaves()
+            if r["path"].startswith("File > Save As >") and r["origin"] == "ij-1.54p.jar"]
+    assert len(rows) == 17
+    assert sum(r["klass"] == "ij.plugin.filter.Writer" for r in rows) == 11
+    assert "SaveDialog" in writer.MENU_GAPS["Tiff..."]
+
+
+# ------------------------------- 5. nothing else in 1.54p reaches either class, and what follows
+@needs_tree
+@pytest.mark.parametrize("name", ["StackWriter", "TextWriter"])
+def test_no_other_class_in_the_tree_mentions_either_of_these(name):
+    """Both are reached only through `IJ_Props.txt` and `IJ.runPlugIn`, so every door
+    constructs a fresh instance — which is why `firstTime` can never be false and why the
+    reference's *all unticked* arm and a click's *shipped defaults* arm agree on `useLabels`
+    by construction rather than by luck."""
+    others = [p.relative_to(IJ1).as_posix() for p in sorted(IJ1.rglob("*.java"))
+              if p.name != name + ".java"
+              and re.search(r"\b" + name + r"\b",
+                            io.open(p, encoding="utf-8", errors="replace").read())]
+    assert others == []
+
+
+@needs_tree
+def test_the_two_per_click_fields_are_instance_fields_with_the_defaults_read_here():
+    text = java("plugin/StackWriter.java")
+    assert "private boolean firstTime = true;" in line_of(text, 24)
+    assert "private boolean useLabels;" in line_of(text, 23)
+    assert "static" not in line_of(text, 23) and "static" not in line_of(text, 24)
+    #: and the one that does outlive a click
+    assert "static" in line_of(text, 20)
+    assert stack_writer.STATIC_FILE_TYPE in line_of(text, 20)
+
+
+# ------------------------------------------------------ 6. every constant, against its citation
+@needs_tree
+def test_the_stack_writer_constants_hold_at_the_lines_they_cite():
+    text = java("plugin/StackWriter.java")
+    assert stack_writer.DIR_KEY in line_of(text, 18)
+    declared = re.findall(r'"([^"]+)"', line_of(text, 19))
+    assert tuple(declared) == stack_writer.CHOICES
+    assert stack_writer.STACK_REQUIRED_TITLE in line_of(text, 49)
+    assert stack_writer.STACK_REQUIRED_MESSAGE in line_of(text, 49)
+    assert stack_writer.ERROR_TITLE in line_of(text, 80)
+    assert stack_writer.ERROR_PREFIX in line_of(text, 80)
+    #: the seven widgets, so *the dialog is not the wall* is a derived sentence
+    widgets = re.findall(r"gd\.(add\w+)\(", "\n".join(text.split("\n")[192:203]))
+    assert widgets == ["addDirectoryField", "addMessage", "addChoice", "addStringField",
+                       "addNumericField", "addNumericField", "addCheckbox"]
+
+
+@needs_tree
+def test_the_text_writer_message_is_the_three_literals_ij1_concatenates():
+    """Reassembled from `:27-29` rather than typed, because a message this port would one day
+    have to reproduce exactly is the wrong thing to hand-copy."""
+    lines = java("plugin/TextWriter.java").split("\n")[26:29]
+    parts = [re.search(r'"(.*)"', ln).group(1) for ln in lines]
+    rebuilt = "".join(parts).replace("\\n", "\n").replace('\\"', '"')
+    assert rebuilt == text_writer.ERROR_MESSAGE
+    assert text_writer.ERROR_TITLE in lines[0] or text_writer.ERROR_TITLE in \
+        java("plugin/TextWriter.java").split("\n")[25]
+
+
+@needs_tree
+def test_the_whole_of_text_writer_is_one_three_armed_question():
+    text = java("plugin/TextWriter.java")
+    assert "getFrontWindow()" in line_of(text, 18)
+    assert "instanceof TextWindow" in line_of(text, 19)
+    assert "instanceof Editor" in line_of(text, 22)
+    #: no dialog, no checkbox, no macro fork anywhere in the class
+    assert "Macro." not in text and "GenericDialog" not in text
+
+
+# --------------------------------------- 7. the two classes PyFiji lacks are still lacking
+@pytest.mark.parametrize("absent", ["TextWindow", "Editor", "TextPanel"])
+def test_the_port_still_has_no_class_of_this_name(absent):
+    """The ruling in `docs/wayfinder/save-as-rows.md` §3 rests on both `instanceof` tests being
+    statically false here. If one of these classes is built, the `else` stops being the only
+    reachable arm and this row's refusal has to be re-read."""
+    defined = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
+               if re.search(r"^class " + absent + r"\b",
+                            io.open(p, encoding="utf-8").read(), re.M)]
+    assert defined == []
+
+
+def test_the_front_window_this_port_offers_is_none():
+    """The other half of §3's ruling, and the reason transcribing ij1's `else` would be a
+    coincidence: ij1 reached it with a non-null front window of the wrong class, and this port
+    would reach it because `:19`'s **first** conjunct fails.
+
+    A fresh state rather than the module's singleton, which any earlier test may have written
+    to: the claim is about what this port *starts* with, and `set_window` is its one writer.
+    """
+    assert WindowManagerState().front_window is None
+    writers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
+               if "_front_window =" in io.open(p, encoding="utf-8").read()]
+    assert writers == ["ij1/window_manager.py"]
+
+
+# ---------------------------------------------------------------- 8. the two committed cells
+@pytest.mark.parametrize("path", OWNED_PATHS)
+def test_the_cell_is_invariant_and_threw_on_both_specimens(path):
+    cell = EFFECTS[path]
+    assert cell["tier"] == "invariant"
+    assert cell["outcome"] == cell["outcome_a"] == cell["outcome_b"] == "THREW"
+    assert cell["after_a"] == cell["after_b"], "an invariant cell that is not invariant"
+
+
+def test_the_sequence_rows_whole_observable_is_one_preference_key():
+    """`showDialog` returns **true** and the row still fails: `:209` writes the default back
+    before `:79` rejects it. The key it writes is the one whose default PyFiji cannot compute."""
+    cell = EFFECTS["File > Save As > Image Sequence... "]
+    keys = re.findall(r"\+\.([\w.]+)=", cell["after_a"])
+    assert keys == ["save." + "sequence.dir"]
+    assert stack_writer.DIR_KEY == keys[0]
+    assert "Directory not found" in cell["after_a"]
+
+
+def test_the_text_row_moves_no_preference_and_forks_nowhere():
+    cell = EFFECTS["File > Save As > Text..."]
+    assert "prefs=" not in cell["after_a"] and "prefs=" not in cell["after_b"]
+    fork = {r["paths"]: r for r in cs.read_tsv(cs.WAYFINDER / "macro-fork.tsv")}
+    row = fork["File > Save As > Text..."]
+    assert row["families"] == "-" and row["sites"] == "-"
+    assert row["verdict"] == "refused"
+
+
+def test_the_fork_reference_names_the_two_statements_around_the_one_that_stops_us():
+    """`:189` is not a fork site, because **both arms reach it** — it is the statement that
+    stops PyFiji and the statement whose write at `:209` is the whole of the measured cell."""
+    fork = {r["paths"]: r for r in cs.read_tsv(cs.WAYFINDER / "macro-fork.tsv")}
+    sites = fork["File > Save As > Image Sequence... "]["sites"]
+    assert "showDialog:203" in sites and "showDialog:186" in sites
+    assert "showDialog:189" not in sites

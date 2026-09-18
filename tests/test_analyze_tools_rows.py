@@ -221,6 +221,22 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `non-image top-level window` and the largest queue entry does not hear about them. Both
     # halves of this assertion are now known to move independently, which is what the two lines
     # standing together were for.
+    # **`MECHANISM_NAMES` falls for the first time with
+    # [#352](https://github.com/aseeber/PyFiji/issues/352), 36 -> 35 on top of #380's, and these three rows do
+    # not move on that commit either.** `ij.process.FHT` was **paid**: the Fast Hartley
+    # Transform landed, the one row naming it ran, and a name with no row refusing on it is
+    # dead vocabulary by that table's own rule. So the pair has now parted in both directions
+    # — #319 grew the queue without growing the alphabet, #352 shrank the alphabet without
+    # touching the queue — which is the clearest statement available that the two count
+    # different things.
+    # **26 -> 27 and `MECHANISM_NAMES` unmoved with
+    # [#333](https://github.com/aseeber/PyFiji/issues/333)**, which is #319's shape again --
+    # the queue grows and the alphabet does not -- and the first time this entry has gained a
+    # label whose sentence names **two** of its window classes. `File > Save As > Text...`
+    # tests the front window against `ij.text.TextWindow` and then against
+    # `ij.plugin.frame.Editor` in one method, so `tests/test_plug_in_frame.py`'s partition of
+    # this entry by window class stops being a partition on the same commit. These three rows
+    # are unaffected either way, which is what the derivation above is for.
     #
     # **26 unmoved again and `MECHANISM_NAMES` 36 -> 37 with
     # [#315](https://github.com/aseeber/PyFiji/issues/315)**, which is the same parting as
@@ -230,8 +246,8 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # ever been asked to name. Its other row joins `a menu bar that gains a row after the
     # build`, which is also not a window, so the largest queue entry sits out a third
     # consecutive ticket.
-    assert ranked[MECHANISM] == 26
-    assert len(cs.MECHANISM_NAMES) == 37
+    assert ranked[MECHANISM] == 27
+    assert len(cs.MECHANISM_NAMES) == 36
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -480,8 +480,11 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     assert LINE_WIDTH not in live, "the row runs, so it names no mechanism"
     # **25 -> 26 with [#319](https://github.com/aseeber/PyFiji/issues/319)**, whose
     # `Image > Show Info...` is the entry's third `ij.text.TextWindow` -- see WINDOW_CLASSES.
-    assert per_name[MECHANISM] == 26
-    assert per_name[MECHANISM] - 2 == 24, "what #406 left the entry holding"
+    # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)**, whose
+    # `File > Save As > Text...` is its fourth -- and its first label to name two of the seven
+    # window classes at once, which is what the test below had to stop calling a partition.
+    assert per_name[MECHANISM] == 27
+    assert per_name[MECHANISM] - 3 == 24, "what #406 left the entry holding"
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -503,15 +506,32 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
 #: two already here, which is the point: this group is the one whose members are *finished*
 #: above the window, and #319's census of what is missing above **its** window (eight names,
 #: five of them ruled) is the first evidence that the group is not uniform in that respect.
+#:
+#: **[#333](https://github.com/aseeber/PyFiji/issues/333) moves two of the seven with one
+#: label, and that is the finding rather than the arithmetic.** `File > Save As > Text...` is
+#: `ij.plugin.TextWriter`, whose entire class is one three-armed question: `saveText:19` asks
+#: whether the front window is an `ij.text.TextWindow` and `:22` whether it is an
+#: `ij.plugin.frame.Editor`, and PyFiji has neither class, so the refusal names both. `Editor`
+#: goes 9 -> 10 and `TextWindow` 3 -> 4 on one arriving row.
+#:
+#: So these groups no longer **partition** the entry: 27 labels, 28 memberships. The claim
+#: below is weakened from *one sentence, one window class* to *one sentence, at least one* --
+#: and the exception is asserted by name, because a row wanting two windows is a different
+#: thing from a sentence that is vague about which one it wants.
 WINDOW_CLASSES = (
-    ("ij.plugin.frame." + "Editor", 9),
+    ("ij.plugin.frame." + "Editor", 10),
     ("ij.plugin.frame." + "PlugInFrame", 6),
     ("Fiji's Script " + "Editor", 3),
     ("ij.plugin.frame." + "PlugInDialog", 2),
     ("Control" + "Panel", 2),
-    ("ij.text." + "TextWindow", 3),
+    ("ij.text." + "TextWindow", 4),
     ("ij.plugin." + "Text,", 1),
 )
+
+#: The one label whose sentence names two of the seven, and the two it names. A tuple rather
+#: than a bare exemption so that a *second* such label is a finding: the assertion below is
+#: that this is the only one, which is what keeps the groups readable as groups.
+TWO_WINDOWS = ("Text...", ("ij.plugin.frame." + "Editor", "ij.text." + "TextWindow"))
 
 
 def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
@@ -547,7 +567,7 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     live = cs.live_refusals()
     still = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence) == MECHANISM)
-    assert len(still) == 26
+    assert len(still) == 27
     assert "ROI Manager..." in still
     assert "Record..." in still
     # #356's arrival, and it is `Editor`'s ninth. Named here rather than left to the
@@ -560,16 +580,23 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # asserts by arithmetic, read here by name.
     assert LINE_WIDTH not in still
 
-    # One sentence, one window class: the groups partition the twenty-four, which is what
-    # makes "eight mechanisms under one name" a measurement rather than a way of counting.
-    grouped = {}
+    # One sentence, **at least** one window class, and exactly one sentence naming two: the
+    # groups cover the entry, which is what makes "seven mechanisms under one name" a
+    # measurement rather than a way of counting. It was a partition until #333 -- see
+    # `TWO_WINDOWS` for the label that ended that and why it is not a vague sentence.
+    grouped, doubled = {}, []
     for label in still:
         named = [klass for klass, _ in WINDOW_CLASSES if klass in live[label]]
-        assert len(named) == 1, (label, named)
-        grouped.setdefault(named[0], []).append(label)
+        assert named, (label, "names none of the seven window classes")
+        if len(named) > 1:
+            doubled.append((label, tuple(sorted(named))))
+        for klass in named:
+            grouped.setdefault(klass, []).append(label)
+    assert doubled == [TWO_WINDOWS], doubled
     assert {klass: len(labels) for klass, labels in grouped.items()} == dict(WINDOW_CLASSES)
-    assert sum(n for _, n in WINDOW_CLASSES) == 26
+    # 27 labels, 28 memberships -- the one-label difference is `TWO_WINDOWS` and nothing else.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 28
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
-        "the frame this ticket built answers six of the twenty-six -- #406's body said most")
-    assert max(n for _, n in WINDOW_CLASSES) == 9, (
-        "and it is not even the largest group: `Editor` is, at nine")
+        "the frame this ticket built answers six of the twenty-seven -- #406's body said most")
+    assert max(n for _, n in WINDOW_CLASSES) == 10, (
+        "and it is not even the largest group: `Editor` is, at ten")

@@ -530,42 +530,60 @@ def test_reset_puts_the_seven_statics_back():
 # 5. `FFT` — the one row the engine gates, and what stands behind it
 # ===========================================================================
 
-def test_the_forward_row_refuses_naming_the_transform():
-    """`Process > FFT > FFT`, and the sentence the survey grades.
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_forward_row_runs_and_its_digest_is_the_cell_a_running_fiji_recorded(staged):
+    """`Process > FFT > FFT` — **built by [#352](https://github.com/aseeber/PyFiji/issues/352),
+    and this file's only assertion on a pixel ij1 itself produced.**
 
-    The mechanism is `ij.process.FHT` because `newFHT(ip)` at `:101` is the first absent
-    collaborator on the path — not `ij.process.ImageStatistics`, which is behind it.
+    Until #352 this row was `MENU_GAPS`' first entry, naming `ij.process.FHT`. The engine
+    landed and the row runs, and what grades it is not a reading: `command-effects.tsv:316`
+    carries `img.px` for a 16×16 8-bit `FFT of s.tif` on **both** specimens — `132896f8` from
+    an 8-bit 64×64 stack and `76962490` from a 16-bit 96×64 one — recomputed here by the
+    harness's own `stackDigest` over `ij1/fht.py`'s transform, its log scaling and its
+    quadrant swap.
+
+    The two specimens are not a repetition. Both preconditions carry `roi=32,32,16,16`, so
+    `run:99-100` crops to the selection and `pad` takes its early return in each; what differs
+    is the pixel type the FHT's constructor converts from, and a transform that agreed with
+    one and not the other would be a `convertToFloat` bug rather than an arithmetic one.
     """
-    factory, sentence = executer.COMMANDS["FFT"]
-    assert factory.__name__ == "NeedsMechanism"
-    assert cs.mechanism_named(sentence) == "ij.process.FHT"
-    with pytest.raises(NotTranscribed, match="ij.process.FHT"):
-        factory().run(sentence)
+    which = staged.title and "a" if staged.bit_depth() == 8 else "b"
+    fft.FFT().run("fft")
+    out = WindowManager.get_image_by_title("FFT of s.tif")
+    assert out is not None, "the row opens one window and this is it"
+    assert (out.width, out.height, out.bit_depth(), out.stack_size()) == (16, 16, 8, 1)
+    assert cs.stack_digest(out) == cell("FFT", "img.px", which)
+    assert cs.stack_digest(out) in ("132896f8", "76962490")
+    assert IJ.logs == [], "the row logs nothing"
+    assert not macro.aborted()
 
 
-def test_the_forward_arm_reaches_the_statistics_engine_twice_behind_the_transform():
-    """**The queue's promise is not true of this row and the sentence says so.**
+def test_the_forward_arm_reached_the_statistics_engine_and_that_stopped_being_a_gap():
+    """**The queue's promise held for this row, and for the wrong reason.**
 
-    A row that names its mechanism is meant to turn green the day the mechanism lands. Two
-    reads of `ij.process.ImageStatistics` stand behind the transform — `pad`'s
-    `getStatistics(ip, MEAN, null)` for a padded border's fill value, and
-    `doForwardTransform`'s `ps.getStats().mean` two statements after the window is shown — so
-    the FHT alone is not enough. Both are asserted against ij1's own text, because a sentence
-    naming a second gap is worth exactly as much as the citation under it.
+    #324 filed `FFT` under `ij.process.FHT` and said out loud that landing the engine would
+    *not* turn the row green, because two reads of `ij.process.ImageStatistics` stand behind
+    the transform — `pad`'s `getStatistics(ip, MEAN, null)` for a padded border's fill value,
+    and `doForwardTransform`'s `ps.getStats().mean` two statements after the window is shown.
+    Both citations are still exactly true of ij1's text and are asserted here.
 
-    #327 is the ticket that read the same class name off `Analyzer` and found it was **not**
-    the gate; here it is a gate and not the first one. The difference is which statement runs
-    first, and that is a thing only reading the method can tell you.
+    What was false by the time #352 arrived is the conclusion. `ij1/image_statistics.py` had
+    been built by #327 and #329 in between, and `get_statistics` fills the mean whatever the
+    option word asks for — so when the engine landed the arm had no absent *mechanism* left,
+    only untranscribed lines, and the row was built in the same commit. The prediction held;
+    its stated cause did not. `docs/wayfinder/fft-invariant-rows.md` §6.
     """
     assert "ImageStatistics.getStatistics(ip, MEAN, null)" in PAD_BODY
     assert "fht.powerSpectrumMean = ps.getStats().mean;" in FORWARD_BODY
-    assert "ij.process.ImageStatistics" in fft.NOT_TRANSCRIBED["forward"]
-    assert cs.mechanism_named(fft.NOT_TRANSCRIBED["forward"]) == "ij.process.FHT", (
-        "the sentence names two absences and the table keys off the first")
+    assert "forward" not in fft.NOT_TRANSCRIBED, (
+        "the sentence that named the engine went with the row it refused for")
+    assert "FFT" not in fft.MENU_GAPS and "FFT" in fft.BUILT_LABELS
     assert not any(name == "ij.process.ImageStatistics"
                    for name, _pattern in cs.MECHANISM_NAMES), (
         "a name with no row refusing on it first is dead vocabulary -- "
-        "command_survey.MECHANISM_NAMES' own rule")
+        "command_survey.MECHANISM_NAMES' own rule, and this one never had a row")
+    assert not any(name == "ij.process.FHT" for name, _pattern in cs.MECHANISM_NAMES), (
+        "and the engine's own entry left the table by that same rule when its one row ran")
 
 
 def test_inverse_ffts_two_special_cases_refuse_before_the_general_one(staged):
@@ -575,9 +593,12 @@ def test_inverse_ffts_two_special_cases_refuse_before_the_general_one(staged):
 
     Neither is a hypothetical: `doForwardTransform:263` is what writes that title, and a
     two-slice stack is what `File > Import > Image Sequence...` gives a folder of two.
+
+    **The sentence moved in #352 and the branch did not.** It named `ij.process.FHT` until the
+    engine landed; what stops the arm now is `FFT.unpad`, one call further on.
     """
     staged.set_title("FHT of s.tif")
-    with pytest.raises(NotTranscribed, match="ij.process.FHT"):
+    with pytest.raises(NotTranscribed, match="FFT.unpad"):
         fft.FFT().run("inverse")
     assert "if (imp.getTitle().startsWith(\"FHT of\")) {" in RUN_BODY
 
