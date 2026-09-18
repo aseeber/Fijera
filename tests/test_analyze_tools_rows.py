@@ -237,8 +237,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `ij.plugin.frame.Editor` in one method, so `tests/test_plug_in_frame.py`'s partition of
     # this entry by window class stops being a partition on the same commit. These three rows
     # are unaffected either way, which is what the derivation above is for.
+    #
+    # **26 unmoved again and `MECHANISM_NAMES` 36 -> 37 with
+    # [#315](https://github.com/aseeber/PyFiji/issues/315)**, which is the same parting as
+    # #380's and reached from the opposite side of the queue: that ticket's rows ended at a
+    # subsystem, and this one's end at a *number* -- one missing line of
+    # `src/pyfiji/ij1/font_advances.txt`, which is the narrowest absence this vocabulary has
+    # ever been asked to name. Its other row joins `a menu bar that gains a row after the
+    # build`, which is also not a window, so the largest queue entry sits out a third
+    # consecutive ticket.
     assert ranked[MECHANISM] == 27
-    assert len(cs.MECHANISM_NAMES) == 35
+    assert len(cs.MECHANISM_NAMES) == 36
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

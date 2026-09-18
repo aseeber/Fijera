@@ -1102,7 +1102,13 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # mis-filing: whoever pays this entry pays both, and the site list said so before any row
     # arrived to prove it -- the third site had been declared since the table existed with
     # nothing behind it.
-    assert sum(counts) == len(live) == 104, (
+    # **101 -> 103 with [#315](https://github.com/aseeber/PyFiji/issues/315)**, two labels
+    # split across two entries and one of them new: `Help ▸ About ImageJ...` opens
+    # `an unmeasured Java2D advance` at one row, and `Help ▸ Refresh Menus` is a *third* row on
+    # `a menu bar that gains a row after the build`, which had carried `Plugins ▸ Shortcuts`'
+    # two since this table existed. So one ticket moved the vocabulary and an existing entry at
+    # once, which neither #319 nor #380 did.
+    assert sum(counts) == len(live) == 106, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1268,6 +1274,21 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the row goes, and `PlugInFrame.java` stays — put there by `frame_commands`' sentence,
     # which stops *inside* the constructor and still refuses. A set that only ever grows
     # cannot show that distinction; one departure does.
+    #
+    # **Thirty-two as of [#315](https://github.com/aseeber/PyFiji/issues/315)**, whose two
+    # rows add **two** files and not three, and the one they do not add is the reading.
+    # `About ImageJ...` brings both of its: `AboutBox.java` because the refusing class is the
+    # sentence's subject *and* the sentence has to say which statement builds the font, and
+    # `TextRoi.java` because the measurement is taken two calls down in somebody else's class
+    # -- the `GenericDialog.java` shape, one file for where the row stops and one for what it
+    # stops on.
+    #
+    # `Refresh Menus` adds nothing. Its sentence cites `Menus.java:1705-1714` and that file
+    # has been here since `Hotkeys`' two shortcut rows, which wait on the **same mechanism**
+    # through the other of its two ij1 doors. So a third row joining a queue entry can leave
+    # this set flat while adding a citation, which is the inverse of the `WindowManager.java`
+    # entry above: there one row moved its file without changing its mechanism, here one row
+    # joined a mechanism without moving a file.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
@@ -1291,6 +1312,10 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "MemoryMonitor.java", "PlugInFrame.java",
                        "ImportDialog.java", "TextWindow.java",
                        "WindowManager.java",
+                       # #315's two -- see the paragraph above the assertion. Both are
+                       # `About ImageJ...`'s; `Refresh Menus` cites `Menus.java`, which its
+                       # own mechanism's two siblings had already put here.
+                       "AboutBox.java", "TextRoi.java",
                        # **Thirty-three as of
                        # [#335](https://github.com/aseeber/PyFiji/issues/335)**, and all three
                        # of its refusals cite their own class -- the `ThreadLister` convention,

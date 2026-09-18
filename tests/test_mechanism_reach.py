@@ -165,9 +165,24 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     counts rows. So this membership cost a threshold change as well as an entry, and the clause
     that made that visible is this one. The raise from 2 to 3 swept in nothing else, which is
     what the *first* direction below is checking on every run since.
+
+    **Seven back to six with [#315](https://github.com/aseeber/PyFiji/issues/315), and it is
+    the first time this tuple has ever lost a member.** Every move before it added one. `a menu
+    bar that gains a row after the build` left because that ticket gave the mechanism its
+    *second* ij1 door — `Menus.updateImageJMenus`, which `Help ▸ Refresh Menus` takes and
+    `Menus.installPlugin` is not on — and two doors reach more than one row. #306's argument
+    for the membership was *"the two rows that call them are the only rows in ij1 that can"*,
+    which was a true sentence about `installPlugin` and a false one about the mechanism.
+
+    So the loss is the pin's second direction firing on a *widening* rather than on a
+    declaration, which is the case the clause had not yet met: #301 and #380 were both names
+    the calibration derived and the tuple lacked, and this is a name the tuple held and the
+    calibration stopped deriving. `NARROW_REACH` does not move — the reach went past the
+    threshold rather than the threshold past the reach — and #315's own new mechanism,
+    `an unmeasured Java2D advance`, is not narrow at all: `TextRoi.updateBounds` is reached by
+    every row in the tree that builds a text overlay.
     """
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
-                         "a menu bar that gains a row after the build",
                          "java.awt.Graphics2D's own rasterisation",
                          "ij.gui.HistogramWindow",
                          "java.awt.print.PrinterJob",

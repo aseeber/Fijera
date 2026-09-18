@@ -441,13 +441,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the rule this pin keeps finding: the class opens a file and replaces an image in place,
     # and neither of those is a *state write a runner would play back* -- ij1 records
     # `open(path)` from the opener, not from this walk over a directory.
-    assert (recorder_hits, total) == (43, 202)
     # **27 -> 28 with the same ticket**, and the one that joins is the transform, not the
     # filter: `ij1/fht.py` names the interpreter once, at `fourier1D`, whose only caller in
     # the pinned tree is `ij/macro/Functions.java:6226` -- the macro language's
     # `Array.fourier` -- so the name is the one door to a method no menu row reaches,
     # not a mechanism a row waits on. The paragraph above kept the recorder count right
-    # and left this one at 27; the ticket's own final ratchet run was the one that would
+    # **40/192 -> 40/194 with [#315](https://github.com/aseeber/PyFiji/issues/315)**, two
+    # modules and the numerator holding a second consecutive time. `ij1/about_box.py` composes
+    # seven strings and a rectangle and writes no state; `ij1/imagej_updater.py` refuses above
+    # every write `Menus.updateImageJMenus` would do. So the denominator has now moved by five
+    # across three tickets while `recorder_hits` has not moved at all -- which is the reading
+    # the #380 entry above offered and this is the run that tests it: a class that changes
+    # nothing gives `Recorder` nothing to name, and three quarters of the backlog's remaining
+    # rows are classes that refuse before they change anything.
+    assert (recorder_hits, total) == (43, 204)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

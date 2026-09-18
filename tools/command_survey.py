@@ -1158,6 +1158,39 @@ MECHANISM_NAMES = (
     # `java.awt` has no node in the pinned tree, which #290 measured as the failure mode of
     # naming a mechanism a class-graph walk cannot find.
     ("java.awt.Robot", r"java\.awt\.Robot"),
+    # [#315](https://github.com/aseeber/PyFiji/issues/315)'s **one**, over one of `Help`'s two
+    # invariant rows -- and the reason it is only one is the ticket's finding: the other row,
+    # `Refresh Menus`, waits on `a menu bar that gains a row after the build` fourteen entries
+    # up, which has carried `Hotkeys`' two shortcut rows since this table existed.
+    #
+    # **The narrowest entry here, and the only one whose whole absence is a single line of a
+    # committed file.** `Help > About ImageJ...` builds `SansSerif PLAIN 45` at
+    # `AboutBox.java:46` and hands it to `TextRoi` at `:48`; `TextRoi.updateBounds` measures
+    # the line through `stringWidth` (`TextRoi.java:544-547`); and
+    # `src/pyfiji/ij1/font_advances.txt` has rows at 9 through 20 and at 24 and has none at 45.
+    # Six of that row's seven boxes need only what is committed, because `SMALL_FONT` is 20.
+    #
+    # **Named for the advance and not for `ij.gui.TextRoi`**, which is `GenericDialog.addSlider`'s
+    # precedent and for its reason turned around: naming the class would price a module that
+    # deliberately transcribes *one* method of a 743-line file (`text_roi.py`'s docstring: *"What
+    # a reopened overlay needs is a box, so this transcribes the method that computes one and
+    # stops"*), and the class is not what is absent -- `update_bounds` is here, it runs, and it
+    # answers this row's other six boxes. What is absent is one measurement.
+    #
+    # **And the price is two numbers of one rectangle rather than a whole box.**
+    # `fonts.java_font_metrics(45, "SansSerif")` answers with no table at all, so `text[0]`'s
+    # `y` and `height` are already computed correctly -- 14 and 60, which is what
+    # `command-effects.tsv` records -- and the mechanism buys its `x` and `width`. That is why
+    # the name is a measurement and not a font: a font would read as a whole face missing.
+    #
+    # **A mechanism and not a ruling**, for `java.awt.Robot`'s reason exactly: the row is
+    # buildable and the instrument that builds it is committed. `tools/roi_bounds_reference.js`
+    # takes advances under the JVM Fiji bundles and writes that table; it holds neither lock,
+    # and the day it is run at 45 this row runs with no code change. What makes it a mechanism
+    # rather than a gap is that no amount of reading substitutes for it -- the table's own
+    # header records that a computed advance is wrong for 10 to 64 of its 224 characters at
+    # every size in both styles, because Java2D grid-fits through the face's own hinting.
+    ("an unmeasured Java2D advance", r"unmeasured Java2D advance"),
 )
 
 
