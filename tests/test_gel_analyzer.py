@@ -575,6 +575,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     `IJ.logs`, `macro.aborted()` and `prefs.get`, and its §2 adds the half this list *can*
     contribute: a full `snapshot()` before against after, asserting that every one of the 29
     keys stayed put. A blind cell and an unmoved snapshot together say more than either.
+
+    **Forty-seven to forty-nine with [#333](https://github.com/aseeber/PyFiji/issues/333) and
+    fifty with [#337](https://github.com/aseeber/PyFiji/issues/337)**, and the fifteenth
+    reading is `Images to Stack`'s: its cell is the `("log", "threw", "wins")` shape a
+    twenty-ninth time, which is now more than half this list. What that shape has always meant
+    is *ij1's own guard answered the row*, and this one adds the sharpest instance of why the
+    census cannot grade such a cell: the evidence the row's ticket actually turns on is a
+    **suffix the log line does not have** (`ImagesToStack.java:70`), and there is no key for an
+    absent substring in `cs.PRODUCED` or anywhere else. `tests/test_images_to_stack.py` grades
+    it by producing the presence instead — two stacks open, same refusal, longer line.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -594,7 +604,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 49, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 50, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -615,7 +625,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Dilate",
                              "Distance Map", "Erode", "Fill Holes",
                              "Find Commands...", "Gel Analyzer Options...",
-                             "Image Sequence...", "Install...", "Inverse FFT", "LUT... ",
+                             "Image Sequence...",
+                             # **#337's one, and it is the ticket's whole row.** Its cell is
+                             # the `("log", "threw", "wins")` shape a twenty-ninth time and
+                             # the reading is in the docstring: what the row's answer turns on
+                             # is a suffix the log line does **not** carry, and an absence has
+                             # no key here at all.
+                             "Images to Stack",
+                             "Install...", "Inverse FFT", "LUT... ",
                              # #406's one -- see the docstring's thirteenth reading.
                              "Line Width... ",
                              "Make Subset...", "Make Substack...",
@@ -638,15 +655,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and thirty-nine with nothing answerable beside it")
+        "and forty with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 28, (
-        "twenty-eight of the thirty-nine are one shape — a window, a log line and a throw")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 29, (
+        "twenty-nine of the forty are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,

@@ -73,11 +73,19 @@ Derived rather than counted (`tests/test_macros_rows.py`):
 
 | | modules under `src/pyfiji` that spell it |
 | --- | --- |
-| `Recorder` | **36** of 182 |
-| `Interpreter` | **26** of 182 |
+| `Recorder` | **43** of 201 |
+| `Interpreter` | **28** of 201 |
 
-Subtract this ticket's own three modules and the pair is **34 to 23**, which is the gap as it
-stood the moment before the row was answered.
+Subtract this ticket's own three modules **and every module added since** and the pair is
+**34 to 23**, which is the gap as it stood the moment before the row was answered.
+
+The first pair is the live tree and moves with every landing; the second is a counterfactual and
+does not, which is why `tests/test_macros_rows.py` pins them separately and keeps a `LATER_MODULES`
+list for the subtraction. The live pair stood at **36 of 182** when
+[#320](https://github.com/aseeber/PyFiji/issues/320) wrote this table and was still written that
+way four tickets later —
+[#337](https://github.com/aseeber/PyFiji/issues/337) is where it was re-read off the test rather
+than off this paragraph. Read it off `tests/test_macros_rows.py`, not off the numbers above.
 
 Every one of those mentions is a *call site ij1 has and PyFiji does not make*:
 `Recorder.record(...)` at the end of a command, `Recorder.recordOption` inside a dialog reader,

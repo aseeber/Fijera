@@ -1247,21 +1247,27 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     reason.
 
     **The specimen was `Add Slice` until
-    [#388](https://github.com/aseeber/PyFiji/issues/388) built it**, and the substitution is
-    the property working rather than a repair: this assertion is about `NotBuilt` still
-    answering *some* row of this submenu, and the specimen is whichever row has not been
-    built yet. `Images to Stack` is the one nearest the old one — `ij.plugin.ImagesToStack`,
-    the class `StackEditor.convertImagesToStack` constructs in two lines and which
-    `stack_editor` deliberately names as absent rather than gapping, because the missing
-    thing is a class and not an arm.
+    [#388](https://github.com/aseeber/PyFiji/issues/388) built it, and `Images to Stack`
+    until [#337](https://github.com/aseeber/PyFiji/issues/337) built that**, and both
+    substitutions are the property working rather than a repair: this assertion is about
+    `NotBuilt` still answering *some* row of this submenu, and the specimen is whichever row
+    has not been built yet. Two moves in two tickets is what a submenu being worked through
+    looks like, and the day the last one goes this assertion has no specimen left — which is
+    the Destination, and is when this test should be deleted rather than re-pointed.
+
+    `Make Montage...` is the one nearest the row that just left, and not by position:
+    `ij.plugin.MontageMaker` is what *writes* the `xMontage`/`yMontage` keys
+    (`MontageMaker.java:244`) that `ij1/stack_maker.py`'s built row reads back out of `Info`.
+    So the submenu's remaining unbuilt rows include the producer of the one input a built row
+    of the sibling submenu already parses.
 
     The loop above it is the half that does not move: **every** row of the submenu answers a
     click, whichever of the four outcomes it answers with.
     """
     for label in menus.props_commands("Stacks"):
         assert label in executer.COMMANDS, label
-    with pytest.raises(NotTranscribed, match=r"ij\.plugin\.ImagesToStack"):
-        executer.Executer("Images to Stack").run()
+    with pytest.raises(NotTranscribed, match=r"ij\.plugin\.MontageMaker"):
+        executer.Executer("Make Montage...").run()
 
 
 def test_the_animator_rows_keep_their_own_registration_rather_than_a_refusal():
