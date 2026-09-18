@@ -4270,6 +4270,7 @@ def precondition(which, directory):
     arr, labels, display_range = specimen_planes(which)
     path = directory / "s.tif"
     _write_specimen(path, arr, labels, display_range)
+    _write_other(directory / "o.tif")
     imp = _reopen(path)
     imp.title = "s.tif"
     imp.show()
@@ -4380,6 +4381,31 @@ def _write_specimen(path, arr, labels, display_range=None):
     if display_range is not None:
         metadata["min"], metadata["max"] = display_range
     tifffile.imwrite(str(path), arr, imagej=True, metadata=metadata)
+
+
+def _write_other(path):
+    """`o.tif`, the reference's **second** file in the working directory.
+
+    `command_effects.js:2177` copies it into `W` beside `s.tif` on every reset, and
+    `:1973-1979` is what built it: an 8x8 `ByteProcessor` whose (x, y) holds `x*8+y`, saved
+    once and specimen-independent on purpose — *"`File > Open...` opening this must be the
+    same operation on both passes"*. Written through `tifffile` here for `_write_specimen`'s
+    reason: PyFiji has no TIFF writer, and what has to match is the content.
+
+    **This was missing until [#334](https://github.com/aseeber/PyFiji/issues/334)**, and it
+    was invisible until a row read the directory rather than a file in it. `File > Open Next`
+    lists `W`, sorts it, and walks from the current image to the next name; with only `s.tif`
+    staged, the walk wraps straight back onto itself and the row returns having done nothing
+    — one arm short of the `YesNoCancelDialog` both reference specimens recorded. Every row
+    before it took the working directory as a *place* and this one takes it as a *listing*.
+    """
+    import tifffile
+
+    arr = np.zeros((8, 8), np.uint8)
+    for x in range(8):
+        for y in range(8):
+            arr[y, x] = x * 8 + y                  # command_effects.js:1976
+    tifffile.imwrite(str(path), arr, imagej=True)
 
 
 def _reopen(path):

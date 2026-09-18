@@ -981,9 +981,26 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: dependencies were already here — six `image_processor` functions, `image_stack`, the
 #: `GenericDialog` widgets and one function of another row's module. So `MODULES` moving alone
 #: has two different causes now, and neither of them is *"the module is small"*.
-MODULES = 201               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 230         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 69    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **[#334](https://github.com/aseeber/PyFiji/issues/334) moves all three by one (201 -> 202, 230 -> 231, 69 -> 70 on top of #337's), which is the
+#: second lockstep entry and has #333's reason** — `ij1/next_image_opener.py` is `File ▸ Open
+#: Next`, one module whose only raising `def` is the `_refuse` one-raiser, and a one-raiser is
+#: whole-body by construction.
+#:
+#: What is new is the other half of the same commit, and it is the reading these three pins
+#: have not had yet: **the ticket added five transcribed functions to two existing modules and
+#: not one of the counts can see them.** `folder_opener` gained `sort`, `already_sorted`,
+#: `compare_to` and `_sort_range` — `ij.util.StringSorter`'s quicksort, which `getNext:122`
+#: needs — and `ij.py` gained `open_image`, the `IJ.openImage(String)` door this port had never
+#: built. None of the five raises, so all five are invisible here.
+#:
+#: So the ledger's running claim is now two-sided. Six entries say these counts do not measure
+#: what is *refused*; this one says they do not measure what is *built* either. They measure
+#: one shape — a `def` whose body raises — and a ticket that closes a gap by building the thing
+#: moves them exactly as far as a ticket that closes nothing.
+MODULES = 202               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 231         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 70    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -88,7 +88,8 @@ from pyfiji.ij1 import (analyzer, avi_reader, batch_converter, batch_measure,
                         event_listener, executer, fft, fft_custom_filter, fft_math,
                         file_info_virtual_stack, filters3d,
                         fitter, image_info, image_properties, roi_manager, screen_grabber,
-                        images_to_stack, stack_inserter, stack_maker,
+                        images_to_stack, next_image_opener,
+                        stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
                         frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
@@ -4863,6 +4864,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # is a sentence the log line does *not* carry; see
                                   # `docs/wayfinder/images-to-stack-rows.md` §2.
                                   - len(images_to_stack.MENU_ROWS)
+                                  # **`- len(next_image_opener.MENU_GAPS)` as of
+                                  # [#334](https://github.com/aseeber/PyFiji/issues/334)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # seventh `MENU_GAPS`-only term after `new_plugin`'s,
+                                  # `commands`', `profiler`'s, `ROI_DEFAULTS_ROWS`,
+                                  # `printer`'s and `compiler`'s, and the **smallest term
+                                  # this expression has ever taken from a class of its own**:
+                                  # `File` has exactly one row left at the invariant tier.
+                                  #
+                                  # **What it adds is how far the row gets before it stops.**
+                                  # Every earlier `MENU_GAPS`-only term refuses at or within
+                                  # a statement or two of the class door — a window
+                                  # constructor, a dialog layout, a text window. This one
+                                  # lists a directory, sorts the names with a sorter the port
+                                  # did not have, walks a ring to the next name, sniffs that
+                                  # file's type, decodes a TIFF off disk and re-counts the
+                                  # window list, and *then* meets the box. So the term is one
+                                  # and the transcription behind it is two whole methods —
+                                  # which is why `- UNBUILT_ARMS` does not move either: there
+                                  # is one arm, and it is the one that refuses.
+                                  - len(next_image_opener.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
