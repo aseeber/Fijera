@@ -1302,7 +1302,24 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # **Its sibling row on the same commit contributes nothing here**, which is the
             # other half of the reading: the same submenu, the same tier, and a class that
             # runs has no ruling to owe.
-            "Stack" + "Inserter.run"})
+            "Stack" + "Inserter.run",
+            # **#334's one, and it is the answer to the assertion directly below this
+            # literal.** That assertion says `Printer.` + `print` is absent *because
+            # `ij1/printer.py` renamed the method around a Python builtin*. `Next` +
+            # `ImageOpener.open` is the same collision resolved the other way:
+            # `ij1/next_image_opener.py` keeps ij1's name, because `open` is a **method** of
+            # a class and shadows nothing, where `printer`'s was a module-level `def`.
+            #
+            # So the two together are what turn that paragraph from an anecdote into a rule.
+            # This set does not care whether a name collides with a Python builtin; it cares
+            # whether the port had to spend the name to avoid the collision. A method could
+            # keep it and a module function could not, and the residue records exactly that
+            # difference — one absent member and one present one, from one language quirk.
+            #
+            # `Batch` + `Measure.run`'s shape otherwise: the refusing class's own method,
+            # named so the sentence can say where the row stops, on a class this port
+            # transcribes down to the refusing line.
+            "Next" + "ImageOpener.open"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "
