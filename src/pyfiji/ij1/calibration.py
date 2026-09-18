@@ -625,7 +625,7 @@ class Calibration:
         else. So a calibration that differs only in its origin is `equals` and not `==`, and
         the two answers are both correct about different questions.
 
-        **Four callers in ij1, and three of them ask a question the fourth does not.**
+        **Five callers in ij1, and three of them ask a question the other two do not.**
         `ScaleDialog:109`, `ImageProperties:195` and `Calibrator:196` are all *"has the user
         changed anything worth writing back"* — each against a `calOrig` copy of the same
         image's calibration — and every one of them mutates the image's live calibration
@@ -633,10 +633,16 @@ class Calibration:
         object with a copy of itself, not whether the image keeps the change. The six fields
         it does not compare therefore take effect either way, which is the reading
         [#319](https://github.com/aseeber/PyFiji/issues/319) took off
-        `ij1/image_properties.py`'s `apply_properties`. `FFTMath:154` is the fourth and asks
-        whether **two different images** are calibrated alike before it does arithmetic
-        between them — the one site where the short field list is the whole of the answer
-        rather than a formality.
+        `ij1/image_properties.py`'s `apply_properties`. `FFTMath:154` and `ImagesToStack:283`
+        are the other two and both ask whether **two different images** are calibrated alike
+        before doing something across them — the sites where the short field list is the
+        whole of the answer rather than a formality.
+
+        **This paragraph said four for fifty-odd tickets and `ImagesToStack:283` was the one
+        it missed** ([#337](https://github.com/aseeber/PyFiji/issues/337)), which is a claim
+        about ij1's tree that nothing here had ever re-derived.
+        `tests/test_images_to_stack.py` now greps `build/ij1src` for it, so the count has an
+        oracle rather than a reading.
 
         `cal.unit` and `cal.valueUnit` are dereferenced without a null test where `cal` itself
         gets one; neither field can be null, because `setUnit` routes an empty string through

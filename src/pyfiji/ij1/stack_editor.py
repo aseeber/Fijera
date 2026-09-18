@@ -93,14 +93,17 @@ careful reader would write something else:
 
 NOT TRANSCRIBED
 ===============
-Four things, and none of them is on either running row's route.
+Three things, and none of them is on either running row's route.
+
+**It was four until [#337](https://github.com/aseeber/PyFiji/issues/337)**, which built
+`ij.plugin.ImagesToStack` for its own row and left `convertImagesToStack` (`:236-238`) one
+statement from transcribable — so it is transcribed, below. The bullet that stood here said
+*"what is absent is a class, not an arm, and naming a mechanism for it would put something in
+the queue with no row behind it"*; the first half was the reason and the second half is why it
+never joined the queue, and both stopped being true on the same commit. `Commands.run`'s `ij`
+argument is still the same shape and still takes that answer.
 
 * **`convertStackToImages`** (`:240-310`) — `MENU_GAPS`, above.
-* **`convertImagesToStack`** (`:236-238`), two lines that construct `ij.plugin.ImagesToStack`
-  and run it. It has no row on this class — `Image ▸ Stacks ▸ Images to Stack` is
-  `ij.plugin.ImagesToStack` in its own right (`IJ_Props.txt:153`) — so what is absent is a
-  class, not an arm, and naming a mechanism for it would put something in the queue with no
-  row behind it. `Commands.run`'s `ij` argument is the same shape and takes the same answer.
 * **`imp.repaintWindow()`** at `:154` and `:232`, and `imp.updateAndDraw()` at `:151`
   and `:229`. `repaint_window` is the seam and is called; `updateAndDraw` re-points ij1's
   cached processor at the current slice's pixel array before repainting, which ADR 0007
@@ -563,6 +566,35 @@ class StackEditor:
         imp.unlock()                                         # :231
         imp.repaint_window()                                 # :232
         imp.changes = True                                   # :233
+
+    # =======================================================================
+    # Images to Stack
+    # =======================================================================
+
+    def convert_images_to_stack(self):
+        """StackEditor.java:236-238 — one statement, and it was an absence until
+        [#337](https://github.com/aseeber/PyFiji/issues/337).
+
+            public void convertImagesToStack() {
+                (new ImagesToStack()).run("");
+            }
+
+        **`run` never calls it** — `:22-27`'s ladder has `add`, `delete` and `toimages` and
+        no fourth arm — so this is a public entry point of the class and not a row's route.
+        `Image ▸ Stacks ▸ Images to Stack` is `ij.plugin.ImagesToStack` in its own right
+        (`IJ_Props.txt:153`), which is why nothing here reaches it and why this module's
+        header used to record the whole method as *"what is absent is a class"*. The class
+        landed with #337; the statement is one line; so the absence is retired rather than
+        re-argued.
+
+        Imported inside the body, which is this package's convention for a module reaching
+        sideways at call time rather than at import — `ij1/images_to_stack.py` imports
+        `ij1/image_stack.py` and this module does too, and a top-level pair would make the
+        two files' import order matter where nothing else does.
+        """
+        from pyfiji.ij1.images_to_stack import ImagesToStack
+
+        ImagesToStack().run("")                              # :237
 
     # =======================================================================
     # Stack to Images
