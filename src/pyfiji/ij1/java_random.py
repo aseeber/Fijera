@@ -51,7 +51,15 @@ between two libraries.
                     return (int)(seed >>> (48 - bits))
     nextDouble()    (((long)next(26) << 27) + next(27)) * 2**-53
     nextInt()       next(32)
+    nextInt(bound)  one arm for a power of two, one modulo arm with a retry loop
     nextGaussian()  Marsaglia polar, caching the pair's second value
+
+**`nextInt(int)` arrived with [#432](https://github.com/aseeber/PyFiji/issues/432)** and it is
+the first method here with a branch in it. `Process ▸ Noise ▸ Salt and Pepper` is the row that
+needed it (`salt_and_pepper.SaltAndPepper.rand`), and the bound it passes is a *selection's
+width or height* — so which of the two arms runs is decided by whether the user's rectangle
+happens to be a power of two wide. The reference's `nextint` group is fourteen bounds across
+five seeds, which is what makes that a measurement rather than a reading of the javadoc.
 
 **One term is not `Random`'s at all and it is the one that cost a module.** `nextGaussian` ends
 in `StrictMath.sqrt(-2 * StrictMath.log(s) / s)`. `sqrt` is required by IEEE 754 to be correctly
@@ -90,6 +98,12 @@ MASK = (1 << 48) - 1
 
 #: `1.0 / (1L << 53)`, `nextDouble`'s scale. Exact in binary, so the multiply is exact.
 DOUBLE_UNIT = 2.0 ** -53
+
+#: `java.util.Random.BadBound` — the message `nextInt(int)` refuses with. Transcribed as the
+#: string rather than paraphrased, because it is a **cell** of
+#: `docs/wayfinder/salt-and-pepper-reference.tsv`: the reference records the exception ij1's
+#: JDK threw, and a reworded message would disagree with it for no reason anybody could read.
+BAD_BOUND = "bound must be positive"
 
 
 def _to_signed32(value: int) -> int:
@@ -157,6 +171,61 @@ class Random:
         """`nextInt()` — `next(32)`, so the answer spans the whole signed range."""
         return self.next(32)
 
+    def next_int_bound(self, bound: int) -> int:
+        """`nextInt(int bound)` — **two arms and a retry loop**, and the bound picks the arm.
+
+            if (bound <= 0) throw new IllegalArgumentException("bound must be positive");
+            int r = next(31);
+            int m = bound - 1;
+            if ((bound & m) == 0)                       // a power of two
+                r = (int)((bound * (long)r) >> 31);
+            else
+                for (int u = r; u - (r = u % bound) + m < 0; u = next(31))
+                    ;
+            return r;
+
+        A second name rather than a default argument, because Java has two *methods* here and
+        `byte_processor.threshold`/`threshold_two` is this tree's precedent for that shape:
+        one overload per function, named by what distinguishes it, so a citation resolves to
+        one body.
+
+        Three things are load-bearing and only one of them shows in a typical answer.
+
+        * **The power-of-two arm is not `% bound`.** `(bound * (long)r) >> 31` takes the
+          *high* bits of the draw where the modulo takes the low ones, so the two arms give
+          different numbers from the same stream — `nextInt(16)` and `nextInt(17)` on one
+          seed disagree about far more than the range. The `(int)` cast is an identity here
+          and provably so: `(bound & (bound-1)) == 0` with `bound > 0` bounds it at `2**30`,
+          the product at `2**61`, and the shifted result below `2**30`.
+        * **The retry loop is an overflow test, and Python has no overflow.** `u - r + m` is
+          evaluated as a signed 32-bit `int`; it goes negative exactly when `u` fell in the
+          incomplete final block of `[0, 2**31)`, which is `2**31 % bound` values wide. Write
+          it without `_to_signed32` and the loop never runs, the draw count silently changes,
+          and every bound small enough to matter still agrees — which is why the reference
+          carries `1073741825` (`2**30 + 1`, about half its draws rejected) beside
+          `2147483647` (exactly one value in the region, so the loop is unreachable).
+        * **A rejected draw still consumed one.** The stream advances whether or not the
+          value is handed back, so a transcription that skipped the retry desynchronises
+          everything after it. `salt-and-pepper-reference.tsv`'s `rng` column is the 48 bits
+          that catch that.
+
+        The refusal is `ValueError`, which is this tree's stand-in for Java's
+        `IllegalArgumentException` (`tools/duplicator_survey._java_name`), and the message is
+        ij1's JDK's own string so the two sides' `note` cells compare directly.
+        """
+        if bound <= 0:
+            raise ValueError(BAD_BOUND)
+        r = self.next(31)
+        m = bound - 1
+        if (bound & m) == 0:                      # a power of two
+            return (bound * r) >> 31
+        u = r
+        while True:
+            r = u % bound
+            if _to_signed32(u - r + m) >= 0:
+                return r
+            u = self.next(31)
+
     def next_double(self) -> float:
         """`nextDouble()` — **two** draws, 26 bits then 27.
 
@@ -217,3 +286,20 @@ class Random:
         self._next_gaussian = v2 * multiplier
         self._have_next_gaussian = True
         return v1 * multiplier
+
+
+def raw_state(rnd: Random) -> int:
+    """`Random.seed`'s 48 bits, which `java.util.Random` exposes through nothing at all.
+
+    A named door rather than a reach into `_seed`, because this **is** a measured observable:
+    ij1's field is a `private final AtomicLong` and `tools/salt_and_pepper_reference.js` reads
+    it by reflection into the `rng` column of every row it takes. The number says how many
+    times the generator stepped, which is the one thing a picture cannot show — a pixel
+    written twice looks like a pixel written once, and `nextInt`'s retry loop consumes a draw
+    whose only trace is here.
+
+    It is the state *after* the scramble `set_seed` applies, so it is not the seed a caller
+    passed; comparing it across two implementations is comparing their positions in one
+    stream.
+    """
+    return rnd._seed
