@@ -102,7 +102,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_
                         new_plugin, options, recorder,
                         overlay_commands, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
-                        roi_enlarger, roi_scaler, scale_dialog, specify_roi, straightener,
+                        roi_enlarger, roi_scaler, salt_and_pepper,
+                        scale_dialog, specify_roi, straightener,
                         simple_commands, stack_editor, stack_reverser, substack_maker,
                         text_file_reader, text_reader,
                         thread_lister, thresholder, window_organizer, xy_reader, zoom)
@@ -4970,6 +4971,26 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # one, `- UNBUILT_ARMS` does not move, and neither number
                                   # is a reading of what landed.
                                   - len(convolver.MENU_GAPS)
+                                  # **`- len(salt_and_pepper.MENU_ROWS)` as of
+                                  # [#432](https://github.com/aseeber/PyFiji/issues/432)**,
+                                  # one row off `NotBuilt` and one onto `runs` — and the
+                                  # **first term in this expression to empty a ticket key**.
+                                  # `Process ▸ Noise` holds six rows: `filters`' two,
+                                  # `rank_filters`' three and this one, and the only other
+                                  # unanswered one is `Remove Outliers...` at the *invariant*
+                                  # tier. So `Process ▸ Noise @ specimen-dependent` had
+                                  # exactly this row in it, and `BACKLOG_GROUPS` and
+                                  # `TICKETS_BY_SUBMENU` both fall with it where every term
+                                  # above left their keys standing.
+                                  #
+                                  # It is also the smallest transcription this expression has
+                                  # taken a row from — four methods and forty-four lines of
+                                  # ij1 — and the largest *reference* per row: 185 measured
+                                  # rows for one label, because the row draws from a
+                                  # `java.util.Random` nothing can seed and the method it
+                                  # draws through, `nextInt(int)`, is two arms and a retry
+                                  # loop the menu chooses between by the selection's width.
+                                  - len(salt_and_pepper.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5472,6 +5493,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # ij1's own error message is built, not unbuilt, and this is
                                # the first term here that makes the distinction.
                                + len(filler.BUILT_LABELS)
+                               # **`+ len(salt_and_pepper.MENU_ROWS)` as of
+                               # [#432](https://github.com/aseeber/PyFiji/issues/432)**, and
+                               # `MENU_ROWS` rather than `BUILT_LABELS` because the module
+                               # declares no `BUILT_LABELS` at all: that tuple is what tells
+                               # `command_survey.is_built` which *arms* of a multi-label
+                               # module answer a click, and a module with one label has
+                               # nothing to disambiguate. `images_to_stack`'s term above is
+                               # the same spelling for the same reason.
+                               + len(salt_and_pepper.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5734,7 +5764,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: So the two pins move by five and by one on the same commit, which is what a *class*
 #: ticket looks like when its rows happen to fill a submenu's tier: #412's `Binary` emptied
 #: two groups with nine rows and this one empties one with four.
-BACKLOG_GROUPS = 55
+#:
+#: **55 -> 54 with [#432](https://github.com/aseeber/PyFiji/issues/432), and it is #337's
+#: floor case a second time: one group, one row.** `Process > Noise @ specimen-dependent`
+#: held `Salt and Pepper` and nothing else — `Add Noise` and `Add Specified Noise...` went
+#: with #427, `Despeckle` and `Remove NaNs...` are `rank_filters`', and the submenu's sixth
+#: row (`Remove Outliers...`) is at the **invariant** tier under its own key.
+#:
+#: What it adds to #337's entry is that the group and the ticket are **not** the same thing
+#: here, where #337's were. That row's ticket is `ij.plugin.filter.SaltAndPepper @ all
+#: tiers` — a *class* ticket, lifted out of this group by ADR 0014:141's reference rule
+#: rather than by #142's spanning clause — so this pin falls by one and
+#: `TICKETS_BY_SUBMENU` does not move at all. A backlog group is a partition of the rows and
+#: the ticket queue is a different one; #337's floor case had them agree and this one is
+#: where they come apart. See the #432 entry under `TICKETS`.
+BACKLOG_GROUPS = 54
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -6259,7 +6303,16 @@ BACKLOG_GROUPS = 55
 #: What it cost is the drawing: `lineTo`, `drawDot`, `drawRect`, `drawPolygon`, `fillOutside`
 #: and `Roi.drawPixels` across five selection families. `BACKLOG_GROUPS` does not move —
 #: `Edit` and `Analyze` both still hold plainly unbuilt rows of other classes.
-BACKLOG_ROWS = 203
+#:
+#: **203 -> 202 with [#432](https://github.com/aseeber/PyFiji/issues/432)**, one row, and the
+#: smallest fall this pin can take. It is worth an entry for the ratio rather than the
+#: number: the two entries above took five and six rows for one class each, and this one
+#: takes **one row for 185 measured reference rows** — because `ij.plugin.filter.SaltAndPepper`
+#: is forty-four lines whose answer is a draw from a generator nothing can seed, so the
+#: evidence is not *what the pixels became* but *which stream produced them*. A backlog count
+#: is a count of rows and says nothing about that, which is the general form and the reason
+#: this pin has never been the ticket's oracle.
+BACKLOG_ROWS = 202
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -6984,6 +7037,16 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: lifted out of the submenu tickets rather than emptying any: `Edit @ specimen-dependent`,
 #: `Process @ specimen-dependent` and `Process > Noise @ specimen-dependent` all still hold
 #: rows of other classes.
+#:
+#: > **THE THIRD OF THOSE KEYS IS NOW EMPTY AND `TICKETS_BY_SUBMENU` STILL DOES NOT MOVE, AS
+#: > OF [#432](https://github.com/aseeber/PyFiji/issues/432).** The one row of one other
+#: > class that `Process > Noise @ specimen-dependent` was holding is `Salt and Pepper`, and
+#: > building it empties the key — `BACKLOG_GROUPS` falls for it. The submenu half of this
+#: > pin does not, because that row had already been lifted into a **class** ticket by ADR
+#: > 0014:141's reference rule, and a lifted row is still counted in its submenu's backlog
+#: > *group*. The sentence above is kept as written: it was a true reading at #427, and what
+#: > it turns out to have been checking is the group and not the ticket. See the #432 entry
+#: > below `TICKETS`.
 #: **76 → 75 with [#426](https://github.com/aseeber/PyFiji/issues/426), the class half
 #: moving and the submenu half not**, which is the third instance of that split and the
 #: plainest of the three. `ij.plugin.filter.Filler` spans `Edit` and `Analyze`, so #142's
@@ -6996,8 +7059,27 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: built. `BACKLOG_GROUPS` moving at the same time is a separate fact and a coincidence of
 #: shape: a class ticket's rows can empty a submenu group without the submenu ticket going
 #: with them, and here four of the five did.
-TICKETS = 75
-TICKETS_BY_CLASS = 54
+#:
+#: **75 → 74 with [#432](https://github.com/aseeber/PyFiji/issues/432), the class half a
+#: fourth time and by a clause no entry here has yet retired a ticket through:
+#: `ticket_rule`'s *measures*.** `ij.plugin.filter.SaltAndPepper` backs **one** row, so it
+#: spans nothing and #142's spanning clause has no opinion about it; what lifted it into a
+#: class ticket is ADR 0014:141 — a class holding a specimen-dependent row owes a
+#: purpose-built reference, and the reference is per class. `command_survey.tickets` records
+#: that as `why="measures"`, and the four entries above are all `why="spans"` or a submenu.
+#:
+#: So `TICKETS_BY_SUBMENU` does **not** move, and the reason is worth the sentence because
+#: the obvious reading is the wrong one: `Process > Noise @ specimen-dependent` *does* empty
+#: on this commit — `BACKLOG_GROUPS` falls 55 → 54 for exactly that — and the submenu half of
+#: this pin stays at 21 anyway. **The backlog's groups and the ticket queue are two different
+#: partitions of the same rows**, and a row lifted into a class ticket is still in its
+#: submenu's group. Every entry above moves the two pins together and none of them says why
+#: they are allowed to move apart; this is the landing where they do.
+#:
+#: Read against #427's entry three up, which named `Process > Noise @ specimen-dependent` as
+#: one of three keys *still holding rows of other classes*: this is the row it was holding.
+TICKETS = 74
+TICKETS_BY_CLASS = 53
 TICKETS_BY_SUBMENU = 21
 
 
@@ -7282,7 +7364,20 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # together. Its `measures` clause is **idle** — all five rows are specimen-dependent, so
     # a rule keyed on measuring alone would have raised this ticket too. Nine identical
     # signatures now, over four different causes, and the gap has not moved once.
-    assert len(span_only) == 49
+    #
+    # **49 -> 48 with [#432](https://github.com/aseeber/PyFiji/issues/432), gap held at 26,
+    # and it is the first entry in this chain where the two rules raised *different tickets
+    # for the row that left*.** `ij.plugin.filter.SaltAndPepper` backs one row, so the
+    # `spans`-only rule leaves it in `Process > Noise @ specimen-dependent` — a submenu
+    # ticket — while the chosen rule lifts it into a class ticket on the `measures` clause
+    # alone. Building the row empties both, so both counts fall by one and the gap holds.
+    #
+    # That is the **inverse of the entry above**, where `measures` was idle because `spans`
+    # had already raised the ticket; here `spans` is idle and `measures` is the whole reason
+    # the ticket exists. Both clauses have now been seen carrying a discharged ticket alone,
+    # and the gap of 26 has survived both — which is more than ten repetitions of one cause
+    # could say.
+    assert len(span_only) == 48
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -7634,7 +7729,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # count. A spanning class whose rows fill one side's group and not the other's is the
     # one shape in which this rival tracks the chosen rule by accident, and it is the shape
     # #142's spanning clause exists to stop being an accident.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (55, 107)
+    #
+    # **(55, 107) -> (54, 107) with [#432](https://github.com/aseeber/PyFiji/issues/432)**,
+    # the key count alone, and it is the rival's **best** case — the mirror of #427's worst,
+    # over the same submenu key. `ij.plugin.filter.SaltAndPepper` backs one row, so it
+    # couples nothing to anything and the rival's coupling count cannot move; and the row is
+    # the last one in `Process > Noise @ specimen-dependent`, so the key empties and the
+    # rival loses exactly the one line the chosen rule loses. A one-row class is the only
+    # shape in which every rule agrees, because there is nothing to disagree about: no span,
+    # no coupling, one unit of work however it is keyed.
+    #
+    # Which is worth recording beside #427's entry three paragraphs up rather than instead of
+    # it. That one named these three submenu keys as *still holding rows of other classes*;
+    # this row was the holder, and the two entries between them are the whole life of
+    # `Process > Noise @ specimen-dependent` under the rival rule.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (54, 107)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -7757,8 +7866,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # two that moved by two, which is the contrast worth keeping: this rival only diverges
     # when a spanning class's rows straddle a tier, and #412's `Binary` and #352's `FFT` are
     # still the only two that ever have.
+    # **[#432](https://github.com/aseeber/PyFiji/issues/432) is #337's agreement signature
+    # again -- 61/13 -> 60/13**, one off the item count and none off the residual, and it
+    # agrees for the *opposite* reason to the entry above. `ij.plugin.filter.SaltAndPepper`
+    # is **not** in `spanning` — one row spans nothing — so this rival falls through to
+    # `(submenu, tier)` and keys the row by `Process > Noise @ specimen-dependent`, which
+    # that row is the last of. The chosen rule keys it by the class, on the `measures` clause
+    # that neither rival models at all. Two different keys, one item each, both emptied by
+    # one row: this rival is blind to the reason the ticket exists and gets the count right
+    # anyway, which is the failure mode a count cannot show and is why the entry says so.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (61, 13)
+                 else (r["submenu"], r["tier"])) == (60, 13)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

@@ -337,7 +337,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import analyzer, binary, edm, fft_custom_filter, image_math
     from pyfiji.ij1 import filler as filler_module
     from pyfiji.ij1 import filters as filters_module
-    from pyfiji.ij1 import rank_filters, shadows
+    from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -367,11 +367,27 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # check on the *image*, refuse in the filter's second method, and now refuse in the
     # runner's type check on a **bit the flags subtract** — and `is_filter` is blind to it
     # for the same reason it is blind to the other three.
+    #
+    # **[#432](https://github.com/aseeber/PyFiji/issues/432) adds one and it is the entry
+    # above's argument arriving at its limit.** `SaltAndPepper.setup:13` is
+    # `DOES_8G+DOES_8C+SUPPORTS_MASKING` — **67** — so this row declares *one* array type
+    # where #427's six declare four and every other entry in this union declares five. Three
+    # of the four pixel types are turned away by `wrong_type` before `run` is called, and
+    # `command-effects.tsv:269`'s `after_b` is that refusal measured in a running Fiji:
+    # *"Salt and Pepper" requires an image of type: 8-bit grayscale, 8-bit color*.
+    #
+    # It is not a fifth refusal shape — it is the same one the entry above named, with the
+    # subtraction spelled as a sum and taken as far as it goes. What it adds is the reason
+    # `is_filter`'s blindness is the right blindness: the flag word is the *only* type check
+    # this class has, and `SaltAndPepper.add:27` is a bare `(byte[])ip.getPixels()` that
+    # throws `ClassCastException` on the three types the flags exclude. A predicate that
+    # asked what `setup` *returns* rather than whether it exists would have to decide which
+    # of those two answers a row gets, and the runner is what decides it.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
         edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS) | set(
         shadows.MENU_ROWS) | set(filters_module.MENU_ROWS) | set(
-        filler_module.MENU_ROWS), (
+        filler_module.MENU_ROWS) | set(salt_and_pepper.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -380,7 +396,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "cell from Make Binary's — ImageMath's other fourteen as of #307, RankFilters' "
         "nine as of #328, Analyzer's Summarize and Clear Results as of #327, "
         "Binary's nine as of #412, Custom Filter... as of #352, Shadows' nine as of "
-        "#433, and Filters' six as of #427")
+        "#433, Filters' six as of #427, and Salt and Pepper as of #432")
     # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s one is the first
     # `PlugInFilter` here whose *dialog runs inside `setup`*, and that is what
     # `is_filter` has to pick it up for**: `FFTCustomFilter` is a plain `PlugInFilter`
@@ -460,7 +476,15 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # decided by the **selection** rather than by the row — and `is_filter` is blind to it
     # for the fifth time, which is the same thing this predicate has been right about all
     # the way down: it asks whether the class has a `setup`, and never what the `setup` says.
-    assert len(filters) == 64
+    #
+    # **65 as of [#432](https://github.com/aseeber/PyFiji/issues/432)**, one row, and its flag
+    # word is the narrowest this union has held: **67**, `DOES_8G+DOES_8C+SUPPORTS_MASKING`,
+    # one array type where #427's six take four and everything above them takes five. So the
+    # list now spans the whole range of the type declaration, from `DOES_ALL` to a single
+    # `byte[]`, and `is_filter` has been blind to every point on it — which is the sixth time
+    # this comment has said so and the first time the sentence is about a *quantity* rather
+    # than about a shape.
+    assert len(filters) == 65
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

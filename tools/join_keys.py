@@ -607,17 +607,26 @@ POPULATION = {
     # rewrite the table it was handed. Six identical increments is worth saying plainly:
     # this pin is now a ratchet against a `--measure` flag landing with no env table, and
     # reading it off `python tools/join_keys.py` is still the only way to know the number.
-    "sites": 100,
-    "groups": 75,
-    "files": 37,
+    #
+    # 99 -> 100 with [#413](https://github.com/aseeber/PyFiji/issues/413) and 100 -> 101 with
+    # [#432](https://github.com/aseeber/PyFiji/issues/432), a **seventh** and an **eighth** of
+    # the same shape: `convolver_survey.read_env` and `salt_and_pepper_survey.read_env`, each
+    # keying its own `-env.tsv` on `key`. Eight consecutive increments by one is what a
+    # convention looks like, and the only thing that would make the number here worth
+    # trusting is reading it off the tool.
+    "sites": 101,
+    "groups": 76,
+    "files": 38,
     "accumulators": 5,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
-    # #427's `filters-env.tsv` a fifth.
-    "measured": 70,
-    "tables": 70,
+    # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is the latest, and it
+    # moves these two for the same reason every one of them did: the table is new to the tree,
+    # so a `read_env` that resolves to it is a join this population had not counted.
+    "measured": 71,
+    "tables": 71,
     "colliding": 1,
 }
 
@@ -698,6 +707,23 @@ KEYED = (
     # it is a table that was never a map.
     Keyed('convolver_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')",
           '', 'asset:convolver-env.tsv'),
+    # [#432](https://github.com/aseeber/PyFiji/issues/432)'s is the **eighth** consecutive
+    # ticket of this shape, and what it adds is about the *other* cell every one of the seven
+    # before it refused on. `measure` has read `rows.threw` and required **0** since #307;
+    # here nine rows of the table are refusals ij1 makes — six `IllegalArgumentException`s
+    # from `Random.nextInt(0)` and three `ClassCastException`s from `(byte[])ip.getPixels()`
+    # — so `rows.threw == 0` would have refused a correct reference. The check is
+    # `salt_and_pepper_survey.EXPECTED_THREW_GROUPS` instead: a `THREW` inside the three
+    # groups whose finding *is* a refusal is the measurement, and one anywhere else is the
+    # oracle having broken. Same env table, same key, and a cell that stopped being a
+    # yes-or-no and became a question about *where*.
+    #
+    # `read_reference` beside it keys on nothing, as `convolver_survey`'s does and for a
+    # softer reason: the seven-column tuple would be unique, and `--compare` iterates the
+    # table in order anyway because every row is answered by driving PyFiji rather than by
+    # being looked up. An unkeyed reader of a committed table is not an unresolved join.
+    Keyed('salt_and_pepper_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:salt-and-pepper-env.tsv'),
     Keyed('image_census', 'envs', ('what',), "_read(f'image-census-env.{k}.tsv')", '',
           'asset:image-census-env.*.tsv'),
     Keyed('image_census', 'findings', ('label',), "T[f'armed.{spec}']", '',

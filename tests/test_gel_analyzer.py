@@ -585,6 +585,30 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     **suffix the log line does not have** (`ImagesToStack.java:70`), and there is no key for an
     absent substring in `cs.PRODUCED` or anywhere else. `tests/test_images_to_stack.py` grades
     it by producing the presence instead — two stacks open, same refusal, longer line.
+
+    **Fifty-one to fifty-two with [#432](https://github.com/aseeber/PyFiji/issues/432)**, and the
+    sixteenth reading is the sharpest thing this list has to say about the word *unanswerable*.
+    `Salt and Pepper` arrives on the `unanswerable` side and **not** on `blind`: its cell is
+    `wins`, `log`, `threw` and `img.px`, and `img.px` **is** in `cs.PRODUCED`. So the census can
+    answer exactly one of its four keys — and that one key is the one
+    `docs/wayfinder/sampled-cells.tsv:13` forbids any ticket to assert, because
+    `ij.plugin.filter.SaltAndPepper` draws from a `Random` a field initialiser created and no
+    seed can reach.
+
+    **Answerable and assertable are different properties, and this is the first row where they
+    point in opposite directions.** Every earlier entry here is unanswerable because the census
+    carries no channel for what the row did; this one is unanswerable in three channels and
+    *misleading* in the fourth. `tests/test_salt_and_pepper.py` grades the row against 185
+    purpose-built reference rows instead, seeded by reflection into the field ij1 makes
+    unreachable — and the one cell of that table that is a second reading of `img.px` is the
+    `unseeded` group's, whose committed value is the word `differ`.
+
+    Its `after_b` half is worth a line of its own, because it is the only corroboration from a
+    running Fiji that this row's flag word is load-bearing: on the 16-bit specimen the Log
+    carries *"Salt and Pepper" requires an image of type: 8-bit grayscale, 8-bit color*, which
+    is `PlugInFilterRunner`'s type check answering `DOES_8G+DOES_8C`. The reference reaches the
+    same declaration from underneath, as the `ClassCastException` at `SaltAndPepper.java:27`
+    that fires when nothing checks first.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -604,7 +628,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 51, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 52, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
