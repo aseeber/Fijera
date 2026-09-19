@@ -256,11 +256,24 @@ def test_the_population_is_four_times_the_tickets_figure():
     `System.out.println` and so made `Shadows Demo`'s refusal measurable at all. So the
     fourth instance of one structure carries a fourth distinct reason for the join to exist,
     which is the observation the entry above could not make from three.
+
+    97/34/72 -> 98/35/73 with [#427](https://github.com/aseeber/PyFiji/issues/427), a
+    **fifth**, and the reason it carries is of a different *kind* from the four above.
+    `filters_survey.read_env` is the same shape — a new group, in a file that held no join,
+    over a table nothing else keys — and the cell it reads back is `macro.options`, which
+    the three references before it also record. What differs is what that cell **is**: for
+    them it is provenance, a note about the JVM the run happened in, because each installed
+    an options string around one group. `ij.plugin.filter.Filters` builds a `GenericDialog`
+    inside `run` (`Filters.java:74-76`) rather than in a `showDialog` the runner could
+    decline to call, so the string is in force from the first row of that table to the last
+    and **every** `noise` row was measured under it. The join is therefore load-bearing for
+    a fifth reason and the reason is a *precondition* rather than a fact about the JVM —
+    which is what four instances of one structure could not show and a fifth could.
     """
     found = jk.sites()
-    assert len(found) == 97
-    assert len({s.tool for s in found}) == 34
-    assert len(jk.groups(found)) == 72
+    assert len(found) == 98
+    assert len({s.tool for s in found}) == 35
+    assert len(jk.groups(found)) == 73
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -840,7 +853,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "97 sites in 34 file(s), 72 groups" in out
+    assert "98 sites in 35 file(s), 73 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

@@ -1711,6 +1711,40 @@ DIV_BY_ZERO_VALUE = Key(
          "session's division.",
 )
 
+NOISE_SD = Key(
+    "noise.sd", 25.0,
+    load="Filters.java:11, a static field initialiser",
+    save="Prefs.java:506, from Filters.getSD()",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="The standard deviation `Process ▸ Noise ▸ Add Specified Noise...` opens with, "
+         "and **the second key here that reaches a pixel value** after DIV_BY_ZERO_VALUE "
+         "([#427](https://github.com/aseeber/PyFiji/issues/427)). Undotted, so "
+         "`Prefs.getDouble` reads it straight.\n"
+         "\n"
+         "**It is not a dialog default, it is a session's memory of the last answer.** "
+         "`Filters.java:81` assigns `sd = gd.getNextNumber()` into the same static the "
+         "initialiser filled, so typing 7 into the dialog changes what the *next* click "
+         "offers — and `Prefs.java:506` writes that static out on exit through "
+         "`Filters.getSD()` (`:91-93`), the accessor the class exists to expose. So this "
+         "is one of the few settings a user changes without visiting "
+         "`Edit ▸ Options` at all.\n"
+         "\n"
+         "**`Process ▸ Noise ▸ Add Noise` does not read it.** That row is "
+         "`ip.noise(25.0)` (`Filters.java:65`), a literal — so the two rows agree only "
+         "on a fresh install, and a file holding `noise.sd=40` makes the two neighbouring "
+         "menu items do different things with no visible reason. The literal and the "
+         "default being the same number is what hides it; `filters-reference.tsv`'s "
+         "`sd` group sets the static and drives both rows, which is the only way to tell "
+         "them apart.\n"
+         "\n"
+         "A `CLASS_LOAD` read, like DIV_BY_ZERO_VALUE's — a `private static double` "
+         "initialiser rather than a `static {}` block, but fixed for the life of the JVM "
+         "just the same until the dialog overwrites it. **Not in `REGISTRY`**, and for the "
+         "same reason as that key and `.javac.target`: that tuple is the startup-read set, "
+         "and a plugin class's initialiser runs the first time the plugin does.",
+)
+
 THREADS = Key(
     "threads", 0,
     load="Prefs.java:691-699, Prefs.getThreads() — lazily, into a static",
@@ -1867,12 +1901,21 @@ FULL_RANGE_16BIT_INVERSIONS = Key(
          "\n"
          "**The one reader is `ShortProcessor.java:583`, inside `invert()`**: with the "
          "field set a 16-bit inversion is taken about the full 0..65535, and clear it is "
-         "taken about the image's own range. So this setting reaches pixels — through a "
-         "method PyFiji has not transcribed. `short_processor.py` has no `invert`, and "
-         "`Edit ▸ Invert` is not built. The key exists so that "
-         "`Edit ▸ Options ▸ Conversions...` writes what ij1 writes; the arithmetic it "
-         "selects is refused **by name** at the site that would read it, which is "
-         "`options.NOT_TRANSCRIBED['full']`.\n"
+         "taken about the image's own range. So this setting reaches pixels — and since "
+         "[#427](https://github.com/aseeber/PyFiji/issues/427) it reaches PyFiji's too. "
+         "`short_processor.invert` is that method and `Edit ▸ Invert` is the row; "
+         "`image_processor.invert` is where this key is read, beside "
+         "`DEFAULT_16BIT_RANGE`, which is the other half of the `if` arm's `range`. Both "
+         "arms are measured — `filters-reference.tsv`'s `invert16` group drives the same "
+         "specimens with the field set and clear, which is the only way to see the "
+         "branch at all.\n"
+         "\n"
+         "Until that ticket the key existed so that "
+         "`Edit ▸ Options ▸ Conversions...` wrote what ij1 writes and the arithmetic it "
+         "selects was refused **by name** at the site that would read it, in "
+         "`options.NOT_TRANSCRIBED['full']`. That entry is gone; `options.py`'s docstring "
+         "records the retirement, because a named shortfall being retired is the evidence "
+         "that naming it was worth doing.\n"
          "\n"
          "So a fresh Fiji cannot have this true — like OPEN_GRAYSCALE_JPEGS_AS_RGB, "
          "`False` here is a property of the application rather than a reading of one "

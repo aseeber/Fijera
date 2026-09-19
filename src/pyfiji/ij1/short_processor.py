@@ -263,21 +263,29 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
     """
     if op not in image_processor.TABLE_OPS and op != image_processor.ABS:
         raise shortfall.NotTranscribed(
-            f"ShortProcessor.process's op {op} (:479-565): INVERT (:495-497), FILL "
-            f"(:498-500) and GAMMA (:518-523) have no caller in PyFiji")
+            f"ShortProcessor.process's op {op} (:479-565): FILL (:498-500) and GAMMA "
+            f"(:518-523) have no caller in PyFiji")
 
     offset = 32768 if signed_16_bit else 0                 # :483
-    # `min2` (`:484`) and `range` (`:481`) are read here by ij1 and **not** here, because
-    # the only two arms that use them are `INVERT` and `GAMMA` and neither has a caller.
-    # Named rather than computed and discarded: a variable no arm reads is a line a reader
-    # has to prove inert, and `dmin` is still a parameter because it is half of what
-    # `Plane.range()` had to resolve for `max2`.
+    # `range` (`:481`) is read here by ij1 and **not** here, because the only arm that uses
+    # it is `GAMMA` and that has no caller. Named rather than computed and discarded: a
+    # variable no arm reads is a line a reader has to prove inert.
+    min2 = int(float_processor.java_int(float(dmin))) - offset             # :484
     max2 = int(float_processor.java_int(float(dmax))) - offset             # :485
     int_value = int(float_processor.java_int(float(value)))                # :487
 
     v1 = np.asarray(pixels, dtype=np.int64) - offset       # :492
 
-    if op == image_processor.SET:                          # :502
+    if op == image_processor.INVERT:                       # :494-497
+        # **`min2` had no reader here until
+        # [#427](https://github.com/aseeber/PyFiji/issues/427)**, and the absence was a live
+        # defect rather than a tidy omission: `INVERT` joined `TABLE_OPS` on #412 for the
+        # *8-bit* table's sake, which made it pass the guard above — and with no arm of its
+        # own it fell through this chain to the `else`, which is `MAXIMUM`. No caller
+        # existed, so nothing was wrong on any row; `Edit ▸ Invert` is the caller that would
+        # have found it, and this is the ticket that built it.
+        v2 = float_processor.java_int_sum(max2 - float_processor.java_int_sum(v1 - min2))
+    elif op == image_processor.SET:                        # :502
         v2 = np.full(v1.shape, int_value, dtype=np.int64)
     elif op == image_processor.ADD:                        # :505
         # `int` arithmetic, so it wraps rather than widening — `float_processor
@@ -323,6 +331,88 @@ def process(pixels, op, value, signed_16_bit=False, dmin=0.0, dmax=0.0):
     # wraps negative, which the clamp reads as 0 rather than as 65535.
     v2 = float_processor.java_int_sum(np.asarray(v2, dtype=np.int64) + offset)   # :557
     return np.clip(v2, 0, 65535).astype(np.uint16)         # :558-562
+
+
+def invert(pixels, dmin, dmax, signed_16_bit=False, roi=None,
+           full_range=False, default_range=0):
+    """`invert()`, ShortProcessor.java:582-598 — **an override, and the range is the point.**
+
+        if (ij.Prefs.fullRange16bitInversions) {
+            int range = 65536;
+            int defaultRange = ij.ImagePlus.getDefault16bitRange();
+            if (defaultRange>0 && !isSigned16Bit())
+                range = (int)Math.pow(2,defaultRange);
+            setMinAndMax(0, range-1);
+            process(INVERT, 0.0);
+            resetMinAndMax();
+        } else {
+            double min2 = getMin();
+            double max2 = getMax();
+            resetMinAndMax();
+            process(INVERT, 0.0);
+            setMinAndMax(min2,max2);
+        }
+
+    Returns `(pixels, (dmin, dmax))`, because **both arms end somewhere different** and the
+    range they end at is as much of this method's answer as the pixels are.
+
+    **The `else` arm's `resetMinAndMax()` is before the `process` and not after it**, which
+    is the line a reader skims past and the one that decides the arithmetic:
+    `ShortProcessor.process` reads `getMin()`/`getMax()` at `:481-485`, so by resetting
+    first ij1 makes the inversion be about the image's **actual pixel extremes** rather than
+    about whatever window Brightness/Contrast had left on screen. The old window is then put
+    back at the end, so the row changes the pixels and leaves the display alone. On an image
+    whose range was never touched the two are the same numbers and nothing shows; on one
+    that has been windowed they are not, and the pixels ij1 writes are the ones the *reset*
+    range implies.
+
+    **The `if` arm inverts about a power of two and then rescans**, so it is the opposite
+    trade: fixed arithmetic, moving display. `Prefs.fullRange16bitInversions` selects it and
+    is `False` on every fresh install — `prefs.FULL_RANGE_16BIT_INVERSIONS` records that it
+    is never loaded and never saved, so only `Edit ▸ Options ▸ Conversions...` and a macro
+    can set it. `default_range` is `ImagePlus.getDefault16bitRange()`
+    (`ImagePlus.java:3199-3201`), a session value whose validated spellings are 8, 10, 12,
+    14, 15 and 16 (`:3193-3197`) and whose unset value is 0 — at which `range` stays 65536
+    and the arm inverts about the whole 16-bit span.
+
+    `(int)Math.pow(2,defaultRange)` is a `double` raised and narrowed; every validated
+    exponent is exact in a `double`, so the cast is not a rounding question.
+
+    **`isSigned16Bit()` gates only the `if` arm's `range`** and not the arithmetic: `process`
+    subtracts and re-adds `offset` around every arm (`:492`, `:557`), and for `INVERT` the
+    three appearances cancel exactly as they do for `ADD` — so a signed image's inversion is
+    about its raw 0..65535 samples either way. The gate is there so that a signed image is
+    not given a 2**12 window it cannot hold.
+    """
+    src = np.asarray(pixels, dtype=np.uint16)
+    if full_range:                                                        # :583
+        span = 65536                                                      # :584
+        if default_range > 0 and not signed_16_bit:                       # :586
+            span = int(2.0 ** default_range)                              # :587
+        out = _invert_pixels(src, 0.0, float(span - 1), signed_16_bit, roi)   # :588-589
+        return out, (float(out.min()), float(out.max()))                  # :590, reset
+    # `:592-594` — the two reads, then the reset, then the process. See the docstring for
+    # why the order of those three is the whole of the arm.
+    out = _invert_pixels(src, float(src.min()), float(src.max()), signed_16_bit, roi)
+    return out, (float(dmin), float(dmax))                                # :596
+
+
+def _invert_pixels(src, lo, hi, signed_16_bit, roi):
+    """`process(INVERT, 0.0)` over the roi rectangle, with the range already resolved.
+
+    A helper rather than a call to `image_processor.process` because that function resolves
+    the range off the `Plane` and `invert` above has just decided what the range must be —
+    which is the one thing a caller of `process` never gets to say.
+    """
+    out = np.array(src, dtype=np.uint16, copy=True)
+    height, width = out.shape
+    x, y, w, h = ((0, 0, width, height) if roi is None
+                  else tuple(int(v) for v in roi))
+    if w <= 0 or h <= 0:
+        return out
+    out[y:y + h, x:x + w] = process(out[y:y + h, x:x + w], image_processor.INVERT, 0.0,
+                                    signed_16_bit, lo, hi)
+    return out
 
 
 def apply_table(pixels, table, rect=None):
@@ -411,7 +501,7 @@ def threshold(pixels, level):
     return out, (float(out.min()), float(out.max()))
 
 
-def noise(pixels, standard_deviation):
+def noise(pixels, standard_deviation, roi=None):
     """noise, ShortProcessor.java:1178-1200 — `ByteProcessor`'s loop over a wider range.
 
         do {
@@ -436,18 +526,27 @@ def noise(pixels, standard_deviation):
       `iprange`, which the reference records as `0/65535` on every row. Transcribed as the
       returned range so the line has somewhere to be, with the note that its one caller
       overwrites it.
+
+    **`roi` arrived with [#427](https://github.com/aseeber/PyFiji/issues/427)** —
+    `:1186-1188` walks the selection, and `byte_processor.noise` says what a rectangle costs
+    the shared stream. `resetMinAndMax` at `:1199` is **not** roi-aware: it scans the whole
+    plane, so a noisy rectangle can move a 16-bit image's display range on the strength of
+    pixels the row never touched.
     """
     rnd = image_processor._reseed()                       # :1179-1183
     out = np.array(pixels, dtype=np.uint16, copy=True)
-    flat = out.reshape(-1)
-    for i in range(flat.size):
-        while True:
-            ran = image_plus.java_round_to_int(
-                rnd.next_gaussian() * standard_deviation)  # :1191
-            v = int(flat[i]) + ran                        # :1192
-            if 0 <= v <= 65535:                           # :1193
-                flat[i] = v                               # :1194
-                break                                     # :1195
+    height, width = out.shape
+    x, y, w, h = ((0, 0, width, height) if roi is None
+                  else tuple(int(v) for v in roi))
+    for row in range(y, y + h):                           # :1186
+        for column in range(x, x + w):                    # :1188
+            while True:
+                ran = image_plus.java_round_to_int(
+                    rnd.next_gaussian() * standard_deviation)  # :1191
+                v = int(out[row, column]) + ran           # :1192
+                if 0 <= v <= 65535:                       # :1193
+                    out[row, column] = v                  # :1194
+                    break                                 # :1195
     return out, (float(out.min()), float(out.max()))      # :1199, resetMinAndMax
 
 
@@ -466,12 +565,13 @@ def convolve3x3(pixels, kernel, roi=None):
     neither rounds nor clamps, and the RGB arm drops the rounding term. Four overrides,
     three arithmetics.
 
-    **The switch this arm sits in is transcribed one arm deep.** `filter3x3`'s `BLUR_MORE`
-    (`:688-699`) and `FIND_EDGES` (`:700-715`) back `Process ▸ Smooth` and
-    `Process ▸ Find Edges`, which are separate backlog rows with references of their own
-    that nobody has taken; computing them here would be building two rows' answers out of
-    this one's evidence. `byte_processor._UNREAD_ARMS` names the same five one class over,
-    and this is the second place that list is load-bearing.
+    **The switch this arm sits in is transcribed three arms deep as of
+    [#427](https://github.com/aseeber/PyFiji/issues/427)**: `filter_` below is `filter3x3`'s
+    `BLUR_MORE` (`:688-699`) and `FIND_EDGES` (`:700-715`), which back `Process ▸ Smooth`
+    and `Process ▸ Find Edges` on a 16-bit image. Those are the whole switch —
+    `ShortProcessor.filter3x3` has **three** cases where `ByteProcessor.filter` has seven,
+    and the four it lacks are the median and the two morphology pairs, which is why
+    `ImageProcessor.medianFilter()` is documented *"Requires 8-bit or RGB"* (`:2266`).
 
     **The `int` accumulator is reachable here in a way it is not for 8-bit pixels.** Nine
     terms of up to 65535 need a coefficient above 3,641 to pass `Integer.MAX_VALUE`, which
@@ -496,4 +596,76 @@ def convolve3x3(pixels, kernel, roi=None):
     total = float_processor.java_int_div(
         total + float_processor.java_int_div(scale, 2), scale)        # :728
     out[ry:ry + rh, rx:rx + rw] = np.clip(total, 0, 65535).astype(np.uint16)  # :729-731
+    return out
+
+
+def filter_(pixels, filter_type, roi=None):
+    """`filter(int)` -> `filter3x3(type, null)`, ShortProcessor.java:647-649 and :686-715.
+
+    **The same window as `convolve3x3` above and a different pair of arithmetics**, which is
+    the whole reason this is a separate function rather than a kernel:
+
+        case BLUR_MORE:                                                   :688-699
+            pixels[p] = (short)((v1+v2+v3+v4+v5+v6+v7+v8+v9+4)/9);        :698
+        case FIND_EDGES:                                                  :700-715
+            double sum1 = v1 + 2*v2 + v3 - v7 - 2*v8 - v9;                :711
+            double sum2 = v1 + 2*v4 + v7 - v3 - 2*v6 - v9;                :712
+            double result = Math.sqrt(sum1*sum1 + sum2*sum2);             :713
+            if (result>65535.0) result = 65535.0;                         :714
+            pixels[p] = (short)result;                                    :715
+
+    **`BLUR_MORE` is `ByteProcessor`'s line with the bound widened and the clamp removed**,
+    and the removal is safe by construction rather than by inspection: nine `&0xffff` terms
+    plus 4 divided by 9 cannot exceed 65535, so the `(short)` cast at `:698` truncates
+    nothing. `ByteProcessor.java:600` is character for character the same expression. The
+    two disagree only about the border, and that difference is this function's other half —
+    there is **no `filterEdge` here**. `filter3x3` walks the roi and clamps its window at
+    the plane's edge, so a 16-bit `Smooth` treats the border ring by replication where an
+    8-bit one runs a separate loop to do the same thing. Same answer, two codepaths, and
+    they part company on a 1-pixel-wide image: `ByteProcessor.filter` short-circuits into
+    `filterEdge` at `:571-574` and this returns having written the column from a collapsed
+    window. **No menu row can tell them apart**, because `ImageProcessor.smooth` and
+    `findEdges` guard on `width>1` above both — so that divergence is reachable only from a
+    caller of `filter(int)` that has no guard, and `ij.plugin.filter.Filters` has none.
+
+    **`FIND_EDGES` is computed in `double` where the byte arm is in `int`**, so the two
+    arms of one operation round in different widths. On 16-bit inputs the difference is
+    unobservable — the sums are exact in both — and it is transcribed as ij1 has it because
+    the *clamp* is not unobservable: `result>65535.0` is a `double` comparison against an
+    unreachable bound (nine terms of at most 65535 give at most 4*65535*sqrt(2) ≈ 370,000,
+    so the clamp does fire) and the `(short)` narrowing after it would wrap rather than
+    saturate if it did not.
+
+    `pixels2` is not a parameter here where `byte_processor.filter_` has one:
+    `ShortProcessor.getPixelsCopy` honours `snapshotCopyMode` exactly as the byte one does
+    (`:381-390`), and `Filters.run` sets the flag before all three of its 3x3 rows — but the
+    flag is only observable when the snapshot **differs** from the pixels, and the runner
+    takes its snapshot immediately before `run`. `byte_processor.filter_`'s docstring is the
+    long form of that argument; the parameter is there because #412's `Binary` has a caller
+    that could hold a stale one, and nothing here does.
+    """
+    if filter_type not in (image_processor.BLUR_MORE, image_processor.FIND_EDGES):
+        raise shortfall.NotTranscribed(
+            f"ShortProcessor.filter3x3 (:654-735) has three cases and PyFiji reaches "
+            f"CONVOLVE through convolve3x3; filter type {filter_type} is not one of "
+            f"BLUR_MORE or FIND_EDGES and this class has no arm for it")
+    src = np.asarray(pixels, dtype=np.uint16)                # :671, getPixelsCopy
+    out = np.array(src, dtype=np.uint16, copy=True)
+    window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
+    if rw <= 0 or rh <= 0:
+        return out
+    v = [w.astype(np.int64) for w in window]
+    if filter_type == image_processor.BLUR_MORE:
+        total = v[0] + v[1] + v[2] + v[3] + v[4] + v[5] + v[6] + v[7] + v[8]
+        result = float_processor.java_int_div(total + 4, 9)               # :698
+    else:
+        # `double` throughout, per `:711-713`. The terms are integers small enough to be
+        # exact in a `double`, so the width is a statement about ij1's arm rather than a
+        # source of a different answer — see the docstring.
+        f = [w.astype(np.float64) for w in v]
+        sum1 = f[0] + 2 * f[1] + f[2] - f[6] - 2 * f[7] - f[8]            # :711
+        sum2 = f[0] + 2 * f[3] + f[6] - f[2] - 2 * f[5] - f[8]            # :712
+        result = np.sqrt(sum1 * sum1 + sum2 * sum2)                       # :713
+        result = np.minimum(result, 65535.0)                              # :714
+    out[ry:ry + rh, rx:rx + rw] = np.asarray(result).astype(np.uint16)    # :698 / :715
     return out

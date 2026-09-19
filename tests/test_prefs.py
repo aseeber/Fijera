@@ -333,6 +333,14 @@ def test_the_read_keys_are_the_thirteen_the_decisions_name():
 
     A list rather than a count, deliberately: a build ticket that adds a read key has to name it
     here, which is how the ADR's decision stays a decision rather than a number that drifts.
+
+    **`noise.sd` is a read key and is deliberately not here**
+    ([#427](https://github.com/aseeber/PyFiji/issues/427)), for `div-by-zero`'s and
+    `.javac.target`'s reason: this tuple is the **startup**-read set, and `Filters.sd` is a
+    field initialiser of a plugin class, so ij1 reads it the first time
+    `Process ▸ Noise ▸ Add Specified Noise...` is clicked and not at launch.
+    `tests/test_filters.py` is where that membership is asserted from the other side, as
+    `tests/test_compiler_rows.py` does for `.javac.target`.
     """
     read = {k.name for k in prefs.REGISTRY if k.read_from_file}
     assert read == {"roicolor", "showcolor", "fcolor", "bcolor", "menu.size",

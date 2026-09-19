@@ -367,6 +367,20 @@ def cubic(x: float) -> float:
     return z
 
 
+#: `ImageProcessor.java:58` — `filter(int)`'s six types, and **the declaration is one line
+#: whose six names reach four different switches that do not agree about how many of them
+#: exist**. `ByteProcessor.filter` has all six plus `ERODE` and `DILATE` (which are
+#: `ByteProcessor`'s own, not on this line); `ShortProcessor.filter3x3` and
+#: `FloatProcessor.filter3x3` have three each — `BLUR_MORE`, `FIND_EDGES`, `CONVOLVE` — and
+#: silently do nothing for the rest; `ColorProcessor.filter` is an `if`-chain over four of
+#: them with `blurMore()` as its **`else`**, so a `ColorProcessor` asked for
+#: `CONVOLVE` by this door gets a 3x3 mean.
+#:
+#: They lived in `byte_processor` until [#427](https://github.com/aseeber/PyFiji/issues/427)
+#: gave the other three classes an arm, and that module re-exports them.
+BLUR_MORE, FIND_EDGES, MEDIAN_FILTER, MIN, MAX, CONVOLVE = 0, 1, 2, 3, 4, 5
+
+
 def neighbourhood_3x3(pixels: np.ndarray, roi=None):
     """The `p3`/`p6`/`p9` pointer walk three `convolve3x3` overrides share, as nine views.
 
@@ -458,6 +472,215 @@ def convolve3x3(plane: Plane, kernel, roi=None) -> Plane:
     if plane.image_type == GRAY16:                           # ShortProcessor.java:643
         return plane.like(short_processor.convolve3x3(plane.pixels, kernel, rect))
     return plane.like(byte_processor.convolve3x3(plane.pixels, kernel, rect))
+
+
+def filter_(plane: Plane, filter_type: int, roi=None, pixels2=None) -> Plane:
+    """`filter(int)`, ImageProcessor.java:2263 — **abstract, and the four overrides do not
+    even agree on how many types there are.**
+
+        ByteProcessor.java:568-682      seven, plus a separate filterEdge for the border
+        ShortProcessor.java:647-649     three, through filter3x3; the rest do nothing
+        FloatProcessor.java:576-578     three, the same way
+        ColorProcessor.java:1194-1205   an if-chain over four, whose else is blurMore()
+
+    So `filter(MEDIAN_FILTER)` is a median on 8-bit, **nothing** on 16- and 32-bit, and a
+    median again on RGB; `filter(CONVOLVE)` is a convolution with a null kernel — a
+    `NullPointerException` — on the two `filter3x3` classes and a 3x3 **mean** on RGB. Each
+    module says what its own class does; this is the one place the four are side by side.
+
+    `pixels2` is `getPixelsCopy`'s snapshot arm and only `ByteProcessor.filter_` takes one;
+    `byte_processor.filter_`'s docstring is why, and the other three classes' docstrings say
+    why it is unobservable for them.
+
+    Reached by `smooth` and `find_edges` below, and by nothing else in PyFiji.
+    """
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor
+    from pyfiji.ij1 import short_processor
+
+    rect = set_roi(plane, roi)
+    if plane.image_type == COLOR_RGB:                        # ColorProcessor.java:1194
+        return plane.like(color_processor.filter_(plane.pixels, filter_type, rect))
+    if plane.image_type == GRAY32:                           # FloatProcessor.java:576
+        return plane.like(float_processor.filter_(plane.pixels, filter_type, rect))
+    if plane.image_type == GRAY16:                           # ShortProcessor.java:647
+        return plane.like(short_processor.filter_(plane.pixels, filter_type, rect))
+    return plane.like(byte_processor.filter_(plane.pixels, filter_type, rect,
+                                             pixels2=pixels2))
+
+
+def smooth(plane: Plane, roi=None, pixels2=None) -> Plane:
+    """`smooth()`, ImageProcessor.java:1633-1637 — `if (width>1) filter(BLUR_MORE);`
+
+    **Not overridden by any subclass**, so the width guard is on all four paths — including
+    RGB, where it is the difference between this row and `find_edges` below.
+
+    `width` is the **image's**, not the selection's, so a one-column selection on a wide
+    image smooths and a one-column image does not. The guard is what stops
+    `ByteProcessor.filter`'s own `width==1` arm at `:571-574` from running `filterEdge` over
+    the column — that arm is reachable only from a caller without a guard, and inside
+    `ij.plugin.filter.Filters` there is none.
+    """
+    if plane.width > 1:                                      # :1634
+        return filter_(plane, BLUR_MORE, roi, pixels2)       # :1635
+    return plane
+
+
+#: `ImageProcessor.java:1641-1643` — `sharpen()`'s kernel, and **it sums to 4**, which is
+#: what makes this the first menu row in PyFiji to reach `convolve3x3`'s `scale != 1`
+#: arithmetic. `Process ▸ Shadows`' eight kernels all sum to 1
+#: ([#433](https://github.com/aseeber/PyFiji/issues/433)), so the `(sum + scale/2)/scale`
+#: rounding term and Java's truncating division were dead on every row that had reached this
+#: door before [#427](https://github.com/aseeber/PyFiji/issues/427). Here `scale/2` is 2 and
+#: every 8-bit and 16-bit pixel is rounded rather than truncated.
+SHARPEN_KERNEL = (-1, -1, -1,
+                  -1, 12, -1,
+                  -1, -1, -1)
+
+
+def sharpen(plane: Plane, roi=None) -> Plane:
+    """`sharpen()`, ImageProcessor.java:1639-1646 — the kernel above and `convolve3x3`.
+
+    **It is not a `filter` type**, which is the whole reason `Process ▸ Sharpen` behaves
+    unlike its two neighbours in the menu. `smooth` and `find_edges` go through
+    `filter(int)`, where the 8-bit class hands its border ring to `filterEdge` and the RGB
+    class either splits into three planes or writes the packed word directly; this goes
+    through `convolve3x3`, where the 8-bit class has no edge pass at all and the RGB class
+    writes **only the interior**. So on an RGB image `Sharpen` leaves the border untouched
+    and `Smooth` does not, and that is one override's difference rather than a rule about
+    sharpening.
+
+    Not overridden anywhere, so the `width>1` guard holds on all four types.
+    """
+    if plane.width > 1:                                      # :1640
+        return convolve3x3(plane, SHARPEN_KERNEL, roi)       # :1644
+    return plane
+
+
+def find_edges(plane: Plane, roi=None, pixels2=None) -> Plane:
+    """`findEdges()`, ImageProcessor.java:1648-1652 — `if (width>1) filter(FIND_EDGES);`
+
+    **`ColorProcessor` overrides it and drops the guard** (`ColorProcessor.java:820-822` is
+    a bare `filterRGB(RGB_FIND_EDGES, 0.0)`) — **and the guard comes back one level down**,
+    because that arm calls `r.findEdges()` on three `ByteProcessor`s and those inherit *this*
+    method. So a one-pixel-wide image of every type is returned unfiltered, and the override
+    changes nothing a caller can see.
+
+    That is a correction rather than an observation: the transcription read the override as
+    an exemption and `filters-reference.tsv`'s `columnRGB` row said otherwise, which is the
+    whole argument for measuring a row instead of reading it.
+    `color_processor.filter_rgb`'s docstring has the sharp form — `RGB_MIN` and `RGB_MEDIAN`
+    call `filter` directly and really are unguarded, so `RGB_FIND_EDGES` is the one arm of
+    the twelve whose per-plane call is wrapped.
+    """
+    if plane.image_type == COLOR_RGB:                        # ColorProcessor.java:820
+        from pyfiji.ij1 import color_processor
+
+        rect = set_roi(plane, roi)
+        return plane.like(color_processor.find_edges(plane.pixels, rect))
+    if plane.width > 1:                                      # :1649
+        return filter_(plane, FIND_EDGES, roi, pixels2)      # :1650
+    return plane
+
+
+def invert(plane: Plane, roi=None) -> Plane:
+    """`invert()`, ImageProcessor.java:2164 — `process(INVERT, 0.0)`, **and two overrides.**
+
+        ImageProcessor.java:2164     process(INVERT, 0.0) — the private 256-entry LUT
+        ShortProcessor.java:582-598  its own, about a range it resets first
+        FloatProcessor.java:524-526  process(INVERT, 0.0) — its own process, in float32
+
+    `ByteProcessor` and `ColorProcessor` declare no `invert`, so both take
+    `ImageProcessor`'s — and that method calls `ImageProcessor.process`, which is
+    **`private`** (`:1028`) and therefore not the one `ShortProcessor` and `FloatProcessor`
+    declare. That is why those two had to redeclare `invert` at all, and it is the same
+    mechanism `byte_processor.multiply`'s docstring records for `Process ▸ Math`.
+
+    So the four answers are:
+
+    * **8-bit and 8-bit colour**: `lut[i] = 255 - i` over the roi. The display range is a
+      field initialiser with nothing behind it, so nothing moves.
+    * **RGB**: the same 256-entry table applied to each of the three samples
+      (`ColorProcessor.java:629-642`), which leaves the **alpha byte** alone —
+      `applyTable` writes `0xff000000 + (r<<16) + (g<<8) + b`, so an inverted RGB image is
+      opaque. Unlike `find_edges` it does not go through `getRGB`/`setRGB`; it arrives at
+      the same opacity by a different line.
+    * **16-bit**: `short_processor.invert`, which resets the range, inverts about it and
+      puts the old range back — or, under `Prefs.fullRange16bitInversions`, inverts about a
+      power of two and rescans.
+    * **32-bit**: `max - (v - min)` in float32, about the range as read, with no reset on
+      either side.
+
+    Returns a `Plane` whose `dmin`/`dmax` are what each override leaves behind, because on
+    the 16-bit arm that pair *is* half the answer.
+    """
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor, prefs
+    from pyfiji.ij1 import short_processor
+
+    rect = set_roi(plane, roi)
+    if plane.image_type == GRAY16:                           # ShortProcessor.java:582
+        pixels, (lo, hi) = short_processor.invert(
+            plane.pixels, *plane.range(), signed_16_bit=is_signed_16_bit(plane), roi=rect,
+            full_range=prefs.get(prefs.FULL_RANGE_16BIT_INVERSIONS),
+            # `ImagePlus.getDefault16bitRange()` (`ImagePlus.java:3199-3201`), which is a
+            # read of the `static int` `prefs.DEFAULT_16BIT_RANGE` already models — the
+            # same door `ImagePlus.reset_display_range` uses for the same field. A second
+            # accessor beside it would be two spellings of one session value.
+            default_range=prefs.get(prefs.DEFAULT_16BIT_RANGE))
+        return plane.like(pixels, dmin=lo, dmax=hi)
+    if plane.image_type == GRAY32:                           # FloatProcessor.java:524
+        lo, hi = plane.range()                               # :450-451, and no write back
+        x, y, w, h = rect
+        pixels = np.array(plane.pixels, dtype=np.float32, copy=True)
+        pixels[y:y + h, x:x + w] = float_processor.process(
+            pixels[y:y + h, x:x + w], INVERT, 0.0, lo, hi)
+        return plane.like(pixels)
+    # The two classes that inherit `ImageProcessor.invert` — so the 256-entry LUT of
+    # `:1028-1100`, built once and applied to one sample per pixel or to three.
+    # `<class>.process` rather than `apply_table` directly, because each of the two owns a
+    # detail of the pair: the byte one is the table and the lookup written once (its
+    # docstring says why), and the RGB one has to widen the table to `uint32` before
+    # `apply_table` ORs `0xff000000` into it.
+    x, y, w, h = rect
+    module = color_processor if plane.image_type == COLOR_RGB else byte_processor
+    pixels = np.array(plane.pixels, copy=True)
+    pixels[y:y + h, x:x + w] = module.process(pixels[y:y + h, x:x + w], INVERT, 0.0)
+    return plane.like(pixels)
+
+
+def noise(plane: Plane, standard_deviation: float, roi=None) -> Plane:
+    """`noise(double)`, ImageProcessor.java:2270 — abstract, four overrides, **one stream.**
+
+        ByteProcessor.java:872-893    rejection loop, bound 255, no resetMinAndMax
+        ShortProcessor.java:1178-1200 rejection loop, bound 65535, resetMinAndMax
+        FloatProcessor.java:741-756   one draw per pixel, unbounded, resetMinAndMax
+        ColorProcessor.java:812-814   filterRGB(RGB_NOISE) — the byte loop three times
+
+    **The generator behind all four is one `protected static Random`**
+    (`ImageProcessor.java:117`) and the seed that arms it is `static` too, so this function
+    is the door to session-wide state and not to a pure computation.
+    `image_processor.set_random_seed` and `_reseed` below are that state;
+    `java_random`'s module docstring is the account of it.
+
+    The three bounded arms all advance the stream by a **data-dependent** number of draws —
+    the rejection loop redraws until the sum fits — so the number of gaussians a click
+    consumes is a property of the pixels it was given. The RGB arm consumes three such
+    walks for one click, seeded once.
+    """
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor
+    from pyfiji.ij1 import short_processor
+
+    rect = set_roi(plane, roi)
+    if plane.image_type == COLOR_RGB:                        # ColorProcessor.java:812
+        return plane.like(color_processor.noise(plane.pixels, standard_deviation, rect))
+    if plane.image_type == GRAY32:                           # FloatProcessor.java:741
+        pixels, (lo, hi) = float_processor.noise(plane.pixels, standard_deviation, rect)
+        return plane.like(pixels, dmin=lo, dmax=hi)          # :755, resetMinAndMax
+    if plane.image_type == GRAY16:                           # ShortProcessor.java:1178
+        pixels, (lo, hi) = short_processor.noise(plane.pixels, standard_deviation, rect)
+        return plane.like(pixels, dmin=lo, dmax=hi)          # :1199, resetMinAndMax
+    # No `resetMinAndMax` on the byte arm, so the range is carried unchanged — the
+    # asymmetry `byte_processor.noise` records rather than an omission here.
+    return plane.like(byte_processor.noise(plane.pixels, standard_deviation, rect))
 
 
 def _interpolated_pixels(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
