@@ -150,6 +150,91 @@ def java_int_sum(a):
     return ((a + 2 ** 31) % 2 ** 32 - 2 ** 31).astype(np.int64)
 
 
+def java_int_div(a, b):
+    """Java's `/` on two `int`s, which **truncates toward zero** where numpy's `//` floors.
+
+    JLS §15.17.2: *"the quotient is rounded toward zero"* — so `-7/2` is `-3` in Java and
+    `-4` in Python, and the two disagree on exactly the values a signed convolution
+    produces. Two of `convolve3x3`'s three int arms divide twice per pixel and both
+    divisions are signed:
+
+        sum = (sum+scale/2)/scale;    ByteProcessor.java:551, ShortProcessor.java:728
+        rsum /= scale;                ColorProcessor.java:1151, :1164, :1177
+
+    `scale` is the kernel sum, so a kernel summing to `-4` makes `scale/2` **-2** rather
+    than -3, and a reimplementation that wrote `round(sum/scale)` or `sum//scale` is wrong
+    by one on half the pixels of such an image. `shadows-reference.tsv`'s `neg4` and
+    `negsum` kernels exist to measure it; `Shadows`' own eight all sum to 1, where the
+    whole expression collapses and nothing about the divide is observable.
+
+    Here rather than in a module of its own for `java_int_sum`'s reason: this file is
+    already where Java's integer semantics live for this tree, and splitting the pair is
+    how a caller reaches for the saturating cast when it wanted the wrapping add.
+
+    **`b` is a scalar, and zero is the caller's error rather than a case here.** Every call
+    site has already run ij1's own `if (scale==0) scale = 1`.
+    """
+    a = np.asarray(a, dtype=np.int64)
+    quotient = np.abs(a) // abs(int(b))
+    return np.where((a < 0) != (b < 0), -quotient, quotient)
+
+
+def convolve3x3(pixels, kernel, roi=None):
+    """`filter3x3(CONVOLVE, kernel)`, FloatProcessor.java:581-661 — **the only arm of the
+    four that neither rounds nor clamps, and the only one that divides by a reciprocal.**
+
+        if (type==CONVOLVE) { ... for (i) scale += kernel[i];
+                              if (scale==0) scale = 1f;
+                              scale = 1f/scale; }              :589-597
+        float sum = k1*v1 + ... + k9*v9;                       :652-654
+        sum *= scale;                                          :655
+        pixels[p] = sum;                                       :656
+
+    Three things a reader gets wrong from the shape:
+
+    * **`scale` is a float32 reciprocal, not a divisor** (`:596`, whose comment is
+      *"multiply is faster than divide"*). `1f/9f` is not exactly a ninth, so a
+      transcription that wrote `sum/9` agrees with ij1 on most pixels and not on all of
+      them — the same class of error `rank_filters`' running sums are documented for.
+    * **The accumulation is float32 and left to right.** Nine products and eight adds, each
+      rounded to single precision before the next, so a float64 accumulator is a different
+      number. `numpy` reproduces it only if every operand is already `float32`, which is
+      what `java_float` below is for.
+    * **There is no clamp.** `ByteProcessor` and `ShortProcessor` bound their sums at
+      `:552-553` and `:729-730`; this arm writes whatever came out, infinities included.
+
+    `kernel` is the nine coefficients in ij1's `p1 p2 p3 / p4 p5 p6 / p7 p8 p9` order. The
+    window is `image_processor.neighbourhood_3x3`, which is the `p3`/`p6`/`p9` pointer
+    arithmetic at `:603-614` and `:645` — the same fourteen lines this class shares
+    verbatim with `ByteProcessor` and `ShortProcessor`.
+
+    The four `filter(int)` arms are **not** here: `BLUR_MORE`, `FIND_EDGES`,
+    `MEDIAN_FILTER` and the rest back `Process ▸ Smooth`, `Sharpen` and `Find Edges`, which
+    are other rows of the backlog with references of their own that nobody has taken, and
+    computing them here on a guess would be building three rows' answers out of this one's
+    evidence. `byte_processor._UNREAD_ARMS` says the same thing one class over.
+    """
+    from pyfiji.ij1 import image_processor
+
+    k = [int(v) for v in kernel]
+    if len(k) != 9:
+        raise ValueError(f"convolve3x3 wants nine coefficients, got {len(k)}")
+    scale = np.float32(sum(k))                               # :593-594
+    if scale == 0:                                           # :595
+        scale = np.float32(1.0)
+    scale = np.float32(1.0) / scale                          # :596
+    src = java_float(pixels)
+    out = np.array(src, dtype=np.float32, copy=True)
+    window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
+    if rw <= 0 or rh <= 0:
+        return out
+    total = np.float32(k[0]) * window[0]                     # :652
+    for coefficient, values in zip(k[1:], window[1:]):
+        total = java_float(total + np.float32(coefficient) * values)
+    out[ry:ry + rh, rx:rx + rw] = java_float(total * scale)  # :655-656
+    return out
+
+
 def multiply(pixels, value):
     """`multiply(double)` -> `process(MULT, value)`, FloatProcessor.java:531 and :446-511.
 

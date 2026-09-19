@@ -1028,7 +1028,30 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `text_roi.NotTranscribed`'s and `roi_decoder.NotTranscribed`'s idiom, and this predicate
 #: matches the base class's *name*. So the row that these counts see least of is the one whose
 #: refusal is best measured, which is worth knowing before reading a delta here as coverage.
-MODULES = 204               # .py files under src/pyfiji that parse
+#: **204 -> 205 with [#433](https://github.com/aseeber/PyFiji/issues/433), and the other two
+#: hold** — one module, **nine rows**, and not a single `raise NotTranscribed` anywhere in
+#: it:
+#:
+#:     new         ij1/shadows.py
+#:     new raises  none
+#:
+#: The second module in a row to arrive with no refusal at all (#337's `images_to_stack.py`
+#: was the first), and the first to do it while answering nine rows rather than one. That is
+#: worth a line because the arithmetic invites the opposite reading: nine rows of a class
+#: nobody had built ought to arrive carrying gaps, and these do not, because
+#: `ij.plugin.filter.Shadows` is ninety-nine lines of which eight methods are two statements
+#: each and the whole of the difficulty is one level down.
+#:
+#: **Where the work went is invisible to all three counts.** The ticket's real cost was
+#: `convolve3x3` in four existing modules — `byte_processor`, `short_processor`,
+#: `float_processor`, `color_processor` — plus `image_processor.neighbourhood_3x3` and its
+#: type dispatcher, `float_processor.java_int_div`, and `ImagePlus.update_and_draw`. **Eight
+#: new functions across six files that already existed**, none of them a module and none of
+#: them a raise, so `MODULES` moves by one and the two refusal pins by zero for a landing
+#: that added more transcribed arithmetic than most tickets that move all three. A **sixth**
+#: relation between a raise and a row, in the #315 entry's terms: a ticket can be nearly all
+#: transcription and show up here as a single increment.
+MODULES = 205               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 235         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 72    # of those, the ones `claim_audit.refusing_functions` also sees
 

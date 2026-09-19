@@ -1,0 +1,15 @@
+key	value
+jar	ij-1.54p.jar
+ij.instance	null
+macro.options	shadowsreference=1 
+prefs.ijPrefsSizeBefore	0
+prefs.ijPrefsSizeAfter	0
+prefs.loaded	false
+specimens	12
+directions	8
+kernels	5
+rois	4
+demo.iterations	20
+rows	289
+rows.ok	289
+rows.threw	0

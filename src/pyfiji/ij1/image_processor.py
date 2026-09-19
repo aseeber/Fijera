@@ -367,6 +367,99 @@ def cubic(x: float) -> float:
     return z
 
 
+def neighbourhood_3x3(pixels: np.ndarray, roi=None):
+    """The `p3`/`p6`/`p9` pointer walk three `convolve3x3` overrides share, as nine views.
+
+    Returns `(window, (x, y, w, h))`, where `window` is `v1 … v9` in ij1's own layout —
+
+        v1 v2 v3
+        v4 v5 v6
+        v7 v8 v9
+
+    — each a `(h, w)` view over the roi rectangle, and the rectangle is what the caller
+    writes. `roi=None` is `resetRoi()`, the whole plane.
+
+    **The lines this stands for are identical in three files**: `ByteProcessor.java:528-541`,
+    `ShortProcessor.java:674-685` with `:718`, and `FloatProcessor.java:603-614` with `:645`.
+    The two `filter3x3` classes split them because their column step lives inside each arm of
+    a switch, where `ByteProcessor` has no switch and keeps it in the same block. They are
+    written as three pointers that stop advancing at an edge:
+
+        int p6 = p - (roiX>0 ? 1 : 0);              // v4 v5 v6's row, one column back
+        int p3 = p6 - (y>0 ? width : 0);            // the row above, or this one
+        int p9 = p6 + (y<height-1 ? width : 0);     // the row below, or this one
+        ...
+        if (x<width-1) { p3++; p6++; p9++; }
+
+    and the reason they are one function here rather than three is that reading them three
+    times is how the fourth reader gets the clamp wrong. **What they compute is edge
+    replication in both axes** — columns `max(x-1,0), x, min(x+1,w-1)` and rows
+    `max(y-1,0), y, min(y+1,h-1)` — which is not obvious from the pointers and is the whole
+    of their behaviour. Two consequences a reader should have in hand:
+
+    * **The window reads outside the roi.** With `roiX > 0` the `v1/v4/v7` column is
+      `roiX-1`, a column the filter will not write. A roi is where the answer lands, not
+      what the answer is computed from.
+    * **A one-pixel-wide or one-pixel-tall image collapses the window rather than failing.**
+      `x<width-1` is false throughout a 1-wide image, so all three columns are column 0 and
+      every coefficient of the kernel multiplies the same three pixels;
+      `shadows-reference.tsv`'s `column8` and `row8` specimens are that case measured.
+
+    **`ColorProcessor.convolve3x3` does not share it** (`:1105-1189`): it walks
+    `yMin..yMax` and `xMin..xMax`, the *interior* the `setRoi` clamp computes, and reads
+    its neighbours with no bound test at all — so on an RGB image the border ring is left
+    untouched where the three grey arms write it from a replicated edge. That is a real
+    difference between the types and not a simplification of one of them.
+    """
+    pixels = np.asarray(pixels)
+    height, width = pixels.shape
+    if roi is None:                                          # :845-846, resetRoi
+        x, y, w, h = 0, 0, width, height
+    else:
+        x, y, w, h = (int(v) for v in roi)
+    if w <= 0 or h <= 0:
+        empty = np.empty((0, 0), dtype=pixels.dtype)
+        return (empty,) * 9, (x, y, w, h)
+    xs = np.arange(x, x + w)
+    ys = np.arange(y, y + h)
+    columns = (np.clip(xs - 1, 0, width - 1), xs, np.clip(xs + 1, 0, width - 1))
+    rows = (np.clip(ys - 1, 0, height - 1), ys, np.clip(ys + 1, 0, height - 1))
+    window = tuple(pixels[np.ix_(r, c)] for r in rows for c in columns)
+    return window, (x, y, w, h)
+
+
+def convolve3x3(plane: Plane, kernel, roi=None) -> Plane:
+    """`convolve3x3(int[])`, ImageProcessor.java:2259 — **abstract, and four overrides that
+    disagree about everything except the window.**
+
+        ByteProcessor.java:514-557    int sum; (sum+scale/2)/scale; clamp 0..255
+        ShortProcessor.java:643-645   -> filter3x3(CONVOLVE, kernel), :716-732, clamp 0..65535
+        FloatProcessor.java:570-572   -> filter3x3(CONVOLVE, kernel), :643-657, no clamp,
+                                         and the divide is a float32 reciprocal
+        ColorProcessor.java:1105-1189 three channels, `rsum /= scale` with no rounding
+                                         term, and only the interior is written
+
+    So the pixel type decides the rounding, the clamp *and* which pixels move. This is the
+    one door `ij.plugin.filter.Shadows` uses — all eight of its directions are two lines, a
+    kernel and a call to this ([#433](https://github.com/aseeber/PyFiji/issues/433)) — and
+    `ij.plugin.filter.Filters`' `Convolve` row is the other.
+
+    `roi` is `(x, y, w, h)` or `None`; it is put through `set_roi` here because ij1's
+    processor holds a clipped rectangle and this transcription is handed a raw one.
+    """
+    from pyfiji.ij1 import byte_processor, color_processor, float_processor
+    from pyfiji.ij1 import short_processor
+
+    rect = set_roi(plane, roi)
+    if plane.image_type == COLOR_RGB:                        # ColorProcessor.java:1105
+        return plane.like(color_processor.convolve3x3(plane.pixels, kernel, rect))
+    if plane.image_type == GRAY32:                           # FloatProcessor.java:570
+        return plane.like(float_processor.convolve3x3(plane.pixels, kernel, rect))
+    if plane.image_type == GRAY16:                           # ShortProcessor.java:643
+        return plane.like(short_processor.convolve3x3(plane.pixels, kernel, rect))
+    return plane.like(byte_processor.convolve3x3(plane.pixels, kernel, rect))
+
+
 def _interpolated_pixels(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
     """The four `private getInterpolatedPixel(double,double,<array>)` overloads, gathered.
 

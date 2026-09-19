@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 31 |
+| neither | nothing shared | 32 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -127,6 +127,19 @@ arm it leaves out is one: `ContrastEnhancer.equalize(imp)` on a 32-bit image is
 `java.awt.Dialog`. So one row of one class had a `desktop` claim in it, the oracle drives the other
 eleven groups and not that one, and `docs/wayfinder/contrast-enhancer-rows.md` §6 is the sentence
 this cell would otherwise be the only record of.
+
+*31 → 32 with [#433](https://github.com/aseeber/PyFiji/issues/433)*, and it is the third
+consecutive **neither** whose classification is a claim about arms left out — except that this
+time there were two available and the oracle takes **one of them**.
+`tools/shadows_reference.js` drives `Shadows.setup`'s `demo`-on-a-stack guard, which is
+`IJ.error` and therefore `IJ.showMessage`, and with `IJ.getInstance()` null that is
+`System.out.println` (`IJ.java:805`, `:816-817`) rather than the modal dialog #358's arm would
+have been. So the window that made `ContrastEnhancer`'s arm undrivable is **absent by the same
+condition that makes this one measurable**, and the census counts a script that reaches a
+refusal it would have had to skip in a live Fiji. The arm it does leave out is
+`IJ.setupDialog`'s `YesNoCancelDialog` (`IJ.java:1271`), and the header says so: the thread is
+renamed and macro options installed, which is ij1's own suppression and the arm
+`docs/wayfinder/the-macro-fork.md` is about.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

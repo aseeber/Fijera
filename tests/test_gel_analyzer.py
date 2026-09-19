@@ -604,7 +604,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 50, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 51, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -650,20 +650,33 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Montage to Stack...",
                              "Open", "Options...", "Outline",
                              "Redisplay Power Spectrum",
-                             "Remove NaNs...", "Skeletonize", "Split Channels",
+                             "Remove NaNs...",
+                             # **#433's one of nine, and the eight that are missing is the
+                             # reading.** `ij.plugin.filter.Shadows` discharged nine rows and
+                             # only `Shadows Demo` lands here — the eight directional rows'
+                             # cells are `img.px` and nothing else, which `cs.PRODUCED`
+                             # carries, so this instrument can check them **entirely**. That
+                             # makes it the second ticket after #352's to put most of its
+                             # rows outside this list, and the first to do it with eight;
+                             # #412's nine, a class of the same size one submenu over, were
+                             # blind to a row. The split is the tier boundary exactly: eight
+                             # specimen-dependent rows moved pixels, and the one invariant
+                             # row met a guard and logged a sentence.
+                             "Shadows Demo",
+                             "Skeletonize", "Split Channels",
                              "Stack From List...",
                              "Stack to RGB", "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and forty with nothing answerable beside it")
+        "and forty-one with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 29, (
-        "twenty-nine of the forty are one shape — a window, a log line and a throw")
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 30, (
+        "thirty of the forty-one are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,
