@@ -83,7 +83,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_
                         channels,
                         clipboard, color_picker, color_thresholder, coordinates,
                         command_finder, commands, compiler, contrast_enhancer,
-                        control_panel, edm,
+                        control_panel, convolver, edm,
                         distribution,
                         event_listener, executer, fft, fft_custom_filter, fft_math,
                         file_info_virtual_stack, filler, filters, filters3d,
@@ -4949,6 +4949,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # nothing else.
                                   - len(about_box.MENU_GAPS)
                                   - len(imagej_updater.MENU_GAPS)
+                                  # **`- len(convolver.MENU_GAPS)` as of
+                                  # [#413](https://github.com/aseeber/PyFiji/issues/413)**,
+                                  # one row off `NotBuilt` and none onto `runs` — the eighth
+                                  # `MENU_GAPS`-only term, and the **first to join a
+                                  # mechanism another term here already names**.
+                                  # `calibrator.MENU_GAPS` is inside `ANALYZE_ROWS_301` and
+                                  # refuses at the same `GenericDialog.addTextAreas`, so this
+                                  # is the first time this expression has taken a second row
+                                  # for a widget it had already paid for once. Every earlier
+                                  # gap term brought its mechanism with it.
+                                  #
+                                  # **And it is the term whose transcription is furthest from
+                                  # its size.** #334's entry above claimed the record for
+                                  # *how far a row gets before it stops*; this one stops at
+                                  # the eighth statement of `showDialog` and is backed by 235
+                                  # measured reference rows of arithmetic underneath it —
+                                  # `convolve`, `convolveFloat1D`, `getScale` and two kernel
+                                  # decoders, none of which a click can reach. So the term is
+                                  # one, `- UNBUILT_ARMS` does not move, and neither number
+                                  # is a reading of what landed.
+                                  - len(convolver.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

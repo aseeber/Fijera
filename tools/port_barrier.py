@@ -1112,9 +1112,36 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `_draw_particle_labels` and `_draw_label` are whole-body refusals where the other seven
 #: are guards inside a function that goes on to compute something. Those two are the only
 #: ones with nothing to compute — they *are* the drawing.
-MODULES = 207               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 248         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 74    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **207 -> 208, 248 -> 252 and 74 -> 78 with
+#: [#413](https://github.com/aseeber/PyFiji/issues/413)** — four new refusing defs against one
+#: new module, **all four in the new module and all four whole-body**, which is the first time
+#: `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` have moved by the same number:
+#:
+#:     new         ij1/convolver.py                   -- one row, and it is not built
+#:     new raises  convolver.Convolver.make_button_panel
+#:                 convolver.Convolver.save
+#:                 convolver.Convolver.open
+#:                 convolver.Convolver.action_performed
+#:
+#: That equality is the **ninth** relation between a raise and a row, and it is the cleanest
+#: one yet: these four methods have no arithmetic to be a guard in front of. They are a
+#: `java.awt.Panel` of two `Button`s, the two handlers those Buttons call, and the dispatcher
+#: between them — reachable by a pointer and by nothing else — so there is no computation for
+#: `claim_audit.refusing_functions` to see past, and every raise is the whole body. #426's
+#: nine raises split seven-to-two on exactly that test; these four do not split at all.
+#:
+#: **And the row those four belong to is not among them.** `Convolve...` stops one call
+#: earlier, at `GenericDialog.addTextAreas`, which is a raise in `generic_dialog.py` that has
+#: been counted here since #145 — so the landing that finally put a second row behind that
+#: mechanism moves none of these three counts on its account. The class's own arithmetic —
+#: `convolve`, `convolveFloat`, `convolveFloat1D`, `getScale`, both kernel decoders, 235
+#: reference rows — arrives as **transcription with no refusal in it**, which is #433's and
+#: #337's shape appearing for a fourth time and the second time in a module whose row is
+#: nevertheless unanswerable.
+MODULES = 208               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 252         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 78    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

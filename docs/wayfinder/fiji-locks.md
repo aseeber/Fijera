@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 34 |
+| neither | nothing shared | 35 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -196,6 +196,35 @@ The same oracle found a hazard that belongs beside #89's rather than here, and i
 `docs/agents/measuring.md` §3: resolving `ij.gui.PointRoi` writes two preference keys of its
 own before anything is measured, so `ijPrefs` is non-empty on a run that never opened a file.
 The witness for *"this measured ij1 and not this machine"* had to become the key set.
+
+*34 → 35 with [#413](https://github.com/aseeber/PyFiji/issues/413)*, a **sixth** consecutive
+**neither**, and the first that **builds a real `java.awt.Dialog` and is still in this
+bucket**. `tools/convolver_reference.js`'s `decode` group drives
+`Convolver.showDialog(imp, "Convolve...", null)` twelve times, and each call constructs a
+`GenericDialog` — which constructs a `Frame` for a parent, a `TextArea`, two `Button`s and
+two `Checkbox`es — before `showDialog()` disposes it. Nothing is ever shown, so nothing takes
+the pointer or the screen, and the five entries above were all careful to suppress a dialog
+rather than to build one.
+
+**The distinction that keeps it here is `setVisible`, not `new`.** A peer is allocated and
+`pack()` is never reached, because `GenericDialog.showDialog:1508-1511`'s macro arm is
+`dispose()` and nothing else. So the whole of the AWT cost is a window that is created and
+destroyed without being mapped, which is the same thing every `java.awt` sizing measurement
+in `docs/wayfinder/awt-peer-metrics.tsv` does — and that file is where this rung already
+accepted the practice. What would have moved the instrument to `desktop` is the arm the macro
+fork removes.
+
+It is also the first entry whose **suppression is load-bearing in the opposite direction**.
+The four entries above record arms a suppression made unreachable; here the suppression is
+what makes the measured arm reachable at all. `dialogItemChanged` — the method that decodes
+the kernel — is called by `GenericDialog.dispose:1948` through `finalizeRecording:1573`, and
+`dispose` is what the macro arm does. Without the options string the dialog would block on a
+screen nobody is watching; with it, the dialog closes and the closing is the measurement.
+`tools/convolver_survey.py`'s module docstring is where that is said in the instrument.
+
+What is left out is `showDialog:88-89`'s `gd.wasCanceled()` arm, for the reason two entries
+above give in full, and `save`/`open`/`actionPerformed`, which are behind a pointer on a
+`Button` and are named absences in `ij1/convolver.py` rather than arms this oracle declined.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
