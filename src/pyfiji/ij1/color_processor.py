@@ -517,3 +517,241 @@ def convolve3x3(pixels, kernel, roi=None):
     out[y_min:y_max + 1, x_min:x_max + 1] = packed           # :1181
     return out
 
+
+#: `ColorProcessor.java:690-692` — twelve `RGB_*` operations `filterRGB` dispatches on, and
+#: **they are a different numbering from `ImageProcessor`'s six `filter` types**:
+#: `RGB_NOISE=0` where `BLUR_MORE=0`, `RGB_FIND_EDGES=2` where `MEDIAN_FILTER=2`. Two
+#: switches, two vocabularies, one class — so a value handed to the wrong one is a plausible
+#: operation rather than an error, which is why both sets are named rather than inlined.
+#:
+#: Two of the twelve are transcribed, and they are the two
+#: [#427](https://github.com/aseeber/PyFiji/issues/427) needs: `RGB_NOISE` for
+#: `Process ▸ Noise ▸ Add Noise` and `Add Specified Noise...`, `RGB_FIND_EDGES` for
+#: `Process ▸ Find Edges`.
+RGB_NOISE, RGB_MEDIAN, RGB_FIND_EDGES = 0, 1, 2
+RGB_ERODE, RGB_DILATE, RGB_THRESHOLD, RGB_ROTATE = 3, 4, 5, 6
+RGB_SCALE, RGB_RESIZE, RGB_TRANSLATE, RGB_MIN, RGB_MAX = 7, 8, 9, 10, 11
+
+#: The ten `filterRGB` arms this class has not read, by the sentence each would need. Every
+#: one of them is a `ByteProcessor` method applied three times, so none needs new
+#: arithmetic — what each needs is a menu row whose reference reaches it, and none has one.
+_UNREAD_RGB_ARMS = {
+    RGB_MEDIAN: "Process > Noise > Despeckle's 3x3 median",
+    RGB_ERODE: "ByteProcessor.erode()'s no-argument arm",
+    RGB_DILATE: "ByteProcessor.dilate()'s no-argument arm",
+    RGB_THRESHOLD: "ByteProcessor.autoThreshold()",
+    RGB_ROTATE: "ByteProcessor.rotate(double)",
+    RGB_SCALE: "ByteProcessor.scale(double,double)",
+    RGB_RESIZE: "ByteProcessor.resize(int,int), which returns a new processor",
+    RGB_TRANSLATE: "ByteProcessor.translate(double,double)",
+    RGB_MIN: "ByteProcessor.filter(MIN)",
+    RGB_MAX: "ByteProcessor.filter(MAX)",
+}
+
+
+def filter_rgb(pixels, rgb_type, arg=0.0, roi=None):
+    """`filterRGB(int,double,double)`, ColorProcessor.java:699-812 — **split, filter thrice,
+    recombine**, and every one of those three steps loses or moves something.
+
+        byte[] R,G,B = new byte[width*height]; getRGB(R, G, B);        :701-704
+        Rectangle roi = new Rectangle(roiX, roiY, roiWidth, roiHeight);
+        ByteProcessor r = new ByteProcessor(width, height, R, null); r.setRoi(roi);
+        …                                                              :706-713
+        case RGB_NOISE:       r.noise(arg); g.noise(arg); b.noise(arg);     :721-725
+        case RGB_FIND_EDGES:  r.findEdges(); g.findEdges(); b.findEdges();  :731-735
+        R = r.getPixels(); …; setRGB(R, G, B);                         :801-806
+
+    **The alpha byte does not survive**, and it is lost twice over: `getRGB` reads three
+    channels (`:531-533`) and `setRGB` writes `0xff000000 | …` (`:575-579`). So an RGB
+    `Find Edges` or `Add Noise` returns an opaque image **over the whole plane**, selection
+    or not — the split and the recombine ignore the roi entirely and only the three
+    `ByteProcessor`s honour it. A transparent pixel outside the selection is therefore
+    changed by a row that was asked to leave it alone, which is `set_channel`'s asymmetry
+    reached from the third side.
+
+    **`RGB_NOISE` draws red, then green, then blue, from one generator.**
+    `ImageProcessor.rnd` is `protected static` (`:117`) and `seed` beside it, and
+    `ByteProcessor.noise` sets `seed = Double.NaN` on its **first** line group — so a
+    `setRandomSeed` before an RGB noise row seeds the *red* plane and the green and blue
+    planes continue that stream. One seed, three planes, and the only reproducible thing is
+    the triple. `java_random`'s module docstring is the account of the one-shot seed; this
+    is its sharpest consequence, because here the three consumers are inside one menu click.
+
+    **`RGB_FIND_EDGES` calls `r.findEdges()` and `RGB_MIN` calls `r.filter(MIN)`**, and the
+    difference between those two spellings is a guard. `ByteProcessor` inherits
+    `ImageProcessor.findEdges` (`:1648-1652`), which opens `if (width>1)`; `filter(int)` has
+    no such test. So of the twelve arms, `RGB_FIND_EDGES` is the **only one whose per-plane
+    call goes through a guarded wrapper** — `RGB_MEDIAN`, `RGB_MIN` and `RGB_MAX` all reach
+    `filter` directly — and a one-pixel-wide RGB image therefore comes back from
+    `Process ▸ Find Edges` untouched.
+
+    That is worth saying twice because the class *looks* like it says the opposite:
+    `ColorProcessor.findEdges` (`:820-822`) overrides `ImageProcessor`'s and **drops** the
+    guard, which reads as a deliberate exemption for RGB. It is cancelled one level down by
+    the three calls this method makes, and the two readings differ on exactly the specimen
+    `filters-reference.tsv` calls `columnRGB`. The transcription had it the other way round
+    until that row disagreed.
+
+    **`setBackgroundValue` and `setInterpolationMethod` are set on all three planes
+    (`:715-721`) and neither arm here reads them.** They are for `RGB_ROTATE`, `RGB_SCALE`,
+    `RGB_RESIZE` and `RGB_TRANSLATE`, which are `_UNREAD_RGB_ARMS`; `bgColor`'s three-way
+    split into `(bgColor&0xff0000)>>16` and its siblings is transcribed nowhere here because
+    no reachable arm consults it.
+
+    `showProgress` at `:700`, `:720`, and once per plane, is left out for `convolve3x3`'s
+    reason.
+
+    Returns the packed plane. `RGB_RESIZE` is the one arm of the twelve that returns a *new*
+    processor instead (`:781`), which is why ij1's signature is `ImageProcessor` and returns
+    `null` everywhere else; it is on the unread list, so this returns pixels.
+    """
+    from pyfiji.ij1 import byte_processor, shortfall
+
+    if rgb_type not in (RGB_NOISE, RGB_FIND_EDGES):
+        raise shortfall.NotTranscribed(
+            "PyFiji has no " + _UNREAD_RGB_ARMS[rgb_type] + " behind ColorProcessor"
+            ".filterRGB (:699-812), so RGB operation " + str(rgb_type) + " has no arm")
+    packed = np.asarray(pixels, dtype=np.uint32)
+    plane = image_processor.Plane(pixels=packed, image_type=image_plus.COLOR_RGB)
+    planes = list(get_rgb(plane))                                       # :704
+    for index, channel in enumerate(planes):
+        if rgb_type == RGB_NOISE:                                       # :721-725
+            planes[index] = byte_processor.noise(channel, arg, roi=roi)
+        elif channel.shape[1] > 1:                                      # :731-735
+            # `r.findEdges()` and not `r.filter(FIND_EDGES)` — `ImageProcessor.java:1649`'s
+            # guard, which the docstring above is about. The three planes have this image's
+            # width, so the test is the same for all three.
+            planes[index] = byte_processor.filter_(
+                channel, image_processor.FIND_EDGES, roi=roi)
+    # `:801-806` runs whatever the switch did — so `getRGB`/`setRGB` round-trip even when
+    # every plane was left alone by the guard above, and the alpha byte is still replaced.
+    return set_rgb(*planes)                                             # :805
+
+
+def blur_more(pixels, roi=None):
+    """`blurMore()`, ColorProcessor.java:1207-1253 — **the one 3x3 arm that is not split.**
+
+    Its own javadoc says why: *"3x3 unweighted smoothing is implemented directly, does not
+    convert the image to three ByteProcessors"*. So `Process ▸ Smooth` on an RGB image is
+    the only one of the three 3x3 rows whose alpha byte question has a different answer from
+    its neighbours' — and the answer is the *same*, because `:1249` writes
+    `0xff000000 | …` as well. What differs is the **arithmetic**:
+
+        int rsum = (p1 & 0xff0000) + … + (p9 & 0xff0000);              :1242-1243
+        pixels[offset++] = 0xff000000
+            | (((rsum+(4<<16))/9) & 0xff0000)
+            | (((gsum+(4<<8))/9) & 0xff00)
+            | ((bsum+4)/9;                                             :1249
+
+    **The three channels are summed *in place* in the packed word** — red as multiples of
+    65536, green as multiples of 256 — and the rounding term is shifted to match. That is
+    the same `(sum+4)/9` the 8-bit arm computes (`ByteProcessor.java:600`) with both sides
+    scaled by the same power of two, so it agrees exactly; the `& 0xff0000` after the
+    division is what stops red's quotient from bleeding into green's bits, and it is needed
+    because nine bytes at 255 plus 4 divided by 9 is 255 and the shifted arithmetic can
+    carry. Transcribed per channel here rather than in the packed word, because the packed
+    form buys nothing in numpy and the mask would then read as a clamp it is not.
+
+    **It reads the pixels, not a copy** — the three row buffers (`:1211-1214`) are filled a
+    row ahead of the writes, so every read is of an original row even though no
+    `getPixelsCopy` is called. Worth naming because it is the only 3x3 method here that does
+    not start with one, and a transcription that reused `out` as the source would be wrong
+    by a row.
+
+    The window is `image_processor.neighbourhood_3x3`: `prevRow` is
+    `pixels[max(roiY-1,0)]` at the first iteration and `pixels[y-1]` afterwards, `nextRow`
+    is `pixels[y+1]` or `thisRow` at the last row (`:1220-1223`), and the columns clamp
+    through the `roiX==0 ? roiX : roiX-1` initialisation and the `if (x < width-1)` guard
+    (`:1228-1238`). That is edge replication in both axes — the same rule the three grey
+    `convolve3x3` overrides compute, and **not** the interior-only rule
+    `ColorProcessor.convolve3x3` forty lines above computes. One class, two 3x3 window
+    conventions, and which one a row gets depends on whether ij1 reached it through `filter`
+    or through `convolve3x3`.
+    """
+    from pyfiji.ij1 import float_processor
+
+    src = np.asarray(pixels, dtype=np.uint32)
+    out = np.array(src, dtype=np.uint32, copy=True)
+    window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
+    if rw <= 0 or rh <= 0:
+        return out
+    packed = np.full(window[4].shape, 0xFF000000, dtype=np.uint32)      # :1249
+    for shift in (16, 8, 0):
+        total = np.zeros(window[4].shape, dtype=np.int64)
+        for values in window:                                           # :1242-1247
+            total = total + ((values >> np.uint32(shift))
+                             & np.uint32(0xFF)).astype(np.int64)
+        total = float_processor.java_int_div(total + 4, 9)              # :1249
+        packed |= total.astype(np.uint32) << np.uint32(shift)
+    out[ry:ry + rh, rx:rx + rw] = packed
+    return out
+
+
+def filter_(pixels, filter_type, roi=None):
+    """`filter(int)`, ColorProcessor.java:1194-1205 — **an `if`-chain whose `else` is a
+    filter**.
+
+        if (type == FIND_EDGES) filterRGB(RGB_FIND_EDGES, 0, 0);
+        else if (type == MEDIAN_FILTER) filterRGB(RGB_MEDIAN, 0, 0);
+        else if (type == MIN) filterRGB(RGB_MIN, 0, 0);
+        else if (type == MAX) filterRGB(RGB_MAX, 0, 0);
+        else blurMore();
+
+    **There is no default arm and no `BLUR_MORE` test.** Four named types fall through to
+    `blurMore()`, and so does everything else — `CONVOLVE`, a negative, a number nobody
+    declared. `ShortProcessor.filter3x3` and `FloatProcessor.filter3x3` answer an unknown
+    type by doing *nothing*; `ByteProcessor.filter` answers it by leaving `sum` at its
+    initialiser and writing 0 over the interior; this one answers it by smoothing. Four
+    classes, four behaviours for one wrong argument — which is why every caller of
+    `image_processor.filter_` is a named type and this function refuses rather than
+    imitating the fall-through.
+
+    That refusal is the one place this transcription is **narrower** than ij1 on purpose.
+    `Process ▸ Smooth` reaches `blurMore` through `BLUR_MORE`, which is the reachable half
+    of the `else`; the unreachable half is a branch no menu row and no PyFiji caller can
+    produce, and reproducing it would mean answering `MEDIAN_FILTER` with a mean.
+    """
+    from pyfiji.ij1 import shortfall
+
+    if filter_type == image_processor.FIND_EDGES:                       # :1195-1196
+        return filter_rgb(pixels, RGB_FIND_EDGES, 0.0, roi)
+    if filter_type == image_processor.BLUR_MORE:                        # :1203, the else
+        return blur_more(pixels, roi)
+    if filter_type in (image_processor.MEDIAN_FILTER, image_processor.MIN,
+                       image_processor.MAX):                            # :1197-1202
+        rgb = {image_processor.MEDIAN_FILTER: RGB_MEDIAN,
+               image_processor.MIN: RGB_MIN, image_processor.MAX: RGB_MAX}[filter_type]
+        return filter_rgb(pixels, rgb, 0.0, roi)
+    raise shortfall.NotTranscribed(
+        f"ColorProcessor.filter (:1194-1205) has no default arm — filter type "
+        f"{filter_type} would reach its else and be smoothed, which PyFiji will not do "
+        f"on a caller's behalf")
+
+
+def noise(pixels, standard_deviation, roi=None):
+    """`noise(double)`, ColorProcessor.java:812-814 — one statement, `filterRGB(RGB_NOISE)`.
+
+    **ij1's parameter is named `range` here and `standardDeviation` everywhere else**, and
+    it is a standard deviation: the value goes straight to `ByteProcessor.noise`, whose
+    rejection loop makes it one. The name is the only thing about this method that is not
+    the other three classes'.
+    """
+    return filter_rgb(pixels, RGB_NOISE, standard_deviation, roi)       # :813
+
+
+def find_edges(pixels, roi=None):
+    """`findEdges()`, ColorProcessor.java:820-822 — `filterRGB(RGB_FIND_EDGES, 0.0)`.
+
+    **An override, so `ImageProcessor.findEdges`' `if (width>1)` guard (`:1649-1652`) is not
+    on this method — and it is back three lines later.** `filter_rgb`'s `RGB_FIND_EDGES` arm
+    calls `r.findEdges()` on each of three `ByteProcessor`s, and *those* inherit the guarded
+    one. So the override changes nothing a caller can see, and a one-pixel-wide RGB image is
+    returned unfiltered exactly as an 8-bit one is.
+
+    Recorded here rather than left implicit because the override is the sort of line a
+    transcription reads as a deliberate exemption. It is not one; `filter_rgb`'s docstring
+    has the comparison with `RGB_MIN`, which really does skip the guard, and
+    `filters-reference.tsv`'s `columnRGB` rows are what settled it.
+    """
+    return filter_rgb(pixels, RGB_FIND_EDGES, 0.0, roi)                 # :821
+

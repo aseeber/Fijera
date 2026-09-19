@@ -464,7 +464,22 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # whose answers a macro would otherwise have to replay**, and this class has no dialog at
     # all -- its `setup` ends in `IJ.setupDialog`, which belongs to `IJ` and is where the one
     # question a Shadows row can ask already lives.
-    assert (recorder_hits, total) == (43, 205)
+    # **43/205 -> 43/206 with [#427](https://github.com/aseeber/PyFiji/issues/427)**, one
+    # module and no recorder namer -- the fifth consecutive denominator-only entry, and the
+    # one that **tests** the reading the four above it converged on rather than agreeing
+    # with it. That reading was: the recorder is named by classes with a *dialog whose
+    # answers a macro would have to replay*, and the four landings that left the numerator
+    # alone had no dialog at all. `ij/plugin/filter/Filters.java` **has** one — a
+    # `GenericDialog` at `:74-76` with a numeric field whose value it remembers — and it
+    # still contains the string `Recorder` zero times and `Interpreter` zero times.
+    #
+    # So the reading needed one more turn: it is not *having a dialog*, it is **answering
+    # the recorder yourself**. `GenericDialog.getNextNumber` calls `recordOption(tf, …)` on
+    # the way out, so a class that asks its question through a `GenericDialog` has already
+    # had its answer recorded for it and never names the recorder. The classes that do name
+    # it are the ones that write state through some *other* door. Five entries to get here,
+    # and this is the first that could have come out either way.
+    assert (recorder_hits, total) == (43, 206)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
