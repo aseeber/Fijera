@@ -3731,6 +3731,45 @@ class ImagePlus:
         if self.repaint_listener is not None:                 # :287
             self.repaint_listener(self)                       # :288
 
+    def update_and_draw(self):
+        """`ImagePlus.updateAndDraw()`, ImagePlus.java:310-333 — **and on this port it is
+        `draw()`, for three separate reasons rather than as a simplification.**
+
+            if (win==null) { img = null; return; }                          :311-314
+            if (stack!=null && !stack.isVirtual() && currentSlice>=1 ...) {  :315
+                if (stack.size()>1 && win!=null && !(win instanceof StackWindow)) {
+                    setStack(stack); return; }                               :316-319
+                Object pixels = stack.getPixels(currentSlice);               :320
+                if (ip!=null && pixels!=null && pixels!=ip.getPixels())      :321
+                    { ip.setPixels(pixels); ip.setSnapshotPixels(null); }    :323-324
+            }
+            if (win!=null) { win.getCanvas().setImageUpdated();
+                             if (listeners.size()>0) notifyListeners(UPDATED); }
+            draw();                                                          :333
+
+        * **The `win==null` arm and `draw()` test the same seam.** `draw()` is
+          `if (win!=null) win.getCanvas().repaint()` (`:285-289`), which here is
+          `repaint_listener is not None` — so an image that was never shown draws nothing
+          either way, and `img = null` at `:312` clears an AWT cache ADR 0007 replaced with
+          a view built on demand.
+        * **`:320-324` cannot fire here.** It exists to copy the current slice's pixels onto
+          `ip` when the stack and the processor have drifted into two arrays; ADR 0007 makes
+          `planes` the single store and `processor()` a view over it, so there is no second
+          array for `pixels != ip.getPixels()` to notice.
+        * **`:316-319` is `ui/`'s.** Adding a scroll bar when a stack has grown past one
+          slice under a plain `ImageWindow` is a window rebuild, and `pyfiji.ui`'s repaint
+          re-reads the image's shape every time rather than patching a widget in.
+
+        `notifyListeners(UPDATED)` (`:331`) is the one line with nowhere to go: PyFiji has
+        no `ImageListener` registry at all, so there is no half-built seam here — the day one
+        arrives, this is a call site it will need.
+
+        Built by [#433](https://github.com/aseeber/PyFiji/issues/433) for
+        `Shadows.update` (`Shadows.java:53`), which is the first transcribed statement in
+        this port to call it.
+        """
+        self.draw()                                           # :333
+
     def repaint_window(self):
         """ImagePlus.repaintWindow, ImagePlus.java:1466-1469 — no-op with no window."""
         if self.repaint_listener is not None:

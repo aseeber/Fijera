@@ -246,11 +246,21 @@ def test_the_population_is_four_times_the_tickets_figure():
     A pin whose next move was predicted and then observed has stopped ratcheting against
     surprise here and started ratcheting against a `--measure` flag landing **without** its
     env table, which is the failure it would now catch.
+
+    96/33/71 -> 97/34/72 with [#433](https://github.com/aseeber/PyFiji/issues/433), a
+    **fourth** consecutive ticket of exactly the same shape: `shadows_survey.read_env`, a
+    new group, in a file that held no join, over a table nothing else keys, because that
+    reference grew a `--measure` flag too. The cell it reads back that none of the three
+    above has is `ij.instance` — whether `IJ.getInstance()` was null in the measuring JVM,
+    which is the condition that turned `IJ.error` from a modal dialog into a
+    `System.out.println` and so made `Shadows Demo`'s refusal measurable at all. So the
+    fourth instance of one structure carries a fourth distinct reason for the join to exist,
+    which is the observation the entry above could not make from three.
     """
     found = jk.sites()
-    assert len(found) == 96
-    assert len({s.tool for s in found}) == 33
-    assert len(jk.groups(found)) == 71
+    assert len(found) == 97
+    assert len({s.tool for s in found}) == 34
+    assert len(jk.groups(found)) == 72
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -830,7 +840,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "96 sites in 33 file(s), 71 groups" in out
+    assert "97 sites in 34 file(s), 72 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

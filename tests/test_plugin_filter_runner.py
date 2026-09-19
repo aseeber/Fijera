@@ -334,7 +334,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
     it with a message about flags.
     """
-    from pyfiji.ij1 import analyzer, binary, edm, fft_custom_filter, image_math, rank_filters
+    from pyfiji.ij1 import analyzer, binary, edm, fft_custom_filter, image_math
+    from pyfiji.ij1 import rank_filters, shadows
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -349,9 +350,17 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # it: `is_filter` asks for `setup`, and `ImageMath` has had `setup` since #95 — so what
     # moved here is not the discriminator but how many rows reach it. A `PlugIn` answering
     # this predicate would be handed to the runner and fail inside it about flags.
+    #
+    # **[#433](https://github.com/aseeber/PyFiji/issues/433) adds nine and they are the
+    # first here whose `setup` can return `DONE`** — `Shadows.java:18`, on the one of its
+    # thirty argument-by-image-shape combinations that meets the guard. That is a partition
+    # this predicate does not see and should not: `is_filter` asks whether the class has a
+    # `setup`, not what the `setup` answers, so a row that refuses inside it still belongs
+    # on this side and still goes through the runner to find that out.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
-        edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS), (
+        edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS) | set(
+        shadows.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -359,7 +368,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "through the runner and gets the two lines (:116-118, :122-123) that separate its "
         "cell from Make Binary's — ImageMath's other fourteen as of #307, RankFilters' "
         "nine as of #328, Analyzer's Summarize and Clear Results as of #327, "
-        "Binary's nine as of #412, and Custom Filter... as of #352")
+        "Binary's nine as of #412, Custom Filter... as of #352, and Shadows' nine as of "
+        "#433")
     # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s one is the first
     # `PlugInFilter` here whose *dialog runs inside `setup`*, and that is what
     # `is_filter` has to pick it up for**: `FFTCustomFilter` is a plain `PlugInFilter`
@@ -410,7 +420,18 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # has one -- which is the same blindness the paragraph above records about `Binary`, from
     # the other end: there the flags were unconditional and the refusal came later, here the
     # flags are conditional and the refusal came earlier, in `getFilter`.
-    assert len(filters) == 44
+    #
+    # **53 as of [#433](https://github.com/aseeber/PyFiji/issues/433)**, and its nine are the
+    # first entries here whose `setup` can return `DONE` **from the class's own guard** rather
+    # than from a type check the runner or a second method makes. `Shadows.java:16-19` is one
+    # `if` with three conjuncts and exactly one of the nine rows can satisfy it, on a stack.
+    # So this union now holds all three shapes — refuse in `setup`, refuse in the runner's
+    # type check, refuse in the filter's second method — and `is_filter` is blind to every
+    # one of them, which is the whole of what it is for.
+    #
+    # Nine labels off `shadows.MENU_ROWS`, which ties `binary`'s for the second largest table
+    # in the union.
+    assert len(filters) == 53
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

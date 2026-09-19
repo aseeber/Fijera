@@ -357,6 +357,60 @@ def noise(pixels, standard_deviation):
     return out
 
 
+def convolve3x3(pixels, kernel, roi=None):
+    """`convolve3x3(int[])`, ByteProcessor.java:514-557 — **rounds, then clamps.**
+
+        int scale = 0;
+        for (int i=0; i<kernel.length; i++) scale += kernel[i];   :522-523
+        if (scale==0) scale = 1;                                  :524
+        ...
+        int sum = k1*v1 + k2*v2 + ... + k9*v9;                    :548-550
+        sum = (sum+scale/2)/scale;   //add scale/2 to round       :551
+        if (sum>255) sum = 255;                                   :552
+        if (sum<0) sum = 0;                                       :553
+        pixels[p] = (byte)sum;                                    :554
+
+    **This is not the same method as `filter(int)` below**, although both are 3x3 and both
+    walk the same pointers. `filter` has a `width==1` short circuit and hands its border
+    ring to `filterEdge`; this one has neither, because its window clamps by construction
+    (`image_processor.neighbourhood_3x3`). ij1 wrote the two separately and the difference
+    is real: a 1-pixel-wide image goes through `filterEdge` under `filter` and through the
+    ordinary loop here.
+
+    **The rounding term is an integer division of a possibly negative `scale`**, and Java
+    truncates toward zero — `float_processor.java_int_div` is the whole of that argument.
+    On every kernel `ij.plugin.filter.Shadows` carries, `scale` is 1 and both divisions
+    collapse; `shadows-reference.tsv`'s `kernels` group is what reaches them.
+
+    `sum` is a Java `int` and Java `int` arithmetic wraps, so the accumulation goes through
+    `float_processor.java_int_sum` term by term rather than being computed in `int64` and
+    hoped over. Unreachable from an 8-bit image with a sane kernel — nine terms of at most
+    255 each need a coefficient above 936,000 to overflow — and applied anyway, because the
+    kernel is the caller's and nothing here bounds it.
+    """
+    from pyfiji.ij1 import float_processor, image_processor
+
+    k = [int(v) for v in kernel]
+    if len(k) != 9:
+        raise ValueError(f"convolve3x3 wants nine coefficients, got {len(k)}")
+    scale = sum(k)                                           # :522-523
+    if scale == 0:                                           # :524
+        scale = 1
+    src = np.asarray(pixels, dtype=np.uint8)                 # :525, getPixelsCopy
+    out = np.array(src, dtype=np.uint8, copy=True)
+    window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
+    if rw <= 0 or rh <= 0:
+        return out
+    total = np.zeros((rh, rw), dtype=np.int64)
+    for coefficient, values in zip(k, window):               # :548-550
+        total = float_processor.java_int_sum(
+            total + float_processor.java_int_sum(coefficient * values.astype(np.int64)))
+    total = float_processor.java_int_div(
+        total + float_processor.java_int_div(scale, 2), scale)        # :551
+    out[ry:ry + rh, rx:rx + rw] = np.clip(total, 0, 255).astype(np.uint8)   # :552-554
+    return out
+
+
 # ---------------------------------------------------------------------------
 # ByteProcessor.java:568-844 — the 3x3 neighbourhood filter and the four binary
 # morphology doors that reach it. `Process ▸ Binary`'s Erode, Dilate, Open,

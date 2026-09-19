@@ -582,16 +582,25 @@ POPULATION = {
     # table is new to the tree. So the pin has stopped being a ratchet against surprise here
     # and become a ratchet against a flag landing *without* its env table — which is the
     # failure it would now catch, and #307's was the last one it could not have predicted.
-    "sites": 96,
-    "groups": 71,
-    "files": 33,
+    #
+    # 96 -> 97 with [#433](https://github.com/aseeber/PyFiji/issues/433), a **fourth**
+    # consecutive ticket of the same shape: `shadows_survey.read_env` keys
+    # `shadows-env.tsv` on `key`, a new group in a file that had no join over a table
+    # nothing else reads, because that reference grew a `--measure` flag too. Four in a row
+    # is past prediction and into habit, and the honest reading of the run is the one #358's
+    # entry gave: this pin now catches a `--measure` flag that lands *without* an env table,
+    # and nothing about a fourth confirmation makes the number itself more trustworthy than
+    # `python tools/join_keys.py` reading it off the tree.
+    "sites": 97,
+    "groups": 72,
+    "files": 34,
     "accumulators": 5,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
-    # as well, so both move again.
-    "measured": 66,
-    "tables": 66,
+    # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time.
+    "measured": 67,
+    "tables": 67,
     "colliding": 1,
 }
 
@@ -710,6 +719,18 @@ KEYED = (
           'asset:cell-reproducibility.tsv|unreproduced'),
     Keyed('settle_and_sweep', 'env', ('key',), '_read(ENV)', '',
           'asset:settle-and-sweep-env.tsv'),
+    # Fourth instance of `convert32_survey`'s shape, and the fourth consecutive ticket to
+    # land it: a reference grows a `--measure` flag and `measure` has to decide whether the
+    # run is committable before `--compare` diffs anything against it. `rows.threw` and
+    # `prefs.loaded` are the two cells every one of the four reads. The cell that is only
+    # this one's is `ij.instance` — whether `IJ.getInstance()` was null — because that is
+    # what turns `IJ.error` into a `System.out.println` instead of a modal dialog
+    # (`IJ.java:805`, `:816-817`), and it is the entire reason `Shadows Demo`'s refusal
+    # could be measured rather than transcribed. A run in a JVM that *had* an ImageJ
+    # instance would have put a window on somebody's screen, so this key is a lock claim as
+    # well as a provenance one.
+    Keyed('shadows_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')", '',
+          'asset:shadows-env.tsv'),
     Keyed('smfret_reference', 'compare', ('key',), "_tsv(OUT / 'traces-header.tsv')", '',
           'asset:smfret-reference/traces-header.tsv'),
     Keyed('smfret_reference', 'compare', ('suffix',), "_tsv(OUT / 'output-manifest.tsv')", '',

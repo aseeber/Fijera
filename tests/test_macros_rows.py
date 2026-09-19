@@ -454,7 +454,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the #380 entry above offered and this is the run that tests it: a class that changes
     # nothing gives `Recorder` nothing to name, and three quarters of the backlog's remaining
     # rows are classes that refuse before they change anything.
-    assert (recorder_hits, total) == (43, 204)
+    # **43/204 -> 43/205 with [#433](https://github.com/aseeber/PyFiji/issues/433)**, one
+    # module and no recorder namer -- the fourth entry in this block to add nothing but
+    # denominator, and the one where the *source* says so most plainly.
+    # `ij/plugin/filter/Shadows.java` is ninety-nine lines and contains the string `Recorder`
+    # zero times and `Interpreter` zero times, so there is nothing for `ij1/shadows.py` to
+    # name or to record as omitted. That fits the reason #337's entry landed on after four
+    # entries had agreed on the wrong one: the recorder is named by classes with a **dialog
+    # whose answers a macro would otherwise have to replay**, and this class has no dialog at
+    # all -- its `setup` ends in `IJ.setupDialog`, which belongs to `IJ` and is where the one
+    # question a Shadows row can ask already lives.
+    assert (recorder_hits, total) == (43, 205)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

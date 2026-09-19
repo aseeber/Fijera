@@ -442,3 +442,78 @@ def set_channel(packed, channel: int, byte_pixels) -> np.ndarray:
     out = np.asarray(packed, dtype=np.uint32) & reset_mask                      # :571
     return out | (np.asarray(byte_pixels, dtype=np.uint32) << np.uint32(shift))
 
+
+def convolve3x3(pixels, kernel, roi=None):
+    """`convolve3x3(int[])`, ColorProcessor.java:1105-1189 — **the odd one of the four.**
+
+    The other three overrides share fourteen lines of pointer arithmetic and differ only in
+    their arithmetic; this one differs in *which pixels it writes* and in *what it does to
+    the quotient*, and both differences are visible on any RGB image.
+
+    **It writes the interior and nothing else.** The loops are `for (y=yMin; y<=yMax)` and
+    `for (x=xMin; x<=xMax)` (`:1122`, `:1134`), and those four are `setRoi`'s clamped
+    bounds — `max(roiX,1) … min(roiX+roiWidth-1, width-2)` (`ImageProcessor.java:881-884`),
+    i.e. the roi **intersected with the one-pixel-inset rectangle**. So the border ring of
+    an RGB image survives a `Shadows` row untouched, where on an 8-, 16- or 32-bit image
+    the same row rewrites it from a replicated edge. Neighbours are then read with no
+    bounds test at all (`:1136-1140`), which is safe precisely because of that inset.
+
+    **There is no rounding term.** `rsum /= scale` (`:1151`, `:1164`, `:1177`) against
+    `sum = (sum+scale/2)/scale` in the byte and short arms — so the same kernel over the
+    same grey values gives a different answer through an RGB image than through an 8-bit
+    one, off by one wherever the remainder passes half. Java's `/` truncates toward zero,
+    which `float_processor.java_int_div` is; `shadows-reference.tsv`'s `mean9` and `neg4`
+    kernels on the `rgb` specimen are the measurement.
+
+    **Alpha is not convolved, it is replaced.** `:1181-1184` writes
+    `0xff000000 | ...`, so a pixel that arrived transparent leaves opaque — the same
+    asymmetry `set_channel` above is about, from the other side.
+
+    `p1`, `p4` and `p7` are initialised to `0` at `:1124`, `:1127` and `:1130`, and every
+    one of the three is overwritten by `p1=p2` on the first pass of the inner loop. Dead in
+    ij1 and absent here rather than carried as a comment-shaped stub. So is the green
+    channel's `else if(gsum<0)` (`:1166`) against red's and blue's two plain `if`s: three
+    spellings, one behaviour, because a sum cannot be both above 255 and below 0.
+
+    `showProgress((double)(y-roiY)/roiHeight)` every `roiHeight/25` rows (`:1186-1187`, with
+    a final `showProgress(1.0)` at `:1189`) is the progress bar, which PyFiji records rather
+    than draws everywhere else; it is left out
+    here because `ColorProcessor.showProgress` writes to `ij.IJ`'s bar through a
+    `progressBar` field this transcription has no instance of, and inventing a recorder for
+    it would put a third spelling of the progress contract in the tree.
+    """
+    from pyfiji.ij1 import float_processor
+
+    k = [int(v) for v in kernel]
+    if len(k) != 9:
+        raise ValueError(f"convolve3x3 wants nine coefficients, got {len(k)}")
+    scale = sum(k)                                           # :1111-1113
+    if scale == 0:                                           # :1114
+        scale = 1
+    src = np.asarray(pixels, dtype=np.uint32)                # :1118, getPixelsCopy
+    out = np.array(src, dtype=np.uint32, copy=True)
+    height, width = src.shape
+    roi_x, roi_y, roi_w, roi_h = ((0, 0, width, height) if roi is None
+                                  else tuple(int(v) for v in roi))
+    # `ImageProcessor.java:881-884` — the interior, and it is the roi's intersection with
+    # it rather than the roi. `byte_processor._roi_bounds` is the same four lines for the
+    # class that reaches them through `filter`.
+    x_min, x_max = max(roi_x, 1), min(roi_x + roi_w - 1, width - 2)
+    y_min, y_max = max(roi_y, 1), min(roi_y + roi_h - 1, height - 2)
+    if x_max < x_min or y_max < y_min:
+        return out
+    window = [src[y_min - 1 + dy:y_max + dy, x_min - 1 + dx:x_max + dx]
+              for dy in (0, 1, 2) for dx in (0, 1, 2)]       # :1136-1140
+    packed = np.full(window[4].shape, 0xFF000000, dtype=np.uint32)          # :1181
+    for shift in (16, 8, 0):                                 # red, green, blue
+        total = np.zeros(window[4].shape, dtype=np.int64)
+        for coefficient, values in zip(k, window):           # :1142-1150 and its twins
+            channel = ((values >> np.uint32(shift)) & np.uint32(0xFF)).astype(np.int64)
+            total = float_processor.java_int_sum(
+                total + float_processor.java_int_sum(coefficient * channel))
+        total = float_processor.java_int_div(total, scale)   # :1151, no rounding term
+        total = np.clip(total, 0, 255).astype(np.uint32)     # :1152-1153
+        packed |= total << np.uint32(shift)                  # :1182-1184
+    out[y_min:y_max + 1, x_min:x_max + 1] = packed           # :1181
+    return out
+
