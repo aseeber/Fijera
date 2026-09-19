@@ -25,7 +25,10 @@ the difference is worth stating so nobody reads it as settled:
   * What this settles is *one* subclass' mask — a traced polygon with integer
     vertices, which is the only kind `deleteParticle` makes. The float arm of
     `buildEdgeTable` (`:121-150`), which is what a spline or sub-pixel polygon
-    needs, is a named absence below.
+    needs, was a named absence below until
+    [#426](https://github.com/aseeber/PyFiji/issues/426) and is now built; the
+    **spline** half of `PolygonRoi.getMask`'s three-way choice still is not, because
+    nothing here fits a spline.
 
 So the honest summary is that #96's rasteriser question is now **one case smaller**,
 not answered.
@@ -84,6 +87,15 @@ but they are named here as **inert for this caller** rather than defended as loa
 That distinction is the honest one: a second caller with a diagonal edge reaches all
 seven, and `docs/wayfinder/watershed.md` records what such a caller would be.
 
+> **THE SECOND CALLER ARRIVED, AND IT HAS DIAGONAL EDGES**
+> ([#426](https://github.com/aseeber/PyFiji/issues/426)). `Edit ▸ Fill` on a wide straight
+> line is `Roi.convertLineToArea` (`Roi.java:2751`), which builds a `RotatedRectRoi` out of
+> four **float** vertices at whatever angle the line was dragged at — so `eslope` is no
+> longer `{0.0}`, `updateXCoordinates` moves `ex` every row, and `sortActiveEdges` is
+> re-entered from `:228`. All seven of the mechanisms above are live on that path, and
+> `docs/wayfinder/filler-reference.tsv`'s `row`/`fill`/`wideline` cell is what grades them:
+> the paragraph above predicted the caller and this is it.
+
 `(int)(ex + 0.5)` is Java's cast, which truncates **toward zero**, and Python's `int()`
 on a float does the same — so the rounding needs no helper. It is not `round`, and for
 the negative `ex` a leftward slope can produce, truncation and floor differ.
@@ -91,11 +103,6 @@ the negative `ex` a leftward slope can produce, truncation and floor differ.
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **The float arm of `buildEdgeTable`** (`:121-150`) — `setPolygon(float[], float[],
-    n, xOffset, yOffset)`, which is what `PolygonRoi.getMask` uses when `xpf` or
-    `xSpline` is set, and which additionally understands **multiple polygons separated
-    by NaN** and skips lines that never reach row 0 (`:133`). No caller here has a
-    sub-pixel polygon: a wand outline is integer by construction.
   * **`fill(ip, r)`** (`:159-161`), which draws into an `ImageProcessor` rather than
     returning a mask. `deleteParticle` takes the mask route.
   * **`printEdges`/`printActiveEdges`** (`:276-289`), two `IJ.log` debug dumps.
@@ -107,11 +114,13 @@ NOT TRANSCRIBED, each named rather than dropped
 """
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 
 class PolygonFiller:
-    """`PolygonFiller`, the integer arm. One instance per mask, as ij1's caller does.
+    """`PolygonFiller`, both arms. One instance per mask, as ij1's caller does.
 
     ij1 reuses a `PolygonFiller` across calls and `allocateArrays` only grows — which
     matters because `buildEdgeTable` writes `ex[edges]` for a running `edges` and leaves
@@ -122,6 +131,10 @@ class PolygonFiller:
     def __init__(self):
         self.x = None
         self.y = None
+        self.xf = None           # the float arm's vertices (`:33-34`)
+        self.yf = None
+        self.x_offset = 0.0      # `:35-36`, the fractional part of the polygon's position
+        self.y_offset = 0.0
         self.n = 0
         self.edges = 0
         self.active_edges = 0
@@ -139,6 +152,31 @@ class PolygonFiller:
         self.x = x
         self.y = y
         self.n = n
+
+    def set_polygon_float(self, xf, yf, n, x_offset=0.0, y_offset=0.0):
+        """`setPolygon(float[], float[], int, double, double)`, `:70-77`.
+
+        **`x = y = null` is the first statement**, and it is not tidiness: it is what
+        `buildEdgeTable` switches on (`:103`, `if (x != null)`). So the two `setPolygon`
+        overloads are one field's worth of state and a filler that had been given integer
+        vertices answers float ones after this call, which is why this sets them to `None`
+        rather than leaving them.
+
+        The offsets are the **fractional** part of the polygon's position:
+        `PolygonRoi.getMask` passes `getXBase()-x` and `getYBase()-y` (`:1243-1245`), the
+        difference between the float bounds and the integer box the mask is built at.
+
+        Here as of [#426](https://github.com/aseeber/PyFiji/issues/426), which is the first
+        caller with a sub-pixel polygon: `Roi.convertLineToArea` on a straight line builds a
+        `RotatedRectRoi` out of four `float` vertices (`RotatedRectRoi.java:81-98`), and
+        `Edit ▸ Fill` on a wide line selection is the menu row that reaches it.
+        """
+        self.x = self.y = None                                     # `:71`
+        self.xf = xf
+        self.yf = yf
+        self.n = n
+        self.x_offset = x_offset
+        self.y_offset = y_offset
 
     def allocate_arrays(self, n):
         """`allocateArrays`, `:80-89`.
@@ -160,8 +198,22 @@ class PolygonFiller:
     def build_edge_table(self):
         """`buildEdgeTable`, `:96-156` — one entry per non-horizontal side.
 
-        `polyStart` exists for the float arm's NaN-separated polygons and is a constant
-        0 on this arm; kept so the closing index `iplus1` reads as ij1's.
+        `polyStart` is 0 throughout on the integer arm; the float arm below is what moves
+        it, and the closing index `iplus1` reads as ij1's either way.
+
+        **Both arms are here as of [#426](https://github.com/aseeber/PyFiji/issues/426)**,
+        and the differences between them are three and none of them is the coordinate type:
+
+          * the float arm skips a side **that never reaches row 0** (`y1<=0 && y2<=0`,
+            `:133`), where the integer arm skips only horizontals;
+          * it rounds each end to a pixel row **before** testing for a horizontal, so two
+            float ends 0.4 apart are one horizontal side there and two sloping ones here;
+          * `ex` is `x1f + (y1 - y1f + 0.5)*slope` rather than `x1 + 0.5*slope`, which is
+            the same half-pixel shift measured from the **rounded** row rather than from
+            the vertex.
+
+        The `1e-8` on both is ij1's and is a tie-break, not a rounding: it pushes a vertex
+        that lands exactly on a pixel boundary to the right of it.
         """
         self.y_min = 0x7FFFFFFF                                  # Integer.MAX_VALUE
         self.y_max = -0x80000000                                 # Integer.MIN_VALUE
@@ -169,6 +221,35 @@ class PolygonFiller:
         poly_start = 0                                           # `:100`
         for i in range(self.n):
             iplus1 = poly_start if i == self.n - 1 else i + 1     # `:102`
+            if self.x is None:                                    # `:121`, the float arm
+                if math.isnan(self.xf[iplus1]):                   # `:122-123`
+                    iplus1 = poly_start
+                if math.isnan(self.xf[i]):                        # `:124-127`
+                    poly_start = i + 1
+                    continue
+                y1f = self.yf[i] + self.y_offset                  # `:128-129`
+                y2f = self.yf[iplus1] + self.y_offset
+                x1f = self.xf[i] + self.x_offset
+                x2f = self.xf[iplus1] + self.x_offset
+                y1 = math.floor(y1f + 0.5)                        # `:130`, Math.round
+                y2 = math.floor(y2f + 0.5)                        # `:131`
+                if y1 == y2 or (y1 <= 0 and y2 <= 0):             # `:133-134`
+                    continue
+                if y1 > y2:                                       # `:135-142`
+                    y1, y2 = y2, y1
+                    y1f, y2f = y2f, y1f
+                    x1f, x2f = x2f, x1f
+                slope = (x2f - x1f) / (y2f - y1f)                 # `:143`
+                self.ex[self.edges] = x1f + (y1 - y1f + 0.5) * slope + 1e-8   # `:144`
+                self.ey1[self.edges] = y1
+                self.ey2[self.edges] = y2
+                self.eslope[self.edges] = slope
+                if y1 < self.y_min:
+                    self.y_min = y1
+                if y2 > self.y_max:
+                    self.y_max = y2
+                self.edges += 1                                    # `:151`
+                continue
             y1 = self.y[i]
             y2 = self.y[iplus1]
             x1 = self.x[i]

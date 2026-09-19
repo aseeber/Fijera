@@ -442,7 +442,30 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: it. So `--write` was run here for exactly one reason — to drop the rows whose key no
 #: longer exists — and the `0 added, 6 removed` in the ticket's numstat is that claim's
 #: evidence.
-DIGEST = "f28e86c83f4d8de8f79522986cf4121fbdb57675f75146746d902bab72530922"
+#:
+#: **Re-derived by [#426](https://github.com/aseeber/PyFiji/issues/426), and the whole delta
+#: is one reading moving one distance.** 28 rows changed, `git diff --numstat` on the asset
+#: reads `28 28`, and **every one of the 28 is a `sealed` row and every one moves by exactly
+#: -2**. Nothing was added or removed, so no mechanism joined or left and 36 x 6 is still the
+#: shape; 28 of the 36 moved and the other 8 did not.
+#:
+#: **The direction is the mirror of the entry above that moved `sealed` by +10, and the cause
+#: is the same clause.** `sealed` prunes on a barrier — a method transcribed with nothing
+#: refusing behind it — so a method that *gains* a refusal stops being one. This ticket added
+#: nine refusals, seven of which name `ImageProcessor.drawString`, and two of the 422 rows
+#: therefore stopped being pruned for every mechanism that pruned through them. Adding
+#: barriers raised the reading there; adding refusals lowers it here.
+#:
+#: **That `sealed` reads PyFiji at all was measured rather than argued.** The entry above says
+#: the walk is over `build/ij1src/` and a Python module landing cannot move an edge of it,
+#: which is true of the other five readings and is why they are identical here. `sealed` is
+#: the exception, and the witness is a pair of runs rather than a reading of this file: clean
+#: `main` re-derives its committed asset with **0 findings**, this branch does not, and the
+#: only files that differ between them are PyFiji's own. The uniformity across the 28 is then
+#: #331's evidence, unchanged — whatever moved sits *above* the mechanisms, and identifying
+#: which 2 of the 422 rows it was is a `--witness` per row rather than a reading of this
+#: table.
+DIGEST = "4b332a989cac9f765baf6f3fba06961e234c065c3a8aa07ba3fab876bb27612c"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is

@@ -269,11 +269,27 @@ def test_the_population_is_four_times_the_tickets_figure():
     and **every** `noise` row was measured under it. The join is therefore load-bearing for
     a fifth reason and the reason is a *precondition* rather than a fact about the JVM —
     which is what four instances of one structure could not show and a fifth could.
+
+    98/35/73 -> 99/36/74 with [#426](https://github.com/aseeber/PyFiji/issues/426), a
+    **sixth**, and this one differs from all five in the *reader* rather than in the key.
+    `filler_survey.read_env` and `read_reference` pass `quoting=csv.QUOTE_NONE`, where every
+    other reader in this population takes `csv.DictReader`'s default `quotechar` of `"`.
+    No oracle here quotes anything — `cell()` strips tabs and newlines and nothing else — so
+    a default-quoted reader silently unquotes any cell that *starts* with a double quote,
+    and `Filler.clearOutside:212`'s message does: `IJ.error("\"Clear Outside\" does not work
+    with line selections.")`. The first run of that survey reported eight disagreements in
+    which PyFiji had the string right and the reader had eaten ij1's first and last
+    characters.
+
+    So the sixth instance says something none of the five could: the population is a census
+    of **joins**, and a join is only as good as the table surviving the trip back in. Five
+    entries above are keyed correctly by readers that would corrupt exactly one shape of
+    cell, and none of their tables happens to hold one.
     """
     found = jk.sites()
-    assert len(found) == 98
-    assert len({s.tool for s in found}) == 35
-    assert len(jk.groups(found)) == 73
+    assert len(found) == 99
+    assert len({s.tool for s in found}) == 36
+    assert len(jk.groups(found)) == 74
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -853,7 +869,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "98 sites in 35 file(s), 73 groups" in out
+    assert "99 sites in 36 file(s), 74 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

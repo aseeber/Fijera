@@ -335,6 +335,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     it with a message about flags.
     """
     from pyfiji.ij1 import analyzer, binary, edm, fft_custom_filter, image_math
+    from pyfiji.ij1 import filler as filler_module
     from pyfiji.ij1 import filters as filters_module
     from pyfiji.ij1 import rank_filters, shadows
 
@@ -369,7 +370,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
         edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS) | set(
-        shadows.MENU_ROWS) | set(filters_module.MENU_ROWS), (
+        shadows.MENU_ROWS) | set(filters_module.MENU_ROWS) | set(
+        filler_module.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -448,7 +450,17 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # recorded because `is_filter`'s blindness has been described four times in terms of
     # *what a row refuses* and this is the first time it is worth saying it is blind to
     # where the row is as well.
-    assert len(filters) == 59
+    #
+    # **64 as of [#426](https://github.com/aseeber/PyFiji/issues/426)**, and its five are the
+    # first here whose `setup` returns **two different flag words for the same label**:
+    # `Edit ▸ Clear` answers 1119 with an area selection and 1055 with a line or text one
+    # (`Filler.java:36-39`), because `SUPPORTS_MASKING` is what the runner needs only when
+    # there is a mask to restore. Every entry above this one declares a flag word that
+    # depends on the argument at most. So the union now holds a fifth shape — the flags
+    # decided by the **selection** rather than by the row — and `is_filter` is blind to it
+    # for the fifth time, which is the same thing this predicate has been right about all
+    # the way down: it asks whether the class has a `setup`, and never what the `setup` says.
+    assert len(filters) == 64
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

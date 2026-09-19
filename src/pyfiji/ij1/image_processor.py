@@ -39,6 +39,7 @@ lines `docs/wayfinder/image-calculator.md` §1 is about.
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -1473,6 +1474,543 @@ def fill_oval(plane: Plane, x: int, y: int, width: int, height: int, value: floa
         [py + y for py in wand.ypoints[:wand.npoints]], wand.npoints)
     rect = (x0, y0, polygon_mask.shape[1], polygon_mask.shape[0])
     return fill(plane, rect, value, set_roi_mask(plane, rect, polygon_mask))
+
+
+def global_foreground_value(plane: Plane):
+    """`setGlobalForegroundColor()`, ImageProcessor.java:460-466 — `global_background_value`'s
+    twin, and the two differ in exactly one word.
+
+        double value = Toolbar.getForegroundValue();
+        if (Double.isNaN(value))
+            setColor(Toolbar.getForegroundColor());
+        else
+            setValue(value);
+
+    Returns the value a subsequent `fill` or `draw_*` writes, which is `color_value`'s
+    contract and `fill_value`'s, so all four are interchangeable at a `fill` call site.
+
+    **The NaN arm is the live one on every session PyFiji can start**, for the reason
+    `global_background_value` gives about its own field: `Toolbar.foregroundValue` is
+    `Double.NaN` at its declaration (`Toolbar.java:104`), its only writer is
+    `setForegroundValue` (`:982-984`) reached from the macro function
+    `setForegroundColor(r,g,b)`, and `Toolbar.setForegroundColor` puts it back to NaN
+    (`:941`). PyFiji has no macro interpreter, so nothing here writes it.
+
+    `docs/wayfinder/filler-env.tsv` records the two toolbar colours ij1 itself starts with —
+    `Prefs.getColor(Prefs.FCOLOR, Color.white)` and `(Prefs.BCOLOR, Color.black)`
+    (`Toolbar.java:102-103`) — so the `values` rows of `filler-reference.tsv` grade this
+    against white and black rather than against whatever this desktop has saved.
+    """
+    from pyfiji.ij1 import toolbar
+
+    value = toolbar.FOREGROUND_VALUE                      # :461
+    if value != value:                                    # :462, Double.isNaN
+        return color_value(plane, toolbar.FOREGROUND_COLOR)           # :463
+    return fill_value(plane, value)                       # :465
+
+
+def foreground_value(plane: Plane) -> float:
+    """`getForegroundValue()`, one abstract method and four overrides — and here it is the
+    **field's declared default**, because nothing in PyFiji can have written it.
+
+        ByteProcessor.java:342-344    `return fgColor`,   `ImageProcessor.fgColor` = 0
+        ShortProcessor.java:1017-1019 `return fgColor`,   the same field
+        ColorProcessor.java:134-136   `return fgColor`,   set to 0xff000000 at `:39`, `:55`
+        FloatProcessor.java:1045-1047 `return fillColor`, `Float.MAX_VALUE` at `:44`
+
+    ij1 keeps the value on the processor and every setter writes it; a frozen `Plane` has no
+    such field (ADR 0007), so the four setters are `fill_value`, `color_value` and the two
+    `global_*_value` functions above — each returning what ij1 would have stored — and this
+    is the *unset* answer, which is the only one a stateless caller can ask for.
+
+    **It has exactly one reader in this tree and that reader throws its answer away.**
+    `Filler.clearOutside:215-218` reads it, sets the background colour, fills outside the
+    selection and calls `setValue(fgValue)` to put it back. Three of those four statements
+    are bookkeeping around one that draws, and a port that passes the value as an argument
+    has nothing to save and nothing to restore — so `filler.Filler._clear_outside` is one
+    statement where ij1 is four. The function exists anyway, because the `values` group of
+    `filler-reference.tsv` grades all four defaults and a reading taken from the field
+    declarations and never measured is the kind #195 found four of in one docstring.
+    """
+    if plane.image_type == GRAY32:                        # FloatProcessor.java:44, :1046
+        return float(np.finfo(np.float32).max)
+    if plane.image_type == COLOR_RGB:                     # ColorProcessor.java:39, :135
+        return float(np.int32(np.uint32(0xFF000000)))
+    return 0.0                                            # ImageProcessor.java:82, fgColor
+
+
+def fill_value_set(plane: Plane) -> bool:
+    """`fillValueSet()`, ImageProcessor.java:444-447 — `return fillColorSet`.
+
+    **False here, always, and it is the same absence that makes `IJ.isMacro()` false.**
+    `fillColorSet` has one writer outside the toolbar — `ij/macro/Functions.java:772`, `:790`
+    and `:816`, the macro functions `setColor`, `setForegroundColor` and `setValue` — and
+    `Toolbar.setForegroundColor` clears it again (`Toolbar.java:954`). PyFiji has no macro
+    interpreter, so nothing can set it.
+
+    That matters because of where the one reader is. `Filler.fill:98` is
+    `if (!IJ.isMacro() || !ip.fillValueSet()) ip.setGlobalForegroundColor();` — **two
+    disjuncts and PyFiji lacks the same mechanism behind both**, so the arm that skips the
+    toolbar colour is unreachable here for one reason rather than two. The oracle cannot
+    reach it either (`tools/filler_reference.js`'s header says why), so this is transcribed
+    from source and graded only as the `false` cell of the `values` group.
+    """
+    return False
+
+
+def roi_mask(plane: Plane, roi):
+    """`Roi.getMask()`, dispatched on the one `type` field PyFiji's `Roi` has.
+
+    ij1 asks the selection's class and gets `null` from `Roi` itself (`Roi.java:2226`, a
+    rectangle has no mask), an integer-arithmetic ellipse from `OvalRoi.getMask`
+    (`:324-334`, `ij1/oval_mask.py`) and a `PolygonFiller` scan from `PolygonRoi.getMask`
+    (`:1150-1163`, `ij1/polygon_filler.py`). PyFiji has one class with a `type` field, so
+    the dispatch is here.
+
+    Returned at the **selection's bounding box**, which is ij1's size and not the plane's:
+    `ip.fill(ip.getMask())` pairs the mask with the roi rectangle `setRoi` put on the
+    processor, and `fill` above takes that pair as two arguments. `set_roi_mask` is what
+    clips the pair together when the box hangs off an edge.
+
+    A selection that is not an area returns `None`, and so does a plain rectangle — which
+    is `Roi.java:2226` returning null rather than an all-255 array, and is what every caller
+    here reads as *"the bounding rectangle, whole"*.
+    """
+    from pyfiji.ij1 import oval_mask
+    from pyfiji.ij1 import roi as roi_module
+    from pyfiji.ij1.polygon_filler import traced_polygon_mask
+
+    if roi is None or not roi.is_area():                  # Roi.java:2226, and `isArea`
+        return None
+    if roi.type == roi_module.RECTANGLE:
+        if roi.corner_diameter > 0:                       # Roi.java:2219-2224
+            raise shortfall.NotTranscribed(
+                "Roi.getMask on a rounded rectangle (Roi.java:2219-2224) rasterises the "
+                "corners through a BufferedImage and a Graphics2D — java.awt.Graphics2D's "
+                "own rasterisation, the mechanism #335 named — and PyFiji has none. A "
+                "plain rectangle needs no mask at all, which is the arm every PyFiji "
+                "selection with cornerDiameter 0 takes")
+        return None                                       # `Roi.java:2226`, no mask at all
+    _x, _y, w, h = roi.bounds_rect()
+    if roi.type == roi_module.OVAL:                       # OvalRoi.java:324-334
+        return np.asarray(oval_mask.get_mask(w, h), dtype=np.uint8)
+    if roi.type in (roi_module.POLYGON, roi_module.FREEROI, roi_module.TRACED_ROI):
+        # `PolygonRoi.getMask:1247`, the integer arm — `pf.getMask(width, height)` at the
+        # selection's own box, which `traced_polygon_mask` sizes from the same vertices.
+        _x0, _y0, mask = traced_polygon_mask(list(roi.xs), list(roi.ys), len(roi.xs))
+        return np.asarray(mask, dtype=np.uint8)
+    raise shortfall.NotTranscribed(
+        f"Roi.getMask on a selection of type {roi.type} is not transcribed; "
+        f"ij1/roi.py is one class where ij1 has eleven and only the rectangle, the oval "
+        f"and the three polygon families have a mask here")
+
+
+def fill_outside(plane: Plane, roi, value: float) -> Plane:
+    """`fillOutside(Roi)`, ImageProcessor.java:1756-1770 — **a set difference written as an
+    exclusive-or of two rasterised shapes.**
+
+        if (roi==null || !roi.isArea()) return;
+        ImageProcessor m = getMask();
+        Rectangle r = getRoi();
+        ShapeRoi s1 = roi instanceof ShapeRoi ? (ShapeRoi)roi : new ShapeRoi(roi);
+        ShapeRoi s2 = new ShapeRoi(new Roi(0,0, width, height));
+        setRoi(s2.xor(s1));
+        fill(getMask());
+        setMask(m);
+        setRoi(r);
+
+    **THE `ShapeRoi` DETOUR NEEDS NO MECHANISM PyFiji LACKS, AND READING THE SOURCE IS WHAT
+    SAYS SO.** The obvious fear about those two constructors is `java.awt.geom.Area` and a
+    `Graphics2D` — the rasterisation [#335](https://github.com/aseeber/PyFiji/issues/335)
+    named and `ij1/lut_viewer.py` refuses on — which would make this row unbuildable.
+    `ShapeRoi.getMask` (`ShapeRoi.java:1034-1060`) **used** to work that way and does not:
+    the `BufferedImage`/`Graphics2D` block is still in the file, commented out, above a note
+    dated January 2018 saying *"very inaccurate ... deviation can be >0.8 pixels in x"*. What
+    runs instead is `new PolygonFiller(fpoly.xpoints, fpoly.ypoints, ...)` over a flattened
+    polygon — `ij1/polygon_filler.py`, which PyFiji has both arms of.
+
+    So the question is only whether the round trip preserves the pixel set, and
+    `filler-reference.tsv`'s `mask` group sweeps twelve boxes to answer it. **Eleven give an
+    array identical to `OvalRoi.getMask()` and the twelfth gives a different array marking
+    the same pixels**: `OvalRoi(0,0,2,9).getMask()` is 2x9 with rows 0 and 8 empty, and the
+    polygon traced off it spans rows 1..7, so `ShapeRoi` builds its mask at a height of 8
+    instead of 9. Same pixels, one row less of array — which is why the group's graded cell
+    is each mask **placed into a common canvas** rather than the array itself, and why
+    `ovalthin` is a selection in its own right: the `door`/`fillOutside` rows drive this
+    function over exactly that oval on all five specimens, where the answer is pixels and
+    the intermediate cannot hide.
+
+    So the transcription is the set difference the XOR computes and not the two
+    rasterisations it computes it with, and the four lines of mask and roi bookkeeping around
+    it have nothing to save — ADR 0007 again.
+    """
+    if roi is None or not roi.is_area():                  # :1757
+        return plane
+    x, y, w, h = set_roi(plane, roi.bounds_rect())        # the box, clipped to the plane
+    inside = np.zeros((plane.height, plane.width), dtype=bool)
+    mask = roi_mask(plane, roi)
+    if w > 0 and h > 0:
+        if mask is None:                                  # a rectangle *is* its own box
+            inside[y:y + h, x:x + w] = True
+        else:
+            inside[y:y + h, x:x + w] = set_roi_mask(
+                plane, roi.bounds_rect(), mask) != 0
+    pixels = plane.pixels.copy()
+    pixels[~inside] = fill_value(plane, value)            # `:1767`, fill(getMask())
+    return plane.like(pixels)
+
+
+def fill_polygon(plane: Plane, xs, ys, value: float) -> Plane:
+    """`fillPolygon(Polygon)`, ImageProcessor.java:1354-1358 — three statements and a mask.
+
+        setRoi(p);
+        fill(getMask());
+        resetRoi();
+
+    `setRoi(Polygon)` (`:932-949`) runs a `PolygonFiller` over the polygon's own bounds and
+    `setRoi(int,int,int,int)` then crops rectangle and mask together, which is exactly what
+    `fill_oval` above already composes — so this is that composition with the tracing step
+    taken out, because the caller already has the vertices.
+
+    `resetRoi()` is the third statement and has nothing to reset here: the roi lives on the
+    processor in ij1 and in the argument list here.
+    """
+    from pyfiji.ij1.polygon_filler import traced_polygon_mask
+
+    x0, y0, mask = traced_polygon_mask(list(xs), list(ys), len(xs))
+    rect = (x0, y0, mask.shape[1], mask.shape[0])
+    return fill(plane, rect, value, set_roi_mask(plane, rect, mask))
+
+
+class _Pen:
+    """`moveTo`/`lineTo`/`drawDot`'s shared state, for the length of one drawing call.
+
+    **The one place ADR 0007's stateless rule cannot reach, and it is ij1's own design that
+    says so.** `lineTo` is defined as *"from the current drawing location"*: `drawRect` is
+    five calls that share `cx`/`cy`, `drawPolygon` is `npoints+2` of them, and a version
+    taking the start point per call would not be `lineTo`. So the state exists for the
+    duration of a `draw_*` call and never outlives it — which is the difference between a
+    pen and a processor field, and is why nothing in `Plane` grew one.
+
+    `value` is already what `fill_value`/`color_value` returned, so every write is a store
+    and the per-type clamp has happened once, at the call site. That is the same collapse
+    `fill` made of four `fill(ImageProcessor)` overrides, and here it collapses four
+    `drawPixel` overrides that differ in nothing but the array's dtype
+    (`ByteProcessor.java:384-387`, `ShortProcessor.java:387-390`,
+    `FloatProcessor.java:403-406`, `ColorProcessor.java:419-422`).
+
+    The clip rectangle is the **whole plane** on every path a menu row can produce:
+    `clipXMin`..`clipYMax` are set to the image by `resetRoi()` (`:956`) and moved only by
+    `setClipRect` (`:2636-2648`), which nothing in `Filler`, `Roi` or any of their callees
+    reaches. It is a field here rather than four literals so that a future `setClipRect`
+    caller has somewhere to put its rectangle.
+    """
+
+    def __init__(self, plane: Plane, value, line_width: int = 1):
+        self.pixels = plane.pixels.copy()
+        self.height, self.width = self.pixels.shape
+        self.value = value
+        self.line_width = max(int(line_width), 1)         # `:1210-1213`, the clamp
+        self.cx = 0
+        self.cy = 0
+        self.clip_x_min = 0                               # `:956`, `resetRoi`
+        self.clip_x_max = self.width - 1
+        self.clip_y_min = 0
+        self.clip_y_max = self.height - 1
+        self._dot_mask = None                             # `:1393`, `private ImageProcessor`
+
+    def move_to(self, x: int, y: int) -> None:
+        """`moveTo`, ImageProcessor.java:1204-1207 — two assignments and no drawing."""
+        self.cx = int(x)
+        self.cy = int(y)
+
+    def set_line_width(self, width: int) -> None:
+        """`setLineWidth`, ImageProcessor.java:1210-1213 — assign, then clamp **up** to 1.
+
+        So `setLineWidth(0)` is `setLineWidth(1)`, which is why `fill_oval`'s docstring can
+        say smFRETanalyzer's `setLineWidth(0)` does nothing to a fill: only `lineTo` and
+        `drawDot` read the field and both see 1 either way.
+        """
+        self.line_width = max(int(width), 1)
+
+    def draw_pixel(self, x: int, y: int) -> None:
+        """`drawPixel`, the four overrides — **the clip test, then a store.**
+
+        `ByteProcessor.java:384-387` writes `(byte)fgColor` into the array;
+        `ShortProcessor`, `FloatProcessor` and `ColorProcessor` differ in the cast and in
+        nothing else. The cast happened at the call site, in `fill_value`.
+        """
+        if (self.clip_x_min <= x <= self.clip_x_max
+                and self.clip_y_min <= y <= self.clip_y_max):
+            self.pixels[y, x] = self.value
+
+    def draw_dot2(self, x: int, y: int) -> None:
+        """`drawDot2`, ImageProcessor.java:1361-1366 — four pixels, and it is `@deprecated`.
+
+        Reached anyway, and only from one place: `lineTo`'s `lineWidth==2` arm (`:1287`).
+        So a two-pixel-wide line is a 2x2 block per step with its *origin* at the rounded
+        point, where a three-wide line is `drawDot`'s circle centred on it — which is why a
+        width of 2 is not halfway between 1 and 3 and the `drawLine` sweep has all three.
+        """
+        self.draw_pixel(x, y)
+        self.draw_pixel(x - 1, y)
+        self.draw_pixel(x, y - 1)
+        self.draw_pixel(x - 1, y - 1)
+
+    def draw_dot(self, xcenter: int, ycenter: int) -> None:
+        """`drawDot`, ImageProcessor.java:1369-1392 — **two arms that disagree about the
+        same circle**, chosen by whether the dot's box fits inside the clip rectangle.
+
+            double r = lineWidth/2.0;
+            int xmin=(int)(xcenter-r+0.5), ymin=(int)(ycenter-r+0.5);
+            int xmax=xmin+lineWidth, ymax=ymin+lineWidth;
+            if (xmin<clipXMin || ymin<clipYMin || xmax>clipXMax || ymax>clipYMax) {
+                ... x*x+y*y<=r2 over the box, drawPixel each ...
+            } else {
+                ... dotMask = new OvalRoi(0,0,lineWidth,lineWidth).getMask();
+                    setRoi(xmin,ymin,lineWidth,lineWidth); fill(dotMask); ...
+            }
+
+        The edge arm evaluates the circle equation itself; the interior arm asks `OvalRoi`
+        for a mask. **Those are two different rasterisers for one shape**, and nothing in
+        ij1 makes them agree — so a dot near a border can be a different set of pixels from
+        the same dot in the middle. The `drawDot` rows of `filler-reference.tsv` drive four
+        widths at a fixed centre and `tiny8` is 5x3, so both arms are graded.
+
+        The `else` arm ends by setting the roi back to the whole image and the mask to null
+        (`:1388-1390`), which is bookkeeping ij1 needs because `fill` read them off the
+        processor. Nothing here has them to reset.
+
+        `(int)` truncates toward zero, which is `int()` and not `floor` — the two differ for
+        a dot whose box starts left of the origin, and that is exactly the arm above.
+        """
+        from pyfiji.ij1 import oval_mask
+
+        r = self.line_width / 2.0                         # `:1370`
+        xmin = int(xcenter - r + 0.5)                     # `:1371`
+        ymin = int(ycenter - r + 0.5)
+        xmax = xmin + self.line_width                     # `:1372`
+        ymax = ymin + self.line_width
+        if (xmin < self.clip_x_min or ymin < self.clip_y_min       # `:1374`
+                or xmax > self.clip_x_max or ymax > self.clip_y_max):
+            r2 = r * r                                    # `:1376`
+            r -= 0.5                                      # `:1377`
+            xoffset, yoffset = xmin + r, ymin + r          # `:1378`
+            for y in range(ymin, ymax):                    # `:1380-1386`
+                for x in range(xmin, xmax):
+                    xx, yy = x - xoffset, y - yoffset
+                    if xx * xx + yy * yy <= r2:
+                        self.draw_pixel(x, y)
+            return
+        if self._dot_mask is None or self.line_width != self._dot_mask.shape[1]:
+            self._dot_mask = np.asarray(                   # `:1388-1389`
+                oval_mask.get_mask(self.line_width, self.line_width), dtype=np.uint8)
+        mask = self._dot_mask
+        for y in range(mask.shape[0]):                     # `:1390-1391`, fill(dotMask)
+            for x in range(mask.shape[1]):
+                if mask[y, x]:
+                    self.draw_pixel(xmin + x, ymin + y)
+
+    def line_to(self, x2: int, y2: int) -> None:
+        """`lineTo`, ImageProcessor.java:1221-1271 — **a stepped line, not Bresenham**, and
+        the first half of it is a clip that decides which steps are worth taking.
+
+        `n` is the longer of the two spans and the increments are `dx/n`, `dy/n` as
+        `double`s, so the walk takes `n+1` steps and rounds each one. `i1` and `i2` are
+        where that walk enters and leaves a rectangle one half-width bigger than the clip,
+        computed by dividing rather than by testing each point — which is why the arms are
+        written per sign of `dx` and `dy`, and why a purely vertical or horizontal line
+        outside the range returns instead.
+
+        **`Math.round` is `floor(x+0.5)` and not Python's `round`.** Java rounds a `.5`
+        up and Python rounds it to even, so `round(2.5)` is 3 there and 2 here — one pixel
+        per step, on exactly the diagonals a menu row draws most.
+
+        The four `(int)` casts truncate toward zero, which is `int()`.
+
+        `cx`/`cy` become the endpoint *before* the walk (`:1240`), so a `lineTo` that
+        returns early at `:1247` or `:1252` still moves the pen — which is what makes
+        `drawPolygon` over a polygon partly off the image continue from the right place.
+        """
+        half = self.line_width // 2
+        x_min = self.clip_x_min - half - 1                # `:1222-1225`
+        x_max = self.clip_x_max + half + 1
+        y_min = self.clip_y_min - half - 1
+        y_max = self.clip_y_max + half + 1
+        x2, y2 = int(x2), int(y2)
+        dx, dy = x2 - self.cx, y2 - self.cy               # `:1226-1227`
+        n = max(abs(dy), abs(dx))                         # `:1230-1231`
+        xinc = dx / n if dx != 0 else 0.0                 # `:1232`
+        yinc = dy / n if dy != 0 else 0.0                 # `:1233`
+        x, y = float(self.cx), float(self.cy)             # `:1234-1235`
+        self.cx, self.cy = x2, y2                         # `:1236`
+        i1 = 0                                            # `:1237`
+        if dx > 0:                                        # `:1238-1239`
+            i1 = max(i1, int((x_min - x) / xinc))
+        elif dx < 0:                                      # `:1240-1241`
+            i1 = max(i1, int((x_max - x) / xinc))
+        elif x < x_min or x > x_max:                      # `:1242-1243`
+            return
+        if dy > 0:                                        # `:1244-1245`
+            i1 = max(i1, int((y_min - y) / yinc))
+        elif dy < 0:                                      # `:1246-1247`
+            i1 = max(i1, int((y_max - y) / yinc))
+        elif y < y_min or y > y_max:                      # `:1248-1249`
+            return
+        i2 = n                                            # `:1250`
+        if dx > 0:                                        # `:1251-1252`
+            i2 = min(i2, int((x_max - x) / xinc))
+        elif dx < 0:                                      # `:1253-1254`
+            i2 = min(i2, int((x_min - x) / xinc))
+        if dy > 0:                                        # `:1255-1256`
+            i2 = min(i2, int((y_max - y) / yinc))
+        elif dy < 0:                                      # `:1257-1258`
+            i2 = min(i2, int((y_min - y) / yinc))
+        x += i1 * xinc                                    # `:1259-1260`
+        y += i1 * yinc
+        for _ in range(i1, i2 + 1):                       # `:1261-1270`
+            px, py = math.floor(x + 0.5), math.floor(y + 0.5)     # `Math.round`
+            if self.line_width == 1:
+                self.draw_pixel(px, py)
+            elif self.line_width == 2:
+                self.draw_dot2(px, py)
+            else:
+                self.draw_dot(px, py)
+            x += xinc
+            y += yinc
+
+
+def draw_line(plane: Plane, x1: int, y1: int, x2: int, y2: int, value,
+              line_width: int = 1) -> Plane:
+    """`drawLine`, ImageProcessor.java:1273-1276 — `moveTo(x1,y1); lineTo(x2,y2)`."""
+    pen = _Pen(plane, fill_value(plane, value), line_width)
+    pen.move_to(int(x1), int(y1))                         # `:1274`
+    pen.line_to(int(x2), int(y2))                         # `:1275`
+    return plane.like(pen.pixels)
+
+
+def draw_rect(plane: Plane, x: int, y: int, width: int, height: int, value,
+              line_width: int = 1) -> Plane:
+    """`drawRect`, ImageProcessor.java:1304-1319 — **two rectangles, and the wide one is one
+    pixel bigger in each axis.**
+
+        if (width<1 || height<1) return;
+        if (lineWidth==1) { moveTo(x,y); lineTo(x+width-1,y); lineTo(x+width-1,y+height-1);
+                            lineTo(x,y+height-1); lineTo(x,y); }
+        else              { moveTo(x,y); lineTo(x+width,y);   lineTo(x+width,y+height);
+                            lineTo(x,y+height);   lineTo(x,y); }
+
+    A one-pixel outline is drawn *inside* the box — the last column is `x+width-1` — and a
+    wider one is drawn on the box's own edges, `x+width`. So the same rectangle at width 1
+    and width 2 is not the same shape scaled, and the `drawRect` rows of the reference drive
+    both.
+
+    The guard returns for an empty box rather than drawing a point.
+    """
+    if width < 1 or height < 1:                           # `:1305-1306`
+        return plane
+    pen = _Pen(plane, fill_value(plane, value), line_width)
+    x, y = int(x), int(y)
+    if pen.line_width == 1:                               # `:1307`
+        x1, y1 = x + width - 1, y + height - 1            # `:1308-1313`
+    else:
+        x1, y1 = x + width, y + height                    # `:1314-1319`
+    pen.move_to(x, y)
+    pen.line_to(x1, y)
+    pen.line_to(x1, y1)
+    pen.line_to(x, y1)
+    pen.line_to(x, y)
+    return plane.like(pen.pixels)
+
+
+def draw_polygon(plane: Plane, xs, ys, value, line_width: int = 1) -> Plane:
+    """`drawPolygon`, ImageProcessor.java:1346-1351 — **`npoints+2` calls for `npoints`
+    vertices**, and the first one is a step that goes nowhere.
+
+        moveTo(p.xpoints[0], p.ypoints[0]);
+        for (int i=0; i<p.npoints; i++) lineTo(p.xpoints[i], p.ypoints[i]);
+        lineTo(p.xpoints[0], p.ypoints[0]);
+
+    The loop starts at `i=0`, so the pen is moved to the first vertex and then drawn to it —
+    a degenerate `lineTo` where `dx`, `dy` and `n` are all zero, which `lineTo`'s
+    `if dx != 0` guards are written to survive and which paints that one vertex. Take the
+    zero-step case away and an `npoints==1` polygon (`PointRoi` is one) stops painting
+    anything, which the `draw`/`point` row of the reference is the check on.
+    """
+    pen = _Pen(plane, fill_value(plane, value), line_width)
+    xs, ys = list(xs), list(ys)
+    pen.move_to(xs[0], ys[0])                             # `:1347`
+    for i in range(len(xs)):                              # `:1348-1349`
+        pen.line_to(xs[i], ys[i])
+    pen.line_to(xs[0], ys[0])                             # `:1350`
+    return plane.like(pen.pixels)
+
+
+def draw_polyline(plane: Plane, xs, ys, value, line_width: int = 1,
+                  close: bool = False) -> Plane:
+    """`PolygonRoi.drawPixels`' own walk, PolygonRoi.java:308-336 — **not `drawPolygon`.**
+
+        ip.moveTo(x+xp[0], y+yp[0]);
+        for (int i=1; i<nPoints; i++) ip.lineTo(x+xp[i], y+yp[i]);
+        if (type==POLYGON || type==FREEROI || type==TRACED_ROI)
+            ip.lineTo(x+xp[0], y+yp[0]);
+
+    Two differences from `draw_polygon` above, and both are visible in a mask:
+
+      * **the loop starts at 1**, so a one-vertex selection draws nothing at all where
+        `drawPolygon`'s `i=0` step would paint that vertex;
+      * **closing is conditional** on the type, so a polyline is left open.
+
+    Same shape, two call sites, opposite defaults — which is why this is a second function
+    and not a flag on the first. `roi.draw_pixels` is the only caller.
+    """
+    pen = _Pen(plane, fill_value(plane, value), line_width)
+    xs, ys = list(xs), list(ys)
+    pen.move_to(xs[0], ys[0])                             # `:331`
+    for i in range(1, len(xs)):                           # `:332-333`
+        pen.line_to(xs[i], ys[i])
+    if close:                                             # `:334-335`
+        pen.line_to(xs[0], ys[0])
+    return plane.like(pen.pixels)
+
+
+def draw_points(plane: Plane, xs, ys, value, line_width: int = 1) -> Plane:
+    """`PointRoi.drawPixels`, PointRoi.java:331-340 — a `moveTo` and a `lineTo` **to the
+    same coordinate**, once per point.
+
+        ip.setLineWidth(Analyzer.markWidth);
+        for (int i=0; i<nPoints; i++) {
+            ip.moveTo(round(x0+xpf[i]), round(y0+ypf[i]));
+            ip.lineTo(round(x0+xpf[i]), round(y0+ypf[i]));
+        }
+
+    A zero-length `lineTo` is the degenerate walk `_Pen.line_to`'s `if dx != 0` guards are
+    written for: `n` is 0, both increments are 0, and the loop runs once — so each point is
+    one `drawPixel` at width 1, one `drawDot2` at width 2 and one `drawDot` above that.
+
+    **`Analyzer.markWidth` is the width and it is 0 on every session PyFiji can start**, so
+    `setLineWidth`'s clamp makes it 1. `analyzer.mark_width`'s note says the field is never
+    loaded from preferences and its `prefs.put` is commented out at `Analyzer.java:989`;
+    this is its second reader, where that note said `savePoints` was the only one.
+    """
+    pen = _Pen(plane, fill_value(plane, value), line_width)
+    xs, ys = list(xs), list(ys)
+    for i in range(len(xs)):                              # `:335-338`
+        pen.move_to(xs[i], ys[i])
+        pen.line_to(xs[i], ys[i])
+    return plane.like(pen.pixels)
+
+
+def draw_dot(plane: Plane, x: int, y: int, value, line_width: int = 1) -> Plane:
+    """`drawDot`, ImageProcessor.java:1369-1392 — see `_Pen.draw_dot` for the two arms.
+
+    Public because the reference drives it directly: inside `lineTo` it is reached only at a
+    rounded coordinate on a walk, so a sweep of the widths through a line would grade the
+    walk and the dot together and tell you nothing about either.
+    """
+    pen = _Pen(plane, fill_value(plane, value), line_width)
+    pen.draw_dot(int(x), int(y))
+    return plane.like(pen.pixels)
 
 
 def insert(dst: Plane, src: Plane, xloc: int, yloc: int) -> Plane:

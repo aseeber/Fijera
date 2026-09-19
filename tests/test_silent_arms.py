@@ -233,7 +233,7 @@ def test_subject_does_not_fire_on_an_item_with_no_bolded_lead():
 def test_arity_rejects_an_overload_python_cannot_wear():
     """`polygon_filler.py:94`'s five-argument `setPolygon` against a live three-argument one.
     The gate has NO live specimen -- `subject` reaches that site first -- so this fixture is
-    its whole positive control, which `ARITY_NEAR_MISS` says out loud."""
+    its whole positive control, which `ARITY_NEAR_MISSES` says out loud."""
     src = (block_doc(["* **`alphaBeta(a, b, c, d, e)`** (`:1`) -- the float arm."], ":") +
            "def alpha_beta(x, y, z):\n"
            "    return x\n"
@@ -448,15 +448,55 @@ def test_the_population_floor_sits_above_either_marker_alone():
     assert sa.POPULATION_FLOOR < len(a["sites"])
 
 
-def test_the_arity_near_miss_still_exists_and_is_still_taken_by_the_earlier_gate():
-    """A named near miss is what stands in for the specimen `arity` has not got. If the item's
-    bolded lead ever changes, this gate becomes live and the pin must move."""
-    path, lineno = sa.ARITY_NEAR_MISS.rsplit(":", 1)
-    hit = [c for c in sa.audit()["stale"]
-           if c.site.path == path and c.site.lineno == int(lineno)]
-    assert hit, f"{sa.ARITY_NEAR_MISS} no longer produces a candidate"
-    assert hit[0].gate == "subject"
+def test_the_arity_near_misses_still_exist_and_are_still_taken_by_the_earlier_gate():
+    """A named near miss is what stands in for the specimen `arity` has not got. If an item's
+    bolded lead ever changes, this gate becomes live and the pin must move.
+
+    **Two of them as of [#426](https://github.com/aseeber/PyFiji/issues/426), and the reason
+    is that one was not enough.** The single citation was `polygon_filler.py:94`, the bullet
+    calling the float arm of `buildEdgeTable` absent, and that ticket built the arm — so the
+    bullet went, the candidate went, and this test failed because the *tree got better*. A
+    reader's aid pinned to one site dies the first time somebody improves that site, which is
+    the one kind of edit it should survive.
+
+    Both are asserted all the way down: the site still produces a candidate, `subject` still
+    takes it, and the live function's arity really does differ from the spelled one — so
+    `arity` would be the gate if `subject` were not there, which is the whole claim the pin
+    at zero rests on.
+    """
+    assert len(sa.ARITY_NEAR_MISSES) == 2
+    stale = sa.audit()["stale"]
+    for near in sa.ARITY_NEAR_MISSES:
+        path, lineno = near.rsplit(":", 1)
+        hit = [c for c in stale
+               if c.site.path == path and c.site.lineno == int(lineno)]
+        assert hit, f"{near} no longer produces a candidate"
+        assert hit[0].gate == "subject", near
+        defs = _def_arities(path)
+        assert hit[0].snake in defs, near
+        assert defs[hit[0].snake] != hit[0].args, (
+            f"{near} spells the same arity the live def takes, so `arity` would not have "
+            f"caught it either and it is no longer a near miss")
     assert sa.GATED["arity"] == 0
+
+
+def _def_arities(path):
+    """`name -> positional-plus-keyword-only count` for every `def` in one file.
+
+    The same count `silent_arms`' own gate compares against, spelled here rather than
+    imported so the test can fail when the tool's idea of an arity drifts from Python's.
+    """
+    import ast
+    import io as _io
+    import pathlib
+
+    root = pathlib.Path(__file__).resolve().parent.parent
+    tree = ast.parse(_io.open(root / path, encoding="utf-8").read())
+    out = {}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            out.setdefault(node.name, len(node.args.args) + len(node.args.kwonlyargs))
+    return out
 
 
 def test_every_ruled_entry_still_produces_the_candidate_it_excuses():
