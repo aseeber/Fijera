@@ -489,11 +489,33 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # prediction; what it adds is that five rows arriving with no dialog and no `Recorder`
     # is consistent with both, which is worth saying because a streak of six is otherwise
     # indistinguishable from a denominator nobody is checking.
-    assert (recorder_hits, total) == (43, 207)
+    # **43 -> 44 over 207 -> 208 with [#413](https://github.com/aseeber/PyFiji/issues/413)**,
+    # and the numerator moves for the first time in seven landings — by a module that
+    # **has** a `GenericDialog`, which is the shape the five entries above predicted would
+    # name no recorder. The prediction survives, and the case that tests it is the sharpest
+    # one yet, because `ij1/convolver.py` names `Recorder` for the opposite purpose from
+    # every module in the numerator: not to answer it, but to **silence** it.
+    # `Convolver.actionPerformed:454` opens with `Recorder.disablePathRecording()` — without
+    # it, the path a user picks in the Open.../Save... file dialog would be recorded into a
+    # macro nobody else could replay. So the refined reading holds with one clause added:
+    # *the recorder is named by classes that answer it themselves, or that have a door it
+    # must not watch.* Convolver's parameters still go through `GenericDialog.getNextText`
+    # and are still recorded for it (`GenericDialog.java:1490-1500`, and that is the passage
+    # carrying the literal `cmd.equals("Convolve...")`); what needs the name is the pair of
+    # `java.awt.Button`s beside them, which is a door no `GenericDialog` records through.
+    # Seven landings of a held numerator were worth more than a sixth confirmation would
+    # have been: they are what made this one legible as a second reason rather than as a
+    # counterexample.
+    assert (recorder_hits, total) == (44, 208)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
-    assert (before, before_interp) == (34, 23)
+    # `before` is the same population minus this ticket's own modules and the ones that
+    # landed after it, so it moves with the numerator above and for the same module:
+    # 34 -> 35 with [#413](https://github.com/aseeber/PyFiji/issues/413). The interpreter
+    # count does not, because `ij1/convolver.py` names no interpreter — which is the gap
+    # this assertion is a second reading of, and the gap widening by one is the finding.
+    assert (before, before_interp) == (35, 23)
     assert recorder_hits > interpreter_hits
 
 

@@ -1108,7 +1108,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `a menu bar that gains a row after the build`, which had carried `Plugins ▸ Shortcuts`'
     # two since this table existed. So one ticket moved the vocabulary and an existing entry at
     # once, which neither #319 nor #380 did.
-    assert sum(counts) == len(live) == 106, (
+    # **106 -> 107 with [#413](https://github.com/aseeber/PyFiji/issues/413), one row onto an
+    # entry that had exactly one, and it is the first arrival at `GenericDialog.addTextAreas`
+    # since that entry existed.** `Process ▸ Filters ▸ Convolve...` stops at
+    # `Convolver.java:81` on the same widget `Analyze ▸ Calibrate...` has waited on since
+    # #301, and the two classes share nothing else: one is 486 lines of curve fitting behind
+    # a two-column editor of measured means, the other is 461 lines of convolution behind a
+    # kernel typed into the same editor.
+    #
+    # It adds nothing to `sources` below, because the sentence is
+    # `generic_dialog.GenericDialog.TEXT_AREAS_ABSENT` **itself** rather than a restatement of
+    # it — both rows borrow that class's own constant, so both cite `GenericDialog.java` and
+    # the widget's description cannot drift between them. That is the entry above's shape a
+    # second time (*"one row joined a mechanism without moving a file"*), and the difference
+    # is that this one could not have moved a file: two rows quoting one object have one
+    # citation between them by construction.
+    #
+    # A mechanism gating one row is the cheapest kind in this queue to mistake for an
+    # incident, and this is the reading that says it was not.
+    assert sum(counts) == len(live) == 107, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

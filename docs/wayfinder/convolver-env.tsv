@@ -1,0 +1,16 @@
+key	value
+jar	ij-1.54p.jar
+ij.instance	null
+macro.options	convolverreference=1 
+prefs.ijPrefsSizeBefore	0
+prefs.ijPrefsSizeAfter	0
+prefs.loaded	false
+specimens	10
+kernels	13
+rois	4
+decode.texts	12
+default.kernel.sum	0000000000000000
+rows	235
+rows.ok	219
+rows.raised	16
+rows.threw	0
