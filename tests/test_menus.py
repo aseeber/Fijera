@@ -82,7 +82,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_
                         calibrator, canvas_resizer, channel_arranger, channel_splitter,
                         channels,
                         clipboard, color_picker, color_thresholder, coordinates,
-                        command_finder, commands, compiler, contrast_enhancer,
+                        command_finder, command_lister, commands, compiler,
+                        contrast_enhancer,
                         control_panel, convolver, edm,
                         distribution,
                         event_listener, executer, fft, fft_custom_filter, fft_math,
@@ -4991,6 +4992,29 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # draws through, `nextInt(int)`, is two arms and a retry
                                   # loop the menu chooses between by the selection's width.
                                   - len(salt_and_pepper.MENU_ROWS)
+                                  # **`- len(command_lister.MENU_GAPS)` as of
+                                  # [#338](https://github.com/aseeber/PyFiji/issues/338)**,
+                                  # one row off `NotBuilt` and none onto `runs` — the ninth
+                                  # `MENU_GAPS`-only term, and the **second to join a
+                                  # mechanism another term here already names**, after
+                                  # `convolver`'s. That one was the first of its kind and
+                                  # this is a third label on *a non-image top-level window*,
+                                  # which `- len(image_info.MENU_GAPS)` and
+                                  # `UTILITIES_ROWS_321`'s `thread_lister` half already
+                                  # carry — so the mechanism queue's largest entry grows and
+                                  # `MECHANISM_NAMES` does not.
+                                  #
+                                  # **And it is the term whose refusal has the most measured
+                                  # evidence behind what it is refusing.** #413's entry above
+                                  # claimed the record for a transcription furthest from its
+                                  # size, and its 235 reference rows are arithmetic a click
+                                  # cannot reach. These are not: every one of
+                                  # `command-lister-reference.tsv`'s `window` rows is a line
+                                  # the refused window would have drawn, produced by ij1's
+                                  # own `addShortcutsToVector` under `jjs`. So the term is
+                                  # one, `- UNBUILT_ARMS` does not move, and the thing the
+                                  # row waits on is a widget and nothing else.
+                                  - len(command_lister.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

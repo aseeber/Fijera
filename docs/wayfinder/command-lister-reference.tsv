@@ -1,0 +1,162 @@
+group	name	input	value	note
+keytext	48	48	0	digit
+keytext	49	49	1	digit
+keytext	50	50	2	digit
+keytext	51	51	3	digit
+keytext	52	52	4	digit
+keytext	53	53	5	digit
+keytext	54	54	6	digit
+keytext	55	55	7	digit
+keytext	56	56	8	digit
+keytext	57	57	9	digit
+keytext	65	65	A	letter
+keytext	66	66	B	letter
+keytext	67	67	C	letter
+keytext	68	68	D	letter
+keytext	69	69	E	letter
+keytext	70	70	F	letter
+keytext	71	71	G	letter
+keytext	72	72	H	letter
+keytext	73	73	I	letter
+keytext	74	74	J	letter
+keytext	75	75	K	letter
+keytext	76	76	L	letter
+keytext	77	77	M	letter
+keytext	78	78	N	letter
+keytext	79	79	O	letter
+keytext	80	80	P	letter
+keytext	81	81	Q	letter
+keytext	82	82	R	letter
+keytext	83	83	S	letter
+keytext	84	84	T	letter
+keytext	85	85	U	letter
+keytext	86	86	V	letter
+keytext	87	87	W	letter
+keytext	88	88	X	letter
+keytext	89	89	Y	letter
+keytext	90	90	Z	letter
+keytext	93	93	Close Bracket	VK_CLOSE_BRACKET
+keytext	96	96	NumPad-0	numpad digit
+keytext	97	97	NumPad-1	numpad digit
+keytext	98	98	NumPad-2	numpad digit
+keytext	99	99	NumPad-3	numpad digit
+keytext	100	100	NumPad-4	numpad digit
+keytext	101	101	NumPad-5	numpad digit
+keytext	102	102	NumPad-6	numpad digit
+keytext	103	103	NumPad-7	numpad digit
+keytext	104	104	NumPad-8	numpad digit
+keytext	105	105	NumPad-9	numpad digit
+keytext	106	106	NumPad *	VK_MULTIPLY
+keytext	107	107	NumPad +	VK_ADD
+keytext	108	108	NumPad ,	VK_SEPARATER
+keytext	109	109	NumPad -	VK_SUBTRACT
+keytext	110	110	NumPad .	VK_DECIMAL
+keytext	111	111	NumPad /	VK_DIVIDE
+keytext	112	112	F1	function key
+keytext	113	113	F2	function key
+keytext	114	114	F3	function key
+keytext	115	115	F4	function key
+keytext	116	116	F5	function key
+keytext	117	117	F6	function key
+keytext	118	118	F7	function key
+keytext	119	119	F8	function key
+keytext	120	120	F9	function key
+keytext	121	121	F10	function key
+keytext	122	122	F11	function key
+keytext	123	123	F12	function key
+keytext	264	264	Unknown keyCode: 0x108	one below the +200 window: undecoded, and that is the entry
+keytext	265	265	Unknown keyCode: 0x109	first of the +200 window, undecoded — :59-62 prevents this
+keytext	290	290	Unknown keyCode: 0x122	last of the +200 window, undecoded — :59-62 prevents this
+keytext	291	291	Unknown keyCode: 0x123	one above the +200 window: undecoded, and that is the entry
+entry	90:0	90\tUndo	z\tUndo	a lower-case letter: 'Z' folded to 'z' at :64-71
+entry	290:1	290\tChannels Tool...	Z\tChannels Tool...	the same letter shifted: +200 decoded at :59-62, case kept
+entry	265:2	265\tSelect None	A\tSelect None	first of the +200 window
+entry	290:3	290\tChannels Tool...	Z\tChannels Tool...	last of the +200 window
+entry	264:4	264\tbelow the window	 Unknown keyCode: 0x108\tbelow the window	one below: no decode, so getKeyText answers for 264 itself
+entry	291:5	291\tabove the window	 Unknown keyCode: 0x123\tabove the window	one above: no decode
+entry	48:6	48\t*PNG...	0\t*PNG...	a digit: length 1 and outside 65-90, so :66 leaves it alone
+entry	57:7	57\t*recent commands	9\t*recent commands	a digit, and the command an install wrote
+entry	93:8	93\tShow All	 Close Bracket\tShow All	VK_CLOSE_BRACKET: two words, so :72-73 prefixes a space
+entry	112:9	112\ta function key row	 F1\ta function key row	F1: multi-character, so it is prefixed too
+entry	123:10	123\tanother function key	 F12\tanother function key	F12
+entry	96:11	96\ta numpad row	 NumPad-0\ta numpad row	NumPad-0
+entry	111:12	111\ta numpad symbol	 NumPad /\ta numpad symbol	NumPad /
+entry	74:13	74\t^Save As JPEG... [j]	j\t^Save As JPEG... [j]	the team's one macroShortcuts entry
+entry	65:14	65\t	a\t	an empty command: the tab is still written at :74
+entry	65:15	65\tA\tB	a\tA\tB	a command holding a tab, which the entry format cannot distinguish
+macrotag	0	j\t^Save As JPEG... [j]	true	a macro entry: ^ directly after the tab
+macrotag	1	z\tUndo	false	an ordinary entry
+macrotag	2	 Close Bracket\tShow All	false	a spaced shortcut, ordinary command
+macrotag	3	z\tUn^do	false	a caret elsewhere in the command
+macrotag	4	^\tUndo	false	a caret as the shortcut text
+macrotag	5	z\t^	true	a command that is only a caret
+sort	0	 Close Bracket\tShow All\na\tAlpha\nA\tBeta\n0\tZero	 Close Bracket\tShow All\n0\tZero\na\tAlpha\nA\tBeta	the leading space against a digit and a letter
+sort	1	a\tAlpha\nA\tBeta	a\tAlpha\nA\tBeta	one letter, two cases: equal until the tab, so the commands decide
+sort	2	z\tUndo\nZ\tChannels Tool...	Z\tChannels Tool...\nz\tUndo	the pair a shifted letter makes, in the order they are compared
+sort	3	a\tb\na\tB\nA\tb	a\tb\na\tB\nA\tb	ties the comparator calls equal keep Arrays.sort's order, which is stable
+sort	4	j\t^Save As JPEG... [j] (macro)\nj\tInteractive Interpreter...	j\t^Save As JPEG... [j] (macro)\nj\tInteractive Interpreter...	the caret against a letter, at the character after the tab
+window	0		 Close Bracket\tShow All	the first line the window draws
+window	1		0\t*PNG...	
+window	2		1\tSelect First Lane	
+window	3		2\tSelect Next Lane	
+window	4		3\tPlot Lanes	
+window	5		4\tOriginal Scale	
+window	6		5\tView 100%	
+window	7		9\t*recent commands	
+window	8		a\tSelect All	
+window	9		A\tSelect None	
+window	10		b\tAdd Selection...	
+window	11		B\tBlobs	
+window	12		C\tBrightness/Contrast...	
+window	13		c\tCopy	
+window	14		d\tDraw	
+window	15		D\tDuplicate...	
+window	16		E\tRestore Selection	
+window	17		e\tScale...	
+window	18		f\tFill	
+window	19		F\tFlatten	
+window	20		G\tCapture Screen	
+window	21		h\tHistogram	
+window	22		H\tOrthogonal Views	
+window	23		I\tInvert	
+window	24		i\tShow Info...	
+window	25		J\t*Tile	
+window	26		j\t^Save As JPEG... [j] (macro)	
+window	27		j\tInteractive Interpreter...	
+window	28		K\tColor Picker...	
+window	29		k\tPlot Profile	
+window	30		L\tCommands...	
+window	31		l\tFocus Search Bar	
+window	32		M\tInstall... 	
+window	33		m\tMeasure	
+window	34		n\tImage...	
+window	35		N\tText Window	
+window	36		O\tOpen Next	
+window	37		o\tOpen...	
+window	38		p\tPrint...	
+window	39		P\tProperties...	
+window	40		r\tRepeat Command	
+window	41		R\tRevert	
+window	42		s\tSave	
+window	43		S\tSmooth	
+window	44		t\tAdd to Manager	
+window	45		T\tThreshold...	
+window	46		u\t*Z Project...	
+window	47		U\tControl Panel...	
+window	48		v\tPaste	
+window	49		V\tSystem Clipboard	
+window	50		w\tClose	
+window	51		W\tClose All	
+window	52		X\tCrop	
+window	53		x\tCut	
+window	54		Y\tOverlay Options...	
+window	55		y\tProperties... 	
+window	56		Z\tChannels Tool...	
+window	57		z\tUndo	
+literal	shortcuts.title	:40	Keyboard Shortcuts	listShortcuts' showList title
+literal	shortcuts.headings	:40	Shortcut\tCommand	listShortcuts' showList headings
+literal	commands.title	:31	Commands	listCommands' showList title — and no menu row reaches it
+literal	commands.headings	:31	 \tCommand\tPlugin	listCommands' headings: the first column is one space
+literal	macro.suffix	:38	 (macro)	appended, leading space included
+literal	window.width	:83	600	
+literal	window.height	:83	500	

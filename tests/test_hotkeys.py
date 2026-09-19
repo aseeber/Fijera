@@ -219,8 +219,14 @@ def test_the_command_lister_at_156_decides_nothing():
 
     The consequence is a pricing error this kills. `List Shortcuts` is #338's row and its class
     is constructed on this line, so a reader pricing `Add Shortcut...` off the classes its arm
-    names would put #338 underneath it. Nothing of the sort: PyFiji has no `CommandLister` and
-    `get_available_shortcuts` answers anyway.
+    names would put #338 underneath it. Nothing of the sort, and #338 landing is what turned
+    the claim from a prediction into a reading: `pyfiji.ij1.command_lister` exists now and
+    this module neither imports it nor calls into it.
+
+    (~~*"PyFiji has no `CommandLister`"*~~ was the assertion until then, and it was the weaker
+    form of the same claim — an absence stands in for an independence only until the absence
+    ends. What replaced it is the independence itself, which #338 cannot make true by
+    accident.)
     """
     assert AVAILABLE_BODY.count("existingShortcuts") == 1, "assigned once"
     assert "new CommandLister()" in AVAILABLE_BODY
@@ -233,9 +239,10 @@ def test_the_command_lister_at_156_decides_nothing():
     assert "=" not in body.split("return list;")[0].split("v.copyInto")[1], (
         "the method's last act is a copy and a return, so there is nothing to have happened")
 
-    # And PyFiji's side answers with no such class in the tree.
-    assert not (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ij1"
-                / "command_lister.py").exists()
+    # And PyFiji's side answers without reaching the class at all.
+    source = (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ij1"
+              / "hotkeys.py").read_text(encoding="utf-8")
+    assert "import command_lister" not in source and "command_lister." not in source
     assert hotkeys.get_available_shortcuts()
 
 

@@ -246,7 +246,14 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # ever been asked to name. Its other row joins `a menu bar that gains a row after the
     # build`, which is also not a window, so the largest queue entry sits out a third
     # consecutive ticket.
-    assert ranked[MECHANISM] == 27
+    #
+    # **27 -> 28 and `MECHANISM_NAMES` unmoved with
+    # [#338](https://github.com/aseeber/PyFiji/issues/338)**, #319's shape a third time. The
+    # sentence's window class is `ij.text.TextWindow`, the entry's fifth, and it is reached
+    # by a constructor call rather than by a `super(` -- so these three rows, whose own
+    # sentences all stop at `super(title)` in `PlugInFrame`, are again unaffected. The
+    # derivation above is what says so rather than this comment.
+    assert ranked[MECHANISM] == 28
     assert len(cs.MECHANISM_NAMES) == 36
 
 

@@ -428,7 +428,12 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)**, whose
     # `File ▸ Save As ▸ Text...` is the entry's fourth `ij.text.TextWindow` and its first label
     # to name two window classes at once.
-    assert len(on_the_window) == 27
+    # **27 -> 28 with [#338](https://github.com/aseeber/PyFiji/issues/338)**, whose
+    # `Plugins ▸ Shortcuts ▸ List Shortcuts` is the fifth, and the one that stands closest to
+    # this row: `ImageInfo.showInfo` constructs a `TextWindow` at `:526` and
+    # `CommandLister.showList` at `:83`, two rows away from each other in this entry and one
+    # statement away from each other in ij1.
+    assert len(on_the_window) == 28
     # The predicate is the survey's own and not a substring test, because some of the
     # twenty-seven reach this name through the pattern's other two alternatives —
     # `Script Editor` and `ControlPanel` — rather than through the phrase itself.

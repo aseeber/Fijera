@@ -1159,9 +1159,29 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: these three counts on its account — the same sentence #413's entry ends on, about a
 #: different mechanism, which is what a count of raises looks like when the tree's mechanisms
 #: are shared rather than per row.
-MODULES = 209               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 252         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 78    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **209 -> 210, 252 -> 253 and 78 -> 79 with
+#: [#338](https://github.com/aseeber/PyFiji/issues/338)** — all three by one, which has not
+#: happened before and is the **eleventh** relation between a raise and a row:
+#:
+#:     new         ij1/command_lister.py              -- one row, and it refuses
+#:     new raise   command_lister._refuse
+#:
+#: The one raise is the module's `_refuse` helper, which is a whole-body refusal by
+#: construction: it is one `raise` and nothing else, and every `MENU_GAPS` module has one for
+#: the reason `thread_lister._refuse` states — `MENU_GAPS` hands its value to
+#: `NeedsMechanism`, so a second spelling inside a method body is how the two drift.
+#:
+#: **And all three counts miss the method that actually refuses.** A click on `List Shortcuts`
+#: stops in `show_list`, which *calls* `_refuse()` rather than raising; so do
+#: `CommandLister.run` and `list_shortcuts` above it. This tool sees a `raise` in a body and
+#: that indirection hides three frames from it — which is not a defect in the count but the
+#: thing the count means: `REFUSING_DEFS` is the number of places a refusal is *authored*, and
+#: since #306 the convention in this tree has been to author each one exactly once. The
+#: module's other eight functions are transcription with no refusal in them, and one of them
+#: — `shortcut_lines` — builds every line of the window the row cannot open.
+MODULES = 210               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 253         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

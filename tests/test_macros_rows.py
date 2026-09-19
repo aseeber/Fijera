@@ -215,7 +215,11 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # joined this entry without a `super(` and none through a subclass since #406 -- which is
     # the narrower count earning its keep, because a single total would read those three as the
     # same kind of arrival as `Record...`.
-    assert len(on_entry) == 27
+    # **27 -> 28 with [#338](https://github.com/aseeber/PyFiji/issues/338)** and `at_super`
+    # unmoved at 8, the pair's fifth reading and the fourth running the same way:
+    # `CommandLister.showList` *constructs* its `TextWindow` at `:83`. Four labels have now
+    # joined this entry without a `super(` and none through a subclass since #406.
+    assert len(on_entry) == 28
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     assert len(at_super) == 8
     assert "Edit..." in on_entry and "Edit..." not in at_super
@@ -512,7 +516,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # must not watch, so `ij1/salt_and_pepper.py` names neither the recorder nor the
     # interpreter. The eighth landing of a held numerator, and the plainest — a class that
     # takes no parameter has nothing to record.
-    assert (recorder_hits, total) == (44, 209)
+    #
+    # 209 -> 210 with [#338](https://github.com/aseeber/PyFiji/issues/338), numerator held at
+    # 44 for a **ninth** landing, and this one is the plainest yet for a different reason from
+    # #432's. `ij.plugin.CommandLister` takes no parameter either, but it is not that it has
+    # nothing to record — it is that the class is **85 lines that read two tables and build a
+    # window**, and ij1 records the *command*, not the listing. `Recorder` appears zero times
+    # in `CommandLister.java` and `Interpreter` zero times as well. A class with no dialog, no
+    # file door and no state write is silent on both counts, which is the shape #334's entry
+    # called the cleanest instance and this one matches exactly.
+    assert (recorder_hits, total) == (44, 210)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
