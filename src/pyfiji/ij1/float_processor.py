@@ -208,11 +208,12 @@ def convolve3x3(pixels, kernel, roi=None):
     arithmetic at `:603-614` and `:645` — the same fourteen lines this class shares
     verbatim with `ByteProcessor` and `ShortProcessor`.
 
-    The four `filter(int)` arms are **not** here: `BLUR_MORE`, `FIND_EDGES`,
-    `MEDIAN_FILTER` and the rest back `Process ▸ Smooth`, `Sharpen` and `Find Edges`, which
-    are other rows of the backlog with references of their own that nobody has taken, and
-    computing them here on a guess would be building three rows' answers out of this one's
-    evidence. `byte_processor._UNREAD_ARMS` says the same thing one class over.
+    The other two arms of this switch are `filter_` below, added by
+    [#427](https://github.com/aseeber/PyFiji/issues/427) for `Process ▸ Smooth` and
+    `Process ▸ Find Edges`. `MEDIAN_FILTER`, `MIN` and `MAX` are not arms of *this* class's
+    switch at all — `FloatProcessor.filter3x3` has three cases and `ByteProcessor.filter`
+    has seven, so a 32-bit `Despeckle` reaches `filter3x3` and falls out of it having
+    written nothing.
     """
     from pyfiji.ij1 import image_processor
 
@@ -232,6 +233,84 @@ def convolve3x3(pixels, kernel, roi=None):
     for coefficient, values in zip(k[1:], window[1:]):
         total = java_float(total + np.float32(coefficient) * values)
     out[ry:ry + rh, rx:rx + rw] = java_float(total * scale)  # :655-656
+    return out
+
+
+#: `FloatProcessor.java:627` — the literal `0.11111111f`, with ij1's comment
+#: *"0.111... = 1/9"*.
+#:
+#: **Eight ones is already enough**: the float32 nearest to the decimal `0.11111111` is the
+#: float32 nearest to a ninth, bit for bit — `np.float32(0.11111111)` and
+#: `np.float32(1)/np.float32(9)` are the same 0x3DE38E39 — so the truncated decimal ij1 typed
+#: costs nothing. That is worth stating because it is the opposite of what the shape of the
+#: literal suggests, and because `convolve3x3`'s `scale = 1f/scale` twenty lines away is a
+#: reciprocal whose value *does* depend on being computed rather than typed.
+#:
+#: **What is load-bearing is the multiply**, not the constant. The 8-bit and 16-bit arms of
+#: this same operation divide by 9 in `int`; this one multiplies a float32 sum by a float32
+#: reciprocal, and `x * (1/9)` is not `x / 9` in single precision — the two round differently
+#: by a unit in the last place on some inputs. `tests/test_filters.py` runs that as an
+#: experiment over the committed reference rather than asserting it.
+BLUR_MORE_SCALE = np.float32(0.11111111)
+
+
+def filter_(pixels, filter_type, roi=None):
+    """`filter(int)` -> `filter3x3(type, null)`, FloatProcessor.java:576-578 and :616-641.
+
+        case BLUR_MORE:                                                   :616-628
+            pixels[p] = (v1+v2+v3+v4+v5+v6+v7+v8+v9)*0.11111111f;         :627
+        case FIND_EDGES:                                                  :629-641
+            float sum1 = v1 + 2*v2 + v3 - v7 - 2*v8 - v9;                 :638
+            float sum2 = v1 + 2*v4 + v7 - v3 - 2*v6 - v9;                 :639
+            pixels[p] = (float)Math.sqrt(sum1*sum1 + sum2*sum2);          :640
+
+    **Both arms are float32 left to right and neither is clamped**, which is two divergences
+    from the integer classes in three lines:
+
+    * `BLUR_MORE` **multiplies by a literal** where `ByteProcessor.java:600` and
+      `ShortProcessor.java:698` write `(sum+4)/9` in `int`. `BLUR_MORE_SCALE` above is why
+      that is not a rewriting of the same arithmetic. The eight adds are rounded to single
+      precision one at a time, so the accumulation order is part of the answer.
+    * `FIND_EDGES` has **no `if (result>...)` line**. The byte arm clamps at 255 and the
+      short arm at 65535; this one writes an infinity if the sums produce one. The `sqrt`
+      itself is Java's `Math.sqrt(double)`, so the float32 sum of squares is widened, the
+      root taken at double precision and the answer narrowed once — `2 * v2` is an `int`
+      times a `float` and stays `float`, which is why the widening happens exactly at the
+      call and not before it.
+
+    There is no `filterEdge` here and no `width==1` short circuit, for the reasons
+    `short_processor.filter_` gives: `filter3x3`'s window clamps at the plane's edge and
+    `ImageProcessor.smooth`/`findEdges` hold the width test one level up.
+    """
+    from pyfiji.ij1 import image_processor, shortfall
+
+    if filter_type not in (image_processor.BLUR_MORE, image_processor.FIND_EDGES):
+        raise shortfall.NotTranscribed(
+            f"FloatProcessor.filter3x3 (:585-661) has three cases and PyFiji reaches "
+            f"CONVOLVE through convolve3x3; filter type {filter_type} is not one of "
+            f"BLUR_MORE or FIND_EDGES and this class has no arm for it")
+    src = java_float(pixels)
+    out = np.array(src, dtype=np.float32, copy=True)
+    window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
+    if rw <= 0 or rh <= 0:
+        return out
+    v = list(window)
+    if filter_type == image_processor.BLUR_MORE:
+        total = v[0]
+        for term in v[1:]:                                   # :627, left to right
+            total = java_float(total + term)
+        result = java_float(total * BLUR_MORE_SCALE)
+    else:
+        # Every operand is already `float32` and Python's `+`/`-` associate left exactly as
+        # Java's do, so each intermediate is rounded to single precision where ij1 rounds it
+        # and no `java_float` is needed between the terms. `2 * v` is an `int` times a
+        # `float` on both sides and stays single.
+        sum1 = v[0] + 2 * v[1] + v[2] - v[6] - 2 * v[7] - v[8]            # :638
+        sum2 = v[0] + 2 * v[3] + v[6] - v[2] - 2 * v[5] - v[8]            # :639
+        squares = sum1 * sum1 + sum2 * sum2
+        with np.errstate(over="ignore", invalid="ignore"):
+            result = java_float(np.sqrt(squares.astype(np.float64)))      # :640
+    out[ry:ry + rh, rx:rx + rw] = result
     return out
 
 
@@ -291,7 +370,7 @@ def multiply(pixels, value):
         return java_float(np.asarray(pixels, dtype=np.float32) * c)   # :470
 
 
-def process(pixels, op, value):
+def process(pixels, op, value, dmin=0.0, dmax=0.0):
     """`process(int,double)`, FloatProcessor.java:446-514 — **float32, and no clamp at all**.
 
         float c = (float)value;
@@ -306,10 +385,23 @@ def process(pixels, op, value):
 
     **`min2`/`max2` are set inside `if (op==INVERT)`** (`:450-451`) and nowhere else, which is
     the whole of why a 32-bit `Process ▸ Math` row leaves the display range alone where a
-    16-bit one caches a pre-op range: this method never reads `getMin()`, so `minMaxSet` is
-    untouched and the next `getMin()` rescans the new pixels. That is why there is no `dmin`
-    parameter here and two on `short_processor.process`. `INVERT` has no caller, so the pair
-    is absent rather than threaded through.
+    16-bit one caches a pre-op range: on every other arm this method never reads `getMin()`,
+    so `minMaxSet` is untouched and the next `getMin()` rescans the new pixels.
+
+    **`dmin`/`dmax` arrived with [#427](https://github.com/aseeber/PyFiji/issues/427)**,
+    when `Edit ▸ Invert` gave `INVERT` its first caller. They default to 0.0 and every other
+    arm ignores them, which is `:449`'s `float min2=0f, max2=0f` written as a signature —
+    and the reason they are parameters rather than a scan here is `short_processor.process`':
+    `getMin()` on a `FloatProcessor` **scans and caches** when the range is unset
+    (`FloatProcessor.java:135-146`, through a `findMinAndMax` that skips NaN), and only the
+    caller knows whether one was set. `image_processor.process` resolves them off
+    `Plane.range()`.
+
+    **Until that ticket `INVERT` reached the `else` of this chain, which is `MAXIMUM`.** The
+    guard below tests `TABLE_OPS`, and #412 put `INVERT` in that set for the *8-bit* table's
+    sake — so a 32-bit invert passed the door and computed the wrong arm in silence. Nothing
+    called it, so no row was ever wrong; it is recorded because *"no caller"* is what the
+    old docstring said and it was load-bearing without saying so.
 
     **Every transcendental is computed in `double` and narrowed once.** `Math.log`,
     `Math.exp`, `Math.sqrt` and `Math.abs` all take and return a `double` in Java, so `v1` is
@@ -338,8 +430,8 @@ def process(pixels, op, value):
 
     if op not in image_processor.TABLE_OPS and op != image_processor.ABS:
         raise shortfall.NotTranscribed(
-            f"FloatProcessor.process's op {op} (:446-514): INVERT (:456-458), FILL "
-            f"(:459-461) and GAMMA (:474-479) have no caller in PyFiji")
+            f"FloatProcessor.process's op {op} (:446-514): FILL (:459-461) and GAMMA "
+            f"(:474-479) have no caller in PyFiji")
 
     # `errstate` and not a special case, for `java_float`'s reason: an overflow to infinity,
     # an invalid `0*inf` and a `log(0)` are all Java's answers, and only the warning is
@@ -349,7 +441,16 @@ def process(pixels, op, value):
         v1 = np.asarray(pixels, dtype=np.float32)
         wide = v1.astype(np.float64)                            # the Java `double` widening
 
-        if op == image_processor.SET:                           # :465
+        if op == image_processor.INVERT:                        # :456-458
+            # `:450-451` — `(float)getMin()` and `(float)getMax()`, so the window the
+            # inversion is taken about is narrowed to float32 before the subtraction. Both
+            # terms and the result are float32: `max2 - (v1 - min2)`, two roundings and not
+            # one, which is why the expression is written with the inner parenthesis ij1
+            # wrote rather than folded to `max2 + min2 - v1`.
+            min2 = java_float(dmin)                             # :450
+            max2 = java_float(dmax)                             # :451
+            v2 = java_float(max2 - java_float(v1 - min2))       # :457
+        elif op == image_processor.SET:                         # :465
             v2 = np.full(v1.shape, c, dtype=np.float32)
         elif op == image_processor.ADD:                         # :467
             v2 = v1 + c
@@ -512,7 +613,7 @@ def copy_bits(dst, src, xloc, yloc, mode):
     return dst
 
 
-def noise(pixels, standard_deviation):
+def noise(pixels, standard_deviation, roi=None):
     """noise, FloatProcessor.java:741-756 — **no rejection loop, because nothing is out of
     range**.
 
@@ -541,6 +642,11 @@ def noise(pixels, standard_deviation):
     the one case where a float new image reports its own pixels — measured, the reference's
     `bd=32 fill=NOISE` rows carry ranges like `-2.0202746391296387/2.2163100242614746` where
     every other 32-bit row is `0/1`.
+
+    **`roi` arrived with [#427](https://github.com/aseeber/PyFiji/issues/427)**, and on this
+    class it does something the other two cannot: because the draw count is exactly one per
+    pixel here, a rectangle changes the stream's advance by a number the *caller* can
+    predict — `w*h` — where an 8-bit rectangle's advance still depends on its pixels.
     """
     # The import is inside the call for the reason `copy_bits`' is: `image_processor` reaches
     # `type_converter`, which imports this module for `to_display`.
@@ -548,10 +654,13 @@ def noise(pixels, standard_deviation):
 
     rnd = image_processor._reseed()                       # :742-746
     out = np.array(pixels, dtype=np.float32, copy=True)
-    flat = out.reshape(-1)
-    for i in range(flat.size):
-        brightness = java_float(rnd.next_gaussian() * standard_deviation)   # :750
-        flat[i] = java_float(flat[i] + brightness)                         # :751
+    height, width = out.shape
+    x, y, w, h = ((0, 0, width, height) if roi is None
+                  else tuple(int(v) for v in roi))
+    for row in range(y, y + h):                           # :747
+        for column in range(x, x + w):                    # :749
+            brightness = java_float(rnd.next_gaussian() * standard_deviation)   # :750
+            out[row, column] = java_float(out[row, column] + brightness)        # :751
     # `find_min_and_max` takes the pixels rather than a `Plane` — see its own signature — so
     # `resetMinAndMax`'s scan is that function and not a second one beside it.
     return out, find_min_and_max(out)                     # :755

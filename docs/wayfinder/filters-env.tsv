@@ -1,0 +1,16 @@
+key	value
+jar	ij-1.54p.jar
+ij.instance	null
+macro.options	filtersreference=1 
+prefs.ijPrefsSizeBefore	0
+prefs.ijPrefsSizeAfter	0
+prefs.loaded	false
+specimens	15
+arguments	6
+doors	5
+rois	4
+random.seed	1234
+add.sd	25
+rows	377
+rows.ok	377
+rows.threw	0

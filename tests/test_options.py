@@ -97,15 +97,20 @@ def test_an_unknown_argument_does_nothing_because_ij1s_chain_has_no_else():
 
 
 def test_every_not_transcribed_entry_is_reachable_or_is_the_one_that_is_not_a_row():
-    """`NOT_TRANSCRIBED` holds eight entries for seven rows, and the eighth is deliberate.
+    """`NOT_TRANSCRIBED` holds seven entries for seven rows, and the seventh is deliberate.
 
-    `weights` and `full` name the shortfalls the *built* row leaves behind — the readers
-    PyFiji has not got for two of the four settings it now stores. Asserting the split
-    keeps a dead entry from accumulating: everything here is either an argument or one of
-    those two, and nothing else.
+    `weights` names the shortfall the *built* row leaves behind — the reader PyFiji has not
+    got for one of the four settings it now stores. Asserting the split keeps a dead entry
+    from accumulating: everything here is either an argument or that one, and nothing else.
+
+    **`full` was the other until [#427](https://github.com/aseeber/PyFiji/issues/427)**,
+    which built `ShortProcessor.invert` for `Edit ▸ Invert` and so gave
+    `Prefs.fullRange16bitInversions` the reader its entry said it lacked. This assertion is
+    what made removing the entry compulsory rather than optional: a sentence that stopped
+    being true would otherwise have stayed in the table with nothing to notice it.
     """
     arguments = set(options.LABELS.values())
-    assert set(NOT_TRANSCRIBED) - arguments == {"weights", "full"}
+    assert set(NOT_TRANSCRIBED) - arguments == {"weights"}
     assert arguments - set(NOT_TRANSCRIBED) == {"conv"}
 
 

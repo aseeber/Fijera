@@ -591,16 +591,25 @@ POPULATION = {
     # entry gave: this pin now catches a `--measure` flag that lands *without* an env table,
     # and nothing about a fourth confirmation makes the number itself more trustworthy than
     # `python tools/join_keys.py` reading it off the tree.
-    "sites": 97,
-    "groups": 72,
-    "files": 34,
+    #
+    # 97 -> 98 with [#427](https://github.com/aseeber/PyFiji/issues/427), a **fifth**
+    # consecutive ticket of the same shape: `filters_survey.read_env` keys
+    # `filters-env.tsv` on `key`. Five in a row is no longer worth calling a prediction; the
+    # entry worth reading is the `Keyed` below, which records the one thing this env table
+    # does that the four before it did not — its `macro.options` cell is a **precondition of
+    # the measurement** rather than a note about the JVM, because this reference has a
+    # dialog inside `run` and every row of it was taken with that dialog suppressed.
+    "sites": 98,
+    "groups": 73,
+    "files": 35,
     "accumulators": 5,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
-    # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time.
-    "measured": 67,
-    "tables": 67,
+    # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
+    # #427's `filters-env.tsv` a fifth.
+    "measured": 68,
+    "tables": 68,
     "colliding": 1,
 }
 
@@ -638,6 +647,17 @@ KEYED = (
           'asset:command-effects.tsv'),
     Keyed('empty_cells', 'popup_join', ('label',), '_read_tsv(path)', "r['kind'] == 'item'",
           'asset:roi-popup.tsv|item'),
+    # [#427](https://github.com/aseeber/PyFiji/issues/427)'s is the same shape a fifth time,
+    # and one cell of its env table is load-bearing in a way none of the four before it
+    # was: `macro.options`. Every other reference here installs an options string around one
+    # group; this one has it in force from the first row to the last, because
+    # `ij.plugin.filter.Filters` builds a `GenericDialog` inside `run` and a run without the
+    # string would have shown it. So `filters-env.tsv`'s `macro.options` is not provenance —
+    # it is the precondition every `noise` row in the table was measured under, and
+    # `filters_survey.MACRO_OPTIONS` reproduces it character for character, trailing space
+    # included.
+    Keyed('filters_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')", '',
+          'asset:filters-env.tsv'),
     Keyed('image_census', 'envs', ('what',), "_read(f'image-census-env.{k}.tsv')", '',
           'asset:image-census-env.*.tsv'),
     Keyed('image_census', 'findings', ('label',), "T[f'armed.{spec}']", '',

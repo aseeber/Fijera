@@ -335,6 +335,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     it with a message about flags.
     """
     from pyfiji.ij1 import analyzer, binary, edm, fft_custom_filter, image_math
+    from pyfiji.ij1 import filters as filters_module
     from pyfiji.ij1 import rank_filters, shadows
 
     executer._register_builtins()
@@ -357,10 +358,18 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # this predicate does not see and should not: `is_filter` asks whether the class has a
     # `setup`, not what the `setup` answers, so a row that refuses inside it still belongs
     # on this side and still goes through the runner to find that out.
+    # **[#427](https://github.com/aseeber/PyFiji/issues/427) adds six and they are the first
+    # here whose `setup` declares a flag word that is not `DOES_ALL`-shaped**:
+    # `DOES_ALL - DOES_8C + SUPPORTS_MASKING` is 93, so an 8-bit *colour* image is turned
+    # away by `wrong_type` where every other entry in this union accepts it. That is a
+    # fourth refusal shape in the union — refuse in `setup`, refuse in the runner's type
+    # check on the *image*, refuse in the filter's second method, and now refuse in the
+    # runner's type check on a **bit the flags subtract** — and `is_filter` is blind to it
+    # for the same reason it is blind to the other three.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
         edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS) | set(
-        shadows.MENU_ROWS), (
+        shadows.MENU_ROWS) | set(filters_module.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -368,8 +377,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "through the runner and gets the two lines (:116-118, :122-123) that separate its "
         "cell from Make Binary's — ImageMath's other fourteen as of #307, RankFilters' "
         "nine as of #328, Analyzer's Summarize and Clear Results as of #327, "
-        "Binary's nine as of #412, Custom Filter... as of #352, and Shadows' nine as of "
-        "#433")
+        "Binary's nine as of #412, Custom Filter... as of #352, Shadows' nine as of "
+        "#433, and Filters' six as of #427")
     # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s one is the first
     # `PlugInFilter` here whose *dialog runs inside `setup`*, and that is what
     # `is_filter` has to pick it up for**: `FFTCustomFilter` is a plain `PlugInFilter`
@@ -431,7 +440,15 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     #
     # Nine labels off `shadows.MENU_ROWS`, which ties `binary`'s for the second largest table
     # in the union.
-    assert len(filters) == 53
+    #
+    # **59 as of [#427](https://github.com/aseeber/PyFiji/issues/427)**, and its six are the
+    # first entries here that span **three submenus** — `Edit`, `Process` and
+    # `Process ▸ Noise` — where every table in this union above them is one submenu's. The
+    # union is keyed on the predicate and not on the menu, so that costs it nothing; it is
+    # recorded because `is_filter`'s blindness has been described four times in terms of
+    # *what a row refuses* and this is the first time it is worth saying it is blind to
+    # where the row is as well.
+    assert len(filters) == 59
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

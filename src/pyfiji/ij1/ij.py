@@ -519,6 +519,9 @@ class Ij:
         self.beeps = 0
         #: Every `IJ.wait` argument, in order. Not ij1's — see `wait`.
         self.waits: list[int] = []
+        #: Every class handed to `IJ.register`, in order. Not ij1's — see `register`,
+        #: which is a no-op in ij1 too whenever `IJ.getInstance()` is null.
+        self.registered: list = []
         # IJ.java:75 — `private static boolean escapePressed`.
         self._escape_pressed = False
         # IJ.java:69 — `private static boolean macroRunning`. See `macro_running` for
@@ -601,6 +604,29 @@ class Ij:
         if current_index < 0:                                 # :119, :121-122
             progress = -progress
         self.show_progress(progress)                          # :125
+
+    # -- IJ.register, IJ.java:1069-1071 -----------------------------------
+    def register(self, cls):
+        """`if (ij!=null) ij.register(c);` — **and with no `ImageJ` instance it is
+        nothing at all.**
+
+        `ImageJ.register` (`ImageJ.java:694-697`) appends the class to a `Vector`
+        that exists for one purpose: `Menus.updateImageJMenus()` installs a fresh
+        `PluginClassLoader`, and a plugin holding static state would otherwise be
+        reloaded and lose it. So the call means *"keep my statics alive across a
+        plugin rescan"*, and the one static it is protecting at the only call site
+        that reaches PyFiji is `Filters.sd`
+        ([#427](https://github.com/aseeber/PyFiji/issues/427), `Filters.java:84`).
+
+        **PyFiji has no class loader to reset**, so the list has nothing to do and
+        this records rather than stores: `registered` is a count a test can read, in
+        the shape `beep` and `wait` below already use. Recording it rather than
+        omitting the line entirely is the difference between a transcription that
+        reached the statement and one that skipped it — and `Add Specified Noise...`
+        is the only row in the menu that makes the call, which is a fact about that
+        row worth being able to assert.
+        """
+        self.registered.append(cls)                           # ImageJ.java:695-696
 
     # -- IJ.beep, IJ.java:920-922 -----------------------------------------
     def beep(self):

@@ -1051,8 +1051,37 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: that added more transcribed arithmetic than most tickets that move all three. A **sixth**
 #: relation between a raise and a row, in the #315 entry's terms: a ticket can be nearly all
 #: transcription and show up here as a single increment.
-MODULES = 205               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 235         # defs with a reachable-in-body `raise NotTranscribed`
+#: **205 -> 206 and 235 -> 239 with [#427](https://github.com/aseeber/PyFiji/issues/427)**,
+#: and it is the **first landing here where the module that answers the rows carries none of
+#: the new refusals**:
+#:
+#:     new         ij1/filters.py                     -- six rows, no raise anywhere in it
+#:     new raises  short_processor.filter_            -- filter3x3 has three cases, not seven
+#:                 float_processor.filter_            -- the same three
+#:                 color_processor.filter_rgb         -- ten of twelve RGB arms unread
+#:                 color_processor.filter_            -- ij1's else is a filter; PyFiji's is
+#:                                                       a refusal
+#:
+#: So `MODULES` and `REFUSING_DEFS` move together for the first time in three landings, and
+#: they move for **different files**. The third module in a row to arrive with no refusal at
+#: all — after #337's `images_to_stack.py` and #433's `shadows.py` — and the first whose
+#: ticket nevertheless added four, every one of them in a processor module that already
+#: existed.
+#:
+#: That is a **seventh** relation between a raise and a row, in the #315 entry's terms, and
+#: it is the mirror of the sixth: #433 was nearly all transcription and showed up as a single
+#: increment here, and this one is nearly all transcription too and shows up as an increment
+#: *plus four raises about arms no row of the ticket reaches*. `color_processor.filter_`'s is
+#: the sharpest — ij1 has **no default arm** there and would smooth a `MEDIAN_FILTER`
+#: request, so the raise is a place PyFiji is deliberately narrower than ij1 rather than a
+#: gap in it. A count of raises cannot tell those two apart and this file has now said so
+#: seven ways.
+#:
+#: `WHOLE_BODY_REFUSALS` holds at 72: all four new raises are guards at the top of a function
+#: that goes on to compute something, which is the shape `claim_audit.refusing_functions`
+#: deliberately does not see.
+MODULES = 206               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 239         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 72    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

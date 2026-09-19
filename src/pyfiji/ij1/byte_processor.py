@@ -317,7 +317,7 @@ def threshold(pixels, level):
     return threshold_two(pixels, level + 1, 255)                            # :1188
 
 
-def noise(pixels, standard_deviation):
+def noise(pixels, standard_deviation, roi=None):
     """noise, ByteProcessor.java:872-893 — **a rejection loop, so the draw count is data**.
 
         do {
@@ -342,18 +342,29 @@ def noise(pixels, standard_deviation):
 
     `Math.round(double)` is `floor(x + 0.5)` and returns a long, so a gaussian of exactly
     -0.5 rounds **up** to 0 rather than to -1. `image_plus.java_round_to_int` is that rule.
+
+    **`roi` arrived with [#427](https://github.com/aseeber/PyFiji/issues/427) and it is not
+    cosmetic.** `:880-882` walks `roiY..roiY+roiHeight` and `roiX..roiX+roiWidth`, so a
+    selection changes **which pixels are drawn for** and therefore *how many draws the
+    shared stream gives up* — `Process ▸ Noise ▸ Add Noise` inside a 6x5 rectangle consumes
+    30-odd gaussians where the whole plane consumes 384, and the next `noise` call in the
+    session starts from wherever that left the generator. #93's caller passed no rectangle
+    and needed none; this one is `SUPPORTS_MASKING` and does.
     """
     rnd = image_processor._reseed()                       # :873-877
     out = np.array(pixels, dtype=np.uint8, copy=True)
-    flat = out.reshape(-1)
-    for i in range(flat.size):
-        while True:
-            ran = image_plus.java_round_to_int(
-                rnd.next_gaussian() * standard_deviation)  # :885
-            v = int(flat[i]) + ran                        # :886
-            if 0 <= v <= 255:                             # :887
-                flat[i] = v                               # :888
-                break                                     # :889
+    height, width = out.shape
+    x, y, w, h = ((0, 0, width, height) if roi is None
+                  else tuple(int(v) for v in roi))
+    for row in range(y, y + h):                           # :880
+        for column in range(x, x + w):                    # :882
+            while True:
+                ran = image_plus.java_round_to_int(
+                    rnd.next_gaussian() * standard_deviation)  # :885
+                v = int(out[row, column]) + ran           # :886
+                if 0 <= v <= 255:                         # :887
+                    out[row, column] = v                  # :888
+                    break                                 # :889
     return out
 
 
@@ -419,7 +430,20 @@ def convolve3x3(pixels, kernel, roi=None):
 # ---------------------------------------------------------------------------
 
 #: `ImageProcessor.java:58` — the six types every subclass's `filter(int)` shares.
-BLUR_MORE, FIND_EDGES, MEDIAN_FILTER, MIN, MAX, CONVOLVE = 0, 1, 2, 3, 4, 5
+#:
+#: **They moved to `image_processor` on
+#: [#427](https://github.com/aseeber/PyFiji/issues/427) and these are re-exports.** They
+#: were declared here because this was the only class with a `filter` arm; that ticket gave
+#: `ShortProcessor`, `FloatProcessor` and `ColorProcessor` one each, and a constant of
+#: `ImageProcessor` that four subclasses must spell has exactly one right home. Kept
+#: visible under this module's name as well because `tests/test_binary_rows.py` and
+#: `_UNREAD_ARMS` below read them beside `ERODE`/`DILATE`, which really are this class's.
+BLUR_MORE = image_processor.BLUR_MORE
+FIND_EDGES = image_processor.FIND_EDGES
+MEDIAN_FILTER = image_processor.MEDIAN_FILTER
+MIN = image_processor.MIN
+MAX = image_processor.MAX
+CONVOLVE = image_processor.CONVOLVE
 
 #: `ByteProcessor.java:15` — `static final int ERODE=10, DILATE=11`, **package-private and
 #: only on this class**. The gap from `CONVOLVE`'s 5 to 10 is ij1's, not a transcription
@@ -428,17 +452,72 @@ BLUR_MORE, FIND_EDGES, MEDIAN_FILTER, MIN, MAX, CONVOLVE = 0, 1, 2, 3, 4, 5
 #: binary arms of the switch have no `ImageProcessor`-level name.
 ERODE, DILATE = 10, 11
 
-#: The five `filter` arms this ticket did not read. `Process ▸ Smooth` (`BLUR_MORE`),
-#: `Process ▸ Find Edges` (`FIND_EDGES`) and the `MIN`/`MAX`/`MEDIAN_FILTER` doors are
-#: separate backlog rows with references of their own that nobody has taken. Named here so
-#: that `filter_` refuses by arm rather than silently computing the wrong thing.
+#: The `filter` arms this class has not read. **It was five until
+#: [#427](https://github.com/aseeber/PyFiji/issues/427) and it is three**: `BLUR_MORE` and
+#: `FIND_EDGES` are `Process ▸ Smooth` and `Process ▸ Find Edges`, whose evidence is
+#: `docs/wayfinder/filters-reference.tsv`, and they are transcribed below. The three that
+#: remain have no menu row of `ij.plugin.filter.Filters` behind them — `MEDIAN_FILTER` is
+#: `Process ▸ Noise ▸ Despeckle`'s and `MIN`/`MAX` are `ByteProcessor.erode()`/`dilate()`'s,
+#: which are the **no-argument** pair `Process ▸ Binary` does not use (#412 took the
+#: `erode(count,background)` pair instead). Named here so that `filter_` refuses by arm
+#: rather than silently computing the wrong thing.
 _UNREAD_ARMS = {
-    BLUR_MORE: "Process > Smooth's 3x3 mean",
-    FIND_EDGES: "Process > Find Edges' 3x3 Sobel",
     MEDIAN_FILTER: "the 3x3 median findMedian(int[]) selects",
     MIN: "the 3x3 minimum ByteProcessor.erode() reaches on a normal LUT",
     MAX: "the 3x3 maximum ByteProcessor.dilate() reaches on a normal LUT",
 }
+
+#: The arms `filter_` and `filter_edge` compute, as opposed to the binary pair that reaches
+#: `_binary_step` and the three above that refuse. Two of them, and they are one ticket's.
+_READ_ARMS = (BLUR_MORE, FIND_EDGES)
+
+
+def _blur_more(p):
+    """`case BLUR_MORE`, ByteProcessor.java:599-601 and :708-710 — *identical twice*.
+
+        sum = (p1+p2+p3+p4+p5+p6+p7+p8+p9+4)/9;
+
+    The `+4` is the rounding term for an integer division by 9 and it is **not** `/2` of the
+    divisor: `9/2` is 4 in Java, so the constant ij1 writes out is `scale/2` computed by
+    hand. Every term is a `&0xff` so the sum cannot be negative and Java's truncation toward
+    zero and a floor are the same thing here — written with `java_int_div` anyway, because
+    the short and float arms of this same switch are *not* integer divisions at all and the
+    three read alike only if each says which it is.
+
+    `p` is the nine neighbours in ij1's `p1 p2 p3 / p4 p5 p6 / p7 p8 p9` order, which is
+    what both `filter_`'s window and `filter_edge`'s list are.
+    """
+    from pyfiji.ij1 import float_processor
+
+    total = p[0] + p[1] + p[2] + p[3] + p[4] + p[5] + p[6] + p[7] + p[8]
+    return float_processor.java_int_div(total + 4, 9)             # :600
+
+
+def _find_edges(p):
+    """`case FIND_EDGES`, ByteProcessor.java:602-607 and :711-716 — a 3x3 Sobel, clamped high.
+
+        sum1 = p1 + 2*p2 + p3 - p7 - 2*p8 - p9;
+        sum2 = p1 + 2*p4 + p7 - p3 - 2*p6 - p9;
+        sum = (int)Math.sqrt(sum1*sum1 + sum2*sum2);
+        if (sum> 255) sum = 255;
+
+    **`(int)` of a `double`, so it truncates where `BLUR_MORE` above rounds** — the two arms
+    of one switch disagree about that, and a transcription that reached for `round` on both
+    would be wrong on exactly half the rows this backs. `float_processor.java_int` is the
+    cast.
+
+    **And there is no low clamp.** `sqrt` cannot be negative, so ij1 needs none; the byte
+    store is a `(byte)sum` with `sum` already in 0..255. `_UNREAD_ARMS`' siblings below the
+    16-bit and 32-bit versions of this arm clamp differently again — the short one clamps at
+    65535 and computes in `double` throughout, and the float one **does not clamp at all**.
+    """
+    from pyfiji.ij1 import float_processor
+
+    sum1 = p[0] + 2 * p[1] + p[2] - p[6] - 2 * p[7] - p[8]        # :603
+    sum2 = p[0] + 2 * p[3] + p[6] - p[2] - 2 * p[5] - p[8]        # :604
+    total = float_processor.java_int(np.sqrt(np.asarray(
+        sum1 * sum1 + sum2 * sum2, dtype=np.float64)))            # :605
+    return np.minimum(total, 255)                                 # :606
 
 
 def _roi_bounds(pixels, roi):
@@ -537,9 +616,13 @@ def filter_edge(pixels, pixels2, filter_type, n, x, y, xinc, yinc,
     only. With padding off an erode sees background beyond the edge and eats any object
     touching the border; with it on it sees foreground and the object survives.
 
-    The third arm, edge replication, is unreachable from `Process ▸ Binary`: the only two
-    types this function is called with from here are `ERODE` and `DILATE`, which the first
-    two arms partition between them.
+    **The third arm is the one `Process ▸ Smooth` and `Process ▸ Find Edges` take**, and it
+    was unreachable until [#427](https://github.com/aseeber/PyFiji/issues/427): `ERODE` and
+    `DILATE` partition the first two between them, so while `Process ▸ Binary` was the only
+    caller nothing replicated an edge here. `BLUR_MORE` and `FIND_EDGES` match neither test,
+    so both fall through to `getEdgePixel`'s clamp — which means the border ring of a
+    smoothed image is a mean over a window with **repeated** pixels in it and not a mean
+    over five or six, and `filters-reference.tsv`'s `tiny8` rows are where that shows.
     """
     fg = 255 - binary_background                              # :688
     bg = binary_background                                    # :689
@@ -553,7 +636,11 @@ def filter_edge(pixels, pixels2, filter_type, n, x, y, xinc, yinc,
         else:                                                                   # :701
             p = [_edge_pixel(pixels2, x + dx, y + dy)                           # :702-704
                  for dy in (-1, 0, 1) for dx in (-1, 0, 1)]
-        if filter_type == ERODE:                              # :738-756
+        if filter_type == BLUR_MORE:                          # :708-710
+            value = int(_blur_more(p))
+        elif filter_type == FIND_EDGES:                       # :711-716
+            value = int(_find_edges(p))
+        elif filter_type == ERODE:                            # :738-756
             value = _binary_step(p, bg, fg, binary_count)
         elif filter_type == DILATE:                           # :757-775
             value = _binary_step(p, fg, bg, binary_count)
@@ -585,12 +672,20 @@ def filter_(pixels, filter_type, roi=None, binary_count=1, binary_background=0,
     `tests/test_binary_rows.py` §2 asserts that premise rather than assuming it, and this
     parameter is where a caller holding a *stale* snapshot would have to say so.
 
-    **Only the two binary arms are transcribed.** The other five are `_UNREAD_ARMS`: they
-    back `Process ▸ Smooth`, `Sharpen` and `Find Edges`, which are other rows of the
-    backlog whose references nobody has read, and computing them here on a guess would be
-    building three rows' answers out of this row's evidence. They raise by name.
+    **Four of the seven arms are transcribed and three are `_UNREAD_ARMS`.** #412 took the
+    two binary ones; [#427](https://github.com/aseeber/PyFiji/issues/427) took `BLUR_MORE`
+    and `FIND_EDGES`, which are `Process ▸ Smooth` and `Process ▸ Find Edges` on an 8-bit
+    image. `MEDIAN_FILTER`, `MIN` and `MAX` still raise by name, because computing them here
+    on a guess would be building three more rows' answers out of this ticket's evidence.
+
+    **Sharpen is not here at all and that is the asymmetry worth knowing.**
+    `ImageProcessor.sharpen()` (`:1639-1646`) is a nine-integer kernel and
+    `convolve3x3(kernel)`, not a `filter` type — so of the three rows that look like one
+    family in the menu, two go through this function's clamped `filterEdge` ring and one
+    goes through `convolve3x3`'s replicated window, and the two disagree about the border of
+    a 1-pixel-wide image. `docs/wayfinder/filters-rows.md` §3 is that comparison.
     """
-    if filter_type not in (ERODE, DILATE):
+    if filter_type not in _READ_ARMS + (ERODE, DILATE):
         raise shortfall.NotTranscribed(
             "PyFiji has no " + _UNREAD_ARMS[filter_type] + " yet, so "
             "ByteProcessor.filter has nothing to answer filter type "
@@ -609,18 +704,30 @@ def filter_(pixels, filter_type, roi=None, binary_count=1, binary_background=0,
                     binary_count, binary_background, pad_edges)
         return out
     if x_max >= x_min and y_max >= y_min:
-        centre_is, other_is = ((bg, fg) if filter_type == ERODE else (fg, bg))
         # `:581-596`'s sliding `p1..p9`, as nine shifted views of one array. ij1 carries
         # six of the nine across each step of `x` and reads three; the window is the same
         # 3x3 either way, and `_binary_step`'s docstring holds the rule they feed.
         win = [src[y_min - 1 + dy:y_max + dy, x_min - 1 + dx:x_max + dx]
                for dy in (0, 1, 2) for dx in (0, 1, 2)]
-        count = np.zeros(win[4].shape, dtype=np.int16)
-        for i in (0, 1, 2, 3, 5, 6, 7, 8):                    # :639-647 / :658-666
-            count += (win[i] == centre_is)
-        keep = win[4] == centre_is                            # :636 / :655
-        taken = np.where(count >= binary_count, centre_is, other_is)  # :648-651 / :667-670
-        out[y_min:y_max + 1, x_min:x_max + 1] = np.where(keep, centre_is, taken)
+        if filter_type in _READ_ARMS:
+            # **The interior is `xMin..xMax` and every neighbour of it is in bounds**, which
+            # is what `_roi_bounds` computes and why these two arms need no clamp here: the
+            # ring where a neighbour would fall off the array is `filter_edge`'s, below.
+            # The nine views are `int64` because both arms are `int` expressions over
+            # `p&0xff` terms, and nine bytes of at most 255 cannot reach `Integer.MAX_VALUE`
+            # in either of them — so `java_int_sum` is absent here where `convolve3x3` needs
+            # it, because there the coefficients are the caller's and here there are none.
+            p = [w.astype(np.int64) for w in win]
+            arm = _blur_more if filter_type == BLUR_MORE else _find_edges
+            out[y_min:y_max + 1, x_min:x_max + 1] = arm(p).astype(np.uint8)  # :675
+        else:
+            centre_is, other_is = ((bg, fg) if filter_type == ERODE else (fg, bg))
+            count = np.zeros(win[4].shape, dtype=np.int16)
+            for i in (0, 1, 2, 3, 5, 6, 7, 8):                # :639-647 / :658-666
+                count += (win[i] == centre_is)
+            keep = win[4] == centre_is                        # :636 / :655
+            taken = np.where(count >= binary_count, centre_is, other_is)  # :648-651/:667-670
+            out[y_min:y_max + 1, x_min:x_max + 1] = np.where(keep, centre_is, taken)
     # `:678-681`. The first two start at the **roi's** corner and not at the image's, so a
     # roi whose left edge is column 1 has that column written twice — once by the interior
     # loop above and once here, with the edge rule winning. Transcribed as ij1 has it.

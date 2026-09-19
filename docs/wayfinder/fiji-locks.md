@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 32 |
+| neither | nothing shared | 33 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -140,6 +140,24 @@ refusal it would have had to skip in a live Fiji. The arm it does leave out is
 `IJ.setupDialog`'s `YesNoCancelDialog` (`IJ.java:1271`), and the header says so: the thread is
 renamed and macro options installed, which is ij1's own suppression and the arm
 `docs/wayfinder/the-macro-fork.md` is about.
+
+*32 → 33 with [#427](https://github.com/aseeber/PyFiji/issues/427)*, a fourth consecutive
+**neither**, and the first where the suppression the paragraph above calls an *arm left out*
+is instead the **precondition of the whole table**. `tools/filters_reference.js` renames the
+thread and installs macro options before its first row rather than around one group, because
+`ij.plugin.filter.Filters` builds a `GenericDialog` inside `run` (`Filters.java:74-76`) and
+not in a `showDialog` the runner could decline to call — so a run without the string would
+have put a numeric-field dialog on somebody's screen on the first `Add Specified Noise...`
+row and 105 rows later still been waiting for it.
+
+That has a cost the three entries above did not pay, and it is recorded rather than tidied:
+`gd.wasCanceled()` is written only by the Cancel button's action listener, so with the
+string in force **no row of that table can carry the cancelled arm**
+(`Filters.java:77-80`). Three consecutive entries here have been about an arm an oracle
+*chose* not to drive; this is the first about an arm the suppression itself makes
+undrivable. `tools/filters_survey.py`'s module docstring is where that is said in the
+instrument, and `tests/test_filters.py` drives the arm against PyFiji alone and says in as
+many words that it is not a reading of ij1.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

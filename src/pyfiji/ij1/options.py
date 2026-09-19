@@ -38,13 +38,20 @@ are read somewhere else entirely:
                                  **hard-codes thirds** — see NOT_TRANSCRIBED['weights'].
     Full range 16-bit inversions Prefs.fullRange16bitInversions -> the key of the same
                                  name. Written here; its one reader is
-                                 `ShortProcessor.invert`, which PyFiji does not have.
-                                 REFUSED by name, NOT_TRANSCRIBED['full'].
+                                 `ShortProcessor.invert`, which
+                                 [#427](https://github.com/aseeber/PyFiji/issues/427)
+                                 built for `Edit ▸ Invert`. BUILT, both arms.
 
-**Two of the four therefore write a value nothing in PyFiji reads yet**, and that is
+**One of the four therefore writes a value nothing in PyFiji reads yet**, and that is
 recorded rather than hidden: writing the value ij1 writes is the row's job, and having a
 reader for it is the *other* row's job. A row that refused to store a setting because
 nothing consumed it would be less faithful, not more.
+
+**It was two until #427**, and the entry that went is the evidence for the paragraph above:
+`full` sat in `NOT_TRANSCRIBED` naming `ShortProcessor.invert` as a method PyFiji did not
+have, and the day `Edit ▸ Invert` was built the sentence stopped being true. A shortfall
+named at the site that would read it is a shortfall that can be *retired* by name, which is
+what makes naming it cheaper than leaving the setting unwritten.
 
 A SECOND WRITER OF THE ONE WRITE THE CENSUS HAS
 ===============================================
@@ -81,11 +88,16 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: One place a mechanism is named, so `tests/test_options.py` can walk it —
 #: `simple_commands.NOT_TRANSCRIBED` is the shape this follows.
 #:
-#: **`weights` and `full` are not arguments and are here anyway**, and they are the two
-#: entries that are not rows: each names a shortfall the *built* row leaves behind, so that
-#: `Conversions...`'s answer to a checkbox is a stored value with a named consequence rather
-#: than a stored value with none. `tests/test_options.py` asserts that split, so a third
-#: non-row entry has to be added deliberately.
+#: **`weights` is not an argument and is here anyway**, and it is the one entry that is not
+#: a row: it names a shortfall the *built* row leaves behind, so that `Conversions...`'s
+#: answer to a checkbox is a stored value with a named consequence rather than a stored
+#: value with none. `tests/test_options.py` asserts that split, so a second non-row entry
+#: has to be added deliberately.
+#:
+#: **There were two until [#427](https://github.com/aseeber/PyFiji/issues/427)**, which
+#: built `ShortProcessor.invert` for `Edit ▸ Invert` and so gave
+#: `Prefs.fullRange16bitInversions` its reader. `full` is gone rather than reworded, and the
+#: module docstring says why that is the point of writing a shortfall down at all.
 NOT_TRANSCRIBED = {
     "misc": "the Miscellaneous Options dialog (Options.java:33-93), which writes "
             "FloatBlitter.divideByZeroValue, IJ.hideProcessStackDialog, IJ.debugMode and "
@@ -106,8 +118,6 @@ NOT_TRANSCRIBED = {
                "type_converter.RGB_WEIGHTS is a literal. So PyFiji stores the weighted "
                "triple faithfully and no conversion here reads it yet; "
                "ij.plugin.Converter's RGB rows are where that closes",
-    "full": "ShortProcessor.invert (ShortProcessor.java:582-598), the one reader of "
-            "Prefs.fullRange16bitInversions in 1.54p. Edit > Invert is not built",
 }
 
 #: Every label `ij.plugin.Options` answers, keyed to the argument the command table sends.
