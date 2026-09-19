@@ -307,8 +307,9 @@ class Filler:
         So this arm is transcribed as *returning the plane unchanged*, which is what the
         measurement says the row does, with ij1's own call named at the line.
 
-        The `TextRoi` arm is `TextRoi.clear(ip)`, which fills the glyph boxes; PyFiji has no
-        `TextRoi`, and `_draw` below refuses for the same absent mechanism.
+        The `TextRoi` arm is `TextRoi.clear(ip)` (`TextRoi.java:663-683`), which measures the
+        text, widens the roi rectangle to it and fills **once** rather than per glyph box;
+        PyFiji has no `TextRoi`, and `_draw` below refuses for the same absent mechanism.
 
         `ip.setGlobalForegroundColor()` at `:90` puts the fill value back for whoever draws
         next — bookkeeping a value-passing port has nothing to keep, the third such pair
@@ -326,10 +327,13 @@ class Filler:
             return plane
         if self.roi is not None and self.is_text_roi:                 # :86
             raise shortfall.NotTranscribed(
-                "TextRoi.clear (TextRoi.java:233-241) fills the box behind each line of "
-                "glyphs after measuring it with a FontMetrics, and PyFiji has no TextRoi: "
-                "ij1/text_roi.py is update_bounds and split_lines and no more. The "
-                "measurement is java.awt's, which is the mechanism #335 named")
+                "TextRoi.clear (TextRoi.java:663-683) measures the text with "
+                "ImageProcessor.getStringWidth (:1602, a java.awt FontMetrics), widens the "
+                "roi rectangle to it when it is wider and then fills once — not a fill per "
+                "line — and PyFiji has no TextRoi: ij1/text_roi.py is update_bounds and "
+                "split_lines and no more. The measurement is java.awt's, which is the "
+                "mechanism #335 named. Its loop reads `if (w2>w);` with a stray semicolon "
+                "(:672), so w ends as the last line's width rather than the widest")
         return self._fill_selection(plane, roi, value)                # :89
 
     def _fill(self, plane, roi):

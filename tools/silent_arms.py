@@ -732,7 +732,34 @@ POPULATION_FLOOR = 300
 #: `ij.plugin.FFTMath` is transcribed whole — and `fft_custom_filter.py`'s one absence is a
 #: `NOT_TRANSCRIBED` sentence behind a `_refuse`, so its row raises rather than running on.
 #: That is the shape this pin is supposed to reward and it is worth naming beside the +1.
-ROW_EXPOSURE = 114
+#:
+#: **114 -> 119 with [#426](https://github.com/aseeber/PyFiji/issues/426)**, five rows in one
+#: move — `Edit ▸ Clear`, `Edit ▸ Clear Outside`, `Edit ▸ Fill`, `Edit ▸ Draw` and
+#: `Analyze ▸ Label`. `ij1/filler.py` backs all five, names five absences of its own and
+#: declares no `MECHANISM_GAPS` entry, so each row satisfies both halves at once. That is
+#: #412's nine arriving five times rather than a new shape, and the rows belong here rather
+#: than in a gap table for the reason #352 recorded from the other direction: a gap entry is
+#: for a row that *refuses*, and these five **run**.
+#:
+#: **What is new is the answer to "which of the five absences is real", and it is `none`.**
+#: Every entry above this one names the reachable member and says the pin cannot pick it out;
+#: this is the first +N where no member is reachable by any PyFiji gesture at all, for three
+#: separate reasons. `setup`'s rotated-text arm (`:207`) and `_clear`'s `TextRoi.clear`
+#: (`:328`) need a **text selection**, and PyFiji has no `TextRoi` class — `ij1/text_roi.py`
+#: is `update_bounds` and `split_lines` and no more, and `subtype` only ever says a *decoded*
+#: selection was one. `_fill`'s `fillValueSet` arm (`:377`), `_label`'s two macro arms and
+#: `_draw_particle_labels` (`:446`, `:468`) need a **macro interpreter**, which is the same
+#: absence that makes `IJ.isMacro()` false and so makes `Analyze ▸ Label` a refusal in the
+#: first place. And `_draw_label` (`:496`) is reached from `_draw` under `IJ.altKeyDown()`
+#: and from those macro arms, and **no PyFiji gesture reaches either**.
+#:
+#: So all five are +1 to a pin whose own docstring calls it an upper bound, and here the bound
+#: is loose by five. They are named raises rather than silent arms, which is what the pin is
+#: blind to and why the number is the one to read rather than the verdict: a row counted here
+#: is a row *worth looking at*, and these five were looked at. Seven of the ticket's nine new
+#: refusals name one mechanism — `ImageProcessor.drawString` — so a tree with one rasteriser
+#: retires most of this entry at once.
+ROW_EXPOSURE = 119
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
