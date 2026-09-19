@@ -1339,7 +1339,25 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # `Batch` + `Measure.run`'s shape otherwise: the refusing class's own method,
             # named so the sentence can say where the row stops, on a class this port
             # transcribes down to the refusing line.
-            "Next" + "ImageOpener.open"})
+            "Next" + "ImageOpener.open",
+            # **#338's one, and it is the first member here named for a method whose ONLY
+            # statement in this port is the refusal.** `Command` + `Lister.showList` reaches
+            # the sentence because that is where the row stops -- `:83`'s
+            # `new TextWindow(...)` -- and `ij1/command_lister.py` has a `show_list` def, so
+            # `transcribes` answers yes and the name joins.
+            #
+            # What it adds is the **inverse** of `Text` + `Writer.saveText`'s entry four above.
+            # There, a `def` existed and the port had written something useful in it; here the
+            # `def` exists to hold `Arrays.sort` and then raise, and `transcribes` cannot tell
+            # the two apart -- a method that is one transcribed statement and a refusal counts
+            # the same as one that is forty. Which is this set's subject arrived at from the
+            # thinnest possible direction: the predicate is over `def`s, and the smallest
+            # honest `def` a refusing row can have still trips it.
+            #
+            # **Its own class contributes nothing else**, although eight of the module's nine
+            # functions are transcription: the sentence names `showList` and no other method,
+            # because that is the one statement the row does not get past.
+            "Command" + "Lister.showList"})
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "

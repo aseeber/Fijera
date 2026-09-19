@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 36 |
+| neither | nothing shared | 37 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -248,6 +248,30 @@ assigned in a field initialiser), where §1's note in `docs/agents/measuring.md`
 recorded reflection reaching ij1's package-private *statics*. That reaches no window and takes
 no lock; it changes a seed and nothing else, and it is the whole reason a row whose cell
 `cell-reproducibility.tsv` records as a **draw** can be graded pixel for pixel here.
+
+*36 → 37 with [#338](https://github.com/aseeber/PyFiji/issues/338)*, an **eighth** consecutive
+**neither**, and the first whose claim about what it left out is that it left out **every
+public method of the class under measurement**. `tools/command_lister_reference.js` measures
+`ij.plugin.CommandLister` and calls neither `run`, nor `listShortcuts`, nor `listCommands`,
+nor `getShortcuts`. The reason is one line of a different class: `Menus.java:80` is
+`private static int defaultFontSize = IJ.isWindows()?15:0;`, so asking `Menus` anything
+initialises it, and all four of those methods do — `Menus.getShortcuts()` first of all, which
+at `:1349` is `return shortcuts;` with no lazy build, so on a JVM where nothing made a menu
+bar the class behind this row returns null and throws.
+
+What it reaches instead is `addShortcutsToVector`, a **package-private instance method**, by
+`Method.setAccessible(true)`, with two `java.util.Hashtable`s of its own. That is the axis the
+entry above opened continued by one step: #432 reached a package-private instance *field*
+where §1 of `docs/agents/measuring.md` had recorded only statics, and this reaches a
+package-private instance *method*. Neither needs a window, a display or a lock.
+
+It is also the first instrument here whose env table carries a **second** negative about
+ambient state. Every reference in this bucket records `prefs.loaded` — #89's rule, that a JVM
+which read this machine's `IJ_Prefs.txt` measured this machine. This one adds `menus.loaded`,
+read out of `ClassLoader.findLoadedClass` because that is the only way to ask *"did this run
+touch `ij.Menus`"* which is not itself a touch. `--measure` refuses the reference on either,
+which matters here more than usual: a run that had initialised `Menus` would have measured
+this install's own accelerators and reported them as ij1's.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

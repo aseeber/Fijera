@@ -614,19 +614,29 @@ POPULATION = {
     # keying its own `-env.tsv` on `key`. Eight consecutive increments by one is what a
     # convention looks like, and the only thing that would make the number here worth
     # trusting is reading it off the tool.
-    "sites": 101,
-    "groups": 76,
-    "files": 38,
-    "accumulators": 5,
+    #
+    # 101 -> 102 with [#338](https://github.com/aseeber/PyFiji/issues/338), a **ninth** of the
+    # same shape — `command_lister_survey.read_env` over `command-lister-env.tsv` — and the
+    # first of the nine to move `accumulators` as well. That second move is the one worth
+    # reading: `compare` tallies its rows per group with `counts.get(g, 0) + 1`, which
+    # `_accumulates` sees as a counter rather than a join because the expression reads the
+    # dict it writes. Eight tickets running, this pin has only ever moved on the join side;
+    # a survey that starts counting something is the other way it can move, and the two
+    # numbers are pinned separately so that one moving alone is legible.
+    "sites": 102,
+    "groups": 77,
+    "files": 39,
+    "accumulators": 6,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
-    # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is the latest, and it
-    # moves these two for the same reason every one of them did: the table is new to the tree,
-    # so a `read_env` that resolves to it is a join this population had not counted.
-    "measured": 71,
-    "tables": 71,
+    # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is a sixth, and
+    # #338's `command-lister-env.tsv` the latest; every one of them moves these two for the
+    # same reason: the table is new to the tree, so a `read_env` that resolves to it is a join
+    # this population had not counted.
+    "measured": 72,
+    "tables": 72,
     "colliding": 1,
 }
 
@@ -724,6 +734,16 @@ KEYED = (
     # being looked up. An unkeyed reader of a committed table is not an unresolved join.
     Keyed('salt_and_pepper_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:salt-and-pepper-env.tsv'),
+    # [#338](https://github.com/aseeber/PyFiji/issues/338)'s is the **ninth**, and its env
+    # table is read for a cell none of the eight before it had: `menus.loaded`, which says
+    # the oracle never initialised `ij.Menus` and therefore never read this install's
+    # shortcut tables. `prefs.loaded` is the #89 check every one of them makes; this one adds
+    # a second negative about a *different* piece of ambient state, and `measure` refuses the
+    # reference on either. `install_tables` beside it reads `command-inventory-keys.tsv` and
+    # is keyed on `code` rather than joined — the two tables it splits that file into are the
+    # two `Menus` maps, and a `Hashtable` cannot hold two labels at one code either.
+    Keyed('command_lister_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:command-lister-env.tsv'),
     Keyed('image_census', 'envs', ('what',), "_read(f'image-census-env.{k}.tsv')", '',
           'asset:image-census-env.*.tsv'),
     Keyed('image_census', 'findings', ('label',), "T[f'armed.{spec}']", '',

@@ -483,8 +483,11 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)**, whose
     # `File > Save As > Text...` is its fourth -- and its first label to name two of the seven
     # window classes at once, which is what the test below had to stop calling a partition.
-    assert per_name[MECHANISM] == 27
-    assert per_name[MECHANISM] - 3 == 24, "what #406 left the entry holding"
+    # **27 -> 28 with [#338](https://github.com/aseeber/PyFiji/issues/338)**, whose
+    # `Plugins > Shortcuts > List Shortcuts` is its fifth `ij.text.TextWindow` and names one
+    # window class, so the partition below holds where #333's label broke it.
+    assert per_name[MECHANISM] == 28
+    assert per_name[MECHANISM] - 4 == 24, "what #406 left the entry holding"
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -524,7 +527,10 @@ WINDOW_CLASSES = (
     ("Fiji's Script " + "Editor", 3),
     ("ij.plugin.frame." + "PlugInDialog", 2),
     ("Control" + "Panel", 2),
-    ("ij.text." + "TextWindow", 4),
+    # 4 -> 5 with [#338](https://github.com/aseeber/PyFiji/issues/338): `List Shortcuts`
+    # constructs one at `CommandLister.java:83`, which is `Show Info...`' shape and not
+    # `Text...`' -- so the group grows and `TWO_WINDOWS` stays the one exemption.
+    ("ij.text." + "TextWindow", 5),
     ("ij.plugin." + "Text,", 1),
 )
 
@@ -567,7 +573,10 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     live = cs.live_refusals()
     still = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence) == MECHANISM)
-    assert len(still) == 27
+    # 27 -> 28 with #338, a fifth `ij.text.TextWindow` -- and the six `PlugInFrame` labels
+    # this test is about are unmoved, which is the claim: an entry that grows by a window
+    # class it already holds frees nothing and blocks nothing here.
+    assert len(still) == 28
     assert "ROI Manager..." in still
     assert "Record..." in still
     # #356's arrival, and it is `Editor`'s ninth. Named here rather than left to the
@@ -594,9 +603,10 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
             grouped.setdefault(klass, []).append(label)
     assert doubled == [TWO_WINDOWS], doubled
     assert {klass: len(labels) for klass, labels in grouped.items()} == dict(WINDOW_CLASSES)
-    # 27 labels, 28 memberships -- the one-label difference is `TWO_WINDOWS` and nothing else.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 28
+    # 28 labels, 29 memberships -- the one-label difference is `TWO_WINDOWS` and nothing
+    # else, which is what #338's arrival leaves standing: its sentence names one class.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 29
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
-        "the frame this ticket built answers six of the twenty-seven -- #406's body said most")
+        "the frame this ticket built answers six of the entry -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 10, (
         "and it is not even the largest group: `Editor` is, at ten")

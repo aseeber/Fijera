@@ -126,3 +126,20 @@ mechanism names. The residue is a shape none of the six class tickets before thi
 had: not a collaborator class, a guard, a callee, this project's architecture or a
 widget, but a *moment* — nothing in `Hotkeys.java` or `Menus.java` is missing, and two
 rows wait on when PyFiji looks rather than on what it has.
+
+## 5. The eighth row, and what §1's reading was worth
+
+[#338](https://github.com/aseeber/PyFiji/issues/338) took `List Shortcuts` and the submenu is
+answered end to end. `docs/wayfinder/command-lister-rows.md` is its note; the mechanism is *a
+non-image top-level window*, a **third** name the queue already had, so eight rows cost two
+new ones between them.
+
+§1 above priced that row correctly and this is the check on it. The claim was that
+`Hotkeys.java:156` *"decides nothing"* and that a reader pricing `Add Shortcut...` off the
+classes its arm names *"would have put #338 underneath it"*. Both held: #338 needed nothing
+from this file, and it found the reverse dependency instead — `hotkeys.get_shortcuts` and
+`CommandLister.getShortcuts` share a name, one file apart, and answer different questions.
+The one thing §1 did not say is the sharper half of it: `CommandLister.getShortcuts` cannot
+be *called* at all on a JVM with no menu bar, because `Menus.getShortcuts` at
+`Menus.java:1351` has no lazy build and returns null. So the local `:156` throws away is one
+ij1 could only ever have obtained after `addMenuBar`.
