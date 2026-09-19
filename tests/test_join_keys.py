@@ -285,11 +285,25 @@ def test_the_population_is_four_times_the_tickets_figure():
     of **joins**, and a join is only as good as the table surviving the trip back in. Five
     entries above are keyed correctly by readers that would corrupt exactly one shape of
     cell, and none of their tables happens to hold one.
+
+    99/36/74 -> 100/37/75 with [#413](https://github.com/aseeber/PyFiji/issues/413), a
+    **seventh**, and it is the first whose *sibling* reader is the finding.
+    `convolver_survey.read_env` is the same shape a seventh time — a new group, in a file
+    that held no join, over a table nothing else keys — and it is back off #426's
+    `QUOTE_NONE`, because this oracle's two error messages carry no double quote.
+    `read_reference` beside it keys on **nothing**, and it cannot: no column or tuple of
+    columns is unique over `convolver-reference.tsv`'s 235 rows, because thirteen `scale`
+    rows share `specimen`, `state` and `roi` as `-` and differ only in `kernel`. So
+    `--compare` iterates that table by position rather than joining on it.
+
+    That is the distinction six entries of one shape could not draw: **an unkeyed reader of
+    a committed table is not an unresolved join, it is a table that was never a map.** This
+    pin counts one reader in that file and is right to count one.
     """
     found = jk.sites()
-    assert len(found) == 99
-    assert len({s.tool for s in found}) == 36
-    assert len(jk.groups(found)) == 74
+    assert len(found) == 100
+    assert len({s.tool for s in found}) == 37
+    assert len(jk.groups(found)) == 75
     assert len(jk.accumulators()) == 5
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -869,7 +883,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "99 sites in 36 file(s), 74 groups" in out
+    assert "100 sites in 37 file(s), 75 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

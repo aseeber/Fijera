@@ -607,17 +607,17 @@ POPULATION = {
     # rewrite the table it was handed. Six identical increments is worth saying plainly:
     # this pin is now a ratchet against a `--measure` flag landing with no env table, and
     # reading it off `python tools/join_keys.py` is still the only way to know the number.
-    "sites": 99,
-    "groups": 74,
-    "files": 36,
+    "sites": 100,
+    "groups": 75,
+    "files": 37,
     "accumulators": 5,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
     # #427's `filters-env.tsv` a fifth.
-    "measured": 69,
-    "tables": 69,
+    "measured": 70,
+    "tables": 70,
     "colliding": 1,
 }
 
@@ -680,6 +680,24 @@ KEYED = (
     Keyed('filler_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t', quoting=csv.QUOTE_NONE)", '',
           'asset:filler-env.tsv'),
+    # [#413](https://github.com/aseeber/PyFiji/issues/413)'s is the **seventh** consecutive
+    # ticket of this shape, and the one thing it adds is about the *other* reader in the same
+    # file. `convolver_survey.read_env` is the five-argument `DictReader` again, back off
+    # #426's `QUOTE_NONE` because this oracle's two error messages carry no double quote —
+    # `decodeKernel:126` and `:132` are plain sentences with a newline in the middle, and the
+    # newline is scrubbed by `cell()` at both ends.
+    #
+    # What is worth the entry is that `read_reference` beside it keys on **nothing**, and it
+    # has to: `convolver-reference.tsv` has 235 rows and no unique column or tuple of columns
+    # among them, because the `scale` group's thirteen rows share `specimen`, `state` and
+    # `roi` as `-` and differ only in `kernel`, while the `guard` group's four differ only in
+    # `specimen` and `kernel`. So the table is keyed by *position* and `--compare` iterates
+    # it in order rather than joining on it. This tool counts the `read_env` join and is
+    # right not to count the other, and that is the distinction the pin above would hide if
+    # nobody wrote it down: an unkeyed reader of a committed table is not an unresolved join,
+    # it is a table that was never a map.
+    Keyed('convolver_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')",
+          '', 'asset:convolver-env.tsv'),
     Keyed('image_census', 'envs', ('what',), "_read(f'image-census-env.{k}.tsv')", '',
           'asset:image-census-env.*.tsv'),
     Keyed('image_census', 'findings', ('label',), "T[f'armed.{spec}']", '',
