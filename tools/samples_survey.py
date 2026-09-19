@@ -586,7 +586,42 @@ DECLINES = (
 #: risen across three consecutive bands (109 -> 123 -> 128 KB a landing) and the reason is the
 #: one #385's entry gave: the classes left carry a module and a wayfinder document each whether
 #: they back one row or fourteen, so the cheap landings are the ones already spent.
-TRACKED_BYTES = 30_491_925
+#:
+#: **12 commits** later (2026-09-16 -> 2026-09-18) the staged index is 32_078_747, so
+#: **+1_586_822 (+5.2%)** against the recorded figure. Eleven of the twelve are committed and
+#: were summed with `git ls-tree -r -l <rev>`; the twelfth is this landing, which is read off
+#: the index because it has not been committed yet. Largest first:
+#:
+#:   +213_899  79372f7  #352, `Process > FFT`: two invariant rows and a 662-line transform
+#:   +184_788  dc42b02  #412, `Process > Binary`: nine rows, eighteen cells, no pixel in any
+#:   +168_149  (staged) #433, `Process > Shadows`: nine rows, one `convolve3x3`, four arms
+#:   +166_798  70cd52e  #319, `Image`: two invariant rows at two widgets nobody had to invent
+#:   +144_968  a718daa  #325, the mechanism queue's largest entry, one name over seven frames
+#:   +117_956  abea0aa  #330-adjacent, `ij.plugin.Compiler`: the two arms that do not compile
+#:   +105_070  e6949e3  #315, `Help`: two rows, one class, two refusal vocabularies
+#:   +101_312  1daf978  #332, `Plugins > Utilities`: three capture rows, one door
+#:    +93_615  87c3b67  #336, `Image > Stacks > Tools `: two rows measured refusing
+#:    +91_682  dc48846  #337, `Image > Stacks`: one row, a guard that counts 2-D images
+#:    +77_931  d56790c  #334, `File`: one row, a dialog about the image it is leaving
+#:    +71_790  c237a00  #333, `File > Save As`: two writers that never reach a write
+#:
+#: **Twelve of twelve are row landings and the harness is +0 for a second consecutive band.**
+#: The band above was the first to reach 100%; this is the first to *hold* it, which is the
+#: claim that entry could not make. Per landing it is **128 KB**, against 128 in the band
+#: above and 123 in the one before — so the rate that had risen across three bands
+#: (109 -> 123 -> 128) has flattened rather than continued, and the reason is visible in the
+#: list: the two largest entries are a transform and a nine-row class, and the seven smallest
+#: are one- and two-row tickets whose whole cost is a module and a document.
+#:
+#: **#433 is the entry worth reading against the per-landing figure**, because it is nine
+#: rows for 168 KB — 18.7 KB a row, the cheapest row this band holds and a fifth of the
+#: 33 KB the #385 band averaged. Nine rows of one class that differ only in a nine-integer
+#: kernel cost one module, one reference and one document however many of them there are. So
+#: the 128 KB is a *landing* figure and not a row figure, which is what the #351 entry
+#: corrected to and what a band with a nine-row entry in it can finally show: the queue holds
+#: **77** tickets, and what that costs depends on how many of them are `Shadows` and how many
+#: are `FHT`.
+TRACKED_BYTES = 32_078_747
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

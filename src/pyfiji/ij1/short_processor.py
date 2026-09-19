@@ -449,3 +449,51 @@ def noise(pixels, standard_deviation):
                 flat[i] = v                               # :1194
                 break                                     # :1195
     return out, (float(out.min()), float(out.max()))      # :1199, resetMinAndMax
+
+
+def convolve3x3(pixels, kernel, roi=None):
+    """`convolve3x3(int[])` -> `filter3x3(CONVOLVE, kernel)`, ShortProcessor.java:643-645
+    and :654-735 — **`ByteProcessor`'s arithmetic with one bound moved.**
+
+        int sum = k1*v1 + k2*v2 + ... + k9*v9;                    :725-727
+        sum = (sum+scale/2)/scale;   //scale/2 for rounding       :728
+        if(sum>65535) sum = 65535;                                :729
+        if(sum<0) sum = 0;                                        :730
+        pixels[p] = (short)sum;                                   :731
+
+    Line for line `ByteProcessor.java:548-554` with `0xff` widened to `0xffff` and 255 to
+    65535, which is worth saying because the *other* two overrides are not: the float arm
+    neither rounds nor clamps, and the RGB arm drops the rounding term. Four overrides,
+    three arithmetics.
+
+    **The switch this arm sits in is transcribed one arm deep.** `filter3x3`'s `BLUR_MORE`
+    (`:688-699`) and `FIND_EDGES` (`:700-715`) back `Process ▸ Smooth` and
+    `Process ▸ Find Edges`, which are separate backlog rows with references of their own
+    that nobody has taken; computing them here would be building two rows' answers out of
+    this one's evidence. `byte_processor._UNREAD_ARMS` names the same five one class over,
+    and this is the second place that list is load-bearing.
+
+    **The `int` accumulator is reachable here in a way it is not for 8-bit pixels.** Nine
+    terms of up to 65535 need a coefficient above 3,641 to pass `Integer.MAX_VALUE`, which
+    a caller may hand over — so the sum goes through `float_processor.java_int_sum` term by
+    term and wraps where ij1 wraps.
+    """
+    k = [int(v) for v in kernel]
+    if len(k) != 9:
+        raise ValueError(f"convolve3x3 wants nine coefficients, got {len(k)}")
+    scale = sum(k)                                           # :666-667
+    if scale == 0:                                           # :668
+        scale = 1
+    src = np.asarray(pixels, dtype=np.uint16)                # :671, getPixelsCopy
+    out = np.array(src, dtype=np.uint16, copy=True)
+    window, (rx, ry, rw, rh) = image_processor.neighbourhood_3x3(src, roi)
+    if rw <= 0 or rh <= 0:
+        return out
+    total = np.zeros((rh, rw), dtype=np.int64)
+    for coefficient, values in zip(k, window):               # :725-727
+        total = float_processor.java_int_sum(
+            total + float_processor.java_int_sum(coefficient * values.astype(np.int64)))
+    total = float_processor.java_int_div(
+        total + float_processor.java_int_div(scale, 2), scale)        # :728
+    out[ry:ry + rh, rx:rx + rw] = np.clip(total, 0, 65535).astype(np.uint16)  # :729-731
+    return out
