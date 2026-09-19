@@ -1139,7 +1139,27 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: reference rows — arrives as **transcription with no refusal in it**, which is #433's and
 #: #337's shape appearing for a fourth time and the second time in a module whose row is
 #: nevertheless unanswerable.
-MODULES = 208               # .py files under src/pyfiji that parse
+#: **208 -> 209 with [#432](https://github.com/aseeber/PyFiji/issues/432), and the other two
+#: do not move at all** — the first landing in this ledger whose new module raises
+#: `NotTranscribed` **nowhere**, for a reason none of the eight relations above states:
+#:
+#:     new         ij1/salt_and_pepper.py             -- one row, and it runs
+#:     new raises  (none)
+#:
+#: `ij.plugin.filter.SaltAndPepper` is forty-four lines, four methods, and every door it
+#: reaches was already open: `IJ.setupDialog` (#145), `ImageProcessor.setRoi` (#86) and a
+#: `java.util.Random` this tree has had since #93. What the ticket added is one *method* on
+#: that generator — `next_int_bound` — and a method that computes is not a method that
+#: refuses. #433 and #337 are the other two landings that moved `MODULES` alone; this is the
+#: **tenth** relation between a raise and a row and it is the degenerate one: a class small
+#: enough to have no arm the port has not read.
+#:
+#: The refusal a click on that row *can* reach is `ij.setup_dialog`'s, counted here since
+#: #145, so the landing that put a second row behind `IJ.setupDialog`'s modal moves none of
+#: these three counts on its account — the same sentence #413's entry ends on, about a
+#: different mechanism, which is what a count of raises looks like when the tree's mechanisms
+#: are shared rather than per row.
+MODULES = 209               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 252         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 78    # of those, the ones `claim_audit.refusing_functions` also sees
 

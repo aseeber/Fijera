@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 35 |
+| neither | nothing shared | 36 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -225,6 +225,29 @@ screen nobody is watching; with it, the dialog closes and the closing is the mea
 What is left out is `showDialog:88-89`'s `gd.wasCanceled()` arm, for the reason two entries
 above give in full, and `save`/`open`/`actionPerformed`, which are behind a pointer on a
 `Button` and are named absences in `ij1/convolver.py` rather than arms this oracle declined.
+
+*35 → 36 with [#432](https://github.com/aseeber/PyFiji/issues/432)*, a **seventh** consecutive
+**neither**, and the first whose claim about what it left out is that it left out **nothing**.
+`tools/salt_and_pepper_reference.js` drives all four methods of
+`ij.plugin.filter.SaltAndPepper` at every argument they take, including the two that throw, and
+the class has no dialog, no window, no `IJ.error` and no `IJ.isMacro()` gate to be on either
+side of. Six consecutive entries have each named an arm — a choice, a wall, a suppression that
+closes a door and a suppression that opens one — and the honest entry for this one is that a
+forty-four-line class with four methods has nowhere for such an arm to be.
+
+The suppression is still installed and it is still not decoration: `setup:13` is
+`IJ.setupDialog`, whose stack arm is the same `YesNoCancelDialog` four entries above suppress,
+and the `setup` group drives a seventeen-slice image straight at it. So this instrument
+belongs in the bucket for the ordinary reason rather than for an interesting one — which is
+worth recording exactly once, because six entries of increasingly subtle arms make the
+ordinary case look like an omission.
+
+What it adds to this section is on a different axis: it is the first oracle here to reach a
+**package-private instance field** by reflection (`SaltAndPepper.r`, a `java.util.Random`
+assigned in a field initialiser), where §1's note in `docs/agents/measuring.md` had only
+recorded reflection reaching ij1's package-private *statics*. That reaches no window and takes
+no lock; it changes a seed and nothing else, and it is the whole reason a row whose cell
+`cell-reproducibility.tsv` records as a **draw** can be graded pixel for pixel here.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

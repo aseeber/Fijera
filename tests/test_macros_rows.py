@@ -506,7 +506,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # Seven landings of a held numerator were worth more than a sixth confirmation would
     # have been: they are what made this one legible as a second reason rather than as a
     # counterexample.
-    assert (recorder_hits, total) == (44, 208)
+    #
+    # 208 -> 209 with [#432](https://github.com/aseeber/PyFiji/issues/432), numerator held at
+    # 44: `ij.plugin.filter.SaltAndPepper` has no dialog of its own and no door a recorder
+    # must not watch, so `ij1/salt_and_pepper.py` names neither the recorder nor the
+    # interpreter. The eighth landing of a held numerator, and the plainest — a class that
+    # takes no parameter has nothing to record.
+    assert (recorder_hits, total) == (44, 209)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
