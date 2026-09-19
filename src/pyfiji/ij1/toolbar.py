@@ -244,6 +244,22 @@ BACKGROUND_COLOR = prefs.get(prefs.BCOLOR)
 # would have to guess whether the field was missing or absent on purpose.
 BACKGROUND_VALUE = float("nan")
 
+# `Toolbar.foregroundValue` (Toolbar.java:104), `private static double foregroundValue =
+# Double.NaN` — the twin of the field above, declared beside it in ij1 and arriving here
+# five tickets later because it had no reader until
+# [#426](https://github.com/aseeber/PyFiji/issues/426) built
+# `ImageProcessor.setGlobalForegroundColor`. The same three facts hold of it: the only
+# writer is `setForegroundValue` (`:982-984`), reached from the macro function
+# `setForegroundColor(r,g,b)`; `Toolbar.setForegroundColor` puts it back to NaN (`:941`);
+# and PyFiji has neither door, so it is a constant here.
+#
+# **The asymmetry with `FOREGROUND_COLOR` above is ij1's and is worth the line.** The two
+# *colours* default to white and black through `Prefs.getColor` and are therefore a
+# preference read; the two *values* are `Double.NaN` literals and are not. So a machine
+# whose `IJ_Prefs.txt` names a foreground colour changes what `Edit ▸ Fill` writes, and
+# nothing anyone can save changes which of `setGlobalForegroundColor`'s two arms runs.
+FOREGROUND_VALUE = float("nan")
+
 
 def _point_ops(cx, cy):
     """Toolbar.drawPoint, Toolbar.java:488-494, verbatim:

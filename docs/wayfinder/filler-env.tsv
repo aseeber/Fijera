@@ -1,0 +1,25 @@
+key	value
+jar	ij-1.54p.jar
+ij.instance	null
+macro.options	fillerreference=1 
+macro.options.stack	fillerreference=1 stack 
+prefs.keysBefore	.point.size,.point.type
+prefs.keysAfter	.point.size,.point.type
+prefs.selfWritten	.point.size,.point.type
+prefs.foreign	-
+prefs.loaded	false
+toolbar.foreground	java.awt.Color[r=255,g=255,b=255]
+toolbar.background	java.awt.Color[r=0,g=0,b=0]
+toolbar.foregroundValue	7ff8000000000000
+toolbar.backgroundValue	7ff8000000000000
+specimens	5
+arguments	5
+doors	20
+rois	8
+mask.boxes	12
+rows	328
+rows.ok	327
+rows.threw	1
+throws.declared	row/draw/none
+throws.undeclared	-
+throws.unseen	-

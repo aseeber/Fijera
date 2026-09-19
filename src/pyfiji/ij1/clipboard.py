@@ -357,9 +357,17 @@ def show_internal_clipboard():
     ===============================================
     `:182-188` handles a clipboard whose ROI is an area but **not** a rectangle: it clones
     the ROI to the origin, runs `Edit > Clear Outside` and deletes it again, so a
-    non-rectangular copy shows with its surround cleared to the background colour. `Clear
-    Outside` is `ij.plugin.filter.Filler("outside")` and PyFiji does not build it
-    (`menus.py:3236` registers the row; nothing answers it), so this refuses by name.
+    non-rectangular copy shows with its surround cleared to the background colour.
+
+    **The reason this refuses moved one door down on
+    [#426](https://github.com/aseeber/PyFiji/issues/426)**, and the old one is worth saying
+    because it is the shape a stale refusal takes: this used to say *"`Clear Outside` is
+    `ij.plugin.filter.Filler("outside")` and PyFiji does not build it"*, which was true and
+    is not — `ij1/filler.py` is that class and `image_processor.fill_outside` is that call.
+    What is still absent is the **three-argument `IJ.run(imp, command, options)`**
+    (`Clipboard.java:186`), the static that runs one command against an image that is not the
+    current one; `channel_splitter`, `channel_arranger`, `binner` and `batch_measure` each
+    name the same door, and this is now a fifth caller waiting on it rather than on a class.
 
     It is not reached by either specimen — the precondition's selection is a rectangle — and
     that is the same shape as `transfer_data`'s flatten: a transcribed arm no cell exercises,
@@ -382,10 +390,11 @@ def show_internal_clipboard():
     imp2.roi = None                                            # :181, deleteRoi()
     if roi is not None and roi.is_area() and roi.type != roi_module.RECTANGLE:   # :182
         raise NotTranscribed(
-            "PyFiji does not build ij.plugin.filter.Filler, so a non-rectangular internal "
-            "clipboard cannot be shown: Clipboard.showInternalClipboard clears outside the "
-            "cloned selection with IJ.run(imp2, \"Clear Outside\", null) "
-            "(Clipboard.java:186) before showing the window")
+            "Clipboard.showInternalClipboard clears outside the cloned selection with the "
+            "three-argument IJ.run(imp2, \"Clear Outside\", null) (Clipboard.java:186) "
+            "before showing the window, and PyFiji has no three-argument IJ.run — the same "
+            "door channel_splitter, channel_arranger, binner and batch_measure wait on. "
+            "The command itself is built: ij1/filler.py is ij.plugin.filter.Filler")
     WindowManager.check_for_duplicate_name = True              # :189
     imp2.show()                                                # :190
 

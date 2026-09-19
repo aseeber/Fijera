@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 33 |
+| neither | nothing shared | 34 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -150,6 +150,22 @@ not in a `showDialog` the runner could decline to call — so a run without the 
 have put a numeric-field dialog on somebody's screen on the first `Add Specified Noise...`
 row and 105 rows later still been waiting for it.
 
+*33 → 34 with [#426](https://github.com/aseeber/PyFiji/issues/426)*, a **fifth**
+consecutive **neither**, and the first whose classification turns on an arm nothing on this
+rung could reach whatever the oracle chose. `tools/filler_reference.js` suppresses
+`IJ.setupDialog`'s `YesNoCancelDialog` the way the three entries above do, and its five
+`IJ.error` calls need no suppression at all — `IJ.showMessage`'s first statement is
+`if (ij!=null)` (`IJ.java:805-806`), so with no instance they print to `System.out` and the
+refusals are **measured** rather than skipped, which is #433's arm a second time.
+
+What is left out is different in kind: `Filler.label:124` and `Filler.fill:98` gate on
+`IJ.isMacro()`, whose two disjuncts are a private static with no setter and a package-private
+`Interpreter.setInstance` (`Interpreter.java:2178`). Those are not arms an author declined to
+drive — they are arms **no script on this classpath can reach without an ImageJ instance**,
+which is the launch this rung exists to avoid. Four entries in a row have recorded a choice;
+this one records a wall, and the difference matters because a choice can be revisited by a
+better oracle and a wall cannot.
+
 That has a cost the three entries above did not pay, and it is recorded rather than tidied:
 `gd.wasCanceled()` is written only by the Cancel button's action listener, so with the
 string in force **no row of that table can carry the cancelled arm**
@@ -158,6 +174,28 @@ string in force **no row of that table can carry the cancelled arm**
 undrivable. `tools/filters_survey.py`'s module docstring is where that is said in the
 instrument, and `tests/test_filters.py` drives the arm against PyFiji alone and says in as
 many words that it is not a reading of ij1.
+
+[#426](https://github.com/aseeber/PyFiji/issues/426) adds `filler_reference.js` to the
+*neither* bucket and its cost is a **gate** rather than a suppression, which is the fourth
+distinct shape this section has recorded. `Filler.label:124` and `Filler.fill:98` both open
+on `IJ.isMacro()`, and neither disjunct of it can be made true from a script on this
+classpath: `macroRunning` is private with no setter and `Interpreter.setInstance` is
+package-private (`Interpreter.java:2178`), so reaching either needs an ImageJ instance and
+therefore the launch this rung exists to avoid. What is behind the gate is `label`'s counter
+and particle arms and `fill`'s `fillValueSet` arm; all three are transcribed from source and
+graded by no cell.
+
+**It is not a narrowing of the subject, and that is the part worth keeping.** PyFiji sets
+`macroRunning` in `executer.run` — which is `IJ.run` — and never on the click path, so a
+menu click and this oracle are on the *same* arm of ij1's own fork. Where the entry above
+records an arm a suppression made unreachable, this one records three arms that are
+unreachable **from a click in either program**, which is a different thing: the oracle is not
+failing to measure what a user does, it is failing to measure what a macro does.
+
+The same oracle found a hazard that belongs beside #89's rather than here, and it is in
+`docs/agents/measuring.md` §3: resolving `ij.gui.PointRoi` writes two preference keys of its
+own before anything is measured, so `ijPrefs` is non-empty on a run that never opened a file.
+The witness for *"this measured ij1 and not this machine"* had to become the key set.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
