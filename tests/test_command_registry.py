@@ -1126,7 +1126,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     #
     # A mechanism gating one row is the cheapest kind in this queue to mistake for an
     # incident, and this is the reading that says it was not.
-    assert sum(counts) == len(live) == 107, (
+    # **107 -> 108 with [#338](https://github.com/aseeber/PyFiji/issues/338)**, one row onto
+    # the queue's **largest** entry, which is the opposite of the two above: #315 moved the
+    # vocabulary and an entry at once, #413 arrived at an entry holding exactly one.
+    # `Plugins ▸ Shortcuts ▸ List Shortcuts` is a third label on `a non-image top-level
+    # window` from a third file, beside `image_info`'s and `thread_lister`'s, and the entry
+    # was already the one this queue would pay first.
+    #
+    # It adds nothing to `sources` below either, and for the **opposite** reason to #413's:
+    # that sentence borrowed `GenericDialog`'s own constant, so two rows had one citation by
+    # construction. This one cites `CommandLister.java:83` — its **own** class's line, which
+    # is the ordinary case the rule was written for — and `CommandLister.java` is a file no
+    # sentence in this queue cited before. The count of files moves and the count of
+    # *classes with a rule of their own* does not.
+    assert sum(counts) == len(live) == 108, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

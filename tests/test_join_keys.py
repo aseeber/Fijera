@@ -300,6 +300,13 @@ def test_the_population_is_four_times_the_tickets_figure():
     a committed table is not an unresolved join, it is a table that was never a map.** This
     pin counts one reader in that file and is right to count one.
 
+    101/38/76 -> 102/39/77 with [#338](https://github.com/aseeber/PyFiji/issues/338), a
+    **ninth**, and the first of the nine whose ticket also moved `accumulators` — `compare`
+    tallies its rows per group with `counts.get(g, 0) + 1`, which is the shape that is not the
+    hazard. The join itself is `key` a ninth time over `command-lister-env.tsv`; what is new in
+    the cell is a second negative about ambient state, `menus.loaded`, beside the `prefs.loaded`
+    every one of the eight before it reads.
+
     100/37/75 -> 101/38/76 with [#432](https://github.com/aseeber/PyFiji/issues/432), an
     **eighth**, and it is the first whose env table changed what a *cell* of it means rather
     than what the reader does with it. Every `measure` of the seven above refuses when
@@ -309,10 +316,10 @@ def test_the_population_is_four_times_the_tickets_figure():
     it, which is the kind of thing a population count cannot see and an entry can.
     """
     found = jk.sites()
-    assert len(found) == 101
-    assert len({s.tool for s in found}) == 38
-    assert len(jk.groups(found)) == 76
-    assert len(jk.accumulators()) == 5
+    assert len(found) == 102
+    assert len({s.tool for s in found}) == 39
+    assert len(jk.groups(found)) == 77
+    assert len(jk.accumulators()) == 6
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -891,7 +898,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "101 sites in 38 file(s), 76 groups" in out
+    assert "102 sites in 39 file(s), 77 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -905,7 +912,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "5 counter(s) excluded" in out
+    assert "6 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed
