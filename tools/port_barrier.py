@@ -1080,9 +1080,41 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `WHOLE_BODY_REFUSALS` holds at 72: all four new raises are guards at the top of a function
 #: that goes on to compute something, which is the shape `claim_audit.refusing_functions`
 #: deliberately does not see.
-MODULES = 206               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 239         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 72    # of those, the ones `claim_audit.refusing_functions` also sees
+#:
+#: **206 -> 207, 239 -> 248 and 72 -> 74 with
+#: [#426](https://github.com/aseeber/PyFiji/issues/426)** — nine new refusing defs against one
+#: new module, which is the largest single move any of these three has made, and the
+#: **eighth** relation between a raise and a row. What makes it the eighth is that all nine
+#: name **one mechanism between them**, and every one of them sits on a path a built row
+#: reaches:
+#:
+#:     new         ij1/filler.py                      -- five rows, five of the nine raises
+#:     new raises  filler.Filler.setup                -- TextRoi.getAngle, a field text_roi
+#:                                                       does not carry
+#:                 filler.Filler._clear               -- TextRoi.clear
+#:                 filler.Filler._fill                -- the macro arm of Filler.fill:98
+#:                 filler.Filler._label               -- drawLabel, past a macro-only guard
+#:                 filler.Filler._draw_particle_labels -- drawLabel, per particle
+#:                 filler.Filler._draw_label          -- ImageProcessor.drawString itself
+#:                 roi.draw_pixels                    -- TextRoi and Arrow drawPixels, and
+#:                                                       the rounded rectangle's corners
+#:                 roi.line_area_mask                 -- convertLineToArea's polyline arm
+#:                 image_processor.roi_mask           -- the rounded rectangle again
+#:
+#: Seven of the nine end at `ImageProcessor.drawString` or at a `Graphics2D` — the mechanism
+#: [#335](https://github.com/aseeber/PyFiji/issues/335) named — and the count cannot say so.
+#: That is the eighth relation and it is the inverse of the seventh: #427's four raises were
+#: four independent narrowings of PyFiji against ij1, and these nine are **one absence
+#: counted nine times**, because a mechanism nobody has built is named wherever it is
+#: reached. A tree with one more rasteriser would lose seven of them at once.
+#:
+#: `WHOLE_BODY_REFUSALS` moves for the first time in three landings, by two:
+#: `_draw_particle_labels` and `_draw_label` are whole-body refusals where the other seven
+#: are guards inside a function that goes on to compute something. Those two are the only
+#: ones with nothing to compute — they *are* the drawing.
+MODULES = 207               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 248         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 74    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

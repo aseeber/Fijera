@@ -154,9 +154,12 @@ NOT TRANSCRIBED, each named rather than dropped
   * **`setDefaultHeadings`, the static** (`:1032-1034`) — one line, and it is the sparse
     heading write the header is about. It is public API, so it is named rather than
     silently absent.
-  * **`markWidth`** (`:41`) — a public static whose only reader is `savePoints` and whose
-    only writer is a commented-out `prefs.put` (`:989`). Carried as a field so
-    `savePreferences` writes what ij1 writes, and never read.
+  * **`markWidth`** (`:41`) — a public static whose only writer is a commented-out
+    `prefs.put` (`:989`), so it holds its declared 0 for a whole session. It had no reader
+    here until [#426](https://github.com/aseeber/PyFiji/issues/426): ij1 reads it in
+    `savePoints` (`:761-763`) **and** in `PointRoi.drawPixels` (`PointRoi.java:332`), and
+    the second is what `Edit > Draw` on a point selection reaches. So the field is read now,
+    and what the reading gets is a zero that `setLineWidth` clamps up to 1.
 """
 from __future__ import annotations
 
@@ -232,7 +235,14 @@ _unsaved_measurements = False
 #: null and `saveResults` fills it, so with the measuring half absent it stays None.
 _umeans: list[float] | None = None
 
-#: `:41`, and the header says why it is never read.
+#: `:41`, `public static int markWidth`. **Zero for every PyFiji session**, because its one
+#: writer in ij1 is commented out (`:989`) — the header has the account.
+#:
+#: Read by `image_processor.draw_points`, which is `PointRoi.drawPixels`' line width
+#: (`PointRoi.java:332`) and therefore what `Edit > Draw` uses on a point selection. Zero
+#: reaches `setLineWidth`'s clamp (`ImageProcessor.java:1210-1213`) and comes out as 1, so
+#: the row draws a single pixel per point — which is the `row`/`draw`/`point` cell of
+#: `docs/wayfinder/filler-reference.tsv`.
 mark_width = 0
 
 #: `:45-47`, the "Redirect To:" trio. `doSetDialog` is their only writer and it refuses, so

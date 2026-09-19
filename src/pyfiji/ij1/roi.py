@@ -29,6 +29,8 @@ and goes red if the number moves and this line does not.
 import math
 from dataclasses import dataclass, replace
 
+import numpy as np
+
 from pyfiji.ij1 import prefs
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.painter import Painter
@@ -1118,3 +1120,301 @@ def _handle(p: Painter, x, y, outer, inner):
     p.set_color(HANDLE_INNER)
     off = (outer - inner) // 2
     p.fill_rect(x + off, y + off, inner, inner)
+
+
+# ---------------------------------------------------------------------------
+# `drawPixels` — the selection burned into the pixels, not painted on the canvas
+# ([#426](https://github.com/aseeber/PyFiji/issues/426)).
+#
+# `draw_roi` above is the *other* drawing: `Roi.draw(Graphics)`, the outline a canvas paints
+# over the image with handles on it. This is `Roi.drawPixels(ImageProcessor)`, which writes
+# the outline **into** the image and is what `Edit > Draw` does. ij1 keeps both in one class
+# and PyFiji keeps both in one module; they share no code in either, and only this one is
+# reachable from a menu row.
+#
+# Six overrides in ij1 and one dispatch here, because `Roi` is one dataclass with a `type`
+# field where ij1 has eleven classes. The two that are absent are absent by name.
+
+
+def _stroke_line_width(roi, line_width: int) -> int:
+    """`drawPixels`' opening two lines, which four of the six overrides share.
+
+        int saveWidth = ip.getLineWidth();
+        if (getStrokeWidth()>1f)
+            ip.setLineWidth((int)Math.round(getStrokeWidth()));
+        ...
+        ip.setLineWidth(saveWidth);
+
+    A save and a restore around one conditional, and the restore has nothing to restore
+    here: `image_processor._Pen` lives for one call and the width is its argument. So this
+    returns the width the body would have drawn at, and the save/restore pair is the third
+    piece of processor bookkeeping this ticket found with nothing to keep — the others
+    being `Filler.clearOutside`'s `getForegroundValue` round trip and `fillOutside`'s own
+    mask and roi.
+
+    **`(int)Math.round` and not `(int)`** — `Roi.java:1493`, `OvalRoi.java:308`,
+    `PolygonRoi.java:310`. A stroke width of 2.5 draws at 3 where a truncation would draw
+    at 2, and `Roi.set_stroke_width` takes any float.
+    """
+    if roi.stroke_width > 1.0:
+        return int(math.floor(roi.stroke_width + 0.5))
+    return line_width
+
+
+def to_int_r(values):
+    """`Roi.toIntR(float[])`, Roi.java:2507-2512 — `Math.round` over an array.
+
+    `floor(v + 0.5)`, and **not** Python's `round`, which breaks a tie to even. The two
+    disagree on every `.5`, which is most of the coordinates a rotated rectangle produces.
+    """
+    return [int(math.floor(v + 0.5)) for v in values]
+
+
+def oval_polygon(x: int, y: int, width: int, height: int):
+    """`OvalRoi.getPolygon()`, OvalRoi.java:317-334 — *"outlines the mask"*, and it does so
+    by **tracing the mask it would have filled**.
+
+        ImageProcessor mask = getMask();
+        Wand wand = new Wand(mask);
+        wand.autoOutline(width/2, height/2, 255, 255);
+        for (i) { wand.xpoints[i] += x; wand.ypoints[i] += y; }
+        return new Polygon(wand.xpoints, wand.ypoints, wand.npoints);
+
+    So an oval's outline is not an ellipse equation: it is `oval_mask`'s array handed to
+    `wand`, which is the same composition `image_processor.fill_oval` already makes and the
+    same fixed point `docs/wayfinder/plugin-mechanisms.md` §1 measured over 153 boxes.
+    Factored out here because [#426](https://github.com/aseeber/PyFiji/issues/426) gave it a
+    second caller — `draw_pixels` on an oval selection, where the traced polygon is
+    *drawn* rather than refilled, so the two callers exercise the trace in opposite
+    directions.
+
+    Returns `(xs, ys)` in absolute image coordinates.
+    """
+    from pyfiji.ij1 import oval_mask
+    from pyfiji.ij1.wand import Wand
+
+    wand = Wand(oval_mask.get_mask(width, height))            # `:325-326`
+    wand.auto_outline(width // 2, height // 2, 255, 255)      # `:327`
+    xs = [px + x for px in wand.xpoints[:wand.npoints]]       # `:329-331`
+    ys = [py + y for py in wand.ypoints[:wand.npoints]]
+    return xs, ys
+
+
+def line_ends(roi):
+    """A `Line`'s four endpoint coordinates, `(x1d, y1d, x2d, y2d)`.
+
+    `Line.drawPixels:554` recomputes them as `getXBase()+x1R` and so on, which is ij1
+    reassembling the endpoints from a base and four relative doubles. PyFiji's `Roi` keeps
+    the pair in `bounds` — the field whose meaning is keyed by type, as the class docstring
+    says: the sub-pixel box for a rectangle or an oval, **the endpoints** for a line. A
+    line without one falls back to the corners of its integer box, which is what
+    `roi_decoder` produces for a blob written before sub-pixel resolution existed.
+    """
+    if roi.bounds is not None:
+        return roi.bounds
+    return float(roi.x), float(roi.y), float(roi.x + roi.width), float(roi.y + roi.height)
+
+
+def line_polygon(roi):
+    """`Line.getFloatPolygon()`, Line.java:513-539 — two points, or a four-cornered box.
+
+        if (strokeWidth <= 1) { (x1d,y1d), (x2d,y2d) }
+        else {
+            dx = x2d-x1d; dy = y2d-y1d; len = length(dx,dy);
+            dx *= 0.5/len; dy *= 0.5/len;      // half unit vector along the line
+            p1 = (x1d+0.5-dx+dy*w, y1d+0.5-dy-dx*w);   p2 = (x1d+0.5-dx-dy*w, ...);
+            p3 = (x2d+0.5+dx-dy*w, ...);               p4 = (x2d+0.5+dx+dy*w, ...);
+        }
+
+    **Three different half-pixels are in those four expressions.** The `+0.5` is ij1's own
+    comment — *"area vs. line coordinate convention"*, the offset this module's class
+    docstring names. The `-dx`/`+dx` extend the box half a pixel past each end. And
+    `dy*strokeWidth` is a *half*-width, because `dy` was already scaled by `0.5/len`. Only
+    the first of the three is about the convention; the other two are the shape.
+
+    Returns floats. `Line.getPolygon()` (`:498-501`) is this rounded through `to_int_r`,
+    and the two callers want different ones — `filler.Filler._clear` and `draw_pixels` take
+    the rounded pair, `line_area_mask` needs the floats.
+    """
+    x1, y1, x2, y2 = line_ends(roi)
+    width = roi.stroke_width
+    if width <= 1:                                            # `:515-518`
+        return [float(x1), float(x2)], [float(y1), float(y2)]
+    dx, dy = x2 - x1, y2 - y1                                 # `:520-521`
+    length = math.sqrt(dx * dx + dy * dy)                     # `:522`
+    dx *= 0.5 / length                                        # `:523-524`
+    dy *= 0.5 / length
+    xs = [x1 + 0.5 - dx + dy * width,                         # `:525-532`
+          x1 + 0.5 - dx - dy * width,
+          x2 + 0.5 + dx - dy * width,
+          x2 + 0.5 + dx + dy * width]
+    ys = [y1 + 0.5 - dy - dx * width,
+          y1 + 0.5 - dy + dx * width,
+          y2 + 0.5 + dy + dx * width,
+          y2 + 0.5 + dy - dx * width]
+    # The `(float)` casts at `:533-536`, kept because the result is rounded straight
+    # afterwards and a double and its float32 can round to different integers.
+    return ([float(np.float32(v)) for v in xs], [float(np.float32(v)) for v in ys])
+
+
+def line_area_mask(roi):
+    """`Roi.convertLineToArea(roi)` for a straight line, reduced to what its one caller
+    wants: `(x, y, mask)`.
+
+    ij1 returns a `RotatedRectRoi` (`Roi.java:2751-2762`):
+
+        double lineWidth = line.getStrokeWidth();
+        if (lineWidth<1.0) lineWidth = 1.0;
+        if (line.getType()==Roi.LINE) {
+            FloatPolygon p = ((Line)line).getFloatPoints();
+            roi2 = new RotatedRectRoi(p.x[0],p.y[0],p.x[1],p.y[1],lineWidth);
+            line.setStrokeWidth(lineWidth);
+        } else { ... a polyline, traced segment by segment ... }
+
+    and `Filler.fill:102-105` uses exactly two things off it — `ip.setRoi(roi2)` and
+    `roi2.getMask()`. **So this returns those two and not a `Roi`**, which is a deliberate
+    narrowing and the reason is the dataclass: PyFiji's `Roi` carries `xs`/`ys` as
+    **integers** and a rotated rectangle's four vertices are not integers
+    (`RotatedRectRoi.java:86-93` casts each to `float`). A `Roi` that rounded them would be
+    a different selection from ij1's, and one that grew a float vertex pair would move a
+    class `roi_encoder` and `roi_decoder` round-trip byte for byte.
+
+    **Only the `Roi.LINE` arm is here.** The `else` is the polyline arm, which walks the
+    segments building a rectangle per segment and a triangle per joint
+    (`Roi.java:2763-2820`), fills them through `PolygonFiller` into a `ByteProcessor` and
+    traces the union back out with a `Wand` — PyFiji has all three parts and not the
+    assembly. `Filler.fill:101` guards on `isStraightLine()`, so no `Edit > Fill` click
+    reaches it; named rather than silently narrowed.
+    """
+    from pyfiji.ij1 import shortfall
+    from pyfiji.ij1.polygon_filler import PolygonFiller
+
+    if roi is None or not roi.is_line():
+        raise ValueError("Line selection required")           # `Roi.java:2753`
+    line_width = max(roi.stroke_width, 1.0)                   # `:2754-2756`
+    if roi.type != LINE:                                      # `:2757`, and its `else`
+        raise shortfall.NotTranscribed(
+            "Roi.convertLineToArea on a polyline (Roi.java:2763-2820) builds a composite "
+            "out of one rectangle per segment and one triangle per joint, fills them "
+            "through PolygonFiller into a ByteProcessor and traces the union back out "
+            "with a Wand; PyFiji has all three parts and not the assembly. "
+            "Filler.fill:101 guards on isStraightLine(), so no Edit > Fill click reaches it")
+    x1, y1, x2, y2 = line_ends(roi)
+    # `RotatedRectRoi.makeRectangle`, RotatedRectRoi.java:81-98 — four float vertices, half
+    # the width perpendicular to the line at each end. `wsa`/`wca` are ij1's own names, and
+    # the vertex order below is ij1's: index 0 and 3 at the first end, 1 and 2 at the second.
+    length = math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2)       # `:82`
+    wsa = 0.5 * line_width * (y2 - y1) / length               # `:83`
+    wca = -0.5 * line_width * (x2 - x1) / length              # `:84`
+    xpf = [float(np.float32(v)) for v in                      # `:86-93`
+           (x1 + wsa, x2 + wsa, x2 - wsa, x1 - wsa)]
+    ypf = [float(np.float32(v)) for v in
+           (y1 + wca, y2 + wca, y2 - wca, y1 - wca)]
+    # `makePolygonRelative` (`PolygonRoi.java:1552-1566`) puts the integer box at the floor
+    # of the float bounds and makes the vertices relative to the float base, so
+    # `getXBase()-x` — the offset `PolygonRoi.getMask:1245` hands the filler — is the
+    # fractional part of the base and nothing else.
+    xbase, ybase = min(xpf), min(ypf)
+    x0, y0 = int(math.floor(xbase)), int(math.floor(ybase))
+    width = max(int(math.floor(max(xpf) + 0.5)) - x0, 1)
+    height = max(int(math.floor(max(ypf) + 0.5)) - y0, 1)
+    filler = PolygonFiller()
+    filler.set_polygon_float([v - xbase for v in xpf], [v - ybase for v in ypf], 4,
+                             xbase - x0, ybase - y0)          # `PolygonRoi.java:1245`
+    return x0, y0, filler.get_mask(width, height)
+
+
+def draw_pixels(plane, roi, value, line_width: int = 1):
+    """`Roi.drawPixels(ImageProcessor)` and its five overrides, dispatched on `type`.
+
+        Roi.java:1490-1505       the rectangle — `ip.drawRect(x, y, width+1, height+1)`
+        OvalRoi.java:303-315     `ip.drawPolygon(getPolygon())`
+        PolygonRoi.java:308-336  `moveTo` then one `lineTo` **per vertex from the second**,
+                                 closing for POLYGON, FREEROI and TRACED_ROI only
+        Line.java:548-565        the two endpoints, or the wide line's own four-corner box
+        PointRoi.java:331-340    `moveTo`/`lineTo` to the same coordinate, per point
+        TextRoi.java:213-230     the glyphs — refused by name below
+        Arrow.java:262-277       two `ShapeRoi`s — refused by name below
+
+    **The rectangle's outline is a pixel wider and a pixel taller than its bounds**, and
+    that is `Roi.java:1498`'s `drawRect(x, y, width+1, height+1)` at line width 1 against
+    `drawRect(x, y, width, height)` at anything else (`:1500`).
+    `image_processor.draw_rect` then draws a one-wide outline *inside* the box it is given
+    — its last column is `x+width-1` — so the `+1` here cancels the `-1` there and the two
+    land on the same four sides. Neither can be tidied away without moving the outline, and
+    the `draw`/`rect` rows of `docs/wayfinder/filler-reference.tsv` are what say so.
+
+    `endPaste()` (`:1491`) is the clipboard, which PyFiji has none of —
+    `plugin_filter_runner`'s own list of absences already names it. `updateFullWindow`
+    (`:1503`) is a canvas repaint flag and not a pixel.
+
+    Returns a new `Plane`; ij1 draws in place.
+    """
+    from pyfiji.ij1 import (analyzer, image_processor, line as line_module,
+                            roi_decoder, shortfall)
+
+    if roi is None:
+        # `Filler.draw:118` dereferences this, and ij1 answers with a
+        # NullPointerException whenever the runner's `ROI_REQUIRED` has not already stopped
+        # the click. `filler-reference.tsv`'s one declared THREW row is exactly that.
+        raise AttributeError(
+            "Roi.drawPixels on a null selection (Roi.java:1490) — ij1 throws "
+            "NullPointerException here, and only the PlugInFilterRunner's ROI_REQUIRED "
+            "check stops a menu click from reaching it")
+    if roi.subtype in (roi_decoder.SUBTYPE_TEXT, roi_decoder.SUBTYPE_ARROW):
+        raise shortfall.NotTranscribed(                       # RoiDecoder.java:93-98
+            f"Roi.drawPixels on a subtype-{roi.subtype} selection is not transcribed. "
+            f"TextRoi.drawPixels (TextRoi.java:213-230) draws glyphs through "
+            f"ImageProcessor.drawString, which rasterises a BufferedImage under a "
+            f"Graphics2D (ImageProcessor.java:1439-1467) -- the mechanism #335 named -- "
+            f"and Arrow.drawPixels (Arrow.java:262-277) draws two ShapeRois, which is the "
+            f"java.awt.geom.Area rasterisation image_processor.fill_outside's note is "
+            f"about. Both are the same absence in two shapes")
+    width = _stroke_line_width(roi, line_width)
+    if roi.type == RECTANGLE:                                 # Roi.java:1490-1505
+        if roi.corner_diameter > 0:                           # `:1495-1496`
+            raise shortfall.NotTranscribed(
+                "Roi.drawRoundedRect (Roi.java:1507-1517) strokes the corners into a "
+                "BufferedImage through a Graphics2D and fills the result as a mask -- "
+                "java.awt.Graphics2D's own rasterisation, the mechanism #335 named")
+        if width == 1:                                        # `:1497-1498`
+            return image_processor.draw_rect(plane, roi.x, roi.y, roi.width + 1,
+                                             roi.height + 1, value, width)
+        return image_processor.draw_rect(plane, roi.x, roi.y, roi.width,   # `:1500`
+                                         roi.height, value, width)
+    if roi.type == OVAL:                                      # OvalRoi.java:303-315
+        xs, ys = oval_polygon(roi.x, roi.y, roi.width, roi.height)
+        if not xs:                                            # `:305`, `if (p.npoints>0)`
+            return plane
+        return image_processor.draw_polygon(plane, xs, ys, value, width)
+    if roi.type == LINE:                                      # Line.java:548-565
+        # **`getWidth()` is the Line *tool*'s static width and not this selection's**
+        # (`:549`), so `fillLine` asks two different questions about two different fields.
+        # `line.get_width()` is that static and is 1 on every session PyFiji can start, so
+        # the fork is decided by the stroke alone — and the `else` at `:559-563`, the one
+        # that draws the box's outline rather than a wide stroke, needs a tool width
+        # somebody set through `Image > Adjust > Line Width`.
+        fill_line = roi.stroke_width > 1 and line_module.get_width() <= 1      # `:549`
+        pen = (int(math.floor(roi.stroke_width + 0.5)) if fill_line else 1)    # `:550-553`
+        if roi.stroke_width <= 1 or fill_line:                # `:556`
+            x1, y1, x2, y2 = line_ends(roi)                   # `:555`
+            xs, ys = to_int_r([x1, x2]), to_int_r([y1, y2])   # `:557-558`
+            return image_processor.draw_line(plane, xs[0], ys[0], xs[1], ys[1], value, pen)
+        xs, ys = line_polygon(roi)                            # `:560`
+        return image_processor.draw_polygon(plane, to_int_r(xs), to_int_r(ys),  # `:561`
+                                            value, pen)
+    if roi.type == POINT:                                     # PointRoi.java:331-340
+        if not roi.xs:
+            return plane
+        return image_processor.draw_points(plane, list(roi.xs), list(roi.ys), value,
+                                           analyzer.mark_width)               # `:332`
+    if roi.type in (POLYGON, FREEROI, TRACED_ROI, POLYLINE, FREELINE, ANGLE):
+        if not roi.xs:
+            return plane
+        close = roi.type in (POLYGON, FREEROI, TRACED_ROI)    # PolygonRoi.java:334-335
+        return image_processor.draw_polyline(plane, list(roi.xs), list(roi.ys),
+                                             value, width, close)
+    raise shortfall.NotTranscribed(
+        f"Roi.drawPixels on a selection of type {roi.type} is not transcribed; "
+        f"ij1/roi.py is one class where ij1 has eleven, and COMPOSITE is the type no "
+        f"PyFiji selection carries")

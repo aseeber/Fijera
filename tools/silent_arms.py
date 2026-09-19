@@ -122,7 +122,7 @@ how many each gate rejects so a gate that stops rejecting anything goes red:
   `setDisplayRange` is only what `isVirtual()` gates. This is the largest gate and it is the
   one that turns a per-file grep into a per-claim reading.
 * **`arity` (0)** -- the prose spells the absent overload's parameter list, and Java overloads
-  where Python does not. No live specimen: see `ARITY_NEAR_MISS`. It also **cannot apply where
+  where Python does not. No live specimen: see `ARITY_NEAR_MISSES`. It also **cannot apply where
   the definition is not local**: `maximum_finder`'s own defect names a method on `ImagePlus`, so
   the module holds the call and not the `def`, and the arity has nothing to be compared against.
   That is a bound rather than a hole -- the other three gates read the prose alone and are the
@@ -774,22 +774,43 @@ ROW_EXPOSURE = 114
 #: found** — which is #226's argument for a positive control arriving from an angle the
 #: pin's own docstring does not claim: a gate kept live for its specimens turned out to
 #: read prose closely enough to catch a wrong one.
+#: **10 -> 9 with [#426](https://github.com/aseeber/PyFiji/issues/426), and the specimen was
+#: not lost — it was paid.** `subject`'s tenth was `polygon_filler.py:94`, the bullet naming
+#: *"The float arm of `buildEdgeTable`"* as absent; `Edit > Fill` on a wide straight line is
+#: `Roi.convertLineToArea`, which needed that arm, so the bullet went and the candidate with
+#: it. That is the direction this pin is *supposed* to move in, and it is worth separating
+#: from the direction it must not: a gate that stops rejecting because an absence was built
+#: is a tree getting better, and one that stops rejecting because a docstring was reworded is
+#: this tool going blind. The two are indistinguishable in the number, which is why the
+#: entry says which one this was.
 GATED = {
     "bounded": 5,
-    "subject": 10,
+    "subject": 9,
     "corrected": 1,
     "arity": 0,
 }
 
 #: `arity` is the one gate with **no live specimen**, and it is pinned at zero deliberately
-#: rather than deleted. `subject` reaches its only near miss first: `polygon_filler.py:94`
-#: names the five-argument `setPolygon(float[], float[], n, xOffset, yOffset)` against a live
-#: three-argument `set_polygon(x, y, n)`, and would be rejected here if the item's bolded lead
-#: -- *"The float arm of `buildEdgeTable`"* -- did not reject it one gate earlier. A pin at
-#: zero is #226's vacuous pin unless something can still tell the clause from its deletion, so
-#: this one's positive control is a fixture rather than the tree, and the near miss is named
-#: here so a reader knows the gate is one edit of another module away from being live.
-ARITY_NEAR_MISS = "src/pyfiji/ij1/polygon_filler.py:94"
+#: rather than deleted. A pin at zero is #226's vacuous pin unless something can still tell
+#: the clause from its deletion, so this one's positive control is a fixture rather than the
+#: tree, and the near misses are named here so a reader knows the gate is one edit of another
+#: module away from being live.
+#:
+#: **It was one citation until [#426](https://github.com/aseeber/PyFiji/issues/426) and that
+#: was a defect of its own.** The named near miss was `polygon_filler.py:94` — the bullet
+#: calling the float arm of `buildEdgeTable` absent — and #426 **built** that arm, so the
+#: bullet went, the candidate went, and `test_the_arity_near_miss_still_exists...` failed for
+#: the best possible reason. A reader's aid pinned to one site is a reader's aid that dies the
+#: first time the tree improves at that site.
+#:
+#: So it is two now, and both are **measured** rather than argued: each one's live function
+#: really does take a different number of arguments than the item spells, so each really
+#: would be rejected here if `subject` did not reject it one gate earlier.
+#:
+#:     image_statistics.py:107   getHistogram()   spelled 0 args, get_histogram takes 3
+#:     maximum_finder.py:175     findMaxima(...)  spelled 2 args, find_maxima takes 10
+ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:107",
+                     "src/pyfiji/ij1/maximum_finder.py:175")
 
 #: Sites whose item text the boundary rules could not separate, pinned by file with the shape
 #: that beats them. `ij1/__init__.py` is a **column-aligned index**: a module name at column 4

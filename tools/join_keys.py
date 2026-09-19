@@ -599,17 +599,25 @@ POPULATION = {
     # does that the four before it did not — its `macro.options` cell is a **precondition of
     # the measurement** rather than a note about the JVM, because this reference has a
     # dialog inside `run` and every row of it was taken with that dialog suppressed.
-    "sites": 98,
-    "groups": 73,
-    "files": 35,
+    #
+    # 98 -> 99 with [#426](https://github.com/aseeber/PyFiji/issues/426), a **sixth**
+    # consecutive ticket of the same shape: `filler_survey.read_env` keys `filler-env.tsv`
+    # on `key`. The `Keyed` below is where the one new thing is, and it is not the join —
+    # it is `quoting=csv.QUOTE_NONE`, the first reader here that had to be told not to
+    # rewrite the table it was handed. Six identical increments is worth saying plainly:
+    # this pin is now a ratchet against a `--measure` flag landing with no env table, and
+    # reading it off `python tools/join_keys.py` is still the only way to know the number.
+    "sites": 99,
+    "groups": 74,
+    "files": 36,
     "accumulators": 5,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
     # #427's `filters-env.tsv` a fifth.
-    "measured": 68,
-    "tables": 68,
+    "measured": 69,
+    "tables": 69,
     "colliding": 1,
 }
 
@@ -658,6 +666,20 @@ KEYED = (
     # included.
     Keyed('filters_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')", '',
           'asset:filters-env.tsv'),
+    # [#426](https://github.com/aseeber/PyFiji/issues/426)'s is the sixth of this shape and
+    # the **first whose reader differs from the other five**: `quoting=csv.QUOTE_NONE`.
+    # Every `read_env`/`read_reference` above takes `csv.DictReader`'s default `quotechar`
+    # of `"`, and every oracle writes cells that `cell()` has stripped of tabs and newlines
+    # and of nothing else — so a cell that *starts* with a double quote is silently unquoted
+    # on the way back in. `Filler.clearOutside:212` is `IJ.error("\\"Clear Outside\\" does
+    # not work with line selections.")`, quotes and all, and the first run of that survey
+    # reported eight disagreements where PyFiji had the string exactly right and the reader
+    # had eaten ij1's first and last characters. The key is `key` either way, which is why
+    # this is a note on the entry rather than a different entry: what moved is not the join,
+    # it is whether the table survives being read.
+    Keyed('filler_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t', quoting=csv.QUOTE_NONE)", '',
+          'asset:filler-env.tsv'),
     Keyed('image_census', 'envs', ('what',), "_read(f'image-census-env.{k}.tsv')", '',
           'asset:image-census-env.*.tsv'),
     Keyed('image_census', 'findings', ('label',), "T[f'armed.{spec}']", '',

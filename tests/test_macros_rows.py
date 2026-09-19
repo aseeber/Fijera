@@ -479,7 +479,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # had its answer recorded for it and never names the recorder. The classes that do name
     # it are the ones that write state through some *other* door. Five entries to get here,
     # and this is the first that could have come out either way.
-    assert (recorder_hits, total) == (43, 206)
+    # **206 -> 207 with [#426](https://github.com/aseeber/PyFiji/issues/426)**, the
+    # numerator held at 43 for a **sixth** consecutive landing, and this one tests the rule
+    # from the side the fifth could not. #427's entry refined the reading to *"the recorder
+    # is named by classes that answer it themselves"* — a class with a `GenericDialog` still
+    # names no `Recorder`, because `GenericDialog.getNextNumber` calls `recordOption` on the
+    # way out. `ij1/filler.py` has **no dialog at all** and five rows a macro can replay, so
+    # it is the case where the refined rule and the one it replaced make the same
+    # prediction; what it adds is that five rows arriving with no dialog and no `Recorder`
+    # is consistent with both, which is worth saying because a streak of six is otherwise
+    # indistinguishable from a denominator nobody is checking.
+    assert (recorder_hits, total) == (43, 207)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

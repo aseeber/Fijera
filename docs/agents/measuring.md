@@ -651,6 +651,28 @@ found out the hard way.**
 > script names**, which is where this one hides. `docs/wayfinder/tiff-writer-env.tsv` carries
 > both values as a measured pair.
 >
+> **SHARPENED AGAIN (#426): `ijPrefs` being non-empty is NOT the same claim as *"this run
+> loaded the file"*, and one class in `ij/gui` puts two keys in it without reading anything.**
+> `ij.gui.PointRoi`'s static initialiser is
+> `setDefaultType((int)Prefs.get(TYPE_KEY, HYBRID)); setDefaultSize((int)Prefs.get(SIZE_KEY, 1));`
+> (`PointRoi.java:61-64`), and each of those two setters **ends in `Prefs.set(KEY, value)`**
+> (`:540`, `:568`). So resolving the class reads two defaults out of an empty table and writes
+> them straight back into it: `ijPrefs` holds `.point.size` and `.point.type` before the
+> script's first measurement, and nothing was read from disk.
+>
+> The size test above would call that a loaded file and refuse a perfectly good reference —
+> `tools/filler_reference.js` is the one it refused first, and a roi vocabulary that forks on
+> `Roi.POINT` cannot avoid naming the class. **So the witness is the key set and not the
+> size.** `Prefs.load` brings in ~196 entries and every one of them is a key the script cannot
+> name; two keys a script *can* name are two keys the script wrote. That oracle records
+> `prefs.keysBefore`, `prefs.keysAfter`, `prefs.selfWritten` and `prefs.foreign`, and
+> `--measure` refuses the table when `prefs.foreign` is non-empty.
+>
+> Read with the two notes above it: a class can be **inert to resolve** (#89's five), a **door
+> on the very next line** (#84's `ImagePlus`), or — this one — **a writer at resolve time that
+> has read nothing**. Three different relations between naming a class and the preference
+> table, and only the first two were about reading.
+
 > **SHARPENED (#84): the bisection cleared `ImagePlus`, and `new ImagePlus(<path>)` loads the
 > file anyway.** #89 tested six class names one at a time and reported that `IJ`, `ImagePlus`,
 > `ByteProcessor`, `FileSaver` and `FileInfo` do not — which is true, and is a statement about

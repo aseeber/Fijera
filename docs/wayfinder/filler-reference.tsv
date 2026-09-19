@@ -1,0 +1,329 @@
+group	specimen	door	arg	state	roi	w	h	bits	in_md5	outcome	out_md5	value	probe	note
+setup	plain8	Filler.setup	clear	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	clear	n17	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	clear	n17stack	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	clear	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	clear	n17	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	clear	n17stack	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	clear	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	clear	n17	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	clear	n17stack	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	clear	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	clear	n17	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	clear	n17stack	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	clear	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	clear	n17	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	clear	n17stack	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	clear	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	4096	-	Area selection required
+setup	plain8	Filler.setup	clear	n17	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	4096	-	Area selection required
+setup	plain8	Filler.setup	clear	n17stack	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	4096	-	Area selection required
+setup	plain8	Filler.setup	fill	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17stack	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	fill	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17stack	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	fill	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17stack	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	fill	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17stack	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	fill	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	fill	n17stack	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	fill	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	4096	-	Area selection required
+setup	plain8	Filler.setup	fill	n17	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	4096	-	Area selection required
+setup	plain8	Filler.setup	fill	n17stack	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	4096	-	Area selection required
+setup	plain8	Filler.setup	draw	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17stack	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	draw	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17stack	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	draw	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17stack	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	draw	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17stack	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	draw	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17stack	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	draw	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	draw	n17stack	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	label	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17stack	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17stack	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17stack	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17stack	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17stack	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	label	n17stack	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17stack	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	outside	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17stack	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	outside	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17stack	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	outside	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17stack	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	outside	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17stack	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	outside	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1055	-	-
+setup	plain8	Filler.setup	outside	n17stack	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1087	-	-
+setup	plain8	Filler.setup	notanarg	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17stack	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	notanarg	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17stack	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	notanarg	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17stack	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	notanarg	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17stack	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	notanarg	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17stack	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+setup	plain8	Filler.setup	notanarg	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1119	-	-
+setup	plain8	Filler.setup	notanarg	n17stack	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	1151	-	-
+row	plain8	Filler.run	clear	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	0fe8b6ff202a2b826cb73fc50d089e9b	1119	0,0=00|12,0=00|23,0=00|0,8=00|12,8=00|23,8=00|0,15=00|12,15=00|23,15=00	-
+row	plain8	Filler.run	clear	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	d9e960f15347130cd49c8b1597a88951	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=00|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	clear	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	6fc553a4163eba0f73d34440d623971e	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=00|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	clear	n1	polygon	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	0450f68530841f894069540d64419b78	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=00|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	clear	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	clear	n1	wideline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	3539eb5600d2be60cf216cf31141b2fa	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=00|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	clear	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	clear	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	4096	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	Area selection required
+row	plain8	Filler.run	fill	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	298361fbad9e00c26b6edd930656d49a	1119	0,0=ff|12,0=ff|23,0=ff|0,8=ff|12,8=ff|23,8=ff|0,15=ff|12,15=ff|23,15=ff	-
+row	plain8	Filler.run	fill	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8395a0bfb6aa5d5b2507636378751bba	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	fill	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	82b88c60e01355b54727b1a2f91f8db3	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	fill	n1	polygon	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	b4f1e361d86eca0b1288337b279266fb	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	fill	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	49722a870407845cf6f0c07b46dd0c9e	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	fill	n1	wideline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8c823397883fc4afb4e4a3a2d03d52a4	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	fill	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	5f4188d3e7e89527e312a37500f2a2e7	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	fill	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	4096	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	Area selection required
+row	plain8	Filler.run	draw	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	THREW	-	1055	-	java.lang.NullPointerException
+row	plain8	Filler.run	draw	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8e6f2fb66ce5edbb1d971b425f833b6b	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	draw	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	29440dfe27f66cde111b4820eb0791ee	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	draw	n1	polygon	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a6d463804168cf108a95b58577bf0ca1	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	draw	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	49722a870407845cf6f0c07b46dd0c9e	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	draw	n1	wideline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	3d1a1daf3141c8daf91b129a24a13bff	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	draw	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	5f4188d3e7e89527e312a37500f2a2e7	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	draw	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	181b8e4f3220483b488727dadd847b79	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	label	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	To label a selection, enable "Add to overlay" in Analyze> Set Measurements and press 'm' (Analyze>Measure).
+row	plain8	Filler.run	label	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	To label a selection, enable "Add to overlay" in Analyze> Set Measurements and press 'm' (Analyze>Measure).
+row	plain8	Filler.run	label	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	To label a selection, enable "Add to overlay" in Analyze> Set Measurements and press 'm' (Analyze>Measure).
+row	plain8	Filler.run	label	n1	polygon	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	To label a selection, enable "Add to overlay" in Analyze> Set Measurements and press 'm' (Analyze>Measure).
+row	plain8	Filler.run	label	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	To label a selection, enable "Add to overlay" in Analyze> Set Measurements and press 'm' (Analyze>Measure).
+row	plain8	Filler.run	label	n1	wideline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	To label a selection, enable "Add to overlay" in Analyze> Set Measurements and press 'm' (Analyze>Measure).
+row	plain8	Filler.run	label	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	To label a selection, enable "Add to overlay" in Analyze> Set Measurements and press 'm' (Analyze>Measure).
+row	plain8	Filler.run	label	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	To label a selection, enable "Add to overlay" in Analyze> Set Measurements and press 'm' (Analyze>Measure).
+row	plain8	Filler.run	outside	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	outside	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8d36fb3904f21f994eb6094a80a3b9a5	1055	0,0=00|12,0=00|23,0=00|0,8=00|12,8=3c|23,8=00|0,15=00|12,15=00|23,15=00	-
+row	plain8	Filler.run	outside	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	cd2e2d12ae8be7aca805509098de20e9	1055	0,0=00|12,0=00|23,0=00|0,8=00|12,8=3c|23,8=00|0,15=00|12,15=00|23,15=00	-
+row	plain8	Filler.run	outside	n1	polygon	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	b6b96e51ce992e39b7405b00e0982586	1055	0,0=00|12,0=00|23,0=00|0,8=00|12,8=3c|23,8=00|0,15=00|12,15=00|23,15=00	-
+row	plain8	Filler.run	outside	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	"Clear Outside" does not work with line selections.
+row	plain8	Filler.run	outside	n1	wideline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	"Clear Outside" does not work with line selections.
+row	plain8	Filler.run	outside	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	"Clear Outside" does not work with line selections.
+row	plain8	Filler.run	outside	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	notanarg	n1	none	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	notanarg	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	notanarg	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	notanarg	n1	polygon	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	notanarg	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	notanarg	n1	wideline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	notanarg	n1	polyline	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+row	plain8	Filler.run	notanarg	n1	point	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	plain8	Filler.run	clear	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	d9e960f15347130cd49c8b1597a88951	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=00|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	clear	n1	rect	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	a451a56668980ded85af76784fb50738	1119	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=00	-
+type	imp16	Filler.run	clear	n1	rect	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	b3a0a37bed28bbadcb301ebf65fffee8	1119	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0000|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	clear	n1	rect	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	defb7423b9a4a722e31ec2cfe9ce0269	1119	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=c47a0000|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	clear	n1	rect	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	f54fb315f4bc386d0dd973f354e85168	1119	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ff000000|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	clear	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	6fc553a4163eba0f73d34440d623971e	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=00|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	clear	n1	oval	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	a451a56668980ded85af76784fb50738	1119	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=00	-
+type	imp16	Filler.run	clear	n1	oval	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	b3a98a3294cb0abc478ef5bf5905e57d	1119	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0000|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	clear	n1	oval	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	70ce5addf412c4060089e4af621288b5	1119	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=c47a0000|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	clear	n1	oval	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	52844b96641c575c45b7f013b4f983b3	1119	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ff000000|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	clear	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	clear	n1	line	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	1055	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+type	imp16	Filler.run	clear	n1	line	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9dd9d0df85fffad1840feaf58760bf0f	1055	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	clear	n1	line	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	d9f063ff7c7f93836079f7b848b847ae	1055	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	clear	n1	line	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	cdc83575a1e0ec8eabc38042c20ae066	1055	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	fill	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8395a0bfb6aa5d5b2507636378751bba	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	fill	n1	rect	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	0c2b2df5feefe5e96971444bb38725f6	1119	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=ff	-
+type	imp16	Filler.run	fill	n1	rect	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	41dcf836c7a5ff77da0dda735a03abe5	1119	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	fill	n1	rect	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	09c99a0ac41fbfbad3e19e8d2b90d6b1	1119	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	fill	n1	rect	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	d5aee855bdefe8de296dde3e7a5515e0	1119	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	fill	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	82b88c60e01355b54727b1a2f91f8db3	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	fill	n1	oval	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	0c2b2df5feefe5e96971444bb38725f6	1119	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=ff	-
+type	imp16	Filler.run	fill	n1	oval	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	3311357a60b10f9ab2e4842205b4ab1b	1119	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	fill	n1	oval	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	b3cba3f12785e0561f7c0b7f9167afc7	1119	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	fill	n1	oval	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	04e6e4277114e458798a29cf141e338e	1119	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	fill	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	49722a870407845cf6f0c07b46dd0c9e	1119	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	fill	n1	line	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	1119	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+type	imp16	Filler.run	fill	n1	line	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	04a83db5f32758f72ad41e345a654813	1119	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	fill	n1	line	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	33475b78e36804e8df69fcf6f47c9c5d	1119	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	fill	n1	line	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	a6cf5287699cccf11133a55f2fbc5cd5	1119	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	draw	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8e6f2fb66ce5edbb1d971b425f833b6b	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	draw	n1	rect	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	0c2b2df5feefe5e96971444bb38725f6	1055	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=ff	-
+type	imp16	Filler.run	draw	n1	rect	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	af66544eff5f4d2426d6e028a17c6d43	1055	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	draw	n1	rect	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	369d94927f92977f9082005d44fe55c0	1055	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	draw	n1	rect	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	0eac71af40dd7324e777d8b43c51d715	1055	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	draw	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	29440dfe27f66cde111b4820eb0791ee	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	draw	n1	oval	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	1055	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+type	imp16	Filler.run	draw	n1	oval	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	4464642f4e61b6bca9f30480c8468ccc	1055	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	draw	n1	oval	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	f7d5cdca8f822efa510c1440b75541b4	1055	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	draw	n1	oval	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	4489f1078a3d16870bf6ff093af84b0c	1055	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	draw	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	49722a870407845cf6f0c07b46dd0c9e	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+type	tiny8	Filler.run	draw	n1	line	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	1055	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+type	imp16	Filler.run	draw	n1	line	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	04a83db5f32758f72ad41e345a654813	1055	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+type	f32	Filler.run	draw	n1	line	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	33475b78e36804e8df69fcf6f47c9c5d	1055	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+type	rgb	Filler.run	draw	n1	line	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	a6cf5287699cccf11133a55f2fbc5cd5	1055	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+type	plain8	Filler.run	outside	n1	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8d36fb3904f21f994eb6094a80a3b9a5	1055	0,0=00|12,0=00|23,0=00|0,8=00|12,8=3c|23,8=00|0,15=00|12,15=00|23,15=00	-
+type	tiny8	Filler.run	outside	n1	rect	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	d5e0bb357bd2cc2f4a33eb732d8bfcac	1055	0,0=00|2,0=00|4,0=00|0,1=00|2,1=00|4,1=00|0,2=00|2,2=00|4,2=14	-
+type	imp16	Filler.run	outside	n1	rect	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	cfbc4a18b2cd78bb54c300630e9bfbc5	1055	0,0=0000|12,0=0000|23,0=0000|0,8=0000|12,8=0003|23,8=0000|0,15=0000|12,15=0000|23,15=0000	-
+type	f32	Filler.run	outside	n1	rect	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	66505158379310da58ce2bb3361ba566	1055	0,0=c47a0000|12,0=c47a0000|23,0=c47a0000|0,8=c47a0000|12,8=49742400|23,8=c47a0000|0,15=c47a0000|12,15=c47a0000|23,15=c47a0000	-
+type	rgb	Filler.run	outside	n1	rect	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	c0e6fa29ff6a97398ef481adb6289f16	1055	0,0=ff000000|12,0=ff000000|23,0=ff000000|0,8=ff000000|12,8=ffc81400|23,8=ff000000|0,15=ff000000|12,15=ff000000|23,15=ff000000	-
+type	plain8	Filler.run	outside	n1	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	cd2e2d12ae8be7aca805509098de20e9	1055	0,0=00|12,0=00|23,0=00|0,8=00|12,8=3c|23,8=00|0,15=00|12,15=00|23,15=00	-
+type	tiny8	Filler.run	outside	n1	oval	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	3449c9e5e332f1dbb81505cd739fbf3f	1055	0,0=00|2,0=00|4,0=00|0,1=00|2,1=00|4,1=00|0,2=00|2,2=00|4,2=00	-
+type	imp16	Filler.run	outside	n1	oval	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	24660c42dafdedde43a9febf8bc99cc9	1055	0,0=0000|12,0=0000|23,0=0000|0,8=0000|12,8=0003|23,8=0000|0,15=0000|12,15=0000|23,15=0000	-
+type	f32	Filler.run	outside	n1	oval	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	afd2bf920e880ee08f70748e7eec78db	1055	0,0=c47a0000|12,0=c47a0000|23,0=c47a0000|0,8=c47a0000|12,8=49742400|23,8=c47a0000|0,15=c47a0000|12,15=c47a0000|23,15=c47a0000	-
+type	rgb	Filler.run	outside	n1	oval	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	c557da5c36a2e72e449268e4690589a2	1055	0,0=ff000000|12,0=ff000000|23,0=ff000000|0,8=ff000000|12,8=ffc81400|23,8=ff000000|0,15=ff000000|12,15=ff000000|23,15=ff000000	-
+type	plain8	Filler.run	outside	n1	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	1055	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	"Clear Outside" does not work with line selections.
+type	tiny8	Filler.run	outside	n1	line	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	1055	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	"Clear Outside" does not work with line selections.
+type	imp16	Filler.run	outside	n1	line	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9dd9d0df85fffad1840feaf58760bf0f	1055	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	"Clear Outside" does not work with line selections.
+type	f32	Filler.run	outside	n1	line	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	d9f063ff7c7f93836079f7b848b847ae	1055	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	"Clear Outside" does not work with line selections.
+type	rgb	Filler.run	outside	n1	line	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	cdc83575a1e0ec8eabc38042c20ae066	1055	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	"Clear Outside" does not work with line selections.
+door	plain8	fill	-	bg	bg	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	d9e960f15347130cd49c8b1597a88951	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=00|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	fill	-	bg	bg	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	a451a56668980ded85af76784fb50738	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=00	-
+door	imp16	fill	-	bg	bg	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	b3a0a37bed28bbadcb301ebf65fffee8	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0000|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	fill	-	bg	bg	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	defb7423b9a4a722e31ec2cfe9ce0269	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=c47a0000|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	fill	-	bg	bg	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	f54fb315f4bc386d0dd973f354e85168	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ff000000|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	fill	-	fg	fg	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8395a0bfb6aa5d5b2507636378751bba	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	fill	-	fg	fg	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	0c2b2df5feefe5e96971444bb38725f6	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=ff	-
+door	imp16	fill	-	fg	fg	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	41dcf836c7a5ff77da0dda735a03abe5	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	fill	-	fg	fg	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	09c99a0ac41fbfbad3e19e8d2b90d6b1	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	fill	-	fg	fg	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	d5aee855bdefe8de296dde3e7a5515e0	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	fillMask	-	oval	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	743c221f67e861e22639a47079959b2d	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	fillMask	-	oval	oval	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+door	imp16	fillMask	-	oval	oval	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	c985d3343818f2e98bc4eca0696d83a2	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	fillMask	-	oval	oval	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	e7f7e36f07ea15b6593eb76aa5753b9f	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	fillMask	-	oval	oval	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	5d8e8b93fd1039aee1efb27980ca4333	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	fillOutside	-	rect	rect	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	8d36fb3904f21f994eb6094a80a3b9a5	-	0,0=00|12,0=00|23,0=00|0,8=00|12,8=3c|23,8=00|0,15=00|12,15=00|23,15=00	-
+door	tiny8	fillOutside	-	rect	rect	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	d5e0bb357bd2cc2f4a33eb732d8bfcac	-	0,0=00|2,0=00|4,0=00|0,1=00|2,1=00|4,1=00|0,2=00|2,2=00|4,2=14	-
+door	imp16	fillOutside	-	rect	rect	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	cfbc4a18b2cd78bb54c300630e9bfbc5	-	0,0=0000|12,0=0000|23,0=0000|0,8=0000|12,8=0003|23,8=0000|0,15=0000|12,15=0000|23,15=0000	-
+door	f32	fillOutside	-	rect	rect	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	66505158379310da58ce2bb3361ba566	-	0,0=c47a0000|12,0=c47a0000|23,0=c47a0000|0,8=c47a0000|12,8=49742400|23,8=c47a0000|0,15=c47a0000|12,15=c47a0000|23,15=c47a0000	-
+door	rgb	fillOutside	-	rect	rect	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	c0e6fa29ff6a97398ef481adb6289f16	-	0,0=ff000000|12,0=ff000000|23,0=ff000000|0,8=ff000000|12,8=ffc81400|23,8=ff000000|0,15=ff000000|12,15=ff000000|23,15=ff000000	-
+door	plain8	fillOutside	-	oval	oval	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	cd2e2d12ae8be7aca805509098de20e9	-	0,0=00|12,0=00|23,0=00|0,8=00|12,8=3c|23,8=00|0,15=00|12,15=00|23,15=00	-
+door	tiny8	fillOutside	-	oval	oval	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	3449c9e5e332f1dbb81505cd739fbf3f	-	0,0=00|2,0=00|4,0=00|0,1=00|2,1=00|4,1=00|0,2=00|2,2=00|4,2=00	-
+door	imp16	fillOutside	-	oval	oval	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	24660c42dafdedde43a9febf8bc99cc9	-	0,0=0000|12,0=0000|23,0=0000|0,8=0000|12,8=0003|23,8=0000|0,15=0000|12,15=0000|23,15=0000	-
+door	f32	fillOutside	-	oval	oval	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	afd2bf920e880ee08f70748e7eec78db	-	0,0=c47a0000|12,0=c47a0000|23,0=c47a0000|0,8=c47a0000|12,8=49742400|23,8=c47a0000|0,15=c47a0000|12,15=c47a0000|23,15=c47a0000	-
+door	rgb	fillOutside	-	oval	oval	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	c557da5c36a2e72e449268e4690589a2	-	0,0=ff000000|12,0=ff000000|23,0=ff000000|0,8=ff000000|12,8=ffc81400|23,8=ff000000|0,15=ff000000|12,15=ff000000|23,15=ff000000	-
+door	plain8	fillOutside	-	polygon	polygon	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	b6b96e51ce992e39b7405b00e0982586	-	0,0=00|12,0=00|23,0=00|0,8=00|12,8=3c|23,8=00|0,15=00|12,15=00|23,15=00	-
+door	tiny8	fillOutside	-	polygon	polygon	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	50b29862d6b52313c7e3f5e7411a4fa5	-	0,0=00|2,0=00|4,0=00|0,1=00|2,1=14|4,1=14|0,2=00|2,2=00|4,2=14	-
+door	imp16	fillOutside	-	polygon	polygon	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	f6dc0dbb57c431dfd88027ee7893b7c0	-	0,0=0000|12,0=0000|23,0=0000|0,8=0000|12,8=0003|23,8=0000|0,15=0000|12,15=0000|23,15=0000	-
+door	f32	fillOutside	-	polygon	polygon	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	18baff2d07aa9300663509f1df782c2c	-	0,0=c47a0000|12,0=c47a0000|23,0=c47a0000|0,8=c47a0000|12,8=49742400|23,8=c47a0000|0,15=c47a0000|12,15=c47a0000|23,15=c47a0000	-
+door	rgb	fillOutside	-	polygon	polygon	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	ceb705c5e096f944c286c36152f23757	-	0,0=ff000000|12,0=ff000000|23,0=ff000000|0,8=ff000000|12,8=ffc81400|23,8=ff000000|0,15=ff000000|12,15=ff000000|23,15=ff000000	-
+door	plain8	fillOutside	-	ovalthin	ovalthin	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	c69069867167c4ace323de78772e5b46	-	0,0=00|12,0=00|23,0=00|0,8=00|12,8=00|23,8=00|0,15=00|12,15=00|23,15=00	-
+door	tiny8	fillOutside	-	ovalthin	ovalthin	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	3449c9e5e332f1dbb81505cd739fbf3f	-	0,0=00|2,0=00|4,0=00|0,1=00|2,1=00|4,1=00|0,2=00|2,2=00|4,2=00	-
+door	imp16	fillOutside	-	ovalthin	ovalthin	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	cca4af9ee1a60ecc0d263d6736071929	-	0,0=0000|12,0=0000|23,0=0000|0,8=0000|12,8=0000|23,8=0000|0,15=0000|12,15=0000|23,15=0000	-
+door	f32	fillOutside	-	ovalthin	ovalthin	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	d37b8b09b4f0316bcf14f23954321f12	-	0,0=c47a0000|12,0=c47a0000|23,0=c47a0000|0,8=c47a0000|12,8=c47a0000|23,8=c47a0000|0,15=c47a0000|12,15=c47a0000|23,15=c47a0000	-
+door	rgb	fillOutside	-	ovalthin	ovalthin	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	0f693ae98fe87f1656ea4b701c4499f3	-	0,0=ff000000|12,0=ff000000|23,0=ff000000|0,8=ff000000|12,8=ff000000|23,8=ff000000|0,15=ff000000|12,15=ff000000|23,15=ff000000	-
+door	plain8	fillOutside	-	line	line	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a5ec79baa43cee79895851bc9c0e24d2	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	fillOutside	-	line	line	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+door	imp16	fillOutside	-	line	line	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9dd9d0df85fffad1840feaf58760bf0f	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	fillOutside	-	line	line	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	d9f063ff7c7f93836079f7b848b847ae	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	fillOutside	-	line	line	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	cdc83575a1e0ec8eabc38042c20ae066	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	fillPolygon	-	polygon	polygon	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	f49a2009c35a75d52f6e50849c3153ab	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	fillPolygon	-	polygon	polygon	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	57d63cf75e9e3912c23aafe4b47f597c	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=ff|4,1=ff|0,2=14|2,2=14|4,2=ff	-
+door	imp16	fillPolygon	-	polygon	polygon	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	6be43d6bd030388d5c6170c28d2a08f8	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	fillPolygon	-	polygon	polygon	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	1dc06992213730b2c21e1a3f0f2e17c7	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	fillPolygon	-	polygon	polygon	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	d72a947ce7f88b2133cdc94e43a801ea	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawRect	-	1	1	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	ea021a08dfafd11925c45666f5692b61	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawRect	-	1	1	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	0c2b2df5feefe5e96971444bb38725f6	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=ff	-
+door	imp16	drawRect	-	1	1	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	41dcf836c7a5ff77da0dda735a03abe5	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawRect	-	1	1	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	54f33c611f8c7a1ec69611c956e7774d	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawRect	-	1	1	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	292133245790db39e8a48d3d47773f45	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawRect	-	3	3	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	7e7261b39f501bf85b6f2125969c6878	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawRect	-	3	3	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	62bb0d2c8db0f387eb471f82dccf60fc	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=ff|4,1=ff|0,2=14|2,2=ff|4,2=ff	-
+door	imp16	drawRect	-	3	3	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9bd66c8554a2d77b03c24de00db4b93e	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawRect	-	3	3	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	21d3eccf51e2df145b35481feb0dd613	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawRect	-	3	3	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	f18de9d65bcca437bb56cd9c1b01e871	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawLine	-	1	1	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	49722a870407845cf6f0c07b46dd0c9e	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawLine	-	1	1	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+door	imp16	drawLine	-	1	1	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	04a83db5f32758f72ad41e345a654813	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawLine	-	1	1	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	33475b78e36804e8df69fcf6f47c9c5d	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawLine	-	1	1	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	a6cf5287699cccf11133a55f2fbc5cd5	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawLine	-	2	2	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	512b52745dcf09dcef5f6e5ff1dbe8b2	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawLine	-	2	2	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	d17c377d6f6b56a4c00d4f9abc5e93d1	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=ff|4,2=14	-
+door	imp16	drawLine	-	2	2	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9fdfa634def0748e78af83c6115be793	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawLine	-	2	2	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	ae8c9827e3c2c72e586a28e032f49bf6	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawLine	-	2	2	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	b983b0d4a097b848001bf798b48b555e	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawLine	-	3	3	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	2cd4c7e1f88d16ee0c2b34c60459cb18	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=ff|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawLine	-	3	3	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	5fe038ddac995609d17e669beb020b22	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=ff|4,2=14	-
+door	imp16	drawLine	-	3	3	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	30c6647639ce04e70595bbefdd2570bc	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=ffff|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawLine	-	3	3	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	574308e2c1889d7b277d1cf7685bdc5e	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawLine	-	3	3	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	75390cb602c8e79a3bce1c2b47ed41f2	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffffffff|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawPolygon	-	1	1	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	a6d463804168cf108a95b58577bf0ca1	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawPolygon	-	1	1	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	5f7242847e4937229a04160618b28fe4	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=ff|4,1=ff|0,2=14|2,2=14|4,2=14	-
+door	imp16	drawPolygon	-	1	1	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	4ba06fb27cab006e3497b708e0a23d3b	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawPolygon	-	1	1	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	f4f0d91e5e13f53305d623eb2b6f988f	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawPolygon	-	1	1	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	6b2e1a683c9d5aecdf21c1a56f1a51b8	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawDot	-	1	1	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	181b8e4f3220483b488727dadd847b79	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawDot	-	1	1	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+door	imp16	drawDot	-	1	1	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9dd9d0df85fffad1840feaf58760bf0f	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawDot	-	1	1	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	6be7e868b129d3ac8b8255cd6aee96cd	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawDot	-	1	1	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	2b6535eebbeaa3eec6db6d66c6364e69	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawDot	-	2	2	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	c8979f2962407b77ed180badd1ef98bc	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawDot	-	2	2	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+door	imp16	drawDot	-	2	2	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9dd9d0df85fffad1840feaf58760bf0f	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawDot	-	2	2	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	61918b8b3a07ffd87fb7700f3ae524cb	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawDot	-	2	2	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	a182e5e13dc84770f1553a14c97abef9	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawDot	-	3	3	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	9f0565d12e357a4bb0d271d679dbdb90	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawDot	-	3	3	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+door	imp16	drawDot	-	3	3	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9dd9d0df85fffad1840feaf58760bf0f	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawDot	-	3	3	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	38580bd3d485e3ac5ae6c9e619aeeb98	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawDot	-	3	3	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	4f114e845a2bf4390755f0e184f32040	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	drawDot	-	5	5	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	7f22397a0ee0b1ffc57776410ba7e211	-	0,0=ff|12,0=c8|23,0=c8|0,8=0a|12,8=3c|23,8=c8|0,15=0a|12,15=c8|23,15=00	-
+door	tiny8	drawDot	-	5	5	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	c99f181f942eaaa1b1ac2b90647316b5	-	0,0=14|2,0=14|4,0=00|0,1=14|2,1=14|4,1=14|0,2=14|2,2=14|4,2=14	-
+door	imp16	drawDot	-	5	5	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	9dd9d0df85fffad1840feaf58760bf0f	-	0,0=ffff|12,0=0003|23,0=0003|0,8=ffff|12,8=0003|23,8=0003|0,15=ffff|12,15=0003|23,15=0003	-
+door	f32	drawDot	-	5	5	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	57fea09b852798a4d8257e5d8b3487f3	-	0,0=bf000000|12,0=49742400|23,0=49742400|0,8=c47a0000|12,8=49742400|23,8=49742400|0,15=c47a0000|12,15=49742400|23,15=49742400	-
+door	rgb	drawDot	-	5	5	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	518f321f4021f410b11fba86b319f709	-	0,0=ff0a14c8|12,0=ffc81400|23,0=ffc81400|0,8=ff0a14c8|12,8=ffc81400|23,8=ffc81400|0,15=ff0a14c8|12,15=ffc81400|23,15=ffc81400	-
+door	plain8	values	-	-	-	24	16	8	a5ec79baa43cee79895851bc9c0e24d2	OK	-	0000000000000000/false/406fe00000000000/0000000000000000	-	-
+door	tiny8	values	-	-	-	5	3	8	c99f181f942eaaa1b1ac2b90647316b5	OK	-	0000000000000000/false/406fe00000000000/0000000000000000	-	-
+door	imp16	values	-	-	-	24	16	16	9dd9d0df85fffad1840feaf58760bf0f	OK	-	0000000000000000/false/40efffe000000000/0000000000000000	-	-
+door	f32	values	-	-	-	24	16	32	d9f063ff7c7f93836079f7b848b847ae	OK	-	47efffffe0000000/false/412e848000000000/c08f400000000000	-	-
+door	rgb	values	-	-	-	24	16	24	cdc83575a1e0ec8eabc38042c20ae066	OK	-	c170000000000000/false/bff0000000000000/c170000000000000	-	-
+mask	-	OvalRoi.getMask	-	0,0,1,1 0,0,1,1	oval	1	1	8	-	OK	-	0549962dcd9af5ee22ea98dfb556a05f/0549962dcd9af5ee22ea98dfb556a05f	-	1/1
+mask	-	OvalRoi.getMask	-	0,0,2,2 0,0,2,2	oval	2	2	8	-	OK	-	e46783645e7e1d243e93c243a5d4a5ce/e46783645e7e1d243e93c243a5d4a5ce	-	4/4
+mask	-	OvalRoi.getMask	-	0,0,3,3 0,0,3,3	oval	3	3	8	-	OK	-	e3e21819c8614841984d51b98a08c9f3/e3e21819c8614841984d51b98a08c9f3	-	9/9
+mask	-	OvalRoi.getMask	-	0,0,4,3 0,0,4,3	oval	4	3	8	-	OK	-	d09f4da66764befc8063ce51c4354b0f/d09f4da66764befc8063ce51c4354b0f	-	8/8
+mask	-	OvalRoi.getMask	-	0,0,5,5 0,0,5,5	oval	5	5	8	-	OK	-	7f43deb5f5dea104c61d579f5471b923/7f43deb5f5dea104c61d579f5471b923	-	21/21
+mask	-	OvalRoi.getMask	-	0,0,7,4 0,0,7,4	oval	7	4	8	-	OK	-	fcbc74677212dd12cec1cffa8aa290e9/fcbc74677212dd12cec1cffa8aa290e9	-	24/24
+mask	-	OvalRoi.getMask	-	0,0,9,7 0,0,9,7	oval	9	7	8	-	OK	-	e15a58644e698f50a6e03ccf8d01e42e/e15a58644e698f50a6e03ccf8d01e42e	-	51/51
+mask	-	OvalRoi.getMask	-	0,0,11,9 0,0,11,9	oval	11	9	8	-	OK	-	a176235437e11b3929adc1ff50aeaf8b/a176235437e11b3929adc1ff50aeaf8b	-	79/79
+mask	-	OvalRoi.getMask	-	0,0,12,12 0,0,12,12	oval	12	12	8	-	OK	-	f749d0743e76019d1714eee3e82b3da8/f749d0743e76019d1714eee3e82b3da8	-	112/112
+mask	-	OvalRoi.getMask	-	0,0,16,9 0,0,16,9	oval	16	9	8	-	OK	-	a5d01f4700027df2d9793fc5cc8ded19/a5d01f4700027df2d9793fc5cc8ded19	-	116/116
+mask	-	OvalRoi.getMask	-	0,0,3,11 0,0,3,11	oval	3	11	8	-	OK	-	af8b31aebc911d6642cb81ecde5d4bb7/af8b31aebc911d6642cb81ecde5d4bb7	-	29/29
+mask	-	OvalRoi.getMask	-	0,0,2,9 0,0,2,8	oval	2	9	8	-	OK	-	40718af4892a828b3d8dd808e7526571/40718af4892a828b3d8dd808e7526571	-	14/14
