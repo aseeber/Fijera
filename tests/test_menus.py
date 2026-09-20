@@ -104,7 +104,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_
                         overlay_commands, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, salt_and_pepper,
-                        scale_dialog, specify_roi, straightener,
+                        scale_dialog, scaler, specify_roi, straightener,
                         simple_commands, stack_editor, stack_reverser, substack_maker,
                         text_file_reader, text_reader,
                         thread_lister, thresholder, window_organizer, xy_reader, zoom)
@@ -5015,6 +5015,28 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # one, `- UNBUILT_ARMS` does not move, and the thing the
                                   # row waits on is a widget and nothing else.
                                   - len(command_lister.MENU_GAPS)
+                                  # **`- len(scaler.MENU_ROWS)` as of
+                                  # [#379](https://github.com/aseeber/PyFiji/issues/379)**,
+                                  # one row off `NotBuilt` and one onto `runs`. The term is
+                                  # one label and the transcription behind it is **two
+                                  # commands**: `Create new window` decides whether
+                                  # `Image ▸ Scale...` goes through `ImageProcessor.resize`
+                                  # into a new image or through `ImageProcessor.scale` into
+                                  # the one in front of it, and the two are different
+                                  # methods with different arithmetic. So this is the first
+                                  # term here whose row was already measured **twice** in
+                                  # this tree before it was built: once by
+                                  # `command-effects.tsv:216`, which took the in-place arm
+                                  # because macro options untick the box, and once by
+                                  # `recorded-defaults.md:108`, which caught the Recorder
+                                  # emitting `create` and called the divergence *"the
+                                  # largest"* of its twelve.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: the one interpolation
+                                  # the row refuses, `BICUBIC`, is a branch inside a built
+                                  # label rather than an arm of a multi-label class, and it
+                                  # is the absence `image_processor.resize` already names.
+                                  - len(scaler.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5526,6 +5548,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # nothing to disambiguate. `images_to_stack`'s term above is
                                # the same spelling for the same reason.
                                + len(salt_and_pepper.MENU_ROWS)
+                               # **`+ len(scaler.MENU_ROWS)` as of
+                               # [#379](https://github.com/aseeber/PyFiji/issues/379)**, the
+                               # same spelling a third time and for the same reason — one
+                               # label, nothing to disambiguate, no `BUILT_LABELS`.
+                               #
+                               # What this term adds to the two above it is that its class
+                               # *does* refuse a branch and still declares nothing here:
+                               # `BICUBIC` raises inside `image_processor.scale`. That is
+                               # `clipboard`'s distinction arriving on a single-label module
+                               # — `UNBUILT_ARMS` counts arguments with no branch, not arms
+                               # that raise — and it is why a reader looking for this row's
+                               # one refusal will not find it in any term of this expression.
+                               + len(scaler.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5802,7 +5837,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: `TICKETS_BY_SUBMENU` does not move at all. A backlog group is a partition of the rows and
 #: the ticket queue is a different one; #337's floor case had them agree and this one is
 #: where they come apart. See the #432 entry under `TICKETS`.
-BACKLOG_GROUPS = 54
+#: **54 -> 53 with [#379](https://github.com/aseeber/PyFiji/issues/379), and it is #432's
+#: entry above repeating one landing later: one group, one row, and the group and the ticket
+#: are not the same thing.** `Image @ specimen-dependent` held `Scale...` and nothing else —
+#: `Image`'s other unbuilt rows are invariant or sit in submenus with their own keys — so
+#: this pin falls by one while `TICKETS_BY_SUBMENU` does not move at all. The row's ticket is
+#: `ij.plugin.Scaler @ all tiers`, lifted out by ADR 0014:141's reference rule exactly as
+#: #432's was.
+#:
+#: Twice running is what turns #432's sentence into a rule: **the backlog's groups and the
+#: ticket queue are two different partitions of the same rows, and a specimen-dependent row
+#: whose class backs only it empties a group without emptying a submenu ticket.** Every
+#: landing of that shape from here will move this pin and leave `TICKETS_BY_SUBMENU` alone.
+BACKLOG_GROUPS = 53
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -6336,7 +6383,7 @@ BACKLOG_GROUPS = 54
 #: evidence is not *what the pixels became* but *which stream produced them*. A backlog count
 #: is a count of rows and says nothing about that, which is the general form and the reason
 #: this pin has never been the ticket's oracle.
-BACKLOG_ROWS = 202
+BACKLOG_ROWS = 201
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7102,8 +7149,8 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #:
 #: Read against #427's entry three up, which named `Process > Noise @ specimen-dependent` as
 #: one of three keys *still holding rows of other classes*: this is the row it was holding.
-TICKETS = 74
-TICKETS_BY_CLASS = 53
+TICKETS = 73
+TICKETS_BY_CLASS = 52
 TICKETS_BY_SUBMENU = 21
 
 
@@ -7401,7 +7448,19 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the ticket exists. Both clauses have now been seen carrying a discharged ticket alone,
     # and the gap of 26 has survived both — which is more than ten repetitions of one cause
     # could say.
-    assert len(span_only) == 48
+    #
+    # **48 -> 47 with [#379](https://github.com/aseeber/PyFiji/issues/379), gap held at 26 a
+    # tenth time, and it is the entry above's shape exactly**: `ij.plugin.Scaler` backs one
+    # row, so `spans` is idle and `measures` is the whole reason the ticket exists. Ten
+    # identical signatures over four causes.
+    #
+    # What the tenth adds is the *other* half of the one-row case. #432's row was the last
+    # in its submenu key, so the rival and the chosen rule lost the same line for the same
+    # reason; this one is the last in `Image @ specimen-dependent`, and the rival loses that
+    # key too. Two one-row classes, two submenu keys emptied, no gap movement either time —
+    # which is the strongest evidence yet that the gap of 26 is about *spanning* classes and
+    # that a one-row class cannot move it whatever else it does.
+    assert len(span_only) == 47
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -7767,7 +7826,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # it. That one named these three submenu keys as *still holding rows of other classes*;
     # this row was the holder, and the two entries between them are the whole life of
     # `Process > Noise @ specimen-dependent` under the rival rule.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (54, 107)
+    #
+    # **(54, 107) -> (53, 107) with [#379](https://github.com/aseeber/PyFiji/issues/379)**,
+    # the key count alone and the rival's best case a *second* time, two landings running.
+    # `ij.plugin.Scaler` backs one row and it is the last in `Image @ specimen-dependent`,
+    # so the key empties and the rival loses the one line the chosen rule loses. The
+    # paragraph above called that *"the only shape in which every rule agrees"*; this is the
+    # repeat, and the repeat is what makes it a shape rather than a coincidence — a one-row
+    # class has no span to key on and no coupling to lose, so the rules cannot disagree
+    # about it and the queue's whole design question is silent on the commonest ticket there
+    # is.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (53, 107)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -7899,8 +7968,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # that neither rival models at all. Two different keys, one item each, both emptied by
     # one row: this rival is blind to the reason the ticket exists and gets the count right
     # anyway, which is the failure mode a count cannot show and is why the entry says so.
+    # **[#379](https://github.com/aseeber/PyFiji/issues/379) is that same signature one
+    # landing later -- 60/13 -> 59/13**, and the repeat is the point. `ij.plugin.Scaler` is
+    # not in `spanning` either, so this rival falls through to `(submenu, tier)` and keys the
+    # row by `Image @ specimen-dependent`, which that row is the last of; the chosen rule
+    # keys it by the class on the `measures` clause. Two one-row classes in a row, two
+    # different keys, the right count both times and the right *reason* neither time — which
+    # is the general shape of this rival's failure and could not be stated from one instance.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (60, 13)
+                 else (r["submenu"], r["tier"])) == (59, 13)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

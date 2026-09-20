@@ -176,17 +176,20 @@ class StackProcessor:
     passes one, and `applyTable` is why: `process` reads the caller's processor for its roi
     and its interpolation setting before touching a slice.
 
-    Five of the fourteen methods `StackProcessor.java` declares — `applyTable`, `filter3D`,
-    **both `resize` overloads** and `crop`. The first four came from
-    [#377](https://github.com/aseeber/PyFiji/issues/377) for `Image ▸ Adjust ▸ Size...` and
-    `Image ▸ Crop`; `crop` from
+    Six of the fourteen methods `StackProcessor.java` declares — `applyTable`, `filter3D`,
+    **both `resize` overloads**, `crop` and the three-argument `scale`. The first four came
+    from [#377](https://github.com/aseeber/PyFiji/issues/377) for `Image ▸ Adjust ▸ Size...`
+    and `Image ▸ Crop`; `crop` from
     [#336](https://github.com/aseeber/PyFiji/issues/336) for
     `Image ▸ Stacks ▸ Tools  ▸ Montage to Stack...`, whose `makeStack` is its **only** caller
-    in the pinned tree. `scale`, `rotate`, `flip`, `invert` and `copyBits` are absent
-    rather than stubbed; `process` exists only as much as `apply_table` needs it. (Fourteen is
-    a hand count — sixteen `public` declarations in the pinned 1.54p file, less the two
-    constructors. Nothing derives it, so it goes stale if ij1 adds one. This sentence said
-    *"two of ij1's twelve"* before, and twelve matches no counting of that file.)
+    in the pinned tree; `scale` from
+    [#379](https://github.com/aseeber/PyFiji/issues/379) for `Image ▸ Scale...`, whose
+    `Scaler.scale:202` is likewise its only caller. `rotate`, `flip`, `invert` and `copyBits`
+    are absent rather than stubbed; `process` exists as much as `apply_table` and `scale`
+    between them need it. (Fourteen is a hand count — sixteen `public` declarations in the
+    pinned 1.54p file, less the two constructors. Nothing derives it, so it goes stale if ij1
+    adds one. This sentence said *"two of ij1's twelve"* before, and twelve matches no
+    counting of that file.)
     """
 
     def __init__(self, stack: image_stack.Stack, ip=None):
@@ -277,6 +280,66 @@ class StackProcessor:
             # as ij1's does through the shared `byte[]`.
             pixels = self.stack.get_pixels(i)                # :57
             pixels[...] = byte_processor.apply_table(pixels, table)      # :63
+            IJ.show_progress(i / self.n_slices)              # :66
+        IJ.show_progress(1.0)                                # :68
+
+    def scale(self, x_scale: float, y_scale: float, fill_value: float,
+              rect=None, interpolation_method: int = 0) -> image_stack.Stack:
+        """scale, `:96-101` into `process(SCALE_WITH_FILL)`, `:41-70` — every slice, in place.
+
+            public void scale(double xScale, double yScale, double fillValue) {
+                this.xScale = xScale; this.yScale = yScale; this.fillValue = fillValue;
+                process(SCALE_WITH_FILL);
+            }
+
+        `Scaler.scale:202` is the only caller of this overload in the pinned tree, and it is
+        reached by a click that unticks *Create new window* and leaves *Process entire stack*
+        ticked. The two-argument `scale` (`:90-94`) has no caller at all.
+
+        **THE FILL VALUE GOES ON SLICE 1'S PROCESSOR AND IS THEN READ BY EVERY SLICE.**
+        `process`' switch is `case SCALE_WITH_FILL: s="Scale: "; ip2.setBackgroundValue(
+        fillValue);` (`:48`), where `ip2` is `stack.getProcessor(1)` — the one processor the
+        loop swaps pixel arrays underneath. So the distinction `SCALE` / `SCALE_WITH_FILL`
+        is one statement, and the plain `SCALE` leaves the background at whatever
+        `ByteProcessor`'s field initialiser or a previous caller left — which is the arm
+        with no caller.
+
+        **AND `setInterpolate` IS NOT `setInterpolationMethod`, SO A BICUBIC STACK SCALES
+        BILINEAR.** `:54` is `ip2.setInterpolate(this.ip.getInterpolate())`, and
+        `getInterpolate` returns the **boolean** `interpolate`, which
+        `setInterpolationMethod` sets to `method!=NONE` (`ImageProcessor.java:1000-1005`).
+        `setInterpolate(true)` then assigns `useBicubic?BICUBIC:BILINEAR` (`:990-996`), and
+        `useBicubic` has exactly one writer in the whole tree —
+        `Functions.java:4757`, the macro `setOption("useBicubic")`. So a user who chooses
+        *Bicubic* in the Scale dialog, unticks *Create new window* and leaves *Process entire
+        stack* ticked gets a **bilinear** scale, silently, and the same choice with
+        *Create new window* ticked gets the bicubic one. `interpolation_method` is a
+        parameter here where ij1 reads it off `this.ip`, on `resize`'s reason, and the
+        downgrade is applied below rather than left to the caller.
+
+        **The `nSlices==1 && i==1 && command==SCALE` snapshot at `:60-61` is not taken
+        here**: it is guarded on `SCALE`, not on `SCALE_WITH_FILL`, so the one overload with
+        a caller never arms Undo from inside the loop. `Scaler.scale:200` calls
+        `Undo.reset()` before this, which is the other half of that.
+
+        Returns nothing and writes through, as `apply_table` above does and for its reason:
+        `get_pixels` hands back the slice's own array, a view into the image's plane source
+        when the stack came through `image_stack.stack_of`, so the write lands in the image
+        exactly as ij1's does through the shared array. `resize` answers with a new `Stack`
+        instead because its slices are a different size.
+        """
+        # `:54` — `setInterpolate(getInterpolate())`, which is the two-step downgrade above.
+        method = (image_processor.BILINEAR if interpolation_method != image_processor.NONE
+                  else image_processor.NONE)
+        for i in range(1, self.n_slices + 1):                # :55
+            IJ.show_status(f"Scale: {i}/{self.n_slices}")     # :56, showStatus(:208-210)
+            # `:53` — `ip2.setRoi(this.ip.getRoi())`. PyFiji's roi is a parameter; `Scaler`
+            # passes the rectangle `ImagePlus.getProcessor` installed, which is what
+            # `this.ip` carries in ij1.
+            plane = self.stack.get_processor(i)              # :57, setPixels(getPixels(i))
+            scaled = image_processor.scale(plane, x_scale, y_scale, rect,    # :64
+                                           method, fill_value)               # :48
+            self.stack.get_pixels(i)[...] = scaled.pixels
             IJ.show_progress(i / self.n_slices)              # :66
         IJ.show_progress(1.0)                                # :68
 

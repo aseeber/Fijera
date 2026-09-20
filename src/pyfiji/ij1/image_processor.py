@@ -927,6 +927,228 @@ def resize_averaging(plane: Plane, dst_width: int, dst_height: int,
     return out
 
 
+#: `ByteProcessor.java:18` and `ColorProcessor.java:17` — `bgColor`'s two field
+#: initialisers, *"white"* in both files and a different number in each. Read by
+#: `scale` below as the value an untouched processor fills an unreachable pixel with,
+#: and by nothing else here; the short and float arms have no such field and use their
+#: **display-range minimum** instead, which is the whole of that function's third
+#: paragraph.
+BYTE_BACKGROUND = 255
+RGB_BACKGROUND = 0xFFFFFFFF
+
+
+def scale(plane: Plane, x_scale: float, y_scale: float, rect=None,
+          method: int = NONE, background: float | None = None) -> Plane:
+    """`scale(double,double)`, the abstract declared at `:2295` and **four overrides**.
+
+        ByteProcessor.java:899-969     `(byte)((int)(v+0.5)&255)`, fills with `bgColor`
+        ShortProcessor.java:823-888    `(short)(v+0.5)`,           fills with `getMin()`
+        FloatProcessor.java:781-844    `(float)v`,                 fills with `getMin()`
+        ColorProcessor.java:840-896    the packed interpolation,   fills with `bgColor`
+
+    **This is not `resize`, and `Image ▸ Scale...` reaches this one.** `resize` gathers a
+    source rectangle into a *new* processor of the destination's size; this writes back
+    into the processor it was given, at the same size, over the rectangle the selection
+    names — so a scale of 0.5 leaves a half-size picture sitting in the old selection with
+    the rest of that rectangle filled in. Which of the two a click takes is decided by the
+    `Create new window` checkbox and by nothing else (`Scaler.java:172`,
+    [#379](https://github.com/aseeber/PyFiji/issues/379)), and under macro options that
+    checkbox reads **false** — so the arm `docs/wayfinder/command-effects.tsv:216`
+    recorded is this function and the arm a click takes is `resize`.
+
+    THE FILL IS THE ONE LINE THE FOUR FILES DO NOT SHARE
+    ====================================================
+    Twenty lines are common to all four. The pixel that the source cannot supply is not:
+
+        ByteProcessor.java:957     pixels[index1++] = (byte)bgColor;
+        ColorProcessor.java:882    pixels[index1++] = bgColor;
+        ShortProcessor.java:876    pixels[index1++] = min2;      // (short)getMin()
+        FloatProcessor.java:832    pixels[index1++] = (float)getMin();
+
+    So a shrink of an 8-bit selection pads with a **background colour** — 255 until
+    something sets it — and a shrink of a 16-bit or 32-bit one pads with **the bottom of
+    the display range**, which is not a background at all and is not even a property of
+    the pixels: it is what the contrast slider is showing. Two of the four types answer a
+    question the other two were never asked.
+
+    **`bgColorSet` is the byte arm's fifth field and `Image ▸ Scale...` can never leave it
+    false.** `:903` is `if (!bgColorSet && isInvertedLut()) bgColor = 0;` — an inverted
+    LUT pads with black rather than white — and `Scaler.java:55` calls
+    `ip.setBackgroundValue(bgValue)` on *every* run, including the runs where `bgValue` is
+    the `0.0` that `fillWithBackground` being unticked produces. Setting it to zero still
+    sets it, so the inverted-LUT rule is dead from this row and reachable only from a
+    script. `background=None` here is the unset field; passing a number is the setter.
+
+    NOT TRANSCRIBED, and it is `resize`'s absence arriving at a second door
+    =======================================================================
+    `BICUBIC` refuses, by the same two citations `resize` refuses on: the grey arms need
+    `getBicubicInterpolatedPixel` (`:2032-2048`) and its edge interpolator's
+    `getBackgroundValue`, and `ColorProcessor` leaves at `:841-844` into
+    `filterRGB(RGB_SCALE)` (`:760`), which is a third loop again. Neither is reachable
+    from this row's recorded arm, which is `NONE`, nor from its click default, which is
+    `BILINEAR` (`Scaler.java:23`).
+
+    WHAT THE LOOP DOES THAT ITS STATEMENTS DO NOT SAY
+    =================================================
+    **1. The destination rectangle grows only when *both* factors exceed 1** (`:905`).
+    `1.5 x 0.5` takes the `else` and writes inside the selection; `1.5 x 1.5` re-centres a
+    larger box on the selection's centre and clamps it to the image. So the command that
+    enlarges a selection in one axis writes fewer pixels than the one that enlarges it in
+    two, and the test is a conjunction rather than a per-axis choice.
+
+    **2. `ys` is clamped and `ysi` is not, two statements apart** (`:947-952`). `ysi` is
+    the truncation taken *before* the clamp and it is what the `checkCoordinates` test
+    reads; `index2` is `width*(int)ys` taken *after* it. A row whose source lies above the
+    image therefore tests as out of range and, had it not been caught, would have read the
+    clamped row instead. The x axis is the mirror image and worse: `xsi` is never clamped
+    at all outside the `BILINEAR` branch, so the nearest-neighbour read is
+    `pixels2[width*ysi_clamped + xsi]` — a **flat** index, transcribed flat here, which is
+    why a coordinate off the right edge wraps into the next row rather than failing.
+    Nothing this command can produce reaches that (see `checkCoordinates` below), and the
+    spelling is ij1's rather than a 2-D read that would quietly disagree if it ever did.
+
+    **3. `checkCoordinates` is `(xScale<1.0) || (yScale<1.0)`** (`:927`), so an
+    enlargement never fills anything and a shrink in either axis guards both. That is what
+    keeps the unclamped `xsi` in bounds: the only factors that can drive a source
+    coordinate outside the selection are the ones that turn the guard on.
+
+    **4. The source is a copy and `Scaler` hands it the snapshot.** `getPixelsCopy()`
+    (`ByteProcessor.java:401-410`) returns the **snapshot array itself**, and clears
+    `snapshotCopyMode` as it goes, when one has been taken and the flag is set — which is
+    exactly the three lines `Scaler.scale` wraps this call in (`:204-208`). It saves an
+    allocation and changes no pixel, because the snapshot was taken on the statement
+    before. `Plane` is frozen, so the copy here is the returned array and the source is
+    the plane that came in.
+    """
+    from pyfiji.ij1 import float_processor, rank_filters
+
+    x, y, roi_width, roi_height = set_roi(plane, rect)
+    if plane.image_type == COLOR_RGB and method == BICUBIC:     # ColorProcessor.java:841
+        raise shortfall.NotTranscribed(
+            "ColorProcessor.filterRGB(RGB_SCALE):760 is where an RGB scale goes when the "
+            "interpolation method is Bicubic -- a third loop over three ByteProcessor "
+            "channels, each given the background value out of bgColor:713-715, and "
+            "ImageProcessor.getBicubicInterpolatedPixel:2032-2048 under it; "
+            "image_processor.cubic is here and the upsizing gather is not, which is the "
+            "same absence resize:2300 names")
+    x_center = x + roi_width / 2.0                              # :900
+    y_center = y + roi_height / 2.0                             # :901
+    bg_color = background
+    if plane.image_type in (GRAY8, COLOR_256):                  # ByteProcessor.java:903
+        if bg_color is None and rank_filters.is_inverted_lut(plane):
+            bg_color = 0
+    if x_scale > 1.0 and y_scale > 1.0:                         # :905
+        xmin = int(float_processor.java_int(x_center - (x_center - x) * x_scale))   # :907
+        if xmin < 0:                                            # :908
+            xmin = 0
+        xmax = xmin + int(float_processor.java_int(roi_width * x_scale)) - 1        # :909
+        if xmax >= plane.width:                                 # :910
+            xmax = plane.width - 1
+        ymin = int(float_processor.java_int(y_center - (y_center - y) * y_scale))   # :911
+        if ymin < 0:                                            # :912
+            ymin = 0
+        ymax = ymin + int(float_processor.java_int(roi_height * y_scale)) - 1       # :913
+        if ymax >= plane.height:                                # :914
+            ymax = plane.height - 1
+    else:                                                       # :915-920
+        xmin, xmax = x, x + roi_width - 1
+        ymin, ymax = y, y + roi_height - 1
+    if method == BICUBIC:                                       # :923, :930
+        raise shortfall.NotTranscribed(
+            "ImageProcessor.getBicubicInterpolatedPixel:2032-2048 is the bicubic gather "
+            "scale:930-942 reaches, and its edge arm is "
+            "getBilinearInterpolatedPixel:2050-2059 reading getBackgroundValue -- a "
+            "processor field ADR 0007's Plane does not carry. image_processor.cubic and "
+            "downsize_table are here, so a bicubic averaging downsize does run; this is "
+            "the same upsizing gather image_processor.resize names")
+    out_pixels = plane.pixels.copy()             # `pixels`, which ij1 writes in place
+    if xmax < xmin or ymax < ymin:
+        # A selection wholly outside the image is `0,0,0,0` (`set_roi`), so `xmax` is
+        # `-1` and ij1's `for (x=xmin; x<=xmax; x++)` never enters. Written out because
+        # the vectorised form below would otherwise index an empty rectangle.
+        return plane.like(out_pixels)
+    ys = (np.arange(ymin, ymax + 1, dtype=np.float64) - y_center) / y_scale + y_center
+    xs = (np.arange(xmin, xmax + 1, dtype=np.float64) - x_center) / x_scale + x_center
+    ysi = np.trunc(ys).astype(np.int64)                         # :948, before the clamp
+    xsi = np.trunc(xs).astype(np.int64)                         # :955, never clamped
+    x_limit, x_limit2 = plane.width - 1.0, plane.width - 1.001         # :944
+    y_limit, y_limit2 = plane.height - 1.0, plane.height - 1.001       # :945
+    ys = np.where(ys < 0.0, 0.0, np.where(ys >= y_limit, y_limit2, ys))   # :949-950
+    # **`checkCoordinates` decides what is *read*, not only what is written** (`:956`), and
+    # that is why this is computed before the gather rather than applied after it. ij1's
+    # test is the `if` and the read is its `else`, so a destination pixel whose source lies
+    # outside the selection is never fetched — and for a shrink it cannot be, because `xsi`
+    # is the unclamped truncation and runs off both ends of the array. Masking a gather that
+    # had already happened would be an `IndexError` where ij1 has a background pixel.
+    check_coordinates = x_scale < 1.0 or y_scale < 1.0          # :927
+    outside = (((xsi < xmin) | (xsi > xmax))[None, :]           # :956
+               | ((ysi < ymin) | (ysi > ymax))[:, None]) if check_coordinates else None
+    if outside is not None and outside.all():
+        # **Every destination pixel is background and ij1 never interpolates anything.**
+        # Written out because it is the only way a one-pixel-high image survives a
+        # `BILINEAR` scale: the gather below reads `pixels[offset+width+1]` off the end of
+        # a 1xN array and ij1 throws `ArrayIndexOutOfBoundsException` for it — measured, on
+        # every `THREW` row of `docs/wayfinder/scaler-reference.tsv`, which
+        # `tests/test_scaler.py` counts off that file rather than restating here. A shrink
+        # small enough to put
+        # every source coordinate outside the selection takes ij1's `if` on every pixel and
+        # so never reaches the read at all, and a vectorised gather that ran anyway would
+        # raise where ij1 answers.
+        out_pixels[ymin:ymax + 1, xmin:xmax + 1] = _scale_background(plane, bg_color)
+        return plane.like(out_pixels)
+    if method == BILINEAR:                                      # :959
+        xs_clamped = np.where(xs < 0.0, 0.0, np.where(xs >= x_limit, x_limit2, xs))
+        values = _interpolated_pixels(plane, xs_clamped, ys)    # :962
+        if plane.image_type == COLOR_RGB:                       # ColorProcessor.java:887
+            values = values.astype(np.int64)
+        elif plane.image_type == GRAY32:                        # FloatProcessor.java:837
+            values = values.astype(np.float32).astype(np.float64)
+        elif plane.image_type == GRAY16:                        # ShortProcessor.java:881
+            values = np.trunc(values + 0.5).astype(np.int64) & 0xFFFF
+        else:                                                   # ByteProcessor.java:962
+            values = np.trunc(values + 0.5).astype(np.int64) & 0xFF
+    else:
+        # `pixels2[index2+xsi]` with `index2 = width*(int)ys` — the flat read of note 2.
+        flat = plane.pixels.reshape(-1)
+        index2 = plane.width * np.trunc(ys).astype(np.int64)    # :952
+        index = index2[:, None] + xsi[None, :]                  # :964
+        if outside is not None:
+            # Where ij1 never evaluates this expression, read pixel 0 and throw the answer
+            # away on the next statement. Every index ij1 *does* evaluate is in bounds, so
+            # this substitution cannot reach a written pixel.
+            index = np.where(outside, 0, index)
+        values = flat[index]
+    if outside is not None:
+        values = np.where(outside, _scale_background(plane, bg_color), values)   # :957
+    out_pixels[ymin:ymax + 1, xmin:xmax + 1] = values.astype(out_pixels.dtype)
+    return plane.like(out_pixels)
+
+
+def _scale_background(plane: Plane, bg_color):
+    """The one statement `scale`'s four overrides spell four ways — see its third section.
+
+    Returns the number written into a destination pixel whose source coordinate falls
+    outside the selection, already narrowed the way the arm that writes it narrows:
+    `(byte)bgColor`, `bgColor`, `(short)getMin()` and `(float)getMin()`.
+
+    **`getMin()` is `Plane.range()[0]`, which scans when the range has never been set** —
+    so a 16-bit shrink of a processor nobody has set a display range on pads with the
+    image's own darkest pixel, and the same shrink after a `setMinAndMax` pads with
+    whatever the slider was left at. `Plane.range`'s docstring is the four-method account
+    of that; what is new here is that the value reaches the *pixels*.
+    """
+    if plane.image_type == COLOR_RGB:                       # ColorProcessor.java:882
+        value = RGB_BACKGROUND if bg_color is None else int(bg_color)
+        return np.int64(value) & 0xFFFFFFFF
+    if plane.image_type in (GRAY8, COLOR_256):              # ByteProcessor.java:957
+        value = BYTE_BACKGROUND if bg_color is None else int(bg_color)
+        return np.int64(value) & 0xFF
+    minimum = plane.range()[0]                              # getMin(), :848 / :832
+    if plane.image_type == GRAY32:                          # FloatProcessor.java:832
+        return np.float64(np.float32(minimum))
+    return np.int64(np.trunc(minimum)) & 0xFFFF             # ShortProcessor.java:848
+
+
 # ---------------------------------------------------------------------------
 # ImageProcessor.java:2478-2552 — the conversion doors. Each is one line into
 # `TypeConverter`, and the `doScaling` each one passes is not the same.

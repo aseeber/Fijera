@@ -341,7 +341,15 @@ LATER_MODULES = ("ui/plug_in_frame.py", "ui/line_width_adjuster.py",
                  # `setSmartRecording(true)` and `:130-131`'s `IJ.recording()` block -- and
                  # its class builds a new window exactly as `ij.plugin.StackMaker` does, which
                  # names it not at all.
-                 "ij1/images_to_stack.py")
+                 "ij1/images_to_stack.py",
+                 # #379's one and only module. `ij1/scaler.py` names the recorder because
+                 # `Scaler.record:216-227` **is** a recorder method — its first statement is
+                 # `if (!Recorder.scriptMode()) return;` and its last writes
+                 # `imp = imp.resize(w, h, "bilinear");` into a script. That is a third
+                 # reason a module lands in this list, after *answers the recorder* and
+                 # *has a door it must not watch*: a class with a public method whose whole
+                 # subject is the recorder, called from `run` and inert without one.
+                 "ij1/scaler.py")
 
 
 def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
@@ -525,7 +533,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # in `CommandLister.java` and `Interpreter` zero times as well. A class with no dialog, no
     # file door and no state write is silent on both counts, which is the shape #334's entry
     # called the cleanest instance and this one matches exactly.
-    assert (recorder_hits, total) == (44, 210)
+    #
+    # **44/210 -> 45/211 with [#379](https://github.com/aseeber/PyFiji/issues/379)**, and the
+    # numerator moves for the second time in ten landings — by a module whose class carries a
+    # `public static void record(...)` of its own. That is a third reason, after #413's
+    # *silences a door* and the numerator's usual *answers the recorder itself*: `Scaler`
+    # neither answers a dialog's recording nor hides a file chooser from it; it **writes the
+    # script line** for its own row, `imp = imp.resize(w, h, "bilinear")`, and returns on the
+    # first statement without a recorder to write it to.
+    #
+    # The interpreter count holds at 28 for a tenth landing, which is the ratio this pin is
+    # for: ten classes have arrived, two of them name the recorder for two different reasons
+    # and none of them names the interpreter at all.
+    assert (recorder_hits, total) == (45, 211)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
