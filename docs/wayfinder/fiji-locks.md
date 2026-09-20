@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 41 |
+| neither | nothing shared | 42 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -391,6 +391,34 @@ rather than an arm this oracle declined. `prefs.keysBefore`/`keysAfter` are both
 `prefs.foreign` is empty, so the run read nothing of this desktop's — and `headless` is in
 the env table as a **positive** claim for the first time in this bucket, because a headless run
 would have taken `addSlider`'s other branch and measured a dialog this machine does not draw.
+
+*41 → 42 with [#411](https://github.com/aseeber/PyFiji/issues/411)*, a **thirteenth**
+consecutive **neither**, and the first whose hardest evidence problem is a class ij1 did not
+write. `tools/background_subtracter_reference.js` measures
+`ij.plugin.filter.BackgroundSubtracter`, whose default RGB arm goes through
+`ColorProcessor.getHSB` and `setHSB` — and those are a loop around `java.awt.Color.RGBtoHSB`
+and `HSBtoRGB`, for which the JRE this census names ships **no source at all**: the JDK
+directory beside it holds `jre` and nothing else. So 72 of the reference's 3,105 cells are a
+6,856-colour sweep and six hue probes, and they are the *citation* rather than a check on one
+— ADR 0015's shape, applied to the two statics a row needed.
+
+It is the **fourth** oracle in this bucket to build a real `java.awt.Dialog` (after #413's,
+#379's and #431's) and the first to build **seventy-seven** of them: the `row` group drives
+`setup`, `showDialog` and `run` end to end on seven specimens under eleven macro option
+strings. `setVisible` is reached on none of the seventy-seven, for the same reason as
+#431's twelve — the thread is renamed `Run$_bgsub` and an options string installed, so
+`GenericDialog.showDialog:1509-1512` disposes instead of showing.
+
+What it leaves out is **one arm, and this is the first entry in this bucket where the
+suppression and the arm are the same statement**. `showDialog:112-120` runs only when
+`Macro.getOptions()` is null — the six statics written back and
+`Prefs.set("bs.background", lightBackground)` — and that is precisely the arm on which the
+dialog shows a window. Every entry above could rename the thread and still measure everything
+it wanted; here the rename *is* what makes the arm unreachable, so the click's own write is
+graded in `tests/test_background_subtracter.py` against the source instead of by a cell. The
+env table's `prefs.keysAfter` is 0 and `prefs.foreign` is empty, and on this oracle that is
+not only a claim that nothing of this desktop was read — it is the witness that no case
+slipped its options string, because the one that did would have written `.bs.background`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

@@ -122,19 +122,57 @@ def reset_abort() -> None:
     _abort = False
 
 
-def set_options(options, thread=None):
-    """Macro.setOptions, Macro.java:97-104.
+#: `set_options`' "you did not name a thread" sentinel. `None` cannot be it, because ij1's
+#: two-argument overload **raises** on a null thread and this module has to be able to say so.
+_CURRENT_THREAD = object()
 
-    An empty or `None` string **removes** the entry rather than storing one, which
-    is what makes `get_options() is None` the single test for "not running under a
-    macro" — a stored `""` would read as a macro with no arguments and send every
-    `get_next_*` down the parser for nothing.
+
+def set_options(options, thread=_CURRENT_THREAD):
+    """Macro.setOptions — **two overloads, and they disagree about the empty string.**
+
+        public static void setOptions(String options) {                       // :97-103
+            if (options==null || options.equals(""))
+                table.remove(Thread.currentThread());
+            else
+                table.put(Thread.currentThread(), options);
+        }
+
+        public static void setOptions(Thread thread, String options) {        // :105-112
+            if (null==thread)
+                throw new RuntimeException("Need a non-null thread instance");
+            if (null==options)
+                table.remove(thread);
+            else
+                table.put(thread, options);
+        }
+
+    The one-argument form treats `""` as *no macro*; the two-argument form **stores** it, so
+    `getOptions()` comes back `" "` and every `get_next_*` goes down the parser and finds
+    nothing — which is not the same program as a click, because a click reads the widget's
+    default and a macro with no keys reads `Macro.getValue(options, label, defaultText)`.
+
+    PyFiji held the one-argument rule for both until
+    [#411](https://github.com/aseeber/PyFiji/issues/411), and nothing could tell: no caller
+    had ever named a thread. `background_subtracter`'s reference does — its `row` group drives
+    the empty options string on purpose, because that is the shape a recorder writes for a row
+    whose every parameter is a default — and the first cell of that group said so.
+
+    `thread` defaults to a sentinel rather than to `None`, because `None` is the argument the
+    two-argument form raises on.
     """
-    t = thread or threading.current_thread()
-    if options is None or options == "":
-        _table.pop(t, None)
-    else:
-        _table[t] = options
+    if thread is _CURRENT_THREAD:                            # :97-103
+        current = threading.current_thread()
+        if options is None or options == "":
+            _table.pop(current, None)
+        else:
+            _table[current] = options
+        return
+    if thread is None:                                       # :107-108
+        raise RuntimeError("Need a non-null thread instance")
+    if options is None:                                      # :109-110
+        _table.pop(thread, None)
+    else:                                                    # :111
+        _table[thread] = options
 
 
 def get_options(thread=None):

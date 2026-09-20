@@ -759,7 +759,28 @@ POPULATION_FLOOR = 300
 #: is a row *worth looking at*, and these five were looked at. Seven of the ticket's nine new
 #: refusals name one mechanism — `ImageProcessor.drawString` — so a tree with one rasteriser
 #: retires most of this entry at once.
-ROW_EXPOSURE = 119
+#:
+#: **119 -> 120 with [#411](https://github.com/aseeber/PyFiji/issues/411)**, one row —
+#: `Process ▸ Subtract Background...`. `ij1/background_subtracter.py` names three absences
+#: and declares no `MECHANISM_GAPS` entry, so the row satisfies both halves and joins the
+#: bound. Same shape as #426's five, one row at a time. (The marker this file counts is not
+#: spelled anywhere in it, which is what `test_neither_marker_is_spelled_in_this_file_or_in
+#: _the_tools_source` is for and what this entry's first draft got wrong — the plural of the
+#: inline marker contains the marker.)
+#:
+#: **And this is the first +1 where the three absences the module names are all one *kind*,
+#: which is a sharper answer than "which is reachable".** All three are threading and progress:
+#: `Thread.currentThread().isInterrupted()` at six sites, the 100 ms sampling `rollBall`
+#: reports through, and `IJ.showProgress`. PyFiji runs a filter on the calling thread, so
+#: there is no thread to interrupt and the guards cannot be taken by any gesture; and
+#: `show_progress` does not refuse at all — it **records** the fraction, and the `npasses`
+#: group measures the arithmetic behind it, ij1's own off-by-one included. So one of the
+#: three is not an absence in the sense this pin means and the other two are unreachable by
+#: construction, which is the bound being loose by one row rather than by one absence.
+#:
+#: `ij1/java_color.py`, the ticket's other new module, moves this pin by nothing: it names
+#: nothing absent and backs no row.
+ROW_EXPOSURE = 120
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
