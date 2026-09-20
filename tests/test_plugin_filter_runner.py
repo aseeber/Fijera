@@ -334,7 +334,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     cost of getting it wrong is that a `PlugIn` gets handed to the runner and fails inside
     it with a message about flags.
     """
-    from pyfiji.ij1 import analyzer, binary, edm, fft_custom_filter, image_math
+    from pyfiji.ij1 import analyzer, background_subtracter, binary, edm
+    from pyfiji.ij1 import fft_custom_filter, image_math
     from pyfiji.ij1 import filler as filler_module
     from pyfiji.ij1 import filters as filters_module
     from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows
@@ -383,11 +384,21 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # throws `ClassCastException` on the three types the flags exclude. A predicate that
     # asked what `setup` *returns* rather than whether it exists would have to decide which
     # of those two answers a row gets, and the runner is what decides it.
+    # **[#411](https://github.com/aseeber/PyFiji/issues/411)'s one is the first row here whose
+    # class is an `ExtendedPlugInFilter` with no mechanism gap anywhere in its dialog**, which
+    # is what makes it the cleanest instance of what this predicate buys: `setup` exists, so
+    # `is_filter` sends the row through the runner, and every one of the runner's three
+    # services is then load-bearing for it. `FINAL_PROCESSING` fetches a second `setup("final")`
+    # that is where the display range moves; `SNAPSHOT` -- which `showDialog:110-111` adds only
+    # for a 32-bit subtract -- is what `:219`'s `getSnapshotPixels()` spends; and
+    # `PARALLELIZE_STACKS` is the flag the stack arm would need. Every earlier row here uses
+    # one or two of those; this one is the first that would break without all three.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
         edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS) | set(
         shadows.MENU_ROWS) | set(filters_module.MENU_ROWS) | set(
-        filler_module.MENU_ROWS) | set(salt_and_pepper.MENU_ROWS), (
+        filler_module.MENU_ROWS) | set(salt_and_pepper.MENU_ROWS) | set(
+        background_subtracter.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -396,7 +407,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "cell from Make Binary's — ImageMath's other fourteen as of #307, RankFilters' "
         "nine as of #328, Analyzer's Summarize and Clear Results as of #327, "
         "Binary's nine as of #412, Custom Filter... as of #352, Shadows' nine as of "
-        "#433, Filters' six as of #427, and Salt and Pepper as of #432")
+        "#433, Filters' six as of #427, Salt and Pepper as of #432, and "
+        "Subtract Background... as of #411")
     # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s one is the first
     # `PlugInFilter` here whose *dialog runs inside `setup`*, and that is what
     # `is_filter` has to pick it up for**: `FFTCustomFilter` is a plain `PlugInFilter`
@@ -484,7 +496,16 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # `byte[]`, and `is_filter` has been blind to every point on it — which is the sixth time
     # this comment has said so and the first time the sentence is about a *quantity* rather
     # than about a shape.
-    assert len(filters) == 65
+    #
+    # **66 as of [#411](https://github.com/aseeber/PyFiji/issues/411)**, one row, and its flag
+    # word is the **widest** this union has held at the other end of the range #432 opened:
+    # `DOES_ALL|FINAL_PROCESSING|KEEP_PREVIEW|PARALLELIZE_STACKS`, which is 16875551 and the
+    # first here to carry `PARALLELIZE_STACKS` at all. Two landings running have now put the
+    # extremes of the declaration side by side — one `byte[]` and every type with three
+    # service bits on top — and `is_filter` has answered the same way for both, because what
+    # it asks is whether the class has a `setup` and never what the `setup` says. That is the
+    # seventh time this comment has made that point and the last shape left for it to make.
+    assert len(filters) == 66
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

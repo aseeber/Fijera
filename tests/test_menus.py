@@ -77,7 +77,8 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_measure,
+from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
+                        batch_converter, batch_measure,
                         batch_processor, benchmark, binary, binner, browser_launcher,
                         calibrator, canvas_resizer, channel_arranger, channel_splitter,
                         channels,
@@ -5088,6 +5089,34 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # -- which is the distinction this arm and the
                                   # `NeedsMechanism` count below it exist to keep apart.
                                   - len(rotator.MENU_GAPS)
+                                  # **`- len(background_subtracter.MENU_ROWS)` as of
+                                  # [#411](https://github.com/aseeber/PyFiji/issues/411)**,
+                                  # one row off `NotBuilt` and one onto `runs` — and it is
+                                  # the term directly after a `MENU_GAPS` one for the
+                                  # contrast: `Process ▸ Subtract Background...` opens a
+                                  # dialog with six widgets and **not one of them is a
+                                  # mechanism this port lacks**. `addNumericField` with a
+                                  # units label, four `addCheckbox`, `addPreviewCheckbox`,
+                                  # `addDialogListener` and `addHelp` are all built, so the
+                                  # row runs where `Rotate... ` stopped at its second
+                                  # statement.
+                                  #
+                                  # What the ticket cost is underneath the *RGB default*.
+                                  # `run:138-139` sends a colour image through
+                                  # `rollingBallBrightnessBackground` whenever *Separate
+                                  # colors* is unticked, which is its static default, and
+                                  # that method is `ColorProcessor.getHSB`, the grey
+                                  # algorithm on the brightness byte, and `setHSB` — two
+                                  # methods `ij1/converter.py` has named as absences since
+                                  # #61, and under them `java.awt.Color`'s two HSB statics,
+                                  # for which this JRE ships no source at all. So the term
+                                  # is one and the tree behind it gained a module whose
+                                  # subject is **not ij1** (ADR 0015), which is the third
+                                  # after `awt_image` and `java_random`.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: the class backs one
+                                  # label, so there is no second arm of it to be unbuilt.
+                                  - len(background_subtracter.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5637,6 +5666,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # move for this landing either. A raise that is ij1's own is
                                # not a refusal.
                                + len(gaussian_blur_3d.MENU_ROWS)
+                               # **`+ len(background_subtracter.MENU_ROWS)` as of
+                               # [#411](https://github.com/aseeber/PyFiji/issues/411)**, the
+                               # same spelling a sixth time and for the same reason -- one
+                               # label, nothing to disambiguate, no `BUILT_LABELS`.
+                               #
+                               # What this term adds to the five above it is that the module
+                               # refuses nothing **and neither does the door outside ij1 it
+                               # had to build**: `java_color.rgb_to_hsb` and `hsb_to_rgb`
+                               # answer every one of the 6,856 colours the reference swept,
+                               # so `port_barrier.REFUSING_DEFS` does not move for this
+                               # landing either. Three consecutive rows now whose whole
+                               # transcription is complete on the first landing.
+                               + len(background_subtracter.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5945,7 +5987,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: neighbours and the rest of that submenu's unbuilt rows, so taking
 #: `Gaussian Blur 3D...` out of it empties nothing. Two landings of this shape have now
 #: moved the pin and two have not, and which it is has never once depended on the class.
-BACKLOG_GROUPS = 53
+#:
+#: **53 -> 52 with [#411](https://github.com/aseeber/PyFiji/issues/411)**, the narrower
+#: rule's fourth instance and the third time it has predicted the answer rather than
+#: recorded it. `Process @ specimen-dependent` -- the **top-level** `Process` menu, not one
+#: of its eight submenus -- held `Subtract Background...` and nothing else, because every
+#: other unbuilt row sitting directly on that menu is invariant or has a submenu key of its
+#: own. So the key empties and `TICKETS_BY_SUBMENU` does not move, which is `Image
+#: @ specimen-dependent`'s shape from #379 one menu over. Three landings of this shape have
+#: now moved the pin and two have not.
+BACKLOG_GROUPS = 52
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -6496,7 +6547,15 @@ BACKLOG_GROUPS = 53
 #: and this port had neither; a backlog count sees one row move and cannot see that what
 #: moved it was an `ImageStack` gap. Three consecutive entries, three different relations
 #: between a row and what it cost, and the pin has told a reader nothing about any of them.
-BACKLOG_ROWS = 199
+#:
+#: **199 -> 198 with [#411](https://github.com/aseeber/PyFiji/issues/411)**, one row again,
+#: and a fourth relation: 3,087 measured reference cells for one row, of which 54 are for a
+#: class in **`java.awt`**. `ij.plugin.filter.BackgroundSubtracter`'s default RGB arm goes
+#: through `ColorProcessor.getHSB`/`setHSB`, which are a loop around
+#: `java.awt.Color.RGBtoHSB`/`HSBtoRGB` -- and this JRE ships no `src.zip`, so the only
+#: citation those two can have is a measurement. A backlog count sees one row move and
+#: cannot see that the ticket's hardest evidence problem was a class ij1 did not write.
+BACKLOG_ROWS = 198
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7274,8 +7333,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: class ticket lifted out by ADR 0014:141 moves `TICKETS` and `TICKETS_BY_CLASS` together
 #: and leaves the submenu partition alone, because the row it retires was never in a submenu
 #: ticket to begin with.
-TICKETS = 71
-TICKETS_BY_CLASS = 50
+#:
+#: **71 -> 70 and 50 -> 49 with [#411](https://github.com/aseeber/PyFiji/issues/411)**, with
+#: `TICKETS_BY_SUBMENU` unmoved at 21 for the **fifth** landing running -- and this is the
+#: first of the five that also moves `BACKLOG_GROUPS`, which is the distinction the
+#: paragraph above `BACKLOG_GROUPS` spent three entries drawing. A class ticket always moves
+#: these two and never that one; whether it moves the *group* pin depends on what else is
+#: left in its submenu, and here nothing was.
+TICKETS = 70
+TICKETS_BY_CLASS = 49
 TICKETS_BY_SUBMENU = 21
 
 
@@ -7619,7 +7685,18 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # was reading two instances of one half of the one-row case as the whole of it. Left
     # standing with this note under it, because a conclusion that overreached is worth more
     # where it was drawn.
-    assert len(span_only) == 47
+    #
+    # **47 -> 46 with [#411](https://github.com/aseeber/PyFiji/issues/411), gap held at 24,
+    # and it is the case #392's note above says it could not distinguish, resolved.**
+    # `ij.plugin.filter.BackgroundSubtracter` backs one row, so `spans` is idle and
+    # `measures` raises the ticket -- the same cause as the three entries above -- and its
+    # submenu key *is* emptied by building it, because `Process @ specimen-dependent` had
+    # nothing else in it. So the rival loses its key too and both counts fall together. The
+    # pair (#392 holds, #411 falls) is the two halves of the one-row case measured one
+    # against the other, which is what the sentence *"a one-row class cannot move it
+    # whatever else it does"* was reaching for and getting wrong: it cannot move the **gap**,
+    # and whether it moves this pin is a fact about its submenu.
+    assert len(span_only) == 46
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -8001,7 +8078,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # class has no span to key on and no coupling to lose, so the rules cannot disagree
     # about it and the queue's whole design question is silent on the commonest ticket there
     # is.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (53, 107)
+    #
+    # **(53, 107) -> (52, 107) with [#411](https://github.com/aseeber/PyFiji/issues/411)**,
+    # the key count alone and the rival's best case a **third** time, three landings running
+    # -- and the third is the one that makes the shape's boundary readable rather than only
+    # its centre. #432's key was `Process > Noise @ specimen-dependent` and #379's was
+    # `Image @ specimen-dependent`; this one is `Process @ specimen-dependent`, a *top-level*
+    # menu key, and the rival empties it for the same reason both others emptied: one class,
+    # one row, nothing left behind. What separates this instance from #392's, where the pin
+    # did not move at all, is not the class and not the rule -- it is whether the submenu had
+    # a second unbuilt row in it, which no rule under test can see.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (52, 107)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -8140,8 +8227,15 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # keys it by the class on the `measures` clause. Two one-row classes in a row, two
     # different keys, the right count both times and the right *reason* neither time — which
     # is the general shape of this rival's failure and could not be stated from one instance.
+    # **[#411](https://github.com/aseeber/PyFiji/issues/411) is that signature a third time
+    # -- 59/13 -> 58/13.** `ij.plugin.filter.BackgroundSubtracter` is not in `spanning`
+    # either, so this rival keys the row by `Process @ specimen-dependent`, which that row is
+    # the last of. Three one-row classes running, three different submenu keys, the right
+    # count every time and the right reason none of them -- and the third is what turns
+    # *"could not be stated from one instance"* into a settled reading: this rival's count is
+    # correct on exactly the tickets whose reason it cannot see.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (59, 13)
+                 else (r["submenu"], r["tier"])) == (58, 13)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 

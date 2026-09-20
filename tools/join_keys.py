@@ -649,26 +649,50 @@ POPULATION = {
     # same function, `gated`, which counts the cells waiting on `GenericDialog.addSlider`
     # per group. So this is the first of the thirteen to move `accumulators` by two, and the
     # reason is that a survey whose row refuses has two tallies to keep rather than one.
-    "sites": 106,
-    "groups": 81,
-    "files": 43,
-    "accumulators": 10,
+    #
+    # 106 -> 107 with [#411](https://github.com/aseeber/PyFiji/issues/411), a
+    # **fourteenth**: `background_subtracter_survey.read_env` over
+    # `background-subtracter-env.tsv`, keyed on `key`. `accumulators` moves with it for
+    # #366's reason -- `compare` tallies its groups with `counts.get(row["group"], 0) + 1`
+    # -- and by **one** where #431's moved it by two, because this survey's row does not
+    # refuse and so has no second tally to keep. Fourteen consecutive increments of one
+    # shape, and the only number worth trusting is the one the tool prints.
+    "sites": 107,
+    "groups": 82,
+    "files": 44,
+    "accumulators": 11,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
     # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is a sixth, and
     # #338's `command-lister-env.tsv` a seventh, #379's `scaler-env.tsv` an eighth, and
-    # #392's `stack-statistics-env.tsv` a ninth, #366's `gaussian-blur-3d-env.tsv` a tenth
-    # and #431's `rotator-env.tsv` the latest; every one of them moves these two for the same
-    # reason: the table is new to the tree, so a `read_env` that resolves to it is a join
-    # this population had not counted.
-    "measured": 76,
-    "tables": 76,
+    # #392's `stack-statistics-env.tsv` a ninth, #366's `gaussian-blur-3d-env.tsv` a tenth,
+    # #431's `rotator-env.tsv` an eleventh and #411's `background-subtracter-env.tsv` the
+    # latest; every one of them moves these two for the same reason: the table is new to
+    # the tree, so a `read_env` that resolves to it is a join this population had not
+    # counted.
+    #
+    # **These two move only once the `Keyed` below resolves the join**, which is worth
+    # writing down because it makes the order of a landing's edits observable: with the
+    # site in the tree and no resolution for it, `sites`/`groups`/`files` move and these
+    # two do not, and the tool prints `unclassified` beside them. Read them off
+    # `python tools/join_keys.py`, after the resolution and not before.
+    "measured": 77,
+    "tables": 77,
     "colliding": 1,
 }
 
 KEYED = (
+    # [#411](https://github.com/aseeber/PyFiji/issues/411)'s, and the **first `read_env`
+    # whose `prefs.keysAfter` cell is a claim about the measurement rather than about the
+    # desktop**. Every env table here records it as *nothing of this machine was read*;
+    # `BackgroundSubtracter.showDialog:119` is `Prefs.set("bs.background", ...)` on the
+    # arm where a `GenericDialog` also shows a window, so a zero here is additionally the
+    # witness that all seventy-seven `row` cases ran under macro options and none of them
+    # put a dialog on somebody's screen.
+    Keyed('background_subtracter_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:background-subtracter-env.tsv'),
     Keyed('cause_bounds', 'report', ('cause',), 'rows', '', 'asset:cause-bounds.tsv'),
     Keyed('cell_reproducibility', 'read', ('label',), "csv.DictReader(handle, delimiter='\\t')",
           '', 'asset:command-effects.a.tsv'),

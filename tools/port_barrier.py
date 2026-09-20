@@ -1237,7 +1237,30 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: lines, and [#167](https://github.com/aseeber/PyFiji/issues/167) had already drawn the line
 #: between it and `ij.gui.MessageDialog`. A pin edited to 260 and left there would have
 #: recorded a refusal the tree does not hold.
-MODULES = 214               # .py files under src/pyfiji that parse
+#: **[#411](https://github.com/aseeber/PyFiji/issues/411) moves `MODULES` by two and the
+#: other two by zero, and it is the first landing where one of the two new modules is not a
+#: transcription of ij1 at all.**
+#:
+#:     new         ij1/background_subtracter.py       -- one row, and it runs
+#:                 ij1/java_color.py                  -- java.awt.Color's two HSB statics
+#:     new raises  (none)
+#:
+#: The +2 is #352's shape and the zero is #392's, but the pair has a reading neither of those
+#: had. `java_color.py` is the third module in this package whose subject is another
+#: implementation rather than ij1 (ADR 0015), after `awt_image.py` and `java_random.py` — and
+#: it is the first of the three to arrive because a **menu row** needed it: the default RGB
+#: arm of `Subtract Background...` goes through `ColorProcessor.getHSB`/`setHSB`, which are a
+#: loop around `Color.RGBtoHSB`/`HSBtoRGB`. So this count's population is not quite *"the
+#: port of ij1"* and has not been since #93; what is new is that the exception is now on a
+#: row's critical path rather than beside one.
+#:
+#: **Neither refusal pin moves and the class had four candidates for one.** `showDialog`'s
+#: six widgets are all built, `setup_dialog`'s *Process all N images?* box belongs to `IJ`
+#: and refuses there, the preview **thread** belongs to `PlugInFilterRunner` and refuses
+#: there, and `enlargeImage`'s `sPixels[-1]` is an `IndexError` that is **ij1's own** — a
+#: raise that reproduces a crash is not a refusal, which is #366's ruling on
+#: `image_stack.get_voxels` applied a second time.
+MODULES = 216               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 259         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 

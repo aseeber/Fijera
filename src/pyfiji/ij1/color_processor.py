@@ -185,6 +185,65 @@ def set_rgb(red, green, blue) -> np.ndarray:
             | blue.astype(np.uint32))
 
 
+def get_hsb(plane) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """getHSB(byte[],byte[],byte[]), ColorProcessor.java:444-457 — **and it truncates.**
+
+        c = pixels[i];
+        r = (c&0xff0000)>>16;  g = (c&0xff00)>>8;  b = c&0xff;
+        hsb = Color.RGBtoHSB(r, g, b, hsb);
+        H[i] = (byte)((int)(hsb[0]*255.0));           // :453
+        S[i] = (byte)((int)(hsb[1]*255.0));           // :454
+        B[i] = (byte)((int)(hsb[2]*255.0));           // :455
+
+    **`(int)` and not `Math.round`**, so a brightness of 200/255 comes back as 199 whenever
+    the quotient lands a hair below the integer — and the byte overload is the only one that
+    does this: `getHSB(float[],float[],float[])` at `:460-474` stores `hsb[i]` whole. ij1 has
+    two methods of one name and one of them loses a level per component.
+    `BackgroundSubtracter.java:177` calls the **byte** one.
+
+    `*255.0` is a `double` multiply on a `float` operand, so the widening happens before the
+    truncation and the answer is not `(int)(hsb[0]*255.0f)`. `java_int` is the cast.
+
+    The alpha byte is not read, exactly as `get_rgb` does not read it — so the round trip
+    through `set_hsb` comes back opaque.
+    """
+    from pyfiji.ij1 import java_color
+    from pyfiji.ij1.float_processor import java_int
+
+    def _byte(component):
+        widened = np.asarray(component, dtype=np.float64) * 255.0
+        return (java_int(widened) & 0xFF).astype(np.uint8)
+
+    red, green, blue = get_rgb(plane)                    # :449-451
+    hue, saturation, brightness = java_color.rgb_to_hsb(red, green, blue)   # :452
+    return _byte(hue), _byte(saturation), _byte(brightness)
+
+
+def set_hsb(hue, saturation, brightness) -> np.ndarray:
+    """setHSB(byte[],byte[],byte[]), ColorProcessor.java:583-591 — the other direction.
+
+        hue        = (float)((H[i]&0xff)/255.0);
+        saturation = (float)((S[i]&0xff)/255.0);
+        brightness = (float)((B[i]&0xff)/255.0);
+        pixels[i] = Color.HSBtoRGB(hue, saturation, brightness);
+
+    **The division is `double` and the narrowing comes after it**, where `RGBtoHSB`'s own
+    `((float) cmax) / 255.0f` divides in `float`. One ladder, two roundings — see
+    `java_color`'s module docstring, which is where that difference is argued rather than
+    restated.
+
+    Returns the packed plane rather than writing one, which is ADR 0007's shape; every pixel
+    is opaque because `HSBtoRGB` ORs `0xff000000` in.
+    """
+    from pyfiji.ij1 import java_color
+    from pyfiji.ij1.float_processor import java_float
+
+    def _float(component):
+        return java_float(np.asarray(component, dtype=np.uint8).astype(np.float64) / 255.0)
+
+    return java_color.hsb_to_rgb(_float(hue), _float(saturation), _float(brightness))
+
+
 def ramp(minimum: float, maximum: float) -> np.ndarray:
     """`ColorProcessor.setMinAndMax`'s table, `ColorProcessor.java:168-179`, verbatim::
 
