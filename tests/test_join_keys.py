@@ -300,6 +300,16 @@ def test_the_population_is_four_times_the_tickets_figure():
     a committed table is not an unresolved join, it is a table that was never a map.** This
     pin counts one reader in that file and is right to count one.
 
+    102/39/77 -> 103/40/78 with [#379](https://github.com/aseeber/PyFiji/issues/379), a
+    **tenth**, and the first of the ten to move the join side while leaving `accumulators`
+    where #338 put it: `scaler_survey.compare` tallies with three bare `+= 1` counters over
+    locals, which `_accumulates` cannot see and should not. The join is `key` a tenth time,
+    over `scaler-env.tsv`; the cell that is only this one's is `thread.name`, because
+    `Macro.getOptions` gates on it (`Macro.java:86-95`) and an oracle that drives a
+    `GenericDialog` under macro options without renaming its thread opens a real modal window
+    on somebody's desktop. That makes it a lock claim as well as provenance, which
+    `shadows_survey`'s `ij.instance` was for a softer reason.
+
     101/38/76 -> 102/39/77 with [#338](https://github.com/aseeber/PyFiji/issues/338), a
     **ninth**, and the first of the nine whose ticket also moved `accumulators` — `compare`
     tallies its rows per group with `counts.get(g, 0) + 1`, which is the shape that is not the
@@ -316,9 +326,9 @@ def test_the_population_is_four_times_the_tickets_figure():
     it, which is the kind of thing a population count cannot see and an entry can.
     """
     found = jk.sites()
-    assert len(found) == 102
-    assert len({s.tool for s in found}) == 39
-    assert len(jk.groups(found)) == 77
+    assert len(found) == 103
+    assert len({s.tool for s in found}) == 40
+    assert len(jk.groups(found)) == 78
     assert len(jk.accumulators()) == 6
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -898,7 +908,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "102 sites in 39 file(s), 77 groups" in out
+    assert "103 sites in 40 file(s), 78 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
