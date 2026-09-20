@@ -110,7 +110,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         simple_commands, stack_editor, stack_reverser, stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
-                        thread_lister, thresholder, window_organizer, xy_reader, zoom)
+                        thread_lister, thresholder, transformer, window_organizer,
+                        xy_reader, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -5117,6 +5118,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It does not move `- UNBUILT_ARMS`: the class backs one
                                   # label, so there is no second arm of it to be unbuilt.
                                   - len(background_subtracter.MENU_ROWS)
+                                  # **`- len(transformer.MENU_ROWS)` as of
+                                  # [#446](https://github.com/aseeber/PyFiji/issues/446)**,
+                                  # and it is the **largest single term this assertion has
+                                  # gained since the backlog started shrinking**: four rows
+                                  # off `NotBuilt` and four onto `runs`, from one
+                                  # ninety-two-line class with no dialog of its own.
+                                  #
+                                  # It is worth the contrast with the `rotator.MENU_GAPS`
+                                  # term eight lines up, because the two classes are
+                                  # **adjacent in the same submenu**. `Rotate... ` stops at
+                                  # `addSlider` and stays in the backlog naming a
+                                  # `java.awt.Scrollbar`; these four ask nothing at all
+                                  # except `IJ.setupDialog`'s *Process all N images?*, which
+                                  # belongs to `ij.IJ` and already refuses there for the one
+                                  # arm that needs a window. So `Image ▸ Transform` now
+                                  # holds a mechanism-gated row beside four running ones,
+                                  # and the group survives — which is what keeps
+                                  # `BACKLOG_GROUPS` still.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS` either: all four
+                                  # labels are in `BUILT_LABELS`, so no arm of the class is
+                                  # unbuilt. The one refusal in the module is
+                                  # `rotate_overlay`, which `setup:19-20` leaves unreachable
+                                  # on any image without an overlay.
+                                  - len(transformer.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5679,6 +5705,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # landing either. Three consecutive rows now whose whole
                                # transcription is complete on the first landing.
                                + len(background_subtracter.MENU_ROWS)
+                               # **`+ len(transformer.MENU_ROWS)` as of
+                               # [#446](https://github.com/aseeber/PyFiji/issues/446)**, and
+                               # the first term on this side worth **four**. It is also the
+                               # first multi-label class since `filler` to arrive with every
+                               # label built on the first landing, which is what keeps
+                               # `UNBUILT_ARMS` at 6 while the term is 4.
+                               #
+                               # The module does refuse once -- `rotate_overlay`, for
+                               # `ij.plugin.RoiRotator` -- so `port_barrier.REFUSING_DEFS`
+                               # moves for this landing where it held still for the three
+                               # above. The refusal is on an arm `setup:19-20` leaves
+                               # unreachable whenever the image has no overlay, which is the
+                               # same bargain `ij1/rotator.py` struck for the same missing
+                               # class in the row directly beneath these four.
+                               + len(transformer.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -6555,7 +6596,17 @@ BACKLOG_GROUPS = 52
 #: `java.awt.Color.RGBtoHSB`/`HSBtoRGB` -- and this JRE ships no `src.zip`, so the only
 #: citation those two can have is a measurement. A backlog count sees one row move and
 #: cannot see that the ticket's hardest evidence problem was a class ij1 did not write.
-BACKLOG_ROWS = 198
+#:
+#: **198 -> 194 with [#446](https://github.com/aseeber/PyFiji/issues/446)**, and it is the
+#: **largest single drop since this pin was written down** — four rows at once, from a class
+#: of ninety-two lines with no dialog, against the five consecutive entries above it that
+#: each moved one. Which is the sharpest reading this pin has ever offered and it is still
+#: not about effort: `ij.plugin.filter.Transformer` cost two `ImageProcessor` doors and three
+#: `StackProcessor` methods, where #411 cost one row and a class in `java.awt`. Six entries,
+#: six different relations between a row and what it cost, and the count has told a reader
+#: nothing about any of them. **Read the ratio and never the pin**: 738 measured cells for
+#: four rows here, against 3,087 for one there.
+BACKLOG_ROWS = 194
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7340,8 +7391,21 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: paragraph above `BACKLOG_GROUPS` spent three entries drawing. A class ticket always moves
 #: these two and never that one; whether it moves the *group* pin depends on what else is
 #: left in its submenu, and here nothing was.
-TICKETS = 70
-TICKETS_BY_CLASS = 49
+#:
+#: **70 -> 69 and 49 -> 48 with [#446](https://github.com/aseeber/PyFiji/issues/446)**, with
+#: `TICKETS_BY_SUBMENU` unmoved at 21 for the **sixth** landing running. The signature holds
+#: a sixth time, and this landing is the one that tests it hardest: four rows retired at once
+#: rather than one, which is the first time the pin could have moved by more than a ticket's
+#: worth and did not. It moves by one because the four rows were *one* class ticket —
+#: which is ADR 0014:141's unit doing precisely what it was chosen for, and the reason
+#: `BACKLOG_ROWS` fell by four while this fell by one.
+#:
+#: `BACKLOG_GROUPS` is **unmoved** here, against #411's entry directly above: `Image ▸
+#: Transform @ specimen-dependent` still holds `Rotate... ` (`NeedsMechanism`, #431) and
+#: `Translator` (`NotBuilt`, #447), so the group survives its biggest single loss. The
+#: distinction that paragraph drew now has an instance on both sides.
+TICKETS = 69
+TICKETS_BY_CLASS = 48
 TICKETS_BY_SUBMENU = 21
 
 
@@ -7639,7 +7703,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # #392's, from a different submenu. Two consecutive instances of a case that took eleven
     # landings to appear once, so the sentence above is now describing a recurrence rather
     # than an exception, and the narrower rule it settled on is the one that held.
-    assert TICKETS - len(span_only) == 24, "computed, because writing it down went stale twice"
+    #
+    # **24 -> 23 with [#446](https://github.com/aseeber/PyFiji/issues/446), a third instance
+    # of the same case and the one that shows what the gap is *not*.** `ij.plugin.filter.
+    # Transformer` backs **four** specimen-dependent rows of one submenu and is not the last
+    # of `Image > Transform @ specimen-dependent`, which still holds `Rotate... ` and
+    # `Translator`. So `TICKETS` falls by one, `span_only` is unmoved at 46, and the gap falls
+    # by one -- exactly as it would have for a single-row class. The gap counts *tickets* the
+    # `measures` clause raises, never rows, and four rows retiring together is the cleanest
+    # demonstration of that this pin has had: `BACKLOG_ROWS` moved by four in the same commit.
+    assert TICKETS - len(span_only) == 23, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
