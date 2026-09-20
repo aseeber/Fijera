@@ -47,6 +47,7 @@ command whose important message keeps being overwritten is looking for this.
 """
 from __future__ import annotations
 
+import decimal
 import math
 import ntpath
 import sys
@@ -250,16 +251,32 @@ def get_directory(title):
 def d2s(n, decimal_places=2):
     """IJ.d2s — ij1's number formatting, via `DecimalFormat`.
 
-    **ij1 rounds two different ways and this is the other one.** `df[0]` is
-    `new DecimalFormat("0", dfs)` with no `setRoundingMode` call (`IJ.java:113-117`),
-    so it takes Java's default of **HALF_EVEN**: `d2s(0.5, 0)` is `"0"` and
-    `d2s(1.5, 0)` is `"2"`. That is the opposite of `Math.round`, which is half-up
-    and is what `ShortProcessor.setMinAndMax` applies to a display range
-    (`image_plus.java_round`). Using one where ij1 uses the other is the shape of
-    `CONTEXT.md`'s ninth caution, and the two live four lines apart here so that
-    reaching for the wrong one is hard.
+    **ij1 rounds two different ways and `decimalPlaces` is which.** Ten formats are
+    built at `IJ.java:113-123` and then **one** of them is adjusted:
 
-    Python's fixed formatting is also half-even, so it is the transcription.
+        df[0] = new DecimalFormat("0", dfs);
+        ...
+        df[9] = new DecimalFormat("0.000000000", dfs);
+        df[0].setRoundingMode(RoundingMode.HALF_UP);       // :124
+
+    So `d2s(n, 0)` is **HALF_UP** — ties away from zero, `d2s(2.5,0)` is `"3"` and
+    `d2s(-2.5,0)` is `"-3"` — and `d2s(n, 1..9)` keeps Java's default of HALF_EVEN,
+    which is also Python's. One line, one index, two rules.
+
+    **This docstring said the opposite until
+    [#431](https://github.com/aseeber/PyFiji/issues/431)**, and it said it with a
+    citation: *"`new DecimalFormat("0", dfs)` with no `setRoundingMode` call
+    (`IJ.java:113-117`)"*. The range was the defect — `:124` is seven lines past the
+    end of it, and a reading that stops at the last line it expected to need cannot
+    see the line that contradicts it. What found it was not a re-reading: it was
+    `docs/wayfinder/rotator-reference.tsv`'s `slider` group, one cell, driving
+    `GenericDialog.addSlider("Width:", 0, 10, 2.5)` through ij1 and getting `"3"`
+    where this function said `"2"`. **Measure, and let the negative cells fire.**
+
+    `Math.round` is half-up too (`image_plus.java_round`), so the pair that used to
+    be "the opposite of each other" now agree at zero decimals and differ nowhere a
+    caller here reaches. The distinction that survives is between `df[0]` and its
+    nine siblings.
 
     Two limits, both stated rather than papered over. Only the ordinary branch is
     here — ij1 also returns `"NaN"`, `"3.4e38"` and `"-3.4e38"` for the float
@@ -272,6 +289,13 @@ def d2s(n, decimal_places=2):
         return "NaN"
     if decimal_places < 0:
         return f"{n:.{-decimal_places}E}"
+    if decimal_places == 0:
+        # `df[0].setRoundingMode(RoundingMode.HALF_UP)` (`IJ.java:124`). `Decimal(n)` is the
+        # double's exact binary value, which is what `DecimalFormat` rounds too; a tie can
+        # only arise at an exactly-representable `.5`, so the two never disagree about which
+        # rule applies.
+        return str(decimal.Decimal(n).quantize(decimal.Decimal(1),
+                                               rounding=decimal.ROUND_HALF_UP))
     return f"{n:.{decimal_places}f}"
 
 

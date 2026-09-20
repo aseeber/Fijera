@@ -500,6 +500,15 @@ def test_the_two_listeners_take_opposite_sides_of_the_veto():
 
     math = image_math.ImageMath()
     math.setup("mul", imp)
+    # **The options come off before this dialog is built, and
+    # [#431](https://github.com/aseeber/PyFiji/issues/431) is why.** `gd.wasOKed()` is
+    # `return wasOKed || macro` (`GenericDialog.java:1183-1185`) — a macro-driven dialog
+    # always reports OK — and `generic_dialog.was_oked` was a plain field here until that
+    # ticket made the `|| macro` reachable. So a `gd2` constructed *under* options is one
+    # `ImageMath.java:506` treats as OK'd, and the three assertions below are about the
+    # other case: a live dialog the user has not pressed anything on yet. The macro case is
+    # asserted on its own at the end.
+    macro.set_options(None)
     gd2 = generic_dialog.GenericDialog("Multiply")
     gd2.add_numeric_field("Value: ", 2.0, 3, 12, None)
     assert math.dialog_item_changed(gd2, None) is True
@@ -517,6 +526,18 @@ def test_the_two_listeners_take_opposite_sides_of_the_veto():
     IJ.logs.clear()
     assert math.dialog_item_changed(gd2, None) is False, "only once the user has OK'd"
     assert any("Value is invalid" in line for line in IJ.logs), "IJ.error, once"
+
+    # And the macro's side of the same `if`: a dialog built under options reports OK
+    # without anything having been pressed, so the very first invalid number errors and
+    # vetoes. `GenericDialog.java:1184`'s `|| macro`, which is the whole difference.
+    macro.set_options("value=2")
+    gd3 = generic_dialog.GenericDialog("Multiply")
+    gd3.add_numeric_field("Value: ", 2.0, 3, 12, None)
+    assert gd3.was_oked is True, "no button was pressed and it still says OK"
+    gd3.invalid_number = True
+    IJ.logs.clear()
+    assert math.dialog_item_changed(gd3, None) is False
+    assert any("Value is invalid" in line for line in IJ.logs)
     macro.set_options(None)
 
 

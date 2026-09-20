@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 40 |
+| neither | nothing shared | 41 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -359,6 +359,38 @@ What it leaves out is **one arm and it is a hyperstack's**: `blurHyperStackZ`'s
 `ImagePlus.setImage(ImagePlus)` and is a named absence in `ij1/filters3d.py` rather than
 something this oracle declined. `prefs.keysBefore`/`keysAfter` are both 0 and `prefs.foreign`
 is empty, so the run read nothing of this desktop's.
+
+*40 → 41 with [#431](https://github.com/aseeber/PyFiji/issues/431)*, a **twelfth**
+consecutive **neither**, and the first whose subject is a row that stays in the backlog.
+`tools/rotator_reference.js` measures `ij.plugin.filter.Rotator`, whose click stops at
+`GenericDialog.addSlider` — so 304 of its 1,516 cells are recorded and **not** compared,
+because PyFiji has no `java.awt.Scrollbar` peer metric to draw the widget with. A lock census
+cares about that for a reason the eleven entries above have not had to state: an oracle can be
+worth building for a row nobody can click yet, and this one is, because the 1,212 cells it
+*can* grade are `ImageProcessor.rotate` — four overrides, three interpolation methods and
+the bicubic gather `resize` has named as an absence since #94.
+
+It is the **third** oracle in this bucket to build a real `java.awt.Dialog` (after #413's and
+#379's), and the first to build one it never intends to drive: the `slider` group calls
+`addSlider` on twelve fresh dialogs and reads `defaultText`, `sliderScales` and `sliderDigits`
+straight off the instance by reflection, then disposes. `setVisible` is never reached on any of
+the twelve, which is #413's finding applied on purpose rather than met by accident — the
+line that puts a window on a desktop is `setVisible` and not `new`.
+
+The suppression is #379's and #366's, for their reason: the thread is renamed `Run$_rotator`
+and an options string installed before the `slider`, `row` and `setup` groups run. What this
+one adds to that account is that the options string is the **subject** rather than the
+setting: `Rotator.showDialog:140-147` rewrites the string a macro handed it, appending
+` interpolation=None` when it names no interpolation, so the `row` group's eight strings are
+measured *after* the class has edited them.
+
+What it leaves out is one arm and it is a click's: `run:56`'s `enlargeCanvas`, which is four
+`IJ.run` calls into three other menu rows, two of them unbuilt. It is behind *Enlarge image*,
+a checkbox whose static default is `false`, and it is a named absence in `ij1/rotator.py`
+rather than an arm this oracle declined. `prefs.keysBefore`/`keysAfter` are both 0 and
+`prefs.foreign` is empty, so the run read nothing of this desktop's — and `headless` is in
+the env table as a **positive** claim for the first time in this bucket, because a headless run
+would have taken `addSlider`'s other branch and measured a dialog this machine does not draw.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

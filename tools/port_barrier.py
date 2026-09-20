@@ -1219,9 +1219,27 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: ip.isThreshold()` (`StackStatistics.java:36`, `:168`, `:250`); refusing on the bit alone was
 #: stricter than ij1 and, the moment `Image > Stacks > Statistics` was built, refused the whole
 #: row. `docs/wayfinder/stack-statistics-rows.md` has the four-corner measurement.
-MODULES = 213               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 255         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#431](https://github.com/aseeber/PyFiji/issues/431) moves all three, and it is the first
+#: ticket in this run whose *row* stays in the backlog while doing it.** `ij1/rotator.py` is
+#: one module; its four refusals are `show_dialog`'s slider, `rotate_overlay`,
+#: `enlarge_canvas` and `draw_grid_lines`, and three of those four are a whole body.
+#: `generic_dialog.add_slider` is the fifth raise and the third whole body.
+#:
+#: So a class can be transcribed end to end, cost the tree two hundred lines of measured
+#: pixels, and still add five refusals — because what it refuses is a *widget*, a *shape ROI*
+#: and *three other menu rows*, none of which is `Rotator`'s to build. The number counts where
+#: a refusal is authored, and every one of these is authored where the reader will look for it.
+#:
+#: **It was drafted as six and `tests/test_plugin_filter_runner.py` said otherwise.**
+#: `setup:38`'s `IJ.showMessageWithCancel` was written as a fifth refusal naming *"a modal
+#: message box"*, and that file's standing ratchet over every `raise` string in the port
+#: caught it: the call is a `GenericDialog`, `ij.show_message_with_cancel` is all four of its
+#: lines, and [#167](https://github.com/aseeber/PyFiji/issues/167) had already drawn the line
+#: between it and `ij.gui.MessageDialog`. A pin edited to 260 and left there would have
+#: recorded a refusal the tree does not hold.
+MODULES = 214               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 259         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

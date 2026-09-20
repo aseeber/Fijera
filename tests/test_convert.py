@@ -795,17 +795,33 @@ def test_the_singletons_are_swappable_which_is_what_the_seam_is_for():
         ij_mod.IJ = real
 
 
-def test_d2s_rounds_half_to_even_where_java_round_rounds_half_up():
-    """ij1 rounds two different ways. `IJ.d2s` goes through a `DecimalFormat` built
-    with no `setRoundingMode` (`IJ.java:113-117`), so it takes Java's HALF_EVEN
-    default; `ShortProcessor.setMinAndMax` uses `Math.round`, which is half-up.
-    Only exactly-representable halves are asserted — 2.345 is not 2.345 in a
+def test_d2s_rounds_two_ways_and_the_decimal_count_is_which():
+    """ij1 rounds two different ways and `decimalPlaces` picks.
+
+    **This test asserted the opposite until
+    [#431](https://github.com/aseeber/PyFiji/issues/431)**, on a docstring that cited
+    `IJ.java:113-117` to claim `df[0]` was built *"with no `setRoundingMode`"*. `:124` —
+    seven lines past the end of the cited range — is
+    `df[0].setRoundingMode(RoundingMode.HALF_UP);`, and only `df[0]` gets it. A citation
+    whose range stops early reads as checked; what caught this one was a measurement,
+    `rotator-reference.tsv`'s `slider` group driving `addSlider("Width:", 0, 10, 2.5)`
+    through ij1 and getting `"3"`.
+
+    So at **zero** decimals `d2s` is HALF_UP, which agrees with `Math.round` on positive
+    ties and **disagrees on negative ones**: HALF_UP is away from zero and `Math.round` is
+    `floor(x+0.5)`. That is the pair this test exists to keep apart, and it is now a
+    sharper pair than the one it replaced.
+
+    At one to nine decimals `df[1..9]` keep Java's HALF_EVEN default, which is also
+    Python's. Only exactly-representable halves are asserted — 2.345 is not 2.345 in a
     double, and the two languages' formatters may differ in the last digit there.
     """
-    assert (d2s(0.5, 0), d2s(1.5, 0), d2s(2.5, 0)) == ("0", "2", "2")
-    assert d2s(-2.5, 0) == "-2"
+    assert (d2s(0.5, 0), d2s(1.5, 0), d2s(2.5, 0)) == ("1", "2", "3")     # HALF_UP, :124
+    assert d2s(-2.5, 0) == "-3"                          # away from zero
     assert (java_round(0.5), java_round(1.5), java_round(2.5)) == (1, 2, 3)
-    assert d2s(1.25, 1) == "1.2"
+    assert java_round(-2.5) == -2                        # floor(x+0.5) — the disagreement
+    assert d2s(1.25, 1) == "1.2"                         # df[1], still HALF_EVEN
+    assert d2s(0.25, 1) == "0.2"
 
 
 def test_the_executer_looks_a_command_up_by_its_menu_label():

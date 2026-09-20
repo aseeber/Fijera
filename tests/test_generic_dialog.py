@@ -590,9 +590,13 @@ def test_an_unchanged_field_returns_the_stored_float_not_a_reparse():
     """`:1204-1206`. The default is kept as a `float` and handed back when the text
     is untouched, so a value `d2s` rounded for display does not come back rounded."""
     d = gd.GenericDialog("t", measure)
-    d.add_numeric_field("Increment:", 2.5, 0)       # d2s(2.5, 0) is "2" (half-even)
-    assert d.cells[1].text == "2"
-    assert d.get_next_number() == 2.5               # not 2.0
+    # `d2s(2.5, 0)` is **"3"**: `IJ.java:124` gives `df[0]` HALF_UP and no other format.
+    # It read `"2"` here until [#431](https://github.com/aseeber/PyFiji/issues/431), which
+    # measured it — and the rounding is exactly what makes this test's claim worth having,
+    # because a display string that moved the value by half is the one a reparse would lose.
+    d.add_numeric_field("Increment:", 2.5, 0)
+    assert d.cells[1].text == "3"
+    assert d.get_next_number() == 2.5               # not 3.0
 
 
 def test_an_edited_field_is_parsed_and_a_bad_one_is_nan():
