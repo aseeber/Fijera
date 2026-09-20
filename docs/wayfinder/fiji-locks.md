@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 37 |
+| neither | nothing shared | 38 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -272,6 +272,40 @@ read out of `ClassLoader.findLoadedClass` because that is the only way to ask *"
 touch `ij.Menus`"* which is not itself a touch. `--measure` refuses the reference on either,
 which matters here more than usual: a run that had initialised `Menus` would have measured
 this install's own accelerators and reported them as ij1's.
+
+*37 → 38 with [#379](https://github.com/aseeber/PyFiji/issues/379)*, a **ninth** consecutive
+**neither**, and the second oracle in this bucket to build a real `java.awt.Dialog` — sixteen
+of them, on #413's finding three entries above that the line which puts a window on the desktop
+is `setVisible` and not `new`. What it adds is that it drives them **through the plugin's own
+package-private `showDialog(ImageProcessor)`** rather than through the class's public entry
+point: `ij.plugin.Scaler.run` would have gone on to change an image and open a window, and
+`showDialog` alone settles the twenty fields the dialog is for and stops. So a reference that
+needed the dialog's *arithmetic* — which width, which scale factor, which interpolation — took
+it without ever reaching the command.
+
+It is also the first entry here that had to **reset the class between cases**. `Scaler` keeps
+nine `private static` fields (`:15-27`) and `showDialog` both reads and writes them, so case N
+would otherwise have measured cases 1..N-1 as much as itself; `resetStatics()` puts all nine
+back by reflection and the `statics` group records what the field initialisers were. That is a
+third use of reflection on this rung after #432's package-private instance field and #338's
+package-private instance method, and it is a *write* where both of those were reads — which is
+the sentence worth having, because a lock census is about what an instrument disturbs. What it
+disturbs is a class's own statics inside a JVM that exits immediately, and nothing else: the
+env table's `prefs.keysBefore`/`keysAfter` are both 0 and `prefs.foreign` is empty.
+
+The suppression is load-bearing in #413's direction rather than in the four earlier entries':
+the thread is renamed `Run$_scaler` and an options string installed, and without that
+`GenericDialog.showDialog` would take `setVisible(true)` instead of `dispose()` and block on a
+modal window nobody is watching. The env table carries `thread.name` for exactly that reason —
+it is a lock claim in the shape of a provenance cell, and `tools/join_keys.py`'s entry for
+`scaler_survey.read_env` is where that is said on the other side.
+
+What it leaves out is the one arm this class has that needs the pointer: `fillWithBackground`
+reaches `Toolbar.getBackgroundColor()`, which is a *colour a user picked in the toolbar*. The
+oracle does reach it — one of sixteen dialog cases sends the `fill` token — and records ij1
+answering; PyFiji refuses by name. That is the reverse of the four entries above, where the
+suppression made an arm unreachable: here the arm is reachable, measured, and refused on the
+port's side rather than on the instrument's.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

@@ -1179,8 +1179,27 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: since #306 the convention in this tree has been to author each one exactly once. The
 #: module's other eight functions are transcription with no refusal in them, and one of them
 #: — `shortcut_lines` — builds every line of the window the row cannot open.
-MODULES = 210               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 253         # defs with a reachable-in-body `raise NotTranscribed`
+#: **210 -> 211, 253 -> 255 and 79 unmoved with
+#: [#379](https://github.com/aseeber/PyFiji/issues/379)** — the **twelfth** relation between
+#: a raise and a row, and the first where the two new raises are in a module the ticket did
+#: not create:
+#:
+#:     new         ij1/scaler.py                      -- one row, and it runs
+#:     new raises  image_processor.scale              -- BICUBIC, two citations, one def
+#:                 scaler._show_dialog                -- fillWithBackground
+#:
+#: **Two defs and three `raise` statements**, which is the distinction this count is made of:
+#: `image_processor.scale` refuses `BICUBIC` twice — once at `ColorProcessor.java:841`'s
+#: early return into `filterRGB(RGB_SCALE)` and once at the grey arms' branch — and one def
+#: is one entry here however many statements are in it.
+#:
+#: **`WHOLE_BODY_REFUSALS` does not move and the new module is the reason**: `scaler.py` is
+#: 706 lines of transcription with one branch that refuses, so neither of its two defs is an
+#: address. That is the opposite shape from #338's, whose one raise was its whole method, and
+#: the two together are what the pair of counts is for — a module can add a refusal without
+#: adding a gap, and #338 added a gap that was nothing but the refusal.
+MODULES = 211               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 255         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

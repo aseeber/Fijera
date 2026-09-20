@@ -623,20 +623,24 @@ POPULATION = {
     # dict it writes. Eight tickets running, this pin has only ever moved on the join side;
     # a survey that starts counting something is the other way it can move, and the two
     # numbers are pinned separately so that one moving alone is legible.
-    "sites": 102,
-    "groups": 77,
-    "files": 39,
+    # #379 is the tenth and moves `sites`, `groups` and `files` by one each and
+    # `accumulators` not at all: `scaler_survey.compare` tallies with three bare `+= 1`
+    # counters over locals rather than with a `counts.get(g, 0) + 1`, so `_accumulates` has
+    # nothing to see. Ten tickets running and the join side has moved on all ten.
+    "sites": 103,
+    "groups": 78,
+    "files": 40,
     "accumulators": 6,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
     # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is a sixth, and
-    # #338's `command-lister-env.tsv` the latest; every one of them moves these two for the
-    # same reason: the table is new to the tree, so a `read_env` that resolves to it is a join
-    # this population had not counted.
-    "measured": 72,
-    "tables": 72,
+    # #338's `command-lister-env.tsv` a seventh, and #379's `scaler-env.tsv` the latest; every
+    # one of them moves these two for the same reason: the table is new to the tree, so a
+    # `read_env` that resolves to it is a join this population had not counted.
+    "measured": 73,
+    "tables": 73,
     "colliding": 1,
 }
 
@@ -823,6 +827,24 @@ KEYED = (
           'asset:command-effects.tsv'),
     Keyed('sampled_cells', 'census', ('label',), 'census_mod.load()', "e['reproduces'] == 'no'",
           'asset:cell-reproducibility.tsv|unreproduced'),
+    # [#379](https://github.com/aseeber/PyFiji/issues/379)'s is the **tenth** consecutive
+    # ticket of this shape, and what it adds is the cell that made the check *stricter* than
+    # `prefs.loaded` could be. #426 had already replaced the size test with a key-set test —
+    # `ij.gui.PointRoi`'s static initialiser writes two keys into `ijPrefs` without reading
+    # the file, so a non-empty table is not a loaded one — and this env table carries
+    # `prefs.foreign` as the difference, with `compare` refusing outright when it is not `-`.
+    # The key that is only this one's is `thread.name`: `Macro.getOptions` gates on the
+    # thread's name (`Macro.java:86-95`), so an oracle that drives a `GenericDialog` under
+    # macro options without renaming its thread blocks inside a real modal `setVisible(true)`
+    # until it is killed. Recording the name is how the committed table says the run took the
+    # suppressed arm rather than the one that puts a window on somebody's desktop — a lock
+    # claim, like `shadows_survey`'s `ij.instance` above, and for a sharper reason.
+    #
+    # `read_reference` beside it keys on nothing, as `convolver_survey`'s and
+    # `salt_and_pepper_survey`'s do: 420 rows answered by driving PyFiji in the table's own
+    # order, so it is a list and never a map.
+    Keyed('scaler_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')", '',
+          'asset:scaler-env.tsv'),
     Keyed('settle_and_sweep', 'env', ('key',), '_read(ENV)', '',
           'asset:settle-and-sweep-env.tsv'),
     # Fourth instance of `convert32_survey`'s shape, and the fourth consecutive ticket to
