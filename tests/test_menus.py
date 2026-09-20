@@ -92,7 +92,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_
                         images_to_stack, next_image_opener, shadows,
                         stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
-                        frame_commands, gel_analyzer, hyper_stack_maker, lut_viewer,
+                        frame_commands, gaussian_blur_3d, gel_analyzer,
+                        hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
                         hotkeys, image_math, imagej, imagej_updater, java_properties,
@@ -5056,6 +5057,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It does not move `- UNBUILT_ARMS`: the class backs one
                                   # label, so there is no second arm of it to be unbuilt.
                                   - len(stack_statistics.MENU_ROWS)
+                                  # **`- len(gaussian_blur_3d.MENU_ROWS)` as of
+                                  # [#366](https://github.com/aseeber/PyFiji/issues/366)**,
+                                  # one row off `NotBuilt` and one onto `runs`. Its class is
+                                  # two halves and only one of them was here: the x/y blur is
+                                  # `ij.plugin.filter.GaussianBlur`, built with #87, and the
+                                  # z blur goes through `ImageStack.getVoxels` and
+                                  # `setVoxels`, **two methods this port did not have**. So
+                                  # this term is the opposite of the one above it -- the row
+                                  # cost no new algorithm and two new methods of a class that
+                                  # had been here since #88.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: the class backs one
+                                  # label, so there is no second arm of it to be unbuilt.
+                                  - len(gaussian_blur_3d.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5592,6 +5607,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # complete on the first landing, and the reason is that the
                                # class it delegates to had already been built and measured.
                                + len(stack_statistics.MENU_ROWS)
+                               # **`+ len(gaussian_blur_3d.MENU_ROWS)` as of
+                               # [#366](https://github.com/aseeber/PyFiji/issues/366)**, the
+                               # same spelling a fifth time and for the same reason -- one
+                               # label, nothing to disambiguate, no `BUILT_LABELS`.
+                               #
+                               # What this term adds to the four above it is that its module
+                               # refuses nothing **and neither do the two `ImageStack`
+                               # methods it needed**: `image_stack.get_voxels` and
+                               # `set_voxels` raise `IndexError` where ij1 raises and drop
+                               # where ij1 drops, so `port_barrier.REFUSING_DEFS` does not
+                               # move for this landing either. A raise that is ij1's own is
+                               # not a refusal.
+                               + len(gaussian_blur_3d.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5893,6 +5921,13 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: it moves *this* pin depends on what else is left in its submenu at that tier. The wider
 #: sentence above is left standing with this correction under it rather than rewritten,
 #: because a prediction that failed is worth more where it was made.
+#:
+#: **Unmoved at 53 by [#366](https://github.com/aseeber/PyFiji/issues/366) as well**, the
+#: narrower rule's third instance and the second one where it predicts the answer rather
+#: than records it: `Process > Filters @ specimen-dependent` still holds `Convolve...`'s
+#: neighbours and the rest of that submenu's unbuilt rows, so taking
+#: `Gaussian Blur 3D...` out of it empties nothing. Two landings of this shape have now
+#: moved the pin and two have not, and which it is has never once depended on the class.
 BACKLOG_GROUPS = 53
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
@@ -6436,7 +6471,15 @@ BACKLOG_GROUPS = 53
 #: `limitToThreshold && ip.isThreshold()` — and a backlog count cannot see the difference
 #: between a ticket that wrote 360 lines and one that changed an `and`. That is the general
 #: form and the reason this pin has never been a ticket's oracle.
-BACKLOG_ROWS = 200
+#:
+#: **200 -> 199 with [#366](https://github.com/aseeber/PyFiji/issues/366)**, one row again,
+#: and the ratio is a third shape: 1,455 measured reference cells for one row, of which 530
+#: are two methods of a class that is **not the one the ticket is named after**.
+#: `ij.plugin.GaussianBlur3D`'s z pass goes through `ImageStack.getVoxels` and `setVoxels`,
+#: and this port had neither; a backlog count sees one row move and cannot see that what
+#: moved it was an `ImageStack` gap. Three consecutive entries, three different relations
+#: between a row and what it cost, and the pin has told a reader nothing about any of them.
+BACKLOG_ROWS = 199
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7207,8 +7250,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: `TICKETS_BY_SUBMENU` unmoved at 21 for the third landing running — the same signature the
 #: two entries above have, and three consecutive instances is what turns the sentence about
 #: two partitions into something a reader can rely on.
-TICKETS = 72
-TICKETS_BY_CLASS = 51
+#:
+#: **72 -> 71 and 51 -> 50 with [#366](https://github.com/aseeber/PyFiji/issues/366)**, with
+#: `TICKETS_BY_SUBMENU` unmoved at 21 for the **fourth** landing running. The signature is
+#: now four deep and has never once broken, which is as close to a rule as a pin gets: a
+#: class ticket lifted out by ADR 0014:141 moves `TICKETS` and `TICKETS_BY_CLASS` together
+#: and leaves the submenu partition alone, because the row it retires was never in a submenu
+#: ticket to begin with.
+TICKETS = 71
+TICKETS_BY_CLASS = 50
 TICKETS_BY_SUBMENU = 21
 
 
@@ -7498,7 +7548,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # time such a ticket is discharged without emptying its submenu key. Ten landings in a row
     # happened not to be that case; this one is, and the number is asserted rather than
     # computed-and-described for exactly this reason.
-    assert TICKETS - len(span_only) == 25, "computed, because writing it down went stale twice"
+    #
+    # **25 -> 24 with [#366](https://github.com/aseeber/PyFiji/issues/366), and it is the
+    # entry above happening twice in a row.** `ij.plugin.GaussianBlur3D` backs one
+    # specimen-dependent row and is not the last of `Process > Filters @
+    # specimen-dependent`, which still holds `Convolve...`'s neighbours -- the same shape as
+    # #392's, from a different submenu. Two consecutive instances of a case that took eleven
+    # landings to appear once, so the sentence above is now describing a recurrence rather
+    # than an exception, and the narrower rule it settled on is the one that held.
+    assert TICKETS - len(span_only) == 24, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
