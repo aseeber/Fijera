@@ -346,10 +346,18 @@ def test_the_population_is_four_times_the_tickets_figure():
     # groups the usual way *and* tallies a second dict beside it — `gated`, the cells waiting
     # on `GenericDialog.addSlider`. A survey whose row refuses has two counters because it
     # has two answers to report.
-    assert len(found) == 106
-    assert len({s.tool for s in found}) == 43
-    assert len(jk.groups(found)) == 81
-    assert len(jk.accumulators()) == 10
+    #
+    # 106 -> 107, 43 -> 44 and 81 -> 82 with
+    # [#411](https://github.com/aseeber/PyFiji/issues/411):
+    # `background_subtracter_survey.read_env` keys `background-subtracter-env.tsv` on `key`,
+    # the fourteenth of that shape. `accumulators` moves by **one**, 10 -> 11, which is the
+    # other half of the entry above: that survey's row refuses and keeps a second `gated`
+    # tally, this one's runs and keeps only `counts`. So the pair of pins now separates a
+    # refusing row from a running one without either number being about refusal.
+    assert len(found) == 107
+    assert len({s.tool for s in found}) == 44
+    assert len(jk.groups(found)) == 82
+    assert len(jk.accumulators()) == 11
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -928,7 +936,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "106 sites in 43 file(s), 81 groups" in out
+    assert "107 sites in 44 file(s), 82 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -942,7 +950,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "10 counter(s) excluded" in out
+    assert "11 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed

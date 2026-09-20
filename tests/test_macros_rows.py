@@ -561,7 +561,22 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # but the recording is the **dialog's** and not this class's, so there is no
     # `Recorder.record` call in `Rotator.java`'s 203 lines to transcribe. A module that
     # named the recorder here would be claiming a call site the class does not have.
-    assert (recorder_hits, total) == (45, 214)
+    #
+    # **The denominator alone a third time with
+    # [#411](https://github.com/aseeber/PyFiji/issues/411), 214 -> 216**, and it moves by
+    # **two** where every landing in this chain has moved it by one. One of the two is
+    # `ij1/background_subtracter.py`, which is #431's reason exactly — the class has a dialog
+    # and `GenericDialog.showDialog` records it, so there is no `Recorder.record` in
+    # `BackgroundSubtracter.java` to transcribe. The other is `ij1/java_color.py`, and it is
+    # the first module to widen this population **without being a port of ij1 at all**:
+    # `java.awt.Color` has no recorder to name and no interpreter to answer, so it is a
+    # denominator entry that could never have been a numerator one.
+    #
+    # That is worth the line because the ratio this pin reports is *of the port*, and the
+    # port's population now includes three modules (ADR 0015's) whose subject cannot name
+    # either word. The number to read is still the tool's; what the entry records is that one
+    # of its two directions has a floor nobody put there on purpose.
+    assert (recorder_hits, total) == (45, 216)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
