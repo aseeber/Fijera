@@ -609,6 +609,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     is `PlugInFilterRunner`'s type check answering `DOES_8G+DOES_8C`. The reference reaches the
     same declaration from underneath, as the `ClassCastException` at `SaltAndPepper.java:27`
     that fires when nothing checks first.
+
+    **Fifty-two to fifty-three with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and
+    the seventeenth reading is the plainest one this list has: `Statistics` is the first built
+    row whose **entire** observable is the Results table. Its cell is `rtn`, `rthead` and `rt`,
+    all three of them keys `cs.PRODUCED` has no channel for, so it lands on `blind` as well —
+    and unlike every other blind entry here, nothing was lost in the recording. The row did
+    exactly what it does; this instrument simply does not read tables.
+
+    That is a different absence from `Montage to Stack...`'s, three entries down, where the
+    cell is a notice call the census cannot speak. Here the census can see the table *moved*
+    (`rtn=2>3` in the `obs_a` column) and cannot see what it moved to, which is the one thing
+    the row is for. `tests/test_stack_statistics.py` grades it against 2,570 reference cells
+    instead, `col.Voxels` through `col.Median` among them — so the reading is not that the row
+    is ungraded, it is that **the cell and the grading are in different instruments**, and this
+    list is the place that says which rows that is true of.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -628,7 +643,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 52, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 53, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -689,7 +704,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Shadows Demo",
                              "Skeletonize", "Split Channels",
                              "Stack From List...",
-                             "Stack to RGB", "Straighten...", "Summarize",
+                             "Stack to RGB",
+                             # **#392's one, and it is the first row on this list whose whole
+                             # observable is the Results table** -- see the docstring's
+                             # seventeenth reading.
+                             "Statistics",
+                             "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
         "and forty-one with nothing answerable beside it")
@@ -733,8 +753,14 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # #321's, and the shortest cell on the list: a window and nothing else, where the ten
     # above carry a log line and a throw with theirs.
     assert shapes["Find Commands..."] == ("wins",), "and this one is a window alone"
-    assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 2, (
-        "and two are #327's, the system results table read three ways")
+    # **Two to three with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and the third
+    # is the first of them that *writes* the table rather than clearing or summarising it:
+    # #327's pair are `Clear Results` and `Summarize`, whose cells are this shape because the
+    # table they leave behind is the whole effect. `Statistics` adds a row to it. So the shape
+    # is not "a row that manages the results table" — it is **any** row whose only observable
+    # is that table, and this instrument reads all three the same way, which is not at all.
+    assert list(shapes.values()).count(("rt", "rthead", "rtn")) == 3, (
+        "and three are the system results table read three ways")
 
 
 @pytest.mark.parametrize("which", ["a", "b"])

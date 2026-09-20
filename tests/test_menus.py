@@ -105,7 +105,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, salt_and_pepper,
                         scale_dialog, scaler, specify_roi, straightener,
-                        simple_commands, stack_editor, stack_reverser, substack_maker,
+                        simple_commands, stack_editor, stack_reverser, stack_statistics,
+                        substack_maker,
                         text_file_reader, text_reader,
                         thread_lister, thresholder, window_organizer, xy_reader, zoom)
 
@@ -5037,6 +5038,24 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # label rather than an arm of a multi-label class, and it
                                   # is the absence `image_processor.resize` already names.
                                   - len(scaler.MENU_ROWS)
+                                  # **`- len(stack_statistics.MENU_ROWS)` as of
+                                  # [#392](https://github.com/aseeber/PyFiji/issues/392)**,
+                                  # one row off `NotBuilt` and one onto `runs`. The term is
+                                  # one label and the class behind it was **already here**:
+                                  # `ij.process.StackStatistics` landed with #358 for
+                                  # `ij.plugin.ContrastEnhancer`'s *Use stack histogram* box,
+                                  # so this is the first term in this expression whose row
+                                  # cost no algorithm at all. What it cost was one
+                                  # conjunction — `image_statistics._limit_to_threshold` had
+                                  # refused on the `LIMIT` bit where ij1 spends it on
+                                  # `limitToThreshold && ip.isThreshold()`
+                                  # (`StackStatistics.java:36`, `:168`, `:250`), and
+                                  # `ij.plugin.Stack_Statistics` is the only class in 1.54p
+                                  # that turns that bit on by itself.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: the class backs one
+                                  # label, so there is no second arm of it to be unbuilt.
+                                  - len(stack_statistics.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5561,6 +5580,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # that raise — and it is why a reader looking for this row's
                                # one refusal will not find it in any term of this expression.
                                + len(scaler.MENU_ROWS)
+                               # **`+ len(stack_statistics.MENU_ROWS)` as of
+                               # [#392](https://github.com/aseeber/PyFiji/issues/392)**, the
+                               # same spelling a fourth time and for the same reason — one
+                               # label, nothing to disambiguate, no `BUILT_LABELS`.
+                               #
+                               # What this term adds to the three above it is that its module
+                               # refuses **nothing**, not even a branch: `stack_statistics.py`
+                               # holds no `raise` and `port_barrier.REFUSING_DEFS` does not
+                               # move for it. It is the first row here whose transcription is
+                               # complete on the first landing, and the reason is that the
+                               # class it delegates to had already been built and measured.
+                               + len(stack_statistics.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -5849,6 +5880,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: ticket queue are two different partitions of the same rows, and a specimen-dependent row
 #: whose class backs only it empties a group without emptying a submenu ticket.** Every
 #: landing of that shape from here will move this pin and leave `TICKETS_BY_SUBMENU` alone.
+#: **Unmoved at 53 by [#392](https://github.com/aseeber/PyFiji/issues/392), and the sentence
+#: above predicted otherwise.** It says *every landing of that shape from here will move this
+#: pin*; #392 is exactly that shape — a specimen-dependent row whose class backs only it,
+#: lifted out by ADR 0014:141 — and the pin did not move, because a **group** is a
+#: `(submenu, tier)` key and not a class. `Image > Stacks @ specimen-dependent` still holds
+#: `Reslice [/]...`, `Z Project...`'s neighbours and the rest of that submenu's unbuilt rows,
+#: where `Image @ specimen-dependent` had only `Scale...` left in it.
+#:
+#: So the rule that survives two landings is the narrower one: a class ticket of this shape
+#: always moves `TICKETS` and `TICKETS_BY_CLASS` and never `TICKETS_BY_SUBMENU`, and whether
+#: it moves *this* pin depends on what else is left in its submenu at that tier. The wider
+#: sentence above is left standing with this correction under it rather than rewritten,
+#: because a prediction that failed is worth more where it was made.
 BACKLOG_GROUPS = 53
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
@@ -6383,7 +6427,16 @@ BACKLOG_GROUPS = 53
 #: evidence is not *what the pixels became* but *which stream produced them*. A backlog count
 #: is a count of rows and says nothing about that, which is the general form and the reason
 #: this pin has never been the ticket's oracle.
-BACKLOG_ROWS = 201
+#:
+#: **201 -> 200 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, one row again,
+#: and the ratio goes the other way from the entry above: 2,570 measured reference cells for
+#: one row, and **none of the algorithm behind it was written by that ticket**.
+#: `ij.process.StackStatistics` arrived with #358 for a different row's checkbox. What #392
+#: bought with 2,570 cells was the right to narrow one guard — from the `LIMIT` bit to ij1's
+#: `limitToThreshold && ip.isThreshold()` — and a backlog count cannot see the difference
+#: between a ticket that wrote 360 lines and one that changed an `and`. That is the general
+#: form and the reason this pin has never been a ticket's oracle.
+BACKLOG_ROWS = 200
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7149,8 +7202,13 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #:
 #: Read against #427's entry three up, which named `Process > Noise @ specimen-dependent` as
 #: one of three keys *still holding rows of other classes*: this is the row it was holding.
-TICKETS = 73
-TICKETS_BY_CLASS = 52
+#:
+#: **73 -> 72 and 52 -> 51 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, with
+#: `TICKETS_BY_SUBMENU` unmoved at 21 for the third landing running — the same signature the
+#: two entries above have, and three consecutive instances is what turns the sentence about
+#: two partitions into something a reader can rely on.
+TICKETS = 72
+TICKETS_BY_CLASS = 51
 TICKETS_BY_SUBMENU = 21
 
 
@@ -7427,7 +7485,20 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # and `ij.plugin.filter.Filters` spans **three submenus at one tier**. Both clauses of
     # #142's rule have now earned a ticket that was built and retired, which is as much as
     # this block can say about why the unit is a class and not a submenu.
-    assert TICKETS - len(span_only) == 26, "computed, because writing it down went stale twice"
+    # **26 -> 25 with [#392](https://github.com/aseeber/PyFiji/issues/392) — the first time in
+    # eleven landings this gap has moved at all**, and the reason is the one case the ten
+    # entries below could not produce. Every previous one-row class was the *last* row of its
+    # submenu key, so building it emptied a ticket under both rules and the two counts fell
+    # together. `ij.plugin.Stack_Statistics` is the last row of its class and **not** of
+    # `Image > Stacks @ specimen-dependent`, which still holds `Reslice [/]...` and its
+    # neighbours — so the chosen rule loses a ticket and the rival rule loses nothing.
+    #
+    # The gap is therefore not the invariant ten repetitions made it look like. What it counts
+    # is tickets the `measures` clause raises that `spans` would not, and it falls by one every
+    # time such a ticket is discharged without emptying its submenu key. Ten landings in a row
+    # happened not to be that case; this one is, and the number is asserted rather than
+    # computed-and-described for exactly this reason.
+    assert TICKETS - len(span_only) == 25, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -7460,6 +7531,19 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # key too. Two one-row classes, two submenu keys emptied, no gap movement either time —
     # which is the strongest evidence yet that the gap of 26 is about *spanning* classes and
     # that a one-row class cannot move it whatever else it does.
+    #
+    # **Unmoved at 47 by [#392](https://github.com/aseeber/PyFiji/issues/392), which is the
+    # landing that broke the gap above.** `ij.plugin.Stack_Statistics` backs one row, so
+    # `spans` is idle and `measures` raises the ticket — the same cause as the two entries
+    # above — but its submenu key is **not** emptied by building it, because
+    # `Image > Stacks @ specimen-dependent` still holds `Reslice [/]...` and the rest. So the
+    # rival rule keeps its ticket and this pin does not move while `TICKETS` does.
+    #
+    # That is the case the two entries above could not distinguish, and the sentence they
+    # ended on — *the strongest evidence yet that the gap of 26 is about spanning classes* —
+    # was reading two instances of one half of the one-row case as the whole of it. Left
+    # standing with this note under it, because a conclusion that overreached is worth more
+    # where it was drawn.
     assert len(span_only) == 47
     owed = collections.defaultdict(set)
     for row in backlog:
@@ -7481,8 +7565,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # group is the one place the `measures` clause was buying a *second* reference rather than
     # a first, and there was only ever one row on the other side of it.
     assert sum(1 for v in owed.values() if len(v) > 1) == 9
-    assert max(len(v) for v in owed.values()) == 8, (
-        "`Image > Stacks @ specimen-dependent` is 10 rows and eight references")
+    # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
+    # same event the gap above records, seen from a third side. The widest key is still
+    # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under
+    # the `spans`-only rule that key would still owe a ticket and still owe references for
+    # `ij.plugin.Slicer`, `ij.plugin.Projector`, `ij.plugin.MontageMaker` and the rest — which
+    # is exactly why `span_only` held while `TICKETS` fell.
+    assert max(len(v) for v in owed.values()) == 7, (
+        "`Image > Stacks @ specimen-dependent` is 9 rows and seven references")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.

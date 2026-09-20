@@ -292,7 +292,15 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     win, leaves, _commands = _tree()
     drawn = _marked_paths(win)
     by_path = {r["path"]: r for r in leaves}
-    assert len(drawn) > 200, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    #
+    # **And it was again, by [#392](https://github.com/aseeber/PyFiji/issues/392), which landed
+    # on exactly 200 — one row unmarked, `200 > 200` false, and the paragraph above predicted
+    # it a second time.** Lowered to `> 150`, and the step is larger than #370's on purpose:
+    # the queue that feeds this countdown is now 72 tickets, so a guard set one round number
+    # below today's figure buys about as many landings as the last one did and will be tripped
+    # by the same countdown either way. The bet has not changed and neither has the only
+    # direction it can move in.
+    assert len(drawn) > 150, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     assert ran == [], f"{len(ran)} marked rows do not refuse when clicked: {ran}"
     del win

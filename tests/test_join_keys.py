@@ -326,10 +326,15 @@ def test_the_population_is_four_times_the_tickets_figure():
     it, which is the kind of thing a population count cannot see and an entry can.
     """
     found = jk.sites()
-    assert len(found) == 103
-    assert len({s.tool for s in found}) == 40
-    assert len(jk.groups(found)) == 78
-    assert len(jk.accumulators()) == 6
+    # 103 -> 104, 40 -> 41 and 78 -> 79 with
+    # [#392](https://github.com/aseeber/PyFiji/issues/392): `stack_statistics_survey.read_env`
+    # keys `stack-statistics-env.tsv` on `key`, the eleventh of that shape. `accumulators`
+    # moves with it, 6 -> 7, for #338's reason and not #379's — `compare` tallies its groups
+    # with `counts.get(g, 0) + 1`, the expression that reads the dict it writes.
+    assert len(found) == 104
+    assert len({s.tool for s in found}) == 41
+    assert len(jk.groups(found)) == 79
+    assert len(jk.accumulators()) == 7
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -908,7 +913,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "103 sites in 40 file(s), 78 groups" in out
+    assert "104 sites in 41 file(s), 79 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -922,7 +927,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "6 counter(s) excluded" in out
+    assert "7 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed
