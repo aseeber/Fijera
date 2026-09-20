@@ -657,10 +657,16 @@ POPULATION = {
     # -- and by **one** where #431's moved it by two, because this survey's row does not
     # refuse and so has no second tally to keep. Fourteen consecutive increments of one
     # shape, and the only number worth trusting is the one the tool prints.
-    "sites": 107,
-    "groups": 82,
-    "files": 44,
-    "accumulators": 11,
+    # [#446](https://github.com/aseeber/PyFiji/issues/446)'s `transformer-env.tsv` is the
+    # **fifteenth** consecutive `read_env`, and its `accumulators` increment is #411's
+    # single rather than #431's double for the same reason: `compare` tallies its eight
+    # groups with one `groups.get(...) + 1` and has no refusing row to keep a second count
+    # of. The shape has now repeated so often that the only thing worth reading off this
+    # comment is where to read the numbers instead, which is the tool.
+    "sites": 108,
+    "groups": 83,
+    "files": 45,
+    "accumulators": 12,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -668,18 +674,18 @@ POPULATION = {
     # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is a sixth, and
     # #338's `command-lister-env.tsv` a seventh, #379's `scaler-env.tsv` an eighth, and
     # #392's `stack-statistics-env.tsv` a ninth, #366's `gaussian-blur-3d-env.tsv` a tenth,
-    # #431's `rotator-env.tsv` an eleventh and #411's `background-subtracter-env.tsv` the
-    # latest; every one of them moves these two for the same reason: the table is new to
-    # the tree, so a `read_env` that resolves to it is a join this population had not
-    # counted.
+    # #431's `rotator-env.tsv` an eleventh, #411's `background-subtracter-env.tsv` a
+    # twelfth and #446's `transformer-env.tsv` the latest; every one of them moves these two
+    # for the same reason: the table is new to the tree, so a `read_env` that resolves to it
+    # is a join this population had not counted.
     #
     # **These two move only once the `Keyed` below resolves the join**, which is worth
     # writing down because it makes the order of a landing's edits observable: with the
     # site in the tree and no resolution for it, `sites`/`groups`/`files` move and these
     # two do not, and the tool prints `unclassified` beside them. Read them off
     # `python tools/join_keys.py`, after the resolution and not before.
-    "measured": 77,
-    "tables": 77,
+    "measured": 78,
+    "tables": 78,
     "colliding": 1,
 }
 
@@ -944,6 +950,16 @@ KEYED = (
     Keyed('static_writers', 'old_env', ('what',),
           "csv.DictReader(io.StringIO(text), delimiter='\\t')", '',
           'old:docs/wayfinder/command-effects-env.tsv'),
+    # [#446](https://github.com/aseeber/PyFiji/issues/446)'s. Keyed on `key` like every env
+    # table here, and its `thread` cell reads **`main`** -- which is the one row of it worth
+    # a sentence, because the oracle spends three of its eight groups renamed
+    # `Run$_transformer` so that `Macro.getOptions` answers and `IJ.setupDialog:1271` never
+    # reaches its `YesNoCancelDialog`. The rename is scoped to those groups and restored
+    # before the writer runs, so this cell records that the suppression was **not** left on
+    # globally; the claims that the run took no desktop are `ij.instance` and `headless`
+    # beside it, and `prefs.keysAfter` that it read no preference.
+    Keyed('transformer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:transformer-env.tsv'),
     Keyed('window_census', 'findings', ('label', 'pass'), "driven(read('order'))", '',
           'asset:window-census.order.tsv|driven'),
     Keyed('window_census', 'findings', ('label', 'pass'), "driven(read('reset'))", '',

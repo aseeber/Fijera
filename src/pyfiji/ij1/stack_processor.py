@@ -65,7 +65,7 @@ import math
 
 import numpy as np
 
-from pyfiji.ij1 import array_util, image_processor, image_stack
+from pyfiji.ij1 import array_util, image_processor, image_stack, macro
 from pyfiji.ij1.ij import IJ
 
 #: `Filters3D`'s six constants, re-exported the way `StackProcessor.java:13-14` does it —
@@ -176,20 +176,26 @@ class StackProcessor:
     passes one, and `applyTable` is why: `process` reads the caller's processor for its roi
     and its interpolation setting before touching a slice.
 
-    Six of the fourteen methods `StackProcessor.java` declares — `applyTable`, `filter3D`,
-    **both `resize` overloads**, `crop` and the three-argument `scale`. The first four came
+    Eight of the fourteen methods `StackProcessor.java` declares — `applyTable`, `filter3D`,
+    **both `resize` overloads**, `crop`, the three-argument `scale`, and `rotateRight` and
+    `rotateLeft`. The first four came
     from [#377](https://github.com/aseeber/PyFiji/issues/377) for `Image ▸ Adjust ▸ Size...`
     and `Image ▸ Crop`; `crop` from
     [#336](https://github.com/aseeber/PyFiji/issues/336) for
     `Image ▸ Stacks ▸ Tools  ▸ Montage to Stack...`, whose `makeStack` is its **only** caller
     in the pinned tree; `scale` from
     [#379](https://github.com/aseeber/PyFiji/issues/379) for `Image ▸ Scale...`, whose
-    `Scaler.scale:202` is likewise its only caller. `rotate`, `flip`, `invert` and `copyBits`
-    are absent rather than stubbed; `process` exists as much as `apply_table` and `scale`
-    between them need it. (Fourteen is a hand count — sixteen `public` declarations in the
-    pinned 1.54p file, less the two constructors. Nothing derives it, so it goes stale if ij1
-    adds one. This sentence said *"two of ij1's twelve"* before, and twelve matches no
-    counting of that file.)
+    `Scaler.scale:202` is likewise its only caller; the rotating pair from
+    [#446](https://github.com/aseeber/PyFiji/issues/446) for
+    `Image ▸ Transform ▸ Rotate 90 Degrees Right` and its mirror, whose
+    `Transformer.run:45-57` is the only caller and uses **both**. `flip`, `invert` and
+    `copyBits` are absent rather than stubbed; `process` exists as much as `apply_table` and
+    `scale` between them need it, and `rotate90Degrees` is here under its own name because it
+    is the package-private one the pair delegate to. (Fourteen is a hand count — sixteen
+    `public` declarations in the pinned 1.54p file, less the two constructors, and
+    `rotate90Degrees` is not among them. Nothing derives it, so it goes stale if ij1 adds one.
+    This sentence said *"two of ij1's twelve"* before, and twelve matches no counting of that
+    file.)
     """
 
     def __init__(self, stack: image_stack.Stack, ip=None):
@@ -456,6 +462,78 @@ class StackProcessor:
             IJ.show_progress(i / self.n_slices)                  # :148
         IJ.show_progress(1.0)                                    # :150
         return stack2                                            # :151
+
+    def rotate_90_degrees(self, clockwise: bool) -> image_stack.Stack:
+        """rotate90Degrees, `:154-176` — `resize`'s loop with a different middle, twice over.
+
+            ImageStack stack2 = new ImageStack(stack.getHeight(), stack.getWidth());
+            if (ip==null) ip = stack.getProcessor(1).duplicate();
+            for (int i=1; i<=nSlices; i++) {
+                showStatus("Rotate: ",i,nSlices);
+                ip.setPixels(stack.getPixels(1));
+                String label = stack.getSliceLabel(1);
+                stack.deleteSlice(1);
+                if (clockwise) ip2 = ip.rotateRight(); else ip2 = ip.rotateLeft();
+                if (ip2!=null) stack2.addSlice(label, ip2);
+                if (!Interpreter.isBatchMode()) IJ.showProgress((double)i/nSlices);
+            }
+            if (!Interpreter.isBatchMode()) IJ.showProgress(1.0);
+
+        **Package-private**, with `rotateRight()` and `rotateLeft()` (`:178-184`) the two
+        public doors, so the boolean never crosses the class boundary — which is why the two
+        one-line methods below exist rather than a `clockwise=` keyword on this one.
+
+        **The one thing it does that `resize` and `crop` do not: it gates the progress bar on
+        batch mode** (`:170-174`). `showStatus` at `:160` is *not* gated, so a batch macro
+        still writes `Rotate: 3/8` to the status line and draws no bar — two calls, one
+        condition between them, and ij1 put the condition on only one. `applyTable`,
+        `resize` and `crop` all call `IJ.showProgress` unguarded, so this is the single
+        method of the five where the flag reaches the bar.
+
+        **The output's dimensions come off the *stack*, not off the processor** (`:155`):
+        `new ImageStack(stack.getHeight(), stack.getWidth())`, so a stack whose slices
+        disagree with its own declared size would build an output sized by the declaration
+        and fill it with processors sized by the pixels. Nothing in ij1 can produce that
+        pair, and it is named because `resize` at `:111` takes its two numbers from the
+        *arguments* instead and reads as the same statement.
+
+        Everything else is `resize`'s: it **empties the stack it was given** one slice at a
+        time, always reading slice 1 (`:161-163`), so the labels come out in order; `nSlices`
+        is the constructor's snapshot (`:35`), fixed while the source shrinks under it; and
+        the single `self.ip` carries slice 1's palette and display range onto every slice,
+        because `setPixels` swaps only the array. `if (ip2!=null)` at `:168` cannot be false
+        — `image_processor.rotate_right` either returns a plane or raises, and ij1's returns
+        null on no path this method can reach.
+
+        `Transformer.run:45-57` is the only caller in the pinned tree, through both doors
+        ([#446](https://github.com/aseeber/PyFiji/issues/446)).
+        """
+        stack2 = image_stack.Stack(self.stack.height, self.stack.width, None)   # :155
+        if self.ip is None:                                      # :157-158
+            source = self.stack.get_processor(1)
+            self.ip = source.like(np.array(source.pixels, copy=True))
+        turn = (image_processor.rotate_right if clockwise        # :164-167
+                else image_processor.rotate_left)
+        for i in range(1, self.n_slices + 1):                    # :159
+            IJ.show_status(f"Rotate: {i}/{self.n_slices}")       # :160, showStatus(:208-210)
+            ip = self.ip.like(self.stack.get_pixels(1))          # :161, setPixels
+            label = self.stack.get_slice_label(1)                # :162
+            self.stack.delete_slice(1)                           # :163
+            ip2 = turn(ip)                                       # :165 / :167
+            stack2.add_slice_processor(ip2, label)               # :168-169
+            if not macro.is_batch_mode():                        # :170
+                IJ.show_progress(i / self.n_slices)              # :171
+        if not macro.is_batch_mode():                            # :173
+            IJ.show_progress(1.0)                                # :174
+        return stack2                                            # :175
+
+    def rotate_right(self) -> image_stack.Stack:
+        """rotateRight, `:178-180` — `return rotate90Degrees(true)`, and nothing else."""
+        return self.rotate_90_degrees(True)
+
+    def rotate_left(self) -> image_stack.Stack:
+        """rotateLeft, `:182-184` — `return rotate90Degrees(false)`, and nothing else."""
+        return self.rotate_90_degrees(False)
 
     def filter3D(self, out: image_stack.Stack, radx, rady, radz,
                  zmin: int, zmax: int, which: int) -> None:

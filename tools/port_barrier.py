@@ -1260,8 +1260,22 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: there, and `enlargeImage`'s `sPixels[-1]` is an `IndexError` that is **ij1's own** — a
 #: raise that reproduces a crash is not a refusal, which is #366's ruling on
 #: `image_stack.get_voxels` applied a second time.
-MODULES = 216               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 259         # defs with a reachable-in-body `raise NotTranscribed`
+#: **[#446](https://github.com/aseeber/PyFiji/issues/446) moves `MODULES` and
+#: `REFUSING_DEFS` by one each and `WHOLE_BODY_REFUSALS` by zero**, which is the first
+#: landing to move exactly those two and not the third.
+#:
+#:     new         ij1/transformer.py                 -- four rows, and all four run
+#:     new raises  Transformer.rotate_overlay         -- ij.plugin.RoiRotator, by name
+#:
+#: The third pin stands still for a reason worth keeping: `rotate_overlay` **clears
+#: `firstSlice` and tests the overlay before it refuses** (`Transformer.java:80`, `:89`), so
+#: two statements of the method are reached on every specimen and `claim_audit`'s
+#: whole-body predicate does not see it. `ij1/rotator.py`'s refusal for the same missing
+#: class has the same shape and for the same reason. A landing that added a bare-`raise`
+#: method would have moved all three, and one whose refusal sits under a guard moves two —
+#: which is what the gap between these two numbers has always been measuring.
+MODULES = 217               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 260         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

@@ -338,7 +338,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import fft_custom_filter, image_math
     from pyfiji.ij1 import filler as filler_module
     from pyfiji.ij1 import filters as filters_module
-    from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows
+    from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows, transformer
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -393,12 +393,27 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # for a 32-bit subtract -- is what `:219`'s `getSnapshotPixels()` spends; and
     # `PARALLELIZE_STACKS` is the flag the stack arm would need. Every earlier row here uses
     # one or two of those; this one is the first that would break without all three.
+    #
+    # **[#446](https://github.com/aseeber/PyFiji/issues/446) adds four, and they are the first
+    # rows in this union where `is_filter` sends two of them through the runner to have it do
+    # *nothing at all*.** `Transformer.setup:24` returns `DOES_ALL+NO_UNDO+NO_CHANGES` for
+    # `right` and `left`, so the runner calls `run` once and writes no pixels back — the class
+    # has already replaced the image's stack itself. The predicate is still right and the
+    # runner is still load-bearing, but for the *other* two services: the type gate, and the
+    # single call `NO_CHANGES` without `DOES_STACKS` buys.
+    #
+    # That makes this the sharpest instance of what the entry three up called the right
+    # blindness. `is_filter` asks only whether `setup` exists, and this one class answers two
+    # different flag words depending on its argument — 287/319 for the flips and 415 for the
+    # rest — so a predicate that asked what `setup` *returns* would have to call it before it
+    # could classify the row, and calling it is what `IJ.setupDialog` might put a window up
+    # for. The question `is_filter` declines to ask is the one that cannot be asked safely.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
         edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS) | set(
         shadows.MENU_ROWS) | set(filters_module.MENU_ROWS) | set(
         filler_module.MENU_ROWS) | set(salt_and_pepper.MENU_ROWS) | set(
-        background_subtracter.MENU_ROWS), (
+        background_subtracter.MENU_ROWS) | set(transformer.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -407,8 +422,10 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "cell from Make Binary's — ImageMath's other fourteen as of #307, RankFilters' "
         "nine as of #328, Analyzer's Summarize and Clear Results as of #327, "
         "Binary's nine as of #412, Custom Filter... as of #352, Shadows' nine as of "
-        "#433, Filters' six as of #427, Salt and Pepper as of #432, and "
-        "Subtract Background... as of #411")
+        "#433, Filters' six as of #427, Salt and Pepper as of #432, "
+        "Subtract Background... as of #411, and Transformer's four as of #446 — the first "
+        "rows here where the runner's job on two of them is to call run once and write "
+        "nothing back, because NO_CHANGES is set and the class replaces the stack itself")
     # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s one is the first
     # `PlugInFilter` here whose *dialog runs inside `setup`*, and that is what
     # `is_filter` has to pick it up for**: `FFTCustomFilter` is a plain `PlugInFilter`
@@ -505,7 +522,18 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # service bits on top — and `is_filter` has answered the same way for both, because what
     # it asks is whether the class has a `setup` and never what the `setup` says. That is the
     # seventh time this comment has made that point and the last shape left for it to make.
-    assert len(filters) == 66
+    #
+    # **70 as of [#446](https://github.com/aseeber/PyFiji/issues/446)**, and it is the first
+    # entry here to move this number by more than one — four rows, one class. The shape the
+    # entry above called the last one left turns out not to have been: `Transformer` answers
+    # **two different flag words** depending on its argument (287 or 319 for the flips, 415
+    # for the rest), so this is the first row set in the union where the declaration is not a
+    # property of the class at all. `is_filter` is blind to that too, and this time the
+    # blindness is load-bearing rather than merely harmless: reading the flag word means
+    # calling `setup`, and `setup:22` is `IJ.setupDialog`, which for a click on a stack puts a
+    # `YesNoCancelDialog` on the screen. A predicate that classified by the return value would
+    # have to open a window to classify a row.
+    assert len(filters) == 70
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.
