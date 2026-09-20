@@ -1150,7 +1150,26 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # The two mechanisms that gate a widget now gate two rows each, which is the first time
     # this queue has held a *pair* of pairs — and it is the argument for pricing a mechanism
     # rather than a row: one measured `java.awt.Scrollbar` turns two rows green.
-    assert sum(counts) == len(live) == 109, (
+    #
+    # **109 -> 119 with [#449](https://github.com/aseeber/PyFiji/issues/449)**, and it is the
+    # largest single arrival this queue has ever had — ten labels at once, all on
+    # `ij.io.SaveDialog`, which goes from the one row it has held since #106 to eleven and
+    # becomes the queue's **second** entry behind `a non-image top-level window`.
+    #
+    # The ten are `File ▸ Save As`' other `ij.plugin.filter.Writer` rows, and what put them
+    # here is a correction rather than a transcription: all eleven arms of `FileSaver` open at
+    # `getPath`, so the writer class each of them eventually calls is one statement past a
+    # chooser and a click never reaches it. The ten sentences this port shipped named those
+    # writers. #338's paragraph is about a row joining the largest entry from a third file;
+    # this is ten rows joining a **one-row** entry from the file that entry already cited, so
+    # `sources` gains nothing — `FileSaver.java` has been in the set since #305.
+    #
+    # It is also the clearest case yet for reading this number the way the pane's docstring
+    # says to. Ten labels here is **not** ten rows that turn green: behind the chooser each
+    # one meets its own encoder, and only `Tiff...` has a built one. `PlugInFilterRunner`'s
+    # 105-to-1 is the precedent and this is the same shape measured in advance rather than
+    # after the fact — `docs/wayfinder/writer-rows.md` §6.
+    assert sum(counts) == len(live) == 119, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

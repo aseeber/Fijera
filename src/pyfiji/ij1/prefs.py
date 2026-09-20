@@ -2173,6 +2173,42 @@ PRECISION = Key(
          "session unless something calls `analyzer.set_precision`.",
 )
 
+JPEG = Key(
+    "jpeg", 85,
+    load="FileSaver.java:24, a static initialiser block",
+    save="Prefs.java:503, via Prefs.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="`FileSaver.jpegQuality`, and the load site is a **block** rather than a field "
+         "initialiser — `static {setJpegQuality(ij.Prefs.getInt(ij.Prefs.JPEG, "
+         "DEFAULT_JPEG_QUALITY));}` — so the value passes through the clamp at "
+         "`FileSaver.java:827-832` on the way in and a file saying `jpeg=150` yields 100. "
+         "`Prefs.getInt` is `Integer.decode`, so `jpeg=085` would be **69**; see "
+         "`parse_int`, whose docstring uses this very key for the octal case.\n"
+         "\n"
+         "**Two readers, and only one of them saves a pixel.** `FileSaver.saveAsJpeg(path)` "
+         "(`:388-392`) passes it to `JpegWriter.save`, which PyFiji does not build; "
+         "`FileSaver.saveAsJpeg()` (`:375-382`) spends it on the *dialog's title* — "
+         "`\"JPEG (\"+getJpegQuality()+\")\"` — which is the argument `getPath` hands "
+         "`ij.io.SaveDialog`. So on the arm `File ▸ Save As ▸ Jpeg...` actually "
+         "takes, this preference decides what a chooser is called and nothing else, and it "
+         "is the only one of the eleven `Writer` rows whose dialog argument is not a "
+         "literal ([#449](https://github.com/aseeber/PyFiji/issues/449)).\n"
+         "\n"
+         "The team's file says 85, ij1's own default — `docs/wayfinder/ij-prefs-audit.md` "
+         "line 200 — so the title reads `Save as JPEG (85)` there, and a JVM that never "
+         "read the file gets the same number by a different route. Measured both ways: "
+         "`docs/wayfinder/writer-env.tsv`'s `jpeg.quality` is the bare-JVM reading and it "
+         "is 85 with `prefs.keysAfterJpegq` at 0.\n"
+         "\n"
+         "**Not in `REGISTRY`**, which is `NOISE_SD`'s reason exactly: that tuple is the "
+         "**startup**-read set, and `ij.io.FileSaver` is loaded the first time something "
+         "saves. Nothing on ij1's launch path touches it — `Writer.run`, `IJ.saveAs` and "
+         "smFRETanalyzer's twelve call sites are what do — so this key is read on a click "
+         "and not at launch, and `file_saver.get_jpeg_quality` defers the read for the "
+         "same reason rather than filling a module-level slot at import.",
+)
+
 REGISTRY: tuple[Key, ...] = (
     ROICOLOR, GROUP_NAMES, SHOW_ALL_COLOR, FCOLOR, BCOLOR, MENU_SIZE, GUI_SCALE,
     USE_INVERTING_LUT,

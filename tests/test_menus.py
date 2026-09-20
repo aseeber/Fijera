@@ -111,7 +111,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         substack_maker,
                         text_file_reader, text_reader,
                         thread_lister, thresholder, transformer, window_organizer,
-                        xy_reader, zoom)
+                        writer, xy_reader, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -5143,6 +5143,33 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `rotate_overlay`, which `setup:19-20` leaves unreachable
                                   # on any image without an overlay.
                                   - len(transformer.MENU_ROWS)
+                                  # **`- (len(writer.MENU_GAPS) - 1)` as of
+                                  # [#449](https://github.com/aseeber/PyFiji/issues/449)**,
+                                  # ten rows off `NotBuilt` and **none** onto `runs` — the
+                                  # largest `MENU_GAPS`-shaped term here after #294's nine,
+                                  # and the only one anywhere in this arithmetic that has to
+                                  # subtract **one** from its own table. `Tiff...` has been
+                                  # in `writer.MENU_GAPS` since #106, so ten of its eleven
+                                  # entries are new and the eleventh was already out of this
+                                  # bucket; spelling the term `len(...) - 1` rather than 10
+                                  # keeps it derived, and the `- 1` is the row that went
+                                  # first rather than an adjustment.
+                                  #
+                                  # What makes ten rows one term is that they are one gap.
+                                  # All eleven arms of `FileSaver` open at `getPath`, so a
+                                  # click on any of them meets `ij.io.SaveDialog` before it
+                                  # meets `GifWriter` or `PNM_Writer` or a zip stream — and
+                                  # the ten sentences this port shipped named those writers,
+                                  # which is ADR 0018 §3's wrong gap. `- len(new_plugin
+                                  # .MENU_GAPS)` is the nearest neighbour and the contrast
+                                  # is that its nine rows had **no** second gap behind the
+                                  # one they named; these ten do, and each sentence carries
+                                  # it in its tail.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: the module declares
+                                  # no `MENU_ROWS` at all, so no arm of it is built and
+                                  # none is an unbuilt arm of a built class.
+                                  - (len(writer.MENU_GAPS) - 1)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 43 |
+| neither | nothing shared | 44 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -442,6 +442,30 @@ What it leaves out is `rotateOverlay:79-90`, and not because of a window: it nee
 number with nothing on the other side of the comparison. Every specimen is built with no
 overlay and `:80`'s `overlay!=null` is false, which is a named absence rather than a skipped
 arm — `docs/wayfinder/transformer-rows.md` §8.
+
+*43 → 44 with [#449](https://github.com/aseeber/PyFiji/issues/449)*, a **fifteenth**
+consecutive **neither**, and the first whose subject is a **file chooser**.
+`tools/writer_reference.js` measures `ij.plugin.filter.Writer`'s eleven `File ▸ Save As` rows,
+and every one of the eleven `FileSaver` arms behind them opens with
+`getPath` → `new SaveDialog(...)`. So where the fourteen entries above suppress a dialog they
+happen to pass on the way, this one suppresses **the thing being measured**: without the
+rename there is no reference at all, only eleven modal windows on somebody's desktop.
+
+`SaveDialog`'s own escape is at `:28`, `if (isMacro()) return;`, and it is the earliest of any
+dialog in this document — before the default directory is read, before `IJ.showStatus`, before
+the `Prefs.useJFileChooser` fork. `Run$_writer` plus `save=[...]` is the whole of it, and the
+env table's `options.set` counts the cases that installed one so a case that slipped its string
+would be visible as a number rather than as a window.
+
+**And this is the first entry whose oracle cannot claim it read no preferences.**
+`SaveDialog.isMacro:65` constructs an `ij.io.Opener` to split the macro path, and that is what
+loads this desktop's `IJ_Prefs.txt` — measured, 0 keys before the first chooser and 196 after.
+#89's assertion is therefore unreachable here, and what replaced it is stronger for this
+subject: the groups that must not touch a chooser run **first**, and `--measure` refuses unless
+`prefs.keysBeforeAsks` is still 0. That number is the witness that the two guarded arms —
+`saveAsFits()` and `saveAsLut()` on an RGB image — never constructed a `SaveDialog` at all,
+which is a sharper claim than *no window appeared* and is the one the ticket's ruling rests on.
+`docs/wayfinder/writer-rows.md` §3.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

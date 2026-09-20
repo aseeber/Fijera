@@ -275,6 +275,13 @@ FILTERS = {
     "driven": lambda r: r["outcome"] != "CONTROL",
     "message": lambda r: r["by"] == "message",
     "ij1kind": lambda r: _cs().kind_of(r) in _cs().IJ1_KINDS,
+    # [#449](https://github.com/aseeber/PyFiji/issues/449)'s, and the **first filter here
+    # that selects a `field` rather than a kind of row**. `writer-reference.tsv` is one
+    # cell per row — `(group, case, specimen, field)` — so its cases are only a key once a
+    # field is fixed, and `asked` is the one `writer_survey.asked_by_case` builds its map
+    # over. Without this the reading would find every case three times and report a
+    # collision that is the table's shape rather than a defect.
+    "asked": lambda r: r["field"] == "asked",
 }
 
 # The `reads` half of an inert collision: the columns the caller actually takes off the joined
@@ -663,10 +670,18 @@ POPULATION = {
     # groups with one `groups.get(...) + 1` and has no refusing row to keep a second count
     # of. The shape has now repeated so often that the only thing worth reading off this
     # comment is where to read the numbers instead, which is the tool.
-    "sites": 108,
-    "groups": 83,
-    "files": 45,
-    "accumulators": 12,
+    # 107 -> 110 with [#449](https://github.com/aseeber/PyFiji/issues/449), and it is the
+    # first landing since this pin existed to move `sites` by **three** and `groups` by
+    # **two**. `writer_survey.read_env` over `writer-env.tsv` is the sixteenth consecutive
+    # `read_env`; the second group is `asked_by_case`, keyed on three columns of the
+    # reference, and the third site is `compare` reading that same map. `accumulators`
+    # moves by one for #411's reason rather than #431's — `compare` keeps one `counts`
+    # tally — even though this survey's rows *do* refuse, because what the second tally
+    # would have counted is printed straight off `agrees` instead.
+    "sites": 110,
+    "groups": 85,
+    "files": 46,
+    "accumulators": 13,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -684,8 +699,14 @@ POPULATION = {
     # site in the tree and no resolution for it, `sites`/`groups`/`files` move and these
     # two do not, and the tool prints `unclassified` beside them. Read them off
     # `python tools/join_keys.py`, after the resolution and not before.
-    "measured": 78,
-    "tables": 78,
+    # **#449 moves these two by two, where every landing since #328 moved them by one.**
+    # Both of its groups resolve to a committed asset and both assets are new to the tree —
+    # `writer-env.tsv` the sixteenth consecutive `read_env`, and `writer-reference.tsv` the
+    # first reference table any landing has keyed from a function that is not a `read_*`.
+    # The paragraph above says these move only once the `Keyed` resolves the join, and this
+    # one is the first chance to watch that happen twice on one commit.
+    "measured": 80,
+    "tables": 80,
     "colliding": 1,
 }
 
@@ -960,6 +981,24 @@ KEYED = (
     # beside it, and `prefs.keysAfter` that it read no preference.
     Keyed('transformer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:transformer-env.tsv'),
+    # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
+    # consecutive `read_env` is the less interesting of them.
+    Keyed('writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:writer-env.tsv'),
+    # The other is the first join in this table whose key is **three** columns of a
+    # reference and whose reader is not a `read_*`. `asked_by_case` builds
+    # `(group, case, specimen) -> the asked cell` so that `agrees` can ask, of a cell
+    # recorded past the chooser, whether its own case reached one — which is the asymmetry
+    # that survey's docstring states. Every other three-column key here is a window
+    # census's `(label, pass)` plus nothing; this one is three because the reference has
+    # five groups over six specimens and a case is only identified by all three.
+    #
+    # It resolves to the same asset the comparison reads, which is the shape that makes it
+    # checkable: a duplicate `(group, case, specimen, field)` would make one case grade
+    # another's answers silently, and `tests/test_writer.py` asserts the four-column key is
+    # unique for the same reason this row exists.
+    Keyed('writer_survey', 'asked_by_case', ('group', 'case', 'specimen'), 'rows',
+          "r['field'] == 'asked'", 'asset:writer-reference.tsv|asked'),
     Keyed('window_census', 'findings', ('label', 'pass'), "driven(read('order'))", '',
           'asset:window-census.order.tsv|driven'),
     Keyed('window_census', 'findings', ('label', 'pass'), "driven(read('reset'))", '',
