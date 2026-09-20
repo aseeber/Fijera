@@ -329,7 +329,11 @@ def test_the_jpeg_quality_is_a_clamped_preference_read_lazily():
     """
     from pyfiji.ij1 import prefs
 
-    assert prefs.JPEG in prefs.REGISTRY
+    # **Out of `REGISTRY`, which is `prefs.NOISE_SD`'s rule and not an omission.** That
+    # tuple is the *startup*-read set; `ij.io.FileSaver` is loaded the first time something
+    # saves, so this key is read on a click. `tests/test_prefs.py`'s read-key list is the
+    # assertion from the other side.
+    assert prefs.JPEG not in prefs.REGISTRY
     assert prefs.JPEG.parse is prefs.parse_int
     assert prefs.JPEG.default == file_saver.DEFAULT_JPEG_QUALITY
     file_saver.reset_jpeg_quality()
@@ -353,22 +357,39 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
         assert not sentence.endswith(".")
 
 
-def test_every_sentence_ends_in_what_the_chooser_is_standing_in_front_of():
+def test_ten_sentences_end_in_the_second_gap_and_the_eleventh_has_none():
     """The tail carries the second gap, so the queue's optimism is visible at the row.
 
-    `Tiff...` is the one whose second gap is already closed, and its tail says so — which is
-    why the assertion is that each tail appears in its own sentence and no other's.
+    `Tiff...` is the one whose second gap is already closed — `ij.io.TiffEncoder` has been
+    here since #89 — so its value is the **bare class name**, which is also the last value of
+    that shape in `MECHANISM_GAPS` and the control
+    `tests/test_claim_audit.py::test_a_prose_mechanism_puts_no_junk_in_the_exemption_set`
+    reads. Both halves are asserted here, because the second is a fact about another tool
+    that this module can break without touching it.
     """
+    tailed = 0
     for arg, (_method, _span, beyond) in writer.DIALOG_ARMS.items():
         sentence = writer.NOT_TRANSCRIBED[arg]
-        assert sentence.endswith(beyond)
         assert writer.LABELS[arg] in writer.MENU_GAPS
-    tiff = writer.NOT_TRANSCRIBED["tiff"]
-    assert "TiffEncoder" in tiff
+        if beyond is None:
+            assert " " not in sentence, (
+                "a value with a space in it is not split on its last dot by "
+                "claim_audit.live_mechanisms, so the bare spelling stops being exempt")
+            continue
+        tailed += 1
+        assert sentence.endswith(beyond)
+        assert " " in sentence
+    assert tailed == 10
+
     from pyfiji.ij1 import tiff_encoder
     assert hasattr(tiff_encoder, "TiffEncoder"), (
-        "the tail promises an encoder this port has; if it stops having one the sentence "
-        "is the first thing that is wrong")
+        "tiff's value is bare because nothing is missing behind the chooser for that row; "
+        "if the encoder goes, this table is the first thing that is wrong"
+    )
+    bare = [v for v in executer.MECHANISM_GAPS.values() if " " not in v]
+    assert bare == [writer.NOT_TRANSCRIBED["tiff"]], (
+        "the last bare mechanism value in the whole table, and claim_audit's last-dot "
+        "split matches nothing without it")
 
 
 def test_the_eleven_rows_are_the_submenus_eleven_and_none_of_them_runs():

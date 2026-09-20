@@ -112,14 +112,28 @@ LABELS = {
 #: transform nobody checks, and `test_writer.py` greps the pinned tree for each name at each
 #: span instead. `file_saver._OTHER_FORMATS` spells its own for the same reason.
 #:
-#: The third element is a noun phrase and never a bare class name, because
+#: **`tiff`'s third element is `None`, and that is the one asymmetry in this table.** Its gap
+#: is **one** deep — `ij.io.TiffEncoder` is here and has been since #89 — so `File ▸ Save As ▸
+#: Tiff...` really does work the day the chooser lands, and a tail naming what lies beyond
+#: would be naming something that is not missing. The other ten are two deep and the tail is
+#: how a reader learns that before the mechanism queue's number misleads them.
+#:
+#: It has a second consequence one tool over, and it is the reason to encode the difference
+#: rather than to give all eleven a sentence for tidiness. `claim_audit.live_mechanisms`
+#: splits a mechanism value on its last dot **only when the value has no space in it**, so a
+#: bare class name is exempt in both spellings — `ij.io.SaveDialog` and `SaveDialog`, which is
+#: what `file_saver.py`'s prose says. `Tiff...` has been the last value of that shape in the
+#: whole table since #147 made the other twenty sentences, and giving it one would leave that
+#: branch matching nothing at all. `tests/test_claim_audit.py` calls it the control.
+#:
+#: The third element is otherwise a noun phrase and never a bare class name, because
 #: three of the eleven are not classes: the TIFF arm's next step is an encoder this port
 #: **has**, the zip arm's is a JDK stream, and the raw arm's is a header-less write through
 #: a writer that exists. Read by `NOT_TRANSCRIBED` below, and by nothing else — the *path*
 #: arms' own refusals live in `file_saver._OTHER_FORMATS`, which is where a caller passing
 #: a path meets them.
 DIALOG_ARMS = {
-    "tiff": ("saveAsTiff", ":86-94", "its dispatch into ij.io.TiffEncoder"),
+    "tiff": ("saveAsTiff", ":86-94", None),
     "gif": ("saveAsGif", ":349-355", "its call into ij.plugin.GifWriter"),
     "jpeg": ("saveAsJpeg", ":375-382", "its call into ij.plugin.JpegWriter"),
     "text": ("saveAsText", ":576-581", "its call into ij.io.TextEncoder"),
@@ -143,10 +157,12 @@ DIALOG_ARMS = {
 #:
 #: Every value names `ij.io.SaveDialog` first — that is what `command_survey.MECHANISM_NAMES`
 #: matches on, and a sentence that buried it would drop the row out of the mechanism queue
-#: silently — and ends in what the chooser is standing in front of, so a reader who came for
-#: the second gap does not have to open this file to find it.
+#: silently — and ten of the eleven end in what the chooser is standing in front of, so a
+#: reader who came for the second gap does not have to open this file to find it. The
+#: eleventh is `tiff`, whose gap is one deep; `DIALOG_ARMS` says why it stays a bare name.
 NOT_TRANSCRIBED = {
-    arg: (f"ij.io.SaveDialog, which FileSaver.{method} (FileSaver.java{span}) reaches "
+    arg: ("ij.io.SaveDialog" if beyond is None else
+          f"ij.io.SaveDialog, which FileSaver.{method} (FileSaver.java{span}) reaches "
           f"through getPath at :73 before {beyond}")
     for arg, (method, span, beyond) in DIALOG_ARMS.items()
 }

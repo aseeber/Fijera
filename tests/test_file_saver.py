@@ -668,15 +668,16 @@ def test_the_row_refuses_at_a_save_dialog_and_the_class_is_transcribed():
     Renamed with the value, because a test whose *name* names the old mechanism is the drift
     `CONTEXT.md`'s thirty-second caution is about.
 
-    **The value moved again with [#449](https://github.com/aseeber/PyFiji/issues/449)** and
-    the equality became a containment. That ticket gave the other ten rows of this class the
-    same mechanism, and derived all eleven sentences from `writer.DIALOG_ARMS` so eleven rows
-    and eleven sentences cannot drift — so the value now carries the arm and what lies past
-    the chooser as well as the chooser's name. `tests/test_writer.py` owns the whole of that
-    registry; what is left here is the one claim this file is about, which is that the class
-    behind the row is transcribed.
+    **The value did not move with [#449](https://github.com/aseeber/PyFiji/issues/449) and
+    the other ten rows of this class arriving beside it is why it could not.** Those ten carry
+    the arm and what lies past the chooser, because the chooser landing will not make them
+    work; this one's gap is one deep, so a tail would name something that is not missing. It
+    is also the last bare class name in `MECHANISM_GAPS` and `claim_audit`'s last-dot split
+    needs one — `writer.DIALOG_ARMS` carries both halves of that and
+    `tests/test_writer.py` owns the registry. What is left here is the one claim this file is
+    about: the class behind the row is transcribed.
     """
-    assert "ij.io.SaveDialog" in executer.MECHANISM_GAPS["Tiff..."]
+    assert executer.MECHANISM_GAPS["Tiff..."] == "ij.io.SaveDialog"
     w = writer.Writer()
     # **159, and this line asserted 63 until #87.** `NO_CHANGES` is 128
     # (`PlugInFilter.java:57`) and #89 transcribed the bit's position in the list. The

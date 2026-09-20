@@ -362,10 +362,26 @@ def test_the_population_is_four_times_the_tickets_figure():
     # four rows, all four built, one `counts` tally over eight groups and no second dict to
     # keep. Fifteen consecutive `read_env` sites is now long enough that the interesting
     # number is the *accumulator* increment, which has been 1, 1, 2, 1, 1 over the last five.
-    assert len(found) == 108
-    assert len({s.tool for s in found}) == 45
-    assert len(jk.groups(found)) == 83
-    assert len(jk.accumulators()) == 12
+    #
+    # 108 -> 110, 45 -> 46 and 83 -> 85 with
+    # [#449](https://github.com/aseeber/PyFiji/issues/449), and it is the **first ticket to
+    # move `sites` by more than one since this pin existed**. `writer_survey.read_env` is the
+    # sixteenth `read_env` of the usual shape; what is new is the second group beside it.
+    # `asked_by_case` keys `writer-reference.tsv` on **three** columns — `(group, case,
+    # specimen)` — and is the first join here built by a function that is not a `read_*`, so
+    # `groups` moves by two where `files` moves by one. The third site is `compare` reading
+    # that map back.
+    #
+    # `accumulators` moves by **one**, 12 -> 13, and it lands on the *refusing* side of the
+    # split #431 and #411 drew without taking that side's second counter. Every row this
+    # survey grades refuses, so by #431's reading it should keep a `gated` tally; it does not,
+    # because what such a tally would count is printed straight off `agrees` — the cells
+    # recorded past the chooser. So the split those two entries drew is about what a survey
+    # *stores*, not about whether its row refuses, and this is the case that separates them.
+    assert len(found) == 110
+    assert len({s.tool for s in found}) == 46
+    assert len(jk.groups(found)) == 85
+    assert len(jk.accumulators()) == 13
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -944,7 +960,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "108 sites in 45 file(s), 83 groups" in out
+    assert "110 sites in 46 file(s), 85 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -958,7 +974,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "12 counter(s) excluded" in out
+    assert "13 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed

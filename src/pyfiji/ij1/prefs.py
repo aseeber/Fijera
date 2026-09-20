@@ -2199,7 +2199,14 @@ JPEG = Key(
          "line 200 — so the title reads `Save as JPEG (85)` there, and a JVM that never "
          "read the file gets the same number by a different route. Measured both ways: "
          "`docs/wayfinder/writer-env.tsv`'s `jpeg.quality` is the bare-JVM reading and it "
-         "is 85 with `prefs.loaded` false.",
+         "is 85 with `prefs.keysAfterJpegq` at 0.\n"
+         "\n"
+         "**Not in `REGISTRY`**, which is `NOISE_SD`'s reason exactly: that tuple is the "
+         "**startup**-read set, and `ij.io.FileSaver` is loaded the first time something "
+         "saves. Nothing on ij1's launch path touches it — `Writer.run`, `IJ.saveAs` and "
+         "smFRETanalyzer's twelve call sites are what do — so this key is read on a click "
+         "and not at launch, and `file_saver.get_jpeg_quality` defers the read for the "
+         "same reason rather than filling a module-level slot at import.",
 )
 
 REGISTRY: tuple[Key, ...] = (
@@ -2209,7 +2216,7 @@ REGISTRY: tuple[Key, ...] = (
     FULL_RANGE_16BIT_INVERSIONS, AUTO_CONTRAST,
     OPEN_GRAYSCALE_JPEGS_AS_RGB, DEFAULT_16BIT_RANGE, DIR_IMAGE,
     NEW_TYPE, NEW_FILL, NEW_WIDTH, NEW_HEIGHT, NEW_SLICES,
-    MEASUREMENTS, PRECISION, JPEG,
+    MEASUREMENTS, PRECISION,
 )
 
 # ---------------------------------------------------------------------------
