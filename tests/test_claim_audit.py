@@ -1118,6 +1118,25 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     the only thing in the sentence that tells them apart. So the reason holds inside a single class
     as well as across three, which is the direction it had not been tested from.
 
+    **Fifty-three to fifty-four with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and
+    the arrival is the **sixth** shape — a name a ruling gives as the thing PyFiji already has
+    — reached by a route this set had not seen: **the sentence was narrowed, not written.**
+
+      * `StackStatistics` arrives from `image_statistics.NOT_TRANSCRIBED["limit"]`, which had
+        said the `LIMIT` bit was clear in ij1's own default word and left it there. #392 built
+        `Image ▸ Stacks ▸ Statistics`, whose plugin sets that bit itself, and measured that ij1
+        spends it on a conjunction — so the sentence had to say which of the two paths still
+        refuses. It now names the class to say its three methods **do** read the threshold,
+        because they are handed an `ImagePlus` where the four subclass constructors are handed
+        a processor and ADR 0007's `Plane` carries none.
+      * Every previous arrival here came from a sentence that was *added*, or from a module
+        landing under a sentence that already existed (#325's `ProfilePlot`, #301's
+        `RoiManager`). This is the third route: a live ruling that was made **narrower and
+        more true**, and paid for it with an entry. Sharpening is not available — dropping the
+        name leaves the sentence claiming the bit is refused everywhere, which the reference's
+        four-corner `limit` group disproves — and neither is dropping, because the reader who
+        hits the refusal needs to know a path exists that does not.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -1139,6 +1158,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Undo." + "setup", "IJ." + "currentMemory",
         # #358's two -- and it is one now.
         "ij.process." + "Image" + "Statistics",
+        # **#392's one, and it is the sixth shape arriving from a sentence that was *narrowed*
+        # rather than written.** `image_statistics.NOT_TRANSCRIBED["limit"]` used to say the
+        # bit was clear in ij1's default word and stop; #392 built the one row that sets it,
+        # found ij1 spends it on `limitToThreshold && ip.isThreshold()`, and had to say which
+        # of the two paths still refuses. The sentence now names `Stack` + `Statistics` to say
+        # its three methods **do** read the threshold -- the class PyFiji has, given as the
+        # ruling's own argument for why the remaining refusal is about a `Plane` and not about
+        # the bit.
+        #
+        # Not sharpenable in the direction the first five were: dropping the name leaves the
+        # sentence claiming the LIMIT bit is refused everywhere, which is the thing the four
+        # corners of `docs/wayfinder/stack-statistics-reference.tsv`'s `limit` group disprove.
+        # Not droppable either -- a reader who hits the refusal needs to know there is a path
+        # that does not.
+        "Stack" + "Statistics",
         # **`ImageStatistics.getStatistics` LEFT THIS SET with
         # [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the first departure
         # this set has recorded.** #358 admitted it as the *fourth* shape -- a method named in

@@ -24,10 +24,18 @@ ticket needs is one bit. `ContrastEnhancer` calls
 `:119`) and reads exactly seven fields off the result — `histogram`, `histogram16`,
 `pixelCount`, `histMin`, `histMax`, `binSize` and `nBins` — plus `min`/`max` through
 `ip.getStats()` in `equalize` (`:284`). Everything behind `ELLIPSE`,
-`SHAPE_DESCRIPTORS`, `CENTROID`, `CENTER_OF_MASS`, `SKEWNESS`, `KURTOSIS`, `MEDIAN`,
-`AREA_FRACTION` and `LIMIT` is a separate method per subclass and none of it is on this
+`SHAPE_DESCRIPTORS`, `CENTROID`, `CENTER_OF_MASS`, `SKEWNESS`, `KURTOSIS`, `MEDIAN` and
+`AREA_FRACTION` is a separate method per subclass and none of it is on this
 path, so it is **named below rather than stubbed**. That is the difference between the
 class and the option word, and it is why five readings from callers all over-priced it.
+
+`LIMIT` was in that list and is no longer, on one of the two paths.
+[#392](https://github.com/aseeber/PyFiji/issues/392) built `Image ▸ Stacks ▸ Statistics`,
+whose plugin sets the bit itself (`Stack_Statistics.java:15`), and found that the three
+`StackStatistics` methods are handed an `ImagePlus` where the four subclass constructors are
+handed a processor — so the stack path can read `ip.isThreshold()` and the plane path cannot.
+`_limit_to_threshold` is the seam, and `NOT_TRANSCRIBED["limit"]` is now a sentence about
+`Plane` rather than about the bit.
 
 THE FOUR SUBCLASSES AGREE ABOUT ALMOST NOTHING
 ==============================================
@@ -161,8 +169,10 @@ NOT_TRANSCRIBED = {
         "a processor-level threshold, which the LIMIT bit reads through "
         "ip.getMinThreshold() to restrict every statistic to the thresholded band "
         "(ByteStatistics.java:21-30 and the same three lines in each sibling). PyFiji's "
-        "Plane carries no threshold (ADR 0007), and the bit is clear in ij1's own default "
-        "measurement word -- Analyzer.java:40's AREA+MEAN+MIN_MAX is 19"),
+        "Plane carries no threshold (ADR 0007), so the four functions below that take one "
+        "have nothing to read. The three StackStatistics methods are handed an ImagePlus "
+        "instead and do read it -- #392 built that half, and _limit_to_threshold is where "
+        "the two paths part"),
     "calibration": (
         "ij.measure.Calibration's cTable in a statistics call, which every constructor "
         "branches on and takes different arithmetic for "
@@ -789,18 +799,64 @@ def _calibrated(imp) -> bool:
     return bool(cal is not None and getattr(cal, "calibrated", lambda: False)())
 
 
-def _limit_to_threshold() -> bool:
-    """`(Analyzer.getMeasurements()&LIMIT)!=0`, read by all three methods (`:32`, `:164`,
-    `:246`).
+def _limit_to_threshold(imp) -> bool:
+    """**The conjunction, not the bit** — `StackStatistics.java:32`+`:36`, `:164`+`:168`,
+    `:246`+`:250`.
 
-    ij1's own default word is `AREA+MEAN+MIN_MAX` = 19 (`Analyzer.java:40`), so the bit is
-    clear and the threshold arm is unreachable from a default install — which the
+    All three methods read `(Analyzer.getMeasurements()&LIMIT)!=0` into a local and then spend
+    it on a second term:
+
+        if (limitToThreshold && ip.isThreshold())                                :36, :168
+        if (limitToThreshold && ip.getMinThreshold()!=ImageProcessor.NO_THRESHOLD)      :250
+
+    and `ImageProcessor.java:804-806` is `getMinThreshold()!=NO_THRESHOLD`, so the two
+    spellings are one test. **A set bit over an unthresholded image changes nothing**, and
+    that is measured rather than read: `docs/wayfinder/stack-statistics-reference.tsv`'s
+    `limit` group drives all four corners on seven specimens, and the three corners without
+    both halves are cell for cell identical.
+
+    It took [#392](https://github.com/aseeber/PyFiji/issues/392) to find, because the one ij1
+    caller that turns the bit on by itself is `ij.plugin.Stack_Statistics` — `:15` ORs it in
+    and `:17` takes it back out, for the duration of one constructor. While that row was
+    unbuilt, refusing here on the bit alone refused nothing anybody could reach; the moment it
+    was built, refusing on the bit would have refused **the whole row**, on every image,
+    including the two `docs/wayfinder/command-effects.tsv:192` recorded a click against — and
+    both of those carry a threshold (`thr=51-199` and `thr=61259-62009`), so the band is not
+    an edge case on this path. It is what the row is for.
+
+    The threshold is read off the `ImagePlus` rather than off a `Plane`, and that asymmetry is
+    ADR 0007's seam rather than a shortcut: `get_statistics` above still refuses the `LIMIT`
+    bit by name, because its subject is a `Plane` and a `Plane` carries no threshold
+    (`image_processor.py:15-17`). These three methods are handed the whole image, so they have
+    what ij1 reads.
+
+    ij1's own default word is `AREA+MEAN+MIN_MAX` = 19 (`Analyzer.java:40`), which the
     reference records as a measured cell (`analyzer.measurements` in the env table) rather
     than as an assumption. `analyzer.get_measurements()` is the same word here.
     """
     from pyfiji.ij1 import analyzer
 
-    return bool(analyzer.get_measurements() & LIMIT)
+    return bool(analyzer.get_measurements() & LIMIT) and bool(imp.is_threshold())
+
+
+def _roi_mask(imp):
+    """`ip.setRoi(imp.getRoi())`'s mask half — `ImageProcessor.java:909`, `roi.getMask()`.
+
+    The two histogram summers call `ip.setRoi(roi)` inside the slice loop (`:179`, `:262`) and
+    `doCalculations` takes `ip.getMaskArray()` once (`:45-46`); all three therefore count
+    **inside the shape** and not inside its bounding box. The reference's `roi` group is the
+    measurement — an `OvalRoi(2,1,4,5)` masks 16 of its 20 box pixels — and the `stats`
+    group's oval rows count 272 where its rect rows count 340.
+
+    `plugin_filter_runner.mask_of` is ij1's `ImagePlus.getMask()` with the rectangle's `None`
+    and the oval's array built and the polygon family refusing by name — the same door
+    `PlugInFilterRunner` uses, so a mask has one spelling in this port rather than two. A
+    **line** selection answers `None` there and keeps its bounding box, which is ij1's answer
+    too: `Roi.getMask()` is null for an open line, and the `roi` group records it.
+    """
+    from pyfiji.ij1 import plugin_filter_runner
+
+    return plugin_filter_runner.mask_of(imp)
 
 
 def _stack_planes(imp):
@@ -845,12 +901,15 @@ def _sum_8_bit_histograms(imp, st: ImageStatistics) -> None:
     this module fills, and it is filled because ij1 fills it and not because an option
     asked.
     """
-    if _limit_to_threshold():
-        _refuse("limit")
     min_threshold, max_threshold = 0, 255                # :165-166
+    if _limit_to_threshold(imp):                         # :168-171
+        min_threshold = int(imp.min_threshold)
+        max_threshold = int(imp.max_threshold)
+    rect = imp.roi and imp.roi.bounds_rect()
+    mask = _roi_mask(imp)
     st.long_histogram = np.zeros(256, dtype=np.int64)    # :174
     for plane in _stack_planes(imp):                     # :176-183
-        st.long_histogram += get_histogram(plane, imp.roi and imp.roi.bounds_rect())
+        st.long_histogram += get_histogram(plane, rect, mask)
     st.pw, st.ph = 1.0, 1.0                              # :184
     _raw_statistics_long(st, min_threshold, max_threshold)           # :185
     _raw_min_and_max_long(st, min_threshold, max_threshold)          # :186
@@ -918,13 +977,15 @@ def _sum_16_bit_histograms(imp, st: ImageStatistics) -> None:
     `dmode = getMode(null)` — which is `histMin+mode*binSize` and not a raw value. That
     is the second of the two spellings of the mode this module's header is about.
     """
-    if _limit_to_threshold():
-        _refuse("limit")
     min_threshold, max_threshold = 0, 65535              # :247-248
+    if _limit_to_threshold(imp):                         # :250-253
+        min_threshold = int(imp.min_threshold)
+        max_threshold = int(imp.max_threshold)
     hist16 = np.zeros(65536, dtype=np.int64)             # :256
     rect = imp.roi and imp.roi.bounds_rect()
+    mask = _roi_mask(imp)
     for plane in _stack_planes(imp):                     # :258-266
-        hist16 += get_histogram(plane, rect)
+        hist16 += get_histogram(plane, rect, mask)
     st.pw, st.ph = 1.0, 1.0                              # :267
 
     lo = min_threshold                                   # :283-292
@@ -1047,8 +1108,6 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
     """
     from pyfiji.ij1 import float_processor, image_processor
 
-    if _limit_to_threshold():
-        _refuse("limit")
     if _calibrated(imp):
         _refuse("calibration")
     if imp.bit_depth() != 32:
@@ -1059,11 +1118,17 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
             "one-argument constructor (ContrastEnhancer.java:103) reaches neither")
 
     min_threshold, max_threshold = -FLOAT_MAX, FLOAT_MAX             # :33-34
+    if _limit_to_threshold(imp):                                     # :36-39
+        # `:37-38` is `cal.getCValue(ip.getMinThreshold())`, and the calibrated arm above
+        # has already refused — so `getCValue` is the identity here and the band is raw.
+        min_threshold = float(imp.min_threshold)
+        max_threshold = float(imp.max_threshold)
     st.n_bins = n_bins                                               # :40
     st.hist_min = hist_min                                           # :41
     st.hist_max = hist_max                                           # :42
     planes = _stack_planes(imp)
     rect = imp.roi and imp.roi.bounds_rect()
+    mask = _roi_mask(imp)                                            # :46
     x, y, w, h = image_processor.set_roi(planes[0], rect)
     st.long_histogram = np.zeros(st.n_bins, dtype=np.int64)          # :48
     st.pw, st.ph = 1.0, 1.0                                          # :71-72
@@ -1072,8 +1137,17 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
     st.width, st.height = planes[0].width, planes[0].height
     fixed_range = st.hist_min != 0 or st.hist_max != 0.0             # :77
 
-    boxes = [np.asarray(p.pixels[y:y + h, x:x + w], dtype=np.float64).reshape(-1)
-             for p in planes]
+    # **The mask is taken once and applied to every slice** (`:46`, `:91`, `:127`), which is
+    # the difference between this method and the two summers: they re-ask the roi per slice.
+    # Invisible with a rectangle, and not with a shape.
+    keep = None
+    if mask is not None:
+        keep = np.asarray(image_processor.set_roi_mask(planes[0], rect, mask))
+    boxes = []
+    for p in planes:
+        box = np.asarray(p.pixels[y:y + h, x:x + w], dtype=np.float64)
+        boxes.append(box[keep != 0].reshape(-1) if keep is not None
+                     and keep.shape == box.shape else box.reshape(-1))
     roi_min = float(np.finfo(np.float64).max)                        # :80
     roi_max = -float(np.finfo(np.float64).max)                       # :81
     for flat in boxes:                                               # :82-103
@@ -1102,7 +1176,11 @@ def _do_calculations(imp, st: ImageStatistics, n_bins: int, hist_min: float,
         acc += float(kept.sum())
         acc2 += float((kept * kept).sum())
         if kept.size:
-            index = float_processor.java_int(scale * (kept - st.hist_min))
+            # `scale` is `+inf` over a single-valued range and `kept - histMin` is then 0,
+            # so this is `inf*0.0` — `NaN`, which `java_int` turns into 0, exactly as
+            # `_float_statistics` records one class up. numpy warns where Java is silent.
+            with np.errstate(invalid="ignore"):
+                index = float_processor.java_int(scale * (kept - st.hist_min))
             index = np.where(index >= st.n_bins, st.n_bins - 1, index)
             st.long_histogram += np.bincount(index.astype(np.int64),
                                              minlength=st.n_bins).astype(np.int64)

@@ -836,7 +836,13 @@ GATED = {
 #:
 #:     image_statistics.py:107   getHistogram()   spelled 0 args, get_histogram takes 3
 #:     maximum_finder.py:175     findMaxima(...)  spelled 2 args, find_maxima takes 10
-ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:107",
+#: **`:107` -> `:115` with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and the
+#: bullet is the same bullet: that ticket added a paragraph to `image_statistics.py`'s header
+#: about which of the two `LIMIT` paths still refuses, and eight lines above a pinned line
+#: number move it. Pinning a reader's aid by `path:line` costs exactly this maintenance and
+#: buys the assertion below, which walks the candidate all the way down; the #426 entry above
+#: records the other way such a pin dies, which is the site being improved out of existence.
+ARITY_NEAR_MISSES = ("src/pyfiji/ij1/image_statistics.py:115",
                      "src/pyfiji/ij1/maximum_finder.py:175")
 
 #: Sites whose item text the boundary rules could not separate, pinned by file with the shape

@@ -1198,7 +1198,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: address. That is the opposite shape from #338's, whose one raise was its whole method, and
 #: the two together are what the pair of counts is for — a module can add a refusal without
 #: adding a gap, and #338 added a gap that was nothing but the refusal.
-MODULES = 211               # .py files under src/pyfiji that parse
+#: **211 -> 212 with [#392](https://github.com/aseeber/PyFiji/issues/392), and the other two
+#: unmoved for a reason neither of the twelve before it had** — the ticket's module authors no
+#: refusal at all *and* the ticket deleted two refusal **call sites**:
+#:
+#:     new         ij1/stack_statistics.py            -- one row, and it runs
+#:     new raises  (none)
+#:     deleted     image_statistics._sum_8_bit_histograms  -- `_refuse("limit")`
+#:                 _sum_16_bit_histograms, _do_calculations -- the same call
+#:
+#: **And the count does not move, which is the whole distinction it is built on.** `_refuse`
+#: is the def that holds the `raise`; the three sites this ticket removed were *calls* to it,
+#: and `NOT_TRANSCRIBED["limit"]` still names the mechanism because `get_statistics` still
+#: refuses on it. So a ticket can retire a refusal from three methods and leave `REFUSING_DEFS`
+#: exactly where it found it — the number counts where a refusal is **authored**, and this one
+#: narrowed where it is *reached*. #338's entry above is the mirror of that: one raise that was
+#: its whole method, which moved both of the other two.
+#:
+#: The narrowing is not a softening. ij1 spends the `LIMIT` bit on `limitToThreshold &&
+#: ip.isThreshold()` (`StackStatistics.java:36`, `:168`, `:250`); refusing on the bit alone was
+#: stricter than ij1 and, the moment `Image > Stacks > Statistics` was built, refused the whole
+#: row. `docs/wayfinder/stack-statistics-rows.md` has the four-corner measurement.
+MODULES = 212               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 255         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
 
