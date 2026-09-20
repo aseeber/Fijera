@@ -1,0 +1,526 @@
+"""`ij.plugin.filter.Rotator` and `ImageProcessor.rotate` against ij1 1.54p.
+
+THE EVIDENCE
+============
+`docs/wayfinder/rotator-reference.tsv` — ij1 answering for itself under `jjs` with no Fiji
+running, built by `tools/rotator_reference.js` and diffed by `tools/rotator_survey.py
+--compare`. This file asserts the committed table three ways: that it was taken from ij1 and
+not from this desktop, that PyFiji reproduces every cell it can, and that the `.java` lines
+the prose cites still say what the prose says.
+
+THE ONE DECISION THIS FILE IS ABOUT
+===================================
+`Image ▸ Transform ▸ Rotate... ` is a **`NeedsMechanism`** row on
+`GenericDialog.addSlider`, not a built one, and everything under the dialog is built and
+measured anyway. `MUTANTS_WORTH` below is what each of those decisions is worth in cells; a
+mutant that moves nothing is a decision nothing grades.
+
+WHAT IS NOT TESTED HERE
+=======================
+The dialog. `showDialog:149` refuses, so the reference's `row` and `setup` groups are
+recorded and **not** compared — `--compare` prints them as gated and this file asserts the
+count rather than the contents, which is the number that turns green the day a `Scrollbar`
+is measured.
+
+And `Math.sin`'s last bit. `image_processor.rotate_trig` is the account; the survey proves
+the divergence is the only cause by re-driving with ij1's measured sine, and
+`test_the_only_divergence_is_one_ulp_of_the_sine` is that proof asserted.
+"""
+from __future__ import annotations
+
+import io
+import pathlib
+import sys
+
+import numpy as np
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "src"))
+
+import rotator_survey as sv  # noqa: E402
+
+from pyfiji.ij1 import (  # noqa: E402
+    executer, generic_dialog, image_processor, rotator, shortfall,
+)
+
+IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
+BYTE_JAVA = IJ1 / "process" / "ByteProcessor.java"
+SHORT_JAVA = IJ1 / "process" / "ShortProcessor.java"
+FLOAT_JAVA = IJ1 / "process" / "FloatProcessor.java"
+COLOR_JAVA = IJ1 / "process" / "ColorProcessor.java"
+IP_JAVA = IJ1 / "process" / "ImageProcessor.java"
+GD_JAVA = IJ1 / "gui" / "GenericDialog.java"
+IJ_JAVA = IJ1 / "IJ.java"
+ROTATOR_JAVA = IJ1 / "plugin" / "filter" / "Rotator.java"
+PROPS = ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt"
+
+#: The label, **with its trailing space**. `IJ_Props.txt:197` is
+#: `transform06="Rotate... ",ij.plugin.filter.Rotator`; `:84` is the *selection* rotator at
+#: the same visible label without the space.
+LABEL = "Rotate... "
+
+
+def java(path: pathlib.Path, first: int, last: int) -> str:
+    """Lines `first..last` of an ij1 source file, 1-based and inclusive."""
+    lines = io.open(path, encoding="utf-8", newline="").read().split("\n")
+    return "\n".join(lines[first - 1:last])
+
+
+@pytest.fixture(scope="module")
+def reference():
+    return sv.read_reference()
+
+
+@pytest.fixture(scope="module")
+def env():
+    return sv.read_env()
+
+
+# --------------------------------------------------------------- the table itself
+def test_the_reference_was_taken_from_ij1_and_not_from_this_desktop(env):
+    """#89's rule, in #426's sharper form: the witness is the preference **key set**.
+
+    A JVM that loaded `IJ_Prefs.txt` measured this machine's options and not ij1's defaults,
+    and `ij.io.Opener`'s static initialiser is one `Opener` away from doing it.
+    """
+    assert env["jar"] == "ij-1.54p.jar"
+    assert env["prefs.keysBefore"] == "0"
+    assert env["prefs.keysAfter"] == "0"
+    assert env["prefs.foreign"] == "-"
+    assert env["prefs.loaded"] == "false"
+    assert env["ij.instance"] == "false"
+    assert env["thread"] == "Run$_rotator"
+    assert env["rows.threw"] == "0"
+
+
+def test_the_tables_own_size_is_what_this_file_says(reference, env):
+    """1,516 cells over 460 cases, in eight groups. Derived from the file, not counted here.
+
+    The number is asserted so that a re-measurement that quietly dropped a group fails in
+    this file rather than being read as agreement by `--compare`.
+    """
+    assert len(reference) == int(env["rows"]) == 1516
+    assert int(env["rows.ok"]) == 460
+    groups = {}
+    for row in reference:
+        groups[row["group"]] = groups.get(row["group"], 0) + 1
+    assert groups == {"statics": 7, "slider": 68, "background": 138, "gather": 193,
+                      "trig": 50, "rotate": 756, "row": 288, "setup": 16}
+
+
+def test_the_recipe_still_makes_the_pixels_the_oracle_measured(reference):
+    """The join. Both sides build from the recipe and `in_md5` is what says they agree."""
+    for name in sv.SPECIMEN_ORDER:
+        want = {r["in_md5"] for r in reference if r["specimen"] == name} - {"-"}
+        assert want == {sv.digest(sv.build(name))}, name
+
+
+def test_every_cell_of_the_reference_agrees(reference):
+    """`--compare` as an assertion. Exits 0, and the split is what it printed."""
+    assert sv.compare() == 0
+
+
+def test_the_only_divergence_is_one_ulp_of_the_sine(reference):
+    """Every disagreeing cell is `Math.sin(-PI/4)`'s last bit, and nothing else is hiding.
+
+    The two `trig` cells are the divergence itself, bounded at one ulp — the JLS's own
+    allowance for `Math.sin`. The seven `rotate` cells are re-driven with the pair the `trig`
+    group measured and must then agree **exactly**, which is what makes the allowance a proof
+    rather than a tolerance: a second defect in the same case would survive the substitution.
+    """
+    measured = sv.trig_table(reference)
+    soft = []
+    for row in reference:
+        answers = sv.case_answers(row)
+        if answers.get("gated") or row["outcome"] != "OK":
+            continue
+        got = answers.get(row["field"], sv.MISSING)
+        if sv.agrees(sv.unescape(row["value"]), got):
+            continue
+        soft.append(row)
+        ulps = sv._libm_ulps(row, got)
+        assert ulps is not None or sv._explained_by_libm(row, measured), (
+            f"{row['group']}/{row['specimen']}/{row['state']}/{row['field']}")
+    assert len(soft) == 9
+    assert {float(r["angle"]) for r in soft} == {45.0}
+
+
+def test_the_gated_cells_are_the_dialog_and_only_the_dialog(reference):
+    """304 cells wait on `GenericDialog.addSlider`, and they are the `row` and `setup` groups.
+
+    The number is the mechanism's price for this row, and it is asserted so that building the
+    slider fails here — which is the direction that matters, because a mechanism that landed
+    without anyone re-running this survey would leave 304 measured cells ungraded.
+    """
+    gated = [r for r in reference if sv.case_answers(r).get("gated")]
+    assert len(gated) == 304
+    assert {r["group"] for r in gated} == {"row", "setup"}
+
+
+# --------------------------------------------------------------- ij1's own source
+def test_the_full_turn_guard_is_on_two_of_the_four_classes():
+    """`angle%360==0` returns early in `ByteProcessor` and `ColorProcessor` and nowhere else.
+
+    An ij1 upgrade that added the line to the other two would fail here rather than leave
+    `image_processor.rotate`'s first section describing a tree that had moved on.
+    """
+    assert "if (angle%360==0)" in java(BYTE_JAVA, 1054, 1057)
+    assert "if (angle%360==0)" in java(COLOR_JAVA, 1037, 1040)
+    assert "%360" not in java(SHORT_JAVA, 741, 762)
+    assert "%360" not in java(FLOAT_JAVA, 666, 682)
+
+
+def test_the_short_arm_is_the_one_that_does_not_give_its_bicubic_copy_a_background():
+    """Three classes call `ip2.setBackgroundValue` and `ShortProcessor` does not."""
+    assert "ip2.setBackgroundValue(getBackgroundValue())" in java(BYTE_JAVA, 1059, 1062)
+    assert "ip2.setBackgroundValue(getBackgroundValue())" in java(FLOAT_JAVA, 683, 685)
+    assert "setBackgroundValue" not in java(SHORT_JAVA, 743, 746)
+
+
+def test_the_inverted_lut_line_is_below_the_bicubic_copy_and_not_above_it():
+    """`:1066` writes `bgColor` **after** `:1060-1062` has already copied it into `ip2`.
+
+    Line numbers, because the finding *is* the order: the bicubic arm's edges see 255 and the
+    other two arms see 0, and nothing but the position of two statements says so.
+    """
+    body = java(BYTE_JAVA, 1054, 1070).split("\n")
+    copy_at = next(i for i, l in enumerate(body) if "ip2.setBackgroundValue" in l)
+    inverted_at = next(i for i, l in enumerate(body) if "isInvertedLut()" in l)
+    assert copy_at < inverted_at
+
+
+def test_the_float_processor_has_its_own_copy_of_the_bicubic_gather():
+    """`FloatProcessor.java:1001-1016` is `ImageProcessor.java:2032-2047` with `get` -> `getf`.
+
+    The whole of `image_processor._gather_samples`. Asserted as a *diff of two slices* rather
+    than as a pair of greps, because the claim is that the two methods are otherwise
+    identical — an upgrade that changed only the base would otherwise pass two greps and
+    leave the port reading bit patterns again.
+    """
+    base = java(IP_JAVA, 2032, 2047).replace("ip2.get(u,v)", "SAMPLE")
+    over = java(FLOAT_JAVA, 1001, 1016).replace("ip2.getf(u,v)", "SAMPLE")
+    assert base.split() == over.split()
+    assert "Float.floatToIntBits" in java(FLOAT_JAVA, 309, 311)
+
+
+def test_the_slider_asks_what_the_row_called_its_field():
+    """`GenericDialog.java:890-891` compares the caller's label against the literal `Angle:`.
+
+    One customer in ij1's tree and it is this row (`Rotator.java:149`).
+    """
+    assert '"Angle:".equals(label)' in java(GD_JAVA, 889, 892)
+    assert 'gd.addSlider("Angle:", -90, 90, angle, 0.1)' in java(ROTATOR_JAVA, 149, 149)
+
+
+def test_only_the_zero_decimal_format_is_half_up():
+    """`IJ.java:124` adjusts `df[0]` and no other, which is what `ij.d2s` now transcribes.
+
+    This assertion exists because the docstring it corrects cited `:113-117` — seven lines
+    short of the line that contradicted it — and a citation whose range stops early is a
+    citation that reads as checked.
+    """
+    block = java(IJ_JAVA, 113, 124)
+    assert "df[0].setRoundingMode(RoundingMode.HALF_UP);" in block
+    assert block.count("setRoundingMode") == 1
+
+    from pyfiji.ij1.ij import d2s
+    assert d2s(2.5, 0) == "3"        # HALF_UP, measured
+    assert d2s(-2.5, 0) == "-3"      # away from zero
+    assert d2s(0.25, 1) == "0.2"     # df[1] keeps HALF_EVEN
+
+
+def test_the_rgb_bicubic_arm_leaves_into_filter_rgb():
+    """`ColorProcessor.java:1040-1043`, and `setRGB:578` is what forces the alpha byte."""
+    assert "filterRGB(RGB_ROTATE, angle)" in java(COLOR_JAVA, 1040, 1043)
+    assert "0xff000000 |" in java(COLOR_JAVA, 575, 579)
+    assert "r.setBackgroundValue((bgColor&0xff0000)>>16)" in java(COLOR_JAVA, 713, 715)
+
+
+def test_the_label_carries_a_trailing_space_and_the_selection_rotator_does_not():
+    """`IJ_Props.txt` keeps two `Rotate...` rows apart with a character nobody can see."""
+    props = io.open(PROPS, encoding="utf-8", newline="").read()
+    assert 'transform06="Rotate... ",ij.plugin.filter.Rotator' in props
+    assert 'selection16="Rotate...",ij.plugin.Selection("rotate")' in props
+    assert LABEL in rotator.MENU_GAPS
+
+
+# --------------------------------------------------------------- the row
+def test_the_row_is_declared_as_a_gap_and_not_as_a_command():
+    """`executer._register_module`'s invariant: no module declares a label in both."""
+    assert not hasattr(rotator, "MENU_ROWS")
+    assert not hasattr(rotator, "MENU_COMMAND")
+    assert rotator.MENU_GAPS[LABEL] is generic_dialog.GenericDialog.SLIDER_ABSENT
+
+
+def test_the_row_refuses_by_naming_the_mechanism():
+    """A click reaches `NeedsMechanism` and the sentence names `addSlider`.
+
+    `tools/command_survey.py`'s `MECHANISM_NAMES` matches on that word, so a refusal that
+    described the widget without naming the method would classify under no mechanism at all
+    and drop out of the queue silently.
+    """
+    entry = executer.COMMANDS.get(LABEL) if hasattr(executer, "COMMANDS") else None
+    assert executer.MECHANISM_GAPS.get(LABEL) is not None or entry is not None
+    assert "addSlider" in rotator.MENU_GAPS[LABEL]
+    assert "java.awt.Scrollbar" in rotator.MENU_GAPS[LABEL]
+
+
+def test_the_dialog_stops_at_the_slider_and_not_before_it():
+    """Four statements of `showDialog` run and the fifth raises.
+
+    Driven rather than read, which is `convolver.py`'s rule: the options rewriting at
+    `:140-147` and the constructor at `:148` both complete, so the refusal names the widget
+    the row actually stops at.
+    """
+    imp = _image()
+    r = rotator.Rotator()
+    r.setup("", imp)
+    with pytest.raises(shortfall.NotTranscribed, match="addSlider"):
+        r.show_dialog(imp, LABEL, None)
+    assert r.gd is not None                      # `:148` ran
+    assert r.pfr is None                         # `:139`, with the runner absent
+
+
+def test_a_macro_naming_no_interpolation_is_given_nearest_neighbour():
+    """`showDialog:144-145` appends ` interpolation=None` — so a macro and a click differ.
+
+    The static default is `BILINEAR` (`:24`) and this is the one statement that overrides it
+    for an options string. Asserted through `Macro.setOptions`, which is where the rewriting
+    lands, rather than through the return value it does not have.
+    """
+    from pyfiji.ij1 import macro
+
+    imp = _image()
+    r = rotator.Rotator()
+    r.setup("", imp)
+    macro.set_options("angle=30")
+    try:
+        with pytest.raises(shortfall.NotTranscribed):
+            r.show_dialog(imp, LABEL, None)
+        # **Two spaces, and both are ij1's.** `Macro.setOptions` stores the string with a
+        # trailing space, so `:145`'s `macroOptions+" interpolation=None"` concatenates onto
+        # one — and the result goes back through `setOptions`, which adds another. Measured:
+        # `rotator-reference.tsv`'s `row` group has this exact string.
+        assert macro.get_options() == "angle=30  interpolation=None "
+    finally:
+        macro.set_options(None)
+
+
+def test_the_pre_1_46_boolean_is_rewritten_to_bilinear():
+    """`:142-143`, the other arm — and `replaceAll` replaces every occurrence."""
+    from pyfiji.ij1 import macro
+
+    imp = _image()
+    r = rotator.Rotator()
+    r.setup("", imp)
+    macro.set_options("angle=30 interpolate")
+    try:
+        with pytest.raises(shortfall.NotTranscribed):
+            r.show_dialog(imp, LABEL, None)
+        assert macro.get_options() == "angle=30 interpolation=Bilinear  "
+    finally:
+        macro.set_options(None)
+
+
+def test_the_word_without_its_leading_space_matches_neither_branch():
+    """`:142`'s `indexOf(" interpolate")` misses a string that **begins** `interpolate`.
+
+    So `run("Rotate... ", "interpolate angle=12")` gets ` interpolation=None` appended and
+    rotates with nearest neighbour while saying the opposite. Measured, because a reading of
+    `:142-145` that dropped the leading space would have called this Bilinear.
+    """
+    from pyfiji.ij1 import macro
+
+    imp = _image()
+    r = rotator.Rotator()
+    r.setup("", imp)
+    macro.set_options("interpolate angle=12")
+    try:
+        with pytest.raises(shortfall.NotTranscribed):
+            r.show_dialog(imp, LABEL, None)
+        assert macro.get_options() == "interpolate angle=12  interpolation=None "
+    finally:
+        macro.set_options(None)
+
+
+def test_a_line_selection_is_not_a_selection_and_still_allows_enlarging():
+    """`setup:33-34` nulls a line roi, which decides `canEnlarge` at `:43`.
+
+    Three shapes and the middle one is the finding: a line across the whole image leaves
+    *Enlarge image* offered, and a two-pixel rectangle in a corner takes it away.
+    """
+    from pyfiji.ij1 import roi as roi_module
+
+    for shape, want in (("none", True), ("all", True), ("inner", False), ("line", True)):
+        imp = _image()
+        if shape == "all":
+            imp.roi = roi_module.Roi(0, 0, imp.width, imp.height)
+        elif shape == "inner":
+            imp.roi = roi_module.Roi(3, 2, 6, 5)
+        elif shape == "line":
+            imp.roi = roi_module.Roi(0, 0, 5, 5, type=roi_module.LINE)
+        r = rotator.Rotator()
+        r.setup("", imp)
+        assert r.can_enlarge is want, shape
+
+
+def test_the_two_unbuilt_methods_name_what_they_need():
+    """`enlargeCanvas` and `drawGridLines`, both unreachable from a completed click."""
+    r = rotator.Rotator()
+    with pytest.raises(shortfall.NotTranscribed, match="ij.plugin.Selection"):
+        r.enlarge_canvas()
+    with pytest.raises(shortfall.NotTranscribed, match="ShapeRoi"):
+        r.draw_grid_lines(1)
+
+
+def test_set_n_passes_and_the_dead_field_are_both_transcribed():
+    """`setNPasses` is empty in ij1 and `bitDepth` is written and never read."""
+    r = rotator.Rotator()
+    assert r.set_n_passes(3) is None
+    imp = _image()
+    r.setup("", imp)
+    assert r.bit_depth == 8
+    body = java(ROTATOR_JAVA, 28, 203)
+    assert body.count("bitDepth") == 1        # the one write at `:31`
+
+
+def _image():
+    from pyfiji.ij1 import image_plus
+
+    return image_plus.ImagePlus("b8", sv.build("b8"))
+
+
+# --------------------------------------------------------------- the mutants
+#: One deleted decision each, and the number of reference cells it moves. **Read off the
+#: derivation below, not estimated** — `test_each_design_decision_moves_cells_and_this_is_how
+#: _many` is what produces them, and a mutant worth 0 is a decision the reference does not
+#: grade.
+MUTANTS_WORTH = {
+    "gather_reads_bits": 33,
+    "bicubic_masks_instead_of_clamping": 53,
+    "short_bicubic_edges_take_the_callers_background": 6,
+    "byte_bicubic_edges_take_the_adjusted_background": 2,
+    "full_turn_guard_on_all_four": 12,
+    "signed_16_bit_background_unshifted": 32,
+    "rgb_bicubic_alpha_not_forced": 22,
+    "edge_test_is_strictly_less_than_zero": 60,
+    "centre_is_the_rectangles_and_not_the_grids": 282,
+    "bilinear_clamps_instead_of_masking": 0,
+    "byte_background_unclamped": 10,
+}
+
+
+def _mutate(monkeypatch, name):
+    """Delete one decision from `image_processor`, for the duration of one test."""
+    ip = image_processor
+    if name == "gather_reads_bits":
+        # The inherited `ImageProcessor` gather, which reads `ip2.get` — bit patterns on a
+        # FloatProcessor. What a transcription that never noticed `FloatProcessor.java:1001`
+        # would have shipped.
+        def samples(plane):
+            if plane.image_type == ip.GRAY32:
+                bits = plane.pixels.view(np.int32).astype(np.int64)
+                return np.where(np.isnan(plane.pixels),
+                                np.int64(0x7FC00000), bits).astype(np.float64)
+            return plane.pixels.astype(np.float64)
+        monkeypatch.setattr(ip, "_gather_samples", samples)
+    elif name == "bicubic_masks_instead_of_clamping":
+        def cast(plane, values):
+            if plane.image_type == ip.GRAY32:
+                return values.astype(np.float32).astype(np.float64)
+            ceiling = 0xFF if plane.image_type in (ip.GRAY8, ip.COLOR_256) else 0xFFFF
+            return np.trunc(values + 0.5).astype(np.int64) & ceiling
+        monkeypatch.setattr(ip, "_rotate_bicubic_cast", cast)
+    elif name == "short_bicubic_edges_take_the_callers_background":
+        monkeypatch.setattr(ip, "_rotate_background_for_edges",
+                            lambda plane, bg: ip.rotate_background_value(plane, bg))
+    elif name == "byte_bicubic_edges_take_the_adjusted_background":
+        original = ip._rotate_background_for_edges
+
+        def edges(plane, bg):
+            if plane.image_type in (ip.GRAY8, ip.COLOR_256):
+                return ip.rotate_background_value(plane, bg)
+            return original(plane, bg)
+        monkeypatch.setattr(ip, "_rotate_background_for_edges", edges)
+    elif name == "full_turn_guard_on_all_four":
+        monkeypatch.setattr(ip, "_ROTATE_GUARDED",
+                            (ip.GRAY8, ip.COLOR_256, ip.COLOR_RGB, ip.GRAY16, ip.GRAY32))
+    elif name == "signed_16_bit_background_unshifted":
+        monkeypatch.setattr(ip, "_rotate_fill", lambda plane, bg: bg)
+    elif name == "rgb_bicubic_alpha_not_forced":
+        monkeypatch.setattr(ip, "_RGB_BICUBIC_ALPHA", 0)
+    elif name == "edge_test_is_strictly_less_than_zero":
+        monkeypatch.setattr(ip, "_BICUBIC_EDGE_LOW", -1)
+    elif name == "centre_is_the_rectangles_and_not_the_grids":
+        monkeypatch.setattr(ip, "_ROTATE_CENTRE_OFFSET", 0)
+    elif name == "bilinear_clamps_instead_of_masking":
+        def cast(plane, values):
+            if plane.image_type == ip.COLOR_RGB:
+                return values.astype(np.int64)
+            if plane.image_type == ip.GRAY32:
+                return values.astype(np.float32).astype(np.float64)
+            ceiling = 255 if plane.image_type in (ip.GRAY8, ip.COLOR_256) else 65535
+            return np.clip(np.trunc(values + 0.5).astype(np.int64), 0, ceiling)
+        monkeypatch.setattr(ip, "_rotate_bilinear_cast", cast)
+    elif name == "byte_background_unclamped":
+        original = ip.set_background_value
+
+        def setter(plane, value):
+            if plane.image_type in (ip.GRAY8, ip.COLOR_256, ip.GRAY16):
+                return float(ip.float_int(value))
+            return original(plane, value)
+        monkeypatch.setattr(ip, "set_background_value", setter)
+    else:
+        raise AssertionError(name)
+
+
+def _cells_moved(reference, measured) -> int:
+    """Cells that disagree and are **not** the declared `Math.sin` divergence.
+
+    The libm exemption is applied here too, so an unmutated run is 0 and every number in
+    `MUTANTS_WORTH` is that mutant's own worth rather than that mutant's plus seven. The
+    re-drive inside `_explained_by_libm` runs with the mutant still in place, so a mutant
+    that happens to touch the 45-degree cases is still counted for them.
+    """
+    moved = 0
+    for row in reference:
+        if row["group"] in ("row", "setup", "trig", "statics", "slider"):
+            continue
+        answers = sv._drive(row)
+        if answers.get("gated") or row["outcome"] != "OK":
+            continue
+        got = answers.get(row["field"], sv.MISSING)
+        if sv.agrees(sv.unescape(row["value"]), got):
+            continue
+        if sv._libm_ulps(row, got) is not None or sv._explained_by_libm(row, measured):
+            continue
+        moved += 1
+    return moved
+
+
+def test_the_unmutated_tree_moves_nothing(reference):
+    """The baseline every number in `MUTANTS_WORTH` is measured against."""
+    assert _cells_moved(reference, sv.trig_table(reference)) == 0
+
+
+@pytest.mark.parametrize("name", sorted(MUTANTS_WORTH))
+def test_each_design_decision_moves_cells_and_this_is_how_many(name, reference,
+                                                               monkeypatch):
+    """Delete one decision, count the cells that move. The count is the decision's worth.
+
+    **A mutant worth 0 is reported and not excused.** `bilinear_clamps_instead_of_masking` is
+    the one here: a bilinear interpolation of in-range samples cannot leave the range, so
+    ij1's mask and the clamp a reader would write agree on every cell this table has — which
+    is exactly why `image_processor._rotate_bilinear_cast` is written as the cast ij1 wrote
+    and not as the clamp that would have been safe.
+    """
+    measured = sv.trig_table(reference)
+    sv._CASES.clear()
+    _mutate(monkeypatch, name)
+    try:
+        moved = _cells_moved(reference, measured)
+    finally:
+        sv._CASES.clear()
+    assert moved == MUTANTS_WORTH[name], f"{name} moved {moved}"

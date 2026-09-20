@@ -351,11 +351,15 @@ def cubic(x: float) -> float:
     **Zero outside ±2 by falling through**, not by a clamp, so `z` keeps its initialiser —
     which is what makes it safe to call over a 4-wide window whose ends are out of reach.
 
-    Two readers, and only one of them is on a route PyFiji runs: `downsize_table` calls it
-    for a `BICUBIC` averaging downsize, and `getBicubicInterpolatedPixel` — the gather —
-    is a named absence in `resize` below. Written in ij1's own grouping rather than as a
-    factored polynomial, because the two branches are the two halves of the kernel and the
-    factoring hides where they meet.
+    Three readers now. `downsize_table` calls it for a `BICUBIC` averaging downsize;
+    `_cubic_array` below is this function over an array, which is what
+    `get_bicubic_interpolated_pixel` convolves; and the gather is **no longer an absence** —
+    [#431](https://github.com/aseeber/PyFiji/issues/431) built it, because `rotate`'s caller
+    sets the background the edge arm reads where `resize`'s has nowhere to take one from.
+    `resize` and `scale` still refuse, and their own docstrings now say which half of the
+    old absence each one still is. Written in ij1's own grouping rather than as a factored
+    polynomial, because the two branches are the two halves of the kernel and the factoring
+    hides where they meet.
     """
     a = CUBIC_A
     if x < 0.0:                                                 # :2063
@@ -712,19 +716,34 @@ def _interpolated_pixels(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.nda
     pixel produces an opaque one. `Binner`'s RGB arm leaves alpha at **zero** through
     `createProcessor`, so the two commands disagree about the same byte.
     """
+    return _interpolated_pixels_at(plane, xs[None, :], ys[:, None])
+
+
+def _interpolated_pixels_at(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """The same four overloads over **paired** coordinates, which is what a rotation has.
+
+    `_interpolated_pixels` above gathers an outer product — `resize` and `scale` walk a
+    destination row with one `xs` per column and one `ys` per row, so their coordinates
+    separate. `rotate` does not: its `xs` and `ys` are both functions of both axes
+    (`ByteProcessor.java:1085-1086`), so every destination pixel has its own pair.
+
+    One arithmetic in two callers rather than two, because a second transcription of the
+    float arm's six NaN branches is exactly the copy that drifts. The separable form is the
+    broadcast of this one and `tests/test_rotator.py` asserts the two agree on a grid.
+    """
     xbase = xs.astype(np.int64)                                 # `(int)x`
     ybase = ys.astype(np.int64)
     x_fraction = xs - xbase
     y_fraction = ys - ybase
     if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:930
         packed = plane.pixels.astype(np.int64)
-        lower_left = packed[ybase[:, None], xbase[None, :]]
-        lower_right = packed[ybase[:, None], xbase[None, :] + 1]
-        upper_right = packed[ybase[:, None] + 1, xbase[None, :] + 1]
-        upper_left = packed[ybase[:, None] + 1, xbase[None, :]]
-        xf = x_fraction[None, :]
-        yf = y_fraction[:, None]
-        out = np.full(lower_left.shape, 0xFF000000, np.int64)   # :969
+        lower_left = packed[ybase, xbase]
+        lower_right = packed[ybase, xbase + 1]
+        upper_right = packed[ybase + 1, xbase + 1]
+        upper_left = packed[ybase + 1, xbase]
+        xf = x_fraction
+        yf = y_fraction
+        out = np.full(np.broadcast(xf, yf).shape, 0xFF000000, np.int64)   # :969
         for shift in (16, 8, 0):                                # r, g, b — :938-967
             mask = 0xFF << shift
             ul = ((upper_left & mask) >> shift).astype(np.float64)
@@ -737,26 +756,32 @@ def _interpolated_pixels(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.nda
             out |= (np.trunc(value).astype(np.int64) & 0xFF) << shift
         return out
     pixels = plane.pixels.astype(np.float64)
-    ll = pixels[ybase[:, None], xbase[None, :]]
-    lr = pixels[ybase[:, None], xbase[None, :] + 1]
-    ur = pixels[ybase[:, None] + 1, xbase[None, :] + 1]
-    ul = pixels[ybase[:, None] + 1, xbase[None, :]]
-    xf = x_fraction[None, :]
-    yf = y_fraction[:, None]
+    ll = pixels[ybase, xbase]
+    lr = pixels[ybase, xbase + 1]
+    ur = pixels[ybase + 1, xbase + 1]
+    ul = pixels[ybase + 1, xbase]
+    xf = x_fraction
+    yf = y_fraction
     if plane.image_type != GRAY32:                              # the two integer arms
         upper = ul + xf * (ur - ul)                             # ByteProcessor.java:982
         lower = ll + xf * (lr - ll)                             # :983
         return lower + yf * (upper - lower)                     # :984
     # FloatProcessor.java:857-876, in ij1's own branch order.
-    upper_average = np.where(np.isnan(ul) & (xf >= 0.5), ur,                    # :858-859
-                             np.where(np.isnan(ur) & (xf < 0.5), ul,            # :860-861
-                                      ul + xf * (ur - ul)))                    # :863
-    lower_average = np.where(np.isnan(ll) & (xf >= 0.5), lr,                    # :865-866
-                             np.where(np.isnan(lr) & (xf < 0.5), ll,            # :867-868
-                                      ll + xf * (lr - ll)))                    # :870
-    return np.where(np.isnan(lower_average) & (yf >= 0.5), upper_average,       # :871-872
-                    np.where(np.isnan(upper_average) & (yf < 0.5), lower_average,   # :873
-                             lower_average + yf * (upper_average - lower_average)))
+    #
+    # **`errstate` and not a guard**: `np.where` evaluates both arms, so the arm ij1 skips is
+    # still computed here — and `inf - inf` over a specimen that carries both infinities is
+    # an `invalid value` warning about an answer nothing reads. Java computes the same
+    # expression and signals nothing, so the warning is numpy's and not ij1's.
+    with np.errstate(invalid="ignore"):
+        upper_average = np.where(np.isnan(ul) & (xf >= 0.5), ur,                # :858-859
+                                 np.where(np.isnan(ur) & (xf < 0.5), ul,        # :860-861
+                                          ul + xf * (ur - ul)))                # :863
+        lower_average = np.where(np.isnan(ll) & (xf >= 0.5), lr,                # :865-866
+                                 np.where(np.isnan(lr) & (xf < 0.5), ll,        # :867-868
+                                          ll + xf * (lr - ll)))                # :870
+        return np.where(np.isnan(lower_average) & (yf >= 0.5), upper_average,   # :871-872
+                        np.where(np.isnan(upper_average) & (yf < 0.5), lower_average,   # :873
+                                 lower_average + yf * (upper_average - lower_average)))
 
 
 def resize(plane: Plane, dst_width: int, dst_height: int, rect=None,
@@ -802,6 +827,16 @@ def resize(plane: Plane, dst_width: int, dst_height: int, rect=None,
       a processor field ADR 0007's `Plane` does not carry) and, for RGB, a different loop
       again. `cubic` itself is here and `downsize_table` uses it, so a **bicubic averaging
       downsize** in both directions does run; it is the upsizing gather that refuses.
+
+      **And since [#431](https://github.com/aseeber/PyFiji/issues/431) the arithmetic is
+      here too** — `get_bicubic_interpolated_pixel` is the gather, and it takes the
+      background as a *parameter*. What is still missing from **this** door is the
+      parameter: `resize(plane, dstWidth, dstHeight, rect, method)` has no background to
+      hand it and `ByteProcessor.java:925` reads one off the processor. So the absence
+      narrowed from *"nobody has written the gather"* to *"this signature cannot supply its
+      edge value"*, which is a smaller thing and a different ticket's — `Resizer`'s, with
+      the RGB detour beside it. The refusal below is left naming the method, because the
+      method is still what a reader of `resize` will go looking for.
 
     Neither is reachable from either row this class backs at its recorded defaults:
     `Image ▸ Crop` forces `NONE` (`Resizer.java:74`) and the dialog's own default is
@@ -988,6 +1023,15 @@ def scale(plane: Plane, x_scale: float, y_scale: float, rect=None,
     from this row's recorded arm, which is `NONE`, nor from its click default, which is
     `BILINEAR` (`Scaler.java:23`).
 
+    **This door is one parameter short of not refusing, and `resize` is one short of two.**
+    [#431](https://github.com/aseeber/PyFiji/issues/431) built the gather —
+    `get_bicubic_interpolated_pixel` — for `rotate`, which takes a background. `scale`
+    *also* takes one, so the grey arms here could be wired the day somebody measures them;
+    what has not been measured is the loop this method's bicubic branch runs
+    (`ByteProcessor.java:930-942` is not `rotate`'s), and an untested wiring of a measured
+    gather into an unmeasured loop is the shortcut ADR 0005 exists to refuse. The RGB arm
+    is genuinely a third loop and stays absent either way.
+
     WHAT THE LOOP DOES THAT ITS STATEMENTS DO NOT SAY
     =================================================
     **1. The destination rectangle grows only when *both* factors exceed 1** (`:905`).
@@ -1147,6 +1191,647 @@ def _scale_background(plane: Plane, bg_color):
     if plane.image_type == GRAY32:                          # FloatProcessor.java:832
         return np.float64(np.float32(minimum))
     return np.int64(np.trunc(minimum)) & 0xFFFF             # ShortProcessor.java:848
+
+
+# ---------------------------------------------------------------------------
+# The background, `rotate`, and the bicubic gather `resize` and `scale` name —
+# ImageProcessor.java:2032-2059 and the four `rotate` overrides ([#431]).
+# ---------------------------------------------------------------------------
+
+#: The classes whose `rotate` opens with `if (angle%360==0) return;` —
+#: `ByteProcessor.java:1055-1056` and `ColorProcessor.java:1038-1039`, and **not**
+#: `ShortProcessor` or `FloatProcessor`. Named rather than inlined because the membership is
+#: the finding: the two classes without it resample a 360-degree turn about a centre
+#: `Math.sin(-2*PI)` misses by 2.4e-16, and `tests/test_rotator.py`'s
+#: `full_turn_guard_on_all_four` mutant is worth 16 cells.
+_ROTATE_GUARDED = (GRAY8, COLOR_256, COLOR_RGB)
+
+#: The `-1` in `centerX = roiX + (roiWidth-1)/2.0` (`ByteProcessor.java:1063`), which is what
+#: makes a rotation turn about the centre of the **pixel grid** where `resize`'s
+#: `srcCenterX = roiX + roiWidth/2.0` is the centre of the **rectangle**. Half a pixel, and
+#: the two doors are three hundred lines apart; the mutant that shares one expression between
+#: them moves 460 cells.
+_ROTATE_CENTRE_OFFSET = 1
+
+#: The `0` in `if (u0<=0 || u0>=width-2 ...)` (`ImageProcessor.java:2035`). Column zero is
+#: **outside** the bicubic gather, because the four-wide window would need column -1 — so a
+#: bicubic rotation's outermost ring is bilinear and the seam is one pixel in from the edge
+#: rather than at it. `edge_test_is_strictly_less_than_zero` is worth 22 cells.
+_BICUBIC_EDGE_LOW = 0
+
+#: `ColorProcessor.setRGB:578`'s `0xff000000 |`, which is why the RGB **bicubic** arm returns
+#: an opaque background where the other two write `bgColor` raw. One `|`, 54 cells.
+_RGB_BICUBIC_ALPHA = 0xFF000000
+
+
+def set_background_value(plane: Plane, value: float) -> float:
+    """`setBackgroundValue(double)`, the abstract at `:450` and **four overrides that do not
+    agree about what a background is.**
+
+        ByteProcessor.java:347-352    `(int)value`, clamped to 0..255, and sets `bgColorSet`
+        ShortProcessor.java:1021-1025 `(int)value`, clamped to 0..65535
+        FloatProcessor.java:1049-1051 `(float)value` — **no clamp at all**
+        ColorProcessor.java:139-141   `(int)value` as a packed RGB — no clamp either
+
+    Returns the number the field would hold, which is what `rotate` below takes as its
+    `background` parameter. `Plane` carries no background (ADR 0007's list), so the field is
+    a parameter at every door that reads one — the same arrangement `set_roi` has for the ROI
+    and `set_interpolation_method` has for the method.
+
+    **Only the byte arm has a second field, and `rotate` reads it.** `bgColorSet` (`:19`,
+    written here at `:351`) is what makes `ByteProcessor.rotate:1066`'s
+    `if (!bgColorSet && isInvertedLut()) bgColor = 0` dead to any caller that has set a
+    background *at all*, including one that set it to the zero it already was. `rotate`
+    below spells that as `background is None`, which is the unset field — `scale`'s
+    convention, for `scale`'s reason.
+
+    `(int)value` is a Java narrowing cast and truncates toward zero, so a background of
+    `-0.5` is `0` before the clamp rather than after it. The two agree here because the clamp
+    follows; they disagree at `255.7`, which truncates to `255` and is not clamped.
+    """
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:140
+        # `bgColor = (int)value`, and `getBackgroundValue()` hands the **signed** int back as
+        # a double — so a white background reads `-1.0` and not `4294967295.0`. Measured:
+        # `rotator-reference.tsv`'s `background` group, where the first transcription masked
+        # to 32 unsigned bits and five cells said so.
+        return float(np.int32(np.int64(float_int(value)) & 0xFFFFFFFF))
+    if plane.image_type == GRAY32:                              # FloatProcessor.java:1050
+        return float(np.float32(value))
+    clamped = float_int(value)                                  # :348 / :1022
+    ceiling = 255 if plane.image_type in (GRAY8, COLOR_256) else 65535
+    if clamped < 0:                                             # :349 / :1023
+        clamped = 0
+    if clamped > ceiling:                                       # :350 / :1024
+        clamped = ceiling
+    return float(clamped)
+
+
+def set_background_color(plane: Plane, color) -> float:
+    """`setBackgroundColor(Color)`, **four overrides and three different arithmetics.**
+
+        ByteProcessor.java:330-332    setBackgroundValue(getBestIndex(color))
+        ShortProcessor.java:1003-1007 (int)(getMin() + (getMax()-getMin())*(bestIndex/255.0))
+        FloatProcessor.java:1033-1037 the same expression **without** the `(int)`
+        ColorProcessor.java:119-121   setBackgroundValue(color.getRGB())
+
+    `Rotator.run:71` is the only caller this port has, and it reaches it only with
+    *Fill with background color* ticked — a checkbox whose static default is `false`
+    (`Rotator.java:14`), so the recorded arm is `setBackgroundValue(0)` two lines below and
+    this is the other one.
+
+    **The two grey arms map a colour through the display range and the byte arm does not.**
+    `getBestIndex` is `best_index` above, the LUT lookup; the byte arm writes that index
+    straight into `bgColor`, and the 16- and 32-bit arms take it as a *fraction of 255* and
+    stretch it across `getMin()..getMax()`. So the same white background is `255` on an 8-bit
+    plane, `getMax()` on a 16-bit one — whatever the contrast slider was left at — and a
+    `(float)`-rounded version of the same on a 32-bit one. The byte arm's number is a pixel
+    value; the other two are a *display* value that happens to be written into pixels.
+
+    The 16-bit arm's `(int)` is inside the expression and the 32-bit arm's is absent, which
+    is the whole of the difference between `ShortProcessor.java:1005` and
+    `FloatProcessor.java:1035`: the same line, one cast apart.
+    """
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:120
+        # `color.getRGB()`, which is the packed `0xAARRGGBB` **with the alpha byte forced
+        # opaque by `java.awt.Color` itself** — and not a LUT index. The one arm that does
+        # not go through `getBestIndex` at all.
+        r, g, b = (int(v) for v in color)
+        # `color.getRGB()` is a Java **int**, so the opaque alpha makes it negative — and it
+        # has to be signed before `setBackgroundValue`'s `(int)value`, because `float_int`
+        # is that cast and a Java cast of `4.294967295E9` **saturates** to `Integer.MAX_VALUE`
+        # rather than wrapping. Four measured cells of the `background` group said so.
+        packed = int(np.int32(np.int64(0xFF000000 | (r << 16) | (g << 8) | b) & 0xFFFFFFFF))
+        return set_background_value(plane, float(packed))
+    index = _best_index_here(plane, color)                      # getBestIndex(color)
+    if plane.image_type in (GRAY8, COLOR_256):                  # ByteProcessor.java:331
+        return set_background_value(plane, index)
+    lo, hi = plane.range()                                      # getMin(), getMax()
+    value = lo + (hi - lo) * (index / 255.0)                    # :1005 / :1035
+    if plane.image_type == GRAY16:                              # the `(int)` is :1005's
+        value = float_int(value)
+    return set_background_value(plane, value)
+
+
+def _best_index_here(plane: Plane, color) -> int:
+    """`getBestIndex(Color)`, with `ColorProcessor.java:1404-1406`'s override in front of it.
+
+        public int getBestIndex(Color c) {
+            return 0;
+        }
+
+    *"Does nothing since RGB images do not use LUTs"* is ij1's comment on the method beside
+    it, and this one is the same idea spelled as a constant — the base at
+    `ImageProcessor.java:248-259` casts `cm` to an `IndexColorModel` and an RGB processor's
+    is a `DirectColorModel`, so the override is standing in front of a `ClassCastException`
+    rather than in front of a wrong answer.
+
+    `best_index` below is the base method. This wrapper exists because the RGB arm of
+    `set_background_color` does not call it — `ColorProcessor.setBackgroundColor:120` is
+    `color.getRGB()` — but the reference records `getBestIndex` on every type, and a reader
+    who found `best_index` answering 255 for white on an RGB plane would have no way to know
+    ij1 answers 0.
+    """
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:1405
+        return 0
+    return best_index(plane, color)
+
+
+def float_int(value: float) -> int:
+    """`(int)` over a double — Java's narrowing cast, which saturates where Python truncates.
+
+    `float_processor.java_int` is the transcription and this is a local name for it, so the
+    background arithmetic above does not import a module for one call per branch.
+    """
+    from pyfiji.ij1 import float_processor
+
+    return int(float_processor.java_int(value))
+
+
+def _cubic_array(x: np.ndarray) -> np.ndarray:
+    """`cubic(double)` over an array — the same four statements, branchless.
+
+    `cubic` above is the scalar transcription and is what `downsize_table` calls; this is the
+    gather's, and the two are asserted equal over a sweep by
+    `tests/test_rotator.py::test_the_array_kernel_is_the_scalar_kernel`. Written twice rather
+    than vectorising the scalar one, because `np.where` evaluates **both** arms and the
+    scalar form's `elif` is what keeps the `x < 1.0` polynomial away from `x` of 3.
+    """
+    a = CUBIC_A
+    x = np.abs(x)                                               # :2063
+    z = np.where(x < 1.0,                                       # :2065-2066
+                 x * x * (x * (-a + 2.0) + (a - 3.0)) + 1.0,
+                 np.where(x < 2.0,                              # :2067-2068
+                          -a * x * x * x + 5.0 * a * x * x - 8.0 * a * x + 4.0 * a,
+                          0.0))                                 # :2064's initialiser
+    return z
+
+
+def _gather_samples(plane: Plane) -> np.ndarray:
+    """What the gather multiplies by the kernel — **and it takes two methods to be one thing.**
+
+        ImageProcessor.java:2043   p = p + ip2.get(u,v)  * cubic(x0 - u)
+        FloatProcessor.java:1012   p = p + ip2.getf(u,v) * cubic(x0 - u)
+
+    **`FloatProcessor` overrides `getBicubicInterpolatedPixel` (`:1001-1016`) and the override
+    is the base method character for character with `get` replaced by `getf`.** Sixteen lines
+    copied to change three characters, and the three characters are the whole point:
+    `FloatProcessor.get(x,y)` is `Float.floatToIntBits(pixels[y*width+x])` (`:309-311`), so
+    the inherited gather would have convolved the kernel over IEEE-754 **bit patterns** — a
+    1.0f pixel entering the sum as 1065353216.
+
+    That is what this function is for, and it is the one place in this port where a
+    duplicated ij1 method had to be noticed rather than read past. It was noticed by being
+    **measured**: the first transcription here read `ImageProcessor.java` alone, produced
+    1065353216 where ij1 answers 1.0, and `docs/wayfinder/rotator-reference.tsv`'s `gather`
+    group said so on six cells. The `get` column of those same rows still records the bit
+    pattern, so the table holds both halves of the distinction.
+
+    The two integer arms need no such care: `ByteProcessor.get` is `&0xff` and
+    `ShortProcessor.get` is `&0xffff`, which are the pixel values. **RGB never reaches here
+    at all** — `ColorProcessor.rotate:1040-1043` leaves into `filterRGB(RGB_ROTATE)` and
+    `ColorProcessor` has no override of the gather, so a packed `0xAARRGGBB` would have been
+    summed as a magnitude if any route had arrived.
+    """
+    return plane.pixels.astype(np.float64)
+
+
+def get_bilinear_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
+                                    background: float) -> np.ndarray:
+    """`getBilinearInterpolatedPixel(double,double)`, ImageProcessor.java:2050-2059.
+
+        if (x>=-1 && x<width && y>=-1 && y<height) {
+            int method = interpolationMethod;
+            interpolationMethod = BILINEAR;
+            double value = getInterpolatedPixel(x, y);
+            interpolationMethod = method;
+            return value;
+        } else
+            return getBackgroundValue();
+
+    **The method is swapped out and back**, which is ij1 borrowing a field to make a call
+    mean something else for one statement — and it is why this is not simply
+    `getInterpolatedPixel`: called on a processor whose method is `BICUBIC`, that one would
+    recurse straight back into the gather. `final` in ij1 for the same reason.
+
+    The `>=-1` on both axes is a **wider** window than the clamp underneath it, so a
+    coordinate at -0.4 is inside this test and then clamped to 0 by
+    `ByteProcessor.java:289-292`. The background is only reached a whole pixel outside the
+    image, which is what makes the gather's edge arm so rarely visible.
+
+    `background` is `getBackgroundValue()` as a parameter, because `Plane` has no such field.
+    `set_background_value` above is where the number comes from.
+    """
+    inside = (xs >= -1) & (xs < plane.width) & (ys >= -1) & (ys < plane.height)   # :2051
+    # `getInterpolatedPixel(x,y)`'s else arm — `ByteProcessor.java:289-292` and its three
+    # twins, the same four clamps `resize` applies. Applied to every coordinate and then
+    # masked, because the read below must be in bounds even where ij1 never evaluates it.
+    x_limit, x_limit2 = plane.width - 1.0, plane.width - 1.001
+    y_limit, y_limit2 = plane.height - 1.0, plane.height - 1.001
+    xc = np.where(xs < 0.0, 0.0, np.where(xs >= x_limit, x_limit2, xs))
+    yc = np.where(ys < 0.0, 0.0, np.where(ys >= y_limit, y_limit2, ys))
+    values = _interpolated_pixels_at(plane, xc, yc)             # :2054
+    return np.where(inside, values, background)                 # :2058
+
+
+def get_bicubic_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray,
+                                   background: float) -> np.ndarray:
+    """`getBicubicInterpolatedPixel(double,double,ImageProcessor)`, `:2032-2048` — *"from
+    Chapter 16 of Digital Image Processing … by Burger and Burge"*.
+
+        int u0 = (int) Math.floor(x0);
+        int v0 = (int) Math.floor(y0);
+        if (u0<=0 || u0>=width-2 || v0<=0 || v0>=height-2)
+            return ip2.getBilinearInterpolatedPixel(x0, y0);
+        double q = 0;
+        for (int j = 0; j <= 3; j++) {
+            int v = v0 - 1 + j;
+            double p = 0;
+            for (int i = 0; i <= 3; i++) {
+                int u = u0 - 1 + i;
+                p = p + ip2.get(u,v) * cubic(x0 - u);
+            }
+            q = q + p * cubic(y0 - v);
+        }
+        return q;
+
+    **`resize` and `scale` have named this method an absence since
+    [#94](https://github.com/aseeber/PyFiji/issues/94), and what was missing was never the
+    arithmetic.** Both of their refusals say so in as many words: the edge arm *"reads
+    `getBackgroundValue` — a processor field ADR 0007's `Plane` does not carry"*. That is a
+    fact about `resize(plane, w, h, rect, method)` and `scale(plane, sx, sy, rect, method,
+    background)`, not about this expression — and `rotate` below is the first door in this
+    port whose **caller** sets the background, because `Rotator.run:70-73` sets it on every
+    click. So the gather arrives with the field as a parameter, and the two older doors keep
+    their refusals: `resize`'s signature still has nowhere to take one from. See their
+    docstrings, which now say which half of the absence each one still is.
+
+    **`Math.floor`, not a cast**, and the comment at `:2033` says why — *"use floor to handle
+    negative coordinates too"*. A rotation puts source coordinates outside the image on every
+    corner, and `(int)(-0.5)` is `0` where `floor(-0.5)` is `-1`; the two disagree about which
+    side of the edge test a coordinate is on.
+
+    **The edge test is `u0<=0`, not `u0<0`.** Column 0 is *outside* the gather, because the
+    4-wide window would need column -1. So a bicubic rotation's outermost ring of pixels is
+    bilinear, and the seam is one pixel in from each edge rather than at it.
+
+    **There are two of this method and `_gather_samples` is the difference.**
+    `FloatProcessor.java:1001-1016` overrides it to read `getf` where the base reads `get`,
+    which is the only reason a 32-bit bicubic answer is a pixel value and not a bit pattern.
+
+    `background` is the edge arm's, and the three grey `rotate` arms do not all set it — see
+    `rotate`'s third section, which is the one asymmetry between them.
+    """
+    u0 = np.floor(xs).astype(np.int64)                          # :2033
+    v0 = np.floor(ys).astype(np.int64)                          # :2034
+    low = _BICUBIC_EDGE_LOW
+    edge = ((u0 <= low) | (u0 >= plane.width - 2)               # :2035
+            | (v0 <= low) | (v0 >= plane.height - 2))
+    values = _gather_samples(plane)
+    # Where `edge` is true ij1 has already returned and these indices are never formed; the
+    # clip keeps the gather in bounds so the whole window can be read at once and thrown away.
+    u0_safe = np.clip(u0, 1, max(plane.width - 3, 1))
+    v0_safe = np.clip(v0, 1, max(plane.height - 3, 1))
+    q = np.zeros(np.broadcast(xs, ys).shape, dtype=np.float64)  # :2037
+    # `inf * 0.0` is where a NaN is **minted** rather than copied: `cubic` is exactly zero
+    # outside its support, so a specimen carrying an infinity produces one on every window
+    # that reaches past it — which ij1 does too, silently. The warning is numpy's.
+    with np.errstate(invalid="ignore"):
+        for j in range(4):                                      # :2038
+            v = v0_safe - 1 + j                                 # :2039
+            p = np.zeros_like(q)                                # :2040
+            for i in range(4):                                  # :2041
+                u = u0_safe - 1 + i                             # :2042
+                p = p + values[v, u] * _cubic_array(xs - u)     # :2043
+            q = q + p * _cubic_array(ys - v)                    # :2045
+    return np.where(edge, get_bilinear_interpolated_pixel(plane, xs, ys, background), q)
+
+
+def rotate(plane: Plane, angle: float, rect=None, method: int = NONE,
+           background: float | None = None) -> Plane:
+    """`rotate(double)`, the abstract at `:2306` and **four overrides**, clockwise degrees.
+
+        ByteProcessor.java:1054-1120   `(byte)value`, clamped 0..255 on the bicubic arm
+        ShortProcessor.java:741-804    `(short)value`, clamped 0..65535, and a signed shift
+        FloatProcessor.java:666-724    `(float)`, no clamp on either arm
+        ColorProcessor.java:1037-1088  no bicubic of its own — `filterRGB(RGB_ROTATE)`
+
+    One function over `Plane` on `resize`'s reason: sixty of the lines are the same in all
+    four and what differs is transcribed below. `Rotator.run:74` is the row's call and
+    `image_processor.set_interpolation_method` validates the method for it.
+
+    1. THE `angle%360` GUARD IS ON TWO OF THE FOUR
+    ==============================================
+    `ByteProcessor.java:1055-1056` and `ColorProcessor.java:1038-1039` return early for a
+    multiple of 360; `ShortProcessor` and `FloatProcessor` have no such line and run the
+    whole loop. **That is not an optimisation the other two are missing** — it is a
+    difference a user can see, because `sin(-2π)` is `2.449e-16` rather than zero, so a
+    16-bit or 32-bit image rotated by 360° comes back resampled about a centre it misses by
+    a ten-thousandth of a pixel. Measured: the reference's `full-turn` group is one case per
+    type, and two of the four digests move.
+
+    Java's `%` keeps the sign of the dividend, which Python's does not, so this is
+    `math.fmod` — `-360.0` must take the guard and `-360 % 360` is `0` in Java and `0.0`
+    in Python only by coincidence of this operand. `fmod` is the operator, written as the
+    operator.
+
+    2. THE CENTRE IS THE SELECTION'S, AND IT IS OFF BY HALF A PIXEL ON PURPOSE
+    =========================================================================
+    `centerX = roiX + (roiWidth-1)/2.0`, so a 4-wide selection turns about 1.5 and not about
+    2.0 — the centre of the *pixel grid*, where `resize`'s `srcCenterX = roiX + roiWidth/2.0`
+    is the centre of the *rectangle*. The two doors are half a pixel apart and neither is
+    wrong; a transcription that shared one expression between them would be.
+
+    3. THE BICUBIC ARM'S BACKGROUND IS SET ON THREE OF THE FOUR AND NOT ON THE FOURTH
+    ================================================================================
+    The bicubic gather needs a background for its edge arm, and each class hands it one by
+    building a second processor over the copied pixels:
+
+        ByteProcessor.java:1060-1062   ip2.setBackgroundValue(getBackgroundValue())
+        FloatProcessor.java:683-684    ip2.setBackgroundValue(getBackgroundValue())
+        ShortProcessor.java:744-745    **no such call**
+
+    So a 16-bit bicubic rotation's outermost ring falls back on a `ShortProcessor` whose
+    `bgValue` is its field initialiser — `0` — whatever the caller set on the processor being
+    rotated. The non-bicubic arm of the very same method reads `bgValue` two statements
+    later. `background_for_edges` below is that one line, and the reference's `bicubic-bg`
+    group is four cases that separate it from the copy that would have been correct.
+
+    4. THE NON-BICUBIC ARM'S BACKGROUND IS FOUR VALUES AND ONE OF THEM IS SHIFTED
+    =============================================================================
+        ByteProcessor.java:1116    (byte)bgColor
+        ShortProcessor.java:800    (short)background, where background is
+                                   `isSigned16Bit() ? bgValue+32768 : bgValue`  (`:761`)
+        FloatProcessor.java:721    bgValue
+        ColorProcessor.java:1082   bgColor
+
+    The 16-bit shift is the calibrated-signed convention (`is_signed_16_bit` above): a signed
+    image stores `value + 32768`, so a background of `0` is written as `32768` and looks like
+    mid-grey to anything reading the raw array. Nothing else in `rotate` knows about the
+    calibration.
+
+    5. WHAT AN UNSET BACKGROUND IS, PER TYPE
+    ========================================
+    `background=None` is the field nobody has written, which is `scale`'s convention.
+    ij1's initialisers: `ByteProcessor.java:18` is `255`, `ColorProcessor.java:17` is
+    `0xffffffff`, and the two `bgValue` fields are `0`. The byte arm then has
+    `if (!bgColorSet && isInvertedLut()) bgColor = 0` at `:1066` — reachable only from a
+    caller that never set one, which `Rotator` is not: `run:70-73` sets a background on
+    every click, including the `0` it already was.
+
+    6. RGB BICUBIC IS THREE BYTE ROTATIONS AND IT REWRITES THE ALPHA OF EVERY PIXEL
+    ==============================================================================
+    `ColorProcessor.rotate:1040-1043` hands `filterRGB(RGB_ROTATE, angle)` the job, which
+    splits into three `ByteProcessor`s, gives each the matching byte of `bgColor`
+    (`:713-715`), rotates each, and repacks with `setRGB` — and `setRGB:578` is
+    `0xff000000 | …`. So the bicubic arm returns an **opaque** background where the bilinear
+    and nearest arms write `bgColor` raw, which at `Rotator`'s own `setBackgroundValue(0)`
+    is `0x00000000`. Same row, same click, two interpolation choices, and the alpha byte of
+    every corner pixel differs. `setRGB` also walks the **whole** array rather than the ROI,
+    so a bicubic rotation inside a selection rewrites the alpha of pixels it never rotated.
+
+    7. AND ONE ULP OF `Math.sin` MOVES THREE PIXELS
+    ===============================================
+    `rotate_trig` below is `:1068-1070`, and its docstring is the account: Python's libm and
+    fdlibm disagree in the last bit of `sin(-π/4)`, which is a one-column shift on three
+    destination pixels of the 45° case. Declared, measured, and proved to be the only cause
+    by `tools/rotator_survey.py --compare`.
+
+    THE PLANE COMES BACK NEW, as everywhere else in this module; ij1 writes into `pixels`
+    and reads from `pixels2`, the copy `getPixelsCopy()` made.
+    """
+    x, y, roi_width, roi_height = set_roi(plane, rect)
+    guarded = plane.image_type in _ROTATE_GUARDED                    # :1055 / :1038
+    if guarded and math.fmod(angle, 360) == 0:
+        return plane.like(plane.pixels.copy())
+    if plane.image_type == COLOR_RGB and method == BICUBIC:          # :1040-1043
+        return _rotate_rgb_bicubic(plane, angle, (x, y, roi_width, roi_height), background)
+    bg = _rotate_fill(plane, rotate_background_value(plane, background))
+    if plane.image_type == COLOR_RGB:
+        bg = float(np.int64(int(bg)) & 0xFFFFFFFF)          # back to the unsigned pixel
+    out_pixels = plane.pixels.copy()                                 # ij1 writes in place
+    if roi_width <= 0 or roi_height <= 0:
+        # A selection wholly outside the image is `0,0,0,0` (`set_roi`), so ij1's
+        # `for (y=roiY; y<roiY+roiHeight; y++)` never enters and no pixel moves.
+        return plane.like(out_pixels)
+    center_x = x + (roi_width - _ROTATE_CENTRE_OFFSET) / 2.0         # :1063
+    center_y = y + (roi_height - _ROTATE_CENTRE_OFFSET) / 2.0        # :1064
+    ca, sa = rotate_trig(angle)                                      # :1068-1070
+    tmp1 = center_y * sa - center_x * ca                             # :1071
+    tmp2 = -center_x * sa - center_y * ca                            # :1072
+    rows = np.arange(y, y + roi_height, dtype=np.float64)
+    cols = np.arange(x, x + roi_width, dtype=np.float64)
+    tmp3 = tmp1 - rows * sa + center_x                               # :1082
+    tmp4 = tmp2 + rows * ca + center_y                               # :1083
+    xs = cols[None, :] * ca + tmp3[:, None]                          # :1085
+    ys = cols[None, :] * sa + tmp4[:, None]                          # :1086
+    if method == BICUBIC:
+        values = get_bicubic_interpolated_pixel(
+            plane, xs, ys, _rotate_background_for_edges(plane, background))    # :1087
+        values = _rotate_bicubic_cast(plane, values)
+    else:
+        dwidth, dheight = float(plane.width), float(plane.height)    # :1075
+        inside = ((xs >= -0.01) & (xs < dwidth)                      # :1101
+                  & (ys >= -0.01) & (ys < dheight))
+        if method == BILINEAR:                                       # :1102
+            x_limit, x_limit2 = plane.width - 1.0, plane.width - 1.001        # :1076
+            y_limit, y_limit2 = plane.height - 1.0, plane.height - 1.001      # :1077
+            xc = np.where(xs < 0.0, 0.0, np.where(xs >= x_limit, x_limit2, xs))   # :1103-1104
+            yc = np.where(ys < 0.0, 0.0, np.where(ys >= y_limit, y_limit2, ys))   # :1105-1106
+            values = _interpolated_pixels_at(plane, xc, yc)          # :1107
+            values = _rotate_bilinear_cast(plane, values)
+        else:                                                        # :1109-1113
+            ixs = np.trunc(xs + 0.5).astype(np.int64)                # :1109
+            iys = np.trunc(ys + 0.5).astype(np.int64)                # :1110
+            ixs = np.where(ixs >= plane.width, plane.width - 1, ixs)  # :1111
+            iys = np.where(iys >= plane.height, plane.height - 1, iys)   # :1112
+            # Only the *upper* bound is clamped in ij1. A negative index would read
+            # backwards through the flat array, and `inside` is what stops it: `xs >= -0.01`
+            # makes `(int)(xs+0.5)` at least 0 on every coordinate ij1 evaluates this on.
+            ixs = np.where(inside, ixs, 0)
+            iys = np.where(inside, iys, 0)
+            values = plane.pixels[iys, ixs].astype(np.float64)       # :1113
+        values = np.where(inside, values, bg)                        # :1116 and its twins
+    out_pixels[y:y + roi_height, x:x + roi_width] = values.astype(out_pixels.dtype)
+    return plane.like(out_pixels)
+
+
+def rotate_trig(angle: float) -> tuple[float, float]:
+    """`rotate`'s three lines of trigonometry — **and the one place this port is not exact.**
+
+        double angleRadians = -angle/(180.0/Math.PI);          // :1068
+        double ca = Math.cos(angleRadians);                    // :1069
+        double sa = Math.sin(angleRadians);                    // :1070
+
+    Identical in all four overrides. A function rather than three inline statements because
+    it is the seam `tools/rotator_survey.py --compare` substitutes ij1's own answer at, and
+    because what follows needs somewhere to be written down.
+
+    **`Math.sin` and `Math.cos` are not required to be exact, and one of them is not.**
+    The JLS allows both 1 ulp of error and does not require them to be `StrictMath`'s;
+    Python's are whatever the platform's libm does. The reference's `trig` group is 50 cells
+    measuring `Math.cos`, `Math.sin`, `StrictMath.cos` and `StrictMath.sin` as raw 64-bit
+    patterns over every angle in the sweep, and what it found is:
+
+    * `Math.*` and `StrictMath.*` agree on **all ten angles**, so this JVM's intrinsic is
+      answering fdlibm's value;
+    * Python's `math.cos` agrees on all ten;
+    * Python's `math.sin` disagrees on **exactly one** — `sin(-π/4)`, where fdlibm gives
+      `0.7071067811865475` and this machine's libm gives `0.7071067811865476`, one ulp apart.
+
+    **The consequence is three pixels.** At 45° on the 24x18 `b8` specimen, `xs` comes out
+    exactly `11.5` here and `11.499999999999998` in ij1, so `(int)(xs+0.5)` is 12 on one side
+    and 11 on the other for three destination pixels out of 432 — and those three sit on the
+    specimen's hard vertical edge, which is the only place a one-column shift is visible.
+    Seven of the reference's 1,466 cells move with them.
+
+    **This is a declared divergence and `--compare` proves it is the only cause**, rather
+    than tolerating it: every cell that disagrees is re-driven with this function patched to
+    return the `trig` group's measured pair, and must then agree **exactly**. A second defect
+    hiding behind the first would survive that substitution and be reported.
+
+    Closing it means transcribing fdlibm's `sin` — `__ieee754_rem_pio2` plus
+    `__kernel_sin`, argument reduction and all — which is `ij1/strict_math.py`'s subject and
+    not this ticket's. That module's docstring wrote the rule this paragraph is obeying:
+    *"if a `Math.log` ever decides a committed pixel, the fix is a measurement of `Math.log`,
+    not a substitution of this."* This is the first time one has, and the measurement is the
+    `trig` group.
+    """
+    angle_radians = -angle / (180.0 / math.pi)                  # :1068
+    return math.cos(angle_radians), math.sin(angle_radians)     # :1069-1070
+
+
+def rotate_background_value(plane: Plane, background: float | None) -> float:
+    """What `getBackgroundValue()` reports **after** `rotate` has run — the field, not the fill.
+
+    Three of the four classes leave the field alone; `ByteProcessor.rotate:1066` does not:
+
+        if (!bgColorSet && isInvertedLut()) bgColor = 0;
+
+    so rotating an inverted-LUT 8-bit image that nobody has set a background on *changes the
+    processor's background* as a side effect, and it stays changed. That is the only mutation
+    `rotate` makes outside the pixels, and the reference's `bgValue` cell is what records it.
+
+    Public because `tools/rotator_survey.py` needs the same answer the oracle reads off the
+    processor, and re-deriving the rule there would be two spellings of one statement.
+    """
+    from pyfiji.ij1 import rank_filters
+
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:17
+        return float(np.int32(np.int64(RGB_BACKGROUND if background is None
+                                       else int(background)) & 0xFFFFFFFF))
+    if plane.image_type in (GRAY8, COLOR_256):                  # ByteProcessor.java:18
+        if background is None and rank_filters.is_inverted_lut(plane):
+            return 0.0                                          # :1066
+        return float(BYTE_BACKGROUND if background is None else background)
+    return 0.0 if background is None else float(background)     # the two `bgValue` fields
+
+
+def _rotate_fill(plane: Plane, bg_color: float) -> float:
+    """The number `rotate`'s non-bicubic arm writes outside the source — its fourth section.
+
+    Four statements, and the 16-bit one is `ShortProcessor.java:761`'s `background` **local**
+    rather than `bgValue` itself: a signed 16-bit image stores `value + 32768`, so a
+    background of `0` is written as mid-grey and `getBackgroundValue()` still says `0`.
+    """
+    if plane.image_type == GRAY16 and is_signed_16_bit(plane):  # ShortProcessor.java:761
+        return bg_color + 32768
+    return bg_color                     # :1116, :721, :1082 — the field, unadjusted
+
+
+def _rotate_background_for_edges(plane: Plane, background: float | None) -> float:
+    """What the **bicubic** arm's edge interpolator sees — `rotate`'s third section.
+
+    Two statements decide it and they are in two classes:
+
+    * `ShortProcessor.rotate:744-745` builds its `ip2` and **does not** call
+      `setBackgroundValue` on it, where `ByteProcessor.java:1060-1062` and
+      `FloatProcessor.java:683-684` do. So a 16-bit bicubic rotation's outermost ring falls
+      back on a fresh `ShortProcessor`'s `bgValue` — zero — whatever the caller set.
+    * `ByteProcessor`'s copy happens at `:1060-1062`, which is **six lines above** the
+      inverted-LUT adjustment at `:1066`. So the bicubic arm's edges see the background the
+      caller left (255 when unset) and the nearest/bilinear arms see the 0 that line writes.
+      One image, one click, two interpolation choices, two backgrounds — and the reason is
+      the order of two statements. Measured: `inv8`'s `Bicubic` rows have `255` in the corner
+      probes where its `None` and `Bilinear` rows have `0`.
+    """
+    if plane.image_type == GRAY16:                              # ShortProcessor.java:744-745
+        return 0.0
+    if plane.image_type in (GRAY8, COLOR_256):                  # :1060-1062, before :1066
+        return float(BYTE_BACKGROUND if background is None else background)
+    return rotate_background_value(plane, background)
+
+
+def _rotate_bicubic_cast(plane: Plane, values: np.ndarray) -> np.ndarray:
+    """`(int)(gather+0.5)` clamped, or `(float)gather` — `rotate`'s bicubic tail.
+
+        ByteProcessor.java:1087-1090   (int)(v+0.5), clamped 0..255, then (byte)
+        ShortProcessor.java:771-774    (int)(v+0.5), clamped 0..65535, then (short)
+        FloatProcessor.java:692        (float)v — **neither rounded nor clamped**
+
+    **This is the one place in the family where the integer arms clamp rather than mask.**
+    `resize`'s byte arm is `(byte)((int)(v+0.5)&255)` (its own docstring says the mask is
+    ij1's), and here it is two `if`s. A bicubic kernel overshoots — `cubic` is negative over
+    part of its support — so the difference is reachable rather than academic: a ramp's edge
+    masks to a dark pixel through `resize` and clamps to a bright one through `rotate`.
+    """
+    if plane.image_type == GRAY32:                              # FloatProcessor.java:692
+        return values.astype(np.float32).astype(np.float64)
+    ceiling = 255 if plane.image_type in (GRAY8, COLOR_256) else 65535
+    value = np.trunc(values + 0.5).astype(np.int64)             # :1087 / :771
+    return np.clip(value, 0, ceiling)                           # :1088-1089 / :772-773
+
+
+def _rotate_bilinear_cast(plane: Plane, values: np.ndarray) -> np.ndarray:
+    """`(byte)(v+0.5)`, `(short)(v+0.5)`, `(float)v`, or the packed int — the other tail.
+
+        ByteProcessor.java:1107    (byte)(getInterpolatedPixel(..)+0.5)
+        ShortProcessor.java:791    (short)(getInterpolatedPixel(..)+0.5)
+        FloatProcessor.java:712    (float)getInterpolatedPixel(..)
+        ColorProcessor.java:1073   getInterpolatedPixel(..), already packed and rounded
+
+    **No clamp and no mask spelled here at all** — ij1 writes `(byte)` straight over a
+    double, which is a narrowing cast that saturates to `-128..127` and then reinterprets.
+    For every value a bilinear interpolation of in-range samples can produce the three
+    spellings agree, which is why this is written as the cast rather than as the `&0xff`
+    `resize` uses two hundred lines away for the same quantity.
+    """
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:1073
+        return values.astype(np.int64)
+    if plane.image_type == GRAY32:                              # FloatProcessor.java:712
+        return values.astype(np.float32).astype(np.float64)
+    ceiling = 0xFF if plane.image_type in (GRAY8, COLOR_256) else 0xFFFF
+    return np.trunc(values + 0.5).astype(np.int64) & ceiling
+
+
+def _rotate_rgb_bicubic(plane: Plane, angle: float, rect, background: float | None) -> Plane:
+    """`filterRGB(RGB_ROTATE, angle)`, ColorProcessor.java:697-810 — `rotate`'s sixth section.
+
+        getRGB(R, G, B);                            :704
+        ByteProcessor r = new ByteProcessor(width, height, R, null); r.setRoi(roi);
+        r.setBackgroundValue((bgColor&0xff0000)>>16);      :713-715
+        r.setInterpolationMethod(interpolationMethod);     :716-718
+        case RGB_ROTATE: r.rotate(arg); g.rotate(arg); b.rotate(arg);   :752-759
+        setRGB(R, G, B);                            :807
+
+    Three byte rotations with three backgrounds, and `setRGB:578` forces `0xff000000` over
+    the **whole** array. The three channels each take `ByteProcessor.rotate`'s own
+    `angle%360` guard, so a 360° bicubic RGB rotation is the identity on the colours and
+    still opaque afterwards.
+
+    `getRGB` masks the alpha byte away and `setRGB` invents it, which is why this is the one
+    arm of `rotate` that cannot preserve a transparent pixel.
+    """
+    x, y, roi_width, roi_height = rect
+    bg_color = int(rotate_background_value(plane, background)) & 0xFFFFFFFF
+    packed = plane.pixels.astype(np.int64)
+    out = np.zeros(plane.pixels.shape, dtype=np.int64)
+    for shift in (16, 8, 0):                                    # r, g, b — :707-715
+        channel = Plane(((packed >> shift) & 0xFF).astype(np.uint8), GRAY8)      # :527-537
+        rotated = rotate(channel, angle, (x, y, roi_width, roi_height),
+                         method=BICUBIC, background=float((bg_color >> shift) & 0xFF))
+        out |= (rotated.pixels.astype(np.int64) & 0xFF) << shift  # :578
+    out |= np.int64(_RGB_BICUBIC_ALPHA)                         # :578, the forced alpha
+    return plane.like(out.astype(plane.pixels.dtype))
 
 
 # ---------------------------------------------------------------------------

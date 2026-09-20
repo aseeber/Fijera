@@ -641,21 +641,30 @@ POPULATION = {
     # `counts.get(row["group"], 0) + 1` -- so this is the **third** of the twelve to move
     # both, after #338 and #392, and the two numbers being separate pins is what lets that
     # be read off rather than argued.
-    "sites": 105,
-    "groups": 80,
-    "files": 42,
-    "accumulators": 8,
+    #
+    # 105 -> 106 with [#431](https://github.com/aseeber/PyFiji/issues/431), a **thirteenth**:
+    # `rotator_survey.read_env` over `rotator-env.tsv`, keyed on `key`. `accumulators` moves
+    # with it for the same reason #366's did — `compare` tallies its groups with
+    # `counts.get(row["group"], 0) + 1` — and this one adds a **second** accumulator in the
+    # same function, `gated`, which counts the cells waiting on `GenericDialog.addSlider`
+    # per group. So this is the first of the thirteen to move `accumulators` by two, and the
+    # reason is that a survey whose row refuses has two tallies to keep rather than one.
+    "sites": 106,
+    "groups": 81,
+    "files": 43,
+    "accumulators": 10,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
     # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is a sixth, and
     # #338's `command-lister-env.tsv` a seventh, #379's `scaler-env.tsv` an eighth, and
-    # #392's `stack-statistics-env.tsv` a ninth, and #366's `gaussian-blur-3d-env.tsv` the
-    # latest; every one of them moves these two for the same reason: the table is new to the
-    # tree, so a `read_env` that resolves to it is a join this population had not counted.
-    "measured": 75,
-    "tables": 75,
+    # #392's `stack-statistics-env.tsv` a ninth, #366's `gaussian-blur-3d-env.tsv` a tenth
+    # and #431's `rotator-env.tsv` the latest; every one of them moves these two for the same
+    # reason: the table is new to the tree, so a `read_env` that resolves to it is a join
+    # this population had not counted.
+    "measured": 76,
+    "tables": 76,
     "colliding": 1,
 }
 
@@ -716,6 +725,14 @@ KEYED = (
     # without a second counter to send the predicted throws to.
     Keyed('gaussian_blur_3d_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:gaussian-blur-3d-env.tsv'),
+    # [#431](https://github.com/aseeber/PyFiji/issues/431)'s, and the **first `read_env`
+    # whose table carries a claim about the JVM rather than about ij1**: alongside the
+    # `prefs.*` and `rows.*` cells every one of these has, `rotator-env.tsv` records
+    # `headless`, because the `slider` group constructs a real `GenericDialog` and a run
+    # that had been headless would have measured a different `addSlider` (the
+    # `addNumericField` arm) without saying so.
+    Keyed('rotator_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:rotator-env.tsv'),
     # [#426](https://github.com/aseeber/PyFiji/issues/426)'s is the sixth of this shape and
     # the **first whose reader differs from the other five**: `quoting=csv.QUOTE_NONE`.
     # Every `read_env`/`read_reference` above takes `csv.DictReader`'s default `quotechar`

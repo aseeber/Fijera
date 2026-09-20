@@ -104,7 +104,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, batch_converter, batch_
                         new_plugin, options, recorder,
                         overlay_commands, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
-                        roi_enlarger, roi_scaler, salt_and_pepper,
+                        roi_enlarger, roi_scaler, rotator, salt_and_pepper,
                         scale_dialog, scaler, specify_roi, straightener,
                         simple_commands, stack_editor, stack_reverser, stack_statistics,
                         substack_maker,
@@ -5071,6 +5071,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It does not move `- UNBUILT_ARMS`: the class backs one
                                   # label, so there is no second arm of it to be unbuilt.
                                   - len(gaussian_blur_3d.MENU_ROWS)
+                                  # **`- len(rotator.MENU_GAPS)` as of
+                                  # [#431](https://github.com/aseeber/PyFiji/issues/431)**,
+                                  # and it is a `MENU_GAPS` term where every one above it is
+                                  # a `MENU_ROWS` one: `Image ▸ Transform ▸ Rotate... ` came
+                                  # off `NotBuilt` onto **`NeedsMechanism`**, not onto
+                                  # `runs`. `showDialog:149` is `gd.addSlider`, and
+                                  # `java.awt.Scrollbar` is in no row of
+                                  # `docs/wayfinder/awt-peer-metrics.tsv`.
+                                  #
+                                  # What the ticket built is underneath the dialog:
+                                  # `ImageProcessor.rotate`, four overrides and three
+                                  # interpolation methods, with the bicubic gather `resize`
+                                  # has named as an absence since #94. So the row's bucket
+                                  # moved one step and the tree behind it moved a great deal
+                                  # -- which is the distinction this arm and the
+                                  # `NeedsMechanism` count below it exist to keep apart.
+                                  - len(rotator.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

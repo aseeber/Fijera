@@ -471,6 +471,136 @@ def flow_layout_x(panel_width, labels, measure):
         BUTTON_HGAP, CENTER)
 
 
+# -- addSlider's arithmetic, which is everything about it but the peer ---------
+
+def slider_digits(step_size: float) -> int:
+    """`digits(double)`, GenericDialog.java:901-920 — *Author: Michael Kaul*.
+
+        if (d == (int)d) return 0;
+        String s = Double.toString(d);
+        int ePos = s.indexOf("E"); if (ePos==-1) ePos = s.indexOf("e");
+        int dotPos = s.indexOf(".");
+        int digits = 0;
+        if (ePos==-1) digits = s.substring(dotPos+1).length();
+        else {
+            String number = s.substring(dotPos+1, ePos);
+            if (!number.equals("0")) digits += number.length();
+            digits = digits - Integer.valueOf(s.substring(ePos+1));
+        }
+        return digits;
+
+    **It counts the characters `Double.toString` prints, not the precision of the number**,
+    and that is the whole method: a step of `0.1` is the string `"0.1"` and therefore one
+    digit, and a step of `0.30000000000000004` — what `0.1+0.2` is — would be seventeen. So
+    the field's width and its rounding are decided by Java's shortest-round-trip printer,
+    which is `float_processor.double_to_string` here and not `repr`.
+
+    The `E` arm subtracts the exponent, so `1.0E-5` is `0` digits from the mantissa (`"0"`
+    is the one string that contributes nothing) minus `-5`, giving five. Transcribed whole
+    although no caller in this tree passes a step in exponent form, because the two callers
+    that exist pass `0.1` and `0.02` and the next one will not ask first.
+    """
+    from pyfiji.ij1 import float_processor, image_plus
+
+    if step_size == float_processor.java_int(step_size):        # :902-903
+        return 0
+    s = image_plus.java_double_string(step_size)                # :904
+    e_pos = s.find("E")                                         # :905-906
+    if e_pos == -1:
+        e_pos = s.find("e")                                     # :907-908
+    dot_pos = s.find(".")                                       # :909
+    digits = 0                                                  # :910
+    if e_pos == -1:                                             # :911-912
+        return len(s[dot_pos + 1:])
+    number = s[dot_pos + 1:e_pos]                               # :914
+    if number != "0":                                           # :915-916
+        digits += len(number)
+    return digits - int(s[e_pos + 1:])                          # :917
+
+
+def slider_parameters(label, min_value, max_value, default_value, step_size=None):
+    """`addSlider`'s two public overloads, **minus the widgets** — `:869-899`.
+
+    Returns `(min, max, default, scale, digits, default_text)` in the six-argument private
+    form's own units: the first three already multiplied by `scale`, and `default_text` the
+    `IJ.d2s(defaultValue/scale, digits)` the text field is constructed with at `:987` and
+    stored as the macro default at `:995`.
+
+    That last string is the reason this function exists at all. `getNextNumber` under macro
+    options is `Macro.getValue(macroOptions, label, defaultText)` (`:1329-1334`), so it is
+    the **field's printed text** and not the caller's double that a macro naming no key gets
+    back — and for `Rotate...` those two differ in nothing today and would differ the moment
+    a static held a value the field could not print.
+
+    THE ONE LINE IN THIS METHOD THAT IS A STRING COMPARISON
+    =======================================================
+        int digits = digits(stepSize);
+        if (digits==1 && "Angle:".equals(label))
+            digits = 2;
+
+    `:890-891`. **The dialog asks what the row called its field, and gives that one label an
+    extra decimal place.** `Rotator.showDialog:149` passes exactly `"Angle:"` with a step of
+    `0.1`, so `digits` is 1 and becomes 2, and the angle field reads `15.00` where every
+    other slider with a tenth-sized step reads one decimal. Nothing else in ij1's tree
+    passes `"Angle:"` to `addSlider`; the special case has one customer and it is this row.
+
+    It is also load-bearing beyond the picture: `default_text` is what a macro inherits, so
+    the same conditional decides whether an options string naming no `angle` key replays
+    `15.0` or `15.00`. They parse alike. The next value that does not is a bug the condition
+    is standing in front of.
+
+    THE CLAMP HAPPENS IN A DIFFERENT PLACE IN EACH OVERLOAD
+    =======================================================
+    `:870-871` clamps **before** computing `scale`, `:893-894` clamps **after** — which
+    changes nothing, because `:869`'s scale depends on the three values and `:887`'s depends
+    only on the step. Written in each overload's own order, because the reason they agree is
+    a fact about the two scales rather than about the clamp.
+
+    `step_size=None` is the four-argument overload (`:869-882`), whose rule is *floating
+    point if `(max-min)<=5.0` and any of the three is not a whole number*, with a hard-coded
+    `scale = 50.0` and `digits = 2`. No caller in this tree takes it.
+    """
+    from pyfiji.ij1 import float_processor
+
+    if step_size is None:                                       # :869-882
+        if default_value < min_value:                           # :870
+            default_value = min_value
+        if default_value > max_value:                           # :871
+            default_value = max_value
+        digits, scale = 0, 1.0                                  # :872-873
+        not_whole = (min_value != float_processor.java_int(min_value)     # :874
+                     or max_value != float_processor.java_int(max_value)
+                     or default_value != float_processor.java_int(default_value))
+        if (max_value - min_value) <= 5.0 and not_whole:
+            scale = 50.0                                        # :875
+            min_value *= scale                                  # :876
+            max_value *= scale                                  # :877
+            default_value *= scale                              # :878
+            digits = 2                                          # :879
+    else:                                                       # :887-899
+        if step_size <= 0:                                      # :888
+            step_size = 1
+        digits = slider_digits(step_size)                       # :889
+        if digits == 1 and label == "Angle:":                   # :890-891
+            digits = 2
+        scale = 1.0 / abs(step_size)                            # :892
+        # `if (scale<=0) scale = 1;` — **dead, and one statement is why**: `:888` has
+        # already replaced a step of zero or less with `1`, and `1.0/Math.abs(step)` of a
+        # positive step is positive. Transcribed rather than dropped, because a reader who
+        # deleted it would then have to re-derive that the guard above subsumes it.
+        if scale <= 0:                                          # :893
+            scale = 1
+        if default_value < min_value:                           # :894
+            default_value = min_value
+        if default_value > max_value:                           # :895
+            default_value = max_value
+        min_value *= scale                                      # :896
+        max_value *= scale                                      # :897
+        default_value *= scale                                  # :898
+    return (min_value, max_value, default_value, scale, digits,
+            d2s(default_value / scale, digits))                 # :987
+
+
 # -- the cells, and GridBagLayout's two-column anchored case -------------------
 
 class Cell:
@@ -833,7 +963,7 @@ class GenericDialog:
         self.help_url = None
         self.error_message = None
         self._was_canceled = False      # :55
-        self.was_oked = False
+        self._was_oked = False          # :57, behind the `was_oked` property below
         self.show_dialog_called = False
         self.first_numeric_field = True  # :58
         self._gridy = -1                # `c.gridy++` before the first row
@@ -912,6 +1042,38 @@ class GenericDialog:
         """The field at `:55`, which is what `ui/`'s Cancel button and the dialog's own
         `windowClosing` write. A store and nothing more — only the read aborts."""
         self._was_canceled = value
+
+    @property
+    def was_oked(self):
+        """wasOKed(), GenericDialog.java:1183-1185 — **two members again, and one `||`.**
+
+            public boolean wasOKed() {
+                return wasOKed || macro;
+            }
+
+        `wasOKed` the field is written once, at `:1706` in `actionPerformed`
+        (`wasOKed = source==okay`). The method adds the second term, and that term is the
+        finding: **a macro-driven dialog always reports OK**, because a macro never pressed
+        anything and ij1 answers as if it had pressed the right thing.
+
+        Was a plain field here until [#431](https://github.com/aseeber/PyFiji/issues/431),
+        and a plain field is the method missing its `|| macro`. `Rotator` is what made the
+        difference reachable: `Rotator.run:56` enlarges the canvas only `if (enlarge &&
+        gd.wasOKed())` and `:75` draws the preview grid only `if (!gd.wasOKed())`, so under
+        a macro both take the *click-through* arm — the enlargement happens and the grid is
+        never drawn — where a field would have made a macro behave like a live preview.
+
+        The same shape as `was_canceled` above, one property over one private field, and
+        the reason is the same one ADR 0007 §2 gives: two ij1 members with one useful
+        meaning between them. Unlike that one, this getter has no side effect — the
+        asymmetry is ij1's and `Macro.abort` is why.
+        """
+        return self._was_oked or self.macro                          # :1184
+
+    @was_oked.setter
+    def was_oked(self, value):
+        """The field at `:57`, written by `ui/`'s OK button and by `actionPerformed:1706`."""
+        self._was_oked = value
 
     # -- adding ------------------------------------------------------------
     def set_insets(self, top, left, bottom):
@@ -1440,6 +1602,59 @@ class GenericDialog:
         a later transcription would get wrong by reading the signature alone.
         """
         raise NotTranscribed(f"PyFiji has no {self.TEXT_AREAS_ABSENT}")
+
+    #: What `add_slider` refuses with, spelled once so the rows that wait on it cannot drift
+    #: from the method. `tools/command_survey.py`'s `MECHANISM_NAMES` matches on `addSlider`,
+    #: and [#307](https://github.com/aseeber/PyFiji/issues/307) declared that entry with
+    #: `Process ▸ Math ▸ Gamma...` behind it; `Image ▸ Transform ▸ Rotate... ` is the
+    #: **second** label ([#431](https://github.com/aseeber/PyFiji/issues/431)). Read the
+    #: count off `command_survey --pane mechanism`, never off this comment.
+    #:
+    #: **The wording obeys `SAME_ROW_ABSENT`'s constraint**, as `TEXT_AREAS_ABSENT` does:
+    #: `addSlider` also wraps its scrollbar and its text field in a `java.awt.Panel`, which
+    #: is the mechanism `Analyze ▸ Set Scale...` waits on and whose spelling would swallow
+    #: this row if it appeared here. `mechanism_named` takes the first pattern that matches
+    #: and the two are asserted disjoint, so the container is described rather than named.
+    #:
+    #: **What is absent is a peer, not an arithmetic.** `slider_parameters` below is the
+    #: whole of `addSlider(String,double,double,double,double)` except the widgets, measured
+    #: against ij1 by `docs/wayfinder/rotator-reference.tsv`'s `slider` group — so the day a
+    #: `Scrollbar` is measured, this method has its numbers waiting rather than owing them.
+    SLIDER_ABSENT = (
+        "ij.gui.GenericDialog.addSlider (GenericDialog.java:887-1027), the scrollbar-plus-"
+        "text-field pair Image > Transform > Rotate... asks for an angle with and "
+        "Process > Math > Gamma... asks for an exponent with. It is a java.awt.Scrollbar "
+        "PyFiji has no peer metric for -- docs/wayfinder/awt-peer-metrics.tsv has rows for "
+        "Button, Checkbox, Choice, Label, Panel and TextField and has never held a seventh "
+        "-- laid out beside its field inside a nested container at :1002-1016 with ipadx 85 "
+        "and its own GridBagLayout, which arrange_grid has no cell kind for. addNumericField "
+        "is not a substitute and is not a smaller version of this: it is the arm ij1 takes "
+        "when the install IS headless, so building it here would be transcribing the branch "
+        "this machine does not take")
+
+    def add_slider(self, label, min_value, max_value, default_value, step_size=None):
+        """addSlider, GenericDialog.java:869-1027 — **a refusal, and three overloads deep.**
+
+        `:869` is the four-argument public form, `:887` the one with a step, and `:922` the
+        six-argument private one both funnel into. `Rotator.showDialog:149` calls the second
+        (`gd.addSlider("Angle:", -90, 90, angle, 0.1)`) and `ImageMath.getGammaValue:167`
+        calls it too (`0.0, 5.0, value, 0.02`); nothing in this tree reaches `:869`, whose
+        own rule — *floating point if the span is `<=5.0` and something is not an integer* —
+        is transcribed in `slider_parameters` below anyway, because it is the arm a third
+        caller would take and reading it later off a refusal is how it gets guessed.
+
+        **Everything this method computes is computed**, and only the widgets raise. That is
+        the opposite of `add_text_areas` next door, and the difference is what is missing:
+        there the *contents* are the widget, here the contents are a number and the widget is
+        how a user types it. `slider_parameters` is that number and its default text;
+        `getNextNumber`'s macro arm (`:1329-1334`) reads the text, so a macro-driven
+        `Rotate...` is one `Macro.getValue` away from working and a click is a peer away.
+
+        `default_value` is clamped into `[min_value, max_value]` **before** the scaling, in
+        both public overloads and in opposite order between them (`:870-871` versus
+        `:893-894`), which is one of the three things `slider_parameters` is measured on.
+        """
+        raise NotTranscribed(f"PyFiji has no {self.SLIDER_ABSENT}")
 
     def add_dialog_listener(self, listener):
         """addDialogListener, GenericDialog.java:1169-1173.

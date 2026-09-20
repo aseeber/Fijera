@@ -553,7 +553,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `ij.plugin.Stack_Statistics` has no dialog to record, no argument to replay and no
     # `Recorder.record` call anywhere in its forty lines — a macro reaches it by name and
     # gets the same Results row a click does.
-    assert (recorder_hits, total) == (45, 213)
+    #
+    # **And the denominator alone again with
+    # [#431](https://github.com/aseeber/PyFiji/issues/431), 213 -> 214.** `ij1/rotator.py`
+    # names neither word, and the reason is sharper than #392's: `Rotator` *is* recorded —
+    # `GenericDialog.showDialog` records the dialog, as it does for every filter with one —
+    # but the recording is the **dialog's** and not this class's, so there is no
+    # `Recorder.record` call in `Rotator.java`'s 203 lines to transcribe. A module that
+    # named the recorder here would be claiming a call site the class does not have.
+    assert (recorder_hits, total) == (45, 214)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

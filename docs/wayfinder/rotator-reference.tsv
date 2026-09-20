@@ -1,0 +1,1517 @@
+group	specimen	bits	w	h	angle	method	roi	bg	door	state	in_md5	outcome	field	value	note
+statics	-	-	-	-	-	-	-	-	fields	-	-	OK	angle	15	Rotator.java:11,13-16,24 -- the class's whole mutable state
+statics	-	-	-	-	-	-	-	-	fields	-	-	OK	fillWithBackground	false	-
+statics	-	-	-	-	-	-	-	-	fields	-	-	OK	enlarge	false	-
+statics	-	-	-	-	-	-	-	-	fields	-	-	OK	gridLines	1	-
+statics	-	-	-	-	-	-	-	-	fields	-	-	OK	interpolationMethod	1	-
+statics	-	-	-	-	-	-	-	-	fields	-	-	OK	GRID	|GRID|	-
+statics	-	-	-	-	-	-	-	-	fields	-	-	OK	interpolationMethods	None,Bilinear,Bicubic	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.1	-	OK	defaultText	15.00	Rotator.showDialog:149 -- the row's own call
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.1	-	OK	scale	10.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.1	-	OK	digits	2	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.1	-	OK	digitsOfStep	1	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 1.0	-	OK	defaultText	15	the special case needs digits==1; a whole step is 0
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 1.0	-	OK	scale	1.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 1.0	-	OK	digits	0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 1.0	-	OK	digitsOfStep	0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle -90..90 @15.0 step 0.1	-	OK	defaultText	15.0	no colon, so :891's equals() is false
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle -90..90 @15.0 step 0.1	-	OK	scale	10.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle -90..90 @15.0 step 0.1	-	OK	digits	1	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle -90..90 @15.0 step 0.1	-	OK	digitsOfStep	1	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	angle: -90..90 @15.0 step 0.1	-	OK	defaultText	15.0	lower case, so :891's equals() is false
+slider	-	-	-	-	-	-	-	-	addSlider/5	angle: -90..90 @15.0 step 0.1	-	OK	scale	10.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	angle: -90..90 @15.0 step 0.1	-	OK	digits	1	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	angle: -90..90 @15.0 step 0.1	-	OK	digitsOfStep	1	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Value: 0..5 @1.0 step 0.02	-	OK	defaultText	1.00	ImageMath.getGammaValue:167 -- the other caller
+slider	-	-	-	-	-	-	-	-	addSlider/5	Value: 0..5 @1.0 step 0.02	-	OK	scale	50.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Value: 0..5 @1.0 step 0.02	-	OK	digits	2	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Value: 0..5 @1.0 step 0.02	-	OK	digitsOfStep	2	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @120.0 step 0.1	-	OK	defaultText	90.00	default above max, clamped at :895
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @120.0 step 0.1	-	OK	scale	10.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @120.0 step 0.1	-	OK	digits	2	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @120.0 step 0.1	-	OK	digitsOfStep	1	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @-120.0 step 0.1	-	OK	defaultText	-90.00	default below min, clamped at :894
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @-120.0 step 0.1	-	OK	scale	10.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @-120.0 step 0.1	-	OK	digits	2	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @-120.0 step 0.1	-	OK	digitsOfStep	1	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.0	-	OK	defaultText	15	step<=0 becomes 1 at :888
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.0	-	OK	scale	1.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.0	-	OK	digits	0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.0	-	OK	digitsOfStep	0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step -0.25	-	OK	defaultText	15	a negative step: abs() at :892, digits() at :889
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step -0.25	-	OK	scale	1.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step -0.25	-	OK	digits	0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step -0.25	-	OK	digitsOfStep	2	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.001	-	OK	defaultText	15.000	three digits, so the special case does not fire
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.001	-	OK	scale	1000.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.001	-	OK	digits	3	-
+slider	-	-	-	-	-	-	-	-	addSlider/5	Angle: -90..90 @15.0 step 0.001	-	OK	digitsOfStep	3	-
+slider	-	-	-	-	-	-	-	-	addSlider/4	Width: 0..10 @2.5	-	OK	defaultText	3	the four-argument overload, span 10 -- no float arm
+slider	-	-	-	-	-	-	-	-	addSlider/4	Width: 0..10 @2.5	-	OK	scale	1.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/4	Width: 0..10 @2.5	-	OK	digits	0	-
+slider	-	-	-	-	-	-	-	-	addSlider/4	Width: 0..10 @2.5	-	OK	digitsOfStep	-	-
+slider	-	-	-	-	-	-	-	-	addSlider/4	Width: 0..4 @2.5	-	OK	defaultText	2.50	the four-argument overload, span 4 and not whole: scale 50
+slider	-	-	-	-	-	-	-	-	addSlider/4	Width: 0..4 @2.5	-	OK	scale	50.0	-
+slider	-	-	-	-	-	-	-	-	addSlider/4	Width: 0..4 @2.5	-	OK	digits	2	-
+slider	-	-	-	-	-	-	-	-	addSlider/4	Width: 0..4 @2.5	-	OK	digitsOfStep	-	-
+slider	-	-	-	-	-	-	-	-	digits	0.1	-	OK	digits	1	GenericDialog.java:901-920 -- it counts the printed string
+slider	-	-	-	-	-	-	-	-	digits	0.1	-	OK	printed	0.1	-
+slider	-	-	-	-	-	-	-	-	digits	0.02	-	OK	digits	2	-
+slider	-	-	-	-	-	-	-	-	digits	0.02	-	OK	printed	0.02	-
+slider	-	-	-	-	-	-	-	-	digits	1.0	-	OK	digits	0	-
+slider	-	-	-	-	-	-	-	-	digits	1.0	-	OK	printed	1.0	-
+slider	-	-	-	-	-	-	-	-	digits	0.0	-	OK	digits	0	-
+slider	-	-	-	-	-	-	-	-	digits	0.0	-	OK	printed	0.0	-
+slider	-	-	-	-	-	-	-	-	digits	2.5	-	OK	digits	1	-
+slider	-	-	-	-	-	-	-	-	digits	2.5	-	OK	printed	2.5	-
+slider	-	-	-	-	-	-	-	-	digits	0.001	-	OK	digits	3	-
+slider	-	-	-	-	-	-	-	-	digits	0.001	-	OK	printed	0.001	-
+slider	-	-	-	-	-	-	-	-	digits	1.0E-5	-	OK	digits	5	-
+slider	-	-	-	-	-	-	-	-	digits	1.0E-5	-	OK	printed	1.0E-5	-
+slider	-	-	-	-	-	-	-	-	digits	1.5E-4	-	OK	digits	5	-
+slider	-	-	-	-	-	-	-	-	digits	1.5E-4	-	OK	printed	1.5E-4	-
+slider	-	-	-	-	-	-	-	-	digits	0.30000000000000004	-	OK	digits	17	-
+slider	-	-	-	-	-	-	-	-	digits	0.30000000000000004	-	OK	printed	0.30000000000000004	-
+slider	-	-	-	-	-	-	-	-	digits	100.0	-	OK	digits	0	-
+slider	-	-	-	-	-	-	-	-	digits	100.0	-	OK	printed	100.0	-
+background	b8	8	24	18	-	-	-	0.0	setBackgroundValue	0.0	460ac1285c5fe5070e8c305dd4144435	OK	value	0.0	-
+background	b8	8	24	18	-	-	-	200.0	setBackgroundValue	200.0	460ac1285c5fe5070e8c305dd4144435	OK	value	200.0	-
+background	b8	8	24	18	-	-	-	-5.0	setBackgroundValue	-5.0	460ac1285c5fe5070e8c305dd4144435	OK	value	0.0	-
+background	b8	8	24	18	-	-	-	300.0	setBackgroundValue	300.0	460ac1285c5fe5070e8c305dd4144435	OK	value	255.0	-
+background	b8	8	24	18	-	-	-	70000.0	setBackgroundValue	70000.0	460ac1285c5fe5070e8c305dd4144435	OK	value	255.0	-
+background	b8	8	24	18	-	-	-	0.7	setBackgroundValue	0.7	460ac1285c5fe5070e8c305dd4144435	OK	value	0.0	-
+background	b8	8	24	18	-	-	-	255.7	setBackgroundValue	255.7	460ac1285c5fe5070e8c305dd4144435	OK	value	255.0	-
+background	b8	8	24	18	-	-	-	white	setBackgroundColor	white	460ac1285c5fe5070e8c305dd4144435	OK	value	255.0	four overrides, three arithmetics -- ByteProcessor.java:330, ShortProcessor.java:1003, FloatProcessor.java:1033, ColorProcessor.java:119
+background	b8	8	24	18	-	-	-	white	setBackgroundColor	white	460ac1285c5fe5070e8c305dd4144435	OK	bestIndex	255	-
+background	b8	8	24	18	-	-	-	white	setBackgroundColor	white	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+background	b8	8	24	18	-	-	-	white	setBackgroundColor	white	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+background	b8	8	24	18	-	-	-	black	setBackgroundColor	black	460ac1285c5fe5070e8c305dd4144435	OK	value	0.0	-
+background	b8	8	24	18	-	-	-	black	setBackgroundColor	black	460ac1285c5fe5070e8c305dd4144435	OK	bestIndex	0	-
+background	b8	8	24	18	-	-	-	black	setBackgroundColor	black	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+background	b8	8	24	18	-	-	-	black	setBackgroundColor	black	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+background	b8	8	24	18	-	-	-	red	setBackgroundColor	red	460ac1285c5fe5070e8c305dd4144435	OK	value	85.0	-
+background	b8	8	24	18	-	-	-	red	setBackgroundColor	red	460ac1285c5fe5070e8c305dd4144435	OK	bestIndex	85	-
+background	b8	8	24	18	-	-	-	red	setBackgroundColor	red	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+background	b8	8	24	18	-	-	-	red	setBackgroundColor	red	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+background	b8	8	24	18	-	-	-	grey	setBackgroundColor	grey	460ac1285c5fe5070e8c305dd4144435	OK	value	128.0	-
+background	b8	8	24	18	-	-	-	grey	setBackgroundColor	grey	460ac1285c5fe5070e8c305dd4144435	OK	bestIndex	128	-
+background	b8	8	24	18	-	-	-	grey	setBackgroundColor	grey	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+background	b8	8	24	18	-	-	-	grey	setBackgroundColor	grey	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+background	inv8	8	24	18	-	-	-	0.0	setBackgroundValue	0.0	460ac1285c5fe5070e8c305dd4144435	OK	value	0.0	-
+background	inv8	8	24	18	-	-	-	200.0	setBackgroundValue	200.0	460ac1285c5fe5070e8c305dd4144435	OK	value	200.0	-
+background	inv8	8	24	18	-	-	-	-5.0	setBackgroundValue	-5.0	460ac1285c5fe5070e8c305dd4144435	OK	value	0.0	-
+background	inv8	8	24	18	-	-	-	300.0	setBackgroundValue	300.0	460ac1285c5fe5070e8c305dd4144435	OK	value	255.0	-
+background	inv8	8	24	18	-	-	-	70000.0	setBackgroundValue	70000.0	460ac1285c5fe5070e8c305dd4144435	OK	value	255.0	-
+background	inv8	8	24	18	-	-	-	0.7	setBackgroundValue	0.7	460ac1285c5fe5070e8c305dd4144435	OK	value	0.0	-
+background	inv8	8	24	18	-	-	-	255.7	setBackgroundValue	255.7	460ac1285c5fe5070e8c305dd4144435	OK	value	255.0	-
+background	inv8	8	24	18	-	-	-	white	setBackgroundColor	white	460ac1285c5fe5070e8c305dd4144435	OK	value	0.0	-
+background	inv8	8	24	18	-	-	-	white	setBackgroundColor	white	460ac1285c5fe5070e8c305dd4144435	OK	bestIndex	0	-
+background	inv8	8	24	18	-	-	-	white	setBackgroundColor	white	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+background	inv8	8	24	18	-	-	-	white	setBackgroundColor	white	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+background	inv8	8	24	18	-	-	-	black	setBackgroundColor	black	460ac1285c5fe5070e8c305dd4144435	OK	value	255.0	-
+background	inv8	8	24	18	-	-	-	black	setBackgroundColor	black	460ac1285c5fe5070e8c305dd4144435	OK	bestIndex	255	-
+background	inv8	8	24	18	-	-	-	black	setBackgroundColor	black	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+background	inv8	8	24	18	-	-	-	black	setBackgroundColor	black	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+background	inv8	8	24	18	-	-	-	red	setBackgroundColor	red	460ac1285c5fe5070e8c305dd4144435	OK	value	170.0	-
+background	inv8	8	24	18	-	-	-	red	setBackgroundColor	red	460ac1285c5fe5070e8c305dd4144435	OK	bestIndex	170	-
+background	inv8	8	24	18	-	-	-	red	setBackgroundColor	red	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+background	inv8	8	24	18	-	-	-	red	setBackgroundColor	red	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+background	inv8	8	24	18	-	-	-	grey	setBackgroundColor	grey	460ac1285c5fe5070e8c305dd4144435	OK	value	127.0	-
+background	inv8	8	24	18	-	-	-	grey	setBackgroundColor	grey	460ac1285c5fe5070e8c305dd4144435	OK	bestIndex	127	-
+background	inv8	8	24	18	-	-	-	grey	setBackgroundColor	grey	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+background	inv8	8	24	18	-	-	-	grey	setBackgroundColor	grey	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+background	s16	16	20	16	-	-	-	0.0	setBackgroundValue	0.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	0.0	-
+background	s16	16	20	16	-	-	-	200.0	setBackgroundValue	200.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	200.0	-
+background	s16	16	20	16	-	-	-	-5.0	setBackgroundValue	-5.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	0.0	-
+background	s16	16	20	16	-	-	-	300.0	setBackgroundValue	300.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	300.0	-
+background	s16	16	20	16	-	-	-	70000.0	setBackgroundValue	70000.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	65535.0	-
+background	s16	16	20	16	-	-	-	0.7	setBackgroundValue	0.7	c33f58c4e1067c35e6f747b011e51e57	OK	value	0.0	-
+background	s16	16	20	16	-	-	-	255.7	setBackgroundValue	255.7	c33f58c4e1067c35e6f747b011e51e57	OK	value	255.0	-
+background	s16	16	20	16	-	-	-	white	setBackgroundColor	white	c33f58c4e1067c35e6f747b011e51e57	OK	value	65535.0	-
+background	s16	16	20	16	-	-	-	white	setBackgroundColor	white	c33f58c4e1067c35e6f747b011e51e57	OK	bestIndex	255	-
+background	s16	16	20	16	-	-	-	white	setBackgroundColor	white	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+background	s16	16	20	16	-	-	-	white	setBackgroundColor	white	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+background	s16	16	20	16	-	-	-	black	setBackgroundColor	black	c33f58c4e1067c35e6f747b011e51e57	OK	value	0.0	-
+background	s16	16	20	16	-	-	-	black	setBackgroundColor	black	c33f58c4e1067c35e6f747b011e51e57	OK	bestIndex	0	-
+background	s16	16	20	16	-	-	-	black	setBackgroundColor	black	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+background	s16	16	20	16	-	-	-	black	setBackgroundColor	black	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+background	s16	16	20	16	-	-	-	red	setBackgroundColor	red	c33f58c4e1067c35e6f747b011e51e57	OK	value	21845.0	-
+background	s16	16	20	16	-	-	-	red	setBackgroundColor	red	c33f58c4e1067c35e6f747b011e51e57	OK	bestIndex	85	-
+background	s16	16	20	16	-	-	-	red	setBackgroundColor	red	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+background	s16	16	20	16	-	-	-	red	setBackgroundColor	red	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+background	s16	16	20	16	-	-	-	grey	setBackgroundColor	grey	c33f58c4e1067c35e6f747b011e51e57	OK	value	32896.0	-
+background	s16	16	20	16	-	-	-	grey	setBackgroundColor	grey	c33f58c4e1067c35e6f747b011e51e57	OK	bestIndex	128	-
+background	s16	16	20	16	-	-	-	grey	setBackgroundColor	grey	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+background	s16	16	20	16	-	-	-	grey	setBackgroundColor	grey	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+background	sig16	16	20	16	-	-	-	0.0	setBackgroundValue	0.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	0.0	-
+background	sig16	16	20	16	-	-	-	200.0	setBackgroundValue	200.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	200.0	-
+background	sig16	16	20	16	-	-	-	-5.0	setBackgroundValue	-5.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	0.0	-
+background	sig16	16	20	16	-	-	-	300.0	setBackgroundValue	300.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	300.0	-
+background	sig16	16	20	16	-	-	-	70000.0	setBackgroundValue	70000.0	c33f58c4e1067c35e6f747b011e51e57	OK	value	65535.0	-
+background	sig16	16	20	16	-	-	-	0.7	setBackgroundValue	0.7	c33f58c4e1067c35e6f747b011e51e57	OK	value	0.0	-
+background	sig16	16	20	16	-	-	-	255.7	setBackgroundValue	255.7	c33f58c4e1067c35e6f747b011e51e57	OK	value	255.0	-
+background	sig16	16	20	16	-	-	-	white	setBackgroundColor	white	c33f58c4e1067c35e6f747b011e51e57	OK	value	65535.0	-
+background	sig16	16	20	16	-	-	-	white	setBackgroundColor	white	c33f58c4e1067c35e6f747b011e51e57	OK	bestIndex	255	-
+background	sig16	16	20	16	-	-	-	white	setBackgroundColor	white	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+background	sig16	16	20	16	-	-	-	white	setBackgroundColor	white	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+background	sig16	16	20	16	-	-	-	black	setBackgroundColor	black	c33f58c4e1067c35e6f747b011e51e57	OK	value	0.0	-
+background	sig16	16	20	16	-	-	-	black	setBackgroundColor	black	c33f58c4e1067c35e6f747b011e51e57	OK	bestIndex	0	-
+background	sig16	16	20	16	-	-	-	black	setBackgroundColor	black	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+background	sig16	16	20	16	-	-	-	black	setBackgroundColor	black	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+background	sig16	16	20	16	-	-	-	red	setBackgroundColor	red	c33f58c4e1067c35e6f747b011e51e57	OK	value	21845.0	-
+background	sig16	16	20	16	-	-	-	red	setBackgroundColor	red	c33f58c4e1067c35e6f747b011e51e57	OK	bestIndex	85	-
+background	sig16	16	20	16	-	-	-	red	setBackgroundColor	red	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+background	sig16	16	20	16	-	-	-	red	setBackgroundColor	red	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+background	sig16	16	20	16	-	-	-	grey	setBackgroundColor	grey	c33f58c4e1067c35e6f747b011e51e57	OK	value	32896.0	-
+background	sig16	16	20	16	-	-	-	grey	setBackgroundColor	grey	c33f58c4e1067c35e6f747b011e51e57	OK	bestIndex	128	-
+background	sig16	16	20	16	-	-	-	grey	setBackgroundColor	grey	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+background	sig16	16	20	16	-	-	-	grey	setBackgroundColor	grey	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+background	f32	32	18	14	-	-	-	0.0	setBackgroundValue	0.0	af834c7ea8bcb160729ba927dce4a11d	OK	value	0.0	-
+background	f32	32	18	14	-	-	-	200.0	setBackgroundValue	200.0	af834c7ea8bcb160729ba927dce4a11d	OK	value	200.0	-
+background	f32	32	18	14	-	-	-	-5.0	setBackgroundValue	-5.0	af834c7ea8bcb160729ba927dce4a11d	OK	value	-5.0	-
+background	f32	32	18	14	-	-	-	300.0	setBackgroundValue	300.0	af834c7ea8bcb160729ba927dce4a11d	OK	value	300.0	-
+background	f32	32	18	14	-	-	-	70000.0	setBackgroundValue	70000.0	af834c7ea8bcb160729ba927dce4a11d	OK	value	70000.0	-
+background	f32	32	18	14	-	-	-	0.7	setBackgroundValue	0.7	af834c7ea8bcb160729ba927dce4a11d	OK	value	0.699999988079071	-
+background	f32	32	18	14	-	-	-	255.7	setBackgroundValue	255.7	af834c7ea8bcb160729ba927dce4a11d	OK	value	255.6999969482422	-
+background	f32	32	18	14	-	-	-	white	setBackgroundColor	white	af834c7ea8bcb160729ba927dce4a11d	OK	value	NaN	-
+background	f32	32	18	14	-	-	-	white	setBackgroundColor	white	af834c7ea8bcb160729ba927dce4a11d	OK	bestIndex	255	-
+background	f32	32	18	14	-	-	-	white	setBackgroundColor	white	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+background	f32	32	18	14	-	-	-	white	setBackgroundColor	white	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+background	f32	32	18	14	-	-	-	black	setBackgroundColor	black	af834c7ea8bcb160729ba927dce4a11d	OK	value	NaN	-
+background	f32	32	18	14	-	-	-	black	setBackgroundColor	black	af834c7ea8bcb160729ba927dce4a11d	OK	bestIndex	0	-
+background	f32	32	18	14	-	-	-	black	setBackgroundColor	black	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+background	f32	32	18	14	-	-	-	black	setBackgroundColor	black	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+background	f32	32	18	14	-	-	-	red	setBackgroundColor	red	af834c7ea8bcb160729ba927dce4a11d	OK	value	NaN	-
+background	f32	32	18	14	-	-	-	red	setBackgroundColor	red	af834c7ea8bcb160729ba927dce4a11d	OK	bestIndex	85	-
+background	f32	32	18	14	-	-	-	red	setBackgroundColor	red	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+background	f32	32	18	14	-	-	-	red	setBackgroundColor	red	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+background	f32	32	18	14	-	-	-	grey	setBackgroundColor	grey	af834c7ea8bcb160729ba927dce4a11d	OK	value	NaN	-
+background	f32	32	18	14	-	-	-	grey	setBackgroundColor	grey	af834c7ea8bcb160729ba927dce4a11d	OK	bestIndex	128	-
+background	f32	32	18	14	-	-	-	grey	setBackgroundColor	grey	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+background	f32	32	18	14	-	-	-	grey	setBackgroundColor	grey	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+background	rgb	24	20	16	-	-	-	0.0	setBackgroundValue	0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	0.0	-
+background	rgb	24	20	16	-	-	-	200.0	setBackgroundValue	200.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	200.0	-
+background	rgb	24	20	16	-	-	-	-5.0	setBackgroundValue	-5.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	-5.0	-
+background	rgb	24	20	16	-	-	-	300.0	setBackgroundValue	300.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	300.0	-
+background	rgb	24	20	16	-	-	-	70000.0	setBackgroundValue	70000.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	70000.0	-
+background	rgb	24	20	16	-	-	-	0.7	setBackgroundValue	0.7	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	0.0	-
+background	rgb	24	20	16	-	-	-	255.7	setBackgroundValue	255.7	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	255.0	-
+background	rgb	24	20	16	-	-	-	white	setBackgroundColor	white	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	-1.0	-
+background	rgb	24	20	16	-	-	-	white	setBackgroundColor	white	80dc2dd673b71b9d9e95fceba375cbe7	OK	bestIndex	0	-
+background	rgb	24	20	16	-	-	-	white	setBackgroundColor	white	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+background	rgb	24	20	16	-	-	-	white	setBackgroundColor	white	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+background	rgb	24	20	16	-	-	-	black	setBackgroundColor	black	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	-1.6777216E7	-
+background	rgb	24	20	16	-	-	-	black	setBackgroundColor	black	80dc2dd673b71b9d9e95fceba375cbe7	OK	bestIndex	0	-
+background	rgb	24	20	16	-	-	-	black	setBackgroundColor	black	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+background	rgb	24	20	16	-	-	-	black	setBackgroundColor	black	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+background	rgb	24	20	16	-	-	-	red	setBackgroundColor	red	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	-65536.0	-
+background	rgb	24	20	16	-	-	-	red	setBackgroundColor	red	80dc2dd673b71b9d9e95fceba375cbe7	OK	bestIndex	0	-
+background	rgb	24	20	16	-	-	-	red	setBackgroundColor	red	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+background	rgb	24	20	16	-	-	-	red	setBackgroundColor	red	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+background	rgb	24	20	16	-	-	-	grey	setBackgroundColor	grey	80dc2dd673b71b9d9e95fceba375cbe7	OK	value	-8355712.0	-
+background	rgb	24	20	16	-	-	-	grey	setBackgroundColor	grey	80dc2dd673b71b9d9e95fceba375cbe7	OK	bestIndex	0	-
+background	rgb	24	20	16	-	-	-	grey	setBackgroundColor	grey	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+background	rgb	24	20	16	-	-	-	grey	setBackgroundColor	grey	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	140.15625	ImageProcessor.java:2032-2048; the edge arm is :2050-2059
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	132.5	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	460ac1285c5fe5070e8c305dd4144435	OK	get	255	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	49.656982421875	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	55.9375	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	460ac1285c5fe5070e8c305dd4144435	OK	get	255	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	7.5	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	7.5	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	460ac1285c5fe5070e8c305dd4144435	OK	get	0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	77.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	77.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	200.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	200.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	460ac1285c5fe5070e8c305dd4144435	OK	get	200	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	0.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	0.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	460ac1285c5fe5070e8c305dd4144435	OK	get	0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.000000000000014	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	b8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	140.15625	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	132.5	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	460ac1285c5fe5070e8c305dd4144435	OK	get	255	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	49.656982421875	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	55.9375	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	460ac1285c5fe5070e8c305dd4144435	OK	get	255	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	7.5	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	7.5	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	460ac1285c5fe5070e8c305dd4144435	OK	get	0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	77.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	77.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	200.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	200.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	460ac1285c5fe5070e8c305dd4144435	OK	get	200	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	0.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	0.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	460ac1285c5fe5070e8c305dd4144435	OK	get	0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	460ac1285c5fe5070e8c305dd4144435	OK	bicubic	10.000000000000014	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	460ac1285c5fe5070e8c305dd4144435	OK	bilinearEdge	10.0	-
+gather	inv8	8	24	18	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	460ac1285c5fe5070e8c305dd4144435	OK	get	10	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1252.08984375	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	750.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	750.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	c33f58c4e1067c35e6f747b011e51e57	OK	get	0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	65535.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	65535.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	65535	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	77.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	77.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	60000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	60000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	60000	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	60000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	60000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	60000	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	0.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	0.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0000000000014	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	s16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1252.08984375	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	750.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	750.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	c33f58c4e1067c35e6f747b011e51e57	OK	get	0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	65535.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	65535.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	65535	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	77.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	77.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	60000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	60000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	60000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	60000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	60000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	60000	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	0.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	0.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	c33f58c4e1067c35e6f747b011e51e57	OK	get	0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	c33f58c4e1067c35e6f747b011e51e57	OK	bicubic	1000.0000000000014	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	c33f58c4e1067c35e6f747b011e51e57	OK	bilinearEdge	1000.0	-
+gather	sig16	16	20	16	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	c33f58c4e1067c35e6f747b011e51e57	OK	get	1000	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	6.5,6.5	af834c7ea8bcb160729ba927dce4a11d	OK	get	1065353216	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	6.25,7.75	af834c7ea8bcb160729ba927dce4a11d	OK	get	1065353216	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	NaN	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	1.0,1.0	af834c7ea8bcb160729ba927dce4a11d	OK	get	1065353216	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	0.75	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	0.75	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	0.5,0.5	af834c7ea8bcb160729ba927dce4a11d	OK	get	-2147483648	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	NaN	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	NaN	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	2.0,2.0	af834c7ea8bcb160729ba927dce4a11d	OK	get	2143289344	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	-0.5,3.0	af834c7ea8bcb160729ba927dce4a11d	OK	get	1065353216	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	77.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	77.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	-1.5,3.0	af834c7ea8bcb160729ba927dce4a11d	OK	get	1065353216	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	3.0,-0.5	af834c7ea8bcb160729ba927dce4a11d	OK	get	1065353216	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	4.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	4.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	16.0,6.0	af834c7ea8bcb160729ba927dce4a11d	OK	get	1082130432	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	4.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	4.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	11.0,11.0	af834c7ea8bcb160729ba927dce4a11d	OK	get	1082130432	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	0.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	0.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	0.0,0.0	af834c7ea8bcb160729ba927dce4a11d	OK	get	-2147483648	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	af834c7ea8bcb160729ba927dce4a11d	OK	bicubic	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	af834c7ea8bcb160729ba927dce4a11d	OK	bilinearEdge	1.0	-
+gather	f32	32	18	14	-	-	-	77	getBicubicInterpolatedPixel	5.0,12.999	af834c7ea8bcb160729ba927dce4a11d	OK	get	1065353216	-
+gather	-	-	-	-	-	-	-	-	cubic	0.0	-	OK	cubic	1.0	ImageProcessor.java:2062-2070, a=0.5
+gather	-	-	-	-	-	-	-	-	cubic	0.25	-	OK	cubic	0.8671875	-
+gather	-	-	-	-	-	-	-	-	cubic	0.5	-	OK	cubic	0.5625	-
+gather	-	-	-	-	-	-	-	-	cubic	0.75	-	OK	cubic	0.2265625	-
+gather	-	-	-	-	-	-	-	-	cubic	1.0	-	OK	cubic	0.0	-
+gather	-	-	-	-	-	-	-	-	cubic	1.25	-	OK	cubic	-0.0703125	-
+gather	-	-	-	-	-	-	-	-	cubic	1.5	-	OK	cubic	-0.0625	-
+gather	-	-	-	-	-	-	-	-	cubic	1.9999	-	OK	cubic	-4.999500369251564E-9	-
+gather	-	-	-	-	-	-	-	-	cubic	2.0	-	OK	cubic	0.0	-
+gather	-	-	-	-	-	-	-	-	cubic	2.5	-	OK	cubic	0.0	-
+gather	-	-	-	-	-	-	-	-	cubic	-0.5	-	OK	cubic	0.5625	-
+gather	-	-	-	-	-	-	-	-	cubic	-1.75	-	OK	cubic	-0.0234375	-
+gather	-	-	-	-	-	-	-	-	cubic	-3.0	-	OK	cubic	0.0	-
+trig	-	-	-	-	15.0	-	-	-	Math.cos/sin	15.0	-	OK	radBits	-4624984258435517595	ByteProcessor.java:1068-1070 and its three twins
+trig	-	-	-	-	15.0	-	-	-	Math.cos/sin	15.0	-	OK	cosBits	4606875505927962389	-
+trig	-	-	-	-	15.0	-	-	-	Math.cos/sin	15.0	-	OK	sinBits	-4625037947516549488	-
+trig	-	-	-	-	15.0	-	-	-	Math.cos/sin	15.0	-	OK	strictCosBits	4606875505927962389	-
+trig	-	-	-	-	15.0	-	-	-	Math.cos/sin	15.0	-	OK	strictSinBits	-4625037947516549488	-
+trig	-	-	-	-	-15.0	-	-	-	Math.cos/sin	-15.0	-	OK	radBits	4598387778419258213	-
+trig	-	-	-	-	-15.0	-	-	-	Math.cos/sin	-15.0	-	OK	cosBits	4606875505927962389	-
+trig	-	-	-	-	-15.0	-	-	-	Math.cos/sin	-15.0	-	OK	sinBits	4598334089338226320	-
+trig	-	-	-	-	-15.0	-	-	-	Math.cos/sin	-15.0	-	OK	strictCosBits	4606875505927962389	-
+trig	-	-	-	-	-15.0	-	-	-	Math.cos/sin	-15.0	-	OK	strictSinBits	4598334089338226320	-
+trig	-	-	-	-	45.0	-	-	-	Math.cos/sin	45.0	-	OK	radBits	-4618122579557470952	-
+trig	-	-	-	-	45.0	-	-	-	Math.cos/sin	45.0	-	OK	cosBits	4604544271217802189	-
+trig	-	-	-	-	45.0	-	-	-	Math.cos/sin	45.0	-	OK	sinBits	-4618827765636973620	-
+trig	-	-	-	-	45.0	-	-	-	Math.cos/sin	45.0	-	OK	strictCosBits	4604544271217802189	-
+trig	-	-	-	-	45.0	-	-	-	Math.cos/sin	45.0	-	OK	strictSinBits	-4618827765636973620	-
+trig	-	-	-	-	90.0	-	-	-	Math.cos/sin	90.0	-	OK	radBits	-4613618979930100456	-
+trig	-	-	-	-	90.0	-	-	-	Math.cos/sin	90.0	-	OK	cosBits	4364452196894661639	-
+trig	-	-	-	-	90.0	-	-	-	Math.cos/sin	90.0	-	OK	sinBits	-4616189618054758400	-
+trig	-	-	-	-	90.0	-	-	-	Math.cos/sin	90.0	-	OK	strictCosBits	4364452196894661639	-
+trig	-	-	-	-	90.0	-	-	-	Math.cos/sin	90.0	-	OK	strictSinBits	-4616189618054758400	-
+trig	-	-	-	-	7.3	-	-	-	Math.cos/sin	7.3	-	OK	radBits	-4629613622289590819	-
+trig	-	-	-	-	7.3	-	-	-	Math.cos/sin	7.3	-	OK	cosBits	4607109410429355063	-
+trig	-	-	-	-	7.3	-	-	-	Math.cos/sin	7.3	-	OK	sinBits	-4629626031572648225	-
+trig	-	-	-	-	7.3	-	-	-	Math.cos/sin	7.3	-	OK	strictCosBits	4607109410429355063	-
+trig	-	-	-	-	7.3	-	-	-	Math.cos/sin	7.3	-	OK	strictSinBits	-4629626031572648225	-
+trig	-	-	-	-	180.0	-	-	-	Math.cos/sin	180.0	-	OK	radBits	-4609115380302729960	-
+trig	-	-	-	-	180.0	-	-	-	Math.cos/sin	180.0	-	OK	cosBits	-4616189618054758400	-
+trig	-	-	-	-	180.0	-	-	-	Math.cos/sin	180.0	-	OK	sinBits	-4854416240332743673	-
+trig	-	-	-	-	180.0	-	-	-	Math.cos/sin	180.0	-	OK	strictCosBits	-4616189618054758400	-
+trig	-	-	-	-	180.0	-	-	-	Math.cos/sin	180.0	-	OK	strictSinBits	-4854416240332743673	-
+trig	-	-	-	-	0.0	-	-	-	Math.cos/sin	0.0	-	OK	radBits	-9223372036854775808	-
+trig	-	-	-	-	0.0	-	-	-	Math.cos/sin	0.0	-	OK	cosBits	4607182418800017408	-
+trig	-	-	-	-	0.0	-	-	-	Math.cos/sin	0.0	-	OK	sinBits	-9223372036854775808	-
+trig	-	-	-	-	0.0	-	-	-	Math.cos/sin	0.0	-	OK	strictCosBits	4607182418800017408	-
+trig	-	-	-	-	0.0	-	-	-	Math.cos/sin	0.0	-	OK	strictSinBits	-9223372036854775808	-
+trig	-	-	-	-	360.0	-	-	-	Math.cos/sin	360.0	-	OK	radBits	-4604611780675359464	-
+trig	-	-	-	-	360.0	-	-	-	Math.cos/sin	360.0	-	OK	cosBits	4607182418800017408	-
+trig	-	-	-	-	360.0	-	-	-	Math.cos/sin	360.0	-	OK	sinBits	4373459396149402631	-
+trig	-	-	-	-	360.0	-	-	-	Math.cos/sin	360.0	-	OK	strictCosBits	4607182418800017408	-
+trig	-	-	-	-	360.0	-	-	-	Math.cos/sin	360.0	-	OK	strictSinBits	4373459396149402631	-
+trig	-	-	-	-	-360.0	-	-	-	Math.cos/sin	-360.0	-	OK	radBits	4618760256179416344	-
+trig	-	-	-	-	-360.0	-	-	-	Math.cos/sin	-360.0	-	OK	cosBits	4607182418800017408	-
+trig	-	-	-	-	-360.0	-	-	-	Math.cos/sin	-360.0	-	OK	sinBits	-4849912640705373177	-
+trig	-	-	-	-	-360.0	-	-	-	Math.cos/sin	-360.0	-	OK	strictCosBits	4607182418800017408	-
+trig	-	-	-	-	-360.0	-	-	-	Math.cos/sin	-360.0	-	OK	strictSinBits	-4849912640705373177	-
+trig	-	-	-	-	33.0	-	-	-	Math.cos/sin	33.0	-	OK	radBits	-4620009042958011869	-
+trig	-	-	-	-	33.0	-	-	-	Math.cos/sin	33.0	-	OK	cosBits	4605729292459847644	-
+trig	-	-	-	-	33.0	-	-	-	Math.cos/sin	33.0	-	OK	sinBits	-4620291144999209187	-
+trig	-	-	-	-	33.0	-	-	-	Math.cos/sin	33.0	-	OK	strictCosBits	4605729292459847644	-
+trig	-	-	-	-	33.0	-	-	-	Math.cos/sin	33.0	-	OK	strictSinBits	-4620291144999209187	-
+rotate	b8	8	24	18	15.0	None	none	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	22d04e4551b8738607a7b76928305dcf	-
+rotate	b8	8	24	18	15.0	None	none	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	15.0	None	none	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	-15.0	None	none	0	rotate	None @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fe83354b8c34e550420de1e5516d0b90	-
+rotate	b8	8	24	18	-15.0	None	none	0	rotate	None @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	-15.0	None	none	0	rotate	None @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	45.0	None	none	0	rotate	None @45.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	63692c2c681c363654b9884ae8e0cd8d	-
+rotate	b8	8	24	18	45.0	None	none	0	rotate	None @45.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	45.0	None	none	0	rotate	None @45.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	90.0	None	none	0	rotate	None @90.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b4054e26c7e0ebc0b070c21ef6218c21	-
+rotate	b8	8	24	18	90.0	None	none	0	rotate	None @90.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	90.0	None	none	0	rotate	None @90.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	7.3	None	none	0	rotate	None @7.3	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	6129486fe70ea6db855613fb11c26351	-
+rotate	b8	8	24	18	7.3	None	none	0	rotate	None @7.3	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,200,200	-
+rotate	b8	8	24	18	7.3	None	none	0	rotate	None @7.3	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	180.0	None	none	0	rotate	None @180.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	9141b9b8e25dceae0c3c68a89987d2bc	-
+rotate	b8	8	24	18	180.0	None	none	0	rotate	None @180.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,10,200,0,10	-
+rotate	b8	8	24	18	180.0	None	none	0	rotate	None @180.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	0.0	None	none	0	rotate	None @0.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	0.0	None	none	0	rotate	None @0.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	0.0	None	none	0	rotate	None @0.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	360.0	None	none	0	rotate	None @360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	360.0	None	none	0	rotate	None @360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	360.0	None	none	0	rotate	None @360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	-360.0	None	none	0	rotate	None @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	-360.0	None	none	0	rotate	None @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	-360.0	None	none	0	rotate	None @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	33.0	None	none	unset	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	be1f6027d2c261f61bd4f2e52f9497e1	-
+rotate	b8	8	24	18	33.0	None	none	unset	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	255,255,255,255,200	-
+rotate	b8	8	24	18	33.0	None	none	unset	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	255.0	-
+rotate	b8	8	24	18	33.0	None	none	0	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	6f5182268cdac61c6fb8fb0c540dd617	-
+rotate	b8	8	24	18	33.0	None	none	0	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	33.0	None	none	0	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	33.0	None	none	200	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	5b7dab5a5666c8781622ad283602b904	-
+rotate	b8	8	24	18	33.0	None	none	200	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,200,200,200	-
+rotate	b8	8	24	18	33.0	None	none	200	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	b8	8	24	18	15.0	None	inner	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	7aba78c334322f55a6ccf427f39dbe46	-
+rotate	b8	8	24	18	15.0	None	inner	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	15.0	None	inner	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	15.0	None	inner	200	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	7aba78c334322f55a6ccf427f39dbe46	-
+rotate	b8	8	24	18	15.0	None	inner	200	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	15.0	None	inner	200	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	b8	8	24	18	15.0	Bilinear	none	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	c7e2f534df8aaae486cf581103a2a659	-
+rotate	b8	8	24	18	15.0	Bilinear	none	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	15.0	Bilinear	none	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	ee644dfd0c094631f4d5ef51986c3083	-
+rotate	b8	8	24	18	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,172	-
+rotate	b8	8	24	18	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	45.0	Bilinear	none	0	rotate	Bilinear @45.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	60bd3e16a735ec140a1806a3b1957a21	-
+rotate	b8	8	24	18	45.0	Bilinear	none	0	rotate	Bilinear @45.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	45.0	Bilinear	none	0	rotate	Bilinear @45.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	90.0	Bilinear	none	0	rotate	Bilinear @90.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b4054e26c7e0ebc0b070c21ef6218c21	-
+rotate	b8	8	24	18	90.0	Bilinear	none	0	rotate	Bilinear @90.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	90.0	Bilinear	none	0	rotate	Bilinear @90.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	7.3	Bilinear	none	0	rotate	Bilinear @7.3	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	61509968865e4b6bbd1d21e151069788	-
+rotate	b8	8	24	18	7.3	Bilinear	none	0	rotate	Bilinear @7.3	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,200,200	-
+rotate	b8	8	24	18	7.3	Bilinear	none	0	rotate	Bilinear @7.3	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	180.0	Bilinear	none	0	rotate	Bilinear @180.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	9141b9b8e25dceae0c3c68a89987d2bc	-
+rotate	b8	8	24	18	180.0	Bilinear	none	0	rotate	Bilinear @180.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,10,200,0,10	-
+rotate	b8	8	24	18	180.0	Bilinear	none	0	rotate	Bilinear @180.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	0.0	Bilinear	none	0	rotate	Bilinear @0.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	0.0	Bilinear	none	0	rotate	Bilinear @0.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	0.0	Bilinear	none	0	rotate	Bilinear @0.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	360.0	Bilinear	none	0	rotate	Bilinear @360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	360.0	Bilinear	none	0	rotate	Bilinear @360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	360.0	Bilinear	none	0	rotate	Bilinear @360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	9e9b46d25a0d8b4d3f47fc3d0051667c	-
+rotate	b8	8	24	18	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	255,255,255,255,200	-
+rotate	b8	8	24	18	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	255.0	-
+rotate	b8	8	24	18	33.0	Bilinear	none	0	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	4c772f99eabead5abe90140b01f72f2f	-
+rotate	b8	8	24	18	33.0	Bilinear	none	0	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	33.0	Bilinear	none	0	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	33.0	Bilinear	none	200	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	38f409a4da8606d6add4fa1e3954fd6e	-
+rotate	b8	8	24	18	33.0	Bilinear	none	200	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,200,200,200	-
+rotate	b8	8	24	18	33.0	Bilinear	none	200	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	b8	8	24	18	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	8142b7eea83bb9777f4bf276961c5e5d	-
+rotate	b8	8	24	18	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	8142b7eea83bb9777f4bf276961c5e5d	-
+rotate	b8	8	24	18	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	b8	8	24	18	15.0	Bicubic	none	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	c790a5ad37e4c4fb966def751d1da687	-
+rotate	b8	8	24	18	15.0	Bicubic	none	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,208	-
+rotate	b8	8	24	18	15.0	Bicubic	none	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	63f4cd1f38bd064afc79957ca0e3336e	-
+rotate	b8	8	24	18	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,181	-
+rotate	b8	8	24	18	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	45.0	Bicubic	none	0	rotate	Bicubic @45.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	3fb7cab36bd648a6832cb7c710322811	-
+rotate	b8	8	24	18	45.0	Bicubic	none	0	rotate	Bicubic @45.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,212	-
+rotate	b8	8	24	18	45.0	Bicubic	none	0	rotate	Bicubic @45.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	90.0	Bicubic	none	0	rotate	Bicubic @90.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	02ee6e694838f59c38a05d0bbf6d8e9a	-
+rotate	b8	8	24	18	90.0	Bicubic	none	0	rotate	Bicubic @90.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	b8	8	24	18	90.0	Bicubic	none	0	rotate	Bicubic @90.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	7.3	Bicubic	none	0	rotate	Bicubic @7.3	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	7531002d4905362071e6060655fbc461	-
+rotate	b8	8	24	18	7.3	Bicubic	none	0	rotate	Bicubic @7.3	460ac1285c5fe5070e8c305dd4144435	OK	probe	10,0,0,200,205	-
+rotate	b8	8	24	18	7.3	Bicubic	none	0	rotate	Bicubic @7.3	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	180.0	Bicubic	none	0	rotate	Bicubic @180.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	9141b9b8e25dceae0c3c68a89987d2bc	-
+rotate	b8	8	24	18	180.0	Bicubic	none	0	rotate	Bicubic @180.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,10,200,0,10	-
+rotate	b8	8	24	18	180.0	Bicubic	none	0	rotate	Bicubic @180.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	0.0	Bicubic	none	0	rotate	Bicubic @0.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	0.0	Bicubic	none	0	rotate	Bicubic @0.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	0.0	Bicubic	none	0	rotate	Bicubic @0.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	360.0	Bicubic	none	0	rotate	Bicubic @360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	360.0	Bicubic	none	0	rotate	Bicubic @360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	360.0	Bicubic	none	0	rotate	Bicubic @360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	b8	8	24	18	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	b8	8	24	18	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b3241ba295530e96ca77d7540959e407	-
+rotate	b8	8	24	18	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	255,255,255,255,212	-
+rotate	b8	8	24	18	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	255.0	-
+rotate	b8	8	24	18	33.0	Bicubic	none	0	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	eaa72553e29a72abd6d55fc98c174fe6	-
+rotate	b8	8	24	18	33.0	Bicubic	none	0	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,212	-
+rotate	b8	8	24	18	33.0	Bicubic	none	0	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	33.0	Bicubic	none	200	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	f7cb18aba162c1a5f87f06b42f493e03	-
+rotate	b8	8	24	18	33.0	Bicubic	none	200	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,200,200,212	-
+rotate	b8	8	24	18	33.0	Bicubic	none	200	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	b8	8	24	18	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b6594900d70651f8a69f692dfa8d8c0a	-
+rotate	b8	8	24	18	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,213	-
+rotate	b8	8	24	18	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	b8	8	24	18	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b6594900d70651f8a69f692dfa8d8c0a	-
+rotate	b8	8	24	18	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,213	-
+rotate	b8	8	24	18	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	inv8	8	24	18	15.0	None	none	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	22d04e4551b8738607a7b76928305dcf	-
+rotate	inv8	8	24	18	15.0	None	none	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	15.0	None	none	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	-15.0	None	none	0	rotate	None @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fe83354b8c34e550420de1e5516d0b90	-
+rotate	inv8	8	24	18	-15.0	None	none	0	rotate	None @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	-15.0	None	none	0	rotate	None @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	45.0	None	none	0	rotate	None @45.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	63692c2c681c363654b9884ae8e0cd8d	-
+rotate	inv8	8	24	18	45.0	None	none	0	rotate	None @45.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	45.0	None	none	0	rotate	None @45.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	90.0	None	none	0	rotate	None @90.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b4054e26c7e0ebc0b070c21ef6218c21	-
+rotate	inv8	8	24	18	90.0	None	none	0	rotate	None @90.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	90.0	None	none	0	rotate	None @90.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	7.3	None	none	0	rotate	None @7.3	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	6129486fe70ea6db855613fb11c26351	-
+rotate	inv8	8	24	18	7.3	None	none	0	rotate	None @7.3	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,200,200	-
+rotate	inv8	8	24	18	7.3	None	none	0	rotate	None @7.3	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	180.0	None	none	0	rotate	None @180.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	9141b9b8e25dceae0c3c68a89987d2bc	-
+rotate	inv8	8	24	18	180.0	None	none	0	rotate	None @180.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,10,200,0,10	-
+rotate	inv8	8	24	18	180.0	None	none	0	rotate	None @180.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	0.0	None	none	0	rotate	None @0.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	0.0	None	none	0	rotate	None @0.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	0.0	None	none	0	rotate	None @0.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	360.0	None	none	0	rotate	None @360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	360.0	None	none	0	rotate	None @360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	360.0	None	none	0	rotate	None @360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	-360.0	None	none	0	rotate	None @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	-360.0	None	none	0	rotate	None @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	-360.0	None	none	0	rotate	None @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	None	none	unset	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	6f5182268cdac61c6fb8fb0c540dd617	-
+rotate	inv8	8	24	18	33.0	None	none	unset	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	33.0	None	none	unset	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	None	none	0	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	6f5182268cdac61c6fb8fb0c540dd617	-
+rotate	inv8	8	24	18	33.0	None	none	0	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	33.0	None	none	0	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	None	none	200	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	5b7dab5a5666c8781622ad283602b904	-
+rotate	inv8	8	24	18	33.0	None	none	200	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,200,200,200	-
+rotate	inv8	8	24	18	33.0	None	none	200	rotate	None @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	inv8	8	24	18	15.0	None	inner	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	7aba78c334322f55a6ccf427f39dbe46	-
+rotate	inv8	8	24	18	15.0	None	inner	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	15.0	None	inner	0	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	15.0	None	inner	200	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	7aba78c334322f55a6ccf427f39dbe46	-
+rotate	inv8	8	24	18	15.0	None	inner	200	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	15.0	None	inner	200	rotate	None @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	inv8	8	24	18	15.0	Bilinear	none	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	c7e2f534df8aaae486cf581103a2a659	-
+rotate	inv8	8	24	18	15.0	Bilinear	none	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	15.0	Bilinear	none	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	ee644dfd0c094631f4d5ef51986c3083	-
+rotate	inv8	8	24	18	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,172	-
+rotate	inv8	8	24	18	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	45.0	Bilinear	none	0	rotate	Bilinear @45.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	60bd3e16a735ec140a1806a3b1957a21	-
+rotate	inv8	8	24	18	45.0	Bilinear	none	0	rotate	Bilinear @45.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	45.0	Bilinear	none	0	rotate	Bilinear @45.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	90.0	Bilinear	none	0	rotate	Bilinear @90.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b4054e26c7e0ebc0b070c21ef6218c21	-
+rotate	inv8	8	24	18	90.0	Bilinear	none	0	rotate	Bilinear @90.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	90.0	Bilinear	none	0	rotate	Bilinear @90.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	7.3	Bilinear	none	0	rotate	Bilinear @7.3	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	61509968865e4b6bbd1d21e151069788	-
+rotate	inv8	8	24	18	7.3	Bilinear	none	0	rotate	Bilinear @7.3	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,200,200	-
+rotate	inv8	8	24	18	7.3	Bilinear	none	0	rotate	Bilinear @7.3	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	180.0	Bilinear	none	0	rotate	Bilinear @180.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	9141b9b8e25dceae0c3c68a89987d2bc	-
+rotate	inv8	8	24	18	180.0	Bilinear	none	0	rotate	Bilinear @180.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,10,200,0,10	-
+rotate	inv8	8	24	18	180.0	Bilinear	none	0	rotate	Bilinear @180.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	0.0	Bilinear	none	0	rotate	Bilinear @0.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	0.0	Bilinear	none	0	rotate	Bilinear @0.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	0.0	Bilinear	none	0	rotate	Bilinear @0.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	360.0	Bilinear	none	0	rotate	Bilinear @360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	360.0	Bilinear	none	0	rotate	Bilinear @360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	360.0	Bilinear	none	0	rotate	Bilinear @360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	4c772f99eabead5abe90140b01f72f2f	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	0	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	4c772f99eabead5abe90140b01f72f2f	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	0	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	0	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	200	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	38f409a4da8606d6add4fa1e3954fd6e	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	200	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,200,200,200	-
+rotate	inv8	8	24	18	33.0	Bilinear	none	200	rotate	Bilinear @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	inv8	8	24	18	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	8142b7eea83bb9777f4bf276961c5e5d	-
+rotate	inv8	8	24	18	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	8142b7eea83bb9777f4bf276961c5e5d	-
+rotate	inv8	8	24	18	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	inv8	8	24	18	15.0	Bicubic	none	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	c790a5ad37e4c4fb966def751d1da687	-
+rotate	inv8	8	24	18	15.0	Bicubic	none	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,208	-
+rotate	inv8	8	24	18	15.0	Bicubic	none	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	63f4cd1f38bd064afc79957ca0e3336e	-
+rotate	inv8	8	24	18	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,181	-
+rotate	inv8	8	24	18	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	45.0	Bicubic	none	0	rotate	Bicubic @45.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	3fb7cab36bd648a6832cb7c710322811	-
+rotate	inv8	8	24	18	45.0	Bicubic	none	0	rotate	Bicubic @45.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,212	-
+rotate	inv8	8	24	18	45.0	Bicubic	none	0	rotate	Bicubic @45.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	90.0	Bicubic	none	0	rotate	Bicubic @90.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	02ee6e694838f59c38a05d0bbf6d8e9a	-
+rotate	inv8	8	24	18	90.0	Bicubic	none	0	rotate	Bicubic @90.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,200	-
+rotate	inv8	8	24	18	90.0	Bicubic	none	0	rotate	Bicubic @90.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	7.3	Bicubic	none	0	rotate	Bicubic @7.3	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	7531002d4905362071e6060655fbc461	-
+rotate	inv8	8	24	18	7.3	Bicubic	none	0	rotate	Bicubic @7.3	460ac1285c5fe5070e8c305dd4144435	OK	probe	10,0,0,200,205	-
+rotate	inv8	8	24	18	7.3	Bicubic	none	0	rotate	Bicubic @7.3	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	180.0	Bicubic	none	0	rotate	Bicubic @180.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	9141b9b8e25dceae0c3c68a89987d2bc	-
+rotate	inv8	8	24	18	180.0	Bicubic	none	0	rotate	Bicubic @180.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,10,200,0,10	-
+rotate	inv8	8	24	18	180.0	Bicubic	none	0	rotate	Bicubic @180.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	0.0	Bicubic	none	0	rotate	Bicubic @0.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	0.0	Bicubic	none	0	rotate	Bicubic @0.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	0.0	Bicubic	none	0	rotate	Bicubic @0.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	360.0	Bicubic	none	0	rotate	Bicubic @360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	360.0	Bicubic	none	0	rotate	Bicubic @360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	360.0	Bicubic	none	0	rotate	Bicubic @360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	460ac1285c5fe5070e8c305dd4144435	-
+rotate	inv8	8	24	18	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+rotate	inv8	8	24	18	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b3241ba295530e96ca77d7540959e407	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	255,255,255,255,212	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	0	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	eaa72553e29a72abd6d55fc98c174fe6	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	0	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,0,0,0,212	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	0	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	200	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	f7cb18aba162c1a5f87f06b42f493e03	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	200	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,200,200,212	-
+rotate	inv8	8	24	18	33.0	Bicubic	none	200	rotate	Bicubic @33.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	inv8	8	24	18	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b6594900d70651f8a69f692dfa8d8c0a	-
+rotate	inv8	8	24	18	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,213	-
+rotate	inv8	8	24	18	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	0.0	-
+rotate	inv8	8	24	18	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b6594900d70651f8a69f692dfa8d8c0a	-
+rotate	inv8	8	24	18	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,213	-
+rotate	inv8	8	24	18	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	460ac1285c5fe5070e8c305dd4144435	OK	bgValue	200.0	-
+rotate	s16	16	20	16	15.0	None	none	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	e9bbb22cae8d4f5646dbbf22dc89ac47	-
+rotate	s16	16	20	16	15.0	None	none	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	15.0	None	none	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	-15.0	None	none	0	rotate	None @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c98aefc2b06fc07d23f2715aac2ef22c	-
+rotate	s16	16	20	16	-15.0	None	none	0	rotate	None @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	-15.0	None	none	0	rotate	None @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	45.0	None	none	0	rotate	None @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	0e2fe8ded7ca397aa5f539609d7079a5	-
+rotate	s16	16	20	16	45.0	None	none	0	rotate	None @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	45.0	None	none	0	rotate	None @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	90.0	None	none	0	rotate	None @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	ed67332e5fd1632e93bc17995ee5a34e	-
+rotate	s16	16	20	16	90.0	None	none	0	rotate	None @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	90.0	None	none	0	rotate	None @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	7.3	None	none	0	rotate	None @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5ff673209c972696a8b2945c7f564a67	-
+rotate	s16	16	20	16	7.3	None	none	0	rotate	None @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,60000,60000	-
+rotate	s16	16	20	16	7.3	None	none	0	rotate	None @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	180.0	None	none	0	rotate	None @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5378b3a4fd43eb68f3d8d8f3e5ed542f	-
+rotate	s16	16	20	16	180.0	None	none	0	rotate	None @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,1000,60000,0,1000	-
+rotate	s16	16	20	16	180.0	None	none	0	rotate	None @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	0.0	None	none	0	rotate	None @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	0.0	None	none	0	rotate	None @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	0.0	None	none	0	rotate	None @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	360.0	None	none	0	rotate	None @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	360.0	None	none	0	rotate	None @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	360.0	None	none	0	rotate	None @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	-360.0	None	none	0	rotate	None @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	-360.0	None	none	0	rotate	None @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	-360.0	None	none	0	rotate	None @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	None	none	unset	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	f57c6f45fb1f3fe8030b30559e181bdf	-
+rotate	s16	16	20	16	33.0	None	none	unset	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	33.0	None	none	unset	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	None	none	0	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	f57c6f45fb1f3fe8030b30559e181bdf	-
+rotate	s16	16	20	16	33.0	None	none	0	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	33.0	None	none	0	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	None	none	200	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	a65df8bce111839642e88a9cadf1c9b6	-
+rotate	s16	16	20	16	33.0	None	none	200	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	200,200,200,200,60000	-
+rotate	s16	16	20	16	33.0	None	none	200	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	s16	16	20	16	15.0	None	inner	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	4647850d43ec3af724b77960a642cc8f	-
+rotate	s16	16	20	16	15.0	None	inner	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	15.0	None	inner	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	15.0	None	inner	200	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	4647850d43ec3af724b77960a642cc8f	-
+rotate	s16	16	20	16	15.0	None	inner	200	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	15.0	None	inner	200	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	s16	16	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	31c0ef8a45e2f75575a85742538b161d	-
+rotate	s16	16	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	774f4e926502bbd456730904086891c2	-
+rotate	s16	16	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,51360	-
+rotate	s16	16	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	ae0c8d74325c528cc55d10087c83f33b	-
+rotate	s16	16	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	ed67332e5fd1632e93bc17995ee5a34e	-
+rotate	s16	16	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	19562e6a89508090651ee83b6c5f917a	-
+rotate	s16	16	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,60000,60000	-
+rotate	s16	16	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5378b3a4fd43eb68f3d8d8f3e5ed542f	-
+rotate	s16	16	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,1000,60000,0,1000	-
+rotate	s16	16	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	24c90159c630a7f0a6de49eea0f32def	-
+rotate	s16	16	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	24c90159c630a7f0a6de49eea0f32def	-
+rotate	s16	16	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	dcc95ae100bc2531bff026b1f08a0e2a	-
+rotate	s16	16	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	200,200,200,200,60000	-
+rotate	s16	16	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	s16	16	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	73250f7e622e1508bbc571673d177c70	-
+rotate	s16	16	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	73250f7e622e1508bbc571673d177c70	-
+rotate	s16	16	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	s16	16	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	9af64f1dd4a913cf74708f2eb1759be8	-
+rotate	s16	16	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,62612	-
+rotate	s16	16	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	eedb05992905f72ee160316acb297f2d	-
+rotate	s16	16	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,53967	-
+rotate	s16	16	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c97133aca5ca7620fa504c48391af87d	-
+rotate	s16	16	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,63841	-
+rotate	s16	16	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5052f89b80aa9dc5493e7eb7e6ef9af9	-
+rotate	s16	16	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	s16	16	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	6e157a5faea085877363fa8425b70585	-
+rotate	s16	16	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	probe	1000,0,0,60000,61552	-
+rotate	s16	16	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5378b3a4fd43eb68f3d8d8f3e5ed542f	-
+rotate	s16	16	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,1000,60000,0,1000	-
+rotate	s16	16	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	s16	16	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	s16	16	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	d836d2ea3fe662299a078dda649c1752	-
+rotate	s16	16	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,63694	-
+rotate	s16	16	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	d836d2ea3fe662299a078dda649c1752	-
+rotate	s16	16	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,63694	-
+rotate	s16	16	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	d836d2ea3fe662299a078dda649c1752	-
+rotate	s16	16	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,63694	-
+rotate	s16	16	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	s16	16	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	15eb7ab227a30327e585451bed01ef94	-
+rotate	s16	16	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,63498	-
+rotate	s16	16	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	s16	16	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	15eb7ab227a30327e585451bed01ef94	-
+rotate	s16	16	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,63498	-
+rotate	s16	16	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	sig16	16	20	16	15.0	None	none	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	2de8667ae794a49f64f684ef12652ace	-
+rotate	sig16	16	20	16	15.0	None	none	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	15.0	None	none	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	-15.0	None	none	0	rotate	None @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	4ff0597a16109ebf96ae0dac3709230c	-
+rotate	sig16	16	20	16	-15.0	None	none	0	rotate	None @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	-15.0	None	none	0	rotate	None @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	45.0	None	none	0	rotate	None @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5d70f60b140d8fa8e1c01ce7e97c027b	-
+rotate	sig16	16	20	16	45.0	None	none	0	rotate	None @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	45.0	None	none	0	rotate	None @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	90.0	None	none	0	rotate	None @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	018fe05ab6600186cef21e3646056261	-
+rotate	sig16	16	20	16	90.0	None	none	0	rotate	None @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	90.0	None	none	0	rotate	None @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	7.3	None	none	0	rotate	None @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	0ae7d7b8e97b5ce6c9b14d7094a9cfcd	-
+rotate	sig16	16	20	16	7.3	None	none	0	rotate	None @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,60000,60000	-
+rotate	sig16	16	20	16	7.3	None	none	0	rotate	None @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	180.0	None	none	0	rotate	None @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5378b3a4fd43eb68f3d8d8f3e5ed542f	-
+rotate	sig16	16	20	16	180.0	None	none	0	rotate	None @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,1000,60000,0,1000	-
+rotate	sig16	16	20	16	180.0	None	none	0	rotate	None @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	0.0	None	none	0	rotate	None @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	0.0	None	none	0	rotate	None @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	0.0	None	none	0	rotate	None @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	360.0	None	none	0	rotate	None @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	360.0	None	none	0	rotate	None @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	360.0	None	none	0	rotate	None @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	-360.0	None	none	0	rotate	None @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	-360.0	None	none	0	rotate	None @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	-360.0	None	none	0	rotate	None @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	None	none	unset	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3a6a0a1696745ff7d86876d3175bf27c	-
+rotate	sig16	16	20	16	33.0	None	none	unset	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	33.0	None	none	unset	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	None	none	0	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3a6a0a1696745ff7d86876d3175bf27c	-
+rotate	sig16	16	20	16	33.0	None	none	0	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	33.0	None	none	0	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	None	none	200	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	7a2f24dde1b9bfe3eedb9f48568b49cd	-
+rotate	sig16	16	20	16	33.0	None	none	200	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32968,32968,32968,32968,60000	-
+rotate	sig16	16	20	16	33.0	None	none	200	rotate	None @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	sig16	16	20	16	15.0	None	inner	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	4647850d43ec3af724b77960a642cc8f	-
+rotate	sig16	16	20	16	15.0	None	inner	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	15.0	None	inner	0	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	15.0	None	inner	200	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	4647850d43ec3af724b77960a642cc8f	-
+rotate	sig16	16	20	16	15.0	None	inner	200	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	15.0	None	inner	200	rotate	None @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	sig16	16	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	21aabba0937618fb98f493d411cfddba	-
+rotate	sig16	16	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	29ede7225e7d922f14f6bee9b4ce8bee	-
+rotate	sig16	16	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,51360	-
+rotate	sig16	16	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	ce3aef243f4a53eb3abff4597c3a475c	-
+rotate	sig16	16	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	018fe05ab6600186cef21e3646056261	-
+rotate	sig16	16	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	059c2269ca4abbe52edc8e4bdd03456f	-
+rotate	sig16	16	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,60000,60000	-
+rotate	sig16	16	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5378b3a4fd43eb68f3d8d8f3e5ed542f	-
+rotate	sig16	16	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,1000,60000,0,1000	-
+rotate	sig16	16	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	db9909fbc34b36974c69e799b3e0cabf	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	db9909fbc34b36974c69e799b3e0cabf	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32768,32768,32768,32768,60000	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	7f499158b5837c906a0531747eaec4b6	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	32968,32968,32968,32968,60000	-
+rotate	sig16	16	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	sig16	16	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	73250f7e622e1508bbc571673d177c70	-
+rotate	sig16	16	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	73250f7e622e1508bbc571673d177c70	-
+rotate	sig16	16	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	sig16	16	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	9af64f1dd4a913cf74708f2eb1759be8	-
+rotate	sig16	16	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,62612	-
+rotate	sig16	16	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	eedb05992905f72ee160316acb297f2d	-
+rotate	sig16	16	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,53967	-
+rotate	sig16	16	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c97133aca5ca7620fa504c48391af87d	-
+rotate	sig16	16	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,63841	-
+rotate	sig16	16	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5052f89b80aa9dc5493e7eb7e6ef9af9	-
+rotate	sig16	16	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,60000	-
+rotate	sig16	16	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	6e157a5faea085877363fa8425b70585	-
+rotate	sig16	16	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	probe	1000,0,0,60000,61552	-
+rotate	sig16	16	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	5378b3a4fd43eb68f3d8d8f3e5ed542f	-
+rotate	sig16	16	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,1000,60000,0,1000	-
+rotate	sig16	16	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c33f58c4e1067c35e6f747b011e51e57	-
+rotate	sig16	16	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+rotate	sig16	16	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	d836d2ea3fe662299a078dda649c1752	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,63694	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	d836d2ea3fe662299a078dda649c1752	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,63694	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	d836d2ea3fe662299a078dda649c1752	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,0,0,0,63694	-
+rotate	sig16	16	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	sig16	16	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	15eb7ab227a30327e585451bed01ef94	-
+rotate	sig16	16	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,63498	-
+rotate	sig16	16	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	0.0	-
+rotate	sig16	16	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	15eb7ab227a30327e585451bed01ef94	-
+rotate	sig16	16	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,63498	-
+rotate	sig16	16	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	c33f58c4e1067c35e6f747b011e51e57	OK	bgValue	200.0	-
+rotate	f32	32	18	14	15.0	None	none	0	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	a020156367e63a74726646bfb704691c	-
+rotate	f32	32	18	14	15.0	None	none	0	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	15.0	None	none	0	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	-15.0	None	none	0	rotate	None @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	b1853ddfd4906c3f8be3406f33673db9	-
+rotate	f32	32	18	14	-15.0	None	none	0	rotate	None @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	-15.0	None	none	0	rotate	None @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	45.0	None	none	0	rotate	None @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	7ac3f0dc0565e565c1ec13726dd2fe89	-
+rotate	f32	32	18	14	45.0	None	none	0	rotate	None @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	45.0	None	none	0	rotate	None @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	90.0	None	none	0	rotate	None @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	fca01e5547221a76ae8ad03be759d488	-
+rotate	f32	32	18	14	90.0	None	none	0	rotate	None @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	90.0	None	none	0	rotate	None @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	7.3	None	none	0	rotate	None @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	87360d48dfd18d4068210dc051e77c9d	-
+rotate	f32	32	18	14	7.3	None	none	0	rotate	None @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,1082130432,1082130432	-
+rotate	f32	32	18	14	7.3	None	none	0	rotate	None @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	180.0	None	none	0	rotate	None @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	c0fb4904e8b977a12cf2f1adf54d269a	-
+rotate	f32	32	18	14	180.0	None	none	0	rotate	None @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1082130432,1065353216,1082130432,-2147483648,1065353216	-
+rotate	f32	32	18	14	180.0	None	none	0	rotate	None @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	0.0	None	none	0	rotate	None @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	af834c7ea8bcb160729ba927dce4a11d	-
+rotate	f32	32	18	14	0.0	None	none	0	rotate	None @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	0.0	None	none	0	rotate	None @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	360.0	None	none	0	rotate	None @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	af834c7ea8bcb160729ba927dce4a11d	-
+rotate	f32	32	18	14	360.0	None	none	0	rotate	None @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	360.0	None	none	0	rotate	None @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	-360.0	None	none	0	rotate	None @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	af834c7ea8bcb160729ba927dce4a11d	-
+rotate	f32	32	18	14	-360.0	None	none	0	rotate	None @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	-360.0	None	none	0	rotate	None @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	None	none	unset	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	d2a9b1953dcb01ae0a6034357f44a0cc	-
+rotate	f32	32	18	14	33.0	None	none	unset	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	33.0	None	none	unset	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	None	none	0	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	d2a9b1953dcb01ae0a6034357f44a0cc	-
+rotate	f32	32	18	14	33.0	None	none	0	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	33.0	None	none	0	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	None	none	200	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	6e1284a1697f46b3f2edbef636ac8918	-
+rotate	f32	32	18	14	33.0	None	none	200	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1128792064,1128792064,1128792064,1128792064,1082130432	-
+rotate	f32	32	18	14	33.0	None	none	200	rotate	None @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	200.0	-
+rotate	f32	32	18	14	15.0	None	inner	0	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	9253d60fbc637271bb45603723e6c068	-
+rotate	f32	32	18	14	15.0	None	inner	0	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	15.0	None	inner	0	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	15.0	None	inner	200	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	9253d60fbc637271bb45603723e6c068	-
+rotate	f32	32	18	14	15.0	None	inner	200	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	15.0	None	inner	200	rotate	None @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	200.0	-
+rotate	f32	32	18	14	15.0	Bilinear	none	0	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	f9800c440dfd3be81808efcb730c5787	-
+rotate	f32	32	18	14	15.0	Bilinear	none	0	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	15.0	Bilinear	none	0	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	28c87b2ced75d830d057b63240de017a	-
+rotate	f32	32	18	14	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1080287707	-
+rotate	f32	32	18	14	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	45.0	Bilinear	none	0	rotate	Bilinear @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	6bb0504b8de81d87319cc84a80ab4308	-
+rotate	f32	32	18	14	45.0	Bilinear	none	0	rotate	Bilinear @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	45.0	Bilinear	none	0	rotate	Bilinear @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	90.0	Bilinear	none	0	rotate	Bilinear @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	cd0719e67a86c933e337c253f0cb49cb	-
+rotate	f32	32	18	14	90.0	Bilinear	none	0	rotate	Bilinear @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	90.0	Bilinear	none	0	rotate	Bilinear @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	7.3	Bilinear	none	0	rotate	Bilinear @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	7acaaaea1b3e60586f9d835ac8b00db0	-
+rotate	f32	32	18	14	7.3	Bilinear	none	0	rotate	Bilinear @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,1082130432,1082130432	-
+rotate	f32	32	18	14	7.3	Bilinear	none	0	rotate	Bilinear @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	180.0	Bilinear	none	0	rotate	Bilinear @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	ae0dcf1271f94c625074eee83ef1d294	-
+rotate	f32	32	18	14	180.0	Bilinear	none	0	rotate	Bilinear @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1082130432,1065353216,1082130432,0,1065353216	-
+rotate	f32	32	18	14	180.0	Bilinear	none	0	rotate	Bilinear @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	0.0	Bilinear	none	0	rotate	Bilinear @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	03fd89d3ef04420a1eaa4f70e9e2e54f	-
+rotate	f32	32	18	14	0.0	Bilinear	none	0	rotate	Bilinear @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	0.0	Bilinear	none	0	rotate	Bilinear @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	360.0	Bilinear	none	0	rotate	Bilinear @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	b8cb031781426a9d1c24b63cc647ae60	-
+rotate	f32	32	18	14	360.0	Bilinear	none	0	rotate	Bilinear @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	654311424,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	360.0	Bilinear	none	0	rotate	Bilinear @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	381adc647dd4696d2bfb408a40f87988	-
+rotate	f32	32	18	14	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	654311424,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	d65e116ffc4f44950f86e608c786f58a	-
+rotate	f32	32	18	14	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	Bilinear	none	0	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	d65e116ffc4f44950f86e608c786f58a	-
+rotate	f32	32	18	14	33.0	Bilinear	none	0	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	33.0	Bilinear	none	0	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	Bilinear	none	200	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	dc08c524702293dbcb2ae61986dc656d	-
+rotate	f32	32	18	14	33.0	Bilinear	none	200	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1128792064,1128792064,1128792064,1128792064,1082130432	-
+rotate	f32	32	18	14	33.0	Bilinear	none	200	rotate	Bilinear @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	200.0	-
+rotate	f32	32	18	14	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	5e448e3828f7534a779a69c4290f0a44	-
+rotate	f32	32	18	14	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	5e448e3828f7534a779a69c4290f0a44	-
+rotate	f32	32	18	14	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	200.0	-
+rotate	f32	32	18	14	15.0	Bicubic	none	0	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	cc65fe60034f776139bf87003bd99d7d	-
+rotate	f32	32	18	14	15.0	Bicubic	none	0	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082408943	-
+rotate	f32	32	18	14	15.0	Bicubic	none	0	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	6d1c08ec15cb093008b8bfc54bda9e22	-
+rotate	f32	32	18	14	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1080843799	-
+rotate	f32	32	18	14	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	45.0	Bicubic	none	0	rotate	Bicubic @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	ac0f13d952c57796bee78346c482cd77	-
+rotate	f32	32	18	14	45.0	Bicubic	none	0	rotate	Bicubic @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082540018	-
+rotate	f32	32	18	14	45.0	Bicubic	none	0	rotate	Bicubic @45.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	90.0	Bicubic	none	0	rotate	Bicubic @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	ae451fe5b5a668db9b9b4791ce93553f	-
+rotate	f32	32	18	14	90.0	Bicubic	none	0	rotate	Bicubic @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082130432	-
+rotate	f32	32	18	14	90.0	Bicubic	none	0	rotate	Bicubic @90.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	7.3	Bicubic	none	0	rotate	Bicubic @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	63722b8e2f05dcbc534eba8575207d6a	-
+rotate	f32	32	18	14	7.3	Bicubic	none	0	rotate	Bicubic @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1065353216,0,0,1082130432,1082295942	-
+rotate	f32	32	18	14	7.3	Bicubic	none	0	rotate	Bicubic @7.3	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	180.0	Bicubic	none	0	rotate	Bicubic @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	4c0498688babb3934caac776a5904faa	-
+rotate	f32	32	18	14	180.0	Bicubic	none	0	rotate	Bicubic @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1082130432,1065353216,1082130432,0,1065353216	-
+rotate	f32	32	18	14	180.0	Bicubic	none	0	rotate	Bicubic @180.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	0.0	Bicubic	none	0	rotate	Bicubic @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	7852dd93eb4e090e74980039daeeccde	-
+rotate	f32	32	18	14	0.0	Bicubic	none	0	rotate	Bicubic @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	0.0	Bicubic	none	0	rotate	Bicubic @0.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	360.0	Bicubic	none	0	rotate	Bicubic @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	415fe3179e82c5a263aa98cb6edf8b8b	-
+rotate	f32	32	18	14	360.0	Bicubic	none	0	rotate	Bicubic @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	654311424,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	360.0	Bicubic	none	0	rotate	Bicubic @360.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	a13007833f29aab28c83e0c7200a16d5	-
+rotate	f32	32	18	14	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	654311424,1082130432,1065353216,1082130432,1082130432	-
+rotate	f32	32	18	14	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	08cf5610da6183abd03ffd3912c8107c	-
+rotate	f32	32	18	14	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082524376	-
+rotate	f32	32	18	14	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	Bicubic	none	0	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	08cf5610da6183abd03ffd3912c8107c	-
+rotate	f32	32	18	14	33.0	Bicubic	none	0	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	0,0,0,0,1082524376	-
+rotate	f32	32	18	14	33.0	Bicubic	none	0	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	33.0	Bicubic	none	200	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	8eaba5e3ecb6ad80686e42755cc3f9a2	-
+rotate	f32	32	18	14	33.0	Bicubic	none	200	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1128792064,1128792064,1128792064,1128792064,1082524376	-
+rotate	f32	32	18	14	33.0	Bicubic	none	200	rotate	Bicubic @33.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	200.0	-
+rotate	f32	32	18	14	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	058721116eb252119274a5ecf115623f	-
+rotate	f32	32	18	14	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082595906	-
+rotate	f32	32	18	14	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	0.0	-
+rotate	f32	32	18	14	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	058721116eb252119274a5ecf115623f	-
+rotate	f32	32	18	14	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082595906	-
+rotate	f32	32	18	14	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	af834c7ea8bcb160729ba927dce4a11d	OK	bgValue	200.0	-
+rotate	rgb	24	20	16	15.0	None	none	0	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	399b090d2a0d5f1a305217fed484ac8d	-
+rotate	rgb	24	20	16	15.0	None	none	0	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	15.0	None	none	0	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	-15.0	None	none	0	rotate	None @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	3bc1f7dd125496bf9df6acc05b4cc913	-
+rotate	rgb	24	20	16	-15.0	None	none	0	rotate	None @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	-15.0	None	none	0	rotate	None @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	45.0	None	none	0	rotate	None @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	0686c92b1f6fa65ce91a221ac02800a0	-
+rotate	rgb	24	20	16	45.0	None	none	0	rotate	None @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	45.0	None	none	0	rotate	None @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	90.0	None	none	0	rotate	None @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	0ce1d30e5541f55440f955b2df5d8f7e	-
+rotate	rgb	24	20	16	90.0	None	none	0	rotate	None @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	90.0	None	none	0	rotate	None @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	7.3	None	none	0	rotate	None @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	8f1e5e3435adffab2df89ad51732d0e9	-
+rotate	rgb	24	20	16	7.3	None	none	0	rotate	None @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,-3664896,-3664896	-
+rotate	rgb	24	20	16	7.3	None	none	0	rotate	None @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	180.0	None	none	0	rotate	None @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	c89f8f3e1384c945a9f06579f90d9f1b	-
+rotate	rgb	24	20	16	180.0	None	none	0	rotate	None @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-3664896,-16116536,-3664896,-16777216,-16116536	-
+rotate	rgb	24	20	16	180.0	None	none	0	rotate	None @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	0.0	None	none	0	rotate	None @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	0.0	None	none	0	rotate	None @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	0.0	None	none	0	rotate	None @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	360.0	None	none	0	rotate	None @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	360.0	None	none	0	rotate	None @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	360.0	None	none	0	rotate	None @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	-360.0	None	none	0	rotate	None @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	-360.0	None	none	0	rotate	None @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	-360.0	None	none	0	rotate	None @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	33.0	None	none	unset	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	546452262e45857b8c4a7df34a404a49	-
+rotate	rgb	24	20	16	33.0	None	none	unset	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-1,-1,-1,-1,-3664896	-
+rotate	rgb	24	20	16	33.0	None	none	unset	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	-1.0	-
+rotate	rgb	24	20	16	33.0	None	none	0	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	60bc322e444643a3b45d89437a4ef13c	-
+rotate	rgb	24	20	16	33.0	None	none	0	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	33.0	None	none	0	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	33.0	None	none	200	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	8c9aad2d6680a7fc93f33789ba37bd5e	-
+rotate	rgb	24	20	16	33.0	None	none	200	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	200,200,200,200,-3664896	-
+rotate	rgb	24	20	16	33.0	None	none	200	rotate	None @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	200.0	-
+rotate	rgb	24	20	16	15.0	None	inner	0	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	4079b0fbfbd43bbb9d0ff5d75cd17ec7	-
+rotate	rgb	24	20	16	15.0	None	inner	0	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	15.0	None	inner	0	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	15.0	None	inner	200	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	4079b0fbfbd43bbb9d0ff5d75cd17ec7	-
+rotate	rgb	24	20	16	15.0	None	inner	200	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	15.0	None	inner	200	rotate	None @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	200.0	-
+rotate	rgb	24	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	e347a17800356456a36e0dd7af3c3695	-
+rotate	rgb	24	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	15.0	Bilinear	none	0	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	7da3b03f203b1577cd80196fbc1e923b	-
+rotate	rgb	24	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-5499875	-
+rotate	rgb	24	20	16	-15.0	Bilinear	none	0	rotate	Bilinear @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	ecbc6865ede2713ca32aeee9c1668494	-
+rotate	rgb	24	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	45.0	Bilinear	none	0	rotate	Bilinear @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	41a832c4eab21f39b3c8d5aeaebf0603	-
+rotate	rgb	24	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	90.0	Bilinear	none	0	rotate	Bilinear @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	ffd5cb9ac504d2e04f782a0d6bcafa04	-
+rotate	rgb	24	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,-3664896,-3664896	-
+rotate	rgb	24	20	16	7.3	Bilinear	none	0	rotate	Bilinear @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	f7f58e7720cf5754e8f38ea9c62c776a	-
+rotate	rgb	24	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-3664896,-16116536,-3664896,-16777216,-16116536	-
+rotate	rgb	24	20	16	180.0	Bilinear	none	0	rotate	Bilinear @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	0.0	Bilinear	none	0	rotate	Bilinear @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	360.0	Bilinear	none	0	rotate	Bilinear @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	-360.0	Bilinear	none	0	rotate	Bilinear @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	8ffaa186e2890643cc75ef150b3bfd2c	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-1,-1,-1,-1,-3664896	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	unset	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	-1.0	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	254e0590d9afb6c8065b0d141af8fde8	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	0,0,0,0,-3664896	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	0	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	c4ce8aab8d2d8074fab51cf58d84a198	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	200,200,200,200,-3664896	-
+rotate	rgb	24	20	16	33.0	Bilinear	none	200	rotate	Bilinear @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	200.0	-
+rotate	rgb	24	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	7cbb379a90c84a714301fca4cf62321d	-
+rotate	rgb	24	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	15.0	Bilinear	inner	0	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	7cbb379a90c84a714301fca4cf62321d	-
+rotate	rgb	24	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	15.0	Bilinear	inner	200	rotate	Bilinear @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	200.0	-
+rotate	rgb	24	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	b9040c9ffc974751732b29d218265725	-
+rotate	rgb	24	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-16777216,-16777216,-16777216,-3140608	-
+rotate	rgb	24	20	16	15.0	Bicubic	none	0	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	0d630a1cdcf50cb816b42cc51f802ef3	-
+rotate	rgb	24	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-16777216,-16777216,-16777216,-4910060	-
+rotate	rgb	24	20	16	-15.0	Bicubic	none	0	rotate	Bicubic @-15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	d56ab3276b07cb21d2da61fb8e4c808f	-
+rotate	rgb	24	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-16777216,-16777216,-16777216,-2878464	-
+rotate	rgb	24	20	16	45.0	Bicubic	none	0	rotate	Bicubic @45.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	a56a05d065387d87733014e4ae779023	-
+rotate	rgb	24	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-16777216,-16777216,-16777216,-3664896	-
+rotate	rgb	24	20	16	90.0	Bicubic	none	0	rotate	Bicubic @90.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	75994ccdc0446f8cc9564da3130dc6ae	-
+rotate	rgb	24	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16116536,-16777216,-16777216,-3664896,-3337216	-
+rotate	rgb	24	20	16	7.3	Bicubic	none	0	rotate	Bicubic @7.3	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	f7f58e7720cf5754e8f38ea9c62c776a	-
+rotate	rgb	24	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-3664896,-16116536,-3664896,-16777216,-16116536	-
+rotate	rgb	24	20	16	180.0	Bicubic	none	0	rotate	Bicubic @180.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	0.0	Bicubic	none	0	rotate	Bicubic @0.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	360.0	Bicubic	none	0	rotate	Bicubic @360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	80dc2dd673b71b9d9e95fceba375cbe7	-
+rotate	rgb	24	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+rotate	rgb	24	20	16	-360.0	Bicubic	none	0	rotate	Bicubic @-360.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	b1703484425600cd90b211f25dfccf1b	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-1,-1,-1,-1,-2878464	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	unset	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	-1.0	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	c6918f1cca48ed8ea494a9c51db94ffe	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-16777216,-16777216,-16777216,-2878464	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	0	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	197e6ca89ec248d32b06dd762b443036	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777016,-16777016,-16777016,-16777016,-2878464	-
+rotate	rgb	24	20	16	33.0	Bicubic	none	200	rotate	Bicubic @33.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	200.0	-
+rotate	rgb	24	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	486eb8263e1a618417a34135c34c2d53	-
+rotate	rgb	24	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3206144	-
+rotate	rgb	24	20	16	15.0	Bicubic	inner	0	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	0.0	-
+rotate	rgb	24	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	486eb8263e1a618417a34135c34c2d53	-
+rotate	rgb	24	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3206144	-
+rotate	rgb	24	20	16	15.0	Bicubic	inner	200	rotate	Bicubic @15.0	80dc2dd673b71b9d9e95fceba375cbe7	OK	bgValue	200.0	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	no key at all -- :144-145 appends interpolation=None
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	showDialogFlags	16777311	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	options	  interpolation=None 	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	error	null	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	angle	15	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	fillWithBackground	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	enlarge	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	gridLines	1	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	(empty)	460ac1285c5fe5070e8c305dd4144435	OK	interpolationMethod	0	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	setupFlags	95	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	showDialogFlags	16777311	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	options	  interpolation=None 	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	error	null	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	angle	15	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	fillWithBackground	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	enlarge	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	gridLines	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	(empty)	c33f58c4e1067c35e6f747b011e51e57	OK	interpolationMethod	0	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	setupFlags	95	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	showDialogFlags	16777311	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	options	  interpolation=None 	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	error	null	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	angle	15	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	fillWithBackground	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	enlarge	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	gridLines	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	(empty)	af834c7ea8bcb160729ba927dce4a11d	OK	interpolationMethod	0	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	setupFlags	95	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	showDialogFlags	16777311	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	options	  interpolation=None 	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	error	null	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	angle	15	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	fillWithBackground	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	enlarge	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	gridLines	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	(empty)	80dc2dd673b71b9d9e95fceba375cbe7	OK	interpolationMethod	0	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	the recorder's own shape, still no interpolation key
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	showDialogFlags	16777311	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	options	angle=30  interpolation=None 	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	error	null	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	angle	30	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	fillWithBackground	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	enlarge	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	gridLines	1	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30	460ac1285c5fe5070e8c305dd4144435	OK	interpolationMethod	0	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	setupFlags	95	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	showDialogFlags	16777311	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	options	angle=30  interpolation=None 	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	error	null	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	angle	30	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	fillWithBackground	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	enlarge	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	gridLines	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30	c33f58c4e1067c35e6f747b011e51e57	OK	interpolationMethod	0	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	setupFlags	95	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	showDialogFlags	16777311	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	options	angle=30  interpolation=None 	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	error	null	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	angle	30	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	fillWithBackground	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	enlarge	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	gridLines	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30	af834c7ea8bcb160729ba927dce4a11d	OK	interpolationMethod	0	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	setupFlags	95	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	showDialogFlags	16777311	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	options	angle=30  interpolation=None 	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	error	null	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	angle	30	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	fillWithBackground	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	enlarge	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	gridLines	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30	80dc2dd673b71b9d9e95fceba375cbe7	OK	interpolationMethod	0	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	the pre-1.46 boolean, rewritten to Bilinear at :143
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	showDialogFlags	16777311	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	options	angle=30 interpolation=Bilinear  	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	error	null	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	angle	30	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	fillWithBackground	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	enlarge	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	gridLines	1	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolate	460ac1285c5fe5070e8c305dd4144435	OK	interpolationMethod	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	setupFlags	95	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	showDialogFlags	16777311	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	options	angle=30 interpolation=Bilinear  	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	error	null	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	angle	30	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	fillWithBackground	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	enlarge	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	gridLines	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	c33f58c4e1067c35e6f747b011e51e57	OK	interpolationMethod	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	setupFlags	95	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	showDialogFlags	16777311	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	options	angle=30 interpolation=Bilinear  	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	error	null	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	angle	30	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	fillWithBackground	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	enlarge	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	gridLines	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolate	af834c7ea8bcb160729ba927dce4a11d	OK	interpolationMethod	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	setupFlags	95	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	showDialogFlags	16777311	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	options	angle=30 interpolation=Bilinear  	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	error	null	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	angle	30	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	fillWithBackground	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	enlarge	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	gridLines	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolate	80dc2dd673b71b9d9e95fceba375cbe7	OK	interpolationMethod	1	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	already named, so :144 is false and nothing is added
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	showDialogFlags	16777311	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	options	angle=30 interpolation=Bicubic  	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	error	null	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	angle	30	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	fillWithBackground	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	enlarge	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	gridLines	1	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	460ac1285c5fe5070e8c305dd4144435	OK	interpolationMethod	2	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	setupFlags	95	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	showDialogFlags	16777311	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	options	angle=30 interpolation=Bicubic  	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	error	null	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	angle	30	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	fillWithBackground	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	enlarge	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	gridLines	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	c33f58c4e1067c35e6f747b011e51e57	OK	interpolationMethod	2	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	setupFlags	95	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	showDialogFlags	16777311	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	options	angle=30 interpolation=Bicubic  	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	error	null	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	angle	30	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	fillWithBackground	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	enlarge	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	gridLines	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	af834c7ea8bcb160729ba927dce4a11d	OK	interpolationMethod	2	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	setupFlags	95	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	showDialogFlags	16777311	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	options	angle=30 interpolation=Bicubic  	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	error	null	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	angle	30	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	fillWithBackground	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	enlarge	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	gridLines	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 interpolation=Bicubic	80dc2dd673b71b9d9e95fceba375cbe7	OK	interpolationMethod	2	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	every widget named
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	showDialogFlags	16777311	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	options	angle=30 grid=4 interpolation=None fill  	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	error	null	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	angle	30	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	fillWithBackground	true	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	enlarge	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	gridLines	4	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	460ac1285c5fe5070e8c305dd4144435	OK	interpolationMethod	0	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	setupFlags	95	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	showDialogFlags	16777311	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	options	angle=30 grid=4 interpolation=None fill  	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	error	null	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	angle	30	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	fillWithBackground	true	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	enlarge	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	gridLines	4	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	c33f58c4e1067c35e6f747b011e51e57	OK	interpolationMethod	0	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	setupFlags	95	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	showDialogFlags	16777311	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	options	angle=30 grid=4 interpolation=None fill  	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	error	null	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	angle	30	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	fillWithBackground	true	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	enlarge	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	gridLines	4	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	af834c7ea8bcb160729ba927dce4a11d	OK	interpolationMethod	0	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	setupFlags	95	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	showDialogFlags	16777311	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	options	angle=30 grid=4 interpolation=None fill  	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	error	null	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	angle	30	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	fillWithBackground	true	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	enlarge	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	gridLines	4	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 grid=4 interpolation=None fill	80dc2dd673b71b9d9e95fceba375cbe7	OK	interpolationMethod	0	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	enlarge is only read when canEnlarge
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	showDialogFlags	223	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	options	angle=30 enlarge  interpolation=None 	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	error	null	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	angle	30	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	fillWithBackground	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	enlarge	true	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	gridLines	1	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=30 enlarge	460ac1285c5fe5070e8c305dd4144435	OK	interpolationMethod	0	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	setupFlags	95	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	showDialogFlags	223	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	options	angle=30 enlarge  interpolation=None 	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	error	null	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	angle	30	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	fillWithBackground	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	enlarge	true	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	gridLines	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	c33f58c4e1067c35e6f747b011e51e57	OK	interpolationMethod	0	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	setupFlags	95	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	showDialogFlags	223	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	options	angle=30 enlarge  interpolation=None 	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	error	null	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	angle	30	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	fillWithBackground	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	enlarge	true	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	gridLines	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=30 enlarge	af834c7ea8bcb160729ba927dce4a11d	OK	interpolationMethod	0	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	setupFlags	95	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	showDialogFlags	223	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	options	angle=30 enlarge  interpolation=None 	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	error	null	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	angle	30	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	fillWithBackground	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	enlarge	true	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	gridLines	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=30 enlarge	80dc2dd673b71b9d9e95fceba375cbe7	OK	interpolationMethod	0	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	the word without its leading space -- neither branch matches
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	showDialogFlags	16777311	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	options	interpolate angle=12  interpolation=None 	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	error	null	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	angle	12	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	fillWithBackground	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	enlarge	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	gridLines	1	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	interpolate angle=12	460ac1285c5fe5070e8c305dd4144435	OK	interpolationMethod	0	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	setupFlags	95	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	showDialogFlags	16777311	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	options	interpolate angle=12  interpolation=None 	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	error	null	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	angle	12	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	fillWithBackground	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	enlarge	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	gridLines	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	c33f58c4e1067c35e6f747b011e51e57	OK	interpolationMethod	0	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	setupFlags	95	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	showDialogFlags	16777311	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	options	interpolate angle=12  interpolation=None 	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	error	null	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	angle	12	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	fillWithBackground	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	enlarge	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	gridLines	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	interpolate angle=12	af834c7ea8bcb160729ba927dce4a11d	OK	interpolationMethod	0	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	setupFlags	95	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	showDialogFlags	16777311	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	options	interpolate angle=12  interpolation=None 	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	error	null	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	angle	12	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	fillWithBackground	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	enlarge	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	gridLines	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	interpolate angle=12	80dc2dd673b71b9d9e95fceba375cbe7	OK	interpolationMethod	0	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	an invalid number: dialogItemChanged vetoes at :183-185
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	showDialogFlags	16777311	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	options	angle=abc  interpolation=None 	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	error	Angle is invalid.	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	angle	NaN	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	fillWithBackground	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	enlarge	false	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	gridLines	1	-
+row	b8	8	24	18	-	-	none	-	setup+showDialog	angle=abc	460ac1285c5fe5070e8c305dd4144435	OK	interpolationMethod	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	setupFlags	95	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	showDialogFlags	16777311	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	options	angle=abc  interpolation=None 	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	error	Angle is invalid.	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	angle	NaN	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	fillWithBackground	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	enlarge	false	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	gridLines	1	-
+row	s16	16	20	16	-	-	none	-	setup+showDialog	angle=abc	c33f58c4e1067c35e6f747b011e51e57	OK	interpolationMethod	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	setupFlags	95	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	showDialogFlags	16777311	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	options	angle=abc  interpolation=None 	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	error	Angle is invalid.	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	angle	NaN	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	fillWithBackground	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	enlarge	false	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	gridLines	1	-
+row	f32	32	18	14	-	-	none	-	setup+showDialog	angle=abc	af834c7ea8bcb160729ba927dce4a11d	OK	interpolationMethod	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	setupFlags	95	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	showDialogFlags	16777311	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	options	angle=abc  interpolation=None 	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	error	Angle is invalid.	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	angle	NaN	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	fillWithBackground	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	enlarge	false	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	gridLines	1	-
+row	rgb	24	20	16	-	-	none	-	setup+showDialog	angle=abc	80dc2dd673b71b9d9e95fceba375cbe7	OK	interpolationMethod	1	-
+setup	b8	8	24	18	-	-	none	-	setup	none	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	no selection: canEnlarge is true
+setup	b8	8	24	18	-	-	none	-	setup	none	460ac1285c5fe5070e8c305dd4144435	OK	canEnlarge	true	-
+setup	b8	8	24	18	-	-	none	-	setup	none	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	null	-
+setup	b8	8	24	18	-	-	none	-	setup	none	460ac1285c5fe5070e8c305dd4144435	OK	angle	15	-
+setup	b8	8	24	18	-	-	all	-	setup	all	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	a selection that is exactly the image: canEnlarge is still true
+setup	b8	8	24	18	-	-	all	-	setup	all	460ac1285c5fe5070e8c305dd4144435	OK	canEnlarge	true	-
+setup	b8	8	24	18	-	-	all	-	setup	all	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	Roi[Rectangle, x=0, y=0, width=24, height=18]	-
+setup	b8	8	24	18	-	-	all	-	setup	all	460ac1285c5fe5070e8c305dd4144435	OK	angle	15	-
+setup	b8	8	24	18	-	-	inner	-	setup	inner	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	a selection inside the image: canEnlarge is false
+setup	b8	8	24	18	-	-	inner	-	setup	inner	460ac1285c5fe5070e8c305dd4144435	OK	canEnlarge	false	-
+setup	b8	8	24	18	-	-	inner	-	setup	inner	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	Roi[Rectangle, x=3, y=2, width=6, height=5]	-
+setup	b8	8	24	18	-	-	inner	-	setup	inner	460ac1285c5fe5070e8c305dd4144435	OK	angle	15	-
+setup	b8	8	24	18	-	-	line	-	setup	line	460ac1285c5fe5070e8c305dd4144435	OK	setupFlags	95	a line, which :33-34 turns into no selection at all
+setup	b8	8	24	18	-	-	line	-	setup	line	460ac1285c5fe5070e8c305dd4144435	OK	canEnlarge	true	-
+setup	b8	8	24	18	-	-	line	-	setup	line	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	Roi[Straight Line, x=0, y=0, width=6, height=6]	-
+setup	b8	8	24	18	-	-	line	-	setup	line	460ac1285c5fe5070e8c305dd4144435	OK	angle	15	-
