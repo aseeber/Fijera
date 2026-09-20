@@ -1219,7 +1219,7 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: ip.isThreshold()` (`StackStatistics.java:36`, `:168`, `:250`); refusing on the bit alone was
 #: stricter than ij1 and, the moment `Image > Stacks > Statistics` was built, refused the whole
 #: row. `docs/wayfinder/stack-statistics-rows.md` has the four-corner measurement.
-MODULES = 212               # .py files under src/pyfiji that parse
+MODULES = 213               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 255         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 79    # of those, the ones `claim_audit.refusing_functions` also sees
 

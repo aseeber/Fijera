@@ -1859,11 +1859,18 @@ class GenericDialog:
                 self.error_message = f'"{text}" is an invalid number'
                 value = float("nan")
                 if self.macro:                                       # :1221-1226
+                    # **`\t ` and not three spaces.** `:1223-1225` indents each of the
+                    # three lines with a literal tab followed by one space, and the
+                    # message is the whole of what `IJ.getErrorMessage()` hands back —
+                    # so the difference is a readable cell rather than whitespace nobody
+                    # sees. `gaussian_blur_3d_survey --compare`'s `row/badvalue` case is
+                    # where it turned up ([#366](https://github.com/aseeber/PyFiji/issues/366)),
+                    # a single disagreeing cell in 1,401.
                     IJ.error("Macro Error",
                              "Numeric value expected in run() function\n \n"
-                             f'   Dialog box title: "{self.title}"\n'
-                             f'   Key: "{(label or "").lower()}"\n'
-                             f'   Value or variable name: "{text}"')
+                             f'\t Dialog box title: "{self.title}"\n'
+                             f'\t Key: "{(label or "").lower()}"\n'
+                             f'\t Value or variable name: "{text}"')
         self.nf_index += 1                                           # :1233
         return value
 

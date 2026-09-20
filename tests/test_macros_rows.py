@@ -553,7 +553,7 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `ij.plugin.Stack_Statistics` has no dialog to record, no argument to replay and no
     # `Recorder.record` call anywhere in its forty lines — a macro reaches it by name and
     # gets the same Results row a click does.
-    assert (recorder_hits, total) == (45, 212)
+    assert (recorder_hits, total) == (45, 213)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

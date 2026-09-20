@@ -170,6 +170,27 @@ def _to_int(values: np.ndarray) -> np.ndarray:
     return np.clip(out, -2 ** 31, 2 ** 31 - 1).astype(np.int64)
 
 
+def _merge_channel(old, colour, channel: int | None) -> int:
+    """`setVoxels`' channel merge, ImageStack.java:598-602, as a **signed** 32-bit result.
+
+    Three masks and three shifts, and the `switch` has no `default` — a channel outside
+    0..2 leaves the pixel it read, so the write puts the same value back. Signed because
+    `Stack.set_voxel` coerces through `_to_int`, which saturates at `Integer.MAX_VALUE`
+    and would flatten an unsigned `0xFF0A14C8`.
+    """
+    old = int(old) & 0xFFFFFFFF
+    byte = int(colour) & 0xFF
+    if channel == 0:
+        value = (old & 0xFF00FFFF) | (byte << 16)
+    elif channel == 1:
+        value = (old & 0xFFFF00FF) | (byte << 8)
+    elif channel == 2:
+        value = (old & 0xFFFFFF00) | byte
+    else:
+        value = old
+    return value - (1 << 32) if value >= (1 << 31) else value
+
+
 class Stack:
     """An `ImageStack`: a list of 2-D slices, a pixel type, and two display numbers.
 
@@ -326,6 +347,63 @@ class Stack:
             raise IndexError()                              # :424
         return float(self.slices[z][y, x])
 
+    def get_voxels(self, x0: int, y0: int, z0: int, w: int, h: int, d: int,
+                   voxels: np.ndarray | None = None,
+                   channel: int | None = None) -> np.ndarray:
+        """getVoxels, ImageStack.java:459-524 — **both overloads, and it refills its argument**.
+
+        `channel is None` is the seven-argument method at `:459`; an integer is the
+        eight-argument one at `:502`, whose first line delegates straight back to the
+        seven when `bitDepth!=24`. So the channel is read on an RGB stack and nowhere
+        else, and the pair is one method here because ij1's pair is one method after its
+        first line.
+
+        Three things a reading gets wrong, and every one of them is in the reference's
+        `voxels` group:
+
+        * **The array comes back refilled, not replaced.** `:461-462` allocates only when
+          the argument is null or the wrong length, so a caller that keeps a view onto it
+          keeps a live view. `GaussianBlur3D.blurZ` is built on exactly that — it wraps the
+          first call's array in one `FloatProcessor` and never rebuilds it — so a
+          transcription that returned a fresh array each call would leave every row but
+          the first unblurred. Measured: `same` is `true` at the matching length and
+          `false` one element off.
+        * **`inBounds` is decided for the whole slab** (`:460`), not per voxel, so a slab
+          that leaves the stack anywhere takes the `getVoxel` arm *everywhere* — and
+          `getVoxel:424` throws. A partly out-of-range slab therefore raises rather than
+          padding, which is the opposite of `setVoxels`' silence.
+        * **On a 24-bit stack the seven-argument form packs the whole pixel into a float**
+          (`:485-488`): `ints[i]&0xffffffff` is still a signed `int`, so `0xFF0A14C8`
+          arrives as `-1.6247608E7`. The eight-argument form with a channel shifts out one
+          byte instead (`:514-519`), and a channel outside 0..2 falls past the `switch` and
+          keeps the packed value.
+        """
+        in_bounds = (x0 >= 0 and x0 + w <= self.width                  # :460 / :505
+                     and y0 >= 0 and y0 + h <= self.height
+                     and z0 >= 0 and z0 + d <= self.size())
+        size = w * h * d
+        if voxels is None or voxels.size != size:                     # :461-462 / :506-507
+            voxels = np.zeros(size, dtype=np.float32)
+        if not in_bounds:                                             # :493-496 / :513
+            i = 0
+            for z in range(z0, z0 + d):
+                for y in range(y0, y0 + h):
+                    for x in range(x0, x0 + w):
+                        # The fill up to the first out-of-range coordinate is ij1's too:
+                        # `getVoxel` raises on that one and leaves the rest as it was.
+                        voxels[i] = self.get_voxel(x, y, z)
+                        i += 1
+            return voxels
+        block = np.stack([self.slices[z][y0:y0 + h, x0:x0 + w]
+                          for z in range(z0, z0 + d)])
+        if self.bit_depth == 24:
+            if channel in (0, 1, 2):                                  # :514-519
+                block = (block >> (16 - 8 * channel)) & 255
+            else:                                                     # :485-488
+                block = block.view(np.int32)
+        voxels[:] = block.reshape(size).astype(np.float32)
+        return voxels
+
     # ---------------------------------------------------------------- mutation
 
     def set_pixels(self, pixels, n: int) -> None:
@@ -376,6 +454,90 @@ class Stack:
         if not (0 <= x < self.width and 0 <= y < self.height and 0 <= z < self.size()):
             return                                          # :428, no else clause
         self.slices[z][y, x] = coerce(value, self.bit_depth)
+
+    def set_voxels(self, x0: int, y0: int, z0: int, w: int, h: int, d: int,
+                   voxels, channel: int | None = None) -> None:
+        """setVoxels, ImageStack.java:527-610 — **and the arithmetic is not `setVoxel`'s**.
+
+        `channel is None` is the seven-argument method at `:527`; an integer is the
+        eight-argument one at `:583`, which delegates back for everything but 24-bit.
+        The pairing is `get_voxels`', and so is the `inBounds` decision at `:528`/`:588`.
+
+        **The clamp and the rounding happen in `float`, where `setVoxel`'s happen in
+        `double`.** `:540-546` is
+
+            value = voxels[i++];              // a float
+            if (value>255f) value = 255f; else if (value<0f) value = 0f;
+            bytes[y*width+x] = (byte)(value+0.5f);
+
+        so the addition is a float32 addition and the cast a narrowing one. `coerce` above
+        is the double spelling and is deliberately *not* reused: the two agree on every
+        value a blur can produce and this method is not only called by a blur, so the
+        arithmetic is written where ij1 writes it. The 32-bit arm (`:559-564`) has **no
+        clamp at all** and the plain 24-bit arm (`:566-571`) is a bare `(int)value`.
+
+        **The 24-bit channel arm reads `stack[z]` outside the bounds test** (`:593`), so an
+        out-of-range `z` raises there before a single voxel is considered — while the
+        plain arm's out-of-bounds fallback is `setVoxel`, whose guard has no `else` and
+        therefore *drops* the write. One method, two answers to the same mistake, and both
+        are in the reference: `rgb` raises where every other specimen comes back
+        untouched.
+
+        (ij1's `if (voxels==null || voxels.length!=w*h*d) ;` at `:529-530` and `:589-590`
+        is an empty statement — a length check whose body somebody deleted. Nothing to
+        transcribe, and numpy's own reshape raises where ij1 would have run off the end.)
+        """
+        from pyfiji.ij1 import float_processor
+
+        values = np.asarray(voxels, dtype=np.float32).reshape(-1)
+        bits = self.bit_depth
+        in_bounds = (x0 >= 0 and x0 + w <= self.width                  # :528 / :588
+                     and y0 >= 0 and y0 + h <= self.height
+                     and z0 >= 0 and z0 + d <= self.size())
+        rgb_channel = bits == 24 and channel is not None
+
+        if not in_bounds:
+            i = 0
+            for z in range(z0, z0 + d):
+                if rgb_channel and not 0 <= z < self.size():
+                    raise IndexError(z)                                # :593, `stack[z]`
+                for y in range(y0, y0 + h):
+                    for x in range(x0, x0 + w):
+                        if rgb_channel:
+                            # `:596` reads the old pixel through `getVoxel`, which raises.
+                            old = int(self.get_voxel(x, y, z))
+                            self.set_voxel(x, y, z, _merge_channel(
+                                old, float_processor.java_int(values[i]), channel))
+                        else:
+                            self.set_voxel(x, y, z, float(values[i]))  # :575-576
+                        i += 1
+            return
+
+        block = values.reshape(d, h, w)
+        for zi, z in enumerate(range(z0, z0 + d)):
+            target = self.slices[z][y0:y0 + h, x0:x0 + w]
+            plane_values = block[zi]
+            if rgb_channel:                                            # :597-604
+                colour = (float_processor.java_int(plane_values)
+                          & 0xFF).astype(np.uint32)
+                if channel in (0, 1, 2):
+                    shift = 16 - 8 * channel
+                    target[...] = ((target & (0xFFFFFFFF ^ (255 << shift)))
+                                   | (colour << shift))
+                # A channel outside 0..2 falls past the `switch` and rewrites the pixel
+                # it just read, which is a write of the same value.
+            elif bits == 32:                                           # :559-564
+                target[...] = plane_values
+            elif bits == 24:                                           # :566-571
+                target[...] = (float_processor.java_int(plane_values)
+                               & 0xFFFFFFFF).astype(np.uint32)
+            else:                                                      # :537-557
+                ceiling = np.float32(255.0 if bits == 8 else 65535.0)
+                clamped = np.where(plane_values > ceiling, ceiling,
+                                   np.where(plane_values < np.float32(0.0),
+                                            np.float32(0.0), plane_values))
+                rounded = float_processor.java_int(clamped + np.float32(0.5))
+                target[...] = rounded.astype(DTYPE[bits])
 
     def set_rows(self, z: int, y0: int, y1: int, values) -> None:
         """Rows `[y0, y1)` of one slice through `coerce`, which is `setVoxel` over a band.

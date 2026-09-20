@@ -634,21 +634,28 @@ POPULATION = {
     # `compare` tallies its groups with `counts.get(g, 0) + 1`, the expression that reads the
     # dict it writes — so this is the second ticket of the eleven to move both numbers, and
     # the pin being two numbers rather than one is what makes that legible.
-    "sites": 104,
-    "groups": 79,
-    "files": 41,
-    "accumulators": 7,
+    #
+    # 104 -> 105 with [#366](https://github.com/aseeber/PyFiji/issues/366), a **twelfth** of
+    # the same shape: `gaussian_blur_3d_survey.read_env` over `gaussian-blur-3d-env.tsv`,
+    # keyed on `key`. `accumulators` moves with it -- `compare` tallies its groups with
+    # `counts.get(row["group"], 0) + 1` -- so this is the **third** of the twelve to move
+    # both, after #338 and #392, and the two numbers being separate pins is what lets that
+    # be read off rather than argued.
+    "sites": 105,
+    "groups": 80,
+    "files": 42,
+    "accumulators": 8,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
     # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is a sixth, and
     # #338's `command-lister-env.tsv` a seventh, #379's `scaler-env.tsv` an eighth, and
-    # #392's `stack-statistics-env.tsv` the latest; every one of them moves these two for the
-    # same reason: the table is new to the tree, so a `read_env` that resolves to it is a join
-    # this population had not counted.
-    "measured": 74,
-    "tables": 74,
+    # #392's `stack-statistics-env.tsv` a ninth, and #366's `gaussian-blur-3d-env.tsv` the
+    # latest; every one of them moves these two for the same reason: the table is new to the
+    # tree, so a `read_env` that resolves to it is a join this population had not counted.
+    "measured": 75,
+    "tables": 75,
     "colliding": 1,
 }
 
@@ -697,6 +704,18 @@ KEYED = (
     # included.
     Keyed('filters_survey', 'read_env', ('key',), "csv.DictReader(fh, delimiter='\\t')", '',
           'asset:filters-env.tsv'),
+    # [#366](https://github.com/aseeber/PyFiji/issues/366)'s is the **eighth** consecutive
+    # ticket of this shape, and what it adds is a key no other env table has had a use for:
+    # `thread`. `scaler_survey`'s entry above explains why an oracle that drives a
+    # `GenericDialog` under macro options has to rename its thread -- `Macro.getOptions`
+    # gates on the name (`Macro.java:86-95`) -- and this is the first table where the same
+    # claim is also a claim about two *other* groups, because `row` and `composite` reach
+    # `showDialog` through `run("")` rather than by reflection. `rows.raised` is the other
+    # cell only this one carries: an out-of-bounds `getVoxels` throws on purpose, so the
+    # `rows.threw` gate every one of the eight reads would have refused a usable table
+    # without a second counter to send the predicted throws to.
+    Keyed('gaussian_blur_3d_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:gaussian-blur-3d-env.tsv'),
     # [#426](https://github.com/aseeber/PyFiji/issues/426)'s is the sixth of this shape and
     # the **first whose reader differs from the other five**: `quoting=csv.QUOTE_NONE`.
     # Every `read_env`/`read_reference` above takes `csv.DictReader`'s default `quotechar`

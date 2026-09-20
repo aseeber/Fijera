@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 39 |
+| neither | nothing shared | 40 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -328,6 +328,36 @@ What it leaves out is nothing on the port's side and one thing on ij1's: the Res
 That is not this reference's absence — `results_table.show` had already ruled where the model
 stops, for `ij.plugin.filter.Analyzer`'s *Summarize* row — and it is the one statement ij1
 itself declines to execute here. `prefs.keysBefore`/`keysAfter` are both 0 and `prefs.foreign`
+is empty, so the run read nothing of this desktop's.
+
+*39 → 40 with [#366](https://github.com/aseeber/PyFiji/issues/366)*, an **eleventh**
+consecutive **neither**, and the first in this bucket whose subject is not the class the
+oracle spends most of its rows on. `tools/gaussian_blur_3d_reference.js` measures
+`ij.plugin.GaussianBlur3D`, and 530 of its 1,455 cells are `ij.ImageStack.getVoxels` and
+`setVoxels` — because the z half of a 3D blur never asks the stack for a processor, it moves
+a slab of floats through those two methods. A lock census cares about that for one reason: an
+`ImageStack` with no `ImagePlus` in front of it has no window to open, so the group that costs
+the most rows here is the one that could not have needed a session even in principle.
+
+It reaches `run("")` end to end, as the entry above does, and through the same door —
+`WindowManager.setTempCurrentImage`, whose thread-keyed table hands `IJ.getImage()` an image
+with no window. What it adds to #392's account of that door is the **other** end of the same
+row: `run` opens with a refusal (`:13-16`) whose spelling is `IJ.error`, and
+`IJ.java:816-817`'s `ij==null` arm is `System.out.println` rather than a `MessageDialog`. So
+the one statement in this class that would put a window on a desktop is the one ij1 itself
+declines to make a window of when there is no `ImageJ` instance, and the `composite` group
+drives it twice on purpose — once refusing and once not.
+
+The suppression is #379's, for #379's reason: the thread is renamed `Run$_gb3d` and an options
+string installed before the `dialog`, `row` and `composite` groups run, because
+`Macro.getOptions` gates on the thread's name and without it `GenericDialog.showDialog` takes
+`setVisible(true)` and blocks on a modal window nobody is watching. `thread` is in the env
+table as the claim that it did.
+
+What it leaves out is **one arm and it is a hyperstack's**: `blurHyperStackZ`'s
+`getVolume` is reached, and `Filters3D`'s `filterHyperstack` neighbour is not — that arm needs
+`ImagePlus.setImage(ImagePlus)` and is a named absence in `ij1/filters3d.py` rather than
+something this oracle declined. `prefs.keysBefore`/`keysAfter` are both 0 and `prefs.foreign`
 is empty, so the run read nothing of this desktop's.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
