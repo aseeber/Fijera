@@ -609,11 +609,19 @@ def test_the_gap_rows_are_now_compared_and_are_the_roi_encoders_own_witness():
     assert len(bytes.fromhex(witness[0])) == 128
 
 
-def test_the_other_ten_formats_refuse_by_name():
+def test_the_other_ten_formats_refuse_by_name_when_a_path_is_supplied():
     """Ten `FileSaver` methods and `save()`, each naming the class it waits on.
 
     `Converter`'s pattern: a row whose class exists and whose method does not gets a
     refusal naming the method, not an `AttributeError`.
+
+    **A path is now supplied, and that argument is
+    [#449](https://github.com/aseeber/PyFiji/issues/449)'s whole correction.** These ten
+    used to be generated onto the class whole, so a *no-argument* call raised the writer's
+    name too — and a click never reaches a writer, because every one of the ten
+    no-argument arms is `getPath` first. With no path they now refuse at the chooser, which
+    `tests/test_writer.py` is the file for; with one they still refuse here, because a
+    caller who has a path really is waiting on the encoder.
     """
     saver = FileSaver(_image())
     for method, needle in (("save_as_gif", "GifWriter"), ("save_as_jpeg", "JpegWriter"),
@@ -621,10 +629,13 @@ def test_the_other_ten_formats_refuse_by_name():
                            ("save_as_pgm", "PNM_Writer"), ("save_as_fits", "FITS_Writer"),
                            ("save_as_zip", "ZipOutputStream"),
                            ("save_as_raw", "without a TIFF header"),
-                           ("save_as_text", "TextEncoder"), ("save_as_lut", "palette"),
-                           ("serialize", "name= line")):
+                           ("save_as_text", "TextEncoder"), ("save_as_lut", "palette")):
         with pytest.raises(NotTranscribed, match=needle):
-            getattr(saver, method)()
+            getattr(saver, method)("/nowhere/x.dat")
+    # `serialize` and `saveAsRawStack` have no dialog arm at all, so they are the two still
+    # generated and the only two that take no path here.
+    with pytest.raises(NotTranscribed, match="name= line"):
+        saver.serialize()
     with pytest.raises(NotTranscribed, match="GenericDialog"):
         saver.save()
 
@@ -656,8 +667,16 @@ def test_the_row_refuses_at_a_save_dialog_and_the_class_is_transcribed():
 
     Renamed with the value, because a test whose *name* names the old mechanism is the drift
     `CONTEXT.md`'s thirty-second caution is about.
+
+    **The value moved again with [#449](https://github.com/aseeber/PyFiji/issues/449)** and
+    the equality became a containment. That ticket gave the other ten rows of this class the
+    same mechanism, and derived all eleven sentences from `writer.DIALOG_ARMS` so eleven rows
+    and eleven sentences cannot drift — so the value now carries the arm and what lies past
+    the chooser as well as the chooser's name. `tests/test_writer.py` owns the whole of that
+    registry; what is left here is the one claim this file is about, which is that the class
+    behind the row is transcribed.
     """
-    assert executer.MECHANISM_GAPS["Tiff..."] == "ij.io.SaveDialog"
+    assert "ij.io.SaveDialog" in executer.MECHANISM_GAPS["Tiff..."]
     w = writer.Writer()
     # **159, and this line asserted 63 until #87.** `NO_CHANGES` is 128
     # (`PlugInFilter.java:57`) and #89 transcribed the bit's position in the list. The
