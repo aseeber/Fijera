@@ -621,7 +621,36 @@ DECLINES = (
 #: corrected to and what a band with a nine-row entry in it can finally show: the queue holds
 #: **77** tickets, and what that costs depends on how many of them are `Shadows` and how many
 #: are `FHT`.
-TRACKED_BYTES = 32_078_747
+#: **7 landings** later (2026-09-19, all of them one day) the staged index is 33_896_073, so
+#: **+1_817_326 (+5.7%)** against the recorded figure. Six are committed and were summed with
+#: `git ls-tree -r -l <rev>`; the seventh is this landing, read off the index because it has
+#: not been committed yet. Largest first:
+#:
+#:   +336_142  (staged) #392, `Image > Stacks > Statistics`: one row over a class already here
+#:   +303_418  54f96bc  #426, `ij.plugin.filter.Filler`: five rows whose answer is an outline
+#:   +303_288  90870ed  #427, `ij.plugin.filter.Filters`: six rows, four ImageProcessor doors
+#:   +293_480  297979e  #379, `ij.plugin.Scaler`: one label, two commands, one checkbox
+#:   +229_346  104b417  #413, `ij.plugin.filter.Convolver`: one row, a kernel summing to zero
+#:   +192_424  6f20ddd  #432, `ij.plugin.filter.SaltAndPepper`: one row, an unseedable draw
+#:   +112_664  7773093  #338, `ij.plugin.CommandLister`: one row, a window measured line by line
+#:
+#: **Seven of seven are row landings, the harness is +0 for a third consecutive band, and the
+#: per-landing figure has doubled**: 260 KB against 128 in each of the two bands above. The
+#: cause is visible in the column and it is not the code. Five of these seven back **one row
+#: each**, and every one of them carries a purpose-built reference table — #392's is 2,570
+#: cells and is the largest single entry here while being the smallest by rows. The #385 entry
+#: corrected this pin's unit from *rows* to *landings*; this band says the landing unit has a
+#: second term under it, which is **reference cells**, and that a one-row class measured widely
+#: costs more index than a nine-row class measured narrowly (#433, 168 KB for nine rows, one
+#: band up).
+#:
+#: So the 260 KB is not a rate that has risen; it is the same module-plus-document cost with a
+#: bigger table beside it, and the thing to watch is the table. The queue holds **72** tickets
+#: — read it off `tests/test_menus.py`'s `TICKETS`, which `command_survey` derives — and at
+#: this band's rate that is roughly 18.7 MB and **+55%** on today's tree. That figure is worth
+#: less than the one above it: the rate is set by how wide each remaining class has to be
+#: measured, and nothing here predicts that.
+TRACKED_BYTES = 33_896_073
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

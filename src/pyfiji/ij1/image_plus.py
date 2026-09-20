@@ -2490,11 +2490,18 @@ class ImagePlus:
     def is_threshold(self):
         """ImagePlus.isThreshold, ImagePlus.java:3060-3062.
 
-        Always False for now, and the fields exist so that it can stop being.
-        Nothing in PyFiji sets a threshold — `Image ▸ Adjust ▸ Threshold` is not
-        built — but `Converter` asks, and a call site that reads
-        `if imp.is_threshold()` is honest where a dropped call would quietly lose
-        the reset once thresholds arrive.
+        **It has a second reader that acts on it, as of
+        [#392](https://github.com/aseeber/PyFiji/issues/392)**, and the sentence that used
+        to stand here — *always False for now, nothing in PyFiji sets a threshold* — is no
+        longer either half of true. `thresholder.py:428` sets one, and
+        `image_statistics._limit_to_threshold` reads this method as the second half of
+        ij1's `limitToThreshold && ip.isThreshold()` (`StackStatistics.java:36`, `:168`,
+        `:250`): with the `LIMIT` measurement bit set, a `True` here restricts every
+        statistic `Image ▸ Stacks ▸ Statistics` reports to the thresholded band.
+
+        `Converter` is the other caller and asks only so the reset is not quietly lost.
+        `Image ▸ Adjust ▸ Threshold` is still unbuilt, so the door a *user* reaches this
+        through is `ij.plugin.Thresholder`'s and not the adjuster's.
         """
         return self.min_threshold != NO_THRESHOLD
 

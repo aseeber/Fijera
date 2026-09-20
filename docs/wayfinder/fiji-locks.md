@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 38 |
+| neither | nothing shared | 39 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -306,6 +306,29 @@ oracle does reach it — one of sixteen dialog cases sends the `fill` token — 
 answering; PyFiji refuses by name. That is the reverse of the four entries above, where the
 suppression made an arm unreachable: here the arm is reachable, measured, and refused on the
 port's side rather than on the instrument's.
+
+*38 → 39 with [#392](https://github.com/aseeber/PyFiji/issues/392)*, a **tenth** consecutive
+**neither**, and the first in this bucket to drive a plugin's **whole `run`** end to end rather
+than a method underneath it. The nine before it all stopped short of the command on purpose —
+#338 called no public method of its subject at all, #379 reached `showDialog` and not `run` —
+because `run` is where a class opens a window. `ij.plugin.Stack_Statistics.run` is the one that
+does not: it ends at `ResultsTable.show("Results")`, and `ResultsTable.java:1083-1084` is
+`tp = IJ.getTextPanel(); if (tp==null) return;` with `IJ.java:730-734` answering null whenever
+there is no `ImageJ` instance. So the last statement of the row is a no-op on this rung, and
+everything before it — the statistics, the second pass, the table — is real.
+
+The other door it needed is `WindowManager`, which §3's own mechanical test names as a reason to
+owe a launch. It does not here, and the reason is worth writing down rather than waving at:
+`WindowManager.java:69-76` reads `tempImageTable` keyed by the **calling thread** before it
+looks at any window list, so `setTempCurrentImage(imp)` hands `IJ.getImage()` an image without a
+window, a display or a session existing. A `WindowManager` touch is a launch claim when it
+reaches `getActiveImage()`; through the temp table it reaches a `Hashtable` this script owns.
+
+What it leaves out is nothing on the port's side and one thing on ij1's: the Results **window**.
+That is not this reference's absence — `results_table.show` had already ruled where the model
+stops, for `ij.plugin.filter.Analyzer`'s *Summarize* row — and it is the one statement ij1
+itself declines to execute here. `prefs.keysBefore`/`keysAfter` are both 0 and `prefs.foreign`
+is empty, so the run read nothing of this desktop's.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

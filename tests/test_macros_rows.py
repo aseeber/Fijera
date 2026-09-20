@@ -545,7 +545,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # The interpreter count holds at 28 for a tenth landing, which is the ratio this pin is
     # for: ten classes have arrived, two of them name the recorder for two different reasons
     # and none of them names the interpreter at all.
-    assert (recorder_hits, total) == (45, 211)
+    #
+    # **The denominator alone moves with [#392](https://github.com/aseeber/PyFiji/issues/392),
+    # 211 -> 212**, which is the first landing in this chain to widen the population and leave
+    # both numerators where it found them. `ij1/stack_statistics.py` names neither the recorder
+    # nor the interpreter, and that is a fact about the *row* rather than an omission:
+    # `ij.plugin.Stack_Statistics` has no dialog to record, no argument to replay and no
+    # `Recorder.record` call anywhere in its forty lines — a macro reaches it by name and
+    # gets the same Results row a click does.
+    assert (recorder_hits, total) == (45, 212)
     assert interpreter_hits == 28
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

@@ -627,20 +627,28 @@ POPULATION = {
     # `accumulators` not at all: `scaler_survey.compare` tallies with three bare `+= 1`
     # counters over locals rather than with a `counts.get(g, 0) + 1`, so `_accumulates` has
     # nothing to see. Ten tickets running and the join side has moved on all ten.
-    "sites": 103,
-    "groups": 78,
-    "files": 40,
-    "accumulators": 6,
+    #
+    # 103 -> 104 with [#392](https://github.com/aseeber/PyFiji/issues/392), an **eleventh**
+    # of the same shape: `stack_statistics_survey.read_env` over `stack-statistics-env.tsv`,
+    # keyed on `key`. `accumulators` moves too, for #338's reason rather than #379's —
+    # `compare` tallies its groups with `counts.get(g, 0) + 1`, the expression that reads the
+    # dict it writes — so this is the second ticket of the eleven to move both numbers, and
+    # the pin being two numbers rather than one is what makes that legible.
+    "sites": 104,
+    "groups": 79,
+    "files": 41,
+    "accumulators": 7,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
     # as well, so both move again — and so is #433's `shadows-env.tsv`, a fourth time, and
     # #427's `filters-env.tsv` a fifth. #432's `salt-and-pepper-env.tsv` is a sixth, and
-    # #338's `command-lister-env.tsv` a seventh, and #379's `scaler-env.tsv` the latest; every
-    # one of them moves these two for the same reason: the table is new to the tree, so a
-    # `read_env` that resolves to it is a join this population had not counted.
-    "measured": 73,
-    "tables": 73,
+    # #338's `command-lister-env.tsv` a seventh, #379's `scaler-env.tsv` an eighth, and
+    # #392's `stack-statistics-env.tsv` the latest; every one of them moves these two for the
+    # same reason: the table is new to the tree, so a `read_env` that resolves to it is a join
+    # this population had not counted.
+    "measured": 74,
+    "tables": 74,
     "colliding": 1,
 }
 
@@ -863,6 +871,8 @@ KEYED = (
           'asset:smfret-reference/traces-header.tsv'),
     Keyed('smfret_reference', 'compare', ('suffix',), "_tsv(OUT / 'output-manifest.tsv')", '',
           'asset:smfret-reference/output-manifest.tsv'),
+    Keyed('stack_statistics_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-statistics-env.tsv'),
     Keyed('stackwindow_survey', 'geometry', ('case', 'what'), 'rows', '',
           'asset:stackwin-geometry.tsv'),
     Keyed('static_writers', 'arm_report', ('label',), 'rows()', '', 'asset:command-effects.tsv'),
