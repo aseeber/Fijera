@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 42 |
+| neither | nothing shared | 43 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -419,6 +419,29 @@ graded in `tests/test_background_subtracter.py` against the source instead of by
 env table's `prefs.keysAfter` is 0 and `prefs.foreign` is empty, and on this oracle that is
 not only a claim that nothing of this desktop was read — it is the witness that no case
 slipped its options string, because the one that did would have written `.bs.background`.
+
+*42 → 43 with [#446](https://github.com/aseeber/PyFiji/issues/446)*, a **fourteenth**
+consecutive **neither**, and the first in this bucket that builds **no dialog object at all**
+while still having to rename its thread. `tools/transformer_reference.js` measures
+`ij.plugin.filter.Transformer`, which has no `GenericDialog` anywhere in its ninety-two lines —
+the only thing it asks a user is `IJ.setupDialog`'s *"Process all N images?"*, and that box
+belongs to `ij.IJ`. So where #411's oracle constructed seventy-seven dialogs and reached
+`setVisible` on none, this one constructs zero.
+
+The rename is still load-bearing, and the reason is the sharper half of the entry.
+`IJ.setupDialog:1256-1272` puts up a raw `YesNoCancelDialog` — not a `GenericDialog`, so
+`showDialog`'s `Macro.getOptions()!=null` disposal does not apply to it — for any click on a
+stack. The arm *before* it (`:1262-1267`) decides the same question from the options string, so
+`Run$_transformer` plus `"stack "` is what keeps three of the eight groups off the screen. That
+makes this the first entry where the suppressed window is a `java.awt.Dialog` subclass ij1
+constructs directly rather than one of its own dialog class's, and the `setup` group grades
+**both** arms of the fork it turns on rather than only the one it takes.
+
+What it leaves out is `rotateOverlay:79-90`, and not because of a window: it needs
+`ij.plugin.RoiRotator`, which PyFiji has no spelling for, so a cell measuring it would be a
+number with nothing on the other side of the comparison. Every specimen is built with no
+overlay and `:80`'s `overlay!=null` is false, which is a named absence rather than a skipped
+arm — `docs/wayfinder/transformer-rows.md` §8.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

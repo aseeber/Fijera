@@ -3001,6 +3001,95 @@ def flip_horizontal(plane: Plane, rect=None) -> Plane:
     return plane
 
 
+def _through_int(plane: Plane, pixels: np.ndarray) -> np.ndarray:
+    """What a pixel comes back as after a `getPixel`/`putPixel` round trip.
+
+    The identity for three of the four types and **not** for `GRAY32`, which is
+    `flip_horizontal`'s finding lifted out so the two rotations below can share it:
+    `FloatProcessor.getPixel:302-307` is `Float.floatToIntBits` and `putPixel:383-386`
+    is `Float.intBitsToFloat`, and `floatToIntBits` collapses every NaN to the canonical
+    `0x7fc00000`. `ByteProcessor.putPixel:375-381` clamps to 0..255 and
+    `ShortProcessor.putPixel:360-366` to 0..65535, neither of which can bite a value that
+    came out of the same array; `ColorProcessor`'s pair (`:295-300`, `:378-381`) is a raw
+    `int` copy that keeps the alpha byte.
+    """
+    if plane.image_type != GRAY32:
+        return pixels
+    # `Float.floatToIntBits`, FloatProcessor.java:304 — one canonical NaN out of every
+    # NaN in, whatever its sign or payload was.
+    return np.where(np.isnan(pixels), np.float32(np.nan), pixels)
+
+
+def rotate_right(plane: Plane) -> Plane:
+    """`rotateRight()`, ImageProcessor.java:1670-1682 — **one concrete method, through `int`.**
+
+        int width2 = height, height2 = width;
+        ImageProcessor ip2 = createProcessor(width2, height2);
+        int[] arow = new int[width];
+        for (int row=0; row<height; row++) {
+            getRow(0, row, arow, width);
+            ip2.putColumn(width2-row-1, 0, arow, height2);
+        }
+        return ip2;
+
+    Concrete in the base class with no override anywhere, like `flipHorizontal` and unlike
+    `flipVertical` — so the whole of a 90-degree rotation is `getRow` (`:1142-1145`, a loop
+    of `getPixel`) and `putColumn` (`:1187-1190`, a loop of `putPixel`). `_through_int`
+    above is that detour, and **it applies to every pixel here where `flip_horizontal`'s
+    applies only to the columns it swaps**: a rotation moves all of them, so a 32-bit image
+    rotated 90 degrees comes back with every negative or signalling NaN rewritten to
+    `0x7fc00000`, and an odd-width one has no middle column to keep its own.
+
+    **The ROI is ignored.** `:1673-1674` read `width` and `height`, not `roiWidth` and
+    `roiHeight`, and no line of either method mentions the rectangle — so `Flip Horizontally`
+    on a selection flips the selection and `Rotate 90 Degrees Right` on the same selection
+    turns the whole image. That is why this takes no `rect` where `flip_horizontal` does.
+
+    **The output's display range and colour model are `createProcessor`'s three rules, not
+    this method's.** `Plane.create_processor` is the transcription: 16- and 32-bit carry
+    `setMinAndMax(getMin(), getMax())` unconditionally — so rotating a `GRAY32` image
+    **scans it** and freezes the range, the same way #411 found `snapshot()` does — 8-bit
+    carries one only when a range had been set, and RGB carries neither the range nor the
+    colour model because `ColorProcessor.createProcessor:99` is a bare
+    `new ColorProcessor(w,h)`.
+
+    Callers: `StackProcessor.rotate_90_degrees`, which is the only one in ij1's own tree
+    besides `resizeLinearly` ([#446](https://github.com/aseeber/PyFiji/issues/446)).
+    """
+    out = plane.create_processor(plane.height, plane.width)  # :1673-1675
+    px = _through_int(plane, plane.pixels)
+    # `arow` is source row `row`; it becomes column `height-row-1` of the output, top
+    # down (`:1678-1679`). Which is the transpose with the columns reversed.
+    return out.like(np.ascontiguousarray(px.T[:, ::-1]))
+
+
+def rotate_left(plane: Plane) -> Plane:
+    """`rotateLeft()`, ImageProcessor.java:1684-1700 — `rotateRight` with one more loop.
+
+        for (int row=0; row<height; row++) {
+            getRow(0, row, arow, width);
+            for (int i=0; i<width; i++)
+                arow2[i] = arow[width-i-1];
+            ip2.putColumn(row, 0, arow2, height2);
+        }
+
+    The extra `arow2` reverses each row before it becomes a column, where `rotateRight`
+    reverses the *order of the columns* instead. Same pixels, same int detour, same
+    `createProcessor` rules — see `rotate_right` above for all three, which is where they
+    are argued.
+
+    **Neither of these is `rotate(180)`, and ij1 has no such method**: `Image ▸ Transform`
+    offers left, right and `Rotate... `'s free angle, so a half turn is two clicks of one
+    of these and not one click of `ImageProcessor.rotate`. Worth saying because
+    `rotate(180.0)` exists in this module and resamples, where these two only move pixels.
+    """
+    out = plane.create_processor(plane.height, plane.width)  # :1687-1689
+    px = _through_int(plane, plane.pixels)
+    # Row `row` reversed becomes column `row` (`:1694-1697`) — the transpose with the
+    # rows reversed, which is the other diagonal from `rotate_right`.
+    return out.like(np.ascontiguousarray(px.T[::-1, :]))
+
+
 # ---------------------------------------------------------------------------
 # The float round trip — `toFloat`/`setPixels(int, FloatProcessor)`, four
 # overrides each. #87 is what needed them: `GaussianBlur` filters a

@@ -576,8 +576,34 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # port's population now includes three modules (ADR 0015's) whose subject cannot name
     # either word. The number to read is still the tool's; what the entry records is that one
     # of its two directions has a floor nobody put there on purpose.
-    assert (recorder_hits, total) == (45, 216)
-    assert interpreter_hits == 28
+    #
+    # **The denominator alone a fourth time with
+    # [#446](https://github.com/aseeber/PyFiji/issues/446), 216 -> 217**, back to one module
+    # and for a reason neither of the three above had: `Transformer.java` names *neither*
+    # word in its ninety-two lines, and the one question it asks a user goes through
+    # `IJ.setupDialog` — which records `"stack"` itself at `IJ.java:1286-1287`, in `ij.IJ`
+    # and not in the class. So a row whose macro **does** carry a recorded option contributes
+    # nothing to the numerator, because the recording happens one class out. That is the same
+    # shape as #431's dialog argument arriving through a different door, and it is why this
+    # pin is a ratio rather than a count of rows.
+    #
+    # **`interpreter_hits` moves too, 28 -> 29, and it is the first entry in this block to
+    # move it at all.** The module is `ij1/stack_processor.py`, which had never named the
+    # interpreter in any of its six transcribed methods and now does:
+    # `StackProcessor.rotate90Degrees:170-174` gates `IJ.showProgress` on
+    # `!Interpreter.isBatchMode()` while leaving `showStatus` at `:160` ungated, and it is the
+    # only one of that file's methods where the flag reaches the bar. So the gap this
+    # assertion exists to report — *the recorder is named by more of the tree than the
+    # interpreter is* — closes by one for the first time since it was written down, from the
+    # denominator's side rather than the numerator's.
+    #
+    # Worth the line because the first draft of this comment claimed the opposite, that
+    # `stack_processor` was *already* in the numerator and a second naming moves nothing.
+    # That sentence is true of a module that already names the word and this module did not;
+    # `assert interpreter_hits == 28` is what said so. A pin is a reading of the tree and a
+    # comment beside it is not, which is the whole reason the number is asserted.
+    assert (recorder_hits, total) == (45, 217)
+    assert interpreter_hits == 29
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -585,7 +611,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # 34 -> 35 with [#413](https://github.com/aseeber/PyFiji/issues/413). The interpreter
     # count does not, because `ij1/convolver.py` names no interpreter — which is the gap
     # this assertion is a second reading of, and the gap widening by one is the finding.
-    assert (before, before_interp) == (35, 23)
+    #
+    # 23 -> 24 with [#446](https://github.com/aseeber/PyFiji/issues/446), and this is the
+    # side of the pair the entry above predicts: `ij1/stack_processor.py` is neither one of
+    # this ticket's own modules nor one that landed after it, so a naming it gains shows up
+    # in `before_interp` as well as in `interpreter_hits`. `before` holds at 35 because
+    # nothing gained a recorder. The two readings agree, which is what makes them two.
+    assert (before, before_interp) == (35, 24)
     assert recorder_hits > interpreter_hits
 
 

@@ -1,0 +1,739 @@
+group	specimen	bits	w	h	door	state	arg	slices	in_md5	outcome	field	value	note
+rotate	b8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fcd31de07d8af84bd1be27a6ff6cbc65	ImageProcessor.java:1672-1700 and :1656-1668 -- the four doors
+rotate	b8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+rotate	b8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+rotate	b8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	10,0,200,200,200	-
+rotate	b8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+rotate	b8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+rotate	b8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	e6899eaaf06f	-
+rotate	b8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	invertedLut	false	-
+rotate	b8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+rotate	b8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+rotate	b8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+rotate	b8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,0,10,10	-
+rotate	b8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+rotate	b8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+rotate	b8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	e6899eaaf06f	-
+rotate	b8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	invertedLut	false	-
+rotate	b8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b8b827bfd637da83622315f7d19f4574	-
+rotate	b8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	24	-
+rotate	b8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	18	-
+rotate	b8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,0,200,10,10	-
+rotate	b8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+rotate	b8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+rotate	b8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	e6899eaaf06f	-
+rotate	b8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	invertedLut	false	-
+rotate	b8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	0153c5180be49ed18693d6d114f4afbf	-
+rotate	b8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	24	-
+rotate	b8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	18	-
+rotate	b8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	10,200,0,200,200	-
+rotate	b8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+rotate	b8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+rotate	b8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	e6899eaaf06f	-
+rotate	b8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	invertedLut	false	-
+rotate	inv8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+rotate	inv8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+rotate	inv8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+rotate	inv8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	10,0,200,200,200	-
+rotate	inv8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+rotate	inv8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+rotate	inv8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	c5af202520b3	-
+rotate	inv8	8	24	18	rotateRight	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	invertedLut	true	-
+rotate	inv8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+rotate	inv8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+rotate	inv8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+rotate	inv8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,0,10,10	-
+rotate	inv8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+rotate	inv8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+rotate	inv8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	c5af202520b3	-
+rotate	inv8	8	24	18	rotateLeft	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	invertedLut	true	-
+rotate	inv8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	b8b827bfd637da83622315f7d19f4574	-
+rotate	inv8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	24	-
+rotate	inv8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	18	-
+rotate	inv8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,0,200,10,10	-
+rotate	inv8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+rotate	inv8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+rotate	inv8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	c5af202520b3	-
+rotate	inv8	8	24	18	flipHorizontal	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	invertedLut	true	-
+rotate	inv8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	0153c5180be49ed18693d6d114f4afbf	-
+rotate	inv8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	24	-
+rotate	inv8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	18	-
+rotate	inv8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	10,200,0,200,200	-
+rotate	inv8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+rotate	inv8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+rotate	inv8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	c5af202520b3	-
+rotate	inv8	8	24	18	flipVertical	whole	-	-	460ac1285c5fe5070e8c305dd4144435	OK	invertedLut	true	-
+rotate	s16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3d502f627268b0b66f5276763ac9f901	-
+rotate	s16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+rotate	s16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+rotate	s16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	1000,0,60000,60000,60000	-
+rotate	s16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+rotate	s16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+rotate	s16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+rotate	s16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	invertedLut	false	-
+rotate	s16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	cefb0264fa345092b9c356aca7419d90	-
+rotate	s16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+rotate	s16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+rotate	s16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,60000,0,1000,1000	-
+rotate	s16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+rotate	s16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+rotate	s16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+rotate	s16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	invertedLut	false	-
+rotate	s16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	a0824985c162a9776be7eb9f2d7d986e	-
+rotate	s16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	20	-
+rotate	s16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	16	-
+rotate	s16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,0,60000,1000,1000	-
+rotate	s16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+rotate	s16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+rotate	s16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+rotate	s16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	invertedLut	false	-
+rotate	s16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c8e3d87a016aa2b44565a177d0b60c33	-
+rotate	s16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	20	-
+rotate	s16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	16	-
+rotate	s16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	1000,60000,0,60000,60000	-
+rotate	s16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+rotate	s16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+rotate	s16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+rotate	s16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	invertedLut	false	-
+rotate	sig16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3d502f627268b0b66f5276763ac9f901	-
+rotate	sig16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+rotate	sig16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+rotate	sig16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	1000,0,60000,60000,60000	-
+rotate	sig16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+rotate	sig16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+rotate	sig16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+rotate	sig16	16	20	16	rotateRight	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	invertedLut	false	-
+rotate	sig16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	cefb0264fa345092b9c356aca7419d90	-
+rotate	sig16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+rotate	sig16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+rotate	sig16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,60000,0,1000,1000	-
+rotate	sig16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+rotate	sig16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+rotate	sig16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+rotate	sig16	16	20	16	rotateLeft	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	invertedLut	false	-
+rotate	sig16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	a0824985c162a9776be7eb9f2d7d986e	-
+rotate	sig16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	20	-
+rotate	sig16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	16	-
+rotate	sig16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,0,60000,1000,1000	-
+rotate	sig16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+rotate	sig16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+rotate	sig16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+rotate	sig16	16	20	16	flipHorizontal	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	invertedLut	false	-
+rotate	sig16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	c8e3d87a016aa2b44565a177d0b60c33	-
+rotate	sig16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	20	-
+rotate	sig16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	16	-
+rotate	sig16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	1000,60000,0,60000,60000	-
+rotate	sig16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+rotate	sig16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+rotate	sig16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+rotate	sig16	16	20	16	flipVertical	whole	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	invertedLut	false	-
+rotate	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	eb6d0db422ec343814634a3b5ad39ef6	-
+rotate	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	14	-
+rotate	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	18	-
+rotate	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1065353216,-2147483648,1082130432,1082130432,1082130432	-
+rotate	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+rotate	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+rotate	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	lut	e6899eaaf06f	-
+rotate	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	invertedLut	false	-
+rotate	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	341abbb8955648939a7ed996e7842d89	-
+rotate	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	14	-
+rotate	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	18	-
+rotate	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1082130432,1082130432,-2147483648,1065353216,1065353216	-
+rotate	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+rotate	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+rotate	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	lut	e6899eaaf06f	-
+rotate	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	invertedLut	false	-
+rotate	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	1ebcc812ab219ffd26969e20c1b53174	-
+rotate	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	18	-
+rotate	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	14	-
+rotate	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1082130432,-2147483648,1082130432,1065353216,1065353216	-
+rotate	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+rotate	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+rotate	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	lut	e6899eaaf06f	-
+rotate	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	invertedLut	false	-
+rotate	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	3a302fad0b920b3b58abd1aa19843657	-
+rotate	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	18	-
+rotate	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	14	-
+rotate	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1065353216,1082130432,-2147483648,1082130432,1082130432	-
+rotate	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+rotate	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+rotate	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	lut	e6899eaaf06f	-
+rotate	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	invertedLut	false	-
+rotate	rgb	24	20	16	rotateRight	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	9f832a9f84997f7c5b529a8795b6787b	-
+rotate	rgb	24	20	16	rotateRight	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	16	-
+rotate	rgb	24	20	16	rotateRight	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	20	-
+rotate	rgb	24	20	16	rotateRight	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16116536,-16777216,-3664896,-3664896,-3664896	-
+rotate	rgb	24	20	16	rotateRight	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+rotate	rgb	24	20	16	rotateRight	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+rotate	rgb	24	20	16	rotateRight	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	lut	direct	-
+rotate	rgb	24	20	16	rotateRight	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	invertedLut	false	-
+rotate	rgb	24	20	16	rotateLeft	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	560b5ecf3cafb06f8fe78d948295ac18	-
+rotate	rgb	24	20	16	rotateLeft	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	16	-
+rotate	rgb	24	20	16	rotateLeft	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	20	-
+rotate	rgb	24	20	16	rotateLeft	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-3664896,-3664896,-16777216,-16116536,-16116536	-
+rotate	rgb	24	20	16	rotateLeft	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+rotate	rgb	24	20	16	rotateLeft	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+rotate	rgb	24	20	16	rotateLeft	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	lut	direct	-
+rotate	rgb	24	20	16	rotateLeft	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	invertedLut	false	-
+rotate	rgb	24	20	16	flipHorizontal	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	dd932575d9dd4c6cfdf0fa31d99e6eee	-
+rotate	rgb	24	20	16	flipHorizontal	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	20	-
+rotate	rgb	24	20	16	flipHorizontal	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	16	-
+rotate	rgb	24	20	16	flipHorizontal	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-3664896,-16777216,-3664896,-16116536,-16116536	-
+rotate	rgb	24	20	16	flipHorizontal	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+rotate	rgb	24	20	16	flipHorizontal	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+rotate	rgb	24	20	16	flipHorizontal	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	lut	direct	-
+rotate	rgb	24	20	16	flipHorizontal	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	invertedLut	false	-
+rotate	rgb	24	20	16	flipVertical	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	fad803ba5ada7f225ef23d8ad8bd8105	-
+rotate	rgb	24	20	16	flipVertical	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	20	-
+rotate	rgb	24	20	16	flipVertical	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	16	-
+rotate	rgb	24	20	16	flipVertical	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16116536,-3664896,-16777216,-3664896,-3664896	-
+rotate	rgb	24	20	16	flipVertical	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+rotate	rgb	24	20	16	flipVertical	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+rotate	rgb	24	20	16	flipVertical	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	lut	direct	-
+rotate	rgb	24	20	16	flipVertical	whole	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	invertedLut	false	-
+roi	b8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fcd31de07d8af84bd1be27a6ff6cbc65	the rotations ignore it and the flips do not
+roi	b8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+roi	b8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+roi	b8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	10,0,200,200,200	-
+roi	b8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=18,height=24]	-
+roi	b8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+roi	b8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+roi	b8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+roi	b8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,0,10,10	-
+roi	b8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=18,height=24]	-
+roi	b8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fe3e4dce7f1211c8c1e988a664808731	-
+roi	b8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	24	-
+roi	b8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	18	-
+roi	b8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,10	-
+roi	b8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	java.awt.Rectangle[x=3,y=2,width=14,height=11]	-
+roi	b8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	e9b8ad7189c0c5889123bef1b288f5d8	-
+roi	b8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	24	-
+roi	b8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	18	-
+roi	b8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+roi	b8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	java.awt.Rectangle[x=3,y=2,width=14,height=11]	-
+roi	inv8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+roi	inv8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+roi	inv8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+roi	inv8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	10,0,200,200,200	-
+roi	inv8	8	24	18	rotateRight	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=18,height=24]	-
+roi	inv8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+roi	inv8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+roi	inv8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+roi	inv8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	200,200,0,10,10	-
+roi	inv8	8	24	18	rotateLeft	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=18,height=24]	-
+roi	inv8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fe3e4dce7f1211c8c1e988a664808731	-
+roi	inv8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	24	-
+roi	inv8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	18	-
+roi	inv8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,10	-
+roi	inv8	8	24	18	flipHorizontal	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	java.awt.Rectangle[x=3,y=2,width=14,height=11]	-
+roi	inv8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	e9b8ad7189c0c5889123bef1b288f5d8	-
+roi	inv8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_w	24	-
+roi	inv8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_h	18	-
+roi	inv8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	probe	0,200,10,200,200	-
+roi	inv8	8	24	18	flipVertical	3,2,14,11	-	-	460ac1285c5fe5070e8c305dd4144435	OK	roiAfter	java.awt.Rectangle[x=3,y=2,width=14,height=11]	-
+roi	s16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3d502f627268b0b66f5276763ac9f901	-
+roi	s16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+roi	s16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+roi	s16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	1000,0,60000,60000,60000	-
+roi	s16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=16,height=20]	-
+roi	s16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	cefb0264fa345092b9c356aca7419d90	-
+roi	s16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+roi	s16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+roi	s16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,60000,0,1000,1000	-
+roi	s16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=16,height=20]	-
+roi	s16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	bce5b2649cc3e13a94e6ab0b5a5d2fd1	-
+roi	s16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	20	-
+roi	s16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	16	-
+roi	s16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,1000	-
+roi	s16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	roiAfter	java.awt.Rectangle[x=2,y=3,width=12,height=9]	-
+roi	s16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	85d579bc9d32b64a552dd201e4cf9130	-
+roi	s16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	20	-
+roi	s16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	16	-
+roi	s16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+roi	s16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	roiAfter	java.awt.Rectangle[x=2,y=3,width=12,height=9]	-
+roi	sig16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3d502f627268b0b66f5276763ac9f901	-
+roi	sig16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+roi	sig16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+roi	sig16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	1000,0,60000,60000,60000	-
+roi	sig16	16	20	16	rotateRight	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=16,height=20]	-
+roi	sig16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	cefb0264fa345092b9c356aca7419d90	-
+roi	sig16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+roi	sig16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+roi	sig16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	60000,60000,0,1000,1000	-
+roi	sig16	16	20	16	rotateLeft	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=16,height=20]	-
+roi	sig16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	bce5b2649cc3e13a94e6ab0b5a5d2fd1	-
+roi	sig16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	20	-
+roi	sig16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	16	-
+roi	sig16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,1000	-
+roi	sig16	16	20	16	flipHorizontal	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	roiAfter	java.awt.Rectangle[x=2,y=3,width=12,height=9]	-
+roi	sig16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	85d579bc9d32b64a552dd201e4cf9130	-
+roi	sig16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	20	-
+roi	sig16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	16	-
+roi	sig16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	probe	0,60000,1000,60000,60000	-
+roi	sig16	16	20	16	flipVertical	2,3,12,9	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	roiAfter	java.awt.Rectangle[x=2,y=3,width=12,height=9]	-
+roi	f32	32	18	14	rotateRight	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	eb6d0db422ec343814634a3b5ad39ef6	-
+roi	f32	32	18	14	rotateRight	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	14	-
+roi	f32	32	18	14	rotateRight	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	18	-
+roi	f32	32	18	14	rotateRight	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1065353216,-2147483648,1082130432,1082130432,1082130432	-
+roi	f32	32	18	14	rotateRight	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=14,height=18]	-
+roi	f32	32	18	14	rotateLeft	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	341abbb8955648939a7ed996e7842d89	-
+roi	f32	32	18	14	rotateLeft	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	14	-
+roi	f32	32	18	14	rotateLeft	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	18	-
+roi	f32	32	18	14	rotateLeft	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	probe	1082130432,1082130432,-2147483648,1065353216,1065353216	-
+roi	f32	32	18	14	rotateLeft	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=14,height=18]	-
+roi	f32	32	18	14	flipHorizontal	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	f15d6c431725916fa5175136a3f52ffa	-
+roi	f32	32	18	14	flipHorizontal	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	18	-
+roi	f32	32	18	14	flipHorizontal	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	14	-
+roi	f32	32	18	14	flipHorizontal	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1065353216	-
+roi	f32	32	18	14	flipHorizontal	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	roiAfter	java.awt.Rectangle[x=2,y=2,width=11,height=8]	-
+roi	f32	32	18	14	flipVertical	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	2f11244d2c3d2adf2999601181856a40	-
+roi	f32	32	18	14	flipVertical	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	18	-
+roi	f32	32	18	14	flipVertical	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	14	-
+roi	f32	32	18	14	flipVertical	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	probe	-2147483648,1082130432,1065353216,1082130432,1082130432	-
+roi	f32	32	18	14	flipVertical	2,2,11,8	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	roiAfter	java.awt.Rectangle[x=2,y=2,width=11,height=8]	-
+roi	rgb	24	20	16	rotateRight	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	9f832a9f84997f7c5b529a8795b6787b	-
+roi	rgb	24	20	16	rotateRight	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	16	-
+roi	rgb	24	20	16	rotateRight	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	20	-
+roi	rgb	24	20	16	rotateRight	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16116536,-16777216,-3664896,-3664896,-3664896	-
+roi	rgb	24	20	16	rotateRight	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=16,height=20]	-
+roi	rgb	24	20	16	rotateLeft	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	560b5ecf3cafb06f8fe78d948295ac18	-
+roi	rgb	24	20	16	rotateLeft	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	16	-
+roi	rgb	24	20	16	rotateLeft	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	20	-
+roi	rgb	24	20	16	rotateLeft	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-3664896,-3664896,-16777216,-16116536,-16116536	-
+roi	rgb	24	20	16	rotateLeft	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	roiAfter	java.awt.Rectangle[x=0,y=0,width=16,height=20]	-
+roi	rgb	24	20	16	flipHorizontal	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	72a3d19e4ffda72fb0ebf738a3548bf1	-
+roi	rgb	24	20	16	flipHorizontal	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	20	-
+roi	rgb	24	20	16	flipHorizontal	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	16	-
+roi	rgb	24	20	16	flipHorizontal	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-16116536	-
+roi	rgb	24	20	16	flipHorizontal	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	roiAfter	java.awt.Rectangle[x=4,y=3,width=11,height=10]	-
+roi	rgb	24	20	16	flipVertical	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	be57b6db705aa22c327abd894a5559f3	-
+roi	rgb	24	20	16	flipVertical	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	20	-
+roi	rgb	24	20	16	flipVertical	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	16	-
+roi	rgb	24	20	16	flipVertical	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	probe	-16777216,-3664896,-16116536,-3664896,-3664896	-
+roi	rgb	24	20	16	flipVertical	4,3,11,10	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	roiAfter	java.awt.Rectangle[x=4,y=3,width=11,height=10]	-
+nan	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	bits_in	7f800000,7fc0dead,80000000,ff800000	FloatProcessor.java:304 and :385 -- the int detour
+nan	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	bits_out	7f800000,7fc00000,80000000,ff800000	-
+nan	f32	32	18	14	rotateRight	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	eb6d0db422ec343814634a3b5ad39ef6	-
+nan	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	bits_in	7f800000,7fc0dead,80000000,ff800000	-
+nan	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	bits_out	7f800000,7fc00000,80000000,ff800000	-
+nan	f32	32	18	14	rotateLeft	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	341abbb8955648939a7ed996e7842d89	-
+nan	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	bits_in	7f800000,7fc0dead,80000000,ff800000	-
+nan	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	bits_out	7f800000,7fc00000,80000000,ff800000	-
+nan	f32	32	18	14	flipHorizontal	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	1ebcc812ab219ffd26969e20c1b53174	-
+nan	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	bits_in	7f800000,7fc0dead,80000000,ff800000	-
+nan	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	bits_out	7f800000,7fc0dead,80000000,ff800000	-
+nan	f32	32	18	14	flipVertical	whole	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	3a302fad0b920b3b58abd1aa19843657	-
+range	b8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	createProcessor: ByteProcessor.java:139-140 is the conditional
+range	b8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+range	b8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	srcMin	0.0	-
+range	b8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	srcMax	255.0	-
+range	b8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	e6899eaaf06f	-
+range	b8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+range	b8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	3.0	-
+range	b8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	7.0	-
+range	b8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	srcMin	3.0	-
+range	b8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	srcMax	7.0	-
+range	b8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	e6899eaaf06f	-
+range	b8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+range	inv8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	0.0	-
+range	inv8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	255.0	-
+range	inv8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	srcMin	0.0	-
+range	inv8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	srcMax	255.0	-
+range	inv8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	c5af202520b3	-
+range	inv8	8	24	18	rotateRight	unset	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+range	inv8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	min	3.0	-
+range	inv8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	max	7.0	-
+range	inv8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	srcMin	3.0	-
+range	inv8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	srcMax	7.0	-
+range	inv8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	lut	c5af202520b3	-
+range	inv8	8	24	18	rotateRight	set	-	-	460ac1285c5fe5070e8c305dd4144435	OK	out_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+range	s16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+range	s16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+range	s16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	srcMin	0.0	-
+range	s16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	srcMax	65535.0	-
+range	s16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+range	s16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3d502f627268b0b66f5276763ac9f901	-
+range	s16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	3.0	-
+range	s16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	7.0	-
+range	s16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	srcMin	3.0	-
+range	s16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	srcMax	7.0	-
+range	s16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+range	s16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3d502f627268b0b66f5276763ac9f901	-
+range	sig16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	0.0	-
+range	sig16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	65535.0	-
+range	sig16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	srcMin	0.0	-
+range	sig16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	srcMax	65535.0	-
+range	sig16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+range	sig16	16	20	16	rotateRight	unset	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3d502f627268b0b66f5276763ac9f901	-
+range	sig16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	min	3.0	-
+range	sig16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	max	7.0	-
+range	sig16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	srcMin	3.0	-
+range	sig16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	srcMax	7.0	-
+range	sig16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	lut	e6899eaaf06f	-
+range	sig16	16	20	16	rotateRight	set	-	-	c33f58c4e1067c35e6f747b011e51e57	OK	out_md5	3d502f627268b0b66f5276763ac9f901	-
+range	f32	32	18	14	rotateRight	unset	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	min	-Infinity	-
+range	f32	32	18	14	rotateRight	unset	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	max	Infinity	-
+range	f32	32	18	14	rotateRight	unset	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	srcMin	-Infinity	-
+range	f32	32	18	14	rotateRight	unset	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	srcMax	Infinity	-
+range	f32	32	18	14	rotateRight	unset	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	lut	e6899eaaf06f	-
+range	f32	32	18	14	rotateRight	unset	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	eb6d0db422ec343814634a3b5ad39ef6	-
+range	f32	32	18	14	rotateRight	set	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	min	3.0	-
+range	f32	32	18	14	rotateRight	set	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	max	7.0	-
+range	f32	32	18	14	rotateRight	set	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	srcMin	3.0	-
+range	f32	32	18	14	rotateRight	set	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	srcMax	7.0	-
+range	f32	32	18	14	rotateRight	set	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	lut	e6899eaaf06f	-
+range	f32	32	18	14	rotateRight	set	-	-	af834c7ea8bcb160729ba927dce4a11d	OK	out_md5	eb6d0db422ec343814634a3b5ad39ef6	-
+range	rgb	24	20	16	rotateRight	unset	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+range	rgb	24	20	16	rotateRight	unset	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+range	rgb	24	20	16	rotateRight	unset	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	srcMin	0.0	-
+range	rgb	24	20	16	rotateRight	unset	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	srcMax	255.0	-
+range	rgb	24	20	16	rotateRight	unset	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	lut	direct	-
+range	rgb	24	20	16	rotateRight	unset	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	9f832a9f84997f7c5b529a8795b6787b	-
+range	rgb	24	20	16	rotateRight	set	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	min	0.0	-
+range	rgb	24	20	16	rotateRight	set	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	max	255.0	-
+range	rgb	24	20	16	rotateRight	set	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	srcMin	3.0	-
+range	rgb	24	20	16	rotateRight	set	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	srcMax	7.0	-
+range	rgb	24	20	16	rotateRight	set	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	lut	direct	-
+range	rgb	24	20	16	rotateRight	set	-	-	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_md5	ce6e469f7aab85aaa0ddc7df5da0753f	-
+setup	b8	8	24	18	setup	null	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	287	IJ.setupDialog:1251-1254 returns the flags untouched
+setup	b8	8	24	18	setup	null	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	-	-
+setup	b8	8	24	18	setup	null	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	single	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	287	stackSize==1, so :1256's block is skipped
+setup	b8	8	24	18	setup	single	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+setup	b8	8	24	18	setup	single	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	stack/opts-stack	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	319	:1263 finds "stack " and adds DOES_STACKS
+setup	b8	8	24	18	setup	stack/opts-stack	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-stack	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	stack  	-
+setup	b8	8	24	18	setup	stack/opts-plain	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	287	:1266 returns the flags without it
+setup	b8	8	24	18	setup	stack/opts-plain	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-plain	fliph	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	quiet  	-
+setup	b8	8	24	18	setup	null	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	287	-
+setup	b8	8	24	18	setup	null	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	-	-
+setup	b8	8	24	18	setup	null	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	single	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	287	-
+setup	b8	8	24	18	setup	single	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+setup	b8	8	24	18	setup	single	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	stack/opts-stack	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	319	-
+setup	b8	8	24	18	setup	stack/opts-stack	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-stack	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	stack  	-
+setup	b8	8	24	18	setup	stack/opts-plain	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	287	-
+setup	b8	8	24	18	setup	stack/opts-plain	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-plain	flipv	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	quiet  	-
+setup	b8	8	24	18	setup	null	right	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	null	right	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	-	-
+setup	b8	8	24	18	setup	null	right	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	single	right	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	single	right	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+setup	b8	8	24	18	setup	single	right	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	stack/opts-stack	right	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	stack/opts-stack	right	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-stack	right	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	stack  	-
+setup	b8	8	24	18	setup	stack/opts-plain	right	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	stack/opts-plain	right	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-plain	right	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	quiet  	-
+setup	b8	8	24	18	setup	null	left	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	null	left	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	-	-
+setup	b8	8	24	18	setup	null	left	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	single	left	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	single	left	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+setup	b8	8	24	18	setup	single	left	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	stack/opts-stack	left	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	stack/opts-stack	left	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-stack	left	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	stack  	-
+setup	b8	8	24	18	setup	stack/opts-plain	left	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	stack/opts-plain	left	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-plain	left	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	quiet  	-
+setup	b8	8	24	18	setup	null	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	null	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	-	-
+setup	b8	8	24	18	setup	null	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	single	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	single	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+setup	b8	8	24	18	setup	single	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	null	-
+setup	b8	8	24	18	setup	stack/opts-stack	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	stack/opts-stack	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-stack	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	stack  	-
+setup	b8	8	24	18	setup	stack/opts-plain	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+setup	b8	8	24	18	setup	stack/opts-plain	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+setup	b8	8	24	18	setup	stack/opts-plain	notanarg	-	460ac1285c5fe5070e8c305dd4144435	OK	macroOptions	quiet  	-
+origin	b8	8	24	18	run	origin 5,3	fliph	1	460ac1285c5fe5070e8c305dd4144435	OK	flags	287	Transformer.java:33-34 -- once per run(ip) call
+origin	b8	8	24	18	run	origin 5,3	fliph	1	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	fliph	1	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	18.0	-
+origin	b8	8	24	18	run	origin 5,3	fliph	1	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	fliph	1	460ac1285c5fe5070e8c305dd4144435	OK	w	24	-
+origin	b8	8	24	18	run	origin 5,3	fliph	1	460ac1285c5fe5070e8c305dd4144435	OK	h	18	-
+origin	b8	8	24	18	run	origin 5,3	fliph	1	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+origin	b8	8	24	18	run	origin 5,3	fliph	1	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	b8b827bfd637da83622315f7d19f4574	-
+origin	b8	8	24	18	run	origin 5,3	fliph	2	460ac1285c5fe5070e8c305dd4144435	OK	flags	319	-
+origin	b8	8	24	18	run	origin 5,3	fliph	2	460ac1285c5fe5070e8c305dd4144435	OK	calls	2	-
+origin	b8	8	24	18	run	origin 5,3	fliph	2	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	fliph	2	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	fliph	2	460ac1285c5fe5070e8c305dd4144435	OK	w	24	-
+origin	b8	8	24	18	run	origin 5,3	fliph	2	460ac1285c5fe5070e8c305dd4144435	OK	h	18	-
+origin	b8	8	24	18	run	origin 5,3	fliph	2	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	2	-
+origin	b8	8	24	18	run	origin 5,3	fliph	2	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	b8b827bfd637da83622315f7d19f4574	-
+origin	b8	8	24	18	run	origin 5,3	fliph	3	460ac1285c5fe5070e8c305dd4144435	OK	flags	319	-
+origin	b8	8	24	18	run	origin 5,3	fliph	3	460ac1285c5fe5070e8c305dd4144435	OK	calls	3	-
+origin	b8	8	24	18	run	origin 5,3	fliph	3	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	18.0	-
+origin	b8	8	24	18	run	origin 5,3	fliph	3	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	fliph	3	460ac1285c5fe5070e8c305dd4144435	OK	w	24	-
+origin	b8	8	24	18	run	origin 5,3	fliph	3	460ac1285c5fe5070e8c305dd4144435	OK	h	18	-
+origin	b8	8	24	18	run	origin 5,3	fliph	3	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+origin	b8	8	24	18	run	origin 5,3	fliph	3	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	b8b827bfd637da83622315f7d19f4574	-
+origin	b8	8	24	18	run	origin 5,3	fliph	4	460ac1285c5fe5070e8c305dd4144435	OK	flags	319	-
+origin	b8	8	24	18	run	origin 5,3	fliph	4	460ac1285c5fe5070e8c305dd4144435	OK	calls	4	-
+origin	b8	8	24	18	run	origin 5,3	fliph	4	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	fliph	4	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	fliph	4	460ac1285c5fe5070e8c305dd4144435	OK	w	24	-
+origin	b8	8	24	18	run	origin 5,3	fliph	4	460ac1285c5fe5070e8c305dd4144435	OK	h	18	-
+origin	b8	8	24	18	run	origin 5,3	fliph	4	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	4	-
+origin	b8	8	24	18	run	origin 5,3	fliph	4	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	b8b827bfd637da83622315f7d19f4574	-
+origin	b8	8	24	18	run	origin 5,3	flipv	1	460ac1285c5fe5070e8c305dd4144435	OK	flags	287	-
+origin	b8	8	24	18	run	origin 5,3	flipv	1	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	flipv	1	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	flipv	1	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	14.0	-
+origin	b8	8	24	18	run	origin 5,3	flipv	1	460ac1285c5fe5070e8c305dd4144435	OK	w	24	-
+origin	b8	8	24	18	run	origin 5,3	flipv	1	460ac1285c5fe5070e8c305dd4144435	OK	h	18	-
+origin	b8	8	24	18	run	origin 5,3	flipv	1	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+origin	b8	8	24	18	run	origin 5,3	flipv	1	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	0153c5180be49ed18693d6d114f4afbf	-
+origin	b8	8	24	18	run	origin 5,3	flipv	2	460ac1285c5fe5070e8c305dd4144435	OK	flags	319	-
+origin	b8	8	24	18	run	origin 5,3	flipv	2	460ac1285c5fe5070e8c305dd4144435	OK	calls	2	-
+origin	b8	8	24	18	run	origin 5,3	flipv	2	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	flipv	2	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	flipv	2	460ac1285c5fe5070e8c305dd4144435	OK	w	24	-
+origin	b8	8	24	18	run	origin 5,3	flipv	2	460ac1285c5fe5070e8c305dd4144435	OK	h	18	-
+origin	b8	8	24	18	run	origin 5,3	flipv	2	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	2	-
+origin	b8	8	24	18	run	origin 5,3	flipv	2	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	0153c5180be49ed18693d6d114f4afbf	-
+origin	b8	8	24	18	run	origin 5,3	flipv	3	460ac1285c5fe5070e8c305dd4144435	OK	flags	319	-
+origin	b8	8	24	18	run	origin 5,3	flipv	3	460ac1285c5fe5070e8c305dd4144435	OK	calls	3	-
+origin	b8	8	24	18	run	origin 5,3	flipv	3	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	flipv	3	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	14.0	-
+origin	b8	8	24	18	run	origin 5,3	flipv	3	460ac1285c5fe5070e8c305dd4144435	OK	w	24	-
+origin	b8	8	24	18	run	origin 5,3	flipv	3	460ac1285c5fe5070e8c305dd4144435	OK	h	18	-
+origin	b8	8	24	18	run	origin 5,3	flipv	3	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+origin	b8	8	24	18	run	origin 5,3	flipv	3	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	0153c5180be49ed18693d6d114f4afbf	-
+origin	b8	8	24	18	run	origin 5,3	flipv	4	460ac1285c5fe5070e8c305dd4144435	OK	flags	319	-
+origin	b8	8	24	18	run	origin 5,3	flipv	4	460ac1285c5fe5070e8c305dd4144435	OK	calls	4	-
+origin	b8	8	24	18	run	origin 5,3	flipv	4	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	flipv	4	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	flipv	4	460ac1285c5fe5070e8c305dd4144435	OK	w	24	-
+origin	b8	8	24	18	run	origin 5,3	flipv	4	460ac1285c5fe5070e8c305dd4144435	OK	h	18	-
+origin	b8	8	24	18	run	origin 5,3	flipv	4	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	4	-
+origin	b8	8	24	18	run	origin 5,3	flipv	4	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	0153c5180be49ed18693d6d114f4afbf	-
+origin	b8	8	24	18	run	origin 5,3	right	1	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+origin	b8	8	24	18	run	origin 5,3	right	1	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	right	1	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	14.0	-
+origin	b8	8	24	18	run	origin 5,3	right	1	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	right	1	460ac1285c5fe5070e8c305dd4144435	OK	w	18	-
+origin	b8	8	24	18	run	origin 5,3	right	1	460ac1285c5fe5070e8c305dd4144435	OK	h	24	-
+origin	b8	8	24	18	run	origin 5,3	right	1	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+origin	b8	8	24	18	run	origin 5,3	right	1	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+origin	b8	8	24	18	run	origin 5,3	right	2	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+origin	b8	8	24	18	run	origin 5,3	right	2	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	right	2	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	14.0	-
+origin	b8	8	24	18	run	origin 5,3	right	2	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	right	2	460ac1285c5fe5070e8c305dd4144435	OK	w	18	-
+origin	b8	8	24	18	run	origin 5,3	right	2	460ac1285c5fe5070e8c305dd4144435	OK	h	24	-
+origin	b8	8	24	18	run	origin 5,3	right	2	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	2	-
+origin	b8	8	24	18	run	origin 5,3	right	2	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+origin	b8	8	24	18	run	origin 5,3	right	3	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+origin	b8	8	24	18	run	origin 5,3	right	3	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	right	3	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	14.0	-
+origin	b8	8	24	18	run	origin 5,3	right	3	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	right	3	460ac1285c5fe5070e8c305dd4144435	OK	w	18	-
+origin	b8	8	24	18	run	origin 5,3	right	3	460ac1285c5fe5070e8c305dd4144435	OK	h	24	-
+origin	b8	8	24	18	run	origin 5,3	right	3	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+origin	b8	8	24	18	run	origin 5,3	right	3	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+origin	b8	8	24	18	run	origin 5,3	right	4	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+origin	b8	8	24	18	run	origin 5,3	right	4	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	right	4	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	14.0	-
+origin	b8	8	24	18	run	origin 5,3	right	4	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	5.0	-
+origin	b8	8	24	18	run	origin 5,3	right	4	460ac1285c5fe5070e8c305dd4144435	OK	w	18	-
+origin	b8	8	24	18	run	origin 5,3	right	4	460ac1285c5fe5070e8c305dd4144435	OK	h	24	-
+origin	b8	8	24	18	run	origin 5,3	right	4	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	4	-
+origin	b8	8	24	18	run	origin 5,3	right	4	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+origin	b8	8	24	18	run	origin 5,3	left	1	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+origin	b8	8	24	18	run	origin 5,3	left	1	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	left	1	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	left	1	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	18.0	-
+origin	b8	8	24	18	run	origin 5,3	left	1	460ac1285c5fe5070e8c305dd4144435	OK	w	18	-
+origin	b8	8	24	18	run	origin 5,3	left	1	460ac1285c5fe5070e8c305dd4144435	OK	h	24	-
+origin	b8	8	24	18	run	origin 5,3	left	1	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	1	-
+origin	b8	8	24	18	run	origin 5,3	left	1	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+origin	b8	8	24	18	run	origin 5,3	left	2	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+origin	b8	8	24	18	run	origin 5,3	left	2	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	left	2	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	left	2	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	18.0	-
+origin	b8	8	24	18	run	origin 5,3	left	2	460ac1285c5fe5070e8c305dd4144435	OK	w	18	-
+origin	b8	8	24	18	run	origin 5,3	left	2	460ac1285c5fe5070e8c305dd4144435	OK	h	24	-
+origin	b8	8	24	18	run	origin 5,3	left	2	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	2	-
+origin	b8	8	24	18	run	origin 5,3	left	2	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+origin	b8	8	24	18	run	origin 5,3	left	3	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+origin	b8	8	24	18	run	origin 5,3	left	3	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	left	3	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	left	3	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	18.0	-
+origin	b8	8	24	18	run	origin 5,3	left	3	460ac1285c5fe5070e8c305dd4144435	OK	w	18	-
+origin	b8	8	24	18	run	origin 5,3	left	3	460ac1285c5fe5070e8c305dd4144435	OK	h	24	-
+origin	b8	8	24	18	run	origin 5,3	left	3	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	3	-
+origin	b8	8	24	18	run	origin 5,3	left	3	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+origin	b8	8	24	18	run	origin 5,3	left	4	460ac1285c5fe5070e8c305dd4144435	OK	flags	415	-
+origin	b8	8	24	18	run	origin 5,3	left	4	460ac1285c5fe5070e8c305dd4144435	OK	calls	1	-
+origin	b8	8	24	18	run	origin 5,3	left	4	460ac1285c5fe5070e8c305dd4144435	OK	xOrigin	3.0	-
+origin	b8	8	24	18	run	origin 5,3	left	4	460ac1285c5fe5070e8c305dd4144435	OK	yOrigin	18.0	-
+origin	b8	8	24	18	run	origin 5,3	left	4	460ac1285c5fe5070e8c305dd4144435	OK	w	18	-
+origin	b8	8	24	18	run	origin 5,3	left	4	460ac1285c5fe5070e8c305dd4144435	OK	h	24	-
+origin	b8	8	24	18	run	origin 5,3	left	4	460ac1285c5fe5070e8c305dd4144435	OK	stackSize	4	-
+origin	b8	8	24	18	run	origin 5,3	left	4	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+units	b8	8	24	18	run	pixel/-/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	pixel	the default: one unit, so :70's test is false
+units	b8	8	24	18	run	pixel/-/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	pixel	-
+units	b8	8	24	18	run	pixel/-/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	pixel	-
+units	b8	8	24	18	run	pixel/-/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	pixel	-
+units	b8	8	24	18	run	pixel/-/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	pixel/-/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	pixel/-/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	pixel/-/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	pixel	-
+units	b8	8	24	18	run	pixel/-/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	pixel	-
+units	b8	8	24	18	run	pixel/-/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	pixel	-
+units	b8	8	24	18	run	pixel/-/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	pixel	-
+units	b8	8	24	18	run	pixel/-/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	pixel/-/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	pixel/-/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	mm/mm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	mm	both named and equal -- still no swap
+units	b8	8	24	18	run	mm/mm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	mm	-
+units	b8	8	24	18	run	mm/mm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	mm	-
+units	b8	8	24	18	run	mm/mm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	mm	-
+units	b8	8	24	18	run	mm/mm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	mm/mm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	mm/mm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	mm/mm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	mm	-
+units	b8	8	24	18	run	mm/mm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	mm	-
+units	b8	8	24	18	run	mm/mm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	mm	-
+units	b8	8	24	18	run	mm/mm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	mm	-
+units	b8	8	24	18	run	mm/mm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	mm/mm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	mm/mm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	mm/cm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	cm	the swap, with no z unit: getZUnit falls back to `unit`
+units	b8	8	24	18	run	mm/cm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	mm	-
+units	b8	8	24	18	run	mm/cm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	cm	-
+units	b8	8	24	18	run	mm/cm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	cm	-
+units	b8	8	24	18	run	mm/cm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	mm/cm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	mm/cm/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	mm/cm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	cm	-
+units	b8	8	24	18	run	mm/cm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	mm	-
+units	b8	8	24	18	run	mm/cm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	cm	-
+units	b8	8	24	18	run	mm/cm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	cm	-
+units	b8	8	24	18	run	mm/cm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	mm/cm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	mm/cm/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	mm/cm/um	right	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	cm	a z unit of its own, so the fallback is not taken
+units	b8	8	24	18	run	mm/cm/um	right	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	mm	-
+units	b8	8	24	18	run	mm/cm/um	right	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	µm	-
+units	b8	8	24	18	run	mm/cm/um	right	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	cm	-
+units	b8	8	24	18	run	mm/cm/um	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	mm/cm/um	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	mm/cm/um	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	mm/cm/um	left	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	cm	-
+units	b8	8	24	18	run	mm/cm/um	left	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	mm	-
+units	b8	8	24	18	run	mm/cm/um	left	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	µm	-
+units	b8	8	24	18	run	mm/cm/um	left	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	cm	-
+units	b8	8	24	18	run	mm/cm/um	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	mm/cm/um	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	mm/cm/um	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	mm/empty/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	mm	setYUnit("") stores null, so getYUnit returns `unit`
+units	b8	8	24	18	run	mm/empty/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	mm	-
+units	b8	8	24	18	run	mm/empty/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	mm	-
+units	b8	8	24	18	run	mm/empty/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	mm	-
+units	b8	8	24	18	run	mm/empty/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	mm/empty/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	mm/empty/-	right	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+units	b8	8	24	18	run	mm/empty/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	xUnit	mm	-
+units	b8	8	24	18	run	mm/empty/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	yUnit	mm	-
+units	b8	8	24	18	run	mm/empty/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	zUnit	mm	-
+units	b8	8	24	18	run	mm/empty/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	unit	mm	-
+units	b8	8	24	18	run	mm/empty/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelWidth	4.0	-
+units	b8	8	24	18	run	mm/empty/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelHeight	0.25	-
+units	b8	8	24	18	run	mm/empty/-	left	-	460ac1285c5fe5070e8c305dd4144435	OK	pixelDepth	2.0	-
+stack	b8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	outSize	3	StackProcessor.java:154-176 -- and it empties its input
+stack	b8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+stack	b8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+stack	b8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	labels	alpha,beta,gamma	-
+stack	b8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	srcSizeAfter	0	-
+stack	b8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+stack	b8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	slice3_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+stack	b8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	outSize	3	-
+stack	b8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+stack	b8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+stack	b8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	labels	alpha,beta,gamma	-
+stack	b8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	srcSizeAfter	0	-
+stack	b8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+stack	b8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	slice3_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+stack	inv8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	outSize	3	-
+stack	inv8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+stack	inv8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+stack	inv8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	labels	alpha,beta,gamma	-
+stack	inv8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	srcSizeAfter	0	-
+stack	inv8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+stack	inv8	8	24	18	rotateRight	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	slice3_md5	fcd31de07d8af84bd1be27a6ff6cbc65	-
+stack	inv8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	outSize	3	-
+stack	inv8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	out_w	18	-
+stack	inv8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	out_h	24	-
+stack	inv8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	labels	alpha,beta,gamma	-
+stack	inv8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	srcSizeAfter	0	-
+stack	inv8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	slice1_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+stack	inv8	8	24	18	rotateLeft	labelled	-	3	460ac1285c5fe5070e8c305dd4144435	OK	slice3_md5	aa22acb04ed62d4ee5b2fd8c7fab9b41	-
+stack	s16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	outSize	3	-
+stack	s16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+stack	s16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+stack	s16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	labels	alpha,beta,gamma	-
+stack	s16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	srcSizeAfter	0	-
+stack	s16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	slice1_md5	3d502f627268b0b66f5276763ac9f901	-
+stack	s16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	slice3_md5	3d502f627268b0b66f5276763ac9f901	-
+stack	s16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	outSize	3	-
+stack	s16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+stack	s16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+stack	s16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	labels	alpha,beta,gamma	-
+stack	s16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	srcSizeAfter	0	-
+stack	s16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	slice1_md5	cefb0264fa345092b9c356aca7419d90	-
+stack	s16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	slice3_md5	cefb0264fa345092b9c356aca7419d90	-
+stack	sig16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	outSize	3	-
+stack	sig16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+stack	sig16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+stack	sig16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	labels	alpha,beta,gamma	-
+stack	sig16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	srcSizeAfter	0	-
+stack	sig16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	slice1_md5	3d502f627268b0b66f5276763ac9f901	-
+stack	sig16	16	20	16	rotateRight	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	slice3_md5	3d502f627268b0b66f5276763ac9f901	-
+stack	sig16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	outSize	3	-
+stack	sig16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	out_w	16	-
+stack	sig16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	out_h	20	-
+stack	sig16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	labels	alpha,beta,gamma	-
+stack	sig16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	srcSizeAfter	0	-
+stack	sig16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	slice1_md5	cefb0264fa345092b9c356aca7419d90	-
+stack	sig16	16	20	16	rotateLeft	labelled	-	3	c33f58c4e1067c35e6f747b011e51e57	OK	slice3_md5	cefb0264fa345092b9c356aca7419d90	-
+stack	f32	32	18	14	rotateRight	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	outSize	3	-
+stack	f32	32	18	14	rotateRight	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	14	-
+stack	f32	32	18	14	rotateRight	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	18	-
+stack	f32	32	18	14	rotateRight	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	labels	alpha,beta,gamma	-
+stack	f32	32	18	14	rotateRight	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	srcSizeAfter	0	-
+stack	f32	32	18	14	rotateRight	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	slice1_md5	eb6d0db422ec343814634a3b5ad39ef6	-
+stack	f32	32	18	14	rotateRight	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	slice3_md5	eb6d0db422ec343814634a3b5ad39ef6	-
+stack	f32	32	18	14	rotateLeft	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	outSize	3	-
+stack	f32	32	18	14	rotateLeft	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	out_w	14	-
+stack	f32	32	18	14	rotateLeft	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	out_h	18	-
+stack	f32	32	18	14	rotateLeft	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	labels	alpha,beta,gamma	-
+stack	f32	32	18	14	rotateLeft	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	srcSizeAfter	0	-
+stack	f32	32	18	14	rotateLeft	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	slice1_md5	341abbb8955648939a7ed996e7842d89	-
+stack	f32	32	18	14	rotateLeft	labelled	-	3	af834c7ea8bcb160729ba927dce4a11d	OK	slice3_md5	341abbb8955648939a7ed996e7842d89	-
+stack	rgb	24	20	16	rotateRight	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	outSize	3	-
+stack	rgb	24	20	16	rotateRight	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	16	-
+stack	rgb	24	20	16	rotateRight	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	20	-
+stack	rgb	24	20	16	rotateRight	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	labels	alpha,beta,gamma	-
+stack	rgb	24	20	16	rotateRight	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	srcSizeAfter	0	-
+stack	rgb	24	20	16	rotateRight	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	slice1_md5	9f832a9f84997f7c5b529a8795b6787b	-
+stack	rgb	24	20	16	rotateRight	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	slice3_md5	9f832a9f84997f7c5b529a8795b6787b	-
+stack	rgb	24	20	16	rotateLeft	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	outSize	3	-
+stack	rgb	24	20	16	rotateLeft	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_w	16	-
+stack	rgb	24	20	16	rotateLeft	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	out_h	20	-
+stack	rgb	24	20	16	rotateLeft	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	labels	alpha,beta,gamma	-
+stack	rgb	24	20	16	rotateLeft	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	srcSizeAfter	0	-
+stack	rgb	24	20	16	rotateLeft	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	slice1_md5	560b5ecf3cafb06f8fe78d948295ac18	-
+stack	rgb	24	20	16	rotateLeft	labelled	-	3	80dc2dd673b71b9d9e95fceba375cbe7	OK	slice3_md5	560b5ecf3cafb06f8fe78d948295ac18	-
