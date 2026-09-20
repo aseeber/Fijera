@@ -1139,7 +1139,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # is the ordinary case the rule was written for — and `CommandLister.java` is a file no
     # sentence in this queue cited before. The count of files moves and the count of
     # *classes with a rule of their own* does not.
-    assert sum(counts) == len(live) == 108, (
+    #
+    # **108 -> 109 with [#431](https://github.com/aseeber/PyFiji/issues/431)**, and it is
+    # #413's shape exactly rather than #338's: `Image ▸ Transform ▸ Rotate... ` is the
+    # **second** label on `GenericDialog.addSlider`, beside `Process ▸ Math ▸ Gamma...`, and
+    # its sentence is `generic_dialog.GenericDialog.SLIDER_ABSENT` — the dialog's own
+    # constant, borrowed the way #413 borrowed `TEXT_AREAS_ABSENT`. So the queue gains a row
+    # and `sources` below gains nothing: two rows, one citation, by construction.
+    #
+    # The two mechanisms that gate a widget now gate two rows each, which is the first time
+    # this queue has held a *pair* of pairs — and it is the argument for pricing a mechanism
+    # rather than a row: one measured `java.awt.Scrollbar` turns two rows green.
+    assert sum(counts) == len(live) == 109, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

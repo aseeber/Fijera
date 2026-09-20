@@ -88,12 +88,10 @@ WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
 * **`straightenRotatedRect` (`:152-225`) and the whole `RotatedRectRoi` fork.** PyFiji has no
   `RotatedRectRoi` — ADR 0007 §6 draws the rectangle and nothing else — so `isRotatedRect` at
   `:43` can never be true and the three places that read it are unreachable. It also needs
-  `ImageProcessor.rotate` and `translate` (bilinear interpolation) with the
-  `setInterpolationMethod`/`setBackgroundValue` pair that configures them,
-  `IJ.setBackgroundColor` and `Toolbar.setBackgroundColor` — the background **setters**,
-  where the getter is here — `Overlay.clear`, and `ImageStack.crop`. One arm no PyFiji
-  gesture can reach, and the flag is transcribed as a constant `False` so the arms are
-  visible.
+  `ImageProcessor.translate` (bilinear interpolation), `IJ.setBackgroundColor` and
+  `Toolbar.setBackgroundColor` — the background **setters**, where the getter is here —
+  `Overlay.clear`, and `ImageStack.crop`. One arm no PyFiji gesture can reach, and the flag
+  is transcribed as a constant `False` so the arms are visible.
 
   **This bullet said `CanvasResizer.expandStack` until
   [#316](https://github.com/aseeber/PyFiji/issues/316) and `Toolbar`'s background colour
@@ -101,6 +99,16 @@ WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
   `ij1/canvas_resizer.py`: the expansion at `:203` is transcribed now, so an absence list
   naming it had gone false. It also said *four classes* and the count was of an older list.
   A refusal's reasons age one at a time, which is the whole argument for naming them.
+
+  **And it said `ImageProcessor.rotate` until
+  [#431](https://github.com/aseeber/PyFiji/issues/431)**, which is the third time the same
+  tool has caught the same bullet — `image_processor.rotate` is four overrides, three
+  interpolation methods and a bicubic gather now, built for `Image ▸ Transform ▸ Rotate... `
+  and available here the moment somebody wants the rotated-rectangle fork. The
+  `setInterpolationMethod`/`setBackgroundValue` pair that used to be named beside it is built
+  too (`image_processor.set_interpolation_method`, `set_background_value`), so what is left
+  of this arm's *arithmetic* is `translate` alone; the rest of it is a selection type ADR 0007
+  declines.
 * **`ShapeRoi.and` (`:684-687`).** `cropRoi` intersects a selection that hangs off the edge
   through `java.awt.geom.Area`, and for a **rectangle** that is plain arithmetic — which is
   transcribed. For any other shape it is not: ij1's answer for the reference's `poly`
