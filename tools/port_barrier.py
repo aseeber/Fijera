@@ -1274,8 +1274,25 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: class has the same shape and for the same reason. A landing that added a bare-`raise`
 #: method would have moved all three, and one whose refusal sits under a guard moves two —
 #: which is what the gap between these two numbers has always been measuring.
+#: **[#449](https://github.com/aseeber/PyFiji/issues/449) moves `REFUSING_DEFS` by one and
+#: the other two by zero, and the one it moves is a refusal that *replaced* ten.**
+#:
+#:     new         (no module)
+#:     new raises  FileSaver._refuse_format            -- the ten path arms, by the class each needs
+#:
+#: The zero on `MODULES` is #392's shape; what is new is the arithmetic behind the +1. Ten
+#: `FileSaver` methods used to be **generated** onto the class by `_make_refusal`, which this
+#: count has never been able to see — a `setattr` in a module body is not a `def` an AST walk
+#: reads — and ten of them are now ordinary methods that transcribe a dialog arm and end in
+#: one call to the new refuser. So ten refusals became one, and this number went **up**,
+#: because what it counts is `def`s and the ten it could not see were never in it.
+#:
+#: Worth keeping beside #446's entry: that one is about the gap between this pin and
+#: `WHOLE_BODY_REFUSALS`, and this one is about the gap between both of them and the tree. A
+#: class that builds its refusals at import is invisible to all three, and `file_saver` still
+#: has two such methods — `save_as_raw_stack` and `serialize`, the two with no dialog arm.
 MODULES = 217               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 260         # defs with a reachable-in-body `raise NotTranscribed`
+REFUSING_DEFS = 261         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

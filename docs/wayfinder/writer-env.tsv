@@ -1,0 +1,21 @@
+key	value
+jar	ij-1.54p.jar
+ij.version	1.54p
+prefs.keysBefore	0
+prefs.keysAfterJpegq	0
+prefs.keysBeforeAsks	0
+prefs.loadedByAsks	true
+prefs.loadedAt	SaveDialog.isMacro:65, new Opener()
+ij.instance	false
+thread	Run$_writer
+headless	false
+specimens	6
+arguments	11
+predicates	3
+guarded	2
+clamp.cases	11
+jpeg.quality	85
+options.set	66
+rows	275
+cases.ok	109
+cases.threw	0

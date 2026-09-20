@@ -47,10 +47,23 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
 * **`ij.process.FHT`** — `setupFFTSave` (`:137-150`), reached only when the image has an
   `FHT` property *and* the path contains `"FFT of "`. Both conditions are unreachable
   without an FFT.
-* **The other ten formats.** `saveAsGif`, `saveAsJpeg`, `saveAsZip`, `saveAsRaw`,
-  `saveAsText`, `saveAsLut`, `saveAsBmp`, `saveAsPng`, `saveAsPgm`, `saveAsFits` and
-  `save()` each raise by name. `Writer` is registered under one argument for that reason
-  and `executer.py` says so.
+* **The other ten formats — the *path* arms, and since
+  [#449](https://github.com/aseeber/PyFiji/issues/449) only those.** `saveAsGif(path)`,
+  `saveAsJpeg(path)`, `saveAsZip(path)`, `saveAsRaw(path)`, `saveAsText(path)`,
+  `saveAsLut(path)`, `saveAsBmp(path)`, `saveAsPng(path)`, `saveAsPgm(path)`,
+  `saveAsFits(path)` and `save()` each raise by name. Their ten **no-argument** arms are
+  transcribed, because every one of them is `getPath` and a dispatch and the class beyond
+  the chooser is never reached from a click: `File ▸ Save As` is eleven rows and one
+  dialog, which is what `writer.NOT_TRANSCRIBED` now says eleven times.
+
+THE ELEVEN ROWS OF `File ▸ Save As` THAT ARE THIS CLASS MEET ONE GAP, AND TWO OF THEM DO NOT
+============================================================================================
+`saveAsFits()` guards on `okForFits` at `:455` and `saveAsLut()` on `getType()==COLOR_RGB`
+at `:612`, both **before** their `getPath`. So on an RGB image those two rows are answered
+completely by ij1 with no chooser in the story — an `IJ.error` and `false` — and PyFiji
+answers them the same way. Every other cell of `docs/wayfinder/writer-reference.tsv`'s
+`asks` group reaches the dialog, which is the measurement behind the ruling that these rows
+are `NeedsMechanism` on `ij.io.SaveDialog` rather than on ten missing encoders.
 
 THE DESCRIPTION IS A `java.util.Properties` DOCUMENT AND ITS ESCAPING IS PART OF IT
 ==================================================================================
@@ -66,12 +79,12 @@ from __future__ import annotations
 
 import os
 
-from pyfiji.ij1 import (composite_image, file_info as fi_mod, roi_encoder,
+from pyfiji.ij1 import (composite_image, file_info as fi_mod, prefs, roi_encoder,
                         tiff_encoder)
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.ij1.image_plus import (COLOR_256, GRAY8, GRAY16, GRAY32,
+from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
                                    java_double_string)
 
 #: `FileSaver.java:22` — the `BufferedOutputStream` buffer, 32 K by default and settable
@@ -387,7 +400,187 @@ class FileSaver:
                 luts.append(raw)
             fi.channel_luts = tuple(luts) if luts else ()
 
+    # -- the ten other dialog arms -----------------------------------------
+    # Every one of them is `getPath` and a dispatch, which is the whole of #449's finding:
+    # the gap a click on any of these eleven rows meets is the chooser, and the format
+    # writer behind it is never reached. Two of the ten answer *before* they ask, and only
+    # on an RGB image — `save_as_fits` and `save_as_lut` below. `docs/wayfinder/writer-rows.md`
+    # is the measurement; `writer.NOT_TRANSCRIBED` is the sentence each row says.
+    def save_as_zip(self, path=None) -> bool:
+        """FileSaver.saveAsZip, the dialog arm at `:286-292`, path arm at `:295-337`.
+
+        The dialog's type string is `TIFF/ZIP` and its extension `.zip`, so the chooser
+        this row reaches is named for **two** formats — the only one of the eleven whose
+        title names a container and a payload. Behind it the path arm is a `TiffEncoder`
+        PyFiji has wrapped in a `ZipOutputStream` it does not, plus a name rewrite
+        (`:298-304`) that appends `.zip` to the path and `.tif` to the entry: measured, the
+        file ij1 writes is **not** at the path the macro supplied, which is why
+        `writer_reference.js` detects the ask by listing a directory rather than by
+        stat-ing one name.
+        """
+        if path is None:                                           # :287
+            path = self.get_path("TIFF/ZIP", ".zip")
+        return self._refuse_format("save_as_zip")
+
+    def save_as_gif(self, path=None) -> bool:
+        """FileSaver.saveAsGif, the dialog arm at `:349-355`, path arm at `:359-363`.
+
+        **`okForGif` is not consulted here, and nothing else in 1.54p consults it either.**
+        `:339-344` returns false for an RGB image; `saveAsGif()` asks for a path regardless
+        and `saveAsGif(path)` hands the image straight to `ij.plugin.GifWriter`. Measured:
+        an RGB image saves as a GIF and the static that says it should not is inert on this
+        row. The static is transcribed anyway, as `ok_for_gif` below — it is public API and
+        a caller may ask it — and the reference grades both, which is how the disagreement
+        between them became a cell rather than a reading.
+        """
+        if path is None:                                           # :350
+            path = self.get_path("GIF", ".gif")
+        return self._refuse_format("save_as_gif")
+
+    def save_as_jpeg(self, path=None) -> bool:
+        """FileSaver.saveAsJpeg, the dialog arm at `:375-382`, path arm at `:388-392`.
+
+        **The one arm of the eleven whose dialog argument is not a literal.** `:376` is
+        `String type = "JPEG ("+getJpegQuality()+")"`, so the chooser is titled with a
+        preference — `prefs.JPEG`, `FileSaver.java:24`'s static block — and a file holding
+        `jpeg=40` renames a window. That is the whole of what the setting does on this
+        arm: the quality itself is spent by `JpegWriter.save` at `:389`, which is behind
+        the chooser and not built.
+        """
+        if path is None:                                           # :376-377
+            path = self.get_path(f"JPEG ({get_jpeg_quality()})", ".jpg")
+        return self._refuse_format("save_as_jpeg")
+
+    def save_as_bmp(self, path=None) -> bool:
+        """FileSaver.saveAsBmp, the dialog arm at `:397-403`, path arm at `:406-410`."""
+        if path is None:                                           # :398
+            path = self.get_path("BMP", ".bmp")
+        return self._refuse_format("save_as_bmp")
+
+    def save_as_pgm(self, path=None) -> bool:
+        """FileSaver.saveAsPgm, the dialog arm at `:417-424`, path arm at `:429-433`.
+
+        **The one arm whose *extension* is computed**, `:418`:
+
+            String extension = imp.getBitDepth()==24?".pnm":".pgm";
+
+        so a 24-bit image reaches a chooser defaulting to `.pnm` and everything else to
+        `.pgm` — the file format's own split between a portable *pixmap* and a portable
+        *graymap*, decided one statement before the dialog and by the image. The dialog's
+        **type** string is `PGM` either way, which is `:419`: the title says graymap for a
+        colour image whose default name says pixmap.
+        """
+        if path is None:                                           # :418-419
+            extension = ".pnm" if self.imp.bit_depth() == 24 else ".pgm"
+            path = self.get_path("PGM", extension)
+        return self._refuse_format("save_as_pgm")
+
+    def save_as_png(self, path=None) -> bool:
+        """FileSaver.saveAsPng, the dialog arm at `:437-443`, path arm at `:446-450`."""
+        if path is None:                                           # :438
+            path = self.get_path("PNG", ".png")
+        return self._refuse_format("save_as_png")
+
+    def save_as_fits(self, path=None) -> bool:
+        """FileSaver.saveAsFits, the dialog arm at `:454-461`, path arm at `:464-469`.
+
+        **The first of the two rows that answer before they ask**, and it is the whole
+        reason this ticket could measure anything at all: `:455` is
+        `if (!okForFits(imp)) return false;` — *before* `getPath` — and `okForFits`
+        (`:471-477`) puts *Grayscale image required* through `IJ.error` for a 24-bit
+        image. So `File ▸ Save As ▸ FITS...` on an RGB image is a complete ij1 answer with
+        no chooser in it, and PyFiji gives the same one.
+
+        The guard is duplicated on the path arm (`:465`), so a caller passing a path gets
+        the same refusal before the writer is named. Transcribed as ij1 writes it, twice.
+        """
+        if not ok_for_fits(self.imp):                              # :455, :465
+            return False
+        if path is None:                                           # :456
+            path = self.get_path("FITS", ".fits")
+        return self._refuse_format("save_as_fits")
+
+    def save_as_raw(self, path=None) -> bool:
+        """FileSaver.saveAsRaw, the dialog arm at `:481-489`, path arm at `:492-525`.
+
+        The dispatch is **after** the chooser (`:485-488`), which is the shape
+        `save_as_tiff` has in the other order: there `saveAsTiff(path)` re-asks
+        `fi.nImages>1` at `:99`, here `saveAsRawStack(path)` re-asks `fi.nImages==1` at
+        `:529` and logs *This is not a stack* rather than erroring. The fork is kept here
+        so that a runner which later supplies a dialog gets a tested branch, and it turns
+        on `imp.getStackSize()` where `saveAsTiff()`'s turns on `fi.nImages` — two readings
+        of the same quantity through two objects.
+        """
+        if path is None:                                           # :482
+            path = self.get_path("Raw", ".raw")
+        if self.imp.stack_size() == 1:                             # :485-488
+            return self._refuse_format("save_as_raw")
+        return self._refuse_format("save_as_raw_stack")
+
+    def save_as_text(self, path=None) -> bool:
+        """FileSaver.saveAsText, the dialog arm at `:576-581`, path arm at `:584-607`.
+
+        **The extension is `.csv` and the method is named for tab-delimited text**
+        (`:577`), which is not a contradiction but a fork one level down: the path arm
+        sets a comma delimiter only `if (path.endsWith(".csv")||path.endsWith(".CSV"))`
+        (`:592-593`), so the default name the chooser offers is what decides the
+        separator. `File ▸ Save As ▸ Text Image...` therefore writes CSV unless the user
+        renames the file in the dialog PyFiji does not have.
+        """
+        if path is None:                                           # :577
+            path = self.get_path("Text", ".csv")
+        return self._refuse_format("save_as_text")
+
+    def save_as_lut(self, path=None) -> bool:
+        """FileSaver.saveAsLut, the dialog arm at `:611-620`, path arm at `:623-663`.
+
+        **The second of the two rows that answer before they ask.** `:612-615` is
+        `imp.getType()==ImagePlus.COLOR_RGB` into `error("RGB Images do not have a LUT.")`
+        and `false`, and it is checked through a **different door** from `save_as_fits`'
+        guard: this one goes through the private `error` helper (`:710-712`), which titles
+        the dialog `FileSaver`, where `okForFits` calls `IJ.error` itself with the title
+        `FITS Writer`. Two rows of one submenu refusing the same image for the same reason
+        under two different window titles, measured in `writer-reference.tsv`'s `guard`
+        group.
+
+        The path arm repeats the test twice more, on `getMapSize()` rather than on the
+        type (`:626-633`) — 0 entries is the RGB case again and fewer than 256 is a LUT
+        ij1 will not write — and both are behind the chooser.
+        """
+        if self.imp.image_type == COLOR_RGB:                       # :612
+            self._error("RGB Images do not have a LUT.")           # :613
+            return False                                           # :614
+        if path is None:                                           # :616
+            path = self.get_path("LUT", ".lut")
+        return self._refuse_format("save_as_lut")
+
     # -- refusals ----------------------------------------------------------
+    def _refuse_format(self, method) -> bool:
+        """The path arm of one of the ten, refused by the class it needs.
+
+        `Converter`'s pattern, and the reason it is a call rather than ten generated
+        methods since [#449](https://github.com/aseeber/PyFiji/issues/449): each of the ten
+        now has a **dialog** arm that is transcribed, so the refusal had to move from being
+        the whole method to being its last statement. A caller who passes a path still gets
+        the writer's name; a caller who passes none gets `get_path`'s, because that is the
+        one a click reaches first.
+        """
+        ij_name, lines, needs = _OTHER_FORMATS[method]
+        raise NotTranscribed(
+            f"FileSaver.{ij_name} (FileSaver.java{lines}) needs {needs}. #89 built the "
+            "TIFF arm alone, which is the one File ▸ Save As ▸ Tiff... and "
+            "smFRETanalyzer's twelve call sites reach")
+
+    def _error(self, msg) -> None:
+        """FileSaver.error, FileSaver.java:710-712 — `IJ.error("FileSaver", msg)`.
+
+        A private one-liner and it is worth its own method for the title: the class has two
+        ways to put a message on screen and they disagree about who is speaking.
+        `showErrorMessage` titles itself `FileSaver.<method>`, this one bare `FileSaver`,
+        and `okForFits` bypasses both to say `FITS Writer`.
+        """
+        IJ.error("FileSaver", msg)                                 # :711
+
     def get_path(self, kind, extension):
         """FileSaver.getPath, FileSaver.java:71-81 — the `SaveDialog`, refused by name.
 
@@ -574,27 +767,47 @@ class FileSaver:
             "beyond it. Use save_as_tiff(path)")
 
 
-#: The ten `FileSaver` methods a `Writer` argument other than `tiff` reaches, each with
-#: the ij1 line and the class that would have to arrive. Generated into methods below so
-#: that a caller gets a refusal naming its own format rather than an `AttributeError`,
-#: which is `Converter`'s pattern for its eight untranscribed types.
+#: The `FileSaver` methods that write a format PyFiji does not encode, each with the ij1
+#: line and the class that would have to arrive, so that a caller gets a refusal naming its
+#: own format rather than an `AttributeError` — `Converter`'s pattern for its eight
+#: untranscribed types.
+#:
+#: **Every entry here is now a *path* arm, and that is [#449](
+#: https://github.com/aseeber/PyFiji/issues/449)'s whole correction.** Until that ticket
+#: these twelve names were generated straight onto the class, so `save_as_gif()` with no
+#: path raised *needs ij.plugin.GifWriter* — naming a gap the click never reaches, because
+#: `saveAsGif()` is `getPath` first (`FileSaver.java:350`) and the writer is one statement
+#: past a chooser PyFiji does not have. Ten of the twelve are now reached through a
+#: transcribed dialog arm and `FileSaver._refuse_format`; the two below that keep their
+#: generated method are the two with no dialog arm at all.
+#:
+#: **The spans narrowed with the move**: each was the whole overload pair and is now the
+#: path arm alone, because a citation naming `saveAsGif` and spanning `:349-363` points
+#: into two different methods of that name. The dialog arm's own span is in the docstring
+#: of the method that transcribes it.
 _OTHER_FORMATS = {
-    "save_as_gif": ("saveAsGif", ":349-363", "ij.plugin.GifWriter"),
-    "save_as_jpeg": ("saveAsJpeg", ":375-393", "ij.plugin.JpegWriter"),
-    "save_as_bmp": ("saveAsBmp", ":397-410", "ij.plugin.BMP_Writer"),
-    "save_as_png": ("saveAsPng", ":437-450", "ij.plugin.PNG_Writer"),
-    "save_as_pgm": ("saveAsPgm", ":417-433", "ij.plugin.PNM_Writer"),
-    "save_as_fits": ("saveAsFits", ":454-469", "ij.plugin.FITS_Writer"),
-    "save_as_zip": ("saveAsZip", ":286-337", "java.util.zip.ZipOutputStream"),
-    "save_as_raw": ("saveAsRaw", ":481-525", "ij.io.ImageWriter without a TIFF header"),
+    "save_as_gif": ("saveAsGif", ":359-363", "ij.plugin.GifWriter"),
+    "save_as_jpeg": ("saveAsJpeg", ":388-393", "ij.plugin.JpegWriter"),
+    "save_as_bmp": ("saveAsBmp", ":406-410", "ij.plugin.BMP_Writer"),
+    "save_as_png": ("saveAsPng", ":446-450", "ij.plugin.PNG_Writer"),
+    "save_as_pgm": ("saveAsPgm", ":429-433", "ij.plugin.PNM_Writer"),
+    "save_as_fits": ("saveAsFits", ":464-469", "ij.plugin.FITS_Writer"),
+    "save_as_zip": ("saveAsZip", ":295-337", "java.util.zip.ZipOutputStream"),
+    "save_as_raw": ("saveAsRaw", ":492-525", "ij.io.ImageWriter without a TIFF header"),
     "save_as_raw_stack": ("saveAsRawStack", ":528-572",
                           "ij.io.ImageWriter without a TIFF header"),
-    "save_as_text": ("saveAsText", ":576-607", "ij.io.TextEncoder"),
-    "save_as_lut": ("saveAsLut", ":611-663", "ij.io.ImageWriter over a 768-byte palette"),
+    "save_as_text": ("saveAsText", ":584-607", "ij.io.TextEncoder"),
+    "save_as_lut": ("saveAsLut", ":623-663", "ij.io.ImageWriter over a 768-byte palette"),
     "serialize": ("serialize", ":233-261",
                   "nothing new — but it sets saveName, so the description gains a "
                   "name= line the two path arms never write"),
 }
+
+#: The two of the twelve with **no dialog arm to transcribe**, so they stay generated.
+#: `saveAsRawStack` is reached only from `saveAsRaw()`'s post-chooser dispatch (`:487`) and
+#: `serialize` from no menu row at all. Everything else in `_OTHER_FORMATS` is now the last
+#: statement of a method above.
+_GENERATED = ("save_as_raw_stack", "serialize")
 
 
 def _make_refusal(method, ij_name, lines, needs):
@@ -610,9 +823,113 @@ def _make_refusal(method, ij_name, lines, needs):
     return refuse
 
 
-for _method, (_ij_name, _lines, _needs) in _OTHER_FORMATS.items():
+for _method in _GENERATED:
+    _ij_name, _lines, _needs = _OTHER_FORMATS[_method]
     setattr(FileSaver, _method, _make_refusal(_method, _ij_name, _lines, _needs))
 del _method, _ij_name, _lines, _needs
+
+
+# ---------------------------------------------------------------------------
+# the statics
+# ---------------------------------------------------------------------------
+#: `FileSaver.jpegQuality` (`:21`), whose initial value is the static **block** at `:24`:
+#: `setJpegQuality(Prefs.getInt(Prefs.JPEG, DEFAULT_JPEG_QUALITY))`. Held as a module global
+#: because ij1's is `static` — one slot per application — and read through
+#: `get_jpeg_quality` so the import-time read is recorded by `prefs.get` exactly once.
+DEFAULT_JPEG_QUALITY = 85                                          # :20
+_jpeg_quality = None
+
+
+def set_jpeg_quality(quality: int) -> None:
+    """FileSaver.setJpegQuality, FileSaver.java:827-832 — assign, then clamp **both ways**.
+
+        jpegQuality = quality;
+        if (jpegQuality<0) jpegQuality = 0;
+        if (jpegQuality>100) jpegQuality = 100;
+
+    The field is written before either test, so this is a clamp and not a validation: no
+    caller is ever told its number was out of range. Measured on a bare JVM — `set(-5)`
+    reads back 0 and `set(150)` reads back 100 — which is `writer-reference.tsv`'s `jpegq`
+    group, and it is what makes `prefs.JPEG` a *clamped* preference: a file holding
+    `jpeg=150` gives a dialog titled `JPEG (100)`.
+    """
+    global _jpeg_quality
+    _jpeg_quality = quality                                        # :828
+    if _jpeg_quality < 0:                                          # :829
+        _jpeg_quality = 0
+    if _jpeg_quality > 100:                                        # :830
+        _jpeg_quality = 100
+
+
+def get_jpeg_quality() -> int:
+    """FileSaver.getJpegQuality, FileSaver.java:834-836.
+
+    The static block at `:24` is run lazily here rather than at import, which is the shape
+    `prefs.py`'s `PrefsLoadedTooLate` exists to protect: a module body that reads a
+    preference at import decides the value before `prefs.load()` can arrive. ij1 gets the
+    same ordering for free from `ImageJ.java:160`.
+    """
+    if _jpeg_quality is None:
+        set_jpeg_quality(prefs.get(prefs.JPEG))                    # :24
+    return _jpeg_quality
+
+
+def reset_jpeg_quality() -> None:
+    """NOT ij1's — a JVM is one session, so there is nothing to clear there.
+
+    `open_dialog.reset`'s shape and its reason: one module-level slot that survives between
+    tests is one way for a test to decide another's outcome.
+    """
+    global _jpeg_quality
+    _jpeg_quality = None
+
+
+def ok_for_gif(imp) -> bool:
+    """FileSaver.okForGif, FileSaver.java:339-344 — false for RGB, and **nobody asks**.
+
+    Grepped over the whole of 1.54p: the only appearances are this declaration and
+    `ij/plugin/Converter.java`'s unrelated name. `saveAsGif()` does not consult it and
+    `GifWriter` quantises an RGB image happily, which the reference measures rather than
+    assumes — `writer-reference.tsv`'s `okfor` group says *false* here beside an `asks`
+    row saying the same image reaches the chooser.
+
+    Transcribed because it is `public static` API and its disagreement with the arm beside
+    it is a fact about ij1 worth being able to state.
+    """
+    return imp.image_type != COLOR_RGB                             # :340-343
+
+
+def ok_for_jpeg(imp) -> bool:
+    """FileSaver.okForJpeg, FileSaver.java:366-368 — *"Always returns true."*
+
+    ij1's own javadoc is the whole method. Kept rather than dropped for the reason
+    `open_dialog.lookup_path_variable` is kept as the identity: a constant predicate is a
+    fact about the class, and a deleted one is a fact nobody can look up.
+    """
+    return True                                                    # :367
+
+
+def ok_for_fits(imp) -> bool:
+    """FileSaver.okForFits, FileSaver.java:471-477 — **and it is not a predicate**.
+
+        if (imp.getBitDepth()==24) {
+            IJ.error("FITS Writer", "Grayscale image required");
+            return false;
+        } else
+            return true;
+
+    It puts a message on screen on the way to answering, so calling it twice shows two
+    dialogs — which `saveAsFits` does on the path arm (`:465` after `:455`) for any caller
+    that reaches both. The title is `FITS Writer` and not `FileSaver`, so this row and
+    `LUT...`'s guard one submenu-row apart refuse the same image under two names.
+
+    `getBitDepth()==24` and not `getType()==COLOR_RGB`: the same set of images on this
+    tree, by `image_plus.BIT_DEPTH`, and the other spelling — `save_as_lut`'s.
+    """
+    if imp.bit_depth() == 24:                                      # :472
+        IJ.error("FITS Writer", "Grayscale image required")        # :473
+        return False                                               # :474
+    return True                                                    # :476
 
 
 # ---------------------------------------------------------------------------

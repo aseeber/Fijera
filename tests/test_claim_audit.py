@@ -1391,7 +1391,43 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # **Its own class contributes nothing else**, although eight of the module's nine
             # functions are transcription: the sentence names `showList` and no other method,
             # because that is the one statement the row does not get past.
-            "Command" + "Lister.showList"})
+            "Command" + "Lister.showList",
+            # **#449's eleven, and it is the largest arrival this set has ever had — more
+            # than twice #301's five.** Ten of them are one shape and one method apiece:
+            # `File ▸ Save As`' ten remaining `ij.plugin.filter.Writer` rows each name the
+            # `FileSaver` arm their click stops in, which is `Batch` + `Measure.run`'s shape
+            # at ten times the scale and for the reason #340 gave — ten rows stop at ten
+            # different statements of **one** class, so a sentence naming only the mechanism
+            # would leave a reader unable to tell which row it was about. `ij1/file_saver.py`
+            # transcribes every one of the ten, which is exactly why they land here: the
+            # method named is present and what is absent is one statement further down.
+            #
+            # **The eleventh member is the interesting one and the eleventh row is not a
+            # member at all.** `ij.io.ImageWriter` arrives as the tail of two sentences —
+            # `LUT...`'s *768-byte write* and `Raw Data...`'s *header-less write* — and it is
+            # `Float` + `Processor`'s shape: a class PyFiji has, named to say what the absent
+            # thing would be done **through**. `Tiff...` contributes nothing, and that is a
+            # decision rather than an omission: its gap is one deep, so its value stayed the
+            # bare `ij.io.SaveDialog` and a bare value is not a sentence this set reads.
+            # `writer.DIALOG_ARMS` carries the reason, and
+            # `test_a_prose_mechanism_puts_no_junk_in_the_exemption_set` above is the other
+            # half of it — that row is the last bare value in the table and the control for
+            # `live_mechanisms`' last-dot split.
+            #
+            # So one ticket put ten entries here by writing ten sentences and kept an
+            # eleventh out by **not** writing one, which is the sharpest statement this set
+            # has of what it is actually measuring: not how many rows refused, but how many
+            # rulings had something present to name.
+            "FileSaver." + "saveAsGif", "FileSaver." + "saveAsJpeg",
+            "FileSaver." + "saveAsText", "FileSaver." + "saveAsLut",
+            "FileSaver." + "saveAsRaw", "FileSaver." + "saveAsZip",
+            "FileSaver." + "saveAsBmp", "FileSaver." + "saveAsPng",
+            "FileSaver." + "saveAsPgm", "FileSaver." + "saveAsFits",
+            "ij.io." + "Image" + "Writer"})
+    assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
+        "the paragraph above says `Tiff...` is out because its value is a bare class name "
+        "rather than a sentence; if the name has arrived, that value has grown a tail and "
+        "claim_audit's last-dot split has lost its only live case")
     assert "Printer." + "print" not in ca.owed_by_a_prose_ruling(), (
         "the census paragraph above says this name is absent because ij1/printer.py renamed "
         "the method around a Python builtin; if it has arrived, either the module gained a "
