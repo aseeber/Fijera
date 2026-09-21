@@ -1309,9 +1309,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `MENU_GAPS` and no `MENU_ROWS` at all, so the package grew a file whose whole public
 #: surface is a refusal, one constant and `create_overlay` — which came from
 #: `ij1/overlay_commands.py` and so moves no count of its own.
+#:
+#: **[#451](https://github.com/aseeber/PyFiji/issues/451) moves the second and third by one
+#: and the first by nothing, and it is the first landing on this list to answer *three* rows
+#: for one `def`:**
+#:
+#:     no new module  ij1/contrast_adjuster.py            -- already here for `auto_range`
+#:     new raises     ContrastAdjuster._refuse            -- a non-image top-level window
+#:
+#: `MODULES` holds at 218 because `ij.plugin.frame.ContrastAdjuster` already had a file:
+#: `auto_range` has been in the tree since the first milestones, so the class arrived in
+#: `src/pyfiji` a button at a time and its window is what #451 declined. That is the inverse
+#: of #318's entry above — there a new file carried nothing but a refusal, here an old file
+#: gained one — and the pair is the argument for keeping all three pins rather than two: a
+#: landing can move any one of them without the others.
+#:
+#: **One `_refuse` for three rows is also why `REFUSING_DEFS` is not a row count.** The
+#: sentences differ per argument (`contrast_adjuster.NOT_TRANSCRIBED` has three) and the
+#: raiser is still authored once, which is #306's convention read over a class whose three
+#: menu rows are three titles of one window.
 MODULES = 218               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 262         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 263         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 84    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

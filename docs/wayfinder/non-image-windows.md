@@ -248,3 +248,33 @@ it is why the committed cell is gradeable with no screen at all.
 * **`Menus.insertWindowMenuItem`** (`WindowManager.java:300`) is still named and absent where
   `add_window` names it, so a registered window is reachable by `Window ▸ Show All` and has no
   row of its own — unchanged by this ticket and unchanged since #326.
+
+## Addendum, #451: a group whose labels outnumber its windows
+
+§1's reading to carry forward is *"the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1 as
+each window class lands, and a fall of a different size means a sentence was pointing at the
+wrong class"*. [#451](https://github.com/aseeber/PyFiji/issues/451) puts three labels into the
+`ij.plugin.frame.PlugInDialog` group at once — `Image ▸ Adjust ▸ Brightness/Contrast...`,
+`Window/Level...` and `Color Balance...` — and the prediction needs one qualification rather
+than a correction.
+
+**The group is now 5 labels over 3 classes.** All three arriving rows are
+`ij.plugin.frame.ContrastAdjuster` at three arguments, and its `run(String)` re-titles a
+`java.awt.Dialog` that its own constructor already built (`ContrastAdjuster.java:63-75`), so
+they are three menu rows of **one window**. The fall when `PlugInDialog` lands is still the
+group's size, which is what §1's test needs; what is no longer true is the implicature that a
+group's size is a count of windows PyFiji would have to draw.
+
+**Nothing about the prediction's failure mode changes.** A fall of a different size still means
+a sentence pointed at the wrong class — the derivation is `tests/test_plug_in_frame.py`'s
+`WINDOW_CLASSES`, and it groups by the class a sentence names, which these three name
+identically and correctly.
+
+**Two other numbers move with it, and both are #406's own signature read forwards.** The entry
+goes 28 → 31 and `tests/test_macros_rows.py`'s narrower count — labels whose sentence cites a
+constructor's `super(` — goes 8 → 11. §1 says building a window class frees the labels that
+named it and no others; the pair moving *in step* is the same claim in the arrival direction,
+because a sentence that stops at a superclass's call moves both counts and a sentence that
+stops at a constructor call moves only the wider one. Every arrival since #406 — #319, #333,
+#338, #356 — moved the wider one alone. These three are the first to move both, and
+`ij.plugin.frame.PlugInFrame`'s six are unmoved for the fifth landing running.

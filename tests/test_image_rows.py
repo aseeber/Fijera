@@ -433,7 +433,13 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # this row: `ImageInfo.showInfo` constructs a `TextWindow` at `:526` and
     # `CommandLister.showList` at `:83`, two rows away from each other in this entry and one
     # statement away from each other in ij1.
-    assert len(on_the_window) == 28
+    # **28 -> 31 with [#451](https://github.com/aseeber/PyFiji/issues/451)**, and the three are
+    # one window: `ij.plugin.frame.ContrastAdjuster`'s `Brightness/Contrast...`,
+    # `Window/Level...` and `Color Balance...` are three titles of one `java.awt.Dialog` its
+    # own constructor builds. They stand furthest from this row of anything on the entry —
+    # `ImageInfo.showInfo` finishes a 360-line string and *then* wants a window, where those
+    # three want theirs before `run(String)` has read its argument.
+    assert len(on_the_window) == 31
     # The predicate is the survey's own and not a substring test, because some of the
     # twenty-seven reach this name through the pattern's other two alternatives —
     # `Script Editor` and `ControlPanel` — rather than through the phrase itself.

@@ -260,7 +260,17 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `Image > Overlay > Labels...` names `an overlay's label properties`, so the alphabet
     # grows, and the thing it waits on is five fields rather than a window, so this entry does
     # not. Four consecutive tickets have now added a name without touching the largest entry.
-    assert ranked[MECHANISM] == 28
+    #
+    # **28 -> 31 and `MECHANISM_NAMES` unmoved at 37 with
+    # [#451](https://github.com/aseeber/PyFiji/issues/451)**, which ends that run of four and is
+    # #319's shape at three times the size: three `ij.plugin.frame.ContrastAdjuster` rows join
+    # the entry and the alphabet does not move, because `a non-image top-level window` already
+    # named what they wait on. These three rows are unaffected again and for a reason worth
+    # separating from #338's: the arriving sentences **do** stop at a `super(`, like these
+    # three, and at `ij.plugin.frame.PlugInDialog` rather than at `PlugInFrame` -- so the
+    # largest entry grew by a subclass for the first time since #406 and still not by this
+    # ticket's superclass. The derivation above is what says so rather than this comment.
+    assert ranked[MECHANISM] == 31
     assert len(cs.MECHANISM_NAMES) == 37
 
 
