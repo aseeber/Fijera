@@ -219,12 +219,33 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # unmoved at 8, the pair's fifth reading and the fourth running the same way:
     # `CommandLister.showList` *constructs* its `TextWindow` at `:83`. Four labels have now
     # joined this entry without a `super(` and none through a subclass since #406.
-    assert len(on_entry) == 28
+    # **28 -> 31 with [#451](https://github.com/aseeber/PyFiji/issues/451) and `at_super`
+    # 8 -> 11**, which ends that run of four: `ij.plugin.frame.ContrastAdjuster` extends
+    # `PlugInDialog` and its three rows are the first labels to join this entry through a
+    # **subclass** since #406 took one out. Both halves move by three and in step, which is
+    # #406's own signature read forwards -- when the two move together the sentence named a
+    # superclass, and when the wider one moves alone it named a constructor call.
+    assert len(on_entry) == 31
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 8
+    assert len(at_super) == 11
     assert "Edit..." in on_entry and "Edit..." not in at_super
     assert RECORD in at_super
     assert RUN not in on_entry
+
+    # **And the three that arrived cite one `super(` between them, which no earlier member
+    # of this list does.** Every one of the eight before them is its own class stopping at
+    # its own constructor; `Brightness/Contrast...`, `Window/Level...` and `Color Balance...`
+    # are three menu rows of *one* object, so `run(String)` only re-titles the window
+    # `super("B&C")` already built. Derived rather than named, so a second such group is a
+    # finding and so is this one dissolving: group the eleven by the constructor call their
+    # sentence quotes and exactly one group may have more than one label in it.
+    calls = {}
+    for label in at_super:
+        quoted = on_entry[label].split("super(", 1)[1].split(")", 1)[0]
+        calls.setdefault(quoted, []).append(label)
+    shared = {call: sorted(labels) for call, labels in calls.items() if len(labels) > 1}
+    assert shared == {'"B&C"': ["Brightness/Contrast...", "Color Balance...",
+                                "Window/Level..."]}, shared
 
 
 def test_both_refusals_raise_in_place_with_no_helper():

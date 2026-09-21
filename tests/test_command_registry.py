@@ -1190,7 +1190,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # see what is missing has to be sent there. `ImageRoi.java`'s rule does not exempt the
     # second: PyFiji **has** lines of `ij.gui.Overlay` — `ij1/overlay.py` is 280 of them — so
     # there is a file to point at, which is the whole difference.
-    assert sum(counts) == len(live) == 120, (
+    #
+    # **120 -> 123 with [#451](https://github.com/aseeber/PyFiji/issues/451)**, three labels
+    # under a name that was already the queue's largest — `a non-image top-level window` — so
+    # the alphabet does not move and the ranking does. It is the largest single arrival this
+    # entry has had, and the three are **one window**: `Brightness/Contrast...`,
+    # `Window/Level...` and `Color Balance...` are `ij.plugin.frame.ContrastAdjuster` at three
+    # arguments, and its `run(String)` re-titles a `java.awt.Dialog` its own constructor has
+    # already built. So three labels here are three *rows that turn green together* and not
+    # three windows — the inverse of #449's ten, where one chooser turned out to have ten
+    # different encoders behind it.
+    #
+    # `sources` gains **one**, `ContrastAdjuster.java`, and the sentence names
+    # `ij.plugin.frame.PlugInDialog` with no line at all. That is #335's rule holding for the
+    # third and fourth and fifth time — a row stopping **at** the superclass's call names the
+    # class without a number — and `ImageRoi.java`'s reason underneath it: PyFiji has no line
+    # of `PlugInDialog` to send a reader to, where `ui/plug_in_frame.py` is 200 lines of the
+    # sibling class and is not what these rows extend.
+    assert sum(counts) == len(live) == 123, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1551,7 +1568,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # the wrong place to look because the gap was six lines of somebody
                        # else's ij1 file; here it is the wrong place to look because the
                        # class is transcribed whole and the gap is in `ij1/`.
-                       "Compiler.java"}, sources
+                       "Compiler.java",
+                       # **Forty-five as of
+                       # [#451](https://github.com/aseeber/PyFiji/issues/451)**, whose
+                       # **three** rows add one between them, which is the fewest files per
+                       # row this set has ever gained: all three sentences are
+                       # `ij.plugin.frame.ContrastAdjuster`'s and cite `ContrastAdjuster.java:16`
+                       # for the `extends` and bare `:64`, `:100-246` and `:248-250` for the
+                       # rest, because everything each row stops in front of is in the
+                       # refusing class. The `ThreadLister` convention, three rows wide.
+                       #
+                       # `PlugInDialog.java` does **not** join, and that is #335's rule and
+                       # not an omission: a row stopping at its superclass's `super(` names
+                       # the class without a number, exactly as `Channels.java`' and
+                       # `ColorPicker.java`' two rows do above. `PlugInFrame.java` is in this
+                       # set because a *built* class's file could be pointed at; there is no
+                       # line of `PlugInDialog` in this port to send anyone to.
+                       "ContrastAdjuster.java"}, sources
 
 
 # ---------------------------------------------------------------------------
