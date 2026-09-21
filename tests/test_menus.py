@@ -84,7 +84,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         channels,
                         clipboard, color_picker, color_thresholder, coordinates,
                         command_finder, command_lister, commands, compiler,
-                        contrast_enhancer,
+                        contrast_adjuster, contrast_enhancer,
                         control_panel, convolver, edm,
                         distribution,
                         event_listener, executer, fft, fft_custom_filter, fft_math,
@@ -5202,6 +5202,35 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `MENU_ROWS`, so it has no built class for an arm to be
                                   # unbuilt against.
                                   - len(overlay_labels.MENU_GAPS)
+                                  # **`- len(contrast_adjuster.MENU_GAPS)` as of
+                                  # [#451](https://github.com/aseeber/PyFiji/issues/451)**,
+                                  # three rows, and it is the first `MENU_GAPS` term here
+                                  # from a module that was **already in the package for
+                                  # something it builds**. Every other one — #294's, #305's,
+                                  # #333's, #318's — arrived with its file; `ij1/contrast_
+                                  # adjuster.py` has been here since the first milestones
+                                  # carrying `auto_range`, the arithmetic of the *Auto*
+                                  # button. So this term takes three rows off `NotBuilt`
+                                  # from a class the tree had already started, and what it
+                                  # declines is the window that button sits in.
+                                  #
+                                  # **Three labels, one window**, which no earlier term here
+                                  # can say: `ij.plugin.frame.ContrastAdjuster` is
+                                  # `Brightness/Contrast...`, `Window/Level...` and
+                                  # `Color Balance...` at three arguments, and its
+                                  # `run(String)` re-titles a `java.awt.Dialog` its own
+                                  # constructor built (`ContrastAdjuster.java:63-75`). The
+                                  # nearest shape is `- len(commands.MENU_GAPS)` — seven
+                                  # rows, one class, nothing joining `runs` — and the
+                                  # difference is that those seven are seven subsystems and
+                                  # these three are one object with three titles.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #318's reasons one term up: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`.
+                                  - len(contrast_adjuster.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -7264,8 +7293,11 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: (`Image @ specimen-dependent` and `Image ▸ Adjust @ specimen-dependent`) **and** it
 #: *measures*. But neither group was its alone — `Image @ specimen-dependent` still holds
 #: `ij.plugin.Scaler`'s `Scale...` and `Image ▸ Adjust @ specimen-dependent` still holds
-#: `ij.plugin.CanvasResizer`'s and `ij.plugin.ContrastAdjuster`'s — so `BACKLOG_GROUPS` does
-#: not move at all where #365's took two groups and #372's took one.
+#: `ij.plugin.CanvasResizer`'s and `ij.plugin.frame.ContrastAdjuster`'s — so `BACKLOG_GROUPS`
+#: does not move at all where #365's took two groups and #372's took one. (The package was
+#: spelled `ij.plugin.` here until [#451](https://github.com/aseeber/PyFiji/issues/451), which
+#: is that class's own ticket and is where the mis-spelling was read: the class is in
+#: `ij.plugin.frame` and `command-inventory.tsv:293-295` has always said so.)
 #:
 #: That is the third distinct outcome this list has recorded for the same unit, and together
 #: the three say what the class key buys: a class ticket empties two groups, one, or none
