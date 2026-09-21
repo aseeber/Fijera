@@ -102,7 +102,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         lut_applier,
                         line_width_adjuster,
                         lut_loader, macro_installer, macro_runner, memory_monitor, menus,
-                        new_plugin, options, recorder,
+                        new_plugin, options, paste_controller, recorder,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, rotator, salt_and_pepper,
@@ -3795,6 +3795,15 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
     still reaches `MacroInstaller.actionPerformed` and no `Executer`, which is why the residue
     this test plants is what `PRE_TABLE` has to exclude.
 
+    **Four became five with [#330](https://github.com/aseeber/PyFiji/issues/330)**, and this
+    one is not an install's label at all: `Edit ▸ Paste Control...` is `<popup> ▸ Paste
+    Control...` because `Menus.addPopupMenu` copies the Edit block, so the fifth arrival comes
+    from ij1's **own** source where the four before it came from Fiji's props popup. That does
+    not move the mechanism — a click on the popup entry still reaches
+    `MacroInstaller.actionPerformed` and no `Executer` — and it is worth saying, because the
+    paragraph above reads the list as *twelve of Fiji's popup labels* and it is now four of
+    those and one of ij1's.
+
     Asserted over a synthetic `<popup>` row rather than over an install, which is what makes
     this an offline reading of `command-inventory.tsv` and not a claim about a machine.
     """
@@ -3803,8 +3812,8 @@ def test_a_popup_row_whose_label_is_built_is_not_counted_as_running(app):
                     if r["path"].startswith("<popup> > ")]
     built_popup = [l for l in popup_labels
                    if l in commands and command_survey.is_built(commands[l][0], l)]
-    assert sorted(built_popup) == ["Duplicate...", "Find Commands...",
-                                   "Original Scale", "Rename..."], built_popup
+    assert sorted(built_popup) == ["Duplicate...", "Find Commands...", "Original Scale",
+                                   "Paste Control...", "Rename..."], built_popup
     assert not [r for r in ours if r["path"].startswith("<popup> > ")], (
         "no install, so the twelve are absent and the residue below is the whole of it")
 
@@ -5269,6 +5278,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It does not move `- UNBUILT_ARMS`: the module declares no
                                   # `BUILT_LABELS`, because none of its one label is built.
                                   - len(translator.MENU_GAPS)
+                                  # **`- len(paste_controller.MENU_ROWS)` as of
+                                  # [#330](https://github.com/aseeber/PyFiji/issues/330)**,
+                                  # one row off `NotBuilt` and onto `runs` — and it is the
+                                  # **last** ij1-backed `ij.plugin.frame.PlugInFrame` row in
+                                  # this bucket, which `tests/test_paste_controller.py` §6
+                                  # derives: the other eight either run or wait on a named
+                                  # mechanism. A class whose rows are all answered is not a
+                                  # class whose rows all work, and that test says which.
+                                  - len(paste_controller.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5860,6 +5878,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # because `convolver` is the only other class here that sets
                                # the flag and it refuses above the read.
                                + len(unsharp_mask.MENU_ROWS)
+                               # **`+ len(paste_controller.MENU_ROWS)` as of
+                               # [#330](https://github.com/aseeber/PyFiji/issues/330)**, one
+                               # row, and the **second** addition here whose class is a
+                               # `ij.plugin.frame.PlugInFrame` — `line_width_adjuster`'s term
+                               # is the first, and #406 built the frame both stand on.
+                               #
+                               # What it adds beside the row is the reading in
+                               # `tests/test_paste_controller.py` §6: nine rows of the team's
+                               # menu are backed by an ij1 `PlugInFrame` subclass and the
+                               # refusal census sees six, because a sentence only exists where
+                               # a module wrote one. This row had none at all.
+                               #
+                               # `UNBUILT_ARMS` is untouched: one label, no `BUILT_LABELS`,
+                               # and `Menus.java:146` registers a bare class name so there is
+                               # no argument to have an unbuilt arm of.
+                               + len(paste_controller.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -6760,7 +6794,18 @@ BACKLOG_GROUPS = 52
 #: actually bought is also not in this number at all: it is a line in
 #: `plugin_filter_runner`, which was taking the `CONVERT_TO_FLOAT` snapshot and handing the
 #: filter `None`.
-BACKLOG_ROWS = 193
+#:
+#: **193 -> 192 with [#330](https://github.com/aseeber/PyFiji/issues/330)**, one row, and an
+#: eighth relation the pin cannot show: the row cost **nothing that was not already here**.
+#: `ij.plugin.frame.PasteController` is 85 lines over a frame #406 built, a `Blitter` table
+#: #86 transcribed and a `Roi` static that took three functions to add — so the count moves
+#: by the same 1 as #448's ninety-nine-line class and #411's 3,087-cell one, and what this
+#: entry is actually about is a class census two instruments disagree on. Nine rows of the
+#: team's menu are backed by an ij1 `PlugInFrame` subclass; the refusal queue sees six,
+#: because a sentence only exists where a module wrote one, and this row had no module.
+#: `tests/test_paste_controller.py` §6 is that derivation. **Read the ratio and never the
+#: pin** holds for an eighth entry, and the ratio here is the smallest it has been.
+BACKLOG_ROWS = 192
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7070,7 +7115,11 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     collided = [(r["path"], by_label[r["label"]], by_path[at_path.get(r["path"], r["path"])])
                 for r in backlog if r["path"] not in missing
                 and by_label[r["label"]]["path"] != at_path.get(r["path"], r["path"])]
-    assert len(collided) == 10, [p for p, _, _ in collided]
+    # **10 became 9 with [#330](https://github.com/aseeber/PyFiji/issues/330)**, which is the
+    # `BACKLOG_ROWS` asymmetry firing for the third time on this line: `Edit > Paste
+    # Control...` and `<popup> > Paste Control...` were a twin pair, the bar row is built, and
+    # the backlog lost the row that carried the pair into this population.
+    assert len(collided) == 9, [p for p, _, _ in collided]
     for path, wrong, right in collided:
         assert (wrong["klass"], wrong["arg"], wrong["iface"]) == (
             right["klass"], right["arg"], right["iface"]), path
@@ -7078,8 +7127,11 @@ def test_the_label_join_still_disagrees_with_the_path_join_over_the_backlog(app)
     twins = [p for p, wrong, _ in collided if wrong["path"].startswith("<popup> > ")]
     # 8 until #295 built `Original Scale`, 7 until #321 built `Find Commands...` — both of
     # them a menu-bar row whose `<popup>` twin was one of the eight, so the whole of both
-    # tickets' effect on this list is in this line.
-    assert len(twins) == 6, twins
+    # tickets' effect on this list is in this line. **6 until #330 built `Paste Control...`**,
+    # which is the third of the same shape and the first whose twin comes from ij1's own
+    # `Menus.addPopupMenu` rather than from Fiji's props popup — the distinction
+    # `test_a_popup_row_whose_label_is_built_is_not_counted_as_running` had to draw.
+    assert len(twins) == 5, twins
     four = [p for p, wrong, _ in collided if not wrong["path"].startswith("<popup> > ")]
     assert four == [
         "Plugins > New  > Plugin", "Plugins > New  > Plugin Filter",

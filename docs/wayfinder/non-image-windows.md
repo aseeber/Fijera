@@ -278,3 +278,106 @@ because a sentence that stops at a superclass's call moves both counts and a sen
 stops at a constructor call moves only the wider one. Every arrival since #406 — #319, #333,
 #338, #356 — moved the wider one alone. These three are the first to move both, and
 `ij.plugin.frame.PlugInFrame`'s six are unmoved for the fifth landing running.
+
+## Addendum, #330: the class backs nine rows and the refusal census sees six
+
+[#330](https://github.com/aseeber/PyFiji/issues/330) builds `Edit ▸ Paste Control...`,
+`ij.plugin.frame.PasteController` — the **second** row in this port to run on
+`ui/plug_in_frame.PlugInFrame`, after `Image ▸ Adjust ▸ Line Width... `. It takes no reference,
+launches no Fiji and adds no vocabulary; the modules are `src/pyfiji/ij1/paste_controller.py`
+and `src/pyfiji/ui/paste_controller.py`, with three declarations added to `ij1/roi.py`, and the
+evidence is `tests/test_paste_controller.py`.
+
+| | before | after |
+| --- | --- | --- |
+| rows under `Edit`, submenus included, that run | 13 of 56 | **14 of 56** |
+| mechanism queue, labels | 124 | **124**; `a non-image top-level window` **31, unmoved** |
+| ij1-backed `PlugInFrame` rows still `NotBuilt` | 1 | **0** |
+| new mechanism names | — | **0** |
+| purpose-built references taken | — | **0** |
+| committed cells asserted | — | **2** — one row × two specimens, agreeing first run |
+| backlog rows | 193 | **192** |
+| `port_barrier` modules / refusing defs / whole-body | 220 / 264 / 84 | **222 / 264 / 84** |
+
+### The finding: two censuses of one class, and neither is wrong
+
+§1 derives the queue's largest entry by asking each **refusal sentence** which window class it
+names, and puts `ij.plugin.frame.PlugInFrame` at six labels.
+`tests/test_paste_controller.py` §6 derives the same class from `command-inventory.tsv`
+instead — every row of the team's menu whose backing class is an ij1 class extending
+`PlugInFrame` — and gets **nine**:
+
+| the row | what the refusal census sees |
+| --- | --- |
+| `Commands...`, `Curve Fitting...`, `Monitor Memory...`, `ROI Manager...`, `Record...`, `Synchronize Windows` | six sentences naming the class |
+| `Image ▸ Adjust ▸ Line Width... ` | nothing — #406 built it |
+| `Image ▸ Adjust ▸ Color Threshold...` | nothing — the row runs, and its sentence fires only on an RGB arm the reference never takes |
+| `Edit ▸ Paste Control...` | nothing — **there was no module to write a sentence** |
+
+So the queue's six is the right answer to *how many labels are waiting on this class* and the
+wrong one to *how many rows the class backs*, and the difference is three rows invisible for
+three different reasons. That is not a defect in `live_refusals`: a census taken off the prose
+of the rows that stopped somewhere can only see the rows that stopped. **The correction is to
+derive the population from the inventory**, which is what §6 does and what any future *"this
+mechanism answers N labels"* should do before quoting the queue.
+
+§1's prediction — *"the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1"* — is untouched,
+and this addendum is the reason to read it narrowly: it is a prediction about the **queue** and
+it was never a statement about the class. #451's addendum qualified the same sentence from the
+window side (5 labels over 3 windows); this one qualifies it from the row side.
+
+### What this row is, above the window
+
+The whole class is 85 lines: a `Label`, a fourteen-item `Choice`, and one assignment to
+`ij.gui.Roi`'s paste-mode static. `command-effects.tsv:96` records one window gained, titled
+`Paste Control`, on both specimens — the same narrow cell `Line Width... ` has, and gradeable
+for the same reason.
+
+**`:46`'s `Roi.setPasteMode(Blitter.COPY)` is the one statement the cell cannot see, and it is
+dead on the first open of the window in a session.** `Roi.java:72` starts the field at
+`Blitter.COPY` and `Roi.java:2163` is `if (transferMode==pasteMode) return;`, so the
+constructor's only statement about the model does nothing at all until a user has picked
+*Blend* and closed the window. Two consequences follow from one guard fourteen lines above it:
+a second click while the window is up returns at `:20` and **does not** reset the mode, and a
+close-then-reopen does. Neither is visible in any committed cell, which is why
+`tests/test_paste_controller.py` §4 asserts them against the source and says so.
+
+**The widget is never seeded from the model.** `:43` is `pasteMode.select("Copy")`, a string
+literal, where `LineWidthAdjuster.java:56` seeds its text field from `Line.getWidth()`. Two
+`PlugInFrame` rows, two directions, and this one silently loses the user's setting on reopen.
+
+### Three smaller readings
+
+* **The mechanism is a window, not a window plus a thread.** `ui/line_width_adjuster.py` spends
+  half its length on a `Runnable` worker because a slider dragged across 300 values would run
+  300 `updateWideLine`s on the event thread. `PasteController` implements `ItemListener` and
+  nothing else (`:10`). So the two rows that now run on this frame are the two ends of what a
+  `PlugInFrame` subclass costs, and the second one is what makes that claim measurable.
+* **`ij.gui.Roi.pasteMode` is write-only here and that is finished work.** ij1's two readers are
+  `Roi.endPaste` (`:1762`) and `ImagePlus.paste` (`ImagePlus.java:2972`), both on the clipboard
+  path, and `Edit ▸ Paste` does not run in this port. `ij1/options.py`'s ruling — *writing the
+  value ij1 writes is the row's job, and having a reader for it is the other row's job* — is
+  the fourth time `ij1/roi.py` has had to make it. The instance `Roi.getPasteMode()` is **not**
+  transcribed, because it answers `NOT_PASTING` unless the selection holds a clipboard;
+  `ij1/image_plus.trim_processor` already names that absence from the other side.
+* **This window is the only menu door to `Blitter.COPY_TRANSPARENT`.**
+  `ij1/blitter.MODES_NOT_REACHED` pins `COPY_INVERTED` and `COPY_TRANSPARENT` as the two modes
+  `ImageCalculator.getBlitterMode` never returns. Item 3 of this `Choice` returns one of them,
+  so that pin is a claim about `Image ▸ Calculator...` and not about the port — and
+  `COPY_INVERTED` is the one of `Blitter`'s fifteen modes no menu row in this tree can select.
+
+### What this leaves behind
+
+* **`IJ.register` is reached by two rows now, and `ij1/ij.py` said one.** Its docstring read
+  *"`Add Specified Noise...` is the only row in the menu that makes the call"*;
+  `PasteController.java:24` is the second. Corrected, and the sites are now derived out of
+  `git ls-files` by `tests/test_paste_controller.py` §7 rather than named, so the third row to
+  make the call moves a number instead of stranding another sentence.
+* **The six refusing labels are unmoved for the sixth landing running.** §1's *"the queue's
+  largest entry grows where the built class is not"* holds again — this row was never in the
+  entry to leave it.
+* **`Prefs`' location family is still absent and this row does not want it.**
+  `PasteController` declares no `LOC_KEY` and its `close()` is two statements, so the excuse
+  `ij1/line_width_adjuster.py` has to make for an empty `prefs=` cell is one this row does not
+  need. `Monitor Memory...`'s cell is still where that absence would show.
+* **The frame still has no icon**, because the application has none. §2, unchanged.

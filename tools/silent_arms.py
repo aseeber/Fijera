@@ -289,7 +289,24 @@ WINDOW = 4
 #: readings this comment records is 103/43, 127/47, 144/50, 179/63, 215/70 and now 257/73 —
 #: about 2.4 rising to about 3.5, drifting one way and never back, so a clause set above the
 #: larger part now sits above more than three quarters of the corpus.
-POPULATION_FLOOR = 300
+#: **350 with [#330](https://github.com/aseeber/PyFiji/issues/330)**, forced a sixth time and
+#: by the *smallest* contribution the forcing ticket has ever made: `block` 257 -> 302 and
+#: `inline` 73 -> 87 over the landings since #320, of which **four block sites and two inline
+#: ones are this ticket's two modules**. Take those six away and `block` is 298 — *two* short
+#: of the old floor, which is #320's own entry happening again one notch tighter: that ticket
+#: found the corpus one marker item from forcing the bound, and this one finds it two. Twice
+#: running the ticket that trips this clause is not the ticket that filled the corpus, which
+#: is the third paragraph's sentence with a mechanism attached: **the bound is forced by
+#: whoever arrives after the drift, not by whoever caused it.** Set above 302 with the same
+#: headroom — about a sixth — for the sixth time, and nothing in the six new sites is a
+#: finding. The `block`-over-`inline` ratio across the seven readings this comment records is
+#: 103/43, 127/47, 144/50, 179/63, 215/70, 257/73 and now 302/87 — 2.40, 2.70, 2.88, 2.84,
+#: 3.07, 3.52 and now **3.47**, the first reading that did not rise. #335's entry called the
+#: drift *"one way and never below"* and #320's repeated it; it has stopped, and the honest
+#: reading is that fourteen new inline markers over these landings is what stopped it rather
+#: than anything about the corpus changing character. The clause is unaffected either way: set
+#: above the larger part, it still sits above three quarters of the corpus.
+POPULATION_FLOOR = 350
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
@@ -798,7 +815,27 @@ POPULATION_FLOOR = 300
 #: can interrupt*, this one says *unreachable because the module does the thing and only the
 #: display is missing*, which is the loosest the bound has been on a single row and still a
 #: row worth looking at. The module contains no `raise NotTranscribed` of any kind.
-ROW_EXPOSURE = 121
+#:
+#: **121 -> 122 with [#330](https://github.com/aseeber/PyFiji/issues/330)**, one row —
+#: `Edit ▸ Paste Control...`. `ij1/paste_controller.py` names four absences and declares no
+#: `MECHANISM_GAPS` entry, so the row satisfies both halves. **A third consecutive entry of
+#: the same shape**, which is now the thing worth recording rather than the row: #411, #448
+#: and this are three landings in a row where a module that refuses *nothing* joins an
+#: exposure bound, because the bound's two halves are *names an absence* and *declares no
+#: gap*, and a fully-transcribed class satisfies both.
+#:
+#: The four here are `Recorder.record`, `GUI.scale`, `Prefs`' location family and the instance
+#: `Roi.getPasteMode`, and **only the last is a real gap in what this row does**: the first is
+#: ruled out for the whole port by `ij1/generic_dialog.py`, the second is a no-op at
+#: `Prefs.getGuiScale()==1` under ADR 0001, and the third is a family this class never uses —
+#: it declares no `LOC_KEY`, so the absence is named to contrast with the row one menu away
+#: that does. `Roi.getPasteMode` is the honest one and it is not reachable from here either:
+#: it answers `NOT_PASTING` unless the selection holds a clipboard, and `Edit ▸ Paste` does
+#: not run. So the bound is loose by one row for the third time running, and the reading to
+#: carry forward is the one #448's entry started: **a row joining this bound is not evidence
+#: of a gap, it is evidence that somebody wrote the absences down**, which is the behaviour
+#: the tool exists to reward.
+ROW_EXPOSURE = 122
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

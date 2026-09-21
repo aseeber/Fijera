@@ -1359,7 +1359,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: row — so a module can be the reason a refusal exists and carry none of it. And a
 #: `MODULES` +1 with a `WHOLE_BODY_REFUSALS` +0 is now reachable two different ways: #448's
 #: file had no refusal at all, and this one's has its refusal somewhere else.
-MODULES = 220               # .py files under src/pyfiji that parse
+#: **[#330](https://github.com/aseeber/PyFiji/issues/330) moves the first by *two* and
+#: neither of the other two, which no landing on this list has done:**
+#:
+#:     new modules    ij1/paste_controller.py, ui/paste_controller.py  -- one running label
+#:     new raises     none
+#:
+#: Two files for one row, which is what a `ij.plugin.frame.PlugInFrame` row costs in this port
+#: and what #406 set up: the decision lives in `ij1/` and the widgets in `ui/`, so the second
+#: `PlugInFrame` row arrives as a pair exactly as the first did. #448's entry above is the
+#: same corner at +1 — a file carrying a row that runs and no sentence of refusal — and the
+#: reading this adds is that the corner has a **size**, and that the size is a property of the
+#: mechanism rather than of the class: `ij.plugin.filter.UnsharpMask` is one file because a
+#: `PlugInFilter` has no window, and this class is two because its whole command is one.
+#:
+#: **And the +0 on both refusal pins is a stronger claim here than it was for #448.** That
+#: ticket's class was transcribed whole, so there was nothing left to refuse. This one is
+#: transcribed whole *and* it writes a new static into `ij1/roi.py` — `set_paste_mode` and
+#: `get_current_paste_mode`, two defs added to a file that already raises `NotTranscribed` in
+#: four places — without either of them needing a sentence, because `ij.gui.Roi`'s paste-mode
+#: field had no unbuilt neighbour. A landing can add defs to a refusing file and move
+#: `REFUSING_DEFS` by nothing.
+MODULES = 222               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 264         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 84    # of those, the ones `claim_audit.refusing_functions` also sees
 
