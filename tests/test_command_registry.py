@@ -1220,7 +1220,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `Remove Outliers...` name that method in sentences of their own. The mechanism's labels
     # and a sentence's labels are two counts; `tests/test_translator.py` asserts both as sets,
     # which is the shape an ordinal cannot have.
-    assert sum(counts) == len(live) == 124, (
+    #
+    # **124 -> 125 with [#339](https://github.com/aseeber/PyFiji/issues/339), and `sources`
+    # gains `PluginInstaller.java`.** `Plugins > Install... ` joins `ij.io.SaveDialog`, which
+    # goes from twelve labels to thirteen and stays the queue's second-largest entry behind
+    # `a non-image top-level window`. What is worth reading here is *which* entry it joined:
+    # #315's residue had this row pre-assigned to `a menu bar that gains a row after the
+    # build`, on the true observation that `PluginInstaller.java:97` is that mechanism's third
+    # ij1 door. The row never reaches it — `install`'s destination fork falls through to a
+    # **second** chooser at `:86`, eleven lines above — so a pre-assignment made from a call
+    # graph put the row in the wrong queue, and only driving the fork per filename could tell.
+    # `plugin_installer.DESTINATION_SHAPES` is that drive; `docs/wayfinder/install-row.md` is
+    # the reading.
+    assert sum(counts) == len(live) == 125, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1597,7 +1609,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # `ColorPicker.java`' two rows do above. `PlugInFrame.java` is in this
                        # set because a *built* class's file could be pointed at; there is no
                        # line of `PlugInDialog` in this port to send anyone to.
-                       "ContrastAdjuster.java"}, sources
+                       "ContrastAdjuster.java",
+                       # **Forty-six as of
+                       # [#339](https://github.com/aseeber/PyFiji/issues/339)**, whose one
+                       # row adds one, the refusing class's own — the `ThreadLister`
+                       # convention, with the file spelled rather than bare because the
+                       # sentence points at **three** statements of it and the whole of the
+                       # ruling is the distance between two of them: the `new SaveDialog` at
+                       # `PluginInstaller.java:86`, the fork above it at `:61-91`, and the
+                       # `Menus.updateImageJMenus()` at `:97` that the row's other two arms
+                       # stop on. A bare `:86` would have made the arithmetic unreadable.
+                       #
+                       # **`Menus.java` is not re-cited and `SaveDialog.java` never joins**,
+                       # and the pair of absences is the rule twice over. The first is #315's
+                       # case from the other side: this sentence names the menu rebuild as
+                       # the gap it is *not* waiting on, so it spells the call and no file.
+                       # The second is `writer.py`'s twelve rows' shape — `ij.io.SaveDialog`
+                       # is named as a class with no line, because there is no line of it in
+                       # this port to send a reader to.
+                       "PluginInstaller.java"}, sources
 
 
 # ---------------------------------------------------------------------------

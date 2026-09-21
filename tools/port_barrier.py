@@ -1380,9 +1380,30 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: four places — without either of them needing a sentence, because `ij.gui.Roi`'s paste-mode
 #: field had no unbuilt neighbour. A landing can add defs to a refusing file and move
 #: `REFUSING_DEFS` by nothing.
+#: **[#339](https://github.com/aseeber/PyFiji/issues/339) is the mirror of #330 and the
+#: fifth corner: both refusal pins move and `MODULES` does not, which is also new:**
+#:
+#:     no new module  ij1/plugin_installer.py grew from one method to seven
+#:     new raises     PluginInstaller.install        -- three sites, one def, guarded
+#:                    PluginInstaller.get_tool_name  -- a docstring and a raise
+#:
+#: Every entry above this one either added a file or added a file *and* a refusal. This
+#: ticket added neither file: `ij1/plugin_installer.py` has been in the package since #48
+#: for the static `download` that `Cache Sample Images ` borrows, and what #339 did was
+#: bring `run`, `install`, `download(File)`, `savePlugin`, `validExtension` and
+#: `errorMessage` down beside it. So a **row can be answered with no module at all** — the
+#: exact inverse of #330's entry, where two modules arrived for a row that needed no
+#: sentence.
+#:
+#: `REFUSING_DEFS` +2 against **three** raise sites is the other half. `install` carries one
+#: sentence per arm of `PluginInstaller.java:61-91` and all three are in one `def`, which is
+#: the pin's own rule — it counts *defs*, not raises — and is why the number below is not a
+#: count of this row's gaps. `WHOLE_BODY_REFUSALS` +1 is `get_tool_name` alone: `install`
+#: transcribes twenty-odd statements above its first raise, so it is not a whole body, and
+#: the two pins moving by different amounts is what says the class is mostly built.
 MODULES = 222               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 264         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 84    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 266         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

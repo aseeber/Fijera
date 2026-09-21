@@ -1423,7 +1423,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             "FileSaver." + "saveAsRaw", "FileSaver." + "saveAsZip",
             "FileSaver." + "saveAsBmp", "FileSaver." + "saveAsPng",
             "FileSaver." + "saveAsPgm", "FileSaver." + "saveAsFits",
-            "ij.io." + "Image" + "Writer"})
+            "ij.io." + "Image" + "Writer",
+            # **#339's one, and it arrived by a route this set has not had: a sentence that
+            # was *deleted* and a `def` that was *added*, on one commit.**
+            # `Plugin` + `Installer.install` has been named in a refusal since #43 —
+            # `ij1/opener.py`'s `.jar`/`.class` arm read *"a jar or class goes to
+            # PluginInstaller.install (Opener.java:93)"* — and it stayed out of this set the
+            # whole time, because `transcribes` asks whether the port has a `def` of that
+            # name and it did not. #339 removed that sentence entirely (the arm now calls the
+            # class ij1 names) and transcribed `install`, so the name joins here on the
+            # commit that stopped a *caller* from claiming it and started the class claiming
+            # it itself.
+            #
+            # It is `Batch` + `Measure.run`'s shape otherwise — the refusing class's own
+            # method, named so the sentence can say where the row stops — with the difference
+            # that this row stops in **three** places and the sentence names the method once
+            # for all of them: `PluginInstaller.java:86`, `:64` and `:73` are one `def`, and
+            # which of the three a click meets is decided by the file name it was handed. So
+            # the residue gains one member for a row with three gaps, which is the inverse of
+            # #449's ten members for ten rows with one gap each.
+            "Plugin" + "Installer.install"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "
