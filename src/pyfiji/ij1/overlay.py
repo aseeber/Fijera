@@ -39,6 +39,12 @@ WHAT IS NOT HERE
 `indexOf`, `contains`, `measure`. None is reached from `Duplicator`, and ADR 0007 §6 already
 declines the properties they are about. `duplicate()` is here only because `crop_rect`'s
 `bounds==null` arm is a call to it (`:224-225`).
+
+**The first four of those are a refused row and not only a gap**, since
+[#318](https://github.com/aseeber/PyFiji/issues/318): `Image > Overlay > Labels...` is the
+dialog over them, `ij1/overlay_labels.py` is where it stops, and its `MENU_GAPS` sentence is
+what a click now says. Read that module before moving ADR 0007 §6 — the row it refuses is
+the one that would have forced the move, and it found a second absence under the properties.
 """
 from __future__ import annotations
 

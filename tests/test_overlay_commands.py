@@ -543,18 +543,27 @@ def test_set_position_reads_the_default_rois_position_and_nothing_else():
     assert third.position == 0, "stackSize==1, so :260 is false whatever the default says"
 
 
-def test_create_overlay_is_an_empty_list_and_labels_is_the_row_that_could_move_it():
-    """`OverlayLabels.createOverlay()` reduced to ADR 0007 §6's list, with its writer named.
+def test_create_overlay_went_home_to_its_own_class_and_this_one_still_reaches_it():
+    """`createOverlay` is `ij.plugin.OverlayLabels`' method and lived here until #318.
 
-    The reduction is exact only while `defaultOverlay`'s label, font and background properties
-    are at their defaults, and the one writer of those is `Image > Overlay > Labels...` -- a
-    row on `ij.plugin.OverlayLabels`, which is a different class and another ticket's. So the
-    second half of this test is the thing that would have to change first: that row is still
-    unbuilt, and the day it is not, ADR 0007 §6 is the decision that moves.
+    It was in this module for the ordinary reason a method of a class nobody had written
+    lives in its one caller. #318 wrote the class -- as a refusal, `ij1/overlay_labels.py` --
+    and took the method with it, so what this file owns now is the **call site** and nothing
+    else. The three negatives below are the registry half: one label, one owner, and it is
+    not this one.
+
+    That ticket also answered the question the old version of this test was holding open. It
+    said *"the day it is not unbuilt, ADR 0007 §6 is the decision that moves"*; the row is no
+    longer unbuilt and ADR 0007 §6 did **not** move, because the arm the reference measured
+    binds the image's overlay rather than the class's static. `tests/test_overlay_labels.py`
+    is where that is asserted.
     """
-    assert overlay_commands.create_overlay() == []
+    from pyfiji.ij1 import overlay_labels                        # noqa: PLC0415
+
+    assert overlay_labels.create_overlay() == []
+    assert not hasattr(overlay_commands, "create_overlay")
     factory, _entry = executer.COMMANDS["Labels..."]
-    assert factory.__name__ == "NotBuilt"
+    assert factory.__name__ == "NeedsMechanism"
     assert "Labels..." not in overlay_commands.MENU_ROWS
     assert "Labels..." not in overlay_commands.MENU_GAPS
 

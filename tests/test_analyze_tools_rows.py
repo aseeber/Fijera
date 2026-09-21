@@ -253,8 +253,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # by a constructor call rather than by a `super(` -- so these three rows, whose own
     # sentences all stop at `super(title)` in `PlugInFrame`, are again unaffected. The
     # derivation above is what says so rather than this comment.
+    #
+    # **28 unmoved and `MECHANISM_NAMES` 36 -> 37 with
+    # [#318](https://github.com/aseeber/PyFiji/issues/318)**, which is #380's and #315's
+    # parting once more and from the side that leaves these three rows alone twice over:
+    # `Image > Overlay > Labels...` names `an overlay's label properties`, so the alphabet
+    # grows, and the thing it waits on is five fields rather than a window, so this entry does
+    # not. Four consecutive tickets have now added a name without touching the largest entry.
     assert ranked[MECHANISM] == 28
-    assert len(cs.MECHANISM_NAMES) == 36
+    assert len(cs.MECHANISM_NAMES) == 37
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

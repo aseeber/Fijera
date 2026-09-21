@@ -103,7 +103,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         line_width_adjuster,
                         lut_loader, macro_installer, macro_runner, memory_monitor, menus,
                         new_plugin, options, recorder,
-                        overlay_commands, particle_analyzer, prefs,
+                        overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, rotator, salt_and_pepper,
                         scale_dialog, scaler, specify_roi, straightener,
@@ -5170,6 +5170,38 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # no `MENU_ROWS` at all, so no arm of it is built and
                                   # none is an unbuilt arm of a built class.
                                   - (len(writer.MENU_GAPS) - 1)
+                                  # **`- len(overlay_labels.MENU_GAPS)` as of
+                                  # [#318](https://github.com/aseeber/PyFiji/issues/318)**,
+                                  # one row off `NotBuilt` and none onto `runs` — the tenth
+                                  # `MENU_GAPS`-only term, after `new_plugin`'s, `commands`',
+                                  # `profiler`'s, `ROI_DEFAULTS_ROWS`, `printer`'s,
+                                  # `compiler`'s, `next_image_opener`'s, `convolver`'s and
+                                  # `command_lister`'s.
+                                  #
+                                  # **It is the first term here whose mechanism is neither a
+                                  # widget nor a class but a decision of this project's own.**
+                                  # `Image ▸ Overlay ▸ Labels...` stops at the first statement
+                                  # of `showDialog`, which reads five properties ADR 0007 §6
+                                  # declined when it made an image's overlay a plain list.
+                                  # Every `MENU_GAPS`-only term above waits on something ij1
+                                  # has and PyFiji has not built; this one waits on something
+                                  # PyFiji decided not to have, and the sibling row under
+                                  # `- len(overlay_commands.MENU_GAPS)` inside
+                                  # `OVERLAY_COMMANDS_ROWS` writes the same five from a
+                                  # dialog class instead.
+                                  #
+                                  # **`BACKLOG_ROWS` and `BACKLOG_GROUPS` do not move**, and
+                                  # that is the term's whole character rather than an
+                                  # omission: `NeedsMechanism` is inside `command_survey
+                                  # .BACKLOG`, so the row is still in the backlog and
+                                  # `Image ▸ Overlay @ invariant` still has it. What moves is
+                                  # `cs.tickets`, because `destination_check` counts
+                                  # `NeedsMechanism` as discharged in place.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: the module declares no
+                                  # `MENU_ROWS`, so it has no built class for an arm to be
+                                  # unbuilt against.
+                                  - len(overlay_labels.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

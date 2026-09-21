@@ -650,7 +650,44 @@ DECLINES = (
 #: this band's rate that is roughly 18.7 MB and **+55%** on today's tree. That figure is worth
 #: less than the one above it: the rate is set by how wide each remaining class has to be
 #: measured, and nothing here predicts that.
-TRACKED_BYTES = 33_896_073
+#: **6 landings** later (2026-09-20, all of them one day) the staged index is 35_620_314, so
+#: **+1_724_241 (+5.1%)** against the recorded figure. Five are committed and were summed with
+#: `git ls-tree -r -l <rev>`; the sixth is this landing, read off the index because it has not
+#: been committed yet. Largest first:
+#:
+#:   +610_589  3fb4dbb  #411, `ij.plugin.filter.BackgroundSubtracter`: one row, a 6,856-colour sweep
+#:   +389_959  2538752  #431, `ij.plugin.filter.Rotator`: one row that stops at a scrollbar
+#:   +309_075  e75ad99  #366, `ij.plugin.GaussianBlur3D`: one row through two doors
+#:   +226_410  fd33f19  #446, `ij.plugin.filter.Transformer`: four rows, one argument
+#:   +125_395  0ea00a3  #449, `ij.plugin.filter.Writer`: ten rows, one missing chooser
+#:    +54_140  (staged) #318, `ij.plugin.OverlayLabels`: one row, refused, no reference at all
+#:
+#: (The six deltas sum to 1_715_568 rather than to 1_724_241, and the 8_673 between them is the
+#: gap between the recorded figure and `a77690b`'s committed tree — the band above read its last
+#: entry off a staged index, as this one does. Stated rather than quietly reconciled: a figure
+#: re-measured from two different snapshots owes the reader the offset.)
+#:
+#: **Six of six are row landings, the harness is +0 for a fourth consecutive band, and the
+#: per-landing figure is 287 KB** against 260 in the band above. But the mean is the wrong
+#: statistic for this one, and the entry that says so is the smallest in it.
+#:
+#: **#318 is 54 KB — a fifth of the band's mean and an eleventh of its largest — and it is the
+#: control the band above asked for.** That entry corrected the unit from *rows* to
+#: *landings* and then said the landing unit has a second term under it, **reference cells**,
+#: on the evidence that a widely-measured one-row class costs more than a narrowly-measured
+#: nine-row one. A control for that claim is a landing with **zero** new reference cells, and
+#: this is one: an invariant row's evidence is already committed
+#: (`docs/wayfinder/command-effects.tsv:245`), the ruling was taken from ij1's source with no
+#: launch, and what landed is a module, a test file, one regenerated asset line and an index
+#: entry. So the second term is not a correction to the rate — it **is** the rate, and 54 KB
+#: is what a landing costs when you subtract it.
+#:
+#: The queue holds **69** tickets — read it off `tests/test_menus.py`'s `TICKETS`, which
+#: `command_survey` derives — and at this band's mean that is roughly 19.8 MB and **+56%** on
+#: today's tree. That figure is worth exactly as little as the one above it said: the mean is
+#: set by how wide each remaining class has to be measured, this band's own smallest entry is
+#: a fifth of it, and nothing here predicts which of the 69 are which.
+TRACKED_BYTES = 35_620_314
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

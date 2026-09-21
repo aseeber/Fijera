@@ -465,7 +465,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: #331's evidence, unchanged — whatever moved sits *above* the mechanisms, and identifying
 #: which 2 of the 422 rows it was is a `--witness` per row rather than a reading of this
 #: table.
-DIGEST = "4b332a989cac9f765baf6f3fba06961e234c065c3a8aa07ba3fab876bb27612c"
+DIGEST = "9dee6ae4ae257781f2a820563d7a4d7637448a597e6bee5500724f5f351285e2"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -672,6 +672,34 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # `ij.io.SaveDialog` above, so the two entries have opposite shapes on purpose.
     "ij.gui.RoiProperties": frozenset({
         ("ij.gui.RoiProperties", "showDialog"),               # RoiProperties.java:64
+    }),
+    # `Image ▸ Overlay ▸ Labels...`, [#318](https://github.com/aseeber/PyFiji/issues/318).
+    # **Both directions, where `a processor-level threshold` above seeds only one** — and the
+    # contrast is the reading rather than a difference in taste. That entry says *"the two
+    # getters and not `setThreshold`, which is the direction the row needs: a row that only
+    # ever wrote the field would not be blocked by its absence"*. This row does both:
+    # `OverlayLabels.showDialog:47-52` reads all five to fill six widgets, and
+    # `dialogItemChanged:93-100` writes all five back. So a class reaching only the setters
+    # really does reach this mechanism, and `ij.plugin.GelAnalyzer` is the specimen —
+    # `updateRoiList` calls `drawLabels(true)`, `setLabelColor` and `drawBackgrounds(true)`
+    # (`GelAnalyzer.java:253-255`) and reads nothing.
+    #
+    # `setLabelFont`'s two overloads are one node, which is `GenericDialog.addSlider`'s case;
+    # `scalableLabels()` (`:487`) is deliberately out, because it is the sixth property and no
+    # widget of this dialog can move it — `:100` calls the one-argument `setLabelFont`, which
+    # leaves `scalableLabels` alone (`:405-407`). A site nothing in the row can reach would
+    # make a class that touches only *that* field read as waiting on this row's mechanism.
+    "an overlay's label properties": frozenset({
+        ("ij.gui.Overlay", "getDrawLabels"),                  # Overlay.java:374
+        ("ij.gui.Overlay", "getDrawNames"),                   # Overlay.java:385
+        ("ij.gui.Overlay", "getDrawBackgrounds"),             # Overlay.java:393
+        ("ij.gui.Overlay", "getLabelColor"),                  # Overlay.java:401
+        ("ij.gui.Overlay", "getLabelFont"),                   # Overlay.java:431
+        ("ij.gui.Overlay", "drawLabels"),                     # Overlay.java:370
+        ("ij.gui.Overlay", "drawNames"),                      # Overlay.java:378
+        ("ij.gui.Overlay", "drawBackgrounds"),                # Overlay.java:389
+        ("ij.gui.Overlay", "setLabelColor"),                  # Overlay.java:397
+        ("ij.gui.Overlay", "setLabelFont"),                   # Overlay.java:405,409
     }),
     # `File ▸ Close` and `File ▸ Close All`,
     # [#305](https://github.com/aseeber/PyFiji/issues/305). **One method, and the one method

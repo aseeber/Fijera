@@ -1169,7 +1169,28 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # one meets its own encoder, and only `Tiff...` has a built one. `PlugInFilterRunner`'s
     # 105-to-1 is the precedent and this is the same shape measured in advance rather than
     # after the fact — `docs/wayfinder/writer-rows.md` §6.
-    assert sum(counts) == len(live) == 119, (
+    #
+    # **119 -> 120 with [#318](https://github.com/aseeber/PyFiji/issues/318)**, one label —
+    # `Image ▸ Overlay ▸ Labels...` — under a name no entry here had, `an overlay's label
+    # properties`. It is the first arrival since #307 whose mechanism is neither a class nor a
+    # widget but an **ADR 0007 consequence**, and only the second ever: `a processor-level
+    # threshold` is the other, and both are fields this project decided live somewhere ij1 did
+    # not put them.
+    #
+    # It is also the first arrival that makes the queue's own ranking say something about a
+    # *submenu*. `Image ▸ Overlay` now holds nine of these 120 across five names, and the two
+    # that write the same `Analyzer.drawLabels` static are filed apart on purpose:
+    # `Overlay Options...` under `ij.gui.RoiProperties`, because it stops at a dialog, and this
+    # one under the properties, because it stops at the values.
+    #
+    # `sources` gains **two**, and the pair is `About ImageJ...`' shape exactly:
+    # `OverlayLabels.java` because the refusing class is the sentence's subject and the
+    # sentence has to say which statements read and write the five, and `Overlay.java` because
+    # the fields themselves are declared in somebody else's class and a reader who wants to
+    # see what is missing has to be sent there. `ImageRoi.java`'s rule does not exempt the
+    # second: PyFiji **has** lines of `ij.gui.Overlay` — `ij1/overlay.py` is 280 of them — so
+    # there is a file to point at, which is the whole difference.
+    assert sum(counts) == len(live) == 120, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1359,6 +1380,13 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        "FileSaver.java", "ImageJ.java", "RankFilters.java",
                        "Analyzer.java", "ResultsTable.java",
                        "Hotkeys.java", "Menus.java",
+                       # [#318](https://github.com/aseeber/PyFiji/issues/318)'s two, from one
+                       # sentence -- see the paragraph above the count. `Overlay.java` is the
+                       # first file here named for a **field declaration** rather than for a
+                       # statement an arm stops at or a call it stops on, and the reason is
+                       # that the mechanism itself is a field: a sentence about five absent
+                       # properties has nowhere else to point.
+                       "OverlayLabels.java", "Overlay.java",
                        # **`FFT.java` LEFT THIS SET with
                        # [#352](https://github.com/aseeber/PyFiji/issues/352), and it is the
                        # first departure since #158's** -- the paragraph above is written
