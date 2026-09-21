@@ -748,6 +748,20 @@ MECHANISM_NAMES = (
     # `RoiProperties("Overlay Options", imp, roi)` (`:413`), and the title is what selects the
     # four overlay-wide checkboxes that decide this row's measured cell.
     ("ij.gui.RoiProperties", r"ij\.gui\.RoiProperties"),
+    # [#318](https://github.com/aseeber/PyFiji/issues/318)'s one, `Image ▸ Overlay ▸
+    # Labels...`, and it is **the second entry here that is an ADR 0007 consequence** —
+    # `a processor-level threshold` above is the first and is the precedent for the name as
+    # well as for the shape. The gap is five fields (`Overlay.java:15-19`) that this project
+    # decided live nowhere, not `ij.gui.Overlay`, which `ij1/overlay.py` builds two hundred
+    # lines of; naming the class would price those lines at one row, which is
+    # `ImagePlus.flatten`'s ruling one class along.
+    #
+    # **Its sibling row in the same submenu names a class and this one cannot**, which is the
+    # cleanest reading of why the two entries differ: `Overlay Options...` stops at a dialog
+    # PyFiji has not got and `Labels...` stops at the values a dialog it *can* draw would put
+    # in six widgets. Both end up writing the same `Analyzer.drawLabels` static, one field
+    # further down.
+    ("an overlay's label properties", r"overlay's label properties"),
     # [#305](https://github.com/aseeber/PyFiji/issues/305)'s four, over six of
     # `ij.plugin.Commands`' seven unbuilt rows — the seventh, `Startup Macros...`, ends in an
     # `Editor` and so needed no name at all, which is #288's *"eight refusals cost four

@@ -119,6 +119,12 @@ a processor-level threshold	method	422	0	422
 a processor-level threshold	guarded	421	1	422
 a processor-level threshold	partial	367	55	422
 a processor-level threshold	sealed	337	85	422
+an overlay's label properties	name	66	356	422
+an overlay's label properties	class	422	0	422
+an overlay's label properties	method	422	0	422
+an overlay's label properties	guarded	421	1	422
+an overlay's label properties	partial	370	52	422
+an overlay's label properties	sealed	333	89	422
 an unmeasured Java2D advance	name	15	407	422
 an unmeasured Java2D advance	class	422	0	422
 an unmeasured Java2D advance	method	422	0	422

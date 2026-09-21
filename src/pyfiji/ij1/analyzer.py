@@ -133,8 +133,11 @@ NOT TRANSCRIBED, each named rather than dropped
     not have shipped as a row that quietly fills a table nobody can see.
   * **`addRoiToOverlay`** (`:119-147`) — reached only when the `ADD_TO_OVERLAY` bit is set,
     which only `doSetDialog` sets, and it ends in `Overlay.drawLabels`/`drawNames`/
-    `drawBackgrounds`, three flags `ij1/overlay.py` carries and `ui/canvas.py` cannot
-    paint.
+    `drawBackgrounds`, three flags `ij1/overlay.py` **declines** under its own *WHAT IS NOT
+    HERE* and `ui/canvas.py` could not paint if it had them. (*Carries* until
+    [#318](https://github.com/aseeber/PyFiji/issues/318), which read the sentence while
+    refusing the one row that writes the three, and found the second clause right and the
+    first exactly backwards — `ij1/overlay_labels.py` is the refusal and ADR 0007 §6 is why.)
   * **`IJ.register(Analyzer.class)`** (`:94`) — ij1's class-unloading guard. PyFiji's
     modules are imported once and never discarded, so there is nothing to register.
   * **`getRedirectStats` and `getRedirectImageOrStack`** (`:332-378`) — the redirect
@@ -223,6 +226,11 @@ _load_statics()
 #: `:19`, `private static boolean drawLabels = true` — read by `addRoiToOverlay` and
 #: written by `Image > Overlay > Labels...`. `tools/image_census.py` names this field as the
 #: one `Overlay Options...` leaks across a census walk.
+#:
+#: **`true` here and `false` on a fresh `Overlay`** (`Overlay.java:15`), and
+#: `OverlayLabels.java:93-94` is the only place in ij1 that makes the two agree — inside a
+#: guard a dialog dismissed unchanged does not pass. `ij1/overlay_labels.py` refuses that
+#: row, so in PyFiji the two never meet.
 _draw_labels = True
 
 #: `:38`, `private static boolean unsavedMeasurements`. Set by `incrementCounter` and by
@@ -477,9 +485,13 @@ def add_to_overlay() -> bool:
 def draw_labels(b: bool) -> None:
     """`drawLabels(boolean)`, `:1060-1062`.
 
-    `Image > Overlay > Labels...` is the caller ij1 has and `overlay_commands.py` names it:
-    a private static this row sets and no `reset()` restores, which is why
+    `Image > Overlay > Labels...` is the caller ij1 has and `ij1/overlay_labels.py` is where
+    PyFiji refuses it: a private static that row sets and no `reset()` restores, which is why
     `tools/image_census.py` carries it as the census walk's one leaking field.
+
+    **So this setter has no live caller here and is not dead vocabulary either.**
+    `set_measurement` above writes the same global on the `ADD_TO_OVERLAY` arm, which is what
+    keeps the field itself reachable; what refuses is the one door that would set it *false*.
     """
     global _draw_labels
     _draw_labels = b
