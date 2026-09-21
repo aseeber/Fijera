@@ -63,8 +63,10 @@ NOT TRANSCRIBED, and each is named rather than approximated
   `gaussian_blur`'s docstring says the same of its own two.
 * `:80`, `IJ.register(this.getClass())` — garbage-collection protection for the two statics.
   Module state outlives the process here; `image_math.ImageMath.setup` gives the reason.
-* `:97`, `gb.setNPasses(n)` reaches the progress bar and nothing else. The forward is
-  transcribed, the `ProgressBar` it ends at is `ij1/gaussian_blur`'s named absence.
+* `ij.gui.ProgressBar`, where the pass count `set_n_passes` forwards ends up. The forward
+  itself **is** transcribed — `gaussian_blur.GaussianBlur.set_n_passes` does the arithmetic
+  and `tests/test_unsharp_mask.py` grades it against the reference's `passes` group — so what
+  this line names is the bar and not the method.
 
 WHAT `sharpenFloat` DOES NOT DO
 ==============================
