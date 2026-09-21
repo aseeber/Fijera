@@ -685,8 +685,25 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # string `Interpreter` zero times, and the gate at `:75` is `IJ.recording()`, which is
     # `!GraphicsEnvironment.isHeadless() && Recorder.record` (`IJ.java:2578-2580`) rather than
     # an interpreter test — so there is no `isMacro` here for #447's blind spot to hide.
-    assert (recorder_hits, total) == (47, 222)
-    assert interpreter_hits == 29
+    # **47/222 -> 47/223 with [#428](https://github.com/aseeber/PyFiji/issues/428)**, the
+    # denominator only — and it is the reading above holding in its **negative** form, which
+    # #427's five landings and #330's positive confirmation between them never had a clean
+    # case of. `ij1/fractal_box_counter.py` builds a `GenericDialog` at `:50` with exactly two
+    # widgets, and it names `ij.plugin.frame.Recorder` nowhere: `addStringField` and
+    # `addCheckbox` are recorded *for* it by `getNextString`/`getNextBoolean` on the way out,
+    # so a class with a dialog and nothing else has nothing to write down. That is the whole of
+    # the rule — the recorder is named by classes that answer it themselves — with a class
+    # whose dialog is its only macro surface.
+    assert (recorder_hits, total) == (47, 223)
+    # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
+    # one** — which is this pin's own blind spot arriving for a third time and from the third
+    # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
+    # class has **no** `Interpreter` (`CurveFitter.java:143`'s field is filled only by
+    # `doFit(String)`, the macro-equation door this port does not build). So the word search
+    # counts a sentence whose whole content is *this is absent*, exactly as `ui/paste_controller`'s
+    # `close()` does one paragraph up and as #447's `IJ.isMacro()` did from the other side.
+    # Read both pins as *modules that mention the class*, never as *modules that use it*.
+    assert interpreter_hits == 30
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -707,7 +724,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # widening it has had, and it comes from a class with **no** `GenericDialog`. That is the
     # positive half of #427's reading: a dialog records for the class, a window does not, so
     # the recorder's reach grows fastest through the rows that draw their own widgets.
-    assert (before, before_interp) == (37, 24)
+    #
+    # 24 -> 25 with [#428](https://github.com/aseeber/PyFiji/issues/428), and `before` holds at
+    # 37 — the **mirror image** of #413's entry three paragraphs up, where `before` moved and
+    # this did not. `ij1/curve_fitter.py` is not one of that ticket's own modules and predates
+    # every one of them, so its new naming lands here as well as in `interpreter_hits`, and the
+    # gap the pair reads narrows by one for the first time since #446. It narrows on a sentence
+    # that says the class has no interpreter, which is why the paragraph beside
+    # `interpreter_hits` is worth reading before this number is used for anything.
+    assert (before, before_interp) == (37, 25)
     assert recorder_hits > interpreter_hits
 
 

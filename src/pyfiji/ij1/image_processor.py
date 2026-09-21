@@ -3579,8 +3579,14 @@ def is_binary(plane: Plane) -> bool:
     ij1's `ImagePlus.getProcessor` hands back a `ByteProcessor` for both `GRAY8` and
     `COLOR_256` (`image_plus.DTYPE`'s two `uint8` types), and the class is what decides.
 
-    One caller, `EDM.setup:130` (`edm.EDM.setup`), and it is a refusal: the four
-    `Process ▸ Binary` rows this project shows all stop here on both reference specimens.
+    **Two callers, and they use the same answer for opposite ends of a row.**
+    `EDM.setup:130` (`edm.EDM.setup`) is a refusal — the four `Process ▸ Binary` rows this
+    project shows all stop here on both reference specimens — and
+    `FractalBoxCounter.run:73` (`fractal_box_counter.FractalBoxCounter.run`) is a guard
+    *inside* a row that runs, raising the identical message one statement after it has
+    already deleted the image's selection
+    ([#428](https://github.com/aseeber/PyFiji/issues/428)). `tests/test_edm.py:301-337`
+    is what holds the two spellings of that message to one string.
     """
     from pyfiji.ij1 import byte_processor
 

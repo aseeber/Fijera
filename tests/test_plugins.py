@@ -689,11 +689,24 @@ def test_a_second_install_rereads_rather_than_serving_a_stale_module(tmp_path):
 
 def test_a_refusal_row_still_says_not_built_yet_and_names_itself():
     """Unchanged, and it is the majority case: for every row PyFiji has not built, the
-    clicked label **is** the raiser."""
+    clicked label **is** the raiser.
+
+    **The example was `Fractal Box Count...` until
+    [#428](https://github.com/aseeber/PyFiji/issues/428) built it**, which is this test's own
+    shape working as intended and is worth a line rather than a silent substitution: a named
+    row is a row a ticket can retire, and the suite says so by going red on the commit that
+    retires it. `Save XY Coordinates...` is its neighbour in the same submenu and is
+    [#408](https://github.com/aseeber/PyFiji/issues/408)'s — so the next ticket to take a row
+    out from under this assertion has one sentence to write and knows where.
+    """
+    label = "Save XY Coordinates..."
+    assert not executer.is_built(executer.COMMANDS[label][0], label), (
+        f"{label} is built now; point this test at another NotBuilt row and say which ticket "
+        f"moved it")
     IJ.logs.clear()
     IJ.statuses.clear()
-    executer.Executer("Fractal Box Count...")._run_reporting()
-    assert IJ.statuses[-1] == "Not built yet: Fractal Box Count..."
+    executer.Executer(label)._run_reporting()
+    assert IJ.statuses[-1] == f"Not built yet: {label}"
 
 
 def test_a_built_row_refusing_on_something_elses_behalf_names_the_gap(tmp_path):

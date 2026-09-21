@@ -93,7 +93,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         images_to_stack, next_image_opener, shadows,
                         stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
-                        frame_commands, gaussian_blur_3d, gel_analyzer,
+                        fractal_box_counter, frame_commands, gaussian_blur_3d, gel_analyzer,
                         hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -5313,6 +5313,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # no built class for an arm to be unbuilt against, and
                                   # `NeedsMechanism` is inside `command_survey.BACKLOG`.
                                   - len(plugin_installer.MENU_GAPS)
+                                  # **`- len(fractal_box_counter.MENU_ROWS)` as of
+                                  # [#428](https://github.com/aseeber/PyFiji/issues/428)**,
+                                  # one row off `NotBuilt` and onto `runs` — and the **first
+                                  # term here whose class raises `NotTranscribed` from inside
+                                  # a row that runs**. Every other `MENU_ROWS` subtraction
+                                  # above either refuses nothing or splits, with the refusing
+                                  # labels named in a `MENU_GAPS` term beside it;
+                                  # `FractalBoxCounter.plot` stops at `ij.gui.Plot` four
+                                  # methods below the click and no label declares it.
+                                  #
+                                  # That is honest here and would not be in general, which is
+                                  # the reason worth keeping: `command-effects.tsv:367` is
+                                  # `THREW` on both measured specimens and **neither reaches
+                                  # the refusal** — pass a stops at `isBinary` after the roi
+                                  # is already gone, pass b at the runner's type check. A
+                                  # `MENU_GAPS` entry would have refused at the door and made
+                                  # both cells unreachable, so the term is `MENU_ROWS` and
+                                  # `UNBUILT_ARMS` is untouched: one label, no
+                                  # `BUILT_LABELS`, `IJ_Props.txt:359` registers a bare class
+                                  # name, so there is no argument to have an unbuilt arm of.
+                                  - len(fractal_box_counter.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5920,6 +5941,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # and `Menus.java:146` registers a bare class name so there is
                                # no argument to have an unbuilt arm of.
                                + len(paste_controller.MENU_ROWS)
+                               # **`+ len(fractal_box_counter.MENU_ROWS)` as of
+                               # [#428](https://github.com/aseeber/PyFiji/issues/428)**, one
+                               # row, and the first class to arrive on this side **carrying a
+                               # `raise NotTranscribed` of its own**. #448's term directly
+                               # above is the opposite corner — a class that arrived with
+                               # none — and the pair is what says this side counts rows a
+                               # click reaches rather than classes with nothing left to build.
+                               #
+                               # What it adds beside the row is `ij.measure.CurveFitter`'s
+                               # `STRAIGHT_LINE` fit, whose `doFit` branch needs no
+                               # `Minimizer` at all (`CurveFitter.java:214-218`) — so a file
+                               # whose header had said for six tickets that *"the fitting is
+                               # not here and is not owed"* gained a fitter for a row that is
+                               # not `Analyze ▸ Calibrate...`.
+                               + len(fractal_box_counter.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -6831,7 +6867,18 @@ BACKLOG_GROUPS = 52
 #: because a sentence only exists where a module wrote one, and this row had no module.
 #: `tests/test_paste_controller.py` §6 is that derivation. **Read the ratio and never the
 #: pin** holds for an eighth entry, and the ratio here is the smallest it has been.
-BACKLOG_ROWS = 192
+#:
+#: **192 -> 191 with [#428](https://github.com/aseeber/PyFiji/issues/428)**, one row, and a
+#: ninth relation: the row that left this backlog is the first to leave it **carrying a raise**.
+#: `ij1/fractal_box_counter.py` transcribes `ij.plugin.filter.FractalBoxCounter` end to end
+#: except for `plot:216-220`, which is `ij.gui.Plot` and refuses — and the row is still `runs`
+#: rather than `an unbuilt arm`, because `executer.is_built` asks the class and the label and
+#: the raise is four methods down. What makes that honest rather than a loophole is the measured
+#: cell: `command-effects.tsv:367` is `THREW` on both specimens and **neither reaches the
+#: refusal**, so a `MENU_GAPS` entry would have refused at the door and made both cells
+#: unreachable. **Read the ratio and never the pin** holds for a ninth entry, and the ratio here
+#: is one row for 240 lines of transcription, 337 measured reference rows and a fitter.
+BACKLOG_ROWS = 191
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7646,8 +7693,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: *group* key by #328 long before this row was built, so retiring
 #: `ij.plugin.filter.UnsharpMask` takes a class ticket out of the count and leaves both
 #: partitions where they were. Seven deep and never broken.
-TICKETS = 68
-TICKETS_BY_CLASS = 47
+#:
+#: **68 -> 67 and 47 -> 46 with [#428](https://github.com/aseeber/PyFiji/issues/428)**, with
+#: `TICKETS_BY_SUBMENU` unmoved at 21 for the **eighth** landing running. Eight deep, and this
+#: one is the first where the surviving submenu group is the reason to look: `Analyze ▸ Tools @
+#: specimen-dependent` loses `ij.plugin.filter.FractalBoxCounter` and keeps
+#: `ij.plugin.filter.LineGraphAnalyzer` ([#429](https://github.com/aseeber/PyFiji/issues/429)),
+#: `ij.plugin.XYCoordinates` (#408), `ij.plugin.ScaleBar` (#378), `ij.plugin.Grid` (#367) and
+#: `ij.plugin.CalibrationBar` (#354) — so `BACKLOG_GROUPS` is unmoved for a reason the four
+#: entries above could each only half state: the group is large, not merely non-empty.
+TICKETS = 67
+TICKETS_BY_CLASS = 46
 TICKETS_BY_SUBMENU = 21
 
 
@@ -7962,7 +8018,17 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # and is still not the last of it. So the pattern the two entries above described as a
     # recurrence has now recurred inside one submenu key, which is the strongest evidence
     # available that the gap is a property of the *rule* and not of any particular menu.
-    assert TICKETS - len(span_only) == 22, "computed, because writing it down went stale twice"
+    #
+    # **22 -> 21 with [#428](https://github.com/aseeber/PyFiji/issues/428), a fifth instance of
+    # the same case, and the one with the most left standing behind it.**
+    # `ij.plugin.filter.FractalBoxCounter` backs one specimen-dependent row of
+    # `Analyze > Tools`, and that submenu key keeps **five** more —
+    # `ij.plugin.filter.LineGraphAnalyzer`, `ij.plugin.XYCoordinates`, `ij.plugin.ScaleBar`,
+    # `ij.plugin.Grid` and `ij.plugin.CalibrationBar`. The four entries above each took the
+    # last or the second-to-last of their key; this one leaves the key at five, so the gap
+    # falling by one is not evidence about how nearly empty a submenu was. It counts tickets
+    # the `measures` clause raises, and one of them was discharged.
+    assert TICKETS - len(span_only) == 21, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the

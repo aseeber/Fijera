@@ -399,9 +399,16 @@ def test_the_population_is_four_times_the_tickets_figure():
     # `Roi.setLocation(double,double)`, and a single `gated` total would have let either hide
     # inside the other's number. So an accumulator is a count per key, and this entry adds
     # that *which* key is a design decision the tool can see.
-    assert len(found) == 112
-    assert len({s.tool for s in found}) == 48
-    assert len(jk.groups(found)) == 87
+    # **113/49/88 with [#428](https://github.com/aseeber/PyFiji/issues/428)**, the nineteenth
+    # consecutive `read_env` and a `+1` on all three for the same reason as the eighteen before
+    # it: a new survey file, a new group, a new site. What its env table adds to this
+    # population's vocabulary is `statics.unmoved`, a key whose subject is the **instrument**
+    # rather than ij1 -- `FractalBoxCounter.sizes` and `.blackBackground` are `static`, so a
+    # table whose later groups read them after an earlier group had moved them would be a table
+    # about two different sets of defaults.
+    assert len(found) == 113
+    assert len({s.tool for s in found}) == 49
+    assert len(jk.groups(found)) == 88
     assert len(jk.accumulators()) == 15
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -981,7 +988,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "112 sites in 48 file(s), 87 groups" in out
+    assert "113 sites in 49 file(s), 88 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
