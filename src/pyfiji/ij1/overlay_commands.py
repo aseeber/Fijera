@@ -4,8 +4,10 @@ Twelve `Image > Overlay` rows, `Edit > Selection > Image to Selection...` and th
 `<roipopup>` row `Add to Overlay`, which is not a fourteenth command: the popup's label and
 its action command differ (`ImageCanvas.addPopupItem("Add to Overlay", "Add Selection...")`,
 `ImageCanvas.java:774` here, `command_survey.py:413`), so building `Add Selection...`
-answers both. `Image > Overlay > Labels...` is `ij.plugin.OverlayLabels` and is another
-ticket's row; `createOverlay` below is the one line of it this class reaches.
+answers both. `Image > Overlay > Labels...` is `ij.plugin.OverlayLabels` and was another
+ticket's row until [#318](https://github.com/aseeber/PyFiji/issues/318), which refused it
+and took `createOverlay` — the one line of that class this one reaches — home to
+`ij1/overlay_labels.py` with it.
 
 **Five run and eight refuse**, and the split is not the one a reading of the class from the
 top would give. Nine of the thirteen arms are three lines or fewer; what decides them is
@@ -154,8 +156,8 @@ NOT TRANSCRIBED, and each is an absence this module reaches rather than one it s
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (macro, overlay as overlay_module, prefs, roi as roi_module,
-                        roi_decoder, undo)
+from pyfiji.ij1 import (macro, overlay_labels, prefs, roi as roi_module, roi_decoder,
+                        undo)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -178,28 +180,6 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: the one spelling that makes a static look like per-instance state.
 default_roi = roi_module.Roi(0, 0, 1, 1)                       # :22
 default_roi.set_position(1)                                    # :23
-
-
-def create_overlay():
-    """`OverlayLabels.createOverlay()`, OverlayLabels.java:116-118 — `defaultOverlay.duplicate()`.
-
-    **An empty list, and the reduction is exact rather than convenient.** ij1's
-    `defaultOverlay` is `new Overlay()` at `OverlayLabels.java:13` and holds no ROIs ever;
-    `duplicate()` copies the ROIs (none) and the label, font and background properties
-    through `create()` (`Overlay.java:186-203`), which is `ij1/overlay.duplicate`'s own note.
-    ADR 0007 §6 declines those properties, so what survives the duplication here is the empty
-    list.
-
-    **The one writer of those properties is `Image > Overlay > Labels...`**
-    (`OverlayLabels.run:37-42`), a row on `ij.plugin.OverlayLabels` that PyFiji does not
-    build -- so `defaultOverlay` cannot have been moved, and the properties this drops are
-    the ones ij1 would also have at their defaults. The day that row lands, ADR 0007 §6 is
-    the decision that has to move, not this function.
-
-    Called from `add_selection` only, at `:152-153`, and reached whenever the image has no
-    overlay yet or the selection is named `new-overlay`.
-    """
-    return overlay_module.duplicate([])                        # OverlayLabels.java:117
 
 
 def set_position(imp, roi):
@@ -387,7 +367,7 @@ def add_selection():
     if roi.stroke_color is None and roi.fill_color is None:    # :150
         roi.stroke_color = roi_module.ROI_COLOR                # :151, Roi.getColor()
     if overlay is None or new_overlay:                         # :152
-        overlay = create_overlay()                             # :153
+        overlay = overlay_labels.create_overlay()              # :153
     overlay.append(roi)                                        # :154, Overlay.add
     imp.set_overlay(overlay)                                   # :155
     # `:156`'s `brushRoi` and `:157`'s four-way test. See `_delete_after_add`.

@@ -602,7 +602,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # That sentence is true of a module that already names the word and this module did not;
     # `assert interpreter_hits == 28` is what said so. A pin is a reading of the tree and a
     # comment beside it is not, which is the whole reason the number is asserted.
-    assert (recorder_hits, total) == (45, 217)
+    #
+    # **217 -> 218 with [#318](https://github.com/aseeber/PyFiji/issues/318), denominator
+    # only.** `ij1/overlay_labels.py` names neither the recorder nor the interpreter, so both
+    # numerators stand and both ratios fall by the same one module. It is worth one line
+    # because it is the plainest case this pin has: a module that refuses at its first
+    # statement has no room to reach either class, and a denominator that moves alone is what
+    # the package growing at the edges looks like from here.
+    assert (recorder_hits, total) == (45, 218)
     assert interpreter_hits == 29
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

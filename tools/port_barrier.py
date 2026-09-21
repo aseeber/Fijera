@@ -1291,9 +1291,27 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `WHOLE_BODY_REFUSALS`, and this one is about the gap between both of them and the tree. A
 #: class that builds its refusals at import is invisible to all three, and `file_saver` still
 #: has two such methods — `save_as_raw_stack` and `serialize`, the two with no dialog arm.
-MODULES = 217               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 261         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 82    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#318](https://github.com/aseeber/PyFiji/issues/318) moves all three by one**, which
+#: #446's entry named as the shape no landing had yet produced beside it:
+#:
+#:     new         ij1/overlay_labels.py               -- one row, and it refuses
+#:     new raises  OverlayLabels.show_dialog           -- an overlay's label properties
+#:
+#: The third pin moves where #446's did not, and the difference is one statement: that
+#: ticket's `rotate_overlay` clears a field and tests the overlay before it refuses, so
+#: `claim_audit`'s whole-body predicate cannot see it. `show_dialog` is a docstring and a
+#: `raise` and nothing else, because the row stops at `OverlayLabels.java:47` — the *first*
+#: statement of the method, not a guarded arm inside it. So the gap between these two numbers
+#: is still measuring what it always was, and this is the reading from the other side.
+#:
+#: **`MODULES` moves although no row was built**, which no earlier +1 here can say: every
+#: other new module in this list carries at least one running label. This one declares
+#: `MENU_GAPS` and no `MENU_ROWS` at all, so the package grew a file whose whole public
+#: surface is a refusal, one constant and `create_overlay` — which came from
+#: `ij1/overlay_commands.py` and so moves no count of its own.
+MODULES = 218               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 262         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 83    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

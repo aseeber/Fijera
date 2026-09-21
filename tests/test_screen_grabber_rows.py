@@ -714,7 +714,13 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # name, neither ratchet has a prior state to compare against, so the count arriving here
     # too is how a second name sneaking in on that commit would have shown up. It costs every
     # later mechanism ticket one edit, which is the price of the one commit it guards.
-    assert len(cs.MECHANISM_NAMES) == 36
+    # **36 -> 37 with [#318](https://github.com/aseeber/PyFiji/issues/318)**, which declared
+    # `an overlay's label properties` for `Image > Overlay > Labels...`. That is the edit this
+    # line's own comment predicted it would cost, arriving from a ticket with nothing to do
+    # with a screen grab — which is the point: the pin is on the *vocabulary*, not on this
+    # row's half of it, and the assertion directly above it is what makes this row's half
+    # checkable at all.
+    assert len(cs.MECHANISM_NAMES) == 37
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

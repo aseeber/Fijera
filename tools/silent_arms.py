@@ -831,9 +831,23 @@ ROW_EXPOSURE = 120
 #: is a tree getting better, and one that stops rejecting because a docstring was reworded is
 #: this tool going blind. The two are indistinguishable in the number, which is why the
 #: entry says which one this was.
+#: **`subject` went 9 -> 10 with [#318](https://github.com/aseeber/PyFiji/issues/318)**, and
+#: the new rejection is a family this gate had not had a specimen of either: the reason names
+#: **the raise that makes the subject unreachable**. `overlay_labels.py:117`'s item is
+#: *"`:37-43`, the five copies onto `defaultOverlay`"* and its reason says they sit below
+#: `showDialog()` -- which that module transcribes live as `show_dialog`, because
+#: `show_dialog` is where the row refuses. So the live call is not the guard the absence sits
+#: behind (#288's family) and not a same-named method of another class (#358's); it is the
+#: one statement that guarantees the absence can never be reached, and a bullet about an
+#: unreachable block has nowhere else to point at what makes it unreachable.
+#:
+#: Pinned rather than reworded, and the rewording was available: *"below the raise"* would
+#: have named no call and slipped the gate. #426's entry is the argument against taking it --
+#: a gate that stops rejecting because a docstring was reworded is this tool going blind, and
+#: the sentence is more useful naming the method.
 GATED = {
     "bounded": 5,
-    "subject": 9,
+    "subject": 10,
     "corrected": 1,
     "arity": 0,
 }

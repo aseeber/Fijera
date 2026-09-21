@@ -123,7 +123,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "empty-cells.tsv"
 IJ1_JAR = "ij-"
 
 #: Set by `--write`. Pinned here so a hand-edited asset fails the check.
-DIGEST = "a13d6b211bb9a09002a1b7a2b66265da2bc1513952ea1e345154fd425403d922"
+DIGEST = "dcd9ffde1dd82cda978ad894de4e2ec06a66ccf34c0224b3be63c3e30dcff8fa"
 
 #: The harness's own control row: the precondition measured against itself, so its empty cell
 #: is the *instrument* working rather than a row doing nothing. Excluded by name.
@@ -1076,7 +1076,15 @@ RULINGS: dict[str, tuple[str, str, str, str, str]] = {
         "Assert the other arm against ij1's source — but note it needs an instrument too: :93-100 "
         "write only Overlay label fields and the Analyzer.drawLabels static, none of which the 41 "
         "keys sample. So the build ticket is two-part: (a) from source, show that a changed colour, "
-        "font size or checkbox makes :84-86 true and drives :93-100...",
+        "font size or checkbox makes :84-86 true and drives :93-100... [TAKEN BY #318, which "
+        "discharged the row as a REFUSAL rather than a build. (a) is in ij1/overlay_labels.py's "
+        "docstring: :88-92 forces showLabels true and ticks checkbox 0 on a colour or size change "
+        "the user never asked for, and :99 rewrites the font on changes that are not the font's. "
+        "(b) stays unmeasured and is not this row's to take -- the instrument that would see it is "
+        "image_census's ovllab column (#173) and reading it is a Fiji launch. What the ruling rests "
+        "on is :25-35: the precondition carries an overlay, so the measured arm binds the IMAGE's "
+        "list, and that is the arm ADR 0007 section 6 left without the five properties :47-52 "
+        "reads.]",
         "dialogItemChanged DOES run in macro mode — showDialog() takes the macro arm and calls "
         "dispose() (GenericDialog.java:1509-1510), which calls finalizeRecording(), which invokes the "
         "first DialogListener once (GenericDialog.java:1948, 1577-1580) — but every value it read "
