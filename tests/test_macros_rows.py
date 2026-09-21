@@ -630,7 +630,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # because it is the plainest case this pin has: a module that refuses at its first
     # statement has no room to reach either class, and a denominator that moves alone is what
     # the package growing at the edges looks like from here.
-    assert (recorder_hits, total) == (45, 218)
+    #
+    # **218 -> 219 with [#448](https://github.com/aseeber/PyFiji/issues/448), denominator
+    # only**, and it is #446's reason rather than #318's. `ij1/unsharp_mask.py` is a module
+    # whose row **does** carry recorded macro options — `run("Unsharp Mask...",
+    # "radius=1 mask=0.60")` is spelled out at `BatchProcessor.java:334` — and it still names
+    # neither class, because both keys are recorded by `ij.gui.GenericDialog` on the way out
+    # and the `Process all N images?` question by `ij.IJ`. Two of the last three entries here
+    # have been that shape, which is the pin saying the same thing it was built to say: the
+    # recorder's reach is a property of the *doors* a class uses and not of whether its row
+    # is macro-recordable.
+    assert (recorder_hits, total) == (45, 219)
     assert interpreter_hits == 29
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)

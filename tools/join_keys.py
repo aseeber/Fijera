@@ -678,9 +678,18 @@ POPULATION = {
     # moves by one for #411's reason rather than #431's — `compare` keeps one `counts`
     # tally — even though this survey's rows *do* refuse, because what the second tally
     # would have counted is printed straight off `agrees` instead.
-    "sites": 110,
-    "groups": 85,
-    "files": 46,
+    # 110 -> 111 with [#448](https://github.com/aseeber/PyFiji/issues/448), the
+    # **seventeenth** consecutive `read_env` and the first whose `measure` reads the
+    # reference *back* rather than only the env table: five of its rows are ij1 throwing on
+    # purpose, so the gate is *no throw outside the two groups where a throw is the finding*
+    # instead of `rows.threw == 0`. That reads `read_reference`, which already has a site of
+    # its own, so `sites` moves by one and not by two. `accumulators` holds at 13 for the
+    # first time on a `read_env` landing since #328: `compare` here tallies nothing per
+    # group — it prints `agree`/`disagree`/`refused`/`excused` off four plain counters that
+    # are not keyed by anything, which is what an accumulator is not.
+    "sites": 111,
+    "groups": 86,
+    "files": 47,
     "accumulators": 13,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -705,8 +714,12 @@ POPULATION = {
     # first reference table any landing has keyed from a function that is not a `read_*`.
     # The paragraph above says these move only once the `Keyed` resolves the join, and this
     # one is the first chance to watch that happen twice on one commit.
-    "measured": 80,
-    "tables": 80,
+    # **#448 moves them by one again**, back to the shape of the fifteen before #449:
+    # `unsharp_mask_survey.read_env` resolves to `unsharp-mask-env.tsv`, an asset new to the
+    # tree, and the survey's other two readers key on nothing — `read_reference` hands back
+    # a list in the table's own order, as `convolver_survey`'s and `scaler_survey`'s do.
+    "measured": 81,
+    "tables": 81,
     "colliding": 1,
 }
 
@@ -981,6 +994,19 @@ KEYED = (
     # beside it, and `prefs.keysAfter` that it read no preference.
     Keyed('transformer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:transformer-env.tsv'),
+    # [#448](https://github.com/aseeber/PyFiji/issues/448)'s, the **seventeenth** consecutive
+    # `read_env` and the first whose `measure` gate does **not** require `rows.threw` to be
+    # zero. Five of its 126 rows are ij1 throwing on purpose — the `nosnap` group and one arm
+    # of `roi`, which is how the table says `PlugInFilter.SNAPSHOT` is load-bearing rather
+    # than decorative. So the driver asks the sharper question the other sixteen did not have
+    # to: it reads the reference back and refuses only if a throw appears *outside* those two
+    # groups. `prefs.loaded` and `ij.instance` are the two cells it shares with all of them;
+    # the cell that is only this one's is `threads`, because everything under the row reaches
+    # `GaussianBlur.blur1Direction`, which reads `Prefs.getThreads()` at
+    # `GaussianBlur.java:277` — so the count is recorded beside the claim that it came from
+    # ij1's default and not from this desktop's file.
+    Keyed('unsharp_mask_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:unsharp-mask-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

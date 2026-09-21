@@ -780,7 +780,25 @@ POPULATION_FLOOR = 300
 #:
 #: `ij1/java_color.py`, the ticket's other new module, moves this pin by nothing: it names
 #: nothing absent and backs no row.
-ROW_EXPOSURE = 120
+#:
+#: **120 -> 121 with [#448](https://github.com/aseeber/PyFiji/issues/448)**, one row —
+#: `Process ▸ Filters ▸ Unsharp Mask...`. `ij1/unsharp_mask.py` names three absences and
+#: declares no `MECHANISM_GAPS` entry, so the row satisfies both halves. Same shape as #411's
+#: directly above, and it is the **second consecutive** entry where the bound is loose for a
+#: reason the pin cannot see — but it is loose differently, which is why the line is worth
+#: writing.
+#:
+#: #411's three absences were all one *kind* and all unreachable by construction. These three
+#: are three kinds and **not one of them can be reached by this row at all**: the two
+#: `isInterrupted()` returns are inside `blurGaussian` and belong to a preview thread this
+#: port does not have; `IJ.register` protects two statics from a garbage collector that is not
+#: the question here; and `ij.gui.ProgressBar` is named because `set_n_passes` forwards a
+#: count to it — a forward this module **transcribes**, so the absence is one frame past the
+#: end of anything the row does. So where #411's entry could say *unreachable because nothing
+#: can interrupt*, this one says *unreachable because the module does the thing and only the
+#: display is missing*, which is the loosest the bound has been on a single row and still a
+#: row worth looking at. The module contains no `raise NotTranscribed` of any kind.
+ROW_EXPOSURE = 121
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
