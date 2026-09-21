@@ -102,7 +102,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         lut_applier,
                         line_width_adjuster,
                         lut_loader, macro_installer, macro_runner, memory_monitor, menus,
-                        new_plugin, options, paste_controller, recorder,
+                        new_plugin, options, paste_controller, plugin_installer, recorder,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, rotator, salt_and_pepper,
@@ -5287,6 +5287,32 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # mechanism. A class whose rows are all answered is not a
                                   # class whose rows all work, and that test says which.
                                   - len(paste_controller.MENU_ROWS)
+                                  # **`- len(plugin_installer.MENU_GAPS)` as of
+                                  # [#339](https://github.com/aseeber/PyFiji/issues/339)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — and
+                                  # it is the **second** term here naming `ij.io.SaveDialog`,
+                                  # after `- (len(writer.MENU_GAPS) - 1)` sixty lines up.
+                                  # Those two terms are now the whole of that mechanism's
+                                  # thirteen labels, and the pair is worth reading together:
+                                  # `writer`'s eleven reach the chooser through
+                                  # `FileSaver.getPath` on a row whose *argument* picks the
+                                  # encoder, and this one reaches it as the fall-through of a
+                                  # fork whose arms are picked by the **file name the user
+                                  # chose out of a first dialog** — so a chooser peer would
+                                  # move twelve of the thirteen rows to a second refusal and
+                                  # this one to a third dialog.
+                                  #
+                                  # **The module was already in the package**, carrying the
+                                  # static `download` that `Cache Sample Images ` has used
+                                  # since #48 — `contrast_adjuster`'s shape one term up, and
+                                  # only the second time this arithmetic has gained a
+                                  # `MENU_GAPS` term from a file the tree already had.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #318's reasons: no `MENU_ROWS`, so
+                                  # no built class for an arm to be unbuilt against, and
+                                  # `NeedsMechanism` is inside `command_survey.BACKLOG`.
+                                  - len(plugin_installer.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
