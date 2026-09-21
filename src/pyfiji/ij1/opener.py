@@ -1088,10 +1088,23 @@ def open(path=None):                                      # noqa: A001 — ij1's
             "which builds an ij.plugin.frame.Editor or a TextWindow — PyFiji has "
             "neither window")
     if path.endswith((".jar", ".class")):                 # :92
-        raise NotTranscribed(
-            f"{path}: a jar or class goes to PluginInstaller.install "
-            "(Opener.java:93), which copies it into the plugins folder and calls "
-            "Menus.updateImageJMenus — PyFiji installs no plugins")
+        # **This was a hand-written sentence until
+        # [#339](https://github.com/aseeber/PyFiji/issues/339), and it named the wrong gap
+        # for two of the three shapes it covers.** It said the arm *"copies it into the
+        # plugins folder and calls Menus.updateImageJMenus"*, and
+        # `PluginInstaller.install`'s destination fork (`PluginInstaller.java:61-91`) sends
+        # a `.class`, and a `.jar` whose name carries an underscore, to an
+        # `ij.io.SaveDialog` at `:86` — eleven lines above that call. Only a library jar,
+        # a `.jar` with no underscore, takes an arm that reaches it.
+        #
+        # So the call ij1 makes is the honest form of the sentence: `plugin_installer` is
+        # the one place the three arms are separated, and a reader gets the gap their own
+        # path actually meets. `NotTranscribed` still comes out of this statement; what
+        # changed is that it is raised by the class `Opener.java:93` names.
+        from pyfiji.ij1.plugin_installer import PluginInstaller    # noqa: PLC0415
+
+        PluginInstaller().install(path)                   # :93
+        return None                                       # :94
     path = make_full_path(path)                           # :96
     # `:97-98`, and the guard is ij1's own `silentMode` field. PyFiji has no Opener
     # instance to carry it, and every caller of this function is a click.
