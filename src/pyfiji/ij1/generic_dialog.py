@@ -1606,9 +1606,18 @@ class GenericDialog:
     #: What `add_slider` refuses with, spelled once so the rows that wait on it cannot drift
     #: from the method. `tools/command_survey.py`'s `MECHANISM_NAMES` matches on `addSlider`,
     #: and [#307](https://github.com/aseeber/PyFiji/issues/307) declared that entry with
-    #: `Process ▸ Math ▸ Gamma...` behind it; `Image ▸ Transform ▸ Rotate... ` is the
-    #: **second** label ([#431](https://github.com/aseeber/PyFiji/issues/431)). Read the
-    #: count off `command_survey --pane mechanism`, never off this comment.
+    #: `Process ▸ Math ▸ Gamma...` behind it; `Image ▸ Transform ▸ Rotate... ` came next
+    #: ([#431](https://github.com/aseeber/PyFiji/issues/431)) and
+    #: `Image ▸ Transform ▸ Translate...` after it
+    #: ([#447](https://github.com/aseeber/PyFiji/issues/447)).
+    #:
+    #: **The mechanism's labels and this sentence's labels are two different counts, and #431
+    #: read the smaller one as if it were the larger.** That comment said *"Rotate... is the
+    #: second label"*; the queue said three, because `Process ▸ Noise ▸ Remove Outliers...`
+    #: names `addSlider` in a sentence of its own. #447 found it by asserting the membership
+    #: rather than the ordinal. Today it is **four** labels over **two** sentences — read both
+    #: off `command_survey --pane mechanism` and `MECHANISM_GAPS`, never off this comment, and
+    #: state which of the two any number you write is.
     #:
     #: **The wording obeys `SAME_ROW_ABSENT`'s constraint**, as `TEXT_AREAS_ABSENT` does:
     #: `addSlider` also wraps its scrollbar and its text field in a `java.awt.Panel`, which

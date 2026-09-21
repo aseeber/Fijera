@@ -57,8 +57,11 @@ ROTATOR_JAVA = IJ1 / "plugin" / "filter" / "Rotator.java"
 PROPS = ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt"
 
 #: The label, **with its trailing space**. `IJ_Props.txt:197` is
-#: `transform06="Rotate... ",ij.plugin.filter.Rotator`; `:84` is the *selection* rotator at
-#: the same visible label without the space.
+#: `transform06="Rotate... ",ij.plugin.filter.Rotator`; `:85` is the *selection* rotator at
+#: the same visible label without the space. (It said `:84` until
+#: [#447](https://github.com/aseeber/PyFiji/issues/447), which found the row one line up while
+#: reading the same file for `Translate...` — see
+#: `tests/test_translator.py::test_the_overlay_and_roi_citations_name_the_methods_they_quote`.)
 LABEL = "Rotate... "
 
 

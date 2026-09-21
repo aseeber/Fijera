@@ -1700,6 +1700,31 @@ def rotate_trig(angle: float) -> tuple[float, float]:
     return math.cos(angle_radians), math.sin(angle_radians)     # :1069-1070
 
 
+def background_value(plane: Plane, background: float | None) -> float:
+    """`getBackgroundValue()` — the field, or its class's initialiser when nobody set one.
+
+        ByteProcessor.java:18     `int bgColor = 255`
+        ColorProcessor.java:17    `int bgColor = 0xffffffff`, reported **signed** as `-1.0`
+        ShortProcessor / FloatProcessor  `bgValue`, which is `0`
+
+    `background is None` is the unset field, `scale`'s convention. Split out of
+    `rotate_background_value` below by [#447](https://github.com/aseeber/PyFiji/issues/447),
+    which needed the same reading for a door that does **not** mutate it: `translate` writes
+    the background only on its own duplicate, so what a processor reports afterwards is
+    exactly what it reported before, inverted LUT or not.
+
+    That split is the shape of the difference and not a tidy-up. `rotate` has one line that
+    this does not, and putting the two readings in two functions is what lets a test assert
+    they disagree on exactly one specimen.
+    """
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:17
+        return float(np.int32(np.int64(RGB_BACKGROUND if background is None
+                                       else int(background)) & 0xFFFFFFFF))
+    if plane.image_type in (GRAY8, COLOR_256):                  # ByteProcessor.java:18
+        return float(BYTE_BACKGROUND if background is None else background)
+    return 0.0 if background is None else float(background)     # the two `bgValue` fields
+
+
 def rotate_background_value(plane: Plane, background: float | None) -> float:
     """What `getBackgroundValue()` reports **after** `rotate` has run — the field, not the fill.
 
@@ -1711,19 +1736,20 @@ def rotate_background_value(plane: Plane, background: float | None) -> float:
     processor's background* as a side effect, and it stays changed. That is the only mutation
     `rotate` makes outside the pixels, and the reference's `bgValue` cell is what records it.
 
+    **This is `background_value` above plus that one line**, and the pair is what says
+    `translate` has no such line: `docs/wayfinder/translator-reference.tsv`'s `inv8` rows at
+    an unset background report `255`, where `rotator-reference.tsv`'s report `0`. Same
+    specimen, same absent call, two doors, and the difference is `:1066`.
+
     Public because `tools/rotator_survey.py` needs the same answer the oracle reads off the
     processor, and re-deriving the rule there would be two spellings of one statement.
     """
     from pyfiji.ij1 import rank_filters
 
-    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:17
-        return float(np.int32(np.int64(RGB_BACKGROUND if background is None
-                                       else int(background)) & 0xFFFFFFFF))
-    if plane.image_type in (GRAY8, COLOR_256):                  # ByteProcessor.java:18
-        if background is None and rank_filters.is_inverted_lut(plane):
-            return 0.0                                          # :1066
-        return float(BYTE_BACKGROUND if background is None else background)
-    return 0.0 if background is None else float(background)     # the two `bgValue` fields
+    if (plane.image_type in (GRAY8, COLOR_256) and background is None
+            and rank_filters.is_inverted_lut(plane)):
+        return 0.0                                              # :1066
+    return background_value(plane, background)
 
 
 def _rotate_fill(plane: Plane, bg_color: float) -> float:
@@ -1830,6 +1856,378 @@ def _rotate_rgb_bicubic(plane: Plane, angle: float, rect, background: float | No
         rotated = rotate(channel, angle, (x, y, roi_width, roi_height),
                          method=BICUBIC, background=float((bg_color >> shift) & 0xFF))
         out |= (rotated.pixels.astype(np.int64) & 0xFF) << shift  # :578
+    out |= np.int64(_RGB_BICUBIC_ALPHA)                         # :578, the forced alpha
+    return plane.like(out.astype(plane.pixels.dtype))
+
+
+# ---------------------------------------------------------------------------
+# ImageProcessor.java:2001,2395-2427 — `translate`, and the public interpolator
+# it is the only caller of. `ij.plugin.filter.Translator` is the row that asks
+# ([#447](https://github.com/aseeber/PyFiji/issues/447)).
+# ---------------------------------------------------------------------------
+
+#: The literal in `ip2.setBackgroundValue(0.0)` (`ImageProcessor.java:2402`) — **the one
+#: statement in `translate` that looks dead and is not.** The duplicate is only ever read
+#: from, so no arm of `getPixel` and no arm of `getPixelInterpolated` *but the bicubic one*
+#: consults it; that one reaches `getBicubicInterpolatedPixel`'s edge arm, which is
+#: `ip2.getBilinearInterpolatedPixel` (`:2044`), which returns `getBackgroundValue()` a whole
+#: pixel outside the image (`:2058`). So this literal is the whole reason a bicubic
+#: translate's far edge is 0, and it is why `Translator.run` has **no** background statement
+#: where `Rotator.run:70-73` has two: the method hard-codes one and the row cannot choose.
+_TRANSLATE_DUP_BACKGROUND = 0.0
+
+#: The `-1` in `getPixelInterpolated`'s bilinear bounds test — `x>=width-1` (`:299`, `:342`,
+#: `:371`), where `getBilinearInterpolatedPixel`'s forty lines away is `x<width` with a clamp
+#: behind it. One `-1`, and it decides whether the last column of a sub-pixel translate is the
+#: edge pixel or a zero. Named because the two doors are one class apart and a transcription
+#: that shared a test between them would be wrong in one of the two.
+_INTERP_EDGE_MARGIN = 1
+
+#: The image types `translate:2411` sends into `filterRGB` for a bicubic offset — which is
+#: `ColorProcessor` and only because `ColorProcessor.getPixelInterpolated:370-375` has **no
+#: bicubic arm to send it to**. `_ROTATE_GUARDED`'s idiom: the membership is the finding, and
+#: emptying it turns an RGB bicubic translate into a bilinear one silently.
+_TRANSLATE_RGB_DETOUR = (COLOR_RGB,)
+
+
+def get_pixel_interpolated(plane: Plane, xs, ys, method: int,
+                           background: float) -> np.ndarray:
+    """`getPixelInterpolated(double,double)`, the abstract at `:2001` and **four overrides.**
+
+        ByteProcessor.java:298-315     BILINEAR (int)Math.round, BICUBIC (int)(v+0.5) clamped
+                                       0..255, NONE getPixel((int)(x+.5),(int)(y+.5))
+        ShortProcessor.java:341-358    the same three arms with a 65535 ceiling
+        FloatProcessor.java:369-379    BILINEAR and BICUBIC through `floatToIntBits`, no clamp
+        ColorProcessor.java:370-375    **no method test at all** — always bilinear
+
+    **The RGB override is the reason `translate` has a detour and `rotate` does not have
+    this one.** `ColorProcessor.getPixelInterpolated` (`:370-375`) never reads
+    `interpolationMethod`, so there is nowhere for a bicubic RGB answer to come from — which
+    is exactly the hole `translate:2411-2412`'s `interpolationMethod==BICUBIC && (this
+    instanceof ColorProcessor)` guard steps around, by leaving into `filterRGB`. Delete the
+    guard and an RGB bicubic translate silently becomes a bilinear one.
+
+    **The out-of-range answer is a hard `0` and not the background**, on three of the four
+    (`:299-300`, `:342-343`, `:371-372`, `:371`). The background is reached only from
+    *inside* the bicubic gather's edge arm, which is why `_TRANSLATE_DUP_BACKGROUND` above is
+    a live statement rather than a dead one and why the float arm — alone — has no
+    out-of-range test on its bicubic branch at all.
+
+    **This port answers in pixel values where ij1 answers in `int`s**, and for the three grey
+    types that is the same number. For `GRAY32` it is not: `FloatProcessor`'s arms return
+    `Float.floatToIntBits(...)` and its `putPixel(x,y,int)` (`:383-386`) reverses it, so
+    ij1's currency through this method is the IEEE-754 **bit pattern**. The round trip is
+    total and exact, and `0` — the out-of-range answer — is `intBitsToFloat(0) == 0.0f`, so
+    working in values is faithful. That is the opposite of `_gather_samples`' finding one
+    method away: there `get` versus `getf` forced a duplicated override, and here `getPixel`
+    rather than `get` is what makes an override unnecessary.
+
+    `background` is `getBackgroundValue()` as a parameter, `get_bilinear_interpolated_pixel`'s
+    arrangement; `translate` below passes the duplicate's, which is always zero.
+    """
+    xs, ys = np.broadcast_arrays(np.asarray(xs, dtype=np.float64),
+                                 np.asarray(ys, dtype=np.float64))
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:370-375
+        return _interpolated_or_zero(plane, xs, ys, rgb=True)
+    if method == BICUBIC:                                       # :303-308 / :346-351 / :375
+        values = get_bicubic_interpolated_pixel(plane, xs, ys, background)
+        if plane.image_type == GRAY32:                          # FloatProcessor.java:376
+            # `floatToIntBits((float)q)`, then `putPixel`'s `intBitsToFloat` — the `(float)`
+            # narrowing and a NaN normalisation, and **no clamp** where the two integer arms
+            # have two. `_translate_float_bits` is the round trip and why it is not free.
+            return _translate_float_bits(values)
+        ceiling = 255 if plane.image_type in (GRAY8, COLOR_256) else 65535
+        value = np.trunc(values + 0.5).astype(np.int64)          # :304 / :347 — `(int)`, not
+        return np.clip(value, 0, ceiling).astype(np.float64)     # Math.round; :305-306
+    if method == BILINEAR:                                      # :299-302 / :342-345 / :371
+        return _interpolated_or_zero(plane, xs, ys, rgb=False)
+    # NONE — `getPixel((int)(x+0.5), (int)(y+0.5))` (`:314` and its three twins). A Java
+    # `(int)` truncates toward zero, so a source coordinate of `-0.4` becomes `0` and reads a
+    # pixel where `Math.floor` would have gone outside and read the zero.
+    return _translate_get_pixel(plane,
+                                np.trunc(xs + 0.5).astype(np.int64),
+                                np.trunc(ys + 0.5).astype(np.int64))
+
+
+def _interpolated_or_zero(plane: Plane, xs: np.ndarray, ys: np.ndarray,
+                          rgb: bool) -> np.ndarray:
+    """The bilinear arm the four overrides share — **and the `-1` that is missing from it.**
+
+        if (x<0.0 || y<0.0 || x>=width-1 || y>=height-1)
+            return 0;
+        else
+            return (int)Math.round(getInterpolatedPixel(x, y, pixels));
+
+    `get_bilinear_interpolated_pixel` above is the *other* bilinear door and its test is
+    `x>=-1 && x<width`, a whole pixel wider on both sides, with a clamp behind it. This one
+    has no clamp and no margin: the last column and the last row are **outside**, because
+    the bilinear stencil reads `x+1`. So a translate by a fraction of a pixel zeroes the far
+    edge of the image rather than clamping it, and a rotation by the same fraction does not.
+    Two methods in one class, forty lines apart, and the reference's `interp` group is what
+    separates them.
+
+    `rgb` is `ColorProcessor`'s arm, which takes no rounding here — `:938-967` adds the
+    `+0.5` per channel inside the interpolation and packs under a forced `0xff000000`, so a
+    bilinear translate of an RGB image returns an **opaque** pixel wherever it is inside and
+    a fully transparent `0x00000000` wherever it is not.
+    """
+    margin = _INTERP_EDGE_MARGIN
+    inside = ((xs >= 0.0) & (ys >= 0.0)                          # :299 / :342 / :371
+              & (xs < plane.width - margin) & (ys < plane.height - margin))
+    # Where `inside` is false ij1 has already returned; the substitution keeps the stencil's
+    # `xbase+1` read in bounds so the whole grid can be gathered at once and masked after.
+    xc = np.where(inside, xs, 0.0)
+    yc = np.where(inside, ys, 0.0)
+    values = _interpolated_pixels_at(plane, xc, yc)
+    if rgb:
+        return np.where(inside, values, 0).astype(np.int64)      # :372's `0`, alpha included
+    if plane.image_type == GRAY32:                               # FloatProcessor.java:373
+        values = _translate_float_bits(values)
+    else:                                                        # :301 / :344
+        values = image_plus.java_round_to_int_array(values).astype(np.float64)
+    return np.where(inside, values, 0.0)
+
+
+def _translate_get_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """`getPixel(int,int)` over a grid — in bounds the pixel, outside it **zero**.
+
+        ByteProcessor.java:243-248    `pixels[y*width+x]&0xff`, else 0
+        ShortProcessor.java:288-293   `&0xffff`, else 0
+        FloatProcessor.java:302-307   `Float.floatToIntBits(...)`, else 0
+        ColorProcessor.java:295-300   the packed int, else 0
+
+    **Four overrides and the same `else return 0`**, which is what makes the band a
+    translation vacates black on every type — not the processor's background, and not the
+    toolbar's. Reading `translate` alone would suggest `ip2.setBackgroundValue(0.0)` two
+    lines above is what fills it; it is not, and on a *signed* 16-bit image the difference is
+    visible: `rotate` writes `bgValue+32768` through `ShortProcessor.java:761`, so its
+    vacated corners are calibrated **zero**, while this returns a raw `0` that a signed image
+    reads as **-32768**. Same submenu, two rows, one grey and one black.
+
+    The float arm's `0` is a *bit pattern* and `putPixel` turns it back into `0.0f`, so in
+    values this is one rule for all four.
+    """
+    inside = ((xs >= 0) & (xs < plane.width)                     # :243 / :288 / :302 / :295
+              & (ys >= 0) & (ys < plane.height))
+    xc = np.where(inside, xs, 0)
+    yc = np.where(inside, ys, 0)
+    values = plane.pixels[yc, xc]
+    if plane.image_type == COLOR_RGB:
+        return np.where(inside, values.astype(np.int64), 0)
+    if plane.image_type == GRAY32:                               # FloatProcessor.java:304
+        return np.where(inside, _translate_float_bits(values), 0.0)
+    return np.where(inside, values.astype(np.float64), 0.0)
+
+
+def _translate_float_bits(values: np.ndarray) -> np.ndarray:
+    """`Float.floatToIntBits(v)` then `putPixel`'s `Float.intBitsToFloat` — **and it is not the
+    identity.**
+
+        FloatProcessor.java:304   return Float.floatToIntBits(pixels[y*width+x]);
+        FloatProcessor.java:385   pixels[y*width + x] = Float.intBitsToFloat(value);
+
+    `floatToIntBits`' contract is *"If the argument is NaN, the result is 0x7fc00000"* —
+    `floatToRawIntBits` is the one that keeps a payload. So the round trip every arm of
+    `translate` performs on a 32-bit image **normalises every NaN to the canonical quiet
+    one**, and a translation by `(0, 0)` — which copies each pixel to itself through
+    `getPixel`/`putPixel` — is therefore *not* a no-op on a specimen carrying a payload NaN.
+
+    **This was found by a cell and not by reading.** The first transcription returned the
+    pixel unchanged and `docs/wayfinder/translator-reference.tsv`'s `f32` rows disagreed on
+    **29** of 1,487 compared cells, the plainest of them `None @0.0,0.0`, where PyFiji's
+    digest was the *input's* and ij1's was not. `f32`'s `0x7FC0DEAD` is in the recipe for
+    exactly this reason — a specimen with only canonical NaNs would have agreed and said
+    nothing.
+
+    Infinities and the negative zero survive, which is why the recipe carries all three: only
+    the NaN payload is lost, so this is one bit pattern's worth of behaviour and not a
+    wholesale requantisation.
+    """
+    narrowed = values.astype(np.float32)
+    return np.where(np.isnan(narrowed),
+                    np.float32(np.nan), narrowed).astype(np.float64)
+
+
+def _translate_put(plane: Plane, values: np.ndarray) -> np.ndarray:
+    """`putPixel(int,int,int)`, **four overrides and only two of them clip.**
+
+        ByteProcessor.java:225-231     clipped to 0..255, then `(byte)`
+        ShortProcessor.java:360-366    clipped to 0..65535, then `(short)`
+        FloatProcessor.java:383-386    `Float.intBitsToFloat(value)` — no clip, a bit cast
+        ColorProcessor.java:377-380    the int, stored raw
+
+    Transcribed although **no arm of `translate` can reach either clip**: the bicubic arms
+    clamp inside `getPixelInterpolated`, the bilinear arms round a convex combination of
+    in-range samples, and the integer arm copies a pixel. That is a reading and not an
+    assumption — the reference's `translate` group sweeps `65535`, `255` and a 32-bit
+    specimen carrying `±inf` and `NaN`, and the clip moves no cell. Written as the clip
+    anyway, because a later caller with a wider source is what it is there for.
+    """
+    if plane.image_type == COLOR_RGB:                            # ColorProcessor.java:379
+        return values.astype(np.int64).astype(plane.pixels.dtype)
+    if plane.image_type == GRAY32:                               # FloatProcessor.java:385
+        return values.astype(np.float32)
+    ceiling = 255 if plane.image_type in (GRAY8, COLOR_256) else 65535
+    return np.clip(values, 0, ceiling).astype(plane.pixels.dtype)
+
+
+def translate_cast(value: float) -> int:
+    """The `(int)` in `ip2.getPixel(x-(int)xOffset, ...)`, ImageProcessor.java:2407.
+
+    `float_int` with a name of its own, so the one decision — *Java's narrowing cast, which
+    saturates, and not Python's `int`, which does not* — is a single seam the mutant harness
+    can delete. `tests/test_translator.py::MUTANTS_WORTH`'s
+    `java_cast_is_pythons_int` is what it is worth.
+    """
+    return float_int(value)                                      # :2407
+
+
+def translate_integer_offsets(x_offset: float, y_offset: float) -> bool:
+    """`xOffset==(int)xOffset && yOffset==(int)yOffset`, ImageProcessor.java:2403.
+
+    **The cast saturates and the comparison is what notices.** `translate_cast` is Java's
+    `(int)`, so an offset of `3e9` casts to `Integer.MAX_VALUE`, fails the equality, and sends
+    a *whole-number* offset down the **interpolated** arm — where `x-xOffset` is then a double
+    and the nearest-neighbour path is not taken. Python's `int()` would have agreed with itself
+    and taken the other branch.
+
+    Public because the reference reads the same predicate off ij1 and re-deriving it in
+    `tools/translator_survey.py` would be two spellings of one statement — and because
+    `translator.translator_offsets_are_whole` is `Translator.showDialog:45`'s dead local
+    written against it.
+    """
+    return (x_offset == translate_cast(x_offset)                 # :2403
+            and y_offset == translate_cast(y_offset))
+
+
+def _translate_dup_background(plane: Plane) -> float:
+    """`ip2.setBackgroundValue(0.0)`, ImageProcessor.java:2402 — as its own statement.
+
+    A seam rather than an expression inline, because *deleting* it is a thing a reader could
+    do and the reference can price: without the call the duplicate keeps the background
+    `createProcessor` gave it, which is `background_value(plane, None)` — `255` on a
+    `ByteProcessor` (`ByteProcessor.java:18`) and `-1` on a `ColorProcessor`. That is the
+    mutant `tests/test_translator.py` calls `dup_keeps_its_class_background`.
+    """
+    return set_background_value(plane, _TRANSLATE_DUP_BACKGROUND)
+
+
+def translate(plane: Plane, x_offset: float, y_offset: float, rect=None,
+              method: int = NONE) -> Plane:
+    """`translate(double,double)`, ImageProcessor.java:2400-2421 — **one method, no override.**
+
+        ImageProcessor ip2 = this.duplicate();
+        ip2.setBackgroundValue(0.0);
+        boolean integerOffsets = xOffset==(int)xOffset && yOffset==(int)yOffset;
+        if (integerOffsets || interpolationMethod==NONE) {
+            for (int y=roiY; y<(roiY + roiHeight); y++)
+                for (int x=roiX; x<(roiX + roiWidth); x++)
+                    putPixel(x, y, ip2.getPixel(x-(int)xOffset, y-(int)yOffset));
+        } else {
+            if (interpolationMethod==BICUBIC && (this instanceof ColorProcessor))
+                ((ColorProcessor)this).filterRGB(ColorProcessor.RGB_TRANSLATE, xOffset, yOffset);
+            else
+                for (...) putPixel(x, y, ip2.getPixelInterpolated(x-xOffset, y-yOffset));
+        }
+
+    1. IT IS THE ONLY GEOMETRY DOOR IN THIS CLASS THAT IS NOT ABSTRACT
+    ==================================================================
+    `rotate` (`:2393`), `resize` (`:2300`) and `scale` (`:2343`) are all `abstract` with four
+    overrides apiece — sixty near-identical lines per class and a per-type cast at the end of
+    each. This one is **concrete and overridden nowhere**, and the reason is the currency:
+    it moves pixels through `getPixel`/`putPixel`/`getPixelInterpolated`, which are the `int`
+    accessors every subclass already types for itself, so there is nothing left for a
+    subclass to say. `image_processor.rotate` is four overrides behind one function because
+    they differ; this is one function because ij1 has one.
+
+    2. THE ARM TEST IS A DISJUNCTION, SO `NONE` REACHES THE INTEGER LOOP WITH A FRACTION
+    ===================================================================================
+    `integerOffsets || interpolationMethod==NONE` (`:2404`) means a *nearest-neighbour*
+    translate by 3.7 takes the **integer** loop, where `(int)3.7` truncates to 3 — and not
+    `getPixelInterpolated`'s `NONE` arm, which would have rounded `x-3.7` to the nearest
+    pixel and shifted by 4. The two disagree by a whole pixel over the 0.5..1.0 fraction, and
+    the branch nobody would predict is the one ij1 takes. `Translator`'s static
+    `interpolationMethod` is `NONE` (`Translator.java:17`) and `showDialog:46-47` forces it
+    to `NONE` for **every macro**, so this is the arm the row is graded on.
+
+    3. AND THE OFFSETS ARE SUBTRACTED, WHICH PUTS THE DETOUR ONE BRANCH DEEPER THAN IT READS
+    ========================================================================================
+    The RGB-bicubic detour at `:2411-2412` sits inside the `else`, so it is unreachable for
+    any whole-number offset — a bicubic RGB translate by 15 is three `getPixel` copies and
+    never touches `filterRGB`. `Rotator` has no such asymmetry: its detour is at the top of
+    `ColorProcessor.rotate`.
+
+    4. THE SELECTION BOUNDS THE WRITE AND NOT THE READ
+    ==================================================
+    Both loops run over the ROI, and `ip2` is a duplicate of the **whole** image, so a
+    translate inside a selection pulls pixels in from outside it. Only the vacated part of
+    the selection that maps off the *image* goes to zero.
+
+    `method` is a parameter on `set_interpolation_method`'s reason — `Plane` carries no
+    interpolation field (ADR 0007). The plane comes back new, as everywhere else here.
+    """
+    x, y, roi_width, roi_height = set_roi(plane, rect)
+    # `ip2 = this.duplicate(); ip2.setBackgroundValue(0.0)` (`:2401-2402`). The duplicate is
+    # `plane` itself, because nothing below writes to it — ij1 needs the copy only because it
+    # writes into `pixels` while reading, and `out_pixels` below is that copy from the other
+    # side.
+    dup_background = _translate_dup_background(plane)
+    integer_offsets = translate_integer_offsets(x_offset, y_offset)          # :2403
+    out_pixels = plane.pixels.copy()
+    if roi_width <= 0 or roi_height <= 0:
+        # `set_roi` makes a rectangle wholly outside the image `0,0,0,0`, and ij1's
+        # `for (y=roiY; y<roiY+roiHeight; ...)` never enters.
+        return plane.like(out_pixels)
+    rows = np.arange(y, y + roi_height, dtype=np.float64)
+    cols = np.arange(x, x + roi_width, dtype=np.float64)
+    if integer_offsets or method == NONE:                                    # :2404
+        dx = translate_cast(x_offset)                                        # :2407's `(int)`
+        dy = translate_cast(y_offset)
+        values = _translate_get_pixel(plane,
+                                      (cols[None, :] - dx).astype(np.int64),
+                                      (rows[:, None] - dy).astype(np.int64))
+    elif plane.image_type in _TRANSLATE_RGB_DETOUR and method == BICUBIC:    # :2411-2412
+        return _translate_rgb_bicubic(plane, x_offset, y_offset,
+                                      (x, y, roi_width, roi_height))
+    else:                                                                    # :2415
+        values = get_pixel_interpolated(plane, cols[None, :] - x_offset,
+                                        rows[:, None] - y_offset, method, dup_background)
+    out_pixels[y:y + roi_height, x:x + roi_width] = _translate_put(plane, values)
+    return plane.like(out_pixels)
+
+
+def _translate_rgb_bicubic(plane: Plane, x_offset: float, y_offset: float,
+                           rect) -> Plane:
+    """`filterRGB(RGB_TRANSLATE, xOffset, yOffset)`, ColorProcessor.java:701-810.
+
+        r.setBackgroundValue((bgColor&0xff0000)>>16);      :713-715
+        r.setInterpolationMethod(interpolationMethod);     :716-718
+        case RGB_TRANSLATE: r.translate(arg, arg2); g...; b...;   :783-789
+        setRGB(R, G, B);                                   :807
+
+    **`filterRGB`'s three `setBackgroundValue` calls are dead for this arm**, and that is the
+    finding: each channel's own `translate` immediately duplicates itself and sets *that*
+    copy's background to `0.0` (`ImageProcessor.java:2402`), which is the only background any
+    read consults. So the split-channel path cannot see `bgColor` either, and the whole of
+    `translate` has exactly one background on every type and every arm — zero.
+
+    The three `setInterpolationMethod` calls at `:716-718` are **not** dead: without them the
+    channels would arrive with `NONE`, take the integer loop, and truncate the offset. That
+    asymmetry between two adjacent triples of statements is why this is a function rather
+    than three inline lines.
+
+    `setRGB:578` is `0xff000000 | …` over the **whole** array, so this arm rewrites the alpha
+    byte of pixels the selection never covered — `rotate`'s sixth section, from the other
+    door, and the same one statement.
+    """
+    x, y, roi_width, roi_height = rect
+    packed = plane.pixels.astype(np.int64)
+    out = np.zeros(plane.pixels.shape, dtype=np.int64)
+    for shift in (16, 8, 0):                                    # r, g, b — :707-712
+        channel = Plane(((packed >> shift) & 0xFF).astype(np.uint8), GRAY8)      # :527-537
+        moved = translate(channel, x_offset, y_offset,
+                          (x, y, roi_width, roi_height), method=BICUBIC)
+        out |= (moved.pixels.astype(np.int64) & 0xFF) << shift   # :578
     out |= np.int64(_RGB_BICUBIC_ALPHA)                         # :578, the forced alpha
     return plane.like(out.astype(plane.pixels.dtype))
 

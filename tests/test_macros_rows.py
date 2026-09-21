@@ -640,7 +640,23 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # have been that shape, which is the pin saying the same thing it was built to say: the
     # recorder's reach is a property of the *doors* a class uses and not of whether its row
     # is macro-recordable.
-    assert (recorder_hits, total) == (45, 219)
+    #
+    # **219 -> 220 with [#447](https://github.com/aseeber/PyFiji/issues/447), denominator
+    # only**, and for a reason none of the five above it has. `ij1/translator.py` names
+    # neither class, and `Translator.java` names neither either — but unlike #446's
+    # `Transformer` it is not because the recording happens one class out. It is because
+    # `showDialog:46-47` branches on `IJ.isMacro()` and does so *without* naming
+    # `ij.plugin.frame.Recorder` or `ij.macro.Interpreter`: `IJ.isMacro` is
+    # `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`), so the class
+    # reads the interpreter's presence through a static of a **third** class and this pin's
+    # word search cannot see it.
+    #
+    # That is worth the line because it is the first module here whose row is
+    # *macro-sensitive in its own source* and still contributes to neither numerator. The
+    # pin's sentence — *the recorder is named by more of the tree than the interpreter is* —
+    # is a claim about which class names appear, and `IJ.isMacro()` is the shape that hides
+    # one. A reader wanting the interpreter's real reach should grep `isMacro` as well.
+    assert (recorder_hits, total) == (45, 220)
     assert interpreter_hits == 29
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
