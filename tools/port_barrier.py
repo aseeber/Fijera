@@ -1341,8 +1341,26 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: three corners: a file that is only a refusal, an old file that gained one, and a file
 #: with none. The two refusal pins holding while `MODULES` moves is the reading from the
 #: last side there was.
-MODULES = 219               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 263         # defs with a reachable-in-body `raise NotTranscribed`
+#: **[#447](https://github.com/aseeber/PyFiji/issues/447) is a fourth corner, and it is the
+#: first landing whose new module's only new refusal is in somebody else's file:**
+#:
+#:     new module     ij1/translator.py                    -- one NeedsMechanism label
+#:     new raises     ij1/roi.py's Roi.translate           -- guarded, not whole-body
+#:
+#: `ij1/translator.py` raises **nothing**. Its row stops at `generic_dialog.add_slider`,
+#: which was already the third label on that method, and everything under the dialog runs:
+#: `image_processor.translate`, `getPixelInterpolated`, `overlay.translate_double`. The one
+#: absence the class actually reaches is `Roi.setLocation(double,double)`, which belongs to
+#: `ij1/roi.py` and is refused there — under a `self.sub_pixel or not int_args` guard, so
+#: `WHOLE_BODY_REFUSALS` holds at 84 while `REFUSING_DEFS` moves by one.
+#:
+#: Two readings follow. `REFUSING_DEFS` counts where a refusal is *authored* and #306's
+#: convention puts that where the reader will look for it, which here is one class below the
+#: row — so a module can be the reason a refusal exists and carry none of it. And a
+#: `MODULES` +1 with a `WHOLE_BODY_REFUSALS` +0 is now reachable two different ways: #448's
+#: file had no refusal at all, and this one's has its refusal somewhere else.
+MODULES = 220               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 264         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 84    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

@@ -110,7 +110,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         simple_commands, stack_editor, stack_reverser, stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
-                        thread_lister, thresholder, transformer, unsharp_mask,
+                        thread_lister, thresholder, transformer, translator, unsharp_mask,
                         window_organizer,
                         writer, xy_reader, zoom)
 
@@ -5252,6 +5252,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It does not move `- UNBUILT_ARMS`: the module declares
                                   # no `BUILT_LABELS`, so its one label is built entire.
                                   - len(unsharp_mask.MENU_ROWS)
+                                  # **`- len(translator.MENU_GAPS)` as of
+                                  # [#447](https://github.com/aseeber/PyFiji/issues/447)**,
+                                  # one row off `NotBuilt` and onto **`NeedsMechanism`** —
+                                  # `rotator.MENU_GAPS`' shape a hundred and fifty lines up,
+                                  # and the second term here to name the same scrollbar.
+                                  #
+                                  # The pair is worth the line because it is the first time
+                                  # this arithmetic has carried **two** terms waiting on one
+                                  # `NotTranscribed` object: `rotator.MENU_GAPS` and this one
+                                  # are both `generic_dialog.GenericDialog.SLIDER_ABSENT` by
+                                  # identity, so a `Scrollbar` peer would move both of these
+                                  # terms and no other, and `Image > Transform` would go from
+                                  # four rows running to six in one commit.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: the module declares no
+                                  # `BUILT_LABELS`, because none of its one label is built.
+                                  - len(translator.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

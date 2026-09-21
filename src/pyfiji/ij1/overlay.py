@@ -35,10 +35,16 @@ WHAT IS NOT HERE
 ================
 
 `Overlay`'s other thirty-odd methods — `drawLabels`, `setLabelColor`, `setLabelFont`,
-`drawBackgrounds`, the `scalableLabels` flag, `translate(double,double)`'s float arm,
-`indexOf`, `contains`, `measure`. None is reached from `Duplicator`, and ADR 0007 §6 already
-declines the properties they are about. `duplicate()` is here only because `crop_rect`'s
-`bounds==null` arm is a call to it (`:224-225`).
+`drawBackgrounds`, the `scalableLabels` flag, `indexOf`, `contains`, `measure`. None is
+reached from `Duplicator`, and ADR 0007 §6 already declines the properties they are about.
+`duplicate()` is here only because `crop_rect`'s `bounds==null` arm is a call to it
+(`:224-225`).
+
+**`translate(double,double)` was on that list and is not any more**
+([#447](https://github.com/aseeber/PyFiji/issues/447)): `ij.plugin.filter.Translator.run:38`
+is its one caller in ij1's tree, `translate_double` below is the overload, and what the list
+had really been naming was `Roi.setLocation(double,double)` one class down — which is still
+absent and now refuses by name. The float arm of a *selection*, not of an overlay.
 
 **The first four of those are a refused row and not only a gap**, since
 [#318](https://github.com/aseeber/PyFiji/issues/318): `Image > Overlay > Labels...` is the
@@ -50,29 +56,74 @@ from __future__ import annotations
 
 
 def duplicate(overlay):
-    """`Overlay.duplicate()`, Overlay.java:196-203 — a new overlay of **cloned** ROIs.
+    """`Overlay.duplicate()`, Overlay.java:333-340 — a new overlay of **cloned** ROIs.
 
+        Roi[] rois = toArray();
         Overlay overlay2 = create();
-        for (Roi roi: toArray()) overlay2.add((Roi)roi.clone());
+        for (int i=0; i<rois.length; i++) overlay2.add((Roi)rois[i].clone());
 
     ij1's also copies the label/font/background properties through `create()`
-    (`:186-194`); PyFiji has none of them, so this is the loop.
+    (`:318-331`); PyFiji has none of them, so this is the loop.
 
     The clone matters: `crop_rect` below translates the survivors, and without it a
-    duplicate's overlay would drag the source's ROIs across the image."""
+    duplicate's overlay would drag the source's ROIs across the image.
+
+    **The citation said `:196-203` until [#447](https://github.com/aseeber/PyFiji/issues/447)**,
+    which is `translate(double,double)` — the method the function below is about. Two
+    neighbouring docstrings citing each other's line ranges is what a stale number looks
+    like when nothing checks it."""
     if overlay is None:
         return None
     return [roi.clone() for roi in overlay]
 
 
 def translate(overlay, dx, dy):
-    """`Overlay.translate(int,int)`, Overlay.java:452-460, in place.
+    """`Overlay.translate(int,int)`, Overlay.java:188-191, in place — **and it is not the
+    integer arm.**
 
-    ij1 calls `roi.setLocation(r.x+dx, r.y+dy)` per ROI, which is the same `setLocation`
-    `Duplicator` uses to put a cropped shape at the origin — so the vertices of a polygon
-    move with the box (see `Roi.set_location`)."""
+        public void translate(int dx, int dy) {
+            for (int i=0; i<size(); i++) get(i).translate(dx,dy);
+        }
+
+    ij1 calls `Roi.translate(double,double)` (`Roi.java:293-302`) per ROI, **not**
+    `setLocation` — and that method has two arms, chosen by `subPixelResolution() ||
+    !intArgs`. Widening two ints does not make `intArgs` false, but a **subpixel** selection
+    makes the first disjunct true, so a whole-pixel move of a subpixel ROI goes through
+    `setLocation(double,double)` and not through the int overload.
+
+    **This docstring said ij1 *"calls `roi.setLocation(r.x+dx, r.y+dy)` per ROI"* until
+    [#447](https://github.com/aseeber/PyFiji/issues/447)**, and the body did exactly that —
+    which is the `else` branch taken unconditionally. For every ROI in this tree's references
+    the two agree, because `sub_pixel` defaults to `False` (`roi.py`'s field) and only
+    `roi.of_doubles` sets it; for a subpixel one PyFiji was answering the wrong branch
+    silently. `Roi.translate` is now transcribed and refuses the float arm by name, so the
+    same input is a named absence rather than a wrong picture.
+
+    `crop_rect` below is the one caller here (`:235-236`'s `overlay2.translate(-dx,-dy)`)."""
     for roi in overlay:
-        roi.set_location(roi.x + dx, roi.y + dy)
+        roi.translate(dx, dy)                                    # :190
+    return overlay
+
+
+def translate_double(overlay, dx, dy):
+    """`Overlay.translate(double,double)`, Overlay.java:196-199 — *"Marcel Boeglin, October
+    2013"*.
+
+        public void translate(double dx, double dy) {
+            for (int i=0; i<size(); i++) get(i).translate(dx,dy);
+        }
+
+    **Character for character the same body as `translate` above**, and the two exist only
+    so that a `double` caller does not have to cast. `ij.plugin.filter.Translator.run:38` is
+    that caller and the only one in ij1's tree that reaches this overload
+    ([#447](https://github.com/aseeber/PyFiji/issues/447)); a *"what is not here"* line in
+    this module's header named it absent until that ticket, and what was absent was the
+    `Roi.translate` underneath rather than this loop.
+
+    Kept as a second function rather than folded into the first, because ij1 has two methods
+    and a reader looking for the overload a row calls should find it under that name."""
+    for roi in overlay:
+        roi.translate(dx, dy)                                    # :198
     return overlay
 
 

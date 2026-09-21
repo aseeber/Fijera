@@ -342,8 +342,9 @@ class Transformer:
             "refusal ij1/rotator.py:446 already carries, and these two rows are the only "
             "callers in the pinned tree. Transformer.setup:19-20 leaves the field null "
             "when the image has no overlay and :80 tests it, so no specimen without one "
-            "reaches this. Overlay.translate(double,double):196-200 is the second half "
-            "and ij1/overlay.py has only the int overload (:188-192)")
+            "reaches this. Overlay.translate(double,double):196-199 is the second half and "
+            "ij1/overlay.py has it as translate_double since #447, so the rotation is now "
+            "the whole of what this arm still owes")
 
 
 #: The four rows, from `IJ_Props.txt:192-196`'s `transform01`, `02`, `04` and `05`.

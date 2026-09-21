@@ -88,10 +88,9 @@ WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
 * **`straightenRotatedRect` (`:152-225`) and the whole `RotatedRectRoi` fork.** PyFiji has no
   `RotatedRectRoi` — ADR 0007 §6 draws the rectangle and nothing else — so `isRotatedRect` at
   `:43` can never be true and the three places that read it are unreachable. It also needs
-  `ImageProcessor.translate` (bilinear interpolation), `IJ.setBackgroundColor` and
-  `Toolbar.setBackgroundColor` — the background **setters**, where the getter is here —
-  `Overlay.clear`, and `ImageStack.crop`. One arm no PyFiji gesture can reach, and the flag
-  is transcribed as a constant `False` so the arms are visible.
+  `IJ.setBackgroundColor` and `Toolbar.setBackgroundColor` — the background **setters**, where
+  the getter is here — `Overlay.clear`, and `ImageStack.crop`. One arm no PyFiji gesture can
+  reach, and the flag is transcribed as a constant `False` so the arms are visible.
 
   **This bullet said `CanvasResizer.expandStack` until
   [#316](https://github.com/aseeber/PyFiji/issues/316) and `Toolbar`'s background colour
@@ -106,9 +105,17 @@ WHAT IS NOT TRANSCRIBED, AND WHY EACH ONE IS NAMED
   interpolation methods and a bicubic gather now, built for `Image ▸ Transform ▸ Rotate... `
   and available here the moment somebody wants the rotated-rectangle fork. The
   `setInterpolationMethod`/`setBackgroundValue` pair that used to be named beside it is built
-  too (`image_processor.set_interpolation_method`, `set_background_value`), so what is left
-  of this arm's *arithmetic* is `translate` alone; the rest of it is a selection type ADR 0007
-  declines.
+  too (`image_processor.set_interpolation_method`, `set_background_value`).
+
+  **`ImageProcessor.translate` was the last of the arithmetic and went the same way with
+  [#447](https://github.com/aseeber/PyFiji/issues/447)** — a **fourth** catch by the same tool
+  on the same bullet, one submenu row later. That sentence had narrowed to *"what is left of
+  this arm's arithmetic is `translate` alone"*, and now nothing is: `image_processor.translate`
+  is one concrete method with no override in any processor, measured over 814 cells of
+  `docs/wayfinder/translator-reference.tsv`. **So this bullet's whole remaining reason is the
+  selection type**, and every class it still names is a ROI, a toolbar or a stack rather than
+  an arithmetic. That is what a refusal looks like after four of its reasons have aged out one
+  at a time — the argument for naming them, made four times over.
 * **`ShapeRoi.and` (`:684-687`).** `cropRoi` intersects a selection that hangs off the edge
   through `java.awt.geom.Area`, and for a **rectangle** that is plain arithmetic — which is
   transcribed. For any other shape it is not: ij1's answer for the reference's `poly`

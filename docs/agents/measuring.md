@@ -169,6 +169,29 @@ jar — so a difference is Fiji's doing and nothing else's.
   the replacement is `q < 0 ? Math.ceil(q) : Math.floor(q)`, not `Math.floor`. And a
   JS array is not a `String[]`: `Java.to(arr, "java.lang.String[]")` is what ij1's
   helpers accept.
+- **Nashorn picks a Java overload by the argument's *value*, so name the signature
+  when the class has two.** `ij.gui.Overlay` has `translate(int,int)` and
+  `translate(double,double)`; `ov.translate(15, 15)` silently resolves to the **int**
+  one and `ov.translate(3e9, 0)` resolves to neither and throws
+  `NoSuchMethodException`. [#447](https://github.com/aseeber/PyFiji/issues/447) found
+  it the only way it can be found: five cases measured the wrong overload without
+  complaint and the sixth failed loudly, and `--measure` refuses on any `rows.threw`.
+  The fix is the bracket form, `ov["translate(double,double)"](dx, dy)` — and the
+  reason to reach for it *before* the first run is that the silent five are a table
+  about a method the subject does not call. **The same family as
+  [#94](https://github.com/aseeber/PyFiji/issues/94)'s `ip.setRoi(null)` note further
+  down this file, and one step less obvious**: there the ambiguity *throws*, which a
+  `try` catches and a cell records; here it *picks*, and nothing anywhere says which.
+  The rule that covers both: when the class has two overloads of the name, name the
+  signature, and name it even when today's argument happens to resolve.
+- **`"" + aJavaDouble` is not `Double.toString(aJavaDouble)`.** A reflected
+  `private static double xOffset` of `15.0` comes back boxed, and `"" + it` converts
+  through a *JavaScript* number, which prints `15`. Three env cells of #447's first
+  reference said `15` where ij1 says `15.0`, which the Python side happened to parse
+  numerically and a direct string assertion caught. `java.util.Objects.toString`
+  dispatches to Java's own and is the one-line fix. This is the general form of the
+  `double`-printing entry two bullets up, arrived at from reflection rather than
+  from arithmetic.
 - **Exact float32 in a language that only has float64:** write the value into a
   `Java.to([0], "float[]")` and read it back. That is how `ZProjector`'s float32
   accumulate-and-divide was reproduced rather than approximated, which matters
