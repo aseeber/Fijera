@@ -1328,7 +1328,20 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: sentences differ per argument (`contrast_adjuster.NOT_TRANSCRIBED` has three) and the
 #: raiser is still authored once, which is #306's convention read over a class whose three
 #: menu rows are three titles of one window.
-MODULES = 218               # .py files under src/pyfiji that parse
+#: **[#448](https://github.com/aseeber/PyFiji/issues/448) moves the first and neither of the
+#: other two, which is the shape no landing on this list has had before:**
+#:
+#:     new module     ij1/unsharp_mask.py                  -- one running label
+#:     new raises     none
+#:
+#: `ij.plugin.filter.UnsharpMask` is ninety-nine lines and all five of its methods are
+#: transcribed, so the file arrives carrying a row that **runs** and not one sentence of
+#: refusal. Every other `MODULES` +1 above it brought at least one `raise NotTranscribed`
+#: with it, and #318's brought nothing else at all — so the three entries now cover the
+#: three corners: a file that is only a refusal, an old file that gained one, and a file
+#: with none. The two refusal pins holding while `MODULES` moves is the reading from the
+#: last side there was.
+MODULES = 219               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 263         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 84    # of those, the ones `claim_audit.refusing_functions` also sees
 
