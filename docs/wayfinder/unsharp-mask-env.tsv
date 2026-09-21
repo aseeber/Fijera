@@ -1,0 +1,16 @@
+key	value
+jar	ij-1.54p.jar
+ij.instance	null
+macro.options	null
+prefs.ijPrefsSizeBefore	0
+prefs.ijPrefsSizeAfter	0
+prefs.loaded	false
+threads	24
+specimens	8
+specimens.float	4
+sigmas	5
+weights	2
+rois	3
+rows	126
+rows.ok	121
+rows.threw	5

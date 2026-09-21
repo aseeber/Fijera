@@ -158,6 +158,7 @@ import numpy as np
 
 from pyfiji.ij1 import image_processor, oval_mask, plugin_filter, prefs, undo
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_plus import NO_THRESHOLD
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.window_manager import WindowManager
 
@@ -654,17 +655,41 @@ class PlugInFilterRunner:
             fp = None
             for i in range(channels):                                 # :248
                 fp = image_processor.to_float(plane, i, fp)            # :249
+                #: `:252`'s snapshot, **and the filter is given it**. In ij1 the copy is a
+                #: field of the `FloatProcessor`, so `fp.snapshot()` here and a filter's
+                #: `fp.getSnapshotPixels()` are the same object seen twice; a frozen `Plane`
+                #: has no such field (ADR 0007) and this runner threads the array through
+                #: `run(..., snapshot=)` instead. It was taken and **discarded** here until
+                #: [#448](https://github.com/aseeber/PyFiji/issues/448), which was invisible
+                #: for as long as it was because the only transcribed filter setting
+                #: `CONVERT_TO_FLOAT` was `convolver`, which refuses above the read.
+                #: `unsharp_mask.sharpen_float:51` is the first line in this tree to ask.
+                fp_snapshot = None
                 if self.flags & plugin_filter.SNAPSHOT:                # :252
-                    fp, _ = image_processor.snapshot(fp)
+                    fp, fp_snapshot = image_processor.snapshot(fp)
                 if self.do_stack:                                     # :253
                     IJ.show_progress(self.pass_ / self.n_passes)
-                returned = self._call(fp, roi_rect, mask, None)        # :254
+                returned = self._call(fp, roi_rect, mask, fp_snapshot)  # :254
                 self.pass_ += 1                                       # :257
                 if (self.flags & plugin_filter.NO_CHANGES) == 0:       # :258-261
                     self.ip_changed = True
                     out = image_processor.set_pixels(
                         out if out is not None else plane, i,
                         returned if returned is not None else fp)      # :260
+                    # **And this is where a `CONVERT_TO_FLOAT` row clears the threshold.**
+                    # `:260`'s `ip.setPixels(i, fp)` ends in `setMinAndMax` on three of its
+                    # four overrides, and each of those clears the minimum threshold
+                    # (`ByteProcessor.java:471`, `ShortProcessor.java:276`,
+                    # `FloatProcessor.java:132`); `ColorProcessor` has no `setMinAndMax` at
+                    # all. ADR 0007 puts the threshold on the `ImagePlus` rather than on the
+                    # frozen `Plane`, so the assignment lands here, in the frame that holds
+                    # the image — the same seam `gaussian_blur.run` uses for the *other*
+                    # `setPixels`, the one inside `blurGaussian`. `Unsharp Mask...`'s cell
+                    # (`command-effects.tsv:331`) carries `img.thr=...>none` on both
+                    # specimens and this is the line that answers for it.
+                    if (self.imp is not None
+                            and plane.image_type != image_processor.COLOR_RGB):
+                        self.imp.min_threshold = NO_THRESHOLD
         else:
             if (self.flags & plugin_filter.NO_CHANGES) == 0:            # :264
                 self.ip_changed = True

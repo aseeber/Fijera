@@ -110,7 +110,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         simple_commands, stack_editor, stack_reverser, stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
-                        thread_lister, thresholder, transformer, window_organizer,
+                        thread_lister, thresholder, transformer, unsharp_mask,
+                        window_organizer,
                         writer, xy_reader, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
@@ -5231,6 +5232,26 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # against, and `NeedsMechanism` is inside
                                   # `command_survey.BACKLOG`.
                                   - len(contrast_adjuster.MENU_GAPS)
+                                  # **`- len(unsharp_mask.MENU_ROWS)` as of
+                                  # [#448](https://github.com/aseeber/PyFiji/issues/448)**,
+                                  # one row off `NotBuilt` and one onto `runs`, and it is
+                                  # the **smallest new class this arithmetic has ever
+                                  # gained**: `ij.plugin.filter.UnsharpMask` is ninety-nine
+                                  # lines and the one of them that is arithmetic is
+                                  # `(snapshot - weight*blurred)/(1 - weight)`.
+                                  #
+                                  # The contrast worth drawing is with
+                                  # `- len(background_subtracter.MENU_ROWS)` two dozen lines
+                                  # up, because the two rows are in the same submenu and
+                                  # both are `ExtendedPlugInFilter`s. That one cost 1,441
+                                  # lines and a 6,856-colour sweep because it handles RGB
+                                  # itself; this one declares `CONVERT_TO_FLOAT` and never
+                                  # sees a `ColorProcessor` at all. One bit of the flag word
+                                  # is the whole difference in what a row costs.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: the module declares
+                                  # no `BUILT_LABELS`, so its one label is built entire.
+                                  - len(unsharp_mask.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5808,6 +5829,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # same bargain `ij1/rotator.py` struck for the same missing
                                # class in the row directly beneath these four.
                                + len(transformer.MENU_ROWS)
+                               # **`+ len(unsharp_mask.MENU_ROWS)` as of
+                               # [#448](https://github.com/aseeber/PyFiji/issues/448)**, one
+                               # row, and the first class to arrive on this side with **no
+                               # `raise NotTranscribed` in it at all**. `port_barrier`'s
+                               # `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` both hold while
+                               # `MODULES` moves, which is the one combination the three
+                               # pins had not yet shown.
+                               #
+                               # What it adds beside the row is a fix one submenu away: the
+                               # runner's `CONVERT_TO_FLOAT` arm was taking a snapshot and
+                               # passing `None` to the filter, which nothing had noticed
+                               # because `convolver` is the only other class here that sets
+                               # the flag and it refuses above the read.
+                               + len(unsharp_mask.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -6694,7 +6729,21 @@ BACKLOG_GROUPS = 52
 #: six different relations between a row and what it cost, and the count has told a reader
 #: nothing about any of them. **Read the ratio and never the pin**: 738 measured cells for
 #: four rows here, against 3,087 for one there.
-BACKLOG_ROWS = 194
+#:
+#: **194 -> 193 with [#448](https://github.com/aseeber/PyFiji/issues/448)**, one row, and a
+#: seventh relation — the cheapest yet by every measure this comment has tried. 126 reference
+#: rows, a ninety-nine-line class, and not one line of new arithmetic: `UnsharpMask` is one
+#: affine combination over `GaussianBlur`, which the tree has had since #87. Set it beside
+#: the entry two up, `Subtract Background...`, whose row is in the **same submenu** and cost
+#: 3,087 cells and 1,441 lines — and the difference is one bit of the flag word, because
+#: `CONVERT_TO_FLOAT` means this class never sees a `ColorProcessor` and that one does.
+#:
+#: So the pin's whole history now includes two adjacent rows two orders of magnitude apart
+#: in cost, which is the strongest version of what it has been saying all along. What #448
+#: actually bought is also not in this number at all: it is a line in
+#: `plugin_filter_runner`, which was taking the `CONVERT_TO_FLOAT` snapshot and handing the
+#: filter `None`.
+BACKLOG_ROWS = 193
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7495,8 +7544,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: Transform @ specimen-dependent` still holds `Rotate... ` (`NeedsMechanism`, #431) and
 #: `Translator` (`NotBuilt`, #447), so the group survives its biggest single loss. The
 #: distinction that paragraph drew now has an instance on both sides.
-TICKETS = 69
-TICKETS_BY_CLASS = 48
+#:
+#: **69 -> 68 and 48 -> 47 with [#448](https://github.com/aseeber/PyFiji/issues/448)**, with
+#: `TICKETS_BY_SUBMENU` unmoved at 21 for the **seventh** landing running, and
+#: `BACKLOG_GROUPS` unmoved too. `Process ▸ Filters @ specimen-dependent` was emptied as a
+#: *group* key by #328 long before this row was built, so retiring
+#: `ij.plugin.filter.UnsharpMask` takes a class ticket out of the count and leaves both
+#: partitions where they were. Seven deep and never broken.
+TICKETS = 68
+TICKETS_BY_CLASS = 47
 TICKETS_BY_SUBMENU = 21
 
 
@@ -7803,7 +7859,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # by one -- exactly as it would have for a single-row class. The gap counts *tickets* the
     # `measures` clause raises, never rows, and four rows retiring together is the cleanest
     # demonstration of that this pin has had: `BACKLOG_ROWS` moved by four in the same commit.
-    assert TICKETS - len(span_only) == 23, "computed, because writing it down went stale twice"
+    #
+    # **23 -> 22 with [#448](https://github.com/aseeber/PyFiji/issues/448), a fourth
+    # instance of the same case, and it is `Process > Filters @ specimen-dependent` for the
+    # *second* time.** #366 took `GaussianBlur3D` out of that key and left it standing;
+    # `ij.plugin.filter.UnsharpMask` is one more specimen-dependent row of the same submenu
+    # and is still not the last of it. So the pattern the two entries above described as a
+    # recurrence has now recurred inside one submenu key, which is the strongest evidence
+    # available that the gap is a property of the *rule* and not of any particular menu.
+    assert TICKETS - len(span_only) == 22, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -7880,7 +7944,24 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # That is why the count and the gap move together here where they usually do not: this
     # group is the one place the `measures` clause was buying a *second* reference rather than
     # a first, and there was only ever one row on the other side of it.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 9
+    #
+    # **9 -> 8 with [#448](https://github.com/aseeber/PyFiji/issues/448)**, and it is the
+    # narrower of the two shapes this comment keeps distinguishing: a key that held exactly
+    # two classes and now holds one. `('submenu', 'Process > Filters', 'specimen-dependent')`
+    # held exactly two classes under the `spans`-only rule -- `ij.plugin.filter.UnsharpMask`
+    # and `ij.plugin.filter.Convolver` -- and building the first leaves the key owing a
+    # single reference. The key itself survives, which is why `len(span_only)` above is
+    # unmoved at 46; only its *plurality* is gone. That is the same event as the gap's
+    # `23 -> 22`, counted a third way.
+    #
+    # **And the class left behind is a `NeedsMechanism` row, which no earlier entry here can
+    # say.** `Convolve...` refuses on a mechanism (`convolver.MENU_GAPS`) and is still in
+    # `command_survey.BACKLOG`, so it still owes this key a reference it cannot be asked for
+    # until the mechanism lands. Every pair this comment has resolved before was two
+    # buildable classes; this one leaves a key whose single remaining owner is blocked, which
+    # is the first time the `measures` clause has been reduced to a row nobody can discharge
+    # by building it.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 8
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under

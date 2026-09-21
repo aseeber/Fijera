@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 44 |
+| neither | nothing shared | 45 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -466,6 +466,30 @@ subject: the groups that must not touch a chooser run **first**, and `--measure`
 `saveAsFits()` and `saveAsLut()` on an RGB image — never constructed a `SaveDialog` at all,
 which is a sharper claim than *no window appeared* and is the one the ticket's ruling rests on.
 `docs/wayfinder/writer-rows.md` §3.
+
+*44 → 45 with [#448](https://github.com/aseeber/PyFiji/issues/448)*, a **sixteenth**
+consecutive **neither**, and the first in this bucket that suppresses a dialog by **not
+reaching it**. `tools/unsharp_mask_reference.js` measures `ij.plugin.filter.UnsharpMask`, whose
+`showDialog:69` is a plain `GenericDialog` — so every entry above it would have renamed the
+thread, installed an options string and driven the method. This one does not drive
+`showDialog` at all, and says so in its header rather than leaving the omission to be inferred.
+
+The reason is that the two things behind that dialog are reachable without it and the third
+is not. The remembered defaults are `private static double sigma` and `weight`, read off the
+fields by reflection; the pre-1.38u `gaussian=`→`radius=` rewrite and the `sigma/2.5` that
+pairs with it are `String` and `double` work either side of the dialog rather than through
+it. What is left is `dialogItemChanged`'s veto predicate, which needs a live dialog to read
+numbers from — so it is **not measured here at all** and `tests/test_unsharp_mask.py` pins it
+against the source text, saying in as many words that it is a reading. That is the first time
+this bucket has answered *"what about the window"* with a named gap instead of a suppression,
+and it is the honest answer for a class whose dialog holds two numeric fields and nothing else.
+
+`prefs.loaded` is `false` and `ij.instance` is `null`, and on this oracle the first of those is
+load-bearing twice over: everything below the row reaches `GaussianBlur.blur1Direction`, which
+reads `Prefs.getThreads()` at `GaussianBlur.java:277`, so a run that had loaded this desktop's
+file would have measured the team's thread count in every one of its 126 rows. The env table
+records the count it did use (24) beside the claim that it came from ij1's default rather than
+from here. `docs/wayfinder/unsharp-mask-rows.md` §2.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

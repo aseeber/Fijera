@@ -378,9 +378,19 @@ def test_the_population_is_four_times_the_tickets_figure():
     # because what such a tally would count is printed straight off `agrees` — the cells
     # recorded past the chooser. So the split those two entries drew is about what a survey
     # *stores*, not about whether its row refuses, and this is the case that separates them.
-    assert len(found) == 110
-    assert len({s.tool for s in found}) == 46
-    assert len(jk.groups(found)) == 85
+    #
+    # **111/47/86 with [#448](https://github.com/aseeber/PyFiji/issues/448)**, and it is the
+    # entry that settles the split the paragraph above is still arguing about.
+    # `unsharp_mask_survey` is the seventeenth consecutive `read_env`, and its `accumulators`
+    # holds at **13**: `compare` keeps four plain integers — `agree`, `disagree`, `refused`,
+    # `excused` — and not one of them is keyed by anything, so there is no tally for this
+    # walk to find. #431 read the refusing side as keeping a second counter and #449 found a
+    # refusing survey that kept none; this one keeps none at all and is not refusing either,
+    # which is the last corner of that two-by-two and the plainest statement of what an
+    # accumulator is: a count **per key**, not a count.
+    assert len(found) == 111
+    assert len({s.tool for s in found}) == 47
+    assert len(jk.groups(found)) == 86
     assert len(jk.accumulators()) == 13
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -960,7 +970,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "110 sites in 46 file(s), 85 groups" in out
+    assert "111 sites in 47 file(s), 86 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
