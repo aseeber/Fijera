@@ -646,9 +646,20 @@ class Ij:
         this records rather than stores: `registered` is a count a test can read, in
         the shape `beep` and `wait` below already use. Recording it rather than
         omitting the line entirely is the difference between a transcription that
-        reached the statement and one that skipped it — and `Add Specified Noise...`
-        is the only row in the menu that makes the call, which is a fact about that
-        row worth being able to assert.
+        reached the statement and one that skipped it — and **which rows make the
+        call is a fact about those rows worth being able to assert.**
+
+        ~~*"`Add Specified Noise...` is the only row in the menu that makes the
+        call"*~~ until [#330](https://github.com/aseeber/PyFiji/issues/330), which
+        built `Edit ▸ Paste Control...` — `PasteController.java:24`, made from
+        `ui/paste_controller.PasteControllerWindow.__init__` in ij1's own position
+        between `WindowManager.addWindow` and the layout. So it is two rows, and the
+        two are unlike: `Filters.java:84`'s is inside a per-slice loop and protects
+        `Filters.sd`, and this one is a constructor statement protecting a `Frame`
+        that has no statics at all past its `instance`.
+        `tests/test_paste_controller.py` derives the call sites out of the tree rather
+        than naming them, so the next row to make the call moves a number instead of
+        stranding a sentence — which is what this paragraph is a correction of.
         """
         self.registered.append(cls)                           # ImageJ.java:695-696
 
