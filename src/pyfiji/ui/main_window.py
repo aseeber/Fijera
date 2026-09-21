@@ -15,7 +15,8 @@ from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (command_finder, executer, gui, image_canvas, image_plus,
-                        imagej, line_width_adjuster, macro_installer, menus)
+                        imagej, line_width_adjuster, macro_installer, menus,
+                        paste_controller)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -307,7 +308,13 @@ class MainWindow(QWidget):
         # One slot for every subclass — the payload is a factory, see
         # `ui/command_thread.Marshal.plug_in_frame` — and each subclass keeps its own window
         # in its own module static, as ij1's do, so there is nothing here to remember.
+        # **Two subclasses share the one slot as of
+        # [#330](https://github.com/aseeber/PyFiji/issues/330)**, which is what the sentence
+        # above predicted and is the whole of what a second `PlugInFrame` row costs here: a
+        # `show_listener` assignment and a method, with no second `Marshal` member and no
+        # bookkeeping, because `_build_plug_in_frame` takes the factory as its payload.
         line_width_adjuster.show_listener = self._open_line_width_adjuster
+        paste_controller.show_listener = self._open_paste_controller
         self.marshal.plug_in_frame.connect(self._build_plug_in_frame)
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
@@ -995,6 +1002,18 @@ class MainWindow(QWidget):
         from pyfiji.ui.line_width_adjuster import LineWidthAdjusterWindow
 
         return self._open_plug_in_frame(LineWidthAdjusterWindow)
+
+    def _open_paste_controller(self):
+        """`paste_controller.show_listener` — `Edit ▸ Paste Control...`.
+
+        The second user of `_open_plug_in_frame`, and it is two lines because the seam above
+        was built for a class rather than for a window: the factory is the payload, so a new
+        `PlugInFrame` subclass costs a method here and nothing in `ui/command_thread.Marshal`.
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.paste_controller import PasteControllerWindow
+
+        return self._open_plug_in_frame(PasteControllerWindow)
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

@@ -656,7 +656,36 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # pin's sentence — *the recorder is named by more of the tree than the interpreter is* —
     # is a claim about which class names appear, and `IJ.isMacro()` is the shape that hides
     # one. A reader wanting the interpreter's real reach should grep `isMacro` as well.
-    assert (recorder_hits, total) == (45, 220)
+    #
+    # **45/220 -> 47/222 with [#330](https://github.com/aseeber/PyFiji/issues/330), and it is
+    # the first landing in this chain where *both* new modules join the numerator.** Every
+    # earlier entry moved the numerator by at most one, and four of the last six moved it by
+    # none at all. `ij1/paste_controller.py` and `ui/paste_controller.py` are one row's two
+    # halves — #406's split, the decision in `ij1/` and the widgets in `ui/` — and both name
+    # `ij.plugin.frame.Recorder`.
+    #
+    # The reason is #427's refined reading confirmed from the **positive** side, which none of
+    # the entries above could do. That reading is *the recorder is named by classes that answer
+    # it themselves*, arrived at from five landings where a class with a `GenericDialog` named
+    # nothing because `GenericDialog.getNextNumber` calls `recordOption` on the way out.
+    # `PasteController`'s widget is a bare `java.awt.Choice` in a `java.awt.Frame` — there is no
+    # `GenericDialog` anywhere in the class — so nothing records the selection for it and
+    # `itemStateChanged:75-76` has to write `Recorder.record("setPasteMode", …)` itself. A
+    # window is a door that records nothing, which is the same fact #413's `Convolver` entry
+    # found by the class needing the recorder *silenced* at one.
+    #
+    # The second hit is `ui/paste_controller.py`'s `close()`, and it is the weaker kind: it
+    # names the `Recorder` bracket `LineWidthAdjuster.java:166-175` has in order to say **this
+    # class has none**. So one of the two is a transcribed call site and the other is a named
+    # absence, and this word search cannot tell them apart — which is the same blind spot
+    # #447's entry recorded from the other direction, where `IJ.isMacro()` hid an interpreter
+    # read. Read the pin as *modules that mention the class*, never as *modules that call it*.
+    #
+    # `interpreter_hits` holds at 29 for a second landing: `PasteController.java` contains the
+    # string `Interpreter` zero times, and the gate at `:75` is `IJ.recording()`, which is
+    # `!GraphicsEnvironment.isHeadless() && Recorder.record` (`IJ.java:2578-2580`) rather than
+    # an interpreter test — so there is no `isMacro` here for #447's blind spot to hide.
+    assert (recorder_hits, total) == (47, 222)
     assert interpreter_hits == 29
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
@@ -671,7 +700,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # this ticket's own modules nor one that landed after it, so a naming it gains shows up
     # in `before_interp` as well as in `interpreter_hits`. `before` holds at 35 because
     # nothing gained a recorder. The two readings agree, which is what makes them two.
-    assert (before, before_interp) == (35, 24)
+    #
+    # 35 -> 37 with [#330](https://github.com/aseeber/PyFiji/issues/330), moving with the
+    # numerator above by the same two modules and for the same reason. `before_interp` holds
+    # at 24, so the gap this pair is a second reading of widens by two — the largest single
+    # widening it has had, and it comes from a class with **no** `GenericDialog`. That is the
+    # positive half of #427's reading: a dialog records for the class, a window does not, so
+    # the recorder's reach grows fastest through the rows that draw their own widgets.
+    assert (before, before_interp) == (37, 24)
     assert recorder_hits > interpreter_hits
 
 

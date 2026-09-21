@@ -31,8 +31,9 @@ from dataclasses import dataclass, replace
 
 import numpy as np
 
-from pyfiji.ij1 import prefs
+from pyfiji.ij1 import blitter, prefs
 from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.window_manager import WindowManager
 from pyfiji.painter import Painter
 
 # Roi.java:51-52 — the type constants, all eleven on two lines. (This comment used
@@ -149,6 +150,25 @@ default_stroke_width: float = 0.0
 #: [#406](https://github.com/aseeber/PyFiji/issues/406), whose row is the one widget in ij1
 #: that moves it.
 line_width: int = 1
+
+#: `Roi.pasteMode` (`Roi.java:72`), `protected static int pasteMode = Blitter.COPY` — the
+#: transfer mode `Edit ▸ Paste` blits with, and the one field `Edit ▸ Paste Control...`
+#: exists to write. Declared one line above `line_width` in ij1 and one line above it here,
+#: because the two are the same shape read twice: an application-wide selection default whose
+#: storage is `Roi`'s and whose interface is somewhere else.
+#:
+#: **Write-only in this port, and that is `options.py`'s ruling for the fourth time in this
+#: file** — *"writing the value ij1 writes is the row's job, and having a reader for it is
+#: the other row's job"*. ij1's two readers are `Roi.endPaste` (`:1762`) and
+#: `ImagePlus.paste` (`ImagePlus.java:2972`), both on the clipboard path, and
+#: `image_plus.trim_processor` already names that path's absence from the other side
+#: (*"`Roi.getPasteMode` needs the clipboard PyFiji has no `Edit ▸ Paste` for"*). So this
+#: field is what `ij1/paste_controller.py` moves and nothing yet blits with.
+#:
+#: Spelled as `blitter.COPY` rather than as `0` because `Roi.java:72` spells it that way and
+#: because the number is load-bearing: `Blitter`'s fifteen values are the `switch` labels of
+#: four blitters, not an enumeration of convenience (`ij1/blitter.py`).
+paste_mode: int = blitter.COPY
 
 #: `Roi.groupNamesString` (`:81`) — the whole of the 255 group names as one comma-delimited
 #: string, read from the preference **at class load**, which is what this module-level call
@@ -360,6 +380,62 @@ def get_group_color(group):
             "caller and the Roi Defaults... row above it refuses -- and because the "
             "palette would come out of the install rather than out of this repository")
     return ROI_COLOR                                             # :1902, :1917
+
+
+def get_current_paste_mode():
+    """`Roi.getCurrentPasteMode()`, Roi.java:2300-2303 — `return pasteMode`, the static one.
+
+    **Not `getPasteMode()`** (`:2293-2298`), which is the *instance* method and answers
+    `NOT_PASTING` when the selection holds no clipboard. That one has no counterpart here and
+    `image_plus.trim_processor` already says why from the other side: `Roi.clipboard`
+    (`Roi.java:95`) is the image `startPaste` parks on the selection, and PyFiji has no
+    `Edit ▸ Paste` to park one. So the pair splits cleanly — the static is transcribable
+    today and the instance one waits on a row.
+
+    ij1's own callers are `ImagePlus.paste` (`ImagePlus.java:2972`) and
+    `ij.macro.Functions` (`:2940`), both of which are that same clipboard path, so this
+    reader is here for the same reason `ij1/paste_controller.py`'s window is: to make the
+    field assertable without inventing a blit.
+    """
+    return paste_mode                                            # :2302
+
+
+def set_paste_mode(transfer_mode):
+    """`Roi.setPasteMode(int)`, Roi.java:2162-2169 — and **the guard is the finding.**
+
+        public static void setPasteMode(int transferMode) {
+            if (transferMode==pasteMode) return;
+            pasteMode = transferMode;
+            ImagePlus imp = WindowManager.getCurrentImage();
+            if (imp!=null)
+                imp.updateAndDraw();
+        }
+
+    `:2163`'s early return is not an optimisation, it is what makes
+    `PasteController.java:46`'s `Roi.setPasteMode(Blitter.COPY)` **do nothing on the first
+    open of that window and something on every later one**: the field starts at
+    `Blitter.COPY`, so the constructor's one model statement is dead in a fresh session and
+    live once a user has picked *Blend* and closed the window. `ij1/paste_controller.py`'s
+    `run` is where that is asserted, and it is the one behaviour of that row a test can see
+    without a screen.
+
+    The redraw is ij1 repainting a paste that is already in progress under a new transfer
+    mode — `ImageCanvas.paint` blits through `Roi.endPaste`'s `pasteMode` — so with no
+    clipboard in this port it repaints an image that looks the same. Transcribed anyway:
+    `imp.update_and_draw()` is a real call with a real cost, and skipping it because the
+    pixels happen not to move would be this module deciding a row's observable.
+
+    Takes no `Blitter` validation because ij1 takes none: any `int` lands in the field and
+    the four blitters' `switch` statements fall through to their `default` arms.
+    """
+    global paste_mode
+
+    if transfer_mode == paste_mode:                              # :2163
+        return
+    paste_mode = transfer_mode                                   # :2164
+    imp = WindowManager.current_image                            # :2165
+    if imp is not None:                                          # :2166
+        imp.update_and_draw()                                    # :2167
 
 
 def get_group_name(group_number):

@@ -624,6 +624,30 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     instead, `col.Voxels` through `col.Median` among them — so the reading is not that the row
     is ungraded, it is that **the cell and the grading are in different instruments**, and this
     list is the place that says which rows that is true of.
+
+    **Fifty-three to fifty-four with [#330](https://github.com/aseeber/PyFiji/issues/330), and
+    the eighteenth reading is that this list now holds *both* rows of one mechanism.**
+    `Paste Control...`' whole recorded observable is `wins=Results|Paste Control` -- one key,
+    the one this instrument cannot answer -- so it is unanswerable and blind on a cell that is
+    right rather than thin, which is `Find Commands...`' case exactly and `Line Width... `'s.
+
+    That third `("wins",)` cell is the reading. `Line Width... ` is the thirteenth entry above
+    and this is the second row in the port to run on `ij.plugin.frame.PlugInFrame`, so **every
+    row of that mechanism that is built lands here**, and will, because what a `PlugInFrame`
+    row does is open a window and `wins` is where a window shows. So this is the first list
+    entry whose arrival was *predictable from the mechanism* rather than from the class or the
+    specimen set -- #316's `prefs` entry is the nearest, and that one is a shape of the
+    instrument where this is a shape of the row.
+
+    It too is graded from the other end, by `Find Commands...`' route rather than a new one:
+    `tests/test_paste_controller.py` §1 derives the reference's own delta out of the `obs_a`
+    cell and drives the row against a real `PasteControllerWindow`, asserting
+    `WindowManager.get_non_image_titles()` -- which is literally what `wins` is read off
+    (`tools/command_effects.js:1518`). And #330's own finding is one this list cannot see at
+    all: `PasteController.java:46` writes `ij.gui.Roi`'s paste-mode static, and **no key of
+    this census reads it**, so the row would produce this same cell with the statement deleted.
+    An unanswerable cell is not an unevidenced row; an *answerable* one is not a complete one
+    either.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -643,7 +667,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 53, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 54, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -688,6 +712,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # call PyFiji can speak rather than by anything in the cell.
                              "Montage to Stack...",
                              "Open", "Options...", "Outline",
+                             # **#330's one, and it is the third `("wins",)` cell here** --
+                             # see the docstring's eighteenth reading. `Line Width... ` above
+                             # is the other `ij.plugin.frame.PlugInFrame` row, so both rows of
+                             # that mechanism are on this list and both for the same reason:
+                             # what the click does is open a window.
+                             "Paste Control...",
                              "Redisplay Power Spectrum",
                              "Remove NaNs...",
                              # **#433's one of nine, and the eight that are missing is the
@@ -712,7 +742,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates... "], (
-        "and forty-one with nothing answerable beside it")
+        "and forty-two with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -741,8 +771,15 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # cannot answer either is the same in both: `wins` is a title list and `PRODUCED` has no
     # window in it.
     assert shapes["Line Width... "] == ("wins",), "a window alone, as `Find Commands...` is"
+    # **#330's, and the third `("wins",)` cell turns the pair into a *class*.** The two above
+    # got here by opposite routes and that made them a coincidence worth stating; this one is
+    # `ij.plugin.frame.PasteController`, the second row to run on the frame `Line Width... `
+    # runs on, so the shape is now predictable from the mechanism rather than from either
+    # class. Every built `PlugInFrame` row will land here, because what the click does is open
+    # a window and `PRODUCED` has no window in it — see the docstring's eighteenth reading.
+    assert shapes["Paste Control..."] == ("wins",), "and the third, from the same mechanism"
     assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
-        "Find Commands...", "Line Width... "]
+        "Find Commands...", "Line Width... ", "Paste Control..."]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.
