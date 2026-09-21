@@ -1207,7 +1207,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # class without a number — and `ImageRoi.java`'s reason underneath it: PyFiji has no line
     # of `PlugInDialog` to send a reader to, where `ui/plug_in_frame.py` is 200 lines of the
     # sibling class and is not what these rows extend.
-    assert sum(counts) == len(live) == 123, (
+    #
+    # **123 -> 124 with [#447](https://github.com/aseeber/PyFiji/issues/447), and `sources`
+    # does not move.** `Image > Transform > Translate...` borrows
+    # `generic_dialog.GenericDialog.SLIDER_ABSENT` itself rather than copying its words, so the
+    # queue gains a row and no citation: two labels, one sentence, one source, by construction
+    # — #431's shape exactly, one submenu row along.
+    #
+    # It is also the arrival that found the ordinal hazard in this queue's neighbourhood.
+    # #431's comment in `generic_dialog.py` called `Rotate... ` *the second label* on
+    # `GenericDialog.addSlider` when the mechanism already had three, because `Gamma...` and
+    # `Remove Outliers...` name that method in sentences of their own. The mechanism's labels
+    # and a sentence's labels are two counts; `tests/test_translator.py` asserts both as sets,
+    # which is the shape an ordinal cannot have.
+    assert sum(counts) == len(live) == 124, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

@@ -388,10 +388,21 @@ def test_the_population_is_four_times_the_tickets_figure():
     # refusing survey that kept none; this one keeps none at all and is not refusing either,
     # which is the last corner of that two-by-two and the plainest statement of what an
     # accumulator is: a count **per key**, not a count.
-    assert len(found) == 111
-    assert len({s.tool for s in found}) == 47
-    assert len(jk.groups(found)) == 86
-    assert len(jk.accumulators()) == 13
+    #
+    # **112/48/87 with [#447](https://github.com/aseeber/PyFiji/issues/447), and
+    # `accumulators` 13 -> 15** -- the second landing ever to move that term by two, and the
+    # first to move it for a reason the paragraph above did not anticipate. #431's pair was
+    # two tallies over the **same** vocabulary (cells per group, gated per group);
+    # `translator_survey.compare` keeps a third over a different one -- gated cells per
+    # **gate** -- because it is the first survey in the tree whose subject waits on two
+    # absences at once. 488 cells wait on `GenericDialog.addSlider` and 19 on
+    # `Roi.setLocation(double,double)`, and a single `gated` total would have let either hide
+    # inside the other's number. So an accumulator is a count per key, and this entry adds
+    # that *which* key is a design decision the tool can see.
+    assert len(found) == 112
+    assert len({s.tool for s in found}) == 48
+    assert len(jk.groups(found)) == 87
+    assert len(jk.accumulators()) == 15
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -970,7 +981,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "111 sites in 47 file(s), 86 groups" in out
+    assert "112 sites in 48 file(s), 87 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -984,7 +995,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "13 counter(s) excluded" in out
+    assert "15 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed

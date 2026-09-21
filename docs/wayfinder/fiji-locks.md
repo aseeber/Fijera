@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 45 |
+| neither | nothing shared | 46 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -483,6 +483,32 @@ numbers from — so it is **not measured here at all** and `tests/test_unsharp_m
 against the source text, saying in as many words that it is a reading. That is the first time
 this bucket has answered *"what about the window"* with a named gap instead of a suppression,
 and it is the honest answer for a class whose dialog holds two numeric fields and nothing else.
+
+*45 → 46 with [#447](https://github.com/aseeber/PyFiji/issues/447)*, a **seventeenth**
+consecutive **neither**, and the first in this bucket that had to be told which *overload* to
+call. `tools/translator_reference.js` measures `ij.plugin.filter.Translator`,
+`ImageProcessor.translate` and `getPixelInterpolated`; its `row` group renames the thread
+`Run$_translator` and installs an options string the way fifteen of the sixteen above it do,
+and it adds one thing none of them needed — it forces `IJ.macroRunning` by reflection, because
+`Translator.showDialog:46-47` branches on `IJ.isMacro()` and `Macro.setOptions` does not make
+that true (`IJ.java:440-442`). An oracle that only set options would have measured one arm of
+that `if` and reported the other as unreachable.
+
+**The overload is the hazard this entry adds to the list, and it cost a `THREW` row to find.**
+`ij.gui.Overlay` has both `translate(int,int)` and `translate(double,double)`, and Nashorn
+picks between them by the *value*: `ov.translate(15, 15)` resolves to the int one and
+`ov.translate(3e9, 0)` resolves to neither and throws `NoSuchMethodException`. So the first run
+of the `overlay` group measured the wrong overload on five cases and failed loudly on the
+sixth — which is the good outcome, because `--measure` refuses on any `rows.threw` and the
+silent five would otherwise have been a table about a method the row does not call.
+`ov["translate(double,double)"](dx, dy)` is the fix, and it is now a bullet of
+`docs/agents/measuring.md` §1's Nashorn list — beside the `"" + aJavaDouble` entry the
+same run produced, where a reflected `15.0` printed as `15` because Nashorn converts a
+boxed `Double` through a JavaScript number.
+
+`prefs.loaded` is `false`, `ij.instance` is `null`, and `prefs.keysBefore`/`keysAfter` are both
+**0** — nothing on this desktop was read, before or after. Findings in
+`docs/wayfinder/translator-rows.md`.
 
 `prefs.loaded` is `false` and `ij.instance` is `null`, and on this oracle the first of those is
 load-bearing twice over: everything below the row reaches `GaussianBlur.blur1Direction`, which

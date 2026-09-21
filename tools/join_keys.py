@@ -687,10 +687,19 @@ POPULATION = {
     # first time on a `read_env` landing since #328: `compare` here tallies nothing per
     # group — it prints `agree`/`disagree`/`refused`/`excused` off four plain counters that
     # are not keyed by anything, which is what an accumulator is not.
-    "sites": 111,
-    "groups": 86,
-    "files": 47,
-    "accumulators": 13,
+    # 111 -> 112 with [#447](https://github.com/aseeber/PyFiji/issues/447), the
+    # **eighteenth** consecutive `read_env`. `accumulators` moves by **two**, which has
+    # happened once before (#431) and for a different reason: there the second counter was a
+    # second tally over the same groups, and here it is a tally over a different *vocabulary*
+    # — `translator_survey.compare` counts gated cells per group **and** per gate, because
+    # this is the first survey in the tree with two gates. `rotator_survey`'s single `gated`
+    # total could not have said that 488 of its cells wait on a scrollbar and 19 on
+    # `Roi.setLocation(double,double)`; one number would have let either absence hide inside
+    # the other's.
+    "sites": 112,
+    "groups": 87,
+    "files": 48,
+    "accumulators": 15,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -718,8 +727,10 @@ POPULATION = {
     # `unsharp_mask_survey.read_env` resolves to `unsharp-mask-env.tsv`, an asset new to the
     # tree, and the survey's other two readers key on nothing — `read_reference` hands back
     # a list in the table's own order, as `convolver_survey`'s and `scaler_survey`'s do.
-    "measured": 81,
-    "tables": 81,
+    # **#447 moves them by one**, the eighteenth of that shape: `translator-env.tsv` is new
+    # and `translator_survey.read_reference` keys on nothing, for the same reason.
+    "measured": 82,
+    "tables": 82,
     "colliding": 1,
 }
 
@@ -1007,6 +1018,21 @@ KEYED = (
     # ij1's default and not from this desktop's file.
     Keyed('unsharp_mask_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:unsharp-mask-env.tsv'),
+    # [#447](https://github.com/aseeber/PyFiji/issues/447)'s, the **eighteenth** consecutive
+    # `read_env` and the first whose env table carries a claim about *Nashorn* rather than
+    # about ij1 or about this desktop. `xOffset.initial` reads `15.0`, and it read `15`
+    # until the oracle stopped stringifying a reflected `java.lang.Double` with `"" + it`:
+    # Nashorn converts a boxed Double through a **JS** number, which prints `15`, where
+    # `java.util.Objects.toString` dispatches to Java's own and prints `15.0`. Three of
+    # these five cells go through that helper now, so the table says what ij1 says.
+    #
+    # The `translate` sweep's own claim is an **equality** rather than a difference, which
+    # is unusual for a table this population counts: eighteen triples of `unset`/`0`/`200`
+    # must each be one digest, because `ImageProcessor.java:2402` overwrites the duplicate's
+    # background before any read consults it. `prefs.loaded` and `ij.instance` are the two
+    # cells it shares with all seventeen before it.
+    Keyed('translator_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:translator-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

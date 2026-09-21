@@ -573,7 +573,7 @@ def _set_enlarge(value: bool) -> None:
 #: class, so the sentence lives there and the row and the refusal cannot drift apart.
 #:
 #: **The label carries a trailing space and it is load-bearing.** `IJ_Props.txt:197` is
-#: `transform06="Rotate... ",ij.plugin.filter.Rotator` and `:84` is
+#: `transform06="Rotate... ",ij.plugin.filter.Rotator` and `:85` is
 #: `selection16="Rotate...",ij.plugin.Selection("rotate")` — two rows, two classes, one
 #: visible label, and ij1 tells them apart by a character nobody can see.
 #: `docs/wayfinder/imagej1-ui-inventory.md:301` names it in the must-preserve list, and

@@ -888,23 +888,73 @@ class Roi:
         self.group = other.group                                  # :2026
 
     def set_location(self, x, y):
-        """`Roi.setLocation(int,int)`, Roi.java:1017-1035 — the part that moves the box.
+        """`Roi.setLocation(int,int)`, Roi.java:255-270 — the part that moves the box.
 
         `Duplicator` calls it once, at `:108` and `:580`, to put a cropped non-rectangular
         selection on the output **at the origin** — because the output's pixels start where
         the selection's bounds did, so the shape has to move by the same amount.
 
-        NOT TRANSCRIBED: the `bounds` translate for a subpixel ROI (`:1024-1029`), the
-        `cachedMask` invalidation, and the `notifyListeners(RoiListener.MOVED)` — PyFiji has
-        no mask cache and no Roi listeners. The `xs`/`ys` vertices **are** moved, because
-        they are the truth for the polygon family and leaving them behind would put the box
-        in one place and the outline in another.
+        NOT TRANSCRIBED: the `bounds` translate for a subpixel ROI (`:260-269`), the
+        `cachedMask` invalidation, and the `startX`/`oldX` drag bookkeeping at `:258-259` —
+        PyFiji has no mask cache and no drag state. The `xs`/`ys` vertices **are** moved,
+        because they are the truth for the polygon family and leaving them behind would put
+        the box in one place and the outline in another.
+
+        **The citation said `:1017-1035` until [#447](https://github.com/aseeber/PyFiji/issues/447)**,
+        which is inside `getMask` in the pinned 1.54p tree. Nothing read it, which is the
+        point: a line number no test can check is a claim with no oracle, and
+        `tests/test_translator.py::test_the_overlay_and_roi_citations_name_the_methods_they_quote`
+        is now the oracle for this one and for the three beside it.
         """
         dx, dy = x - self.x, y - self.y
         self.x, self.y = x, y
         if self.xs:
             self.xs = tuple(v + dx for v in self.xs)
             self.ys = tuple(v + dy for v in self.ys)
+
+    def translate(self, dx, dy):
+        """`Roi.translate(double,double)`, Roi.java:293-302 — **two arms and one predicate.**
+
+            boolean intArgs = (int)dx==dx && (int)dy==dy;
+            if (subPixelResolution() || !intArgs) {
+                Rectangle2D r = getFloatBounds();
+                setLocation(r.getX()+dx, r.getY()+dy);
+            } else {
+                Rectangle r = getBounds();
+                setLocation(r.x+(int)dx, r.y+(int)dy);
+            }
+
+        **`Overlay.translate`'s two overloads both land here**, so the `int` one is not the
+        integer arm: `translate(int,int)` (`Overlay.java:188-191`) widens its arguments and
+        this predicate decides again, and a **subpixel** ROI therefore takes the *float*
+        `setLocation` even for a whole-pixel move. That is the arm
+        [#447](https://github.com/aseeber/PyFiji/issues/447) found `ij1/overlay.py` answering
+        wrongly: it called `set_location(roi.x + dx, roi.y + dy)` for every ROI, which is
+        this method's `else` branch unconditionally.
+
+        `subPixelResolution()` is `Roi.java:2367-2369`, a plain `return subPixel`, and
+        `set_location` above is what *sets* that flag in ij1's float overload (`:290`) — so
+        one float move makes every later move a float one.
+
+        The float arm is refused rather than approximated, because `setLocation(double,double)`
+        (`:272-291`) is a different method from the one this port has: it recomputes `width`
+        and `height` by `Math.ceil` of the float bounds' far corner, installs a `bounds`
+        rectangle where there was none, and sets `subPixel` — four effects `set_location`
+        above has no field for.
+        """
+        from pyfiji.ij1.float_processor import java_int               # Java's `(int)`
+
+        int_args = (java_int(dx) == dx and java_int(dy) == dy)        # :294
+        if self.sub_pixel or not int_args:                            # :295
+            raise NotTranscribed(
+                "Roi.translate:295-298 sends a subpixel selection, or any fractional "
+                "offset, through Roi.setLocation(double,double):272-291 -- which ceils the "
+                "float bounds' far corner into width and height, installs a bounds "
+                "rectangle where there was none and sets the subPixel flag. PyFiji's "
+                "Roi.set_location is the int overload at :255-270 and carries none of the "
+                "four. The int arm at :299-301 is the one every caller in this tree reaches")
+        bx, by = self.x, self.y                                       # :300, `getBounds()`
+        self.set_location(bx + java_int(dx), by + java_int(dy))       # :300
 
     def set_position(self, *args):
         """`Roi.setPosition(int)` (`:2200-2205`) and `setPosition(int,int,int)`

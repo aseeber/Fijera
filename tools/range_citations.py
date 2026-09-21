@@ -849,8 +849,21 @@ CITATION_DEBT: dict[str, tuple[int, str]] = {
         (1, "#235: RIGHT, and the oracle is short. :818-819 is the CALL site "
             "`if (info.length>1 && !allSameSizeAndType(info)) return null;`, which is what the "
             "sentence beside it describes. The method is :795-813"),
-    "Overlay.duplicate@196-203":
-        (1, "#235: `duplicate` is :334-340; :196-203 is `translate`"),
+    # **`Overlay.duplicate@196-203` was here and is paid.**
+    # [#235](https://github.com/aseeber/PyFiji/issues/235) pinned it as *"`duplicate` is
+    # :334-340; :196-203 is `translate`"*, and
+    # [#447](https://github.com/aseeber/PyFiji/issues/447) corrected `ij1/overlay.py:53` while
+    # reading that class for `Overlay.translate(double,double)` — the method the wrong span was
+    # pointing at. So the entry is deleted rather than repinned, which is what `DEAD DEBT
+    # ENTRY` above asks for.
+    #
+    # Worth the paragraph because of *how* it was paid. This table's debts are citations
+    # nobody had a reason to open; the reason arrived when a ticket needed the method one span
+    # away, and it then found three more of the same shape that this tool cannot see at all —
+    # `Overlay.java:452-460` and `Roi.java:1017-1035`, which point into *other* methods of the
+    # right class, and `IJ_Props.txt:84`, which is not a `.java` citation. The first two are
+    # now right and `tests/test_translator.py` is their oracle. A debt list is a record of
+    # what one clause can measure, and a neighbour's ticket is what pays it.
     "Tools.int2hex@17-25":
         (1, "#235: `int2hex` is :43-50; :17-25 is `color2hex`, the method above it"),
     "WindowManager.getCurrentImage@96-105":
