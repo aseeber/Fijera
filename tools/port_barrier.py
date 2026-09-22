@@ -1401,8 +1401,30 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: count of this row's gaps. `WHOLE_BODY_REFUSALS` +1 is `get_tool_name` alone: `install`
 #: transcribes twenty-odd statements above its first raise, so it is not a whole body, and
 #: the two pins moving by different amounts is what says the class is mostly built.
-MODULES = 222               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 266         # defs with a reachable-in-body `raise NotTranscribed`
+#: **[#428](https://github.com/aseeber/PyFiji/issues/428) moves the first two and not the third,
+#: and it is the first landing on this list whose two new refusals are in two different files
+#: for one row:**
+#:
+#:     new module     ij1/fractal_box_counter.py           -- one running label
+#:     new raises     FractalBoxCounter.plot               -- ij.gui.Plot, three statements in
+#:                    CurveFitter.do_fit                   -- ij.measure.Minimizer, guarded
+#:
+#: `WHOLE_BODY_REFUSALS` holds at 85 because neither is a whole body: `plot` computes `:190-215`
+#: through `fit_line` and `plot_curve` before it raises, and `do_fit` has ij1's own
+#: `IllegalArgumentException` range check above its refusal and four statements below it. So
+#: this is #447's corner — a module whose row's absence is partly in somebody else's file —
+#: with the sizes the other way round: `ij1/translator.py` raised **nothing** and left its one
+#: refusal in `ij1/roi.py`, and this file raises once itself and adds a second to
+#: `ij1/curve_fitter.py`.
+#:
+#: **And the second one is a fitter arriving without its minimizer.** `curve_fitter.py`'s header
+#: said for six tickets that *"the fitting is not here and is not owed"* and named
+#: `Analyze ▸ Calibrate...` as the row that would pay for it. What actually arrived first is one
+#: fit type of twenty-five — `STRAIGHT_LINE`, whose `doFit` branch has no `minimizer` in it at
+#: all (`CurveFitter.java:214-218`) — so a `REFUSING_DEFS` +1 landed in a file that had never
+#: raised, and `Calibrate...` is no closer.
+MODULES = 223               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 268         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

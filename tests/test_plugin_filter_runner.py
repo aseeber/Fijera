@@ -339,7 +339,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import filler as filler_module
     from pyfiji.ij1 import filters as filters_module
     from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows, transformer
-    from pyfiji.ij1 import unsharp_mask
+    from pyfiji.ij1 import fractal_box_counter, unsharp_mask
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -415,7 +415,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         shadows.MENU_ROWS) | set(filters_module.MENU_ROWS) | set(
         filler_module.MENU_ROWS) | set(salt_and_pepper.MENU_ROWS) | set(
         background_subtracter.MENU_ROWS) | set(transformer.MENU_ROWS) | set(
-        unsharp_mask.MENU_ROWS), (
+        unsharp_mask.MENU_ROWS) | set(fractal_box_counter.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -429,7 +429,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "rows here where the runner's job on two of them is to call run once and write "
         "nothing back, because NO_CHANGES is set and the class replaces the stack itself — "
         "and Unsharp Mask... as of #448, the first row here that reads the snapshot the "
-        "runner's CONVERT_TO_FLOAT arm takes")
+        "runner's CONVERT_TO_FLOAT arm takes, and Fractal Box Count... as of #428, the "
+        "first row here that asks the runner for nothing but its type gate")
     # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s one is the first
     # `PlugInFilter` here whose *dialog runs inside `setup`*, and that is what
     # `is_filter` has to pick it up for**: `FFTCustomFilter` is a plain `PlugInFilter`
@@ -547,7 +548,17 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # entries above have been making the point that `is_filter` is blind to what `setup`
     # *says*; this one is the first where what `setup` says turned out to be a claim on the
     # runner that the runner was not honouring, and adding the row is what found it.
-    assert len(filters) == 71
+    #
+    # **72 as of [#428](https://github.com/aseeber/PyFiji/issues/428)**, one row, and it is the
+    # first entry here that asks the runner for **nothing but its type gate**.
+    # `FractalBoxCounter.setup:45` is `DOES_8G+NO_CHANGES` — no `DOES_STACKS`, no
+    # `SUPPORTS_MASKING`, no `CONVERT_TO_FLOAT`, no `SNAPSHOT`, and no `IJ.setupDialog` — so of
+    # everything `_one_slice` does, the only part this row uses is the refusal
+    # `wrong_type` writes for an image that is not 8-bit grey. That refusal is one of the row's
+    # two measured cells (`command-effects.tsv:367`'s pass b), so the service is not merely used
+    # here, it is the evidence. `NO_CHANGES` then makes `run` returning `None` legal, which is
+    # the second thing the runner is doing for it and the only other one.
+    assert len(filters) == 72
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

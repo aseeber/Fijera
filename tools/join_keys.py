@@ -696,9 +696,9 @@ POPULATION = {
     # total could not have said that 488 of its cells wait on a scrollbar and 19 on
     # `Roi.setLocation(double,double)`; one number would have let either absence hide inside
     # the other's.
-    "sites": 112,
-    "groups": 87,
-    "files": 48,
+    "sites": 113,
+    "groups": 88,
+    "files": 49,
     "accumulators": 15,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -729,8 +729,10 @@ POPULATION = {
     # a list in the table's own order, as `convolver_survey`'s and `scaler_survey`'s do.
     # **#447 moves them by one**, the eighteenth of that shape: `translator-env.tsv` is new
     # and `translator_survey.read_reference` keys on nothing, for the same reason.
-    "measured": 82,
-    "tables": 82,
+    # **#428 moves them by one**, the nineteenth: `fractal-box-count-env.tsv` is new and
+    # `fractal_box_counter_survey.read_reference` keys on nothing, the same shape again.
+    "measured": 83,
+    "tables": 83,
     "colliding": 1,
 }
 
@@ -1033,6 +1035,19 @@ KEYED = (
     # cells it shares with all seventeen before it.
     Keyed('translator_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:translator-env.tsv'),
+    # [#428](https://github.com/aseeber/PyFiji/issues/428)'s, and the **nineteenth**
+    # consecutive `read_env`. Its cell that no earlier one has is `statics.unmoved`, and it is
+    # a claim about the *instrument* rather than about ij1 or about this desktop:
+    # `FractalBoxCounter.sizes` and `.blackBackground` are `static` (`:33-34`), `run:60` and
+    # `:68` assign them, and nothing in the oracle is allowed to call `run` — so the cell is
+    # what says the table's later groups measured the same remembered defaults its `statics`
+    # group read. `prefs.loaded` and `ij.instance` are the two it shares with all eighteen
+    # before it, and `prefs.loaded` is load-bearing for a subtler reason than usual: no
+    # statement of this row reads a preference, but `ResultsTable`'s class load reaches
+    # `Analyzer.getPrecision()`, so a run that had loaded `IJ_Prefs.txt` would have written
+    # this team's decimal places into the `rt` group's cells.
+    Keyed('fractal_box_counter_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:fractal-box-count-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

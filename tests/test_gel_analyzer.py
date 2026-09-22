@@ -639,6 +639,25 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     specimen set -- #316's `prefs` entry is the nearest, and that one is a shape of the
     instrument where this is a shape of the row.
 
+    **Fifty-four to fifty-five with [#428](https://github.com/aseeber/PyFiji/issues/428), and
+    the nineteenth reading is the first where the row is built and the cell is `THREW`.**
+    `Fractal Box Count...` carries `wins`, `log` and `threw` on both specimens and nothing else
+    — the Log window opening, the message in it, and the `Macro canceled` a one-argument
+    `IJ.error` throws. `log` and `threw` are keys `cs.PRODUCED` has no channel for and `wins`
+    is the one the entry above is about, so the row is unanswerable in all three and lands on
+    `blind` too.
+
+    What is new is that the cell is a **refusal that this port reproduces exactly** rather than
+    a window this instrument cannot look into. Every entry above is a row that did its work
+    where the census could not watch; this one is a row that did not do its work at all, on
+    both specimens, for two different reasons — `ip.isBinary()` on pass a and
+    `PlugInFilterRunner`'s type check on pass b — and the census cannot read either sentence
+    because it reads no text. So the list has gained an entry whose grading is not *elsewhere*
+    in the sense the four entries above mean: `tests/test_fractal_box_counter.py` asserts both
+    halves of this very cell out of `command-effects.tsv` and then reproduces the first of them
+    against a real `run`. A cell can be unanswerable to the instrument that recorded it and
+    still be the row's own evidence.
+
     It too is graded from the other end, by `Find Commands...`' route rather than a new one:
     `tests/test_paste_controller.py` §1 derives the reference's own delta out of the `obs_a`
     cell and drives the row against a real `PasteControllerWindow`, asserting
@@ -667,7 +686,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 54, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 55, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
