@@ -694,7 +694,22 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # so a class with a dialog and nothing else has nothing to write down. That is the whole of
     # the rule — the recorder is named by classes that answer it themselves — with a class
     # whose dialog is its only macro surface.
-    assert (recorder_hits, total) == (47, 223)
+    # **47/223 -> 48/223 with [#414](https://github.com/aseeber/PyFiji/issues/414)**, the
+    # numerator only, on a module that was already in the denominator — the first landing in
+    # this chain to move one figure and not the other in *that* direction, since every earlier
+    # numerator move brought its module in with it. `ij1/fft_filter.py` was #352's partial
+    # transcription of one public method and is now the whole class, and what put it in the
+    # numerator is a sentence saying the class has **no recorder call at all**.
+    #
+    # It is the weak kind of hit #330's second one was, and this is the cleanest instance of
+    # it: `fft.py` and `fft_custom_filter.py` — the two other classes behind this submenu —
+    # each omit a `Recorder.recordCall` with a citation, and `FFTFilter.java` contains the
+    # string `Recorder` zero times in 441 lines. So the module names the class **only** to say
+    # there is nothing here to omit, which is a true and useful sentence and is invisible to a
+    # word search as anything other than a hit. The instruction three entries up stands and is
+    # what this entry exists to keep honest: read the pin as *modules that mention the class*,
+    # never as *modules that call it*.
+    assert (recorder_hits, total) == (48, 223)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -732,7 +747,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # gap the pair reads narrows by one for the first time since #446. It narrows on a sentence
     # that says the class has no interpreter, which is why the paragraph beside
     # `interpreter_hits` is worth reading before this number is used for anything.
-    assert (before, before_interp) == (37, 25)
+    #
+    # 37 -> 38 with [#414](https://github.com/aseeber/PyFiji/issues/414), and `before_interp`
+    # holds at 25 — #413's shape again, one landing after its mirror image. `ij1/fft_filter.py`
+    # is not one of this ticket's own modules by this pin's reckoning: it landed with #352 and
+    # only grew, so its new naming reaches both readings. The gap widens back to the 13 it
+    # reached at #330, on a sentence that says the class names no recorder — which is the
+    # second consecutive landing to move one of these two numbers with a *named absence*, and
+    # is why the instruction beside `recorder_hits` is now written twice.
+    assert (before, before_interp) == (38, 25)
     assert recorder_hits > interpreter_hits
 
 

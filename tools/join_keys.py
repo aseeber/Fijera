@@ -696,9 +696,15 @@ POPULATION = {
     # total could not have said that 488 of its cells wait on a scrollbar and 19 on
     # `Roi.setLocation(double,double)`; one number would have let either absence hide inside
     # the other's.
-    "sites": 113,
-    "groups": 88,
-    "files": 49,
+    # 112 -> 113 with [#428](https://github.com/aseeber/PyFiji/issues/428) and 113 -> 114 with
+    # [#414](https://github.com/aseeber/PyFiji/issues/414), the **twentieth** consecutive
+    # `read_env` and the tenth in a row of the plainest shape there is: one new survey, one
+    # new env table, one site, one group, one file. `accumulators` holds at 15 for #448's
+    # reason — `fft_filter_survey.compare` prints `agree`/`disagree`/`refused` off three
+    # counters keyed by nothing, and the refusals it counts are forty rows of one pixel type.
+    "sites": 114,
+    "groups": 89,
+    "files": 50,
     "accumulators": 15,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -731,8 +737,10 @@ POPULATION = {
     # and `translator_survey.read_reference` keys on nothing, for the same reason.
     # **#428 moves them by one**, the nineteenth: `fractal-box-count-env.tsv` is new and
     # `fractal_box_counter_survey.read_reference` keys on nothing, the same shape again.
-    "measured": 83,
-    "tables": 83,
+    # **#414 moves them by one**, the twentieth: `fft-filter-env.tsv` is new and
+    # `fft_filter_survey.read_reference` keys on nothing, the same shape a tenth time running.
+    "measured": 84,
+    "tables": 84,
     "colliding": 1,
 }
 
@@ -1048,6 +1056,18 @@ KEYED = (
     # this team's decimal places into the `rt` group's cells.
     Keyed('fractal_box_counter_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:fractal-box-count-env.tsv'),
+    # [#414](https://github.com/aseeber/PyFiji/issues/414)'s, and the **twentieth**
+    # consecutive `read_env`. Its cell that no earlier one has is `displayFilter.set`, and it
+    # is a claim about what the instrument *refused to do*: `FFTFilter.filterLargeSmall:400-404`
+    # ends `new ImagePlus("Filter", f).show()` when that static is true, which is a window on
+    # somebody's desktop, and the oracle would leave `fiji-locks.md`'s *neither* bucket the
+    # moment the branch ran. So `--measure` refuses a table whose `displayFilter.set` is
+    # anything but `false`, which makes the cell a **gate** rather than a record — the second
+    # of that kind in this population after `statics.unmoved` directly above, and the first
+    # where what is gated is the lock the run is claiming rather than the defaults it read.
+    # `prefs.loaded` and `ij.instance` are the two it shares with all nineteen before it.
+    Keyed('fft_filter_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:fft-filter-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

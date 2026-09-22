@@ -316,8 +316,17 @@ types, byte-identical — and they are not the same claim.
 
 **`FFT`'s three reachable refusals**, listed at the end of §6. None is this ticket's.
 
-**`FFTFilter`'s other seven methods**, named in `ij1/fft_filter.py`'s
-`NOT_TRANSCRIBED_HERE`. #414's.
+**`FFTFilter`'s other methods**, named in `ij1/fft_filter.py`'s `NOT_TRANSCRIBED_HERE`.
+#414's — and that tuple turned out to be wrong in three of its six names, which is
+[`fft-filter-rows.md`](fft-filter-rows.md) §8. The class declares **seven** methods, six of
+them were left here, and the list that said so named `showDialog`, `setSignedDouble` and
+`makeFilter`, none of which this class has. Discharged by #414, which transcribed the class
+whole and replaced the tuple with a `getDeclaredMethods()` group in its own reference.
+
+The paragraph above it is the one that got the better news: **#414's `filter` group is the
+out-of-tree run this section asks for.** 208 rows of forward transform, filter and inverse
+transform, digested byte for byte against ij1 under `jjs -cp ij-1.54p.jar`, and they agree —
+so `makeSinCosTables`' tables are now graded by something other than an 8-bit log scaling.
 
 **Three methods of `FHT` transcribed for nobody, and only two of them are uncalled.**
 `calculateAmplitude` and `changeValues` have no call site anywhere in the pinned tree —

@@ -857,7 +857,35 @@ POPULATION_FLOOR = 350
 #: refusal** — pass a stops at `isBinary` and pass b at the runner's type check — so a
 #: `MECHANISM_GAPS` entry would refuse the click at the door and make both cells unreachable.
 #: A row can run its whole measured surface and still hold a raise four methods down.
-ROW_EXPOSURE = 123
+#:
+#: **123 -> 124 with [#414](https://github.com/aseeber/PyFiji/issues/414)**, one row —
+#: `Process ▸ FFT ▸ Bandpass Filter...`. `ij1/fft_filter.py` names its absences and declares no
+#: `MECHANISM_GAPS` entry, so the row satisfies both halves. **A fifth consecutive entry of the
+#: same shape**, and the second in a row that joins while *also* raising — so #428's revised
+#: statement, *a row joins this bound when its module writes its absences down, whether or not
+#: any of them stops a click*, now has two instances rather than one and the three before it
+#: are the exception.
+#:
+#: **What is new is which absence fires and on what.** #428's raise is a method four calls
+#: below the click; this one is `filter:65` and `:137`, two statements of the row's own body,
+#: and what decides whether they run is the **pixel type**: a 24-bit image reaches
+#: `ColorProcessor.getBrightness` and the other three depths never do. So the bound's looseness
+#: here is not a property of the call graph at all — the same click on the same menu item is
+#: exposed or not depending on what is in front of it, which no static reading of this module
+#: can answer and `command-effects.tsv:320` settles: both measured specimens are 8-bit and
+#: 16-bit, both are `OK`, and neither reaches the raise.
+#:
+#: The module's other two sites are `ip.snapshot()` at `:135` and `:144` (ADR 0007 — `Plane`
+#: has no snapshot field and the runner owns the one filters read) and `IJ.debugMode`'s log line
+#: at `:161`, neither of which any click can reach. Three sites, two unreachable by
+#: construction and one reachable only on a depth no cell measures.
+#:
+#: **And writing this entry tripped the rule at the top of this file on the first run.** The
+#: paragraph above said `INLINE_MARKER`'s value in prose instead of its name, so
+#: `tests/test_silent_arms.py` read the tool as one of its own hits — which is the #235 defect
+#: this file's header warns about, arriving in the file that warns about it. Refer to both
+#: markers by name here. Nowhere else in the tree has to.
+ROW_EXPOSURE = 124
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

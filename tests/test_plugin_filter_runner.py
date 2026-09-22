@@ -335,7 +335,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     it with a message about flags.
     """
     from pyfiji.ij1 import analyzer, background_subtracter, binary, edm
-    from pyfiji.ij1 import fft_custom_filter, image_math
+    from pyfiji.ij1 import fft_custom_filter, fft_filter, image_math
     from pyfiji.ij1 import filler as filler_module
     from pyfiji.ij1 import filters as filters_module
     from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows, transformer
@@ -415,7 +415,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         shadows.MENU_ROWS) | set(filters_module.MENU_ROWS) | set(
         filler_module.MENU_ROWS) | set(salt_and_pepper.MENU_ROWS) | set(
         background_subtracter.MENU_ROWS) | set(transformer.MENU_ROWS) | set(
-        unsharp_mask.MENU_ROWS) | set(fractal_box_counter.MENU_ROWS), (
+        unsharp_mask.MENU_ROWS) | set(fractal_box_counter.MENU_ROWS) | set(
+        fft_filter.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -430,7 +431,19 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "nothing back, because NO_CHANGES is set and the class replaces the stack itself — "
         "and Unsharp Mask... as of #448, the first row here that reads the snapshot the "
         "runner's CONVERT_TO_FLOAT arm takes, and Fractal Box Count... as of #428, the "
-        "first row here that asks the runner for nothing but its type gate")
+        "first row here that asks the runner for nothing but its type gate, and Bandpass "
+        "Filter... as of #414, the second row here whose dialog runs inside setup and the "
+        "first whose run reads the rectangle the runner hands it")
+    # **[#414](https://github.com/aseeber/PyFiji/issues/414)'s one is `Custom Filter...`'
+    # sibling — the second `PlugInFilter` here whose dialog runs inside `setup` — and it is
+    # the first row in this union for which the runner's `roi` keyword decides the
+    # arithmetic rather than the extent of it.** `FFTFilter.filter:67` is
+    # `Rectangle roiRect = ip2.getRoi()`, and every size below it follows: `maxN` at `:68`,
+    # the power-of-two pad at `:79-80`, the two fractions at `:83-84`, the insertion point at
+    # `:88-89` and the origin `copyBits` writes to at `:145`. A selection is therefore a
+    # *different transform* and not the same transform masked, which is why the class asks
+    # for no `SUPPORTS_MASKING` and would be wrong to: the runner's mask arm puts the
+    # outside back, and here there is no outside to put back.
     # **[#352](https://github.com/aseeber/PyFiji/issues/352)'s one is the first
     # `PlugInFilter` here whose *dialog runs inside `setup`*, and that is what
     # `is_filter` has to pick it up for**: `FFTCustomFilter` is a plain `PlugInFilter`
@@ -558,7 +571,15 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # two measured cells (`command-effects.tsv:367`'s pass b), so the service is not merely used
     # here, it is the evidence. `NO_CHANGES` then makes `run` returning `None` legal, which is
     # the second thing the runner is doing for it and the only other one.
-    assert len(filters) == 72
+    #
+    # **73 as of [#414](https://github.com/aseeber/PyFiji/issues/414)**, one row, and it is the
+    # opposite end of the same axis from the entry above: where `Fractal Box Count...` asks
+    # the runner for its type gate alone, `Bandpass Filter...` asks for the one service
+    # nothing here had used as an *input*. `FFTFilter.setup:53` returns a bare `DOES_ALL` on
+    # the measured arm, so the runner takes no snapshot, converts nothing and masks nothing —
+    # and the `roi` it passes is what the whole of `filter` is sized from. The entry beside
+    # the union above is where that is spelled out.
+    assert len(filters) == 73
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.
