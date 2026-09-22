@@ -257,6 +257,26 @@ montage	s17	8	12	9	1	17	1	5,4,1.0,1,17,1,0,true	false/-	makeMontage2	the shipped
 montage	s17	8	12	9	1	17	1	5,4,1.0,1,17,1,0,true	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	src_md5	2cb4d580ff8d10cfb85464f99bfad4b5	-
 montage	s17	8	12	9	1	17	1	5,4,1.0,1,17,1,0,true	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	srcCalWidth	1.0	-
 montage	s17	8	12	9	1	17	1	5,4,1.0,1,17,1,0,true	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	srcRoi	java.awt.Rectangle[x=0,y=0,width=12,height=9]	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	title	Montage	:225's denominator is zero and Java's division is not
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	bitDepth	8	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	w	36	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	h	18	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	dims	1,1,1	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	stackSize	1	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	dispMin	0.0	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	dispMax	255.0	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	isInvertedLut	false	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	out_md5	958acc6e04aee95c1d4e3f79348ae4a5	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	probe	111,0,0,0,0,0,0,0,0	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	calWidth	1.0	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	calHeight	1.0	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	calDepth	1.0	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	calUnit	pixel	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	info	xMontage=3\nyMontage=2\n	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	srcDims	1,17,1	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	src_md5	2cb4d580ff8d10cfb85464f99bfad4b5	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	srcCalWidth	1.0	-
+montage	s17	8	12	9	1	17	1	3,2,1.0,3,3,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	2cb4d580ff8d10cfb85464f99bfad4b5	OK	srcRoi	java.awt.Rectangle[x=0,y=0,width=12,height=9]	-
 montage	s16	16	10	8	1	16	1	4,4,1.0,1,16,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	6a8f45ec4700f35b07097996b73e3bc2	OK	title	Montage	16-bit: :178 is skipped, so white on black
 montage	s16	16	10	8	1	16	1	4,4,1.0,1,16,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	6a8f45ec4700f35b07097996b73e3bc2	OK	bitDepth	16	-
 montage	s16	16	10	8	1	16	1	4,4,1.0,1,16,1,0,false	false/-	makeMontage2	the shipped toolbar, useForegroundColor false	-	6a8f45ec4700f35b07097996b73e3bc2	OK	w	40	-
@@ -1343,6 +1363,38 @@ dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=5 rows=4 scale
 dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=5 rows=4 scale=1 first=9 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	info	xMontage=5\nyMontage=4\n	-
 dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=5 rows=4 scale=1 first=9 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	srcDims	1,17,1	-
 dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=5 rows=4 scale=1 first=9 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	src_md5	2cb4d580ff8d10cfb85464f99bfad4b5	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	error	null	:124-127 lets first==last past every clamp
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	front	Montage	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.columns	0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.rows	2	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.first	3	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.last	3	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.inc	1	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.borderWidth	0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.scale	1.0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.label	false	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.useForegroundColor	false	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.saveID	0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.saveStackSize	17	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.fontSize	12	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	title	Montage	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	bitDepth	8	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	w	36	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	h	18	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	dims	1,1,1	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	stackSize	1	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	dispMin	0.0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	dispMax	255.0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	isInvertedLut	false	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	out_md5	958acc6e04aee95c1d4e3f79348ae4a5	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	probe	111,0,0,0,0,0,0,0,0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	calWidth	1.0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	calHeight	1.0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	calDepth	1.0	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	calUnit	pixel	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	info	xMontage=3\nyMontage=2\n	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	srcDims	1,17,1	-
+dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=3 rows=2 scale=1 first=3 last=3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	src_md5	2cb4d580ff8d10cfb85464f99bfad4b5	-
 dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=5 rows=4 scale=1 increment=0 border=-3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	error	null	:123 and :128 clamp upward
 dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=5 rows=4 scale=1 increment=0 border=-3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	front	Montage	-
 dialog	s17	8	12	9	1	17	1	-	false/-	makeMontage(imp)	macro	columns=5 rows=4 scale=1 increment=0 border=-3	2cb4d580ff8d10cfb85464f99bfad4b5	OK	static.columns	0	-

@@ -171,6 +171,26 @@ def _java_int(value) -> int:
     return int(value)
 
 
+def _java_ratio(numerator: int, denominator: int) -> float:
+    """`(double)(slice-first)/(last-first)`, `:225` — and `0/0` is **NaN**, not an error.
+
+    The cast is on the numerator, so the whole expression is a `double` division and Java's
+    rules apply: zero over zero is `NaN`, anything else over zero is an infinity, and
+    `IJ.showProgress` takes all three without complaint. Python's `/` raises
+    `ZeroDivisionError` for both.
+
+    **And the zero denominator is a value the dialog accepts.** `:124-127` clamps `first<1`,
+    `last>nSlices` and `first>last`, and lets `first==last` through all three — so
+    `run("Make Montage...", "first=3 last=3")` is a montage of one slice, which ij1 completes
+    and PyFiji threw out of before [#374](https://github.com/aseeber/PyFiji/issues/374) measured
+    it. `montage-reference.tsv`'s `3,2,1.0,3,3,1,0,false` set and its `dialog` twin are that
+    click on both sides.
+    """
+    if denominator == 0:
+        return float("nan") if numerator == 0 else math.copysign(math.inf, numerator)
+    return numerator / denominator
+
+
 def _white_background(imp, plane) -> bool:
     """`:177-189` — the histogram that decides the montage's ground.
 
@@ -449,7 +469,7 @@ class MontageMaker:
                 y += height + border_width
                 if y >= montage_height:
                     break
-            IJ.show_progress((slice_ - first) / (last - first))     # :225
+            IJ.show_progress(_java_ratio(slice_ - first, last - first))     # :225
             slice_ += inc                                      # :226
 
         if border_width > 0:                                   # :228-237

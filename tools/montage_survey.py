@@ -40,7 +40,7 @@ THE FOUR GROUPS
     statics    the class's whole mutable state — ten `private static`s, one `static final`
                and the one instance flag `run` writes — plus the four toolbar fields the
                pixel loop reads.
-    montage    `makeMontage2(...)` over six specimens, twenty-two parameter sets and five
+    montage    `makeMontage2(...)` over seven specimens, twenty-seven parameter sets and five
                toolbar states, with the **source** read back after the call so `:179-181`'s
                set-and-reset of a ROI on the input's own processor is measured and not
                assumed.

@@ -113,7 +113,26 @@ The downsize itself is `resize(width, height, averageWhenDownSizing)` with
 `averageWhenDownSizing = width<200` (`:211`) — so a montage cell narrower than 200 px averages
 and a wider one does not, and the threshold is on the **cell** rather than on the montage.
 
-## 7. The calibration is divided on a copy
+## 7. A montage of one slice divides by zero, and Java does not mind
+
+```java
+IJ.showProgress((double)(slice-first)/(last-first));                   // :225
+```
+
+The cast is on the **numerator**, so the whole expression is a `double` division: `0.0/0` is
+`NaN` in Java and `IJ.showProgress` takes it without complaint. Python's `/` raises
+`ZeroDivisionError` for the same two integers.
+
+And the zero denominator is reachable from the dialog. `:124-127` clamps `first<1`,
+`last>nSlices` and `first>last` — three guards, and `first==last` passes all three. So
+`run("Make Montage...", "first=3 last=3")` is a montage of one slice, which ij1 completes and
+PyFiji threw out of until this ticket measured it. `_java_ratio` is the transcription and the
+reference carries the click twice, once through `makeMontage2` and once through the dialog.
+
+**It was found by reading the loop and not by the table**, which is worth saying because the
+table had 81 cases at the time and none of them touched it. A reference is a floor.
+
+## 8. The calibration is divided on a copy
 
 `:169`'s `setCalibration` installs a clone (`ImagePlus.java:2747`), so `:239-243`'s
 `cal.pixelWidth /= scale` lands on the montage's own object and the input's pixel size does not
@@ -121,12 +140,12 @@ move. `cal.scaled()` is the *spatial* test, which is true of one specimen in ten
 so that those two statements are not dead. At half scale a 0.5 µm pixel becomes 1.0 µm, and
 `pixelDepth` is untouched: a montage has no z axis to have one of.
 
-## 8. What this row waits on, and it is one mechanism
+## 9. What this row waits on, and it is one mechanism
 
 `drawLabel` (`:267-280`) is `getStringWidth` and `drawString` and no third thing. That is
 `java.awt.Graphics2D`'s own rasterisation — the mechanism
 [#335](https://github.com/aseeber/PyFiji/issues/335) named — and this is the **eighth** refusal
-in the tree to end at it. 52 of the reference's 1,856 cells are gated on it and no others.
+in the tree to end at it. 52 of the reference's 1,908 cells are gated on it and no others.
 
 It is refused whole rather than computed to the last statement. `ij1/fonts.advances` would
 answer a width for `SansSerif` 12, so the truncation loop at `:268-272` and the centring at
@@ -140,7 +159,7 @@ The second absence is `run`'s composite arm (`:37-59`), which reads each channel
 `:15` and forced false under a macro at `:91`, and the composite arm needs a `CompositeImage` in
 front.
 
-## 9. The row found a PyFiji refusal that was wider than its absence
+## 10. The row found a PyFiji refusal that was wider than its absence
 
 `makeHyperstackMontage:250` is `ChannelSplitter.split(imp)`, and `ij1/channel_splitter.py` had
 refused that method's whole hyperstack arm since #55. The call ij1 cannot make is `:89`'s
@@ -160,7 +179,7 @@ transcription with the raise where ij1 makes the call, and a `2 x 3 x 1` image m
 counts places a refusal is *authored*, and a refusal that was too wide is authored in exactly as
 many places after it is narrowed as before.
 
-## 10. Verification
+## 11. Verification
 
 ```
 .venv/Scripts/python.exe tools/montage_survey.py --write-synth
@@ -170,7 +189,7 @@ many places after it is narrowed as before.
 .venv/Scripts/python.exe .claude/ralph/destination_check.py 374
 ```
 
-`--compare` is 1,856 cells over 81 cases, 1,804 compared, 0 disagree, 52 gated. The destination
+`--compare` is 1,908 cells over 83 cases, 1,856 compared, 0 disagree, 52 gated. The destination
 check reports the row discharged. Read every figure in this document off those commands rather
 than off this document: each one is a number a run produces, and a sentence is never the thing
 that last produced it.

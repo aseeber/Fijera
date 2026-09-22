@@ -2,13 +2,14 @@
 
 Four tiers, failing differently on purpose.
 
-- **Against the committed reference** — 1,856 cells over 81 cases, measured by ij1 under
+- **Against the committed reference** — 1,908 cells over 83 cases, measured by ij1 under
   `jjs -cp ij-1.54p.jar` with no Fiji, no window and no preferences. One test per case, so a
   failure names the drive rather than the table.
-- **Against nothing at all** — the four things about this row a person can check by hand and
-  that no reference row states in one place: the ground is chosen by a histogram of twelve rows
-  that may not exist, the border bars are drawn in the *foreground* colour, an inverting LUT
-  changes no pixel of either, and a grid smaller than the slice range silently drops the rest.
+- **Against nothing at all** — the things about this row a person can check by hand and
+  that no reference row states in one place: the ground is chosen by a histogram of twelve
+  rows that may not exist, the border bars are drawn in the *foreground* colour, an inverting
+  LUT changes no pixel of either, a grid smaller than the slice range silently drops the rest,
+  and a montage of one slice divides by zero where Java answers NaN.
 - **Against ij1's source** — the shape of the class: its dead local, the two absences, and the
   `this.fontSize` that writes a static.
 - **Against the menu** — the row is registered, at the props entry the survey names, and the
@@ -22,6 +23,7 @@ first caller that walked into it.
 from __future__ import annotations
 
 import io
+import math
 import pathlib
 import sys
 
@@ -44,7 +46,7 @@ JAVA = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src" /
         "ImageJ-1.54p" / "ij" / "plugin" / "MontageMaker.java")
 
 #: The reference's rows, gathered into the drives that produced them. A case is what the survey
-#: caches; testing per case rather than per row keeps 1,856 assertions to 81 drives.
+#: caches; testing per case rather than per row keeps 1,908 assertions to 83 drives.
 CASES: dict[tuple, list] = {}
 for _row in REFERENCE:
     CASES.setdefault(ms.case_key(_row), []).append(_row)
@@ -153,7 +155,7 @@ def test_pyfiji_answers_every_reference_cell(key):
 def test_the_whole_table_agrees_and_the_only_gate_is_a_named_absence():
     """The counts, as numbers, and the **one** exemption spelled out.
 
-    52 cells are gated and every one of them belongs to a case that ticked `Label slices`,
+    52 of 1,908 cells are gated and every one belongs to a case that ticked `Label slices`,
     which is `ImageProcessor.drawString` — the mechanism #335 named and seven refusals already
     end at. Twenty of them are the `montage` group's one labelled parameter set; the other
     thirty-two are the `dialog` group's `label font=18` case, which is a macro proving that
@@ -173,8 +175,8 @@ def test_the_whole_table_agrees_and_the_only_gate_is_a_named_absence():
             disagree.append((row["group"], row["params"], row["field"]))
     assert disagree == []
     assert gated == 52
-    assert len(REFERENCE) == 1856
-    assert len(CASE_KEYS) == 81
+    assert len(REFERENCE) == 1908
+    assert len(CASE_KEYS) == 83
 
 
 # ---------------------------------------------------------------- 2. against nothing
@@ -258,6 +260,25 @@ def test_the_scale_truncates_twice_and_the_cells_are_not_half_a_cell():
     imp = stack_of("s17")
     out = mm.MontageMaker().make_montage2(imp, 5, 4, 0.5, 1, 17, 1, 0, False)
     assert (out.width, out.height) == (30, 16)
+
+
+def test_a_montage_of_one_slice_divides_by_zero_and_java_does_not_mind():
+    """`:225`'s `(double)(slice-first)/(last-first)` with `first==last`.
+
+    The cast is on the numerator, so the expression is a `double` division: `0.0/0` is NaN in
+    Java and `IJ.showProgress` takes it. Python's `/` raises, and `first==last` is a value
+    `:124-127` lets past every one of its three clamps — so `first=3 last=3` is a montage of one
+    slice that ij1 completes and PyFiji threw out of until this was measured.
+    """
+    assert math.isnan(mm._java_ratio(0, 0))
+    assert mm._java_ratio(1, 0) == math.inf
+    assert mm._java_ratio(-1, 0) == -math.inf
+    imp = stack_of("s17")
+    out = mm.MontageMaker().make_montage2(imp, 3, 2, 1.0, 3, 3, 1, 0, False)
+    assert (out.width, out.height) == (36, 18)
+    # One slice placed, in the first cell, and five cells of ground behind it.
+    assert np.array_equal(out.plane(1, 1, 1)[0:9, 0:12], imp.plane(1, 3, 1))
+    assert set(np.unique(out.plane(1, 1, 1)[9:, 12:])) == {0}
 
 
 def test_the_calibration_is_divided_on_a_copy_so_the_source_keeps_its_own():
