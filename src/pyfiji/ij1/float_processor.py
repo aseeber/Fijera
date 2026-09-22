@@ -514,6 +514,17 @@ def find_min_and_max(plane):
     The `else if` looks like a bug and is not: `min <= max` holds after the seed, so a
     value below `min` cannot also be above `max`.
 
+    **Both comparisons are strict, so a tie keeps the value that was met first — and with
+    signed zeros that is observable.** `+0.0 > -0.0` is false in Java, so a scan that meets
+    `-0.0` before `+0.0` ends with `max = -0.0`, and the sign survives into the display
+    range. `finite.max()` does not have that rule; `finite[argmax]` does, because numpy
+    returns the **first** index attaining the maximum and reaches it by the same `>`. Found
+    by [#414](https://github.com/aseeber/PyFiji/issues/414)'s `bank` group, where a filter
+    bank multiplied a mixed-sign array by zero and ij1 answered `-0.0` on all four transform
+    sizes; `docs/wayfinder/fft-filter-reference.tsv`'s four `tol100` rows are the evidence
+    and `tests/test_fft_filter.py` drives the pair directly. Neither NaN nor an infinity
+    reaches this: NaN is filtered above and `Float.isInfinite` is not tested here at all.
+
     `fixedScale` is `lut.Lut.is_set` read from the other side, so the early return is the
     caller's `if lut.is_set` in `ImagePlus.display_range` and not a line here.
 
@@ -538,7 +549,9 @@ def find_min_and_max(plane):
     finite = a[~np.isnan(a)]
     if finite.size == 0:
         return float("nan"), float("nan")
-    return float(finite.min()), float(finite.max())
+    # `finite[argmin]`/`finite[argmax]` and not `finite.min()`/`finite.max()` — the strict
+    # comparison and its signed-zero consequence are in the docstring.
+    return float(finite[np.argmin(finite)]), float(finite[np.argmax(finite)])
 
 
 def to_display(plane, dmin, dmax):

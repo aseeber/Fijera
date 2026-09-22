@@ -230,11 +230,39 @@ def test_a_real_conversion_through_the_menu_redraws_the_window_it_belongs_to(app
     # The count is not the assertion; the *identity* is.
     assert called and set(called) == {w1}
     assert w2 not in called, "the repaint signal reached the wrong window"
-    # `IJ.showTime`'s rate clause, and note it is *absent* here: 16x16x6 converts in
-    # well under a millisecond, so the rate exceeds a billion pixels/second and ij1
-    # drops the phrase entirely (`IJ.java:970-976`). Asserting "pixels/second" would
-    # be asserting against a bigger fixture than this one.
-    assert win.status.text().endswith(" seconds")
+    # `IJ.showTime`'s rate clause, asserted as the **rule** and not as an outcome.
+    #
+    # `IJ.java:966-977` is `seconds = (currentTimeMillis()-start)/1000.0`, then
+    # `rate = pixels*nslices/seconds`, then three arms: `""` above a billion pixels/second,
+    # `", <n> pixels/second"` below a million, and `", <n> million pixels/second"` between.
+    # This fixture is 16x16x6 = 1,536 pixels, so the empty arm needs `seconds` under **two
+    # microseconds** — which `currentTimeMillis` cannot resolve. The phrase is therefore
+    # dropped exactly when the timer reads **0 ms**, and it appears the moment the conversion
+    # crosses one tick.
+    #
+    # **This used to assert `endswith(" seconds")` outright**, which is that 0 ms reading
+    # assumed rather than measured, and #414's full-suite run is where the assumption failed:
+    # under load the conversion took 0.02 s and the line read
+    # `0.02 seconds, 16000 pixels/second` — ij1's second arm, correct in every respect. So
+    # the assertion now reads the elapsed seconds back off the line it is grading and applies
+    # ij1's own three arms to them, which asserts more than the old form did rather than less:
+    # the fast path is still pinned, and the two slow paths are pinned for the first time.
+    # **The stated rate is not recomputed from the stated seconds**, and that is the one trap
+    # here: `show_time` prints `d2s(seconds, 2)` and divides by the *unrounded* value, so the
+    # observed `0.02 seconds, 16000 pixels/second` is 256 pixels over 0.016 s printed as 0.02.
+    # Each arm is therefore graded against its own number.
+    status = win.status.text()
+    head, _, tail = status.partition(" seconds")
+    seconds = float(head)
+    if seconds == 0.0:
+        assert tail == "", f"an unresolvable tick is the empty arm, IJ.java:972-973: {status}"
+    else:
+        assert tail.startswith(", ") and tail.endswith(" pixels/second"), status
+        stated = float(tail[2:].split()[0])
+        if "million" in tail:
+            assert stated >= 1.0, f"IJ.java:976-977 is the arm above a million: {status}"
+        else:
+            assert stated < 1000000.0, f"IJ.java:974-975 is the arm below one: {status}"
 
 
 def test_escape_typed_over_either_window_reaches_the_same_flag(app):

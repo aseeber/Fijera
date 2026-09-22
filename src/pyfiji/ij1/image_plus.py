@@ -2282,12 +2282,29 @@ class ImagePlus:
         correctly and the code cleared anyway, which is precisely the drift a second
         spelling invites; `test_reset_min_and_max_is_the_processors_method_and_not_resetDisplayRange`
         now pins all four arms.
+
+        **AND THE THREE THAT DO OVERRIDE IT CLEAR THE THRESHOLD**, which this method did not
+        until [#414](https://github.com/aseeber/PyFiji/issues/414). `ShortProcessor:282-286`
+        and `FloatProcessor:138-142` both end `resetThreshold()` outright, and
+        `ByteProcessor:476-478` reaches it the long way — `setMinAndMax(0,255)` ends
+        `minThreshold = NO_THRESHOLD` (`ByteProcessor.java:472`). The fourth is the same
+        exception as above: `ColorProcessor` does not override, the base body is empty, and a
+        colour image's threshold is left alone.
+
+        It is observable on a row and was measured before it was transcribed:
+        `command-effects.tsv:320` is `Process ▸ FFT ▸ Bandpass Filter...` and one of its two
+        moved terms is `img.thr=51-199>none` on the 8-bit specimen and `61259-62009>none` on
+        the 16-bit one — and `FFTFilter.filter:147`'s `ip.resetMinAndMax()` is the **only**
+        statement on that row that can do it. `unsharp_mask.run`'s header is the same shape
+        one submenu over, where two different lines clear one cell and the flag word picks
+        which; here there is one line and it had been doing half its job.
         """
         if self.image_type == COLOR_RGB:
             return                        # ImageProcessor.java:500 — `{}`, and no override
         for lut in self.luts:
             lut.min = None
             lut.max = None
+        self.reset_threshold()            # ByteProcessor.java:472 and the two `resetThreshold`s
 
     # -- ROI and threshold, as `Converter` uses them -----------------------
     def ok_to_delete_roi(self):

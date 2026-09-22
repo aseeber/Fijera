@@ -87,7 +87,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         contrast_adjuster, contrast_enhancer,
                         control_panel, convolver, edm,
                         distribution,
-                        event_listener, executer, fft, fft_custom_filter, fft_math,
+                        event_listener, executer, fft, fft_custom_filter, fft_filter,
+                        fft_math,
                         file_info_virtual_stack, filler, filters, filters3d,
                         fitter, image_info, image_properties, roi_manager, screen_grabber,
                         images_to_stack, next_image_opener, shadows,
@@ -5334,6 +5335,29 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `BUILT_LABELS`, `IJ_Props.txt:359` registers a bare class
                                   # name, so there is no argument to have an unbuilt arm of.
                                   - len(fractal_box_counter.MENU_ROWS)
+                                  # **`- len(fft_filter.MENU_ROWS)` as of
+                                  # [#414](https://github.com/aseeber/PyFiji/issues/414)**,
+                                  # one row off `NotBuilt` and onto `runs`, from a module
+                                  # that has been in the tree since #352 **backing no row at
+                                  # all**. `ij1/fft_filter.py` held one public method with no
+                                  # `MENU_ROWS` and no `MENU_GAPS`, which
+                                  # `executer._register_module` reads as registering nothing,
+                                  # so the row classified `NotBuilt` against a class PyFiji
+                                  # already had a third of. That is the arrangement this term
+                                  # closes, and it is the only one of its shape here.
+                                  #
+                                  # It refuses from inside a row that runs, as the term above
+                                  # does, and for the pixel type rather than for a method:
+                                  # `filter:65` and `:137` are `ColorProcessor.getBrightness`
+                                  # and `setBrightness`, which `ij1/color_processor.py` does
+                                  # not have. `command-effects.tsv:320` is `OK` on both
+                                  # measured specimens — 8-bit and 16-bit — so neither cell
+                                  # reaches the refusal and a `MENU_GAPS` entry would have
+                                  # refused at the door and made both unreachable.
+                                  # `UNBUILT_ARMS` is untouched: one label,
+                                  # `IJ_Props.txt:316` registers a bare class name, so there
+                                  # is no argument to have an unbuilt arm of.
+                                  - len(fft_filter.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5956,6 +5980,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # not here and is not owed"* gained a fitter for a row that is
                                # not `Analyze ▸ Calibrate...`.
                                + len(fractal_box_counter.MENU_ROWS)
+                               # **`+ len(fft_filter.MENU_ROWS)` as of
+                               # [#414](https://github.com/aseeber/PyFiji/issues/414)**, one
+                               # row, and the first class to arrive on this side that had
+                               # **already been in the tree for six landings**. #352 wrote
+                               # `tileMirror` here for `Custom Filter...` and declared no row,
+                               # so the file existed and the label stayed `NotBuilt`; what
+                               # this term adds is the other six methods.
+                               #
+                               # What it adds beside the row is the first **float** evidence
+                               # for `ij.process.FHT`, and the first for `inverseTransform` at
+                               # all. That engine has had one measured cell since #352 —
+                               # `Process ▸ FFT ▸ FFT`'s 16x16 8-bit power spectrum, a log
+                               # scale over a 64x64 transform — and this ticket's `filter`
+                               # group puts 208 whole round trips through it with nothing
+                               # quantising the comparison.
+                               + len(fft_filter.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -6878,7 +6918,23 @@ BACKLOG_GROUPS = 52
 #: refusal**, so a `MENU_GAPS` entry would have refused at the door and made both cells
 #: unreachable. **Read the ratio and never the pin** holds for a ninth entry, and the ratio here
 #: is one row for 240 lines of transcription, 337 measured reference rows and a fitter.
-BACKLOG_ROWS = 191
+#:
+#: **191 -> 190 with [#414](https://github.com/aseeber/PyFiji/issues/414)**, one row, and a
+#: tenth relation: the row left this backlog against a class the tree had **already had a third
+#: of for six landings**. `ij1/fft_filter.py` arrived with #352 holding `tileMirror` alone, with
+#: no `MENU_ROWS` and no `MENU_GAPS` — so `executer._register_module` read it as registering
+#: nothing and the count stayed exactly where it was while the file grew. A backlog pin cannot
+#: see a partial class at all; it sees 1 either side of the moment the seventh method lands.
+#:
+#: And what the ticket actually bought is again not in this number: 208 `filter` rows of
+#: measured evidence for `ij.process.FHT`, which has been transcribed since #352 and compared
+#: against ij1 never — #352's own row is `THREW` eleven statements above its first transform.
+#: Two defects fell out of putting pixels through it, and neither is in this class:
+#: `float_processor.find_min_and_max` kept the wrong signed zero, and
+#: `ImagePlus.reset_min_and_max` was not clearing the threshold its three ij1 overrides clear.
+#: **Read the ratio and never the pin** holds for a tenth entry: one row for 293 reference rows,
+#: 1,391 compared cells and two fixes in modules the ticket was not about.
+BACKLOG_ROWS = 190
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7702,8 +7758,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: `ij.plugin.XYCoordinates` (#408), `ij.plugin.ScaleBar` (#378), `ij.plugin.Grid` (#367) and
 #: `ij.plugin.CalibrationBar` (#354) — so `BACKLOG_GROUPS` is unmoved for a reason the four
 #: entries above could each only half state: the group is large, not merely non-empty.
-TICKETS = 67
-TICKETS_BY_CLASS = 46
+#:
+#: **67 -> 66 and 46 -> 45 with [#414](https://github.com/aseeber/PyFiji/issues/414)**, with
+#: `TICKETS_BY_SUBMENU` unmoved at 21 for the **ninth** landing running and `BACKLOG_GROUPS`
+#: unmoved as well. Nine deep. `Process ▸ FFT @ specimen-dependent` loses
+#: `ij.plugin.filter.FFTFilter` and keeps `ij.plugin.CircularRoiMaker`
+#: ([#355](https://github.com/aseeber/PyFiji/issues/355)), so this is the entry above's case
+#: with the group at its smallest survivable size: two rows in, one out, one left. Set beside
+#: #428's *the group is large, not merely non-empty*, the pair now brackets the question — a
+#: group of six losing one and a group of two losing one both leave `BACKLOG_GROUPS` alone, and
+#: the next landing in this submenu is the one that will not.
+TICKETS = 66
+TICKETS_BY_CLASS = 45
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8028,7 +8094,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # last or the second-to-last of their key; this one leaves the key at five, so the gap
     # falling by one is not evidence about how nearly empty a submenu was. It counts tickets
     # the `measures` clause raises, and one of them was discharged.
-    assert TICKETS - len(span_only) == 21, "computed, because writing it down went stale twice"
+    #
+    # **21 -> 20 with [#414](https://github.com/aseeber/PyFiji/issues/414), a sixth instance of
+    # the same case, and it is the entry above from the other end.** `ij.plugin.filter.FFTFilter`
+    # backs one specimen-dependent row of `Process > FFT`, and that submenu key keeps exactly
+    # **one** — `ij.plugin.CircularRoiMaker`. #428 left five behind and said the gap is not
+    # evidence about how nearly empty a submenu was; this one leaves one behind and the gap
+    # falls by the same 1. Six instances now span every survivable size of the key they leave,
+    # which is as close as this pin can come to saying the two numbers are independent.
+    assert TICKETS - len(span_only) == 20, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -8122,7 +8196,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # buildable classes; this one leaves a key whose single remaining owner is blocked, which
     # is the first time the `measures` clause has been reduced to a row nobody can discharge
     # by building it.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 8
+    #
+    # **8 -> 7 with [#414](https://github.com/aseeber/PyFiji/issues/414)**, and it is #448's
+    # shape repeated with the blocked class on the other foot.
+    # `('submenu', 'Process > FFT', 'specimen-dependent')` held exactly two classes under the
+    # `spans`-only rule -- `ij.plugin.filter.FFTFilter` and `ij.plugin.CircularRoiMaker` --
+    # and building the first leaves the key owing a single reference. `len(span_only)` is
+    # again unmoved at 46: the key survives, only its plurality is gone.
+    #
+    # The difference from #448's entry is what is left standing. There the survivor was a
+    # `NeedsMechanism` row nobody can discharge by building it; here `Make Circular
+    # Selection...` is plain `NotBuilt` with [#355](https://github.com/aseeber/PyFiji/issues/355)
+    # already open on it, so the key's last reference is owed to a ticket somebody can take.
+    # Two consecutive landings reducing a two-class key to one, and the pair is the first
+    # evidence in this comment that *which* class survives is the fact worth recording rather
+    # than the count.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 7
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under
