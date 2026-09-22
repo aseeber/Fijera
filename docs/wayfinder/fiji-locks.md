@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 49 |
+| neither | nothing shared | 50 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -603,6 +603,30 @@ arms of `run`'s hyperstack test included. `ImagePlus.show()` is reached and does
 window, because `macroRunning` is set by reflection and there is no `ij.ImageJ`, which sends it
 down `setTempCurrentImage` (`ImagePlus.java:1123-1131`). Findings in
 `docs/wayfinder/grouped-z-project-rows.md`.
+
+*49 → 50 with [#374](https://github.com/aseeber/PyFiji/issues/374)*, a **twenty-first** consecutive
+**neither**, and the first whose `prefs.loaded` cell decides **pixels**. Every entry above it reads
+that cell as hygiene: the oracle opened no file, so nothing of this machine got in. Here
+`Toolbar.foregroundColor` and `backgroundColor` are `Prefs.getColor(Prefs.FCOLOR, Color.white)` and
+`getColor(Prefs.BCOLOR, Color.black)` at their *declarations* (`Toolbar.java:102-103`), and
+`MontageMaker.makeMontage2:171-199` fills the whole montage with one of them and the border bars
+with the other — so a JVM that had loaded `IJ_Prefs.txt` would have written the team's toolbar into
+1,080 committed pixel digests and every one of them would have looked like ij1's. `toolbar.
+foreground` and `toolbar.background` are in the env table for that reason, white and black, beside
+the `keysBefore` of 0 that says why.
+
+It is #368's entry from the other side in a second way. That one needed `prefs.written` because one
+arm of its row *writes* a key; this one writes none, and the pair is what makes the split of that
+cell a general shape rather than one oracle's quirk: `loaded` is about the reference's honesty and
+`written` about its cases' independence, and a given row needs one, the other, or both.
+
+Three things are left out and the third is somebody else's absence. `drawLabel` (`:267-280`) **is**
+measured — the oracle draws the labels ij1 draws, and it is PyFiji that gates those 52 cells on
+`ImageProcessor.drawString`; what the oracle never calls is `run`'s composite arm (`:37-59`, which
+needs `ImagePlus.getImage` and therefore a rendered `java.awt.Image`), no window is built on either
+side (`macroRunning` by reflection, `setTempCurrentImage`), and `ChannelSplitter.split`'s hyperstack
+arm is reached through `makeHyperstackMontage:250` — which is where this ticket found a PyFiji
+refusal that was wider than the absence behind it. Findings in `docs/wayfinder/montage-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

@@ -709,10 +709,17 @@ POPULATION = {
     # third of those is a counter keyed on a refusal sentence rather than on a column — the
     # only one in this population whose key is prose. All three read the dict they write, so
     # a duplicate key is the whole point of them and the exclusion holds.
-    "sites": 115,
-    "groups": 90,
-    "files": 51,
-    "accumulators": 17,
+    # [#374](https://github.com/aseeber/PyFiji/issues/374), the **twenty-second** consecutive
+    # `read_env` and the twelfth in a row of the plainest shape. It moves `accumulators` by
+    # **two** for #368's reason and with one difference worth the line: `montage_survey.compare`
+    # counts cells per group, gated cells per group and gated cells per *reason*, and the third
+    # of those has the same prose key #368 introduced -- so what was *"the only one in this
+    # population whose key is prose"* is now two, and both of them count the same thing, a cell
+    # a row was not allowed to answer. A key that was a one-off is a convention at two.
+    "sites": 116,
+    "groups": 91,
+    "files": 52,
+    "accumulators": 19,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -749,8 +756,10 @@ POPULATION = {
     # **#368 moves them by one**, the twenty-first: `grouped-z-project-env.tsv` is new and
     # `grouped_z_project_survey.read_reference` keys on nothing, the same shape an eleventh
     # time running.
-    "measured": 85,
-    "tables": 85,
+    # **#374 moves them by one**, the twenty-second: `montage-env.tsv` is new and
+    # `montage_survey.read_reference` keys on nothing, the same shape a twelfth time running.
+    "measured": 86,
+    "tables": 86,
     "colliding": 1,
 }
 
@@ -1090,6 +1099,16 @@ KEYED = (
     # found.
     Keyed('grouped_z_project_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:grouped-z-project-env.tsv'),
+    # [#374](https://github.com/aseeber/PyFiji/issues/374)'s, and the **second `read_env` in a
+    # row whose table splits `prefs` into two questions** -- but for the opposite half of the
+    # pair. #368 needed `prefs.written` because one arm of its row *writes* a key; this row
+    # writes none, and needs `prefs.loaded` because `Toolbar.foregroundColor` is
+    # `Prefs.getColor(Prefs.FCOLOR, Color.white)` at its declaration (`Toolbar.java:102-103`)
+    # and both toolbar colours are filled into the ground of every montage in the table. So the
+    # cell that is hygiene in twenty other env tables is, here, the witness that 1,080 pixel
+    # digests are ij1's and not this machine's.
+    Keyed('montage_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:montage-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

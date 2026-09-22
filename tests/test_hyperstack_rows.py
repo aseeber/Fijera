@@ -427,18 +427,41 @@ def test_bytes_per_pixel_is_not_the_bit_depth_over_eight():
 # 4. The four callers were never waiting on the reducer
 # ===========================================================================
 
-def test_the_splitters_arm_did_not_move_when_the_reducer_landed():
-    """The class is here and `ChannelSplitter.split`'s hyperstack arm still refuses.
+def test_the_splitters_arm_moved_two_tickets_after_the_reducer_landed():
+    """The class arrived with #317 and the arm arrived with #374, and the gap is the finding.
 
-    What is in front of it is `:89`'s three-argument `IJ.run`, one statement of `split` itself.
-    Both halves are asserted, because the finding is the *pair*: the named class arrived and
-    the arm did not move.
+    **This test asserted the opposite until
+    [#374](https://github.com/aseeber/PyFiji/issues/374)** — that the arm *still refused* — and
+    it was right about the refusal and wrong about its width. `:89`'s three-argument `IJ.run`
+    sits under `:88`'s guard, `imp.isComposite() && getMode()==IJ.GRAYSCALE`, so an ordinary
+    two-channel hyperstack never reaches the call ij1 cannot make. A raise at the top of the
+    arm answered `NotTranscribed` for images whose split needs nothing that is missing, and
+    `MontageMaker.makeHyperstackMontage` is the caller that found it.
+
+    So the split now runs and the sentence is asserted where ij1 makes the call.
     """
     assert hasattr(hyper_stack_reducer, "HyperStackReducer")
     imp = ImagePlus("c2", np.zeros((1, 1, 2, 4, 4), dtype=np.uint8), GRAY8)
     imp.set_dimensions(2, 1, 1)
+    channels = channel_splitter.split(imp)
+    assert [c.title for c in channels] == ["C1-c2", "C2-c2"], (
+        '`"C"+c+"-"+imp.getTitle()`, ChannelSplitter.java:82')
+    assert [(c.n_channels, c.n_slices, c.n_frames) for c in channels] == [(1, 1, 1)] * 2, (
+        "`:85`'s setDimensions(1, slices, frames), and both are 1 here")
+
+
+def test_the_splitters_grays_call_still_refuses_where_ij1_makes_it():
+    """The other half of #374's narrowing: the guard's own arm is still the wall.
+
+    A `CompositeImage` in `GRAYSCALE` mode is the one input `:88` lets through to `:89`, and
+    the sentence names the door rather than the class above it — which is what #317 corrected
+    and #374 did not have to correct again.
+    """
+    imp = ImagePlus("c2", np.zeros((1, 1, 2, 4, 4), dtype=np.uint8), GRAY8)
+    imp.set_dimensions(2, 1, 1)
+    composite = composite_image.wrap(imp, composite_image.GRAYSCALE)
     with pytest.raises(NotTranscribed, match=r"IJ\.run\(ImagePlus") as raised:
-        channel_splitter.split(imp)
+        channel_splitter.split(composite)
     message = str(raised.value)
     assert "HyperStackReducer" not in message or "hyper_stack_reducer" in message, (
         "if the old name appears at all it is to say the class is here now")
