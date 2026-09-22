@@ -50,8 +50,13 @@ is `ij.gui.PolygonRoi` **as a class**: `straightenLine:136-152` constructs one f
 `removeSplineFit`, `getNCoordinates`, `getLength` and `fitSplineForStraightening` on it —
 seven methods of a subclass ADR 0007 replaced with a `type` field on `Roi`, and the last of
 them is a cubic spline resample that has no counterpart anywhere in this tree. Below that
-the arm still wants `ImageProcessor.getInterpolatedValue` per output pixel and
-`FloatProcessor.putPixelValue`.
+the arm still wants `FloatProcessor.putPixelValue` per output pixel.
+
+**It wanted `ImageProcessor.getInterpolatedValue` too until
+[#386](https://github.com/aseeber/PyFiji/issues/386)**, which built it for
+`ij.plugin.Slicer` — the first row in this tree that needed it. See the clause under
+`SPLINE_ABSENT`; nothing about this row moved, because the spline is twelve statements
+above the sampling.
 
 Named in `SPLINE_ABSENT` at the arm rather than in `MENU_GAPS` at the row, for
 `channel_splitter.SPLIT_GREYS_ABSENT`'s reason: the row is **built** — its measured click
@@ -88,8 +93,21 @@ SPLINE_ABSENT = (
     "removeSplineFit, getNCoordinates, getLength and fitSplineForStraightening -- seven "
     "methods of a Roi subclass ADR 0007 replaced with a type field, the last of them a "
     "cubic spline resample no file of this tree holds any part of. Below it the arm wants "
-    "ImageProcessor.getInterpolatedValue once per output pixel. Only a line or "
+    "FloatProcessor.putPixelValue once per output pixel. Only a line or "
     "rotated-rectangle selection reaches it")
+#: **The sentence above used to end on `ImageProcessor.getInterpolatedValue` and
+#: [#386](https://github.com/aseeber/PyFiji/issues/386) made that false.**
+#: `ij.plugin.Slicer`'s `getLine:629-630` is the first caller in this tree to need the
+#: method, so `image_processor.get_interpolated_value` exists now — the whole of
+#: `ImageProcessor.java:2005-2027` plus `getInterpolatedEdgeValue`. `tools/claim_audit.py`
+#: found this line the day that landed, which is the tool working: a refusal that names a
+#: mechanism somebody else has since built is a promise this port no longer owes.
+#:
+#: **Nothing about this row moved**, and that is why the repair is a clause and not a
+#: narrowing. `straightenLine:136-152` is still stopped by `ij.gui.PolygonRoi`'s seven
+#: methods twelve statements above the sampling, so the arm is exactly as far from running
+#: as it was; what changed is which absence is honest to name at the end of the sentence.
+#: `FloatProcessor.putPixelValue` is the next one and has no door here either.
 
 
 class Straightener:

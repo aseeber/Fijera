@@ -2260,6 +2260,34 @@ MULTI_POINT_MODE_BIT = Bit(
          "and used to draw the single-point one, which was a bug against both.",
 )
 
+AVOID_RESLICE_INTERPOLATION_BIT = Bit(
+    "AVOID_RESLICE_INTERPOLATION", 29, "Prefs.avoidResliceInterpolation",
+    loaded=True, default=False,
+    note="Prefs.java:581. **In ij1's own defaultOptions (Prefs.java:552), so the "
+         "shipped answer is true**, and docs/wayfinder/prefs-reference.txt:16 "
+         "measures the team's as true too.\n"
+         "\n"
+         "**No Edit > Options dialog owns it.** Grepping the pinned tree for the "
+         "field finds exactly two sites outside `Prefs` itself, and both are "
+         "`ij.plugin.Slicer`: `:29` reads it into the `nointerpolate` field "
+         "initialiser and `:328` writes it back from the dialog's own *Avoid "
+         "interpolation* checkbox, under `!macroRunning`. So this bit's whole user "
+         "interface is one row's dialog -- the only entry in this table of which that "
+         "is true -- and `ij1/slicer.py` is its one reader here.\n"
+         "\n"
+         "**Its declared default and its shipped default disagree in the direction "
+         "that decides a jjs oracle**, which `INTEL_BYTE_ORDER` has from the other "
+         "side. `Prefs.java:142` is a bare `public static boolean` -- Java's false -- "
+         "and `loadOptions` is the only writer, so a JVM that never loaded a prefs "
+         "file answers **false** where this table answers the shipped true. "
+         "`tools/slicer_reference.js` plants the static per case rather than reading "
+         "it, and the divergence reaches no measured cell for a third reason: "
+         "`Slicer.showDialog:278` forces `nointerpolate = false` whenever "
+         "`Macro.getOptions()` is non-null, so every macro-driven click overwrites "
+         "the field initialiser before it is read. It decides a *human* click, which "
+         "is the one this port must still get right.",
+)
+
 KEEP_UNDO_BUFFERS_BIT = Bit(
     "KEEP_UNDO_BUFFERS", 30, "Prefs.keepUndoBuffers", loaded=True, default=False,
     note="Prefs.java:582. Clear in the team's value, measured back as false, so "
