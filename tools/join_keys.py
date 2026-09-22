@@ -702,10 +702,17 @@ POPULATION = {
     # new env table, one site, one group, one file. `accumulators` holds at 15 for #448's
     # reason — `fft_filter_survey.compare` prints `agree`/`disagree`/`refused` off three
     # counters keyed by nothing, and the refusals it counts are forty rows of one pixel type.
-    "sites": 114,
-    "groups": 89,
-    "files": 50,
-    "accumulators": 15,
+    # [#368](https://github.com/aseeber/PyFiji/issues/368), the **twenty-first** consecutive
+    # `read_env` and the eleventh in a row of the plainest shape. It is the first to move
+    # `accumulators` since #448 held it, and by **two**: `grouped_z_project_survey.compare`
+    # counts cells per group, gated cells per group and gated cells per *reason*, and the
+    # third of those is a counter keyed on a refusal sentence rather than on a column — the
+    # only one in this population whose key is prose. All three read the dict they write, so
+    # a duplicate key is the whole point of them and the exclusion holds.
+    "sites": 115,
+    "groups": 90,
+    "files": 51,
+    "accumulators": 17,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -739,8 +746,11 @@ POPULATION = {
     # `fractal_box_counter_survey.read_reference` keys on nothing, the same shape again.
     # **#414 moves them by one**, the twentieth: `fft-filter-env.tsv` is new and
     # `fft_filter_survey.read_reference` keys on nothing, the same shape a tenth time running.
-    "measured": 84,
-    "tables": 84,
+    # **#368 moves them by one**, the twenty-first: `grouped-z-project-env.tsv` is new and
+    # `grouped_z_project_survey.read_reference` keys on nothing, the same shape an eleventh
+    # time running.
+    "measured": 85,
+    "tables": 85,
     "colliding": 1,
 }
 
@@ -1068,6 +1078,18 @@ KEYED = (
     # `prefs.loaded` and `ij.instance` are the two it shares with all nineteen before it.
     Keyed('fft_filter_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:fft-filter-env.tsv'),
+    # [#368](https://github.com/aseeber/PyFiji/issues/368)'s, and the **twenty-first**
+    # consecutive `read_env`. Its cell that no earlier one has is `prefs.written`, and it
+    # splits a question every table before it asked as one. `prefs.loaded` has always been
+    # `keysAfter > 0`, which works only for an oracle that never *writes* a preference — and
+    # this one does: `ZProjector.run2:174` is `Prefs.set("zproject.method", method)` and
+    # `GroupedZProjector:20-22` hands a hyperstack to `run2`. So `prefs.loaded` is `keysBefore
+    # > 0` here, *did this JVM read the machine's file*, and `prefs.written` is the second
+    # question, *did a case leave a key for the next one to read* — a gate like #414's
+    # `displayFilter.set` and, like it, about what the instrument does rather than what it
+    # found.
+    Keyed('grouped_z_project_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:grouped-z-project-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

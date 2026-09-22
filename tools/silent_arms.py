@@ -885,7 +885,29 @@ POPULATION_FLOOR = 350
 #: `tests/test_silent_arms.py` read the tool as one of its own hits — which is the #235 defect
 #: this file's header warns about, arriving in the file that warns about it. Refer to both
 #: markers by name here. Nowhere else in the tree has to.
-ROW_EXPOSURE = 124
+#: **124 -> 125 with [#368](https://github.com/aseeber/PyFiji/issues/368)**, one row —
+#: `Image ▸ Stacks ▸ Tools  ▸ Grouped Z Project...`. **A sixth consecutive entry of the same
+#: shape, and the first whose module writes down no absence of its own.**
+#: `ij1/grouped_z_projector.py` holds no `raise NotTranscribed` at all: all four of
+#: `GroupedZProjector`'s methods are transcribed and both arms of `run`'s hyperstack test with
+#: them. What joins the row to this bound is `ij1/z_projector.py`, one call down — the two
+#: absences it can reach are `doHSRGBProjection` and `projectHyperStackRois`, named where ij1
+#: makes the calls inside `do_hyper_stack_projection`.
+#:
+#: So the five entries before it each said *the module that backs the row names something*, and
+#: this one says the bound does not require that: it requires an `INLINE_MARKER` sentence that
+#: is **reachable**, and reachable spans modules. Writing that in the obvious words spelled the
+#: marker literally and made this file its own hit on the first run — the #235 defect the entry
+#: below already recorded walking into, arriving a second time in the same paragraph position.
+#: #428's raise was four calls below the click and in the row's own
+#: file; this one is one call below the click and in another file entirely. Both are exposure
+#: by the same definition, which is what makes the bound an upper one.
+#:
+#: Neither absence can fire on this row's measured cell. `command-effects.tsv:198` is `OK` on
+#: both specimens, 8-bit and 16-bit with no overlay, and the two raises need a 24-bit input or
+#: an overlay — the same *"exposed or not depending on what is in front of it"* the entry above
+#: recorded for a pixel type, arriving a second time for a pixel type **and** a selection.
+ROW_EXPOSURE = 125
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

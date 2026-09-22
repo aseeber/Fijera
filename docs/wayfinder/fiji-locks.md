@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 48 |
+| neither | nothing shared | 49 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -578,6 +578,31 @@ reads `Prefs.getThreads()` at `GaussianBlur.java:277`, so a run that had loaded 
 file would have measured the team's thread count in every one of its 126 rows. The env table
 records the count it did use (24) beside the claim that it came from ij1's default rather than
 from here. `docs/wayfinder/unsharp-mask-rows.md` §2.
+
+*48 → 49 with [#368](https://github.com/aseeber/PyFiji/issues/368)*, a **twentieth** consecutive
+**neither**, and the first whose classification turns on an arm that **writes** to the state the
+bucket is defined by. Every entry here records `prefs.loaded` — #89's rule, that a JVM which read
+this machine's `IJ_Prefs.txt` measured this machine — and every one of them could read that cell
+as `keysAfter > 0`, because no oracle in this bucket had ever *set* a preference.
+`tools/grouped_z_project_reference.js` does: `GroupedZProjector.java:20-22` hands a hyperstack to
+`ZProjector.run2`, whose `:174` is `Prefs.set("zproject.method", method)`, and the `run` group
+drives that arm on purpose. So the one cell becomes two — `prefs.loaded` is `keysBefore > 0`, *did
+this JVM read the file*, and `prefs.written` is *did a case leave a key behind for the next one* —
+and `clearForeignPrefs()` puts the table back between cases. Both are `false` and `-`.
+
+It shares the shape of #379's entry above in one more way and inverts it in another: it drives a
+package-private method by `setAccessible(true)` (`showDialog(ImagePlus)`), and it reads a real
+`java.awt.Dialog` back out of **`java.awt.Window.getWindows()`** — AWT's own register — because
+`showDialog` builds its dialog as a local and disposes it. Constructed, never shown: under macro
+options `GenericDialog.showDialog` is `dispose(); return;` (`:1509-1512`) and no peer is realised,
+which is #413's finding that the line putting a window on this desktop is `setVisible` and not
+`new`, used here to *read* a widget rather than to settle one.
+
+What it leaves out is nothing of this class — all four of `GroupedZProjector`'s methods run, both
+arms of `run`'s hyperstack test included. `ImagePlus.show()` is reached and does not build a
+window, because `macroRunning` is set by reflection and there is no `ij.ImageJ`, which sends it
+down `setTempCurrentImage` (`ImagePlus.java:1123-1131`). Findings in
+`docs/wayfinder/grouped-z-project-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
