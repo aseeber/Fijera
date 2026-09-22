@@ -729,7 +729,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # the one place it would have entered is `ij.gui.Plot`, constructed at `:105`. So the
     # absence is two classes away and `ij1/z_axis_profiler.py` has nothing to omit -- one
     # more file under `src/pyfiji`, no more hits.
-    assert (recorder_hits, total) == (48, 226)
+    # **#386 moves the denominator alone for a fourth consecutive landing**, and it is the
+    # first where the new module is a *big* one and still says nothing. `Slicer.java` contains
+    # the string `Recorder` **zero** times in 764 lines and `Interpreter` zero times as well —
+    # the only macro machinery it touches is `Macro.getOptions`/`setOptions`, which
+    # `showDialog:273-279` reads and rewrites, and neither name is either of the two this pin
+    # counts. So a 764-line transcription is one more file under `src/pyfiji` and no more hits,
+    # which is the sharpest form of the reading the three entries above build up to: the pin's
+    # subject is *how widely the two class names are spoken of*, and it is uncorrelated with
+    # how much of ij1 a landing transcribes.
+    assert (recorder_hits, total) == (48, 227)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

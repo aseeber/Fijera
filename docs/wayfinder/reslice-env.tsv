@@ -1,0 +1,21 @@
+key	value
+jar	ij-1.54p.jar
+instrument	jjs (bundled Zulu 8 JRE), no Fiji running
+prefs.keysBefore	0
+prefs.keysAfter	0
+prefs.loaded	false
+prefs.written	-
+ij.instance	false
+thread	Run$_reslice
+headless	false
+avoidResliceInterpolation.unloaded	false
+IJ.maxMemory	28631367680
+specimens	8
+calibrations	6
+cases	47
+cases.driven	47
+size.cases	9
+size.shape	1024x768x16
+rows	1256
+rows.ok	105
+rows.threw	0

@@ -716,10 +716,19 @@ POPULATION = {
     # of those has the same prose key #368 introduced -- so what was *"the only one in this
     # population whose key is prose"* is now two, and both of them count the same thing, a cell
     # a row was not allowed to answer. A key that was a one-off is a convention at two.
-    "sites": 117,
-    "groups": 92,
-    "files": 53,
-    "accumulators": 21,
+    # [#386](https://github.com/aseeber/PyFiji/issues/386), the **twenty-fourth** consecutive
+    # `read_env`, and it moves `accumulators` by **two** where every gated survey since #368
+    # has -- from a survey with **no gate at all**. `slicer_survey.compare` keys a per-group
+    # counter, a per-group gated counter and a per-*reason* one, and the second and third of
+    # them count zero on every run because `ij1/slicer.py`'s one raise is behind a guard
+    # `run:437-438` never lets a macro-driven click past. So the shape of the dict is what
+    # this population counts and not what it holds: a counter that is written nowhere is
+    # still a join, and the survey keeps both because a `compare` that could not report a
+    # gate would be asserting its own result.
+    "sites": 118,
+    "groups": 93,
+    "files": 54,
+    "accumulators": 23,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -764,8 +773,10 @@ POPULATION = {
     # survey with a gate has: `compare` keys a per-group counter and a per-*reason* one, and
     # this row has three reasons where #374 had one -- `ResultsTable.setDefaultHeadings`,
     # `ij.gui.ProfilePlot` and the cTable, in the order a click meets them.
-    "measured": 87,
-    "tables": 87,
+    # **#386 moves them by one**, the twenty-fourth: `reslice-env.tsv` is new and
+    # `slicer_survey.read_reference` keys on nothing, the same shape a fourteenth time running.
+    "measured": 88,
+    "tables": 88,
     "colliding": 1,
 }
 
@@ -1126,6 +1137,17 @@ KEYED = (
     # out loud, which is what stops `prefs.loaded=false` from being a claim nobody can use.
     Keyed('z_axis_profiler_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:z-axis-profile-env.tsv'),
+    # [#386](https://github.com/aseeber/PyFiji/issues/386)'s, the **twenty-fourth** consecutive
+    # `read_env`, and a fourth reading of `prefs.loaded` — this time the cell says the run
+    # measured *the wrong side of a fork on purpose*. `Prefs.avoidResliceInterpolation` is bit
+    # 29 of `prefs.options`, it is in ij1's own `defaultOptions`, and the static is written
+    # only by `loadOptions` — so an unloaded JVM answers `false` where the shipped word says
+    # `true`. `avoidResliceInterpolation.unloaded` sits beside `prefs.loaded` in the table for
+    # `analyzer.measurements`' reason: it is the value the cell implies, said out loud, so
+    # that the two sides' disagreement is a recorded number rather than an argument. The
+    # oracle plants the static per case instead of reading it.
+    Keyed('slicer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:reslice-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

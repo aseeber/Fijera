@@ -1502,8 +1502,32 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: after, the same sentence, and a row that could not reach its own refusal can now. That is
 #: `channel_splitter.split`'s relation from #374 a second time and on a different axis: there
 #: the guard was above an absent **call**, here it was above an absent **table**.
-MODULES = 226               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 274         # defs with a reachable-in-body `raise NotTranscribed`
+#: **226 -> 227 and 274 -> 275 with [#386](https://github.com/aseeber/PyFiji/issues/386), and
+#: `WHOLE_BODY_REFUSALS` does not move** — which is the first time in this entry's history
+#: that the third number has stood still while the second rose:
+#:
+#:     new         ij1/slicer.py                      -- one row, 764 lines, and it runs
+#:     new raise   slicer.Slicer.draw_line            -- a Graphics2D over an ImageCanvas,
+#:                                                       **behind ij1's own null guard**
+#:
+#: `drawLine:665-667` returns when `imp.getCanvas()` is null, so the raise is the *second*
+#: statement of the method and `claim_audit.refusing_functions` does not see it as a
+#: whole-body refusal. Every earlier entry here moved all three numbers or none of the last
+#: two; this one separates them, and the thing it separates is exactly what #374's entry
+#: said a count could not tell apart — a raise that guards an absent call from one that
+#: guards a whole method. It can tell them apart in the **third** number; it still cannot in
+#: the second.
+#:
+#: **One raise for a 764-line class is the low-water mark for this pin**, and it is worth
+#: saying why rather than reading it as thin transcription: `ij.plugin.Slicer`'s work is a
+#: gather and a resize, both of which `image_processor` already had or gained here
+#: (`get_interpolated_pixel`, `get_interpolated_rgb_pixel`, `get_interpolated_value`). What
+#: the class cannot do lives one module away — `generic_dialog.layout` refuses the shape of
+#: its own dialog, which is the absence a human click actually meets. A pin that counted
+#: absences *per row* rather than per authoring site would have read three here; this reads
+#: one, and `docs/wayfinder/reslice-rows.md` §8 is the difference written out.
+MODULES = 227               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 275         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 88    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
