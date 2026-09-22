@@ -835,7 +835,29 @@ POPULATION_FLOOR = 350
 #: carry forward is the one #448's entry started: **a row joining this bound is not evidence
 #: of a gap, it is evidence that somebody wrote the absences down**, which is the behaviour
 #: the tool exists to reward.
-ROW_EXPOSURE = 122
+#:
+#: **122 -> 123 with [#428](https://github.com/aseeber/PyFiji/issues/428)**, one row —
+#: `Analyze ▸ Tools ▸ Fractal Box Count...`. `ij1/fractal_box_counter.py` names three absences
+#: and declares no `MECHANISM_GAPS` entry, so the row satisfies both halves. **A fourth
+#: consecutive entry of the same shape**, and the streak is now longer than the reading #330's
+#: entry drew from three of them.
+#:
+#: **And this one breaks the reading, which is why it is worth a paragraph rather than a line.**
+#: #411, #448 and #330 each joined the bound while refusing *nothing* — the module was
+#: transcribed whole and every site it marked was unreachable. This module **does** raise:
+#: `plot` stops at `ij.gui.Plot` (`:216-220`), which is a real gap in a real arm of a real row,
+#: and a click on a binary 8-bit image reaches it. So the bound is not loose here in the way the
+#: three before it were, and the honest statement of what it is measuring has to change: a row
+#: joins this bound when its module *writes its absences down*, whether or not any of them stops
+#: a click. Three of the four absences named here are unreachable (`IJ.register`,
+#: `IJ.debugMode`'s guard, `rt.show`'s `TextPanel` half) and the fourth is the one that fires.
+#:
+#: **The row still belongs in no gap table**, and that is the decision rather than an oversight:
+#: `command-effects.tsv:367` is `THREW` on both measured specimens and **neither reaches the
+#: refusal** — pass a stops at `isBinary` and pass b at the runner's type check — so a
+#: `MECHANISM_GAPS` entry would refuse the click at the door and make both cells unreachable.
+#: A row can run its whole measured surface and still hold a raise four methods down.
+ROW_EXPOSURE = 123
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

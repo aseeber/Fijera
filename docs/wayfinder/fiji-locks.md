@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 46 |
+| neither | nothing shared | 47 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -509,6 +509,36 @@ boxed `Double` through a JavaScript number.
 `prefs.loaded` is `false`, `ij.instance` is `null`, and `prefs.keysBefore`/`keysAfter` are both
 **0** — nothing on this desktop was read, before or after. Findings in
 `docs/wayfinder/translator-rows.md`.
+
+*46 → 47 with [#428](https://github.com/aseeber/PyFiji/issues/428)*, an **eighteenth**
+consecutive **neither**, and the first in this bucket that had to name a call it **refuses to
+make because making it would not return**. `tools/fractal_box_counter_reference.js` measures
+`ij.plugin.filter.FractalBoxCounter` and `ij.measure.CurveFitter`'s one minimizer-free fit, and
+its header says in as many words that a box size of `0` hangs ij1: `:166` is `x+=size`, `:167`
+tests `x+size>=right`, and neither moves for a zero size over a roi of positive width, so the
+`do/while` at `:162-178` never ends. Every entry above this one names an arm the oracle
+*chose* not to drive — a dialog, a suppression, a gate, an overload. This one names an arm that
+would have taken the instrument with it, and the finding is recorded in
+`tests/test_fractal_box_counter.py` as the two expressions that cause it rather than as a call.
+
+**Three things are left out and the third is the row's own answer.** `run` is never called
+(`:50` is a `java.awt.Dialog` and `:54` shows it), `plot()` is never called (`:216` is
+`ij.gui.Plot`), and `rt.show("Results")` is never called (`:237` is a `TextPanel`). So the
+instrument reaches `FindMargins` and `count` — both **package-private instance methods**, by
+`Method.setAccessible(true)`, which is #338's axis one class along — and spells `doBoxCounts`'
+and `plot`'s statements out around them. That is the third distinct reflection shape on this
+rung after #432's package-private instance field and #379's static reset, and it reaches no
+window and takes no lock.
+
+`prefs.loaded` is `false` and `ij.instance` is `null`, and the first is load-bearing for a
+subtler reason than usual here: **no statement of this row reads a preference**, but
+`ij.measure.ResultsTable`'s class load reaches `Analyzer.getPrecision()`, so a run that had
+loaded this desktop's file would have written this team's decimal places into the `rt` group's
+cells and nothing would have said so. The env table adds one negative none of the seventeen
+above it has — `statics.unmoved`, which says `FractalBoxCounter.sizes` and `.blackBackground`
+were the same at the end of the run as at the start, so the table's later groups measured the
+same remembered defaults its first group read. Findings in
+`docs/wayfinder/fractal-box-count-rows.md`.
 
 `prefs.loaded` is `false` and `ij.instance` is `null`, and on this oracle the first of those is
 load-bearing twice over: everything below the row reaches `GaussianBlur.blur1Direction`, which
