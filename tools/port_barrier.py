@@ -1423,9 +1423,31 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: fit type of twenty-five — `STRAIGHT_LINE`, whose `doFit` branch has no `minimizer` in it at
 #: all (`CurveFitter.java:214-218`) — so a `REFUSING_DEFS` +1 landed in a file that had never
 #: raised, and `Calibrate...` is no closer.
+#: **[#414](https://github.com/aseeber/PyFiji/issues/414) moves the last two and not the
+#: first**, which is the inverse of every entry on this list that moves anything:
+#:
+#:     new module     none -- ij1/fft_filter.py has been here since #352
+#:     new raise      fft_filter._refuse                   -- one def, one statement
+#:
+#: `MODULES` holds at 223 because the file already counted: #352 wrote `tileMirror` into it for
+#: `Custom Filter...` and declared no row, so a third of the class sat in the package for six
+#: landings while the label classified `NotBuilt`. #339's entry two up found that *a row can be
+#: answered with no module at all*; this is the same seam from the other side — **a module can
+#: sit in this population for six landings backing no row**, and neither direction is visible
+#: in `MODULES`.
+#:
+#: `REFUSING_DEFS` +1 against **two** raise sites, which is the pin's own rule doing the
+#: opposite of what it did for #339: there three raises collapsed into one `def` because they
+#: were three arms of one method, and here two *call sites* — `filter:65`'s brightness
+#: extraction and `filter:137`'s write-back — collapse into one because both go through
+#: `_refuse`. `WHOLE_BODY_REFUSALS` +1 is that same helper, and the two pins moving *together*
+#: is the signature this list has not had before: every earlier +1/+1 was a stub, and this one
+#: is a one-line raiser under a class that transcribes six whole methods above it. The tool
+#: cannot tell those apart, which is what the entry at `:192` says and this is its cleanest
+#: instance -- read `claim_audit`'s own listing before treating either number as a share.
 MODULES = 223               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 268         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 85    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 269         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 86    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

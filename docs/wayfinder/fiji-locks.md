@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 47 |
+| neither | nothing shared | 48 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -539,6 +539,38 @@ above it has — `statics.unmoved`, which says `FractalBoxCounter.sizes` and `.b
 were the same at the end of the run as at the start, so the table's later groups measured the
 same remembered defaults its first group read. Findings in
 `docs/wayfinder/fractal-box-count-rows.md`.
+
+*47 → 48 with [#414](https://github.com/aseeber/PyFiji/issues/414)*, a **nineteenth**
+consecutive **neither**, and the second in a row whose classification turns on a call it
+declines to make — with the reason the other way round. #428's refusal is a call that *would
+not return*; this one is a call that **would be seen**.
+`tools/fft_filter_reference.js` measures `ij.plugin.filter.FFTFilter`, and
+`filterLargeSmall:400-404` ends `new ImagePlus("Filter", f).show()` whenever the private static
+`displayFilter` is true. Setting it would put a window on this desktop and take this instrument
+out of this bucket, so it is pinned false and the env table carries `displayFilter.set` — the
+first cell in this census that is a **gate on the instrument's own classification** rather than
+a record of what ij1 did. `fft_filter_survey.measure` refuses a table whose value is anything
+but `false`, so the claim in this row of the census is enforced by the tool that writes it.
+
+The branch is not left unanswered: `tests/test_fft_filter.py` drives it with `ImagePlus.show`
+recorded rather than performed, which is the division this bucket exists to make — a reference
+may not open a window, and a test in a headless process may stub the method that would.
+
+Four things are left out and only the first is a dialog. `setup` is never called (`:50` reaches
+`showBandpassDialog`, whose `:410` is a `java.awt.Dialog`); `run` is never called, because it is
+one statement over `filter`; `displayFilter`'s branch is refused above; and `IJ.error`'s message
+box is reached only under `IJ.redirectErrorMessages()`, which sends it to `System.out` with no
+`ij.ImageJ` instance to draw one. So the instrument reaches `filter` and `filterLargeSmall` —
+both **package-private instance methods**, by `Method.setAccessible(true)` — and sets the ten
+private statics the dialog would have written, which is #428's reflection shape applied to a
+class whose whole parameter surface is static.
+
+`prefs.loaded` is `false`, `ij.instance` is `null`, and the run put 208 whole-pipeline rows
+through `ij.process.FHT` — the first at **float** precision and the first through
+`inverseTransform` at all. The engine has had one measured cell since #352 and it is
+`Process ▸ FFT ▸ FFT`'s 16×16 **8-bit** power spectrum, so everything below the log scale was
+quantised away. Findings in
+`docs/wayfinder/fft-filter-rows.md`.
 
 `prefs.loaded` is `false` and `ij.instance` is `null`, and on this oracle the first of those is
 load-bearing twice over: everything below the row reaches `GaussianBlur.blur1Direction`, which

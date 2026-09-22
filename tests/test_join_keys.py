@@ -406,9 +406,16 @@ def test_the_population_is_four_times_the_tickets_figure():
     # rather than ij1 -- `FractalBoxCounter.sizes` and `.blackBackground` are `static`, so a
     # table whose later groups read them after an earlier group had moved them would be a table
     # about two different sets of defaults.
-    assert len(found) == 113
-    assert len({s.tool for s in found}) == 49
-    assert len(jk.groups(found)) == 88
+    # **114/50/89 with [#414](https://github.com/aseeber/PyFiji/issues/414)**, the twentieth
+    # consecutive `read_env` and the tenth `+1` on all three in a row. What its env table adds
+    # to this population's vocabulary is `displayFilter.set`, and it is the first key here that
+    # **gates the instrument's own lock classification** rather than recording what ij1 did:
+    # `FFTFilter.filterLargeSmall:400-404` opens a window when that static is true, so
+    # `fft_filter_survey.measure` refuses any table whose cell is not `false` and the *neither*
+    # row `fiji-locks.md` claims for the oracle is enforced by the tool that writes it.
+    assert len(found) == 114
+    assert len({s.tool for s in found}) == 50
+    assert len(jk.groups(found)) == 89
     assert len(jk.accumulators()) == 15
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -988,7 +995,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "113 sites in 49 file(s), 88 groups" in out
+    assert "114 sites in 50 file(s), 89 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
