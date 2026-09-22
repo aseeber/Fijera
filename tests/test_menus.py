@@ -115,7 +115,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         text_file_reader, text_reader,
                         thread_lister, thresholder, transformer, translator, unsharp_mask,
                         window_organizer,
-                        writer, xy_reader, zoom)
+                        writer, xy_reader, z_axis_profiler, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -5393,6 +5393,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `IJ_Props.txt:155` registers a bare class name, so there
                                   # is no argument to have an unbuilt arm of.
                                   - len(montage_maker.MENU_ROWS)
+                                  # **`- len(z_axis_profiler.MENU_GAPS)` as of
+                                  # [#409](https://github.com/aseeber/PyFiji/issues/409)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — and
+                                  # the first term on this list whose module was written to
+                                  # transcribe the class **and then declared no `MENU_ROWS`
+                                  # at all**. `ZAxisProfiler` is transcribed end to end;
+                                  # `getZAxisProfile:252` is `analyzer.saveResults(stats,
+                                  # roi)`, which reaches `ResultsTable.setDefaultHeadings` on
+                                  # slice 1 of every profile, so a `MENU_ROWS` here would
+                                  # have had `command_survey.classify_row` answer **runs**
+                                  # for a row that raises before it returns. That is the one
+                                  # answer this port must never give, and it is why the term
+                                  # is `MENU_GAPS` where `montage_maker`'s above is
+                                  # `MENU_ROWS`.
+                                  - len(z_axis_profiler.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

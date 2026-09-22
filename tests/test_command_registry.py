@@ -1232,7 +1232,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # graph put the row in the wrong queue, and only driving the fork per filename could tell.
     # `plugin_installer.DESTINATION_SHAPES` is that drive; `docs/wayfinder/install-row.md` is
     # the reading.
-    assert sum(counts) == len(live) == 125, (
+    #
+    # **125 -> 126 with [#409](https://github.com/aseeber/PyFiji/issues/409), and `sources`
+    # gains `ZAxisProfiler.java` while re-citing `Analyzer.java`.**
+    # `Image > Stacks > Plot Z-axis Profile` joins
+    # `ResultsTable.setDefaultHeadings`, which goes from one label to two — and the second one
+    # is from a submenu nobody would have filed under *measurement*. That is the reading worth
+    # keeping: the row was expected to name `ij.gui.Plot`, 4,440 lines it constructs at
+    # `ZAxisProfiler.java:105`, and the statement that actually stops it is
+    # `analyzer.saveResults(stats, roi)` three methods above, whose first line reaches the
+    # sparse heading write. The table it writes into is a **local the method discards** —
+    # `isPlotMaker` is true on every click, so `showResults` is false and `rt.show` is never
+    # called — so the mechanism this row waits on is one whose entire product it throws away,
+    # and the queue was ranking without it. `docs/wayfinder/z-axis-profile-rows.md` §1 has the
+    # account; the sentence cites `Analyzer.java` rather than `ZAxisProfiler.java` for the
+    # reason the paragraph below gives.
+    assert sum(counts) == len(live) == 126, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1627,7 +1642,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # The second is `writer.py`'s twelve rows' shape — `ij.io.SaveDialog`
                        # is named as a class with no line, because there is no line of it in
                        # this port to send a reader to.
-                       "PluginInstaller.java"}, sources
+                       "PluginInstaller.java",
+                       # **[#409](https://github.com/aseeber/PyFiji/issues/409) adds one file
+                       # and re-cites another.** `Image > Stacks > Plot Z-axis Profile`'s
+                       # sentence names `ZAxisProfiler.java:252` *and* `Analyzer.java:545-546`,
+                       # and `Analyzer.java` was already here (`Analyze > Measure`, #327). Both
+                       # are spelled because the distance between them is the ruling: `:252` is
+                       # where the click stops and `:545-546` is why. A sentence citing only
+                       # the caller would have filed the row under a class this port builds a
+                       # great deal of (#290's rule); one citing only the callee would have
+                       # lost that the row reaches it once per slice with `showResults` false
+                       # and the table discarded.
+                       "ZAxisProfiler.java"}, sources
 
 
 # ---------------------------------------------------------------------------

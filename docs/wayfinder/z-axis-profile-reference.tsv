@@ -1,0 +1,349 @@
+group	specimen	bits	dims	cal	roi	options	in_md5	outcome	field	value	note
+statics	-	-	-	-	-	-	-	OK	choices.length	2	ZAxisProfiler.java:15-16 and the three statics getPlot reads
+statics	-	-	-	-	-	-	-	OK	choices[0]	time	-
+statics	-	-	-	-	-	-	-	OK	choices[1]	z-axis	-
+statics	-	-	-	-	-	-	-	OK	choice.initial	time	-
+statics	-	-	-	-	-	-	-	OK	firstTime.initial	true	-
+statics	-	-	-	-	-	-	-	OK	timeProfile.initial	false	-
+statics	-	-	-	-	-	-	-	OK	showingDialog.initial	false	-
+statics	-	-	-	-	-	-	-	OK	isPlotMaker.initial	false	-
+statics	-	-	-	-	-	-	-	OK	Analyzer.getMeasurements	19	-
+statics	-	-	-	-	-	-	-	OK	ProfilePlot.getFixedMin	0.0	-
+statics	-	-	-	-	-	-	-	OK	ProfilePlot.getFixedMax	0.0	-
+statics	-	-	-	-	-	-	-	OK	ImageProcessor.NO_THRESHOLD	-808080.0	-
+plot	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	the plain click: no calibration, no selection
+plot	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-0-0	-
+plot	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	Slice	-
+plot	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584,1086324736,1088421888	-
+profile	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1099169792,1102839808,1106509824,1108738048,1110573056,1112408064,1114243072	the plain click: no calibration, no selection
+profile	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.5	-
+profile	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.5	-
+profile	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	getPlot:100-101 -- the bounds' origin, not the image's
+plot	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-1-1	-
+plot	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	Slice	-
+plot	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584,1086324736,1088421888	-
+profile	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1097334784,1101791232,1105461248,1108213760,1110048768,1111883776,1113718784	getPlot:100-101 -- the bounds' origin, not the image's
+profile	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	14.5	-
+profile	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	56.5	-
+profile	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	a mask: the mean counts inside the shape, the title the box
+plot	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-1-0	-
+plot	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	Slice	-
+plot	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584,1086324736,1088421888	-
+profile	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1098907648,1102577664,1106247680,1108606976,1110441984,1112276992,1114112000	a mask: the mean counts inside the shape, the title the box
+profile	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.0	-
+profile	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.0	-
+profile	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	the ij.gui.ProfilePlot arm at :265, and a title from bounds
+plot	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-1-1	-
+plot	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	Slice	-
+plot	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584,1086324736,1088421888	-
+profile	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1099169792,1102839808,1106509824,1108738048,1110573056,1112408064,1114243072	the ij.gui.ProfilePlot arm at :265, and a title from bounds
+profile	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.5	-
+profile	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.5	-
+profile	z8	8	1,7,1	raw	line	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	scaled with the default pixelDepth of 1.0
+plot	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-0-0	-
+plot	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	[micron]	-
+plot	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	0,1065353216,1073741824,1077936128,1082130432,1084227584,1086324736	-
+profile	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1099169792,1102839808,1106509824,1108738048,1110573056,1112408064,1114243072	scaled with the default pixelDepth of 1.0
+profile	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.5	-
+profile	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.5	-
+profile	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	getPlot:85-91 -- calFactor (float)1.3 and origin 3.0
+plot	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-0-0	-
+plot	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	[micron]	-
+plot	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	-1065772647,-1071225242,-1079613850,0,1067869798,1076258406,1081711001	-
+profile	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1099169792,1102839808,1106509824,1108738048,1110573056,1112408064,1114243072	getPlot:85-91 -- calFactor (float)1.3 and origin 3.0
+profile	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.5	-
+profile	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.5	-
+profile	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	getZUnit prefers zUnit over unit (Calibration.java:153-156)
+plot	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-0-0	-
+plot	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	[nm]	-
+plot	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	0,1069547520,1077936128,1083179008,1086324736,1089470464,1091567616	-
+profile	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1099169792,1102839808,1106509824,1108738048,1110573056,1112408064,1114243072	getZUnit prefers zUnit over unit (Calibration.java:153-156)
+profile	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.5	-
+profile	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.5	-
+profile	z8	8	1,7,1	zunit	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	getPlot:86-88 -- a scaled image whose label is still Slice
+plot	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-0-0	-
+plot	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	Slice	-
+plot	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584,1086324736,1088421888	-
+profile	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1099169792,1102839808,1106509824,1108738048,1110573056,1112408064,1114243072	getPlot:86-88 -- a scaled image whose label is still Slice
+profile	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.5	-
+profile	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.5	-
+profile	z8	8	1,7,1	zdep0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	a frame interval on a z profile: :75 is false, so unread
+plot	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-0-0	-
+plot	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	[micron]	-
+plot	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	0,1065353216,1073741824,1077936128,1082130432,1084227584,1086324736	-
+profile	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1099169792,1102839808,1106509824,1108738048,1110573056,1112408064,1114243072	a frame interval on a z profile: :75 is false, so unread
+profile	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.5	-
+profile	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.5	-
+profile	z8	8	1,7,1	frame	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	the same, with the interval zero
+plot	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-0-0	-
+plot	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	[micron]	-
+plot	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	0,1065353216,1073741824,1077936128,1082130432,1084227584,1086324736	-
+profile	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1099169792,1102839808,1106509824,1108738048,1110573056,1112408064,1114243072	the same, with the interval zero
+profile	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	16.5	-
+profile	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	58.5	-
+profile	z8	8	1,7,1	fr0	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	n	7	a density calibration: the cTable PyFiji refuses on
+plot	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	title	z8-0-0	-
+plot	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	xLabel	[micron]	-
+plot	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	yLabel	Mean	-
+plot	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	timeProfile	false	-
+plot	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	showingDialog	false	-
+plot	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	choice.after	time	-
+plot	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	x.bits	0,1065353216,1073741824,1077936128,1082130432,1084227584,1086324736	-
+profile	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.bits	1107558400,1111228416,1114898432,1117126656,1118961664,1120796672,1122631680	a density calibration: the cTable PyFiji refuses on
+profile	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.first	33.0	-
+profile	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	y.last	117.0	-
+profile	z8	8	1,7,1	dense	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	firstTime.after	false	-
+plot	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	n	5	16-bit, values above 255
+plot	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	title	z16-0-0	-
+plot	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	xLabel	Slice	-
+plot	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	yLabel	Mean	-
+plot	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	timeProfile	false	-
+plot	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	showingDialog	false	-
+plot	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	choice.after	time	-
+plot	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584	-
+profile	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	y.bits	1167097856,1174948864,1179146240,1183068672,1185167360	16-bit, values above 255
+profile	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	y.first	4624.0	-
+profile	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	y.last	21020.0	-
+profile	z16	16	1,5,1	raw	none	(none)	a15057c39ff182f088ceef029a4f091c	OK	firstTime.after	false	-
+plot	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	n	5	the z arm and a selection together
+plot	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	title	z16-1-1	-
+plot	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	xLabel	[micron]	-
+plot	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	yLabel	Mean	-
+plot	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	timeProfile	false	-
+plot	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	showingDialog	false	-
+plot	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	choice.after	time	-
+plot	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	x.bits	-1065772647,-1071225242,-1079613850,0,1067869798	-
+profile	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	y.bits	1167418368,1175109120,1179306496,1183148800,1185247488	the z arm and a selection together
+profile	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	y.first	4780.5	-
+profile	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	y.last	21176.5	-
+profile	z16	16	1,5,1	depth	rect	(none)	a15057c39ff182f088ceef029a4f091c	OK	firstTime.after	false	-
+plot	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	n	4	a float mean of floats, not of histogram bins
+plot	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	title	f32-0-0	-
+plot	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	xLabel	Slice	-
+plot	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	yLabel	Mean	-
+plot	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	timeProfile	false	-
+plot	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	showingDialog	false	-
+plot	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	choice.after	time	-
+plot	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	x.bits	1065353216,1073741824,1077936128,1082130432	-
+profile	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	y.bits	1069547520,1082130432,1087373312,1091567616	a float mean of floats, not of histogram bins
+profile	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	y.first	1.5	-
+profile	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	y.last	9.0	-
+profile	f32	32	1,4,1	raw	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	firstTime.after	false	-
+plot	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	n	4	the same with the z axis moved
+plot	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	title	f32-0-0	-
+plot	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	xLabel	[micron]	-
+plot	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	yLabel	Mean	-
+plot	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	timeProfile	false	-
+plot	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	showingDialog	false	-
+plot	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	choice.after	time	-
+plot	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	x.bits	-1065772647,-1071225242,-1079613850,0	-
+profile	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	y.bits	1069547520,1082130432,1087373312,1091567616	the same with the z axis moved
+profile	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	y.first	1.5	-
+profile	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	y.last	9.0	-
+profile	f32	32	1,4,1	depth	none	(none)	eac8a162bff0c89772ae87a0fde52420	OK	firstTime.after	false	-
+plot	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	n	3	ColorStatistics means a brightness, not a channel
+plot	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	title	rgb-0-0	-
+plot	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	xLabel	Slice	-
+plot	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	yLabel	Mean	-
+plot	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	timeProfile	false	-
+plot	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	showingDialog	false	-
+plot	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	choice.after	time	-
+plot	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	x.bits	1065353216,1073741824,1077936128	-
+profile	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	y.bits	1108344832,1113587712,1117388800	ColorStatistics means a brightness, not a channel
+profile	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	y.first	36.0	-
+profile	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	y.last	77.0	-
+profile	rgb	24	1,3,1	raw	none	(none)	bf906019b04314ac8f83e06790b12aef	OK	firstTime.after	false	-
+plot	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	n	3	the same inside a selection
+plot	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	title	rgb-1-1	-
+plot	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	xLabel	Slice	-
+plot	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	yLabel	Mean	-
+plot	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	timeProfile	false	-
+plot	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	showingDialog	false	-
+plot	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	choice.after	time	-
+plot	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	x.bits	1065353216,1073741824,1077936128	-
+profile	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	y.bits	1108869120,1114112000,1117650944	the same inside a selection
+profile	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	y.first	38.0	-
+profile	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	y.last	79.0	-
+profile	rgb	24	1,3,1	raw	rect	(none)	bf906019b04314ac8f83e06790b12aef	OK	firstTime.after	false	-
+plot	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	n	5	getZAxisProfile:215 -- timeProfile true on a 1x1xN image
+plot	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	title	t5-0-0	-
+plot	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	xLabel	Slice	-
+plot	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	yLabel	Mean	-
+plot	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	timeProfile	true	-
+plot	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	showingDialog	false	-
+plot	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	choice.after	time	-
+plot	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584	-
+profile	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.bits	1108738048,1114767360,1118240768,1121255424,1124171776	getZAxisProfile:215 -- timeProfile true on a 1x1xN image
+profile	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.first	37.5	-
+profile	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.last	129.5	-
+profile	t5	8	1,1,5	raw	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	firstTime.after	false	-
+plot	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	n	5	getPlot:76-83 -- calFactor is a (float) cast of 0.1
+plot	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	title	t5-0-0	-
+plot	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	xLabel	[sec]	-
+plot	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	yLabel	Mean	-
+plot	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	timeProfile	true	-
+plot	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	showingDialog	false	-
+plot	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	choice.after	time	-
+plot	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	x.bits	0,1050253722,1058642330,1063675495,1067030938	-
+profile	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.bits	1108738048,1114767360,1118240768,1121255424,1124171776	getPlot:76-83 -- calFactor is a (float) cast of 0.1
+profile	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.first	37.5	-
+profile	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.last	129.5	-
+profile	t5	8	1,1,5	frame	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	firstTime.after	false	-
+plot	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	n	5	getPlot:78-79 -- zero interval, so the label is Frame
+plot	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	title	t5-0-0	-
+plot	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	xLabel	Frame	-
+plot	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	yLabel	Mean	-
+plot	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	timeProfile	true	-
+plot	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	showingDialog	false	-
+plot	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	choice.after	time	-
+plot	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584	-
+profile	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.bits	1108738048,1114767360,1118240768,1121255424,1124171776	getPlot:78-79 -- zero interval, so the label is Frame
+profile	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.first	37.5	-
+profile	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.last	129.5	-
+profile	t5	8	1,1,5	fr0	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	firstTime.after	false	-
+plot	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	n	5	timeProfile with no interval set: the depth is not read
+plot	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	title	t5-0-0	-
+plot	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	xLabel	Frame	-
+plot	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	yLabel	Mean	-
+plot	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	timeProfile	true	-
+plot	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	showingDialog	false	-
+plot	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	choice.after	time	-
+plot	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	x.bits	1065353216,1073741824,1077936128,1082130432,1084227584	-
+profile	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.bits	1108738048,1114767360,1118240768,1121255424,1124171776	timeProfile with no interval set: the depth is not read
+profile	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.first	37.5	-
+profile	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	y.last	129.5	-
+profile	t5	8	1,1,5	depth	none	(none)	0a67eb3f6159088f72a1e18724f50eff	OK	firstTime.after	false	-
+plot	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	n	1	one slice. getPlot works; run:42-45 is the guard that does not
+plot	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	title	one-0-0	-
+plot	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	xLabel	Slice	-
+plot	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	yLabel	Mean	-
+plot	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	timeProfile	false	-
+plot	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	showingDialog	false	-
+plot	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	choice.after	time	-
+plot	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	x.bits	1065353216	-
+profile	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	y.bits	1097859072	one slice. getPlot works; run:42-45 is the guard that does not
+profile	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	y.first	15.0	-
+profile	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	y.last	15.0	-
+profile	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	firstTime.after	false	-
+plot	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	n	3	four dimensions, frames==1: the hyperstack arm that does not ask
+plot	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	title	hyz-0-0	-
+plot	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	xLabel	Slice	-
+plot	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	yLabel	Mean	-
+plot	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	timeProfile	false	-
+plot	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	showingDialog	false	-
+plot	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	choice.after	time	-
+plot	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	x.bits	1065353216,1073741824,1077936128	-
+profile	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	y.bits	1105199104,1115947008,1120927744	four dimensions, frames==1: the hyperstack arm that does not ask
+profile	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	y.first	28.0	-
+profile	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	y.last	104.0	-
+profile	hyz	8	2,3,1	raw	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	firstTime.after	false	-
+plot	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	n	3	the same, calibrated
+plot	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	title	hyz-0-0	-
+plot	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	xLabel	[micron]	-
+plot	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	yLabel	Mean	-
+plot	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	timeProfile	false	-
+plot	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	showingDialog	false	-
+plot	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	choice.after	time	-
+plot	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	x.bits	-1065772647,-1071225242,-1079613850	-
+profile	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	y.bits	1105199104,1115947008,1120927744	the same, calibrated
+profile	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	y.first	28.0	-
+profile	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	y.last	104.0	-
+profile	hyz	8	2,3,1	depth	none	(none)	f9e28b69f36f7995526aaa00e4dd83aa	OK	firstTime.after	false	-
+plot	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	n	3	getHyperstackProfile:159-167 -- the dialog, answered z-axis
+plot	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	title	hyper-0-0	-
+plot	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	xLabel	Slice	-
+plot	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	yLabel	Mean	-
+plot	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	timeProfile	false	-
+plot	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	showingDialog	true	-
+plot	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	choice.after	z-axis	-
+plot	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	x.bits	1065353216,1073741824,1077936128	-
+profile	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.bits	1100218368,1109524480,1115291648	getHyperstackProfile:159-167 -- the dialog, answered z-axis
+profile	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.first	18.5	-
+profile	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.last	62.5	-
+profile	hyper	8	2,3,2	raw	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	firstTime.after	false	-
+plot	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	n	2	the same dialog answered time: size becomes the frame count
+plot	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	title	hyper-0-0	-
+plot	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	xLabel	Frame	-
+plot	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	yLabel	Mean	-
+plot	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	timeProfile	true	-
+plot	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	showingDialog	true	-
+plot	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	choice.after	time	-
+plot	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	x.bits	1065353216,1073741824	-
+profile	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.bits	1100218368,1118371840	the same dialog answered time: size becomes the frame count
+profile	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.first	18.5	-
+profile	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.last	84.5	-
+profile	hyper	8	2,3,2	raw	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	firstTime.after	false	-
+plot	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	n	2	a time profile of a calibrated hyperstack -- the only case that reads frameInterval
+plot	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	title	hyper-0-0	-
+plot	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	xLabel	[sec]	-
+plot	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	yLabel	Mean	-
+plot	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	timeProfile	true	-
+plot	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	showingDialog	true	-
+plot	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	choice.after	time	-
+plot	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	x.bits	0,1050253722	-
+profile	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.bits	1100218368,1118371840	a time profile of a calibrated hyperstack -- the only case that reads frameInterval
+profile	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.first	18.5	-
+profile	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.last	84.5	-
+profile	hyper	8	2,3,2	frame	none	profile=time	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	firstTime.after	false	-
+plot	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	n	3	and the z arm of the same image
+plot	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	title	hyper-0-0	-
+plot	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	xLabel	[micron]	-
+plot	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	yLabel	Mean	-
+plot	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	timeProfile	false	-
+plot	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	showingDialog	true	-
+plot	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	choice.after	z-axis	-
+plot	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	x.bits	-1065772647,-1071225242,-1079613850	-
+profile	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.bits	1100218368,1109524480,1115291648	and the z arm of the same image
+profile	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.first	18.5	-
+profile	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	y.last	62.5	-
+profile	hyper	8	2,3,2	depth	none	profile=z-axis	0e82ccd2ac71d51ba8fb3072bfe539dc	OK	firstTime.after	false	-

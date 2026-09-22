@@ -178,7 +178,10 @@ NOT_TRANSCRIBED = {
         "branches on and takes different arithmetic for "
         "(ByteStatistics.java:33-37, ShortStatistics.java:41, FloatStatistics.java:108). "
         "Ignoring it would make a signed-16-bit image's statistics silently raw, which is "
-        "the shortfall image_processor.Plane.c_table exists to prevent one class down"),
+        "the shortfall image_processor.Plane.c_table exists to prevent one class down. "
+        "The guard is the table and not the object: #409 narrowed it from cal is not None, "
+        "which refused every calibrated-in-space image as well and was wider than the "
+        "absence -- see _setup"),
 }
 
 
@@ -255,6 +258,9 @@ class ImageStatistics:
         #: `pw`/`ph`, the pixel dimensions `area` is in. 1.0 with no calibration.
         self.pw = 1.0
         self.ph = 1.0
+        #: `:158`'s `this.cal = cal` — the field the shape and moment options read back
+        #: through, and `None` for every caller that passes none.
+        self.cal = None
         if plane is not None:
             self._setup(plane, cal, rect)
 
@@ -265,15 +271,59 @@ class ImageStatistics:
         is never null there — `ImageProcessor.getRoi()` returns the whole image when none
         was set — so the `else` arm at `:166-171` is the `rect=None` case here rather than
         a separate absence.
+
+        **THE REFUSAL HERE WAS WIDER THAN ITS ABSENCE, AND
+        [#409](https://github.com/aseeber/PyFiji/issues/409) IS THE FIRST CALLER THAT COULD
+        TELL.** It read `if cal is not None: _refuse("calibration")`, which refuses every
+        statistics call that is handed a `Calibration` at all — and ij1's four constructors
+        do not branch on the object, they branch on `cal.getCTable()`:
+
+            float[] cTable = cal!=null?cal.getCTable():null;      ByteStatistics.java:33
+            if (cTable!=null) getCalibratedStatistics(...);       :34-35
+            else              getRawStatistics(...);              :36-37
+
+        `makeCTable` (`Calibration.java:362-385`) returns **null** for every uncalibrated
+        image and for every 24- or 32-bit one whatever its function, so the object being
+        non-null decides nothing. The absence is *density* calibration — the table, and the
+        `getCalibratedStatistics`/`getCalibratedMinAndMax` pair that indexes it — and this
+        now refuses on exactly that.
+
+        Nothing in this tree had asked: every earlier caller passes `None` for `cal`
+        (`contrast_enhancer.py:455`, `:461`, `:823`, `fft.py:585`, `:685`,
+        `montage_maker.py:210`), because ij1 passes `null` at each of those sites too. The
+        first caller that hands over a real calibration is
+        `ZAxisProfiler.java:200`/`:251`, and it hands over one whose table is null — so a
+        refusal that was never reached became the whole row. Read the guard above the call
+        before you believe the arm.
+
+        **The refusal stays here rather than moving into the four constructors**, which is
+        one statement earlier than ij1's test, because `_refuse` is authored once
+        (`#306`'s convention) and because `setup` is the only method all four share. The
+        outcome is the same: a table that exists refuses before any arithmetic, and a table
+        that does not never reaches the branch.
         """
         from pyfiji.ij1 import image_processor
 
-        self.width = plane.width
-        self.height = plane.height
-        self.roi_x, self.roi_y, self.roi_width, self.roi_height = (
-            float(v) for v in image_processor.set_roi(plane, rect))
-        if cal is not None:
+        self.width = plane.width                                 # :156
+        self.height = plane.height                               # :157
+        self.cal = cal                                           # :158
+        # `:159-171` — `rx/ry/rw/rh`, the *raw* rectangle. ij1 scales it into the four
+        # `roi*` fields at `:181-184`, which is why these are locals here and were the
+        # fields before this ticket: with `cal` refused there was no scaling to do.
+        rx, ry, rw, rh = image_processor.set_roi(plane, rect)
+        if cal is not None:                                      # :173-178
+            self.pw = cal.pixel_width
+            self.ph = cal.pixel_height
+        if cal is not None and cal.c_table() is not None:        # ByteStatistics.java:33-35
             _refuse("calibration")
+        # `:181-182` take the **two-argument** `getY`, which is the one that consults
+        # `invertY` and the global *Invert Y Coordinates* bit — `calibration.get_y` here is
+        # the one-argument overload and `get_y_with_height` is this one.
+        self.roi_x = float(cal.get_x(rx) if cal is not None else rx)          # :181
+        self.roi_y = float(cal.get_y_with_height(ry, self.height)
+                           if cal is not None else ry)                        # :182
+        self.roi_width = float(rw) * self.pw                     # :183
+        self.roi_height = float(rh) * self.ph                    # :184
 
     def _rect(self, plane, rect) -> tuple[int, int, int, int]:
         from pyfiji.ij1 import image_processor

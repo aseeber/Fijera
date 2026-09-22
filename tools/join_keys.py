@@ -716,10 +716,10 @@ POPULATION = {
     # of those has the same prose key #368 introduced -- so what was *"the only one in this
     # population whose key is prose"* is now two, and both of them count the same thing, a cell
     # a row was not allowed to answer. A key that was a one-off is a convention at two.
-    "sites": 116,
-    "groups": 91,
-    "files": 52,
-    "accumulators": 19,
+    "sites": 117,
+    "groups": 92,
+    "files": 53,
+    "accumulators": 21,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -758,8 +758,14 @@ POPULATION = {
     # time running.
     # **#374 moves them by one**, the twenty-second: `montage-env.tsv` is new and
     # `montage_survey.read_reference` keys on nothing, the same shape a twelfth time running.
-    "measured": 86,
-    "tables": 86,
+    # **#409 moves them by one**, the twenty-third: `z-axis-profile-env.tsv` is new and
+    # `z_axis_profiler_survey.read_reference` keys on nothing, the same shape a thirteenth time
+    # running. `accumulators` moves by **two** rather than one, which since #374 is the shape a
+    # survey with a gate has: `compare` keys a per-group counter and a per-*reason* one, and
+    # this row has three reasons where #374 had one -- `ResultsTable.setDefaultHeadings`,
+    # `ij.gui.ProfilePlot` and the cTable, in the order a click meets them.
+    "measured": 87,
+    "tables": 87,
     "colliding": 1,
 }
 
@@ -1109,6 +1115,17 @@ KEYED = (
     # digests are ij1's and not this machine's.
     Keyed('montage_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:montage-env.tsv'),
+    # [#409](https://github.com/aseeber/PyFiji/issues/409)'s, the **twenty-third** consecutive
+    # `read_env`, and a third reading of the same `prefs.loaded` cell. #368 needed
+    # `prefs.written` because its row writes a key; #374 needed `prefs.loaded` because two
+    # toolbar colours end up in a pixel digest; this one needs it because
+    # `Analyzer.getMeasurements()` is `Prefs.getInt(MEASUREMENTS, AREA+MEAN+MIN_MAX)` and
+    # `ZAxisProfiler.getZAxisProfile:223` hands that word to every `ImageStatistics` call on
+    # the path. So the witness is an **option word** rather than a colour or a key, and
+    # `analyzer.measurements` is in the table beside it at 19 — the value the cell claims, said
+    # out loud, which is what stops `prefs.loaded=false` from being a claim nobody can use.
+    Keyed('z_axis_profiler_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:z-axis-profile-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),
