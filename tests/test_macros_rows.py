@@ -713,7 +713,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # did not: `GroupedZProjector.java` contains the string `Recorder` **zero** times in 87
     # lines, so `ij1/grouped_z_projector.py` has nothing to omit and says nothing about the
     # recorder — a module that is one more file under `src/pyfiji` and no more hits.
-    assert (recorder_hits, total) == (48, 224)
+    # **#374 moves the denominator alone for a second consecutive landing**, and it is the
+    # first one to do so while the new module *does* discuss the recorder. `MontageMaker.java`
+    # contains the string `Recorder` **zero** times in 288 lines; what it has is
+    # `gd.setSmartRecording(true)` at `:115`, a `GenericDialog` method whose whole effect is on
+    # what the recorder would write, and `ij1/montage_maker.py` names it and points at
+    # `ij1/recorder.py` in lower case. So the module is one more file under `src/pyfiji` and no
+    # more hits — not because it is silent about the recorder but because the pin counts the
+    # **class name**, which is the distinction the three entries above are about, arriving from
+    # a fourth direction: a module that talks about the mechanism without naming the class.
+    assert (recorder_hits, total) == (48, 225)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

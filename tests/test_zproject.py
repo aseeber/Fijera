@@ -1295,19 +1295,26 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     looks like, and the day the last one goes this assertion has no specimen left — which is
     the Destination, and is when this test should be deleted rather than re-pointed.
 
-    `Make Montage...` is the one nearest the row that just left, and not by position:
-    `ij.plugin.MontageMaker` is what *writes* the `xMontage`/`yMontage` keys
-    (`MontageMaker.java:244`) that `ij1/stack_maker.py`'s built row reads back out of `Info`.
-    So the submenu's remaining unbuilt rows include the producer of the one input a built row
-    of the sibling submenu already parses.
+    **And `Make Montage...` until [#374](https://github.com/aseeber/PyFiji/issues/374) built
+    that** — a third substitution in three tickets, which is where the docstring above stopped
+    being a prediction and became a treadmill. So the rule for picking the specimen changed with
+    it: *take the row that will be last*, not the one nearest the row that just went.
+
+    `Plot Z-axis Profile` is that row. `ij.plugin.ZAxisProfiler:105` is
+    `new Plot(title, xAxisLabel, "Mean", x, y)`, and `ij.gui.Plot` is 4,440 lines this tree has
+    no module for and which is **not** one of `command_survey.MECHANISM_NAMES`' thirty-eight —
+    so the class behind this row is further from arriving than any of the other four
+    (`Slicer`, `Orthogonal_Views`, `Projector`, `filter.StackLabeler`), every one of which needs
+    only transcription or a mechanism already named. A specimen chosen for distance rather than
+    for adjacency is one this assertion will not have to re-point every landing.
 
     The loop above it is the half that does not move: **every** row of the submenu answers a
     click, whichever of the four outcomes it answers with.
     """
     for label in menus.props_commands("Stacks"):
         assert label in executer.COMMANDS, label
-    with pytest.raises(NotTranscribed, match=r"ij\.plugin\.MontageMaker"):
-        executer.Executer("Make Montage...").run()
+    with pytest.raises(NotTranscribed, match=r"ij\.plugin\.ZAxisProfiler"):
+        executer.Executer("Plot Z-axis Profile").run()
 
 
 def test_the_animator_rows_keep_their_own_registration_rather_than_a_refusal():

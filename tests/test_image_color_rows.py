@@ -38,8 +38,8 @@ import command_survey as cs                                        # noqa: E402
 import mechanism_reach as mr                                       # noqa: E402
 
 from pyfiji.ij1 import (channel_arranger, channel_splitter, channels,   # noqa: E402
-                        color_picker, executer, filters3d, image_stack,
-                        lut_viewer, macro, rgb_stack_converter)
+                        color_picker, composite_image, executer, filters3d,
+                        image_stack, lut_viewer, macro, rgb_stack_converter)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus      # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
@@ -492,11 +492,18 @@ def test_the_splitters_composite_arm_names_the_call_it_cannot_make():
     went down one more call. The assertion is deliberately in the same shape as before: the
     sentence names the **built** method whose statement needs the absent door, so a reader is
     told where in `split` the wall is rather than that `split` is missing.
+
+    **And [#374](https://github.com/aseeber/PyFiji/issues/374) narrowed the input rather than
+    the sentence.** `:89` is under `:88`'s `imp.isComposite() && getMode()==IJ.GRAYSCALE`, so
+    the wall is reached by a composite in grayscale mode and by nothing else; a plain
+    two-channel hyperstack splits. The image this test builds is therefore wrapped now, and
+    that one line is the whole of the change — the sentence it asserts is unmoved.
     """
     imp = ImagePlus("c2", np.zeros((1, 1, 2, 4, 4), dtype=np.uint8), GRAY8)
     imp.set_dimensions(2, 1, 1)
+    composite = composite_image.wrap(imp, composite_image.GRAYSCALE)
     with pytest.raises(NotTranscribed, match=r"IJ\.run\(ImagePlus"):
-        channel_splitter.split(imp)
+        channel_splitter.split(composite)
     assert "ChannelSplitter.split:89" in channel_splitter.SPLIT_GREYS_ABSENT, (
         "the sentence names the built method to say which call needs the absent door")
     assert "hyper_stack_reducer" in channel_splitter.SPLIT_GREYS_ABSENT, (

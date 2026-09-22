@@ -907,7 +907,24 @@ POPULATION_FLOOR = 350
 #: both specimens, 8-bit and 16-bit with no overlay, and the two raises need a 24-bit input or
 #: an overlay — the same *"exposed or not depending on what is in front of it"* the entry above
 #: recorded for a pixel type, arriving a second time for a pixel type **and** a selection.
-ROW_EXPOSURE = 125
+#: **125 -> 126 with [#374](https://github.com/aseeber/PyFiji/issues/374)**, one row —
+#: `Image ▸ Stacks ▸ Make Montage...`. **A seventh consecutive entry of the same shape, and the
+#: entry above it read from the other side**: #368's module wrote down no absence of its own and
+#: joined this bound through a call one module away; `ij1/montage_maker.py` writes down two of
+#: its own and joins it without leaving the file. `drawLabel`'s is `ImageProcessor.drawString`
+#: and `run`'s composite arm's is `ImagePlus.getImage`, and both are raised where ij1 makes the
+#: call.
+#:
+#: Neither can fire on this row's measured cell, and the pair of reasons is new to this list.
+#: `command-effects.tsv:184` is `OK` on both specimens with `label` unticked, and the label arm
+#: needs a **checkbox** somebody ticked where every earlier entry's needed a *pixel type* or a
+#: *selection* — `:15`'s shipped `false` and `:91`'s forced one are what keep it off the click.
+#: The composite arm needs a `CompositeImage` in front, which is a property of the **window
+#: list** and not of the image the row was handed. So the six entries above cover *what is in
+#: the image*, and this one covers *what is in the dialog* and *what else is open*: three
+#: different kinds of thing deciding one bound, which is the clearest statement this pin has
+#: that it is an upper bound and not a count.
+ROW_EXPOSURE = 126
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
