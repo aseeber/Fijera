@@ -203,22 +203,63 @@ def split(imp):
     the two doors into this class name their outputs differently and only the row's names
     carry the source's title.
 
-    The hyperstack arm (`:70-95`) refuses: it builds one `HyperStackReducer` over the
-    source and calls `reduce` once per channel into an empty stack it has just sized. **The
-    reducer is here as of [#317](https://github.com/aseeber/PyFiji/issues/317) and so is the
-    empty stack**; what is left is `:89`'s `IJ.run(imp2, "Grays", "")`, and
-    `SPLIT_GREYS_ABSENT` is the sentence.
+    The hyperstack arm (`:70-95`) builds one `HyperStackReducer` over the source and calls
+    `reduce` once per channel into an empty stack it has just sized. **It refused whole until
+    [#374](https://github.com/aseeber/PyFiji/issues/374) and the refusal was wider than the
+    absence**: only `:88-89` is missing, and `:88` is a *guard* — `imp.isComposite() &&
+    getMode()==IJ.GRAYSCALE`. An ordinary multi-channel hyperstack is not composite, so ij1
+    never reaches the call at all, and a raise at the top of the arm answered `NotTranscribed`
+    for images whose split needs nothing PyFiji has not got. `SPLIT_GREYS_ABSENT` is still the
+    sentence and it is now raised where ij1 makes the call.
+
+    **What made it buildable was a cell, not a mechanism.** The note on `SPLIT_GREYS_ABSENT`
+    says #317 left this arm alone because *"none of [the rows behind it] has a committed cell
+    that reaches `split` at all, so there would be nothing to grade the build against"*.
+    `docs/wayfinder/montage-reference.tsv`'s `hyper` group is that cell: `MontageMaker.
+    makeHyperstackMontage:250` is `ChannelSplitter.split(imp)` and the montage of a `2 x 3 x 1`
+    image is graded pixel for pixel against ij1's.
 
     `keepSource` is **true** at `:63`, so this door never empties the stack it was handed,
     where the row's own RGB arm does. One class, two callers, opposite answers about
     whether your image survives.
     """
+    # Inside the call for the reason `image_processor.copy_bits` gives: `hyper_stack_reducer`
+    # imports `image_plus`, which imports this module's `color_processor`, and Java's own
+    # mutually-referencing classes are what force the shape.
+    from pyfiji.ij1 import hyper_stack_reducer
+    from pyfiji.ij1.composite_image import GRAYSCALE
+
     if imp.image_type == COLOR_RGB:                                # :62
         stacks = split_rgb_stack(image_stack.stack_of(imp), True)  # :63
         return [image_stack.image_of("red", stacks[0]),            # :65
                 image_stack.image_of("green", stacks[1]),          # :66
                 image_stack.image_of("blue", stacks[2])]           # :67-68
-    raise NotTranscribed(f"PyFiji has no {SPLIT_GREYS_ABSENT} yet")   # :89
+    width, height = imp.width, imp.height                          # :70-71
+    channels = imp.n_channels                                    # :72
+    slices, frames = imp.n_slices, imp.n_frames                # :73-74
+    # `:75`'s `int bitDepth = imp.getBitDepth()` is assigned and never read — the stack takes
+    # its depth from the pixel array `:81` pushes into slot 1. PyFiji's `image_stack.create`
+    # wants that depth as an argument, so the dead local is the live one here.
+    size = slices * frames                                         # :76
+    images = []                                                    # :77
+    reducer = hyper_stack_reducer.HyperStackReducer(imp)           # :78
+    for c in range(1, channels + 1):                               # :79
+        # `:80-83`, the null-slot stack and the two `setPixels` calls that put one real plane
+        # into slot 1 and take it straight back out. `image_stack.create` is those four lines
+        # under ADR 0007's dense volume, and `ImagePlus.create_hyper_stack` is where the cost
+        # of the difference is written down — `reduce` copies where ij1 aliases.
+        stack2 = image_stack.create(width, height, size, imp.bit_depth())
+        imp2 = image_stack.image_of(f"C{c}-{imp.title}", stack2)    # :82
+        imp.set_position(c, 1, 1)                                  # :84
+        imp2.set_dimensions(1, slices, frames)                     # :85
+        imp2.set_calibration(imp.calibration)                      # :86
+        reducer.reduce(imp2)                                       # :87
+        if imp.composite and imp.display_mode == GRAYSCALE:        # :88
+            raise NotTranscribed(f"PyFiji has no {SPLIT_GREYS_ABSENT} yet")   # :89
+        if imp2.n_dimensions() > 3:                                # :90-91
+            imp2.open_as_hyperstack = True
+        images.append(imp2)                                        # :92
+    return images                                                  # :94-95
 
 
 class ChannelSplitter:

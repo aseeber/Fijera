@@ -770,12 +770,19 @@ def _downsize_1d(fp, dst_width: int, dst_height: int, x_direction: bool, rect, m
     src_line0 = y if x_direction else x                          # :977
     dst_lines = dst_height if x_direction else dst_width         # :978
     lines = slice(src_line0, src_line0 + dst_lines)
-    for pointer in range(len(table.indices)):
-        src_point = table.src_start + pointer // table.kernel_size
-        index = int(table.indices[pointer])
-        weight = table.weights[pointer]
-        if x_direction:
-            destination[:, index] += source[lines, src_point] * weight
-        else:
-            destination[index, :] += source[src_point, lines] * weight
+    # **`errstate` and not a guard**, the same arrangement `image_processor._interpolated_pixels`
+    # has. A downsize kernel has weights of exactly zero at its ends, so an infinity in the
+    # source makes `inf * 0.0` — NaN in Java too, and computed there in silence. numpy's warning
+    # is about an answer ij1 also produces, so the warning is numpy's and not ij1's.
+    # `montage-reference.tsv`'s `f6` specimen is the first input in this tree to carry an
+    # infinity into this loop ([#374](https://github.com/aseeber/PyFiji/issues/374)).
+    with np.errstate(invalid="ignore"):
+        for pointer in range(len(table.indices)):
+            src_point = table.src_start + pointer // table.kernel_size
+            index = int(table.indices[pointer])
+            weight = table.weights[pointer]
+            if x_direction:
+                destination[:, index] += source[lines, src_point] * weight
+            else:
+                destination[index, :] += source[src_point, lines] * weight
     return out

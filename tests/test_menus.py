@@ -104,6 +104,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         lut_applier,
                         line_width_adjuster,
                         lut_loader, macro_installer, macro_runner, memory_monitor, menus,
+                        montage_maker,
                         new_plugin, options, paste_controller, plugin_installer, recorder,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
@@ -5374,6 +5375,24 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `UNBUILT_ARMS` is untouched: one label, and
                                   # `IJ_Props.txt:173` registers a bare class name.
                                   - len(grouped_z_projector.MENU_ROWS)
+                                  # **`- len(montage_maker.MENU_ROWS)` as of
+                                  # [#374](https://github.com/aseeber/PyFiji/issues/374)**,
+                                  # one row off `NotBuilt` and onto `runs`, and the module
+                                  # that carries it holds **two** `NotTranscribed`s — which
+                                  # is the entry above's shape inverted and the pair is worth
+                                  # reading together. `GroupedZProjector` refused nothing
+                                  # because its four methods are four methods; `MontageMaker`
+                                  # refuses `drawLabel` (`:267-280`, which is
+                                  # `getStringWidth` and `drawString` and no arithmetic this
+                                  # side can keep) and `run`'s composite arm (`:37-59`, which
+                                  # reads `ImagePlus.getImage` once per channel). Neither is
+                                  # on the path of a shipped default: `label` is unticked at
+                                  # `:15` and forced false under a macro at `:91`, and the
+                                  # composite arm needs a `CompositeImage` in front.
+                                  # `UNBUILT_ARMS` is untouched: one label, and
+                                  # `IJ_Props.txt:155` registers a bare class name, so there
+                                  # is no argument to have an unbuilt arm of.
+                                  - len(montage_maker.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -6023,6 +6042,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # is in `Image ▸ Stacks ▸ Tools ` and the row that gains it is
                                # in `Image ▸ Stacks` and was already counted here.
                                + len(grouped_z_projector.MENU_ROWS)
+                               # **`+ len(montage_maker.MENU_ROWS)` as of
+                               # [#374](https://github.com/aseeber/PyFiji/issues/374)**, one
+                               # row — and the **second consecutive** class to arrive here
+                               # having discharged another module's absence rather than its
+                               # own. #368 built `ZProjector.doHyperStackProjection`; this one
+                               # narrowed `ChannelSplitter.split`'s hyperstack arm, which had
+                               # refused whole since #55 for a call ij1 makes only under
+                               # `:88`'s `isComposite() && getMode()==GRAYSCALE`. Neither
+                               # correction is visible in this sum, because in both cases the
+                               # row that gains the arm was already on this side of it.
+                               + len(montage_maker.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -6967,7 +6997,17 @@ BACKLOG_GROUPS = 52
 #: that the row which named it could not reach. The row bought is in `Image ▸ Stacks ▸ Tools `;
 #: the arm it built belongs to a row in `Image ▸ Stacks`, which was already built and was
 #: refusing on every hyperstack. A backlog count sees the first and not the second.
-BACKLOG_ROWS = 189
+#: **189 → 188 with [#374](https://github.com/aseeber/PyFiji/issues/374)**, and the ratio is
+#: the same shape one class over: **one** row out of the backlog, and the thing bought is
+#: `ChannelSplitter.split`'s hyperstack arm — which had been refusing since #55 for a call ij1
+#: makes only under `:88`'s `isComposite() && getMode()==GRAYSCALE`. The refusal was *wider
+#: than the absence*, and no row of `Image ▸ Color` could see that, because `Split Channels`'
+#: own measured cell is the type error at `:30-31`. `MontageMaker.makeHyperstackMontage:250` is
+#: the caller that walked into it, one submenu away, and the reason it could be fixed rather
+#: than merely noticed is that `docs/wayfinder/montage-reference.tsv`'s `hyper` group is the
+#: **first committed cell in the tree that reaches `split` at all** — which is exactly the
+#: thing `channel_splitter.SPLIT_GREYS_ABSENT` said was missing when #317 left the arm alone.
+BACKLOG_ROWS = 188
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7809,8 +7849,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: of six lost one, a group of two lost one, and now a group of four has. Ten landings without
 #: the submenu unit moving is not evidence it never will; it is evidence that the class unit is
 #: the one doing the work, which is what #142 decided.
-TICKETS = 65
-TICKETS_BY_CLASS = 44
+#: **65 → 64 with [#374](https://github.com/aseeber/PyFiji/issues/374)**, `_BY_CLASS` 44 → 43
+#: and `_BY_SUBMENU` unmoved at 21 an **eleventh** consecutive time — on the largest group in
+#: the backlog that a class ticket has yet emptied out of. `Image ▸ Stacks @
+#: specimen-dependent` keeps seven rows behind six classes (`Orthogonal_Views`, `Projector`,
+#: `SimpleCommands`, `Slicer`, `StackEditor`, `ZAxisProfiler`, `filter.StackLabeler`), so this
+#: is the far end of the bracket the two entries above opened: a group of two lost one, a group
+#: of four lost one, and now a group of **eight** has. Every size between and around has now
+#: left `_BY_SUBMENU` alone, which is as close as this pin can come to saying that the submenu
+#: unit is not the one the campaign is spending.
+TICKETS = 64
+TICKETS_BY_CLASS = 43
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8150,7 +8199,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # rows from empty. The six before it sat at five, two, one and last; seven now cover the
     # whole range, and the reading each of them wrote down is the same: this gap counts
     # *tickets*, and how full the submenu key was is not one of its terms.
-    assert TICKETS - len(span_only) == 19, "computed, because writing it down went stale twice"
+    # **19 -> 18 with [#374](https://github.com/aseeber/PyFiji/issues/374), an eighth
+    # instance**, and it is the seventh's mirror: `ij.plugin.MontageMaker` is one of *seven*
+    # classes under `Image > Stacks @ specimen-dependent`, the fullest key any of the eight has
+    # left, and `span_only` is unmoved at 46 exactly as it was when the key had three left.
+    # Eight instances now span a key that emptied, a key with one left, one with three and one
+    # with seven, so the range is no longer evidence about anything — which is the reading
+    # every one of them wrote down and which the eighth is the last one that can add to.
+    assert TICKETS - len(span_only) == 18, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -8266,8 +8322,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the `spans`-only rule that key would still owe a ticket and still owe references for
     # `ij.plugin.Slicer`, `ij.plugin.Projector`, `ij.plugin.MontageMaker` and the rest — which
     # is exactly why `span_only` held while `TICKETS` fell.
-    assert max(len(v) for v in owed.values()) == 7, (
-        "`Image > Stacks @ specimen-dependent` is 9 rows and seven references")
+    # **7 -> 6 with [#374](https://github.com/aseeber/PyFiji/issues/374)**, and it is the entry
+    # above verbatim one class later: the widest key is still `Image > Stacks @
+    # specimen-dependent` and what left it is `ij.plugin.MontageMaker` alone. `span_only` held
+    # at 46 for the same reason it held for #392 — the key owes references for `Slicer`,
+    # `Projector`, `Orthogonal_Views`, `ZAxisProfiler`, `filter.StackLabeler` and
+    # `SimpleCommands` still. Two landings, one key, the same 1 off this number and 0 off that
+    # one, which is the clearest statement this pin can make that it counts classes and the
+    # gap counts tickets.
+    assert max(len(v) for v in owed.values()) == 6, (
+        "`Image > Stacks @ specimen-dependent` is 8 rows and six references")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.

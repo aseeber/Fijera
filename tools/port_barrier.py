@@ -1453,9 +1453,34 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: overload, `doHSRGBProjection` and `projectHyperStackRois` — and the hyperstack raise that
 #: had stood since #39 is gone. A number that goes *up* because a gap closed is the clearest
 #: statement this pin can make that it counts sentences and not distance.
-MODULES = 224               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 271         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 86    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **224 -> 225, 271 -> 273 and 86 -> 87 with
+#: [#374](https://github.com/aseeber/PyFiji/issues/374)**, and it is the entry above inverted:
+#: #368 moved `REFUSING_DEFS` *up while discharging an absence* and left the new module
+#: refusing nothing; this one discharges an absence in a module it did not create and the two
+#: new raises are both in the module it did:
+#:
+#:     new         ij1/montage_maker.py               -- one row, and it runs
+#:     new raises  montage_maker.MontageMaker.draw_label   -- ImageProcessor.drawString, whole
+#:                 montage_maker.MontageMaker.run          -- ImagePlus.getImage, a guard
+#:     discharged  channel_splitter.split             -- the raise moved, so no count moved
+#:
+#: **The discharge is invisible in all three numbers and that is the finding.**
+#: `ChannelSplitter.split`'s hyperstack arm refused *whole* from #55; ij1's own call is under
+#: `:88`'s `imp.isComposite() && getMode()==IJ.GRAYSCALE`, so the raise moved from the top of
+#: the arm to inside the guard and thirty lines of transcription arrived under it. One `def`
+#: before, one `def` after, the same sentence — and the tree can now split a multi-channel
+#: hyperstack where it could not. This pin counts *places a refusal is authored*, and a
+#: refusal that was too wide is authored in exactly as many places after it is narrowed as
+#: before. #426's entry says a count cannot tell nine raises about one mechanism from nine
+#: absences; this says it cannot tell a raise that guards an absent call from one that guards
+#: a whole method, which is the **twelfth** relation between a raise and a row.
+#:
+#: The two new raises split the way #426's nine did and for the same test: `draw_label` has
+#: nothing to compute — it *is* the drawing — and `run`'s composite raise stands in front of
+#: `makeMontage`, which the same method goes on to call on every other input.
+MODULES = 225               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 273         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 87    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
