@@ -2240,6 +2240,18 @@ class ImagePlus:
         plane's 3..247 — which is what Fiji shows, and what the `dispmax_after`
         column of `docs/wayfinder/convert-reference.tsv` records for all 17 rows.
         Treating the branch as one rule made this wrong for every 8-bit image.
+
+        **And the 32-bit arm is a fourth rule, not the 16-bit one.**
+        `FloatProcessor.findMinAndMax` walks the array with `if (value<min) ... else if
+        (value>max)` and an `if (!Float.isNaN(value))` guard around both
+        (`FloatProcessor.java:100-117`), so a plane holding a NaN still reports the extremes
+        of the values that are not — where `ndarray.min()` propagates it and answers NaN for
+        both ends. `float_processor.find_min_and_max` is that loop, and `display_range`'s
+        *derive* path above has always used it; this one did not, so an image that had been
+        through a reset reported `nan..nan` where one that had not reported the real range.
+        Found by [#368](https://github.com/aseeber/PyFiji/issues/368)'s float specimen, whose
+        `f32` sum projection carries both a NaN and an infinity —
+        `grouped-z-project-reference.tsv`'s `m=3` rows say `4.0` and `Infinity`.
         """
         if self._default_min != 0.0 or self._default_max != 0.0:
             self.set_display_range(self._default_min, self._default_max)
@@ -2252,7 +2264,12 @@ class ImagePlus:
         if self.image_type in (GRAY8, COLOR_256):
             self._store_range(0, 255)
             return
+        from pyfiji.ij1 import float_processor
+
         p = self.plane()
+        if self.image_type == GRAY32:        # FloatProcessor.java:100-117
+            self._store_range(*float_processor.find_min_and_max(p))
+            return
         self._store_range(float(p.min()), float(p.max()))
 
     def reset_min_and_max(self):

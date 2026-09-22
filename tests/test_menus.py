@@ -95,6 +95,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
                         fractal_box_counter, frame_commands, gaussian_blur_3d, gel_analyzer,
+                        grouped_z_projector,
                         hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -5358,6 +5359,21 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `IJ_Props.txt:316` registers a bare class name, so there
                                   # is no argument to have an unbuilt arm of.
                                   - len(fft_filter.MENU_ROWS)
+                                  # **`- len(grouped_z_projector.MENU_ROWS)` as of
+                                  # [#368](https://github.com/aseeber/PyFiji/issues/368)**,
+                                  # one row off `NotBuilt` and onto `runs` — and the module
+                                  # that carries it refuses **nothing**. Every one of
+                                  # `GroupedZProjector`'s four methods is transcribed, both
+                                  # arms of `run`'s hyperstack test included, which is the
+                                  # first term on this list whose module holds no
+                                  # `NotTranscribed` at all. The two absences the row can
+                                  # still reach are `ZProjector`'s, named in
+                                  # `z_projector.do_hyper_stack_projection` where ij1 makes
+                                  # the calls; a refusal written in the new module would have
+                                  # claimed an absence of this class's own.
+                                  # `UNBUILT_ARMS` is untouched: one label, and
+                                  # `IJ_Props.txt:173` registers a bare class name.
+                                  - len(grouped_z_projector.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -5996,6 +6012,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # group puts 208 whole round trips through it with nothing
                                # quantising the comparison.
                                + len(fft_filter.MENU_ROWS)
+                               # **`+ len(grouped_z_projector.MENU_ROWS)` as of
+                               # [#368](https://github.com/aseeber/PyFiji/issues/368)**, one
+                               # row — and the first class to arrive on this side that
+                               # **discharged another row's absence** rather than its own.
+                               # `ZProjector.doHyperStackProjection` had been named in
+                               # `ij1/z_projector.py` since #39 and `Z Project...` could not
+                               # reach it; this class calls it directly on a plain stack by
+                               # re-cutting the dimensions, so the row that pays for the arm
+                               # is in `Image ▸ Stacks ▸ Tools ` and the row that gains it is
+                               # in `Image ▸ Stacks` and was already counted here.
+                               + len(grouped_z_projector.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -6934,7 +6961,13 @@ BACKLOG_GROUPS = 52
 #: `ImagePlus.reset_min_and_max` was not clearing the threshold its three ij1 overrides clear.
 #: **Read the ratio and never the pin** holds for a tenth entry: one row for 293 reference rows,
 #: 1,391 compared cells and two fixes in modules the ticket was not about.
-BACKLOG_ROWS = 190
+#: **190 → 189 with [#368](https://github.com/aseeber/PyFiji/issues/368)**, and the ratio this
+#: comment keeps asking to be read is at its widest yet: **one** row out of the backlog for
+#: `ZProjector.doHyperStackProjection`, 48 lines that had been a named absence since #39 and
+#: that the row which named it could not reach. The row bought is in `Image ▸ Stacks ▸ Tools `;
+#: the arm it built belongs to a row in `Image ▸ Stacks`, which was already built and was
+#: refusing on every hyperstack. A backlog count sees the first and not the second.
+BACKLOG_ROWS = 189
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7768,8 +7801,16 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: #428's *the group is large, not merely non-empty*, the pair now brackets the question — a
 #: group of six losing one and a group of two losing one both leave `BACKLOG_GROUPS` alone, and
 #: the next landing in this submenu is the one that will not.
-TICKETS = 66
-TICKETS_BY_CLASS = 45
+#: **66 → 65 with [#368](https://github.com/aseeber/PyFiji/issues/368)**, `_BY_CLASS` 45 → 44
+#: and `_BY_SUBMENU` unmoved at 21 a **tenth** consecutive time.
+#: `Image ▸ Stacks ▸ Tools  @ specimen-dependent` keeps `StackCombiner`, `StackPlotter` and
+#: `StackReducer`, so the group is three rows short of empty and the submenu unit cannot see
+#: this landing at all — which is the entry above's bracket closing from the wide end: a group
+#: of six lost one, a group of two lost one, and now a group of four has. Ten landings without
+#: the submenu unit moving is not evidence it never will; it is evidence that the class unit is
+#: the one doing the work, which is what #142 decided.
+TICKETS = 65
+TICKETS_BY_CLASS = 44
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8102,7 +8143,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # evidence about how nearly empty a submenu was; this one leaves one behind and the gap
     # falls by the same 1. Six instances now span every survivable size of the key they leave,
     # which is as close as this pin can come to saying the two numbers are independent.
-    assert TICKETS - len(span_only) == 20, "computed, because writing it down went stale twice"
+    # **20 -> 19 with [#368](https://github.com/aseeber/PyFiji/issues/368), a seventh
+    # instance**, and the first where the class discharged is one of *four* in its submenu key.
+    # `Image > Stacks > Tools  @ specimen-dependent` keeps `StackCombiner`, `StackPlotter` and
+    # `StackReducer`, so `span_only` does not move and the gap falls by 1 with the key three
+    # rows from empty. The six before it sat at five, two, one and last; seven now cover the
+    # whole range, and the reading each of them wrote down is the same: this gap counts
+    # *tickets*, and how full the submenu key was is not one of its terms.
+    assert TICKETS - len(span_only) == 19, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
