@@ -784,6 +784,191 @@ def _interpolated_pixels_at(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.
                                  lower_average + yf * (upper_average - lower_average)))
 
 
+def get_interpolated_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """The **public** `getInterpolatedPixel(double,double)`, non-`BICUBIC` arm, four overrides.
+
+        ByteProcessor.java:286-296     clamp, then the private bilinear on `byte[]`
+        ShortProcessor.java:329-339    clamp, then the same on `short[]`
+        FloatProcessor.java:357-367    clamp, then the same on `float[]`
+        ColorProcessor.java:359-367    **not bilinear at all** — `(int)(x+0.5)`, clamped
+                                        to the edges, then `getPixelValue(ix,iy)`
+
+    The clamp is the whole of what the public method adds to `_interpolated_pixels_at`, and
+    it is asymmetric on purpose: `x<0 -> 0` and `x>=width-1 -> width-1.001`, so the gather's
+    `xbase+1` is in bounds at the right edge and the fraction there is 0.999 rather than 0.
+    ij1 indexes one flat array and would read the first pixel of the *next row* without it.
+
+    **The colour arm is a different method with the same name**, and this is the one place in
+    the class where that matters: `ColorProcessor` overrides the public method with nearest
+    neighbour and keeps its bilinear behind `getInterpolatedRGBPixel` below. A caller that
+    wanted bilinear RGB and reached for this name would get rounding — which is exactly what
+    `Slicer.getLine:626-628` avoids by asking the other method by name for its `rgb` arm, and
+    what `getIrregularProfile:559-561` avoids in the same three lines.
+
+    `xs`/`ys` broadcast against each other, as `_interpolated_pixels_at`'s do.
+    """
+    if plane.image_type == COLOR_RGB:                           # ColorProcessor.java:360-366
+        ix = np.clip((xs + 0.5).astype(np.int64), 0, plane.width - 1)
+        iy = np.clip((ys + 0.5).astype(np.int64), 0, plane.height - 1)
+        ix, iy = np.broadcast_arrays(ix, iy)
+        return color_pixel_value(plane, ix, iy)
+    x = np.clip(np.asarray(xs, dtype=np.float64), 0.0, plane.width - 1.001)
+    y = np.clip(np.asarray(ys, dtype=np.float64), 0.0, plane.height - 1.001)
+    return _interpolated_pixels_at(plane, x, y)
+
+
+def color_pixel_value(plane: Plane, xs, ys) -> np.ndarray:
+    """`ColorProcessor.getPixelValue(int,int)`, ColorProcessor.java:402-413 — **a brightness**.
+
+        int c = pixels[y*width+x];
+        int r = (c&0xff0000)>>16, g = (c&0xff00)>>8, b = c&0xff;
+        if (weights!=null) return (float)(r*weights[0] + g*weights[1] + b*weights[2]);
+        else return (float)(r*rWeight + g*gWeight + b*bWeight);
+
+    **The javadoc above it says `g=(r+g+b)/3` and the statement does not.** `rWeight`,
+    `gWeight` and `bWeight` are three `1d/3d` statics (`:26`), so the arithmetic is
+    `r/3 + g/3 + b/3` — three divisions and two additions where the comment promises one
+    division. The two are not the same `double`: (85, 86, 86) is 85.66666666666667 written
+    ij1's way and 85.66666666666666 written the comment's, and the `(float)` narrowing that
+    follows does **not** hide it for every triple. Transcribed as the statement.
+
+    The weighted arm is the *Weighted RGB Conversions* option; `weights` is the per-instance
+    override `setWeights` writes and nothing in this tree calls it, so the statics are the
+    live path and their value is the one above. Split out of the caller because
+    `get_interpolated_pixel`'s colour arm is the only thing in this module that reads a packed
+    pixel as one number.
+    """
+    third = 1.0 / 3.0                                           # ColorProcessor.java:26
+    packed = plane.pixels.astype(np.int64)[ys, xs]
+    r = ((packed & 0xFF0000) >> 16).astype(np.float64)
+    g = ((packed & 0xFF00) >> 8).astype(np.float64)
+    b = (packed & 0xFF).astype(np.float64)
+    return np.float32(r * third + g * third + b * third).astype(np.float64)
+
+
+def get_interpolated_rgb_pixel(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """`ColorProcessor.getInterpolatedRGBPixel`, ColorProcessor.java:918-927 — packed bilinear.
+
+        if (width==1||height==1) return getPixel((int)x, (int)y);
+        if (x<0.0) x = 0.0;  if (x>=width-1.0) x = width-1.001;
+        if (y<0.0) y = 0.0;  if (y>=height-1.0) y = height-1.001;
+        return getInterpolatedPixel(x, y, pixels);
+
+    **The one-pixel guard is a different function and not a fast path.** `getPixel(int,int)`
+    returns **0** outside the image (`ColorProcessor.java:186-190`) where the clamped arm
+    below never leaves it, so a 1-wide image sampled at x = -0.4 answers 0 and a 2-wide one
+    answers its first column. Only `Slicer` reaches this method in the pinned tree, and only
+    on an RGB stack.
+
+    Returns the packed `0xAARRGGBB` ints, alpha forced to `0xff` by `_interpolated_pixels_at`'s
+    colour arm exactly as `:969` forces it.
+    """
+    x = np.asarray(xs, dtype=np.float64)
+    y = np.asarray(ys, dtype=np.float64)
+    if plane.width == 1 or plane.height == 1:                   # :919-920
+        ix, iy = np.broadcast_arrays(x.astype(np.int64), y.astype(np.int64))
+        inside = ((ix >= 0) & (ix < plane.width)
+                  & (iy >= 0) & (iy < plane.height))            # ColorProcessor.java:186-190
+        packed = plane.pixels.astype(np.int64)[np.clip(iy, 0, plane.height - 1),
+                                               np.clip(ix, 0, plane.width - 1)]
+        return np.where(inside, packed, 0)
+    x = np.clip(x, 0.0, plane.width - 1.001)                    # :921-925
+    y = np.clip(y, 0.0, plane.height - 1.001)
+    return _interpolated_pixels_at(plane, x, y)
+
+
+def get_interpolated_value(plane: Plane, xs: np.ndarray, ys: np.ndarray) -> np.ndarray:
+    """`getInterpolatedValue(double,double)`, ImageProcessor.java:2005-2027 — **`final`**.
+
+    One method for every pixel type, where `get_interpolated_pixel` above is four, and the
+    three differences are the whole reason both exist:
+
+    * it samples `getPixelValue`, so a **calibrated** 8- or 16-bit image is interpolated in
+      its calibrated units and an RGB one in its brightness — where the other method reads
+      the stored number;
+    * it returns **0.0** outside the image instead of clamping (`:2009-2013`), and a band one
+      pixel wide around the edge goes through `getInterpolatedEdgeValue` (`:2072-2084`), whose
+      `getEdgeValue` clamps the *index* rather than the coordinate;
+    * the `BICUBIC` fork is `useBicubic` (`:2006`), a `private static` (`:75`) whose **only**
+      writer is `ImageProcessor.setUseBicubic` (`:2853`) and which nothing in the pinned tree
+      calls — so it is Java's `false` on every path that reaches here, and absent rather than
+      refused. Stated as the threshold rather than as *"cannot fire"*: the input that would
+      kill a mutant deleting the fork is a caller of that setter, and there is none.
+
+    The fraction floor at `:2018-2019` (`if (xFraction<0.0) xFraction = 0.0`) is reachable
+    only from the edge arm's caller: `(int)x` truncates toward zero, so `x = -0.4` gives
+    `xbase = 0` and a fraction of **-0.4**, and the floor is what keeps a sample outside the
+    left edge from extrapolating backwards off the first two columns.
+
+    `Slicer.getLine:631` is the only caller in this tree, on 32-bit stacks alone.
+    """
+    x = np.asarray(xs, dtype=np.float64)
+    y = np.asarray(ys, dtype=np.float64)
+    x, y = np.broadcast_arrays(x, y)
+    edge = ((x < 0.0) | (x >= plane.width - 1.0)
+            | (y < 0.0) | (y >= plane.height - 1.0))            # :2009
+    outside = ((x < -1.0) | (x >= plane.width)
+               | (y < -1.0) | (y >= plane.height))              # :2010-2011
+    xbase = x.astype(np.int64)                                  # :2014-2015
+    ybase = y.astype(np.int64)
+    x_fraction = np.maximum(x - xbase, 0.0)                     # :2016-2019
+    y_fraction = np.maximum(y - ybase, 0.0)
+
+    # **Both arms are evaluated and ij1 takes one**, which is `np.where`'s cost and is safe
+    # here for a reason worth writing down rather than assuming: the interior arm's corners
+    # are in bounds wherever `edge` is false, and the clamped arm's are in bounds everywhere,
+    # so neither gather can reach `getPixelValue`'s out-of-bounds answer. That answer is
+    # `Float.NaN` for three of the four processors (`ByteProcessor.java:319-320`) and **not**
+    # the 0.0 a reader expects from the javadoc — so a version of this that guarded instead of
+    # clamping would have had a NaN to decide about. Clamping is what ij1 does; the NaN is
+    # unreachable from this method and is named so the next caller knows it is there.
+    clamped_x = np.clip(xbase, 0, plane.width - 1)              # getEdgeValue, :2086-2093
+    clamped_x1 = np.clip(xbase + 1, 0, plane.width - 1)
+    clamped_y = np.clip(ybase, 0, plane.height - 1)
+    clamped_y1 = np.clip(ybase + 1, 0, plane.height - 1)
+    interior_x = np.clip(xbase, 0, plane.width - 2)
+    interior_y = np.clip(ybase, 0, plane.height - 2)
+
+    def bilinear(gx, gx1, gy, gy1):
+        lower_left = _pixel_value(plane, gx, gy)                # :2020-2023
+        lower_right = _pixel_value(plane, gx1, gy)
+        upper_right = _pixel_value(plane, gx1, gy1)
+        upper_left = _pixel_value(plane, gx, gy1)
+        upper = upper_left + x_fraction * (upper_right - upper_left)      # :2024
+        lower = lower_left + x_fraction * (lower_right - lower_left)      # :2025
+        return lower + y_fraction * (upper - lower)             # :2026
+
+    return np.where(outside, 0.0,                               # :2011
+                    np.where(edge,
+                             bilinear(clamped_x, clamped_x1, clamped_y, clamped_y1),
+                             bilinear(interior_x, interior_x + 1,
+                                      interior_y, interior_y + 1)))
+
+
+def _pixel_value(plane: Plane, xs, ys) -> np.ndarray:
+    """`getPixelValue(int,int)`, in bounds — the four overrides `getInterpolatedValue` samples.
+
+        ByteProcessor.java:313-321     `cTable==null ? value&0xff : cTable[value&0xff]`
+        ShortProcessor.java:396-404    the same over `&0xffff`
+        FloatProcessor.java:395-400    the float itself
+        ColorProcessor.java:402-413    the brightness — `color_pixel_value` above
+
+    The bounds test is the caller's, for the reason `get_interpolated_value` writes down: the
+    only two gathers in this tree are already inside the image. `c_table` is `Plane`'s field
+    for `setCalibrationTable`, so a density-calibrated 8- or 16-bit image is interpolated in
+    its own units — which is the difference between this and `_interpolated_pixels_at` that
+    decides a *value* rather than a rounding.
+    """
+    if plane.image_type == COLOR_RGB:
+        return color_pixel_value(plane, xs, ys)
+    raw = plane.pixels[ys, xs]
+    if plane.image_type == GRAY32:
+        return raw.astype(np.float64)
+    if plane.c_table is None:
+        return raw.astype(np.float64)
+    return np.asarray(plane.c_table, dtype=np.float64)[raw.astype(np.int64)]
+
+
 def resize(plane: Plane, dst_width: int, dst_height: int, rect=None,
            method: int = NONE) -> Plane:
     """`resize(int,int)`, the abstract declared at `:2300` and **four overrides**.

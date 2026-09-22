@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 51 |
+| neither | nothing shared | 52 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -648,6 +648,29 @@ loaded `IJ_Prefs.txt` would have measured the team's *Set Measurements* dialog.
 is `run`'s four statements and everything below `:105`; what it leaves *in* is the whole of
 `getPlot`, including the profile this port cannot finish. Findings in
 `docs/wayfinder/z-axis-profile-rows.md`.
+
+*51 → 52 with [#386](https://github.com/aseeber/PyFiji/issues/386)*, a **twenty-third**
+consecutive **neither**, and the first whose reading of `prefs.loaded` is that the run measured
+**the wrong side of a fork on purpose**. `tools/slicer_reference.js` drives
+`ij.plugin.Slicer.run` itself — the real door, not a public method underneath it — and two of
+its statements would otherwise build a peer. `showDialog:314`'s `gd.showDialog()` is answered
+the way the entry above answers its dialog, by `Macro.setOptions` on a thread named
+`Run$_reslice`; `run:87`'s `imp2.show()` is answered by **planting `IJ.macroRunning`**, because
+`ImagePlus.java:496` is `(IJ.isMacro() && ij==null) || Interpreter.isBatchMode()` and the first
+arm is `setTempCurrentImage` and a return. That is #374's reflection used for the other half of
+a click: #374 kept a window off the screen, this keeps the *result's* window off it while still
+reading the result.
+
+`prefs.loaded` is `false` here and the oracle does not want it any other way, which no entry
+above has had to say. `Prefs.avoidResliceInterpolation` is bit 29 of `prefs.options`, it is in
+ij1's own `defaultOptions` (`Prefs.java:552`), and the static is written **only** by
+`loadOptions` — so an unloaded JVM answers Java's `false` where the shipped word answers `true`,
+and the two sides of `--compare` would be answering different questions. The oracle therefore
+**plants** the static per case and records the unloaded value beside `prefs.loaded` as
+`avoidResliceInterpolation.unloaded`. A witness cell that says what the absent file would have
+changed is what turns `prefs.loaded=false` from hygiene into a measurement, and this is the
+third shape of that after #374's colours and #409's option word. Findings in
+`docs/wayfinder/reslice-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

@@ -109,7 +109,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
                         roi_enlarger, roi_scaler, rotator, salt_and_pepper,
-                        scale_dialog, scaler, specify_roi, straightener,
+                        scale_dialog, scaler, slicer, specify_roi, straightener,
                         simple_commands, stack_editor, stack_reverser, stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
@@ -5408,6 +5408,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # is `MENU_GAPS` where `montage_maker`'s above is
                                   # `MENU_ROWS`.
                                   - len(z_axis_profiler.MENU_GAPS)
+                                  # **`- len(slicer.MENU_ROWS)` as of
+                                  # [#386](https://github.com/aseeber/PyFiji/issues/386)**,
+                                  # one row off `NotBuilt` and onto `runs` — and the **largest
+                                  # class any term on this list has moved**, at 764 lines.
+                                  # `ij.plugin.Slicer` is transcribed end to end and holds one
+                                  # `NotTranscribed`, in `draw_line`, behind ij1's own
+                                  # `getCanvas()==null` guard and under a `!IJ.isMacro()` the
+                                  # measured click never takes. So this is `montage_maker`'s
+                                  # shape with the exposure argument inverted: that row's two
+                                  # raises need a ticked checkbox and a composite in front,
+                                  # and this one's needs a **window** — which the interactive
+                                  # arm cannot reach anyway, because
+                                  # `generic_dialog.layout` refuses this dialog's two-column
+                                  # message first. `UNBUILT_ARMS` is untouched:
+                                  # `IJ_Props.txt`'s `stacks10` registers a bare class name,
+                                  # so there is no argument to have an unbuilt arm of.
+                                  - len(slicer.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -6068,6 +6085,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # correction is visible in this sum, because in both cases the
                                # row that gains the arm was already on this side of it.
                                + len(montage_maker.MENU_ROWS)
+                               # **`+ len(slicer.MENU_ROWS)` as of
+                               # [#386](https://github.com/aseeber/PyFiji/issues/386)**, one
+                               # row — and the **first of the recent four to arrive here having
+                               # discharged nothing of anybody else's**. #368 built
+                               # `ZProjector.doHyperStackProjection` and #374 narrowed
+                               # `ChannelSplitter.split`; `ij.plugin.Slicer` needed neither,
+                               # because what it wanted from `image_processor` did not exist
+                               # to be narrowed — `get_interpolated_pixel`,
+                               # `get_interpolated_rgb_pixel` and `get_interpolated_value` are
+                               # three new functions rather than three repaired guards. So the
+                               # two entries above say *a row can pay for an arm another row
+                               # gains*, and this one says the other thing a landing can do:
+                               # add a gather nothing had asked for, and gain the row itself.
+                               + len(slicer.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7022,7 +7053,14 @@ BACKLOG_GROUPS = 52
 #: than merely noticed is that `docs/wayfinder/montage-reference.tsv`'s `hyper` group is the
 #: **first committed cell in the tree that reaches `split` at all** — which is exactly the
 #: thing `channel_splitter.SPLIT_GREYS_ABSENT` said was missing when #317 left the arm alone.
-BACKLOG_ROWS = 188
+#: **188 → 187 with [#386](https://github.com/aseeber/PyFiji/issues/386)**, one row, and the
+#: ratio is the inverse of the two entries above: **nothing** of anybody else's absence was
+#: bought, because `ij.plugin.Slicer` reached no refusal to narrow. What it wanted from
+#: `image_processor` did not exist at all — `getInterpolatedPixel`, `getInterpolatedValue` and
+#: `getInterpolatedRGBPixel` had never been given a public door, only the private array gather
+#: `resize` and `rotate` share — so the landing adds three functions where #368 built an arm
+#: and #374 repaired a guard. One row out of the backlog and no row anywhere else moved.
+BACKLOG_ROWS = 187
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7873,8 +7911,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: of four lost one, and now a group of **eight** has. Every size between and around has now
 #: left `_BY_SUBMENU` alone, which is as close as this pin can come to saying that the submenu
 #: unit is not the one the campaign is spending.
-TICKETS = 64
-TICKETS_BY_CLASS = 43
+#: **64 → 63 with [#386](https://github.com/aseeber/PyFiji/issues/386)**, `_BY_CLASS` 43 → 42
+#: and `_BY_SUBMENU` unmoved at 21 a **twelfth** consecutive time — on the same group the entry
+#: above emptied a class out of. `Image ▸ Stacks @ specimen-dependent` loses `Slicer` and keeps
+#: six rows behind five classes (`Orthogonal_Views`, `Projector`, `SimpleCommands`,
+#: `StackEditor`, `ZAxisProfiler`, `filter.StackLabeler` — the sixth and seventh share
+#: `SimpleCommands`), so the bracket the three entries above built is now a *second* draw on the
+#: same group: eight became seven with #374 and seven becomes six here, and the submenu unit saw
+#: neither. Two consecutive landings in one submenu is the shape that would move `_BY_SUBMENU`
+#: if anything could, and it did not.
+TICKETS = 63
+TICKETS_BY_CLASS = 42
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8221,7 +8268,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # Eight instances now span a key that emptied, a key with one left, one with three and one
     # with seven, so the range is no longer evidence about anything — which is the reading
     # every one of them wrote down and which the eighth is the last one that can add to.
-    assert TICKETS - len(span_only) == 18, "computed, because writing it down went stale twice"
+    # **18 -> 17 with [#386](https://github.com/aseeber/PyFiji/issues/386), a ninth instance**,
+    # and the first to draw on a key **a previous instance already drew on**. `ij.plugin.Slicer`
+    # is one of six classes left under `Image > Stacks @ specimen-dependent` after #374 took the
+    # seventh, and `span_only` is unmoved at 46 for the ninth time running. The eighth entry said
+    # the range was no longer evidence about anything; the ninth says the *repeat* is not either
+    # — a key can be drawn down twice in two landings and this gap still falls by exactly 1 each
+    # time, because its terms are tickets and nothing about the key is one of them.
+    assert TICKETS - len(span_only) == 17, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -8345,8 +8399,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # `SimpleCommands` still. Two landings, one key, the same 1 off this number and 0 off that
     # one, which is the clearest statement this pin can make that it counts classes and the
     # gap counts tickets.
-    assert max(len(v) for v in owed.values()) == 6, (
-        "`Image > Stacks @ specimen-dependent` is 8 rows and six references")
+    # **6 -> 5 with [#386](https://github.com/aseeber/PyFiji/issues/386)**, the same event a
+    # third landing running and on the same key: `Image > Stacks @ specimen-dependent` loses
+    # `ij.plugin.Slicer` and owes references for `Projector`, `Orthogonal_Views`,
+    # `ZAxisProfiler`, `filter.StackLabeler` and `SimpleCommands`. `span_only` held at 46 for
+    # the third time in a row, and the entry above's reading is now a measurement rather than a
+    # pair: three consecutive landings, one key, 1 off this number and 0 off that one each time.
+    assert max(len(v) for v in owed.values()) == 5, (
+        "`Image > Stacks @ specimen-dependent` is 7 rows and five references")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.

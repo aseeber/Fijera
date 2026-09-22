@@ -1,0 +1,1257 @@
+group	specimen	bits	dims	cal	roi	options	in_md5	outcome	field	value	note
+statics	-	-	-	-	-	-	-	OK	starts.length	4	Slicer.java:19-23 and the one Prefs bit this row owns
+statics	-	-	-	-	-	-	-	OK	starts[0]	Top	-
+statics	-	-	-	-	-	-	-	OK	starts[1]	Left	-
+statics	-	-	-	-	-	-	-	OK	starts[2]	Bottom	-
+statics	-	-	-	-	-	-	-	OK	starts[3]	Right	-
+statics	-	-	-	-	-	-	-	OK	startAtS.initial	Top	-
+statics	-	-	-	-	-	-	-	OK	rotateS.initial	false	-
+statics	-	-	-	-	-	-	-	OK	flipS.initial	false	-
+statics	-	-	-	-	-	-	-	OK	sliceCountS.initial	1	-
+statics	-	-	-	-	-	-	-	OK	nointerpolate.prefTrue	true	-
+statics	-	-	-	-	-	-	-	OK	nointerpolate.prefFalse	false	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	the plain click: Top, spacing 1, no selection
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	5	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,5,1	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	307d832423e286fae31caa3dfc8952fe	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	the plain click: Top, spacing 1, no selection
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	the other axis, and the arm that can interpolate
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.w	5	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.n	6	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,6,1	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	542cba8db5c8b1713ee605b3ccc52cbf	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	the other axis, and the arm that can interpolate
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	resliceRectOrLine:390-397 -- the -1 the Top arm has not
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.n	5	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,5,1	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	ec7aa036cfa2457189eb44a76d0c75f8	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	resliceRectOrLine:390-397 -- the -1 the Top arm has not
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	the same asymmetry in x
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.w	5	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.n	6	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,6,1	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	44fc058413aa49a70c79600fd9643c8e	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	the same asymmetry in x
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	start=Right	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	getSlice:481 -- Top at half spacing is ORTHO, so rows are duplicated, not interpolated
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.n	10	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,10,1	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	9d2948241103d9f31b8c76804453a819	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	true	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	0.5	-
+reslice	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	getSlice:481 -- Top at half spacing is ORTHO, so rows are duplicated, not interpolated
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	output=0.5	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	and Left at half spacing is not: (int)x1==x1 fails, so getLine interpolates
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.w	5	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.n	12	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,12,1	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	22d9018ea53c22168f10f79a23b2c9c5	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	0.5	-
+reslice	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	and Left at half spacing is not: (int)x1==x1 fails, so getLine interpolates
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	output=0.5 start=Left	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	outputSlices = (int)(5/2) = 2, and the 5th row is lost
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.n	2	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,2,1	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	1e514d716705dfcc727945fae68059be	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	2.0	-
+reslice	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	outputSlices = (int)(5/2) = 2, and the 5th row is lost
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	output=2	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	getSlice:483 reverses the stack, not the output
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.n	5	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,5,1	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	68842500a873884fdbd7860078242cb1	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	getSlice:483 reverses the stack, not the output
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	flip	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	putColumn, and reslice:169-172 swaps the calibration
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.w	7	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.h	6	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.n	5	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,5,1	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	27934df5ff5128e952a55ad7c606735d	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	putColumn, and reslice:169-172 swaps the calibration
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	both
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.w	7	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.h	6	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.n	5	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,5,1	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	beecdad020897fd0d04944fb2bd96412	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	both
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	flip rotate	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	nointerpolate: reslice:101-113 clears the calibration
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.n	5	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,5,1	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	307d832423e286fae31caa3dfc8952fe	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	nointerpolate: reslice:101-113 clears the calibration
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	a selection, Top
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	4	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	3	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,3,1	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	08136294ee481c011ec438bdd0d4fa21	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	0:1,1,4,3	a selection, Top
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	rect	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	a selection, Left
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.w	3	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.n	4	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,4,1	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	50f297ff12d0cb9ac296acce0d91999b	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	0:1,1,4,3	a selection, Left
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	rect	start=Left	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	the -1 inside a selection
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.w	4	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.n	3	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,3,1	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	508e3c3f4f4e2d4bfaf1c480377a9845	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	0:1,1,4,3	the -1 inside a selection
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	rect	start=Bottom	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	zSpacing 2.6, so getSlice:507-512 resizes the output at BILINEAR
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	18	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	1	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,1,1	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	4b6b909d60d4ae3e160459b641221393	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	n/a	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	0.5	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	0.5	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.3	-
+reslice	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	micron	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	zSpacing 2.6, so getSlice:507-512 resizes the output at BILINEAR
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	0.5	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	0.5	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.3	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	micron	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	depth	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	and the swap that makes zSpacing 1 again
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.n	5	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,5,1	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	307d832423e286fae31caa3dfc8952fe	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	0.5	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.3	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	0.5	-
+reslice	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	micron	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	and the swap that makes zSpacing 1 again
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	0.5	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	0.5	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.3	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	micron	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	depth	none	avoid	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	the resize's other axis
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.w	18	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.h	6	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.n	1	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,1,1	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	761107547df26a29039528ac4cc7d0a5	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	n/a	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	0.5	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	0.5	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.3	-
+reslice	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	micron	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	the resize's other axis
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	0.5	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	0.5	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.3	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	micron	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	depth	none	rotate	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	scaled, pixelDepth 1: the calibration arithmetic only
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	14	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	2	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,2,1	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	7746c6f567faf849d80562be54329161	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	0.5	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	0.5	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	0.5	-
+reslice	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	micron	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	scaled, pixelDepth 1: the calibration arithmetic only
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	0.5	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	0.25	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	micron	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	space	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	showDialog:263-264 negates pixelDepth on the live object
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	9	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	3	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,3,1	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	fecaadff4e8c562f01ec031091614704	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	0.5	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	0.5	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.4	-
+reslice	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	micron	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	showDialog:263-264 negates pixelDepth on the live object
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	0.5	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	0.7	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	micron	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	negdep	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	showDialog:266-267 repairs pixelWidth 0 to 1
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	5	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,5,1	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	307d832423e286fae31caa3dfc8952fe	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	micron	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	none	showDialog:266-267 repairs pixelWidth 0 to 1
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	micron	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	zerow	none	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	a horizontal line, slice count 1
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	4	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	1	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,1,1	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	2540ccd0b4c418fff4e8f61a28c3cd35	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	n/a	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	5:1,1,5,1	a horizontal line, slice count 1
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	hline	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	three slices out of a horizontal line
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.w	4	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.n	3	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,3,1	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	08136294ee481c011ec438bdd0d4fa21	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	5:1,1,5,1	three slices out of a horizontal line
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	hline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	and out of a vertical one
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.w	4	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.n	3	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,3,1	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	79d4351dcd0b9c4227eb42c293a6f594	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	5:1,0,1,5	and out of a vertical one
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	vline	slice_count=3	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	the oblique arm: getLine, and neither cal fork
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.n	4	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,4,1	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	2119c92ef92a07cc9013fbcebb7badac	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	5:0,0,6,4	the oblique arm: getLine, and neither cal fork
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	reslice:164-166 -- non-square pixels on an oblique line fall back to 1,1,1 pixel
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.n	4	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,4,1	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	2119c92ef92a07cc9013fbcebb7badac	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	5:0,0,6,4	reslice:164-166 -- non-square pixels on an oblique line fall back to 1,1,1 pixel
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	2.0	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	micron	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	aniso	obliq	slice_count=4	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	showDialog:277 -- slice= with no input= means an output SPACING
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.n	1	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,1,1	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	5125eafedd6e51f6d5ccb16e2eb14065	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	n/a	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	4.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	5:0,0,6,4	showDialog:277 -- slice= with no input= means an output SPACING
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	obliq	slice=4	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	showDialog:275-276 -- slice= beside input= means a slice COUNT
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.w	6	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.n	4	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,4,1	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	2119c92ef92a07cc9013fbcebb7badac	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	5:0,0,6,4	showDialog:275-276 -- slice= beside input= means a slice COUNT
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	obliq	slice=4 input=1	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	getOrthoLine:654-655 -- a line running off the image, so checkBounds is on and the first row of every slice is zeroed by a bound that tests x1>0
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.w	7	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.n	2	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,2,1	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	b749288a965ec05c1c6b22d0b7e5c311	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	false	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	5:2,0,1,8	getOrthoLine:654-655 -- a line running off the image, so checkBounds is on and the first row of every slice is zeroed by a bound that tests x1>0
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	vlong	slice_count=2	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	getIrregularProfile over a POLYLINE
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	5	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	1	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,1,1	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	34b5db830ee49d62b5d320b805160e12	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	n/a	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	6:0,0,6,3	getIrregularProfile over a POLYLINE
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	poly	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.title	Reslice of z8	and a FREELINE, whose interior vertices are smoothed
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.w	5	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.h	7	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.n	1	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.bits	8	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.dims	1,1,1	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.md5	5539e2fe59c0d4b42d3f9814eed55851	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.p1eq2	n/a	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.min	0.0	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.max	255.0	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.invertedLut	false	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pw	1.0	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.ph	1.0	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.pd	1.0	-
+reslice	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	7:0,0,6,4	and a FREELINE, whose interior vertices are smoothed
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	null	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	free	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	out	null	resliceRectOrLine:420-424 -- outputSlices 0, so the row errors out
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	0:0,0,6,5	resliceRectOrLine:420-424 -- outputSlices 0, so the row errors out
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	error	Output Z spacing (100 pixels) is too large.\nIs the voxel size in Image>Properties correct?.	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	none	output=100	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	out	null	run:67-70 -- an area selection that is not a rectangle
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.roi	1:1,1,3,3	run:67-70 -- an area selection that is not a rectangle
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.md5	f62895627293b8725cc423bb6ac33ce3	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pw	1.0	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.ph	1.0	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.pd	1.0	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	src.cal.unit	pixel	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	error	Line or rectangular selection required	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	startAtS.after	Top	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	rotateS.after	false	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	flipS.after	false	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	sliceCountS.after	1	-
+source	z8	8	1,7,1	raw	oval	(none)	f62895627293b8725cc423bb6ac33ce3	OK	avoid.after	false	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.title	Reslice of z16	16-bit, values above 255
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.w	5	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.h	5	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.n	6	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.bits	16	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.dims	1,6,1	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.md5	e01006f0d75b4cd0f9619655b22a52b9	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.p1eq2	false	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.min	4099.0	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.max	5536.0	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.invertedLut	false	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.pw	1.0	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.ph	1.0	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.pd	1.0	-
+reslice	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.unit	pixel	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.roi	none	16-bit, values above 255
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.md5	af347f2a44dd428d0c7610e2fd5f222c	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.pw	1.0	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.ph	1.0	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.pd	1.0	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.unit	pixel	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	error	null	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	startAtS.after	Top	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	rotateS.after	false	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	flipS.after	false	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	sliceCountS.after	1	-
+source	z16	16	1,5,1	raw	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	avoid.after	false	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.title	Reslice of z16	16-bit through the resize
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.w	5	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.h	13	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.n	2	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.bits	16	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.dims	1,2,1	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.md5	83d12921d6225888f2f8ab45e6f7b913	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.p1eq2	false	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.min	4099.0	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.max	5536.0	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.invertedLut	false	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.pw	0.5	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.ph	0.5	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.pd	1.3	-
+reslice	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.unit	micron	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.roi	none	16-bit through the resize
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.md5	af347f2a44dd428d0c7610e2fd5f222c	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.pw	0.5	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.ph	0.5	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.pd	1.3	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.unit	micron	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	error	null	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	startAtS.after	Top	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	rotateS.after	false	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	flipS.after	false	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	sliceCountS.after	1	-
+source	z16	16	1,5,1	depth	none	(none)	af347f2a44dd428d0c7610e2fd5f222c	OK	avoid.after	false	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.title	Reslice of z16	getInterpolatedPixel on a short[]
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.w	6	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.h	5	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.n	3	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.bits	16	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.dims	1,3,1	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.md5	9e782b6885cb54f817f6e713a9e9b67e	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.p1eq2	false	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.min	4099.0	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.max	5536.0	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.invertedLut	false	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.pw	1.0	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.ph	1.0	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.pd	1.0	-
+reslice	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	out.cal.unit	pixel	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	src.roi	5:0,0,6,4	getInterpolatedPixel on a short[]
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	src.md5	af347f2a44dd428d0c7610e2fd5f222c	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.pw	1.0	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.ph	1.0	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.pd	1.0	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	src.cal.unit	pixel	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	error	null	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	startAtS.after	Top	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	rotateS.after	false	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	flipS.after	false	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	sliceCountS.after	1	-
+source	z16	16	1,5,1	raw	obliq	slice_count=3	af347f2a44dd428d0c7610e2fd5f222c	OK	avoid.after	false	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.title	Reslice of f32	32-bit, negatives and fractions
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.w	6	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.h	4	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.n	5	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.bits	32	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.dims	1,5,1	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.md5	56366f888a55c3c5722ebf87d28ed469	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.p1eq2	false	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.min	-3.5	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.max	3.75	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.invertedLut	false	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.pw	1.0	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.ph	1.0	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.pd	1.0	-
+reslice	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.unit	pixel	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	src.roi	none	32-bit, negatives and fractions
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	src.md5	580c79fa6aec7de184b2f971ab13d0c6	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.pw	1.0	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.ph	1.0	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.pd	1.0	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.unit	pixel	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	error	null	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	startAtS.after	Top	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	rotateS.after	false	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	flipS.after	false	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	sliceCountS.after	1	-
+source	f32	32	1,4,1	raw	none	(none)	580c79fa6aec7de184b2f971ab13d0c6	OK	avoid.after	false	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.title	Reslice of f32	the only arm that reaches getInterpolatedValue rather than getInterpolatedPixel
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.w	6	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.h	4	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.n	3	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.bits	32	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.dims	1,3,1	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.md5	69d1ba956e5a4b5d80f7b121eb2baf5c	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.p1eq2	false	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.min	-3.5	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.max	3.75	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.invertedLut	false	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.pw	1.0	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.ph	1.0	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.pd	1.0	-
+reslice	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.unit	pixel	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	src.roi	5:0,0,6,4	the only arm that reaches getInterpolatedValue rather than getInterpolatedPixel
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	src.md5	580c79fa6aec7de184b2f971ab13d0c6	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.pw	1.0	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.ph	1.0	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.pd	1.0	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.unit	pixel	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	error	null	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	startAtS.after	Top	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	rotateS.after	false	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	flipS.after	false	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	sliceCountS.after	1	-
+source	f32	32	1,4,1	raw	obliq	slice_count=3	580c79fa6aec7de184b2f971ab13d0c6	OK	avoid.after	false	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.title	Reslice of f32	and the ortho arm on floats
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.w	6	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.h	4	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.n	10	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.bits	32	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.dims	1,10,1	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.md5	929b9780cc7ddc6c386f75099ae13fd3	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.p1eq2	true	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.min	-3.5	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.max	3.75	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.invertedLut	false	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.pw	1.0	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.ph	1.0	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.pd	0.5	-
+reslice	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	out.cal.unit	pixel	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	src.roi	none	and the ortho arm on floats
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	src.md5	580c79fa6aec7de184b2f971ab13d0c6	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.pw	1.0	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.ph	1.0	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.pd	1.0	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	src.cal.unit	pixel	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	error	null	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	startAtS.after	Top	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	rotateS.after	false	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	flipS.after	false	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	sliceCountS.after	1	-
+source	f32	32	1,4,1	raw	none	output=0.5	580c79fa6aec7de184b2f971ab13d0c6	OK	avoid.after	false	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.title	Reslice of rgb	24-bit: the alpha byte the float round trip drops
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.w	5	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.h	3	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.n	4	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.bits	24	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.dims	1,4,1	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.md5	caf91b3433cf0d8a81911c5d1de57e97	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.p1eq2	false	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.min	0.0	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.max	255.0	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.invertedLut	false	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.cal.pw	1.0	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.cal.ph	1.0	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.cal.pd	1.0	-
+reslice	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	out.cal.unit	pixel	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	src.roi	none	24-bit: the alpha byte the float round trip drops
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	src.md5	4aa52dec076ed87ff529e780f035c71b	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	src.cal.pw	1.0	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	src.cal.ph	1.0	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	src.cal.pd	1.0	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	src.cal.unit	pixel	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	error	null	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	startAtS.after	Top	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	rotateS.after	false	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	flipS.after	false	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	sliceCountS.after	1	-
+source	rgb	24	1,3,1	raw	none	(none)	4aa52dec076ed87ff529e780f035c71b	OK	avoid.after	false	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.title	Reslice of rgb	getInterpolatedRGBPixel, not getInterpolatedPixel
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.w	6	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.h	3	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.n	3	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.bits	24	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.dims	1,3,1	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.md5	499532c9b9ac356bdfb81d528e0163bc	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.p1eq2	false	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.min	0.0	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.max	255.0	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.invertedLut	false	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.cal.pw	1.0	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.cal.ph	1.0	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.cal.pd	1.0	-
+reslice	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	out.cal.unit	pixel	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	src.roi	5:0,0,6,4	getInterpolatedRGBPixel, not getInterpolatedPixel
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	src.md5	4aa52dec076ed87ff529e780f035c71b	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	src.cal.pw	1.0	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	src.cal.ph	1.0	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	src.cal.pd	1.0	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	src.cal.unit	pixel	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	error	null	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	startAtS.after	Top	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	rotateS.after	false	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	flipS.after	false	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	sliceCountS.after	1	-
+source	rgb	24	1,3,1	raw	obliq	slice_count=3	4aa52dec076ed87ff529e780f035c71b	OK	avoid.after	false	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.title	Reslice of one	a single image: run:62's guard admits it
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.w	4	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.h	1	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.n	4	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.bits	8	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.dims	1,4,1	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.md5	806e6ba2cf9e1cde6038b13d7cb4da22	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.p1eq2	false	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.min	0.0	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.max	255.0	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.invertedLut	false	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.cal.pw	1.0	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.cal.ph	1.0	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.cal.pd	1.0	-
+reslice	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.cal.unit	pixel	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.roi	none	a single image: run:62's guard admits it
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.md5	806e6ba2cf9e1cde6038b13d7cb4da22	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.pw	1.0	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.ph	1.0	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.pd	1.0	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.unit	pixel	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	error	null	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	startAtS.after	Top	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	rotateS.after	false	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	flipS.after	false	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	sliceCountS.after	1	-
+source	one	8	1,1,1	raw	none	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	avoid.after	false	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.title	Reslice of one	and with a rectangle
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.w	4	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.h	1	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.n	3	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.bits	8	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.dims	1,3,1	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.md5	d50025667f0c4e5687c8e78775d06211	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.p1eq2	false	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.min	0.0	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.max	255.0	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.invertedLut	false	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.cal.pw	1.0	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.cal.ph	1.0	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.cal.pd	1.0	-
+reslice	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out.cal.unit	pixel	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.roi	0:1,1,4,3	and with a rectangle
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.md5	806e6ba2cf9e1cde6038b13d7cb4da22	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.pw	1.0	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.ph	1.0	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.pd	1.0	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.unit	pixel	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	error	null	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	startAtS.after	Top	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	rotateS.after	false	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	flipS.after	false	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	sliceCountS.after	1	-
+source	one	8	1,1,1	raw	rect	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	avoid.after	false	-
+reslice	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	out	null	run:62-65 -- a line on a single image is Stack required
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.roi	5:1,1,5,1	run:62-65 -- a line on a single image is Stack required
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.md5	806e6ba2cf9e1cde6038b13d7cb4da22	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.pw	1.0	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.ph	1.0	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.pd	1.0	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	src.cal.unit	pixel	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	error	Stack required	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	startAtS.after	Top	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	rotateS.after	false	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	flipS.after	false	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	sliceCountS.after	1	-
+source	one	8	1,1,1	raw	hline	(none)	806e6ba2cf9e1cde6038b13d7cb4da22	OK	avoid.after	false	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.title	Reslice of inv8	createOutputStack:469 carries the inverting LUT
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.w	6	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.h	4	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.n	5	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.bits	8	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.dims	1,5,1	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.md5	dd2c0e7ce64f385c694cfeddb9875110	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.p1eq2	false	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.min	0.0	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.max	255.0	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.invertedLut	true	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.cal.pw	1.0	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.cal.ph	1.0	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.cal.pd	1.0	-
+reslice	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	out.cal.unit	pixel	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	src.roi	none	createOutputStack:469 carries the inverting LUT
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	src.md5	b72615673f8d44c4bb4bc2353cbc9607	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	src.cal.pw	1.0	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	src.cal.ph	1.0	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	src.cal.pd	1.0	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	src.cal.unit	pixel	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	error	null	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	startAtS.after	Top	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	rotateS.after	false	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	flipS.after	false	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	sliceCountS.after	1	-
+source	inv8	8	1,4,1	raw	none	(none)	b72615673f8d44c4bb4bc2353cbc9607	OK	avoid.after	false	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.title	Reslice of hyz	resliceHyperstack over 2 x 3 x 2
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.w	5	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.h	3	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.n	16	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.bits	8	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.dims	2,4,2	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.md5	bc3937ae8535f2d7b6be9b7c21553123	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.p1eq2	false	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.min	0.0	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.max	255.0	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.invertedLut	false	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.cal.pw	1.0	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.cal.ph	1.0	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.cal.pd	1.0	-
+reslice	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	out.cal.unit	pixel	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	src.roi	none	resliceHyperstack over 2 x 3 x 2
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	src.md5	03f0227301bef1942f3623881d1b03b0	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	src.cal.pw	1.0	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	src.cal.ph	1.0	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	src.cal.pd	1.0	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	src.cal.unit	pixel	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	error	null	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	startAtS.after	Top	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	rotateS.after	false	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	flipS.after	false	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	sliceCountS.after	1	-
+source	hyz	8	2,3,2	raw	none	(none)	03f0227301bef1942f3623881d1b03b0	OK	avoid.after	false	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.title	Reslice of hyz	the same with a selection and the other axis
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.w	3	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.h	3	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.n	16	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.bits	8	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.dims	2,4,2	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.md5	473406ecd87592b5706a0136737d95b4	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.p1eq2	false	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.min	0.0	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.max	255.0	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.invertedLut	false	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.cal.pw	1.0	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.cal.ph	1.0	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.cal.pd	1.0	-
+reslice	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	out.cal.unit	pixel	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	src.roi	0:1,1,4,3	the same with a selection and the other axis
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	src.md5	03f0227301bef1942f3623881d1b03b0	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	src.cal.pw	1.0	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	src.cal.ph	1.0	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	src.cal.pd	1.0	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	src.cal.unit	pixel	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	error	null	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	startAtS.after	Top	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	rotateS.after	false	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	flipS.after	false	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	sliceCountS.after	1	-
+source	hyz	8	2,3,2	raw	rect	start=Left	03f0227301bef1942f3623881d1b03b0	OK	avoid.after	false	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.title	Reslice of tlap	resliceTimeLapseHyperstack: slices==1 sends it to :220
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.w	5	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.h	4	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.n	8	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.bits	8	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.dims	2,1,4	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.md5	5b241088e6f5c4d7dbe0098d8ecb4e6d	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.p1eq2	false	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.min	0.0	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.max	255.0	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.invertedLut	false	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.cal.pw	1.0	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.cal.ph	1.0	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.cal.pd	1.0	-
+reslice	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	out.cal.unit	pixel	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	src.roi	none	resliceTimeLapseHyperstack: slices==1 sends it to :220
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	src.md5	a615823650e28f04f834aa0ef33fe66d	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	src.cal.pw	1.0	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	src.cal.ph	1.0	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	src.cal.pd	1.0	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	src.cal.unit	pixel	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	error	null	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	startAtS.after	Top	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	rotateS.after	false	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	flipS.after	false	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	sliceCountS.after	1	-
+source	tlap	8	2,1,4	raw	none	(none)	a615823650e28f04f834aa0ef33fe66d	OK	avoid.after	false	-
+size	big8	8	1024x768x16	raw	none	1.0/1.0/0	-	OK	size	12	no selection: the image's own width*height*slices
+size	big8	8	1024x768x16	raw	rect	1.0/1.0/0	-	OK	size	6	Slicer.java:740-741 -- width is assigned twice and height never, so this is the selection's HEIGHT times the image's height
+size	big8	8	1024x768x16	avoid	rect	1.0/0.5/0	-	OK	size	6	nointerpolate, so :747's ratio is skipped
+size	big8	8	1024x768x16	raw	rect	1.0/0.5/0	-	OK	size	12	and applied: half the spacing, twice the stack
+size	big8	8	1024x768x16	raw	rect	2.0/1.0/0	-	OK	size	12	the ratio the other way
+size	big8	8	1024x768x16	raw	hline	1.0/1.0/300	-	OK	size	3	the line arm: gLength*count*stackSize
+size	big16	16	1024x768x16	raw	rect	1.0/1.0/0	-	OK	size	12	16-bit doubles it
+size	bigrgb	24	1024x768x16	raw	rect	1.0/1.0/0	-	OK	size	23	24-bit quadruples it
+size	bigf32	32	1024x768x16	raw	rect	1.0/1.0/0	-	OK	size	23	and so does 32-bit
+size	-	-	-	-	-	d2s	-	OK	d2s(1.0)	1	Slicer.java:337-346 -- ResultsTable.d2s, then one trailing zero trimmed
+size	-	-	-	-	-	d2s	-	OK	d2s(0.5)	0.5	-
+size	-	-	-	-	-	d2s	-	OK	d2s(0.25)	0.25	-
+size	-	-	-	-	-	d2s	-	OK	d2s(1.3)	1.3	-
+size	-	-	-	-	-	d2s	-	OK	d2s(2.0)	2	-
+size	-	-	-	-	-	d2s	-	OK	d2s(0.05)	0.05	-
+size	-	-	-	-	-	d2s	-	OK	d2s(100.0)	100	-
+size	-	-	-	-	-	d2s	-	OK	d2s(0.0)	0	-
+size	-	-	-	-	-	d2s	-	OK	d2s(-0.7)	-0.7	-
