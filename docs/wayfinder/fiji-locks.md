@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 50 |
+| neither | nothing shared | 51 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -627,6 +627,27 @@ needs `ImagePlus.getImage` and therefore a rendered `java.awt.Image`), no window
 side (`macroRunning` by reflection, `setTempCurrentImage`), and `ChannelSplitter.split`'s hyperstack
 arm is reached through `makeHyperstackMontage:250` — which is where this ticket found a PyFiji
 refusal that was wider than the absence behind it. Findings in `docs/wayfinder/montage-rows.md`.
+
+*50 → 51 with [#409](https://github.com/aseeber/PyFiji/issues/409)*, a **twenty-second**
+consecutive **neither**, and the first whose header had to say what it refuses to *call* rather
+than what it opens. Two statements of `ij.plugin.ZAxisProfiler` would have put a window on this
+desktop and the oracle steers round both. `run:51` is `plot.show()`, and `ij.gui.PlotWindow` is an
+`ImageWindow` subclass with **no macro arm** — `ImagePlus.show()` has one, which is what every
+entry above this reaches for, and a `Plot` does not — so `run` is not driven at all and the
+door is `getPlot()`, which returns the object without showing it. `getHyperstackProfile:161`'s
+`GenericDialog` is the other: every four-dimensional hyperstack opens it on a click, and the thread
+rename to `Run$_zaxis` plus `Macro.setOptions` sends `showDialog()` to `dispose(); return;`
+(`GenericDialog.java:1509-1512`). #374's entry needed reflection to keep a window off the screen;
+this one needed a **different public method**, which is the cheaper answer when the class has one.
+
+`prefs.loaded` is read here as neither hygiene nor pixels but as an **option word**:
+`Analyzer.getMeasurements()` is `Prefs.getInt(MEASUREMENTS, AREA+MEAN+MIN_MAX)`, and
+`getZAxisProfile:223` hands it to every `ImageStatistics` call on the path, so a JVM that had
+loaded `IJ_Prefs.txt` would have measured the team's *Set Measurements* dialog.
+`analyzer.measurements` is in the env table at **19** for that reason. What the oracle leaves out
+is `run`'s four statements and everything below `:105`; what it leaves *in* is the whole of
+`getPlot`, including the profile this port cannot finish. Findings in
+`docs/wayfinder/z-axis-profile-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
