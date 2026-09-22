@@ -709,7 +709,11 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # word search as anything other than a hit. The instruction three entries up stands and is
     # what this entry exists to keep honest: read the pin as *modules that mention the class*,
     # never as *modules that call it*.
-    assert (recorder_hits, total) == (48, 223)
+    # **#368 moves the denominator alone**, which is the shape #356 and #428 had and #414
+    # did not: `GroupedZProjector.java` contains the string `Recorder` **zero** times in 87
+    # lines, so `ij1/grouped_z_projector.py` has nothing to omit and says nothing about the
+    # recorder — a module that is one more file under `src/pyfiji` and no more hits.
+    assert (recorder_hits, total) == (48, 224)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

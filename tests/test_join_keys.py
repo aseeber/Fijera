@@ -413,10 +413,16 @@ def test_the_population_is_four_times_the_tickets_figure():
     # `FFTFilter.filterLargeSmall:400-404` opens a window when that static is true, so
     # `fft_filter_survey.measure` refuses any table whose cell is not `false` and the *neither*
     # row `fiji-locks.md` claims for the oracle is enforced by the tool that writes it.
-    assert len(found) == 114
-    assert len({s.tool for s in found}) == 50
-    assert len(jk.groups(found)) == 89
-    assert len(jk.accumulators()) == 15
+    # **#368 is the twenty-first consecutive `read_env` and the first since #448 to move
+    # `accumulators`** — by two, from one tool. `grouped_z_project_survey.compare` keeps three
+    # counters: cells per group, gated cells per group, and gated cells per **reason**, and the
+    # third is the only entry in this population whose key is a *refusal sentence* rather than
+    # a column of a table. All three read the dict they write, so a duplicate key is the whole
+    # point of them and the exclusion `accumulators()` exists for holds unchanged.
+    assert len(found) == 115
+    assert len({s.tool for s in found}) == 51
+    assert len(jk.groups(found)) == 90
+    assert len(jk.accumulators()) == 17
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -995,7 +1001,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "114 sites in 50 file(s), 89 groups" in out
+    assert "115 sites in 51 file(s), 90 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -1009,7 +1015,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "15 counter(s) excluded" in out
+    assert "17 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed

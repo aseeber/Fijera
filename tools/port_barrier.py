@@ -1445,8 +1445,16 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: is a one-line raiser under a class that transcribes six whole methods above it. The tool
 #: cannot tell those apart, which is what the entry at `:192` says and this is its cleanest
 #: instance -- read `claim_audit`'s own listing before treating either number as a share.
-MODULES = 223               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 269         # defs with a reachable-in-body `raise NotTranscribed`
+#: [#368](https://github.com/aseeber/PyFiji/issues/368) is the entry that moves
+#: `REFUSING_DEFS` by **+2 while discharging an absence**, which is the shape neither of the
+#: two above it had. `ZProjector.doProjection` was one method here holding one raise; the
+#: ticket split it into ij1's own two overloads and built `doHyperStackProjection` between
+#: them, so the one raise became three `def`s carrying four sentences — the RGB arm in each
+#: overload, `doHSRGBProjection` and `projectHyperStackRois` — and the hyperstack raise that
+#: had stood since #39 is gone. A number that goes *up* because a gap closed is the clearest
+#: statement this pin can make that it counts sentences and not distance.
+MODULES = 224               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 271         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 86    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

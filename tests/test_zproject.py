@@ -656,10 +656,17 @@ def test_the_image_is_unlocked_even_when_the_projection_raises():
     to recover. PyFiji uses a `try/finally` instead, which is nearer the guarantee by
     a shorter route — the same trade ADR 0008 recorded for `Converter`.
     """
-    # A single-frame hyperstack, so the raise lands *after* the lock: the multi-frame
-    # shape refuses in `buildControlDialog` instead, which is before the lock exists.
-    imp = hyperstack(nC=2, nZ=3, nT=1)
-    with pytest.raises(NotTranscribed, match="doHyperStackProjection"):
+    # **A 24-bit stack, and it used to be a hyperstack.** The single-frame hyperstack was
+    # the shape whose raise landed after the lock; #368 built `doHyperStackProjection`, so
+    # that shape now projects and this test needed a different absence on the far side of
+    # `:162`. `doRGBProjection` (`:309-312`) is one, it is inside `doProjection` exactly
+    # where the hyperstack raise was, and it is not going anywhere.
+    from pyfiji.ij1.image_plus import COLOR_RGB
+    imp = ImagePlus.from_array("rgb", np.zeros((3, 2, 2), np.uint8))
+    imp.image_type = COLOR_RGB
+    imp.set_dimensions(1, 3, 1)
+    WindowManager.set_current_image(imp)
+    with pytest.raises(NotTranscribed, match="doRGBProjection"):
         project("Max Intensity")
     assert not imp.locked
 
@@ -866,29 +873,49 @@ def test_an_unshown_image_does_not_make_a_name_taken():
     assert first == second == "MAX_t.tif"
 
 
-def test_both_hyperstack_shapes_now_stop_at_the_same_absence():
-    """Two shapes, one raise — and it used to be two.
+def test_both_hyperstack_shapes_now_project_rather_than_refusing():
+    """Two shapes, one arm — and it used to be one raise, and before that two.
 
     `buildControlDialog` adds the `All time frames` checkbox only when **both**
     `nFrames>1` and `nSlices>1` (`:298`), so 2c x 3z x 2t builds one and
     2c x 3z x 1t does not. Until #40 that difference decided *which* absence you met:
     the multi-frame shape raised in `GenericDialog.add_checkbox` before the lock, and
-    the single-frame one got as far as the projection. #40 built the checkbox for
-    `FolderOpener`, so now both shapes build their dialog, read what they have, and
-    stop at `doHyperStackProjection` — the arithmetic, which is the map's fog.
+    the single-frame one got as far as the projection. #40 built the checkbox, so both
+    shapes reached `doHyperStackProjection` and stopped there —
+    [#368](https://github.com/aseeber/PyFiji/issues/368) built *that*, for a row in
+    another submenu, so both shapes now project.
 
     Kept as two cases rather than collapsed to one, because the branch in `:298` is
     still live and a regression that reads a checkbox the dialog never added would
-    show up here as an off-by-one in the *numeric* queue rather than as an error.
+    show up here as an off-by-one in the *numeric* queue rather than as an error. The
+    **shapes of the two answers are the difference**: `:443` is
+    `setDimensions(channels, 1, frames)`, so the z axis collapses and the t axis does
+    not.
     """
     hyperstack(nC=2, nZ=3, nT=2)
-    with pytest.raises(NotTranscribed, match="doHyperStackProjection"):
-        project("Max Intensity")
+    p = project("Max Intensity", start=1, stop=3)
+    assert p.proj_image is not None
+    # **One frame, not two**, and the checkbox is why: a macro ticks it by its bare key
+    # being present, so an options string without `all` reads `false` (`:175-176`) and
+    # `:419-420` collapses the frame range to `imp.getFrame()`. The dialog a person sees
+    # has it ticked; the scripted default is the other arm.
+    assert p.proj_image.dimensions()[2:] == (2, 1, 1)
+    assert p.proj_image.composite is True                     # `:445`, channels > 1
+
+    WindowManager.reset()
+    hyperstack(nC=2, nZ=3, nT=2)
+    macro.set_options("start=1 stop=3 projection=[Max Intensity] all")
+    p = zp.ZProjector()
+    p.run("")
+    assert p.proj_image.dimensions()[2:] == (2, 1, 2)
+    # `:450-451` — more than one frame survives, so the window would need its own axis.
+    assert p.proj_image.open_as_hyperstack is True
 
     WindowManager.reset()
     hyperstack(nC=2, nZ=3, nT=1)
-    with pytest.raises(NotTranscribed, match="doHyperStackProjection"):
-        project("Max Intensity")
+    p = project("Max Intensity", start=1, stop=3)
+    assert p.proj_image.dimensions()[2:] == (2, 1, 1)
+    assert p.proj_image.open_as_hyperstack is False
 
 
 def test_the_all_time_frames_checkbox_is_read_where_ij1_reads_it():
@@ -933,17 +960,30 @@ def test_the_all_time_frames_checkbox_is_read_where_ij1_reads_it():
     assert read_back("projection=[Max Intensity] start=1 stop=3 all") is True
 
 
-def test_the_teams_own_folder_imported_whole_reaches_the_hyperstack_raise():
+def test_the_teams_own_folder_imported_whole_projects_channel_by_channel():
     """#38 recorded this as reachable; here is the shape, asserted.
 
-    17 z x 4 channels x 1 frame is what the fixture folder is without a channel
-    filter, and `is_hyperstack` is true for it — so `Z Project...` on it refuses by
-    name rather than projecting the wrong axis.
+    17 z x 4 channels x 1 frame is what the fixture folder is without a channel filter,
+    and `is_hyperstack` is true for it — so `Z Project...` on it took the arm #38 named
+    and #368 built. Four projections of 17 planes each, reassembled as four channels.
+
+    **The stop slice is 17 and not 68**, which is the whole trap of this arm: the two
+    numbers the dialog carries are *z* indices for a hyperstack (`setDefaultBounds`,
+    `:222-227`) and *stack* indices for anything else, and `:435-436` multiplies them up.
+    A caller passing the stack size here indexes past the end of the stack — which is
+    what ij1 does too, and is why `setDefaultBounds` and not `setImage` is what `run2`
+    calls.
     """
     imp = hyperstack(nC=4, nZ=17, nT=1, title="all_channels")
     assert imp.is_hyperstack() is True
-    with pytest.raises(NotTranscribed, match="doHyperStackProjection"):
-        project("Max Intensity")
+    p = project("Max Intensity", start=1, stop=17)
+    assert p.proj_image.dimensions()[2:] == (4, 1, 1)
+    assert p.proj_image.composite is True
+    # The channels stay apart: channel 1's projection is the max over channel 1's own 17
+    # planes and nothing else, which is the claim `increment = channels` (`:429`) makes.
+    source = imp.planes.array
+    for c in range(4):
+        assert np.array_equal(p.proj_image.plane(c + 1, 1, 1), source[0, :, c].max(axis=0))
 
 
 def test_an_all_channel_stack_is_not_treated_as_a_hyperstack():

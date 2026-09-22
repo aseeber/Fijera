@@ -68,13 +68,15 @@ holds why.
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **The hyperstack branch** (`doHyperStackProjection`, `:414-464`). Hyperstacks are
-    the map's fog. **The raise is reachable**: the team's fixture folder imported whole
-    is 17 z x 4 channels. Its `All time frames` checkbox (`:298-299`) is **no longer
-    part of this absence** — #40 built `add_checkbox` for `FolderOpener`, so the
-    checkbox is added and read where ij1 adds and reads it, and what is left missing
-    is only the projection. Until then the two were one gap, and a hyperstack with
-    more than one frame stopped at the dialog rather than at the arithmetic.
+  * ~~**The hyperstack branch** (`doHyperStackProjection`, `:414-464`)~~ — **BUILT BY
+    [#368](https://github.com/aseeber/PyFiji/issues/368)**, and not by a ticket about this
+    row. `ij.plugin.GroupedZProjector` is four statements over this method
+    (`GroupedZProjector.java:34-58`): it re-cuts a plain stack into `1 x groupSize x
+    (size/groupSize)`, calls **this** arm directly, and puts the dimensions back. So the
+    row that had named the absence since #39 could not reach it, and the row that pays for
+    it is in a different submenu. What is still missing inside it is two calls and both are
+    named where ij1 makes them: `doHSRGBProjection` (`:437-438`) and
+    `projectHyperStackRois` (`:452-459`).
   * **RGB** (`doRGBProjection`, `:244-288`) and its `ChannelSplitter` /
     `RGBStackMerge` round trip, plus `simpleComposite`'s `IJ.run(projImage, "Grays")`
     (`:181-182`) — `Grays` is a lookup table row nothing backs.
@@ -106,10 +108,11 @@ from dataclasses import replace
 
 import numpy as np
 
-from pyfiji.ij1 import generic_dialog, prefs
+from pyfiji.ij1 import composite_image, generic_dialog, prefs
 from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.shortfall import NotTranscribed
-from pyfiji.ij1.image_plus import (COLOR_256, GRAY8, GRAY16, GRAY32, ImagePlus)
+from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
+                                   ImagePlus)
 from pyfiji.ij1.window_manager import WindowManager
 
 # ZProjector.java:18-25 — the six methods, and the order is the Choice's order.
@@ -220,15 +223,35 @@ class MaxIntensity(RayFunction):
     """MaxIntensity, ZProjector.java:739-772.
 
     Seeded with `-Float.MAX_VALUE` (`:747-748`), so a stack of one slice still
-    reports that slice rather than zero. `np.maximum` stands in for `if (v > f) f = v`
-    — identical, because a tie leaves the same number either way.
+    reports that slice rather than zero.
+
+    **`np.maximum` IS NOT `if (v > f) f = v`, AND THIS SAID IT WAS.** Until
+    [#368](https://github.com/aseeber/PyFiji/issues/368) the line here was
+    `np.maximum(self.f, plane, out=self.f)` under a docstring claiming the two are
+    *"identical, because a tie leaves the same number either way"*. Both halves are wrong,
+    and a 32-bit stack can tell:
+
+    * **NaN.** `np.maximum` propagates it — one NaN anywhere in a ray makes the whole
+      projected pixel NaN. ij1's three overloads never can: the float one tests
+      `!Float.isNaN(pixels[i]) && pixels[i]>fpixels[i]` (`:767-769`), so a ray with a NaN
+      in it projects to the maximum of the values that are *not* NaN.
+    * **The signed-zero tie.** `+0.0 > -0.0` is false in Java, so `if (v>f)` keeps whichever
+      the accumulator met **first**; `np.maximum(-0.0, +0.0)` answers `+0.0`. This is
+      [#414](https://github.com/aseeber/PyFiji/issues/414)'s
+      `float_processor.find_min_and_max` finding, one class over and found the same way —
+      by writing a reference column expecting an agreement.
+
+    `np.copyto(f, plane, where=plane > f)` is the statement itself: a strict comparison,
+    written back only where it holds. NaN compares false against everything, so the
+    explicit `isNaN` guard is reproduced by the comparison rather than by a second test —
+    which is also why `MinIntensity` below, whose guard ij1 forgot, behaves identically.
     """
 
     def __init__(self, shape, num):
         self.f = np.full(shape, -np.finfo(np.float32).max, dtype=np.float32)
 
     def project_slice(self, plane):
-        np.maximum(self.f, plane, out=self.f)              # :758-762
+        np.copyto(self.f, plane, where=plane > self.f)     # :758-762, :767-769
         return self.f
 
 
@@ -237,16 +260,22 @@ class MinIntensity(RayFunction):
 
     Note ij1's own copy-paste: the class's closing comment says `end MaxIntensity`
     (`:808`), and its `projectSlice(float[])` is the one of the six that does **not**
-    guard against NaN where `MaxIntensity`'s does (`:767` against `:803`). Neither is
-    reachable from a 16-bit stack; recorded because it is a real asymmetry and a
-    reader comparing the two will find it.
+    guard against NaN where `MaxIntensity`'s does (`:767` against `:803`).
+
+    **And the missing guard changes nothing**, which is why it can be transcribed as the
+    bare comparison: `NaN < anything` is false, so the unguarded `if (pixels[i]<fpixels[i])`
+    already declines to take a NaN, and the accumulator — seeded at `Float.MAX_VALUE` and
+    only ever assigned a value that compared less — can never hold one for the test to be
+    fooled by. ij1's two overloads are the same function written twice. What is *not* the
+    same function is `np.minimum`, which propagates NaN and resolves a `±0.0` tie the other
+    way; see `MaxIntensity` for the whole account.
     """
 
     def __init__(self, shape, num):
         self.f = np.full(shape, np.finfo(np.float32).max, dtype=np.float32)
 
     def project_slice(self, plane):
-        np.minimum(self.f, plane, out=self.f)              # :794-798
+        np.copyto(self.f, plane, where=plane < self.f)     # :794-798, :803-805
         return self.f
 
 
@@ -301,8 +330,13 @@ class StandardDeviation(RayFunction):
         n = float(self.num)                                # :854
         self.f[:] = 0.0                                    # :861, :863 — the `else`
         if self.num > 1:                                   # :856
-            var = (n * self.sum2 - self.sum * self.sum) / n       # :857
-            positive = var > 0.0                                  # :858
+            # `errstate` and not a guard: `:857` is unconditional in ij1 and computes an
+            # `Infinity - Infinity` for a float ray holding both, which is a NaN Java
+            # produces silently and numpy warns about. `:858`'s comparison is what discards
+            # it, on both sides — so the warning is about the language and not the answer.
+            with np.errstate(invalid="ignore"):
+                var = (n * self.sum2 - self.sum * self.sum) / n   # :857
+                positive = var > 0.0                              # :858
             self.f[positive] = np.sqrt(var[positive] / (n - 1.0))  # :859
 
 
@@ -318,7 +352,35 @@ RAY_FUNCTIONS = {
 }
 
 
-def median_of(planes):
+def java_float_order(planes):
+    """`Arrays.sort(float[])`'s order, as an index — **not** `ndarray.sort`'s.
+
+    `DualPivotQuicksort.sort(float[], ...)` is a total order over all 2^32 bit patterns and
+    numpy's is not, in two ways that a 32-bit stack reaches and nothing else can:
+
+    * **NaN payloads survive it.** Java's phase 1 *moves* every NaN to the end by swapping
+      the value (`DualPivotQuicksort.java`, the `if (ak != ak)` loop), so the bits arrive
+      intact; `ndarray.sort` canonicalises them — measured, `0x7FC0DEAD` in and `0x7FC00000`
+      out. `grouped-z-project-reference.tsv`'s `f32` median probe is the cell that caught it,
+      and the payload then survives `(a+b)/2f` on both sides because x86 propagates the NaN
+      operand.
+    * **`-0.0` sorts below `+0.0`.** Java's last phase walks each run of zeros and puts the
+      negative ones first; numpy's comparison calls them equal and leaves whichever order the
+      sort happened to produce. Only an odd slice count can show it — the middle element's
+      *sign* — and no specimen in the reference has two zeros in one ray, so this half is
+      transcribed rather than measured.
+
+    The key is the standard monotonic map of IEEE-754 into unsigned integers:
+    `i ^ ((i >> 31) | 0x80000000)`, under which `-0.0`'s `0x80000000` lands just below
+    `+0.0`'s `0x00000000` and every NaN lands above `+Infinity`. `kind="stable"` because
+    Java's NaN pass preserves the order it finds them in.
+    """
+    bits = planes.view(np.int32).astype(np.uint32)
+    key = bits ^ ((bits.astype(np.int32) >> 31).astype(np.uint32) | np.uint32(0x80000000))
+    return np.argsort(key, axis=0, kind="stable")
+
+
+def median_of(planes, total_order=False):
     """`median(float[])`, ZProjector.java:645-652, over a whole plane at once.
 
         Arrays.sort(a);
@@ -343,9 +405,20 @@ def median_of(planes):
     `planes` is (n, h, w) float32; the values themselves came through
     `getPixelValue`, which for a `ShortProcessor` with no calibration function is the
     raw value widened to float (`ShortProcessor.getPixelValue`).
+
+    **`total_order` is the sort and not the median**, and the caller passes it for a 32-bit
+    input alone. `ndarray.sort` is `Arrays.sort(float[])` exactly whenever the array holds
+    neither a NaN nor a negative zero, which an 8- or 16-bit stack widened to float never
+    does — so the cheap path is the correct path for every stack this repo has measured, and
+    `java_float_order` above is what a float input costs. The branch is on the *input's* bit
+    depth rather than on a scan of the data, because a scan of a 17 x 4302 x 2862 stack is
+    two more passes over 837 MB to answer a question the type already answers.
     """
     n = len(planes)
-    planes.sort(axis=0)                                    # :646
+    if total_order:                                        # :646, in Java's own order
+        planes = np.take_along_axis(planes, java_float_order(planes), axis=0)
+    else:
+        planes.sort(axis=0)                                # :646
     middle = n // 2                                        # :647
     if n % 2 == 0:                                         # :648-649
         return (planes[middle - 1] + planes[middle]) / np.float32(2)
@@ -394,7 +467,17 @@ def processor_type(image_type):
 class ZProjector:
     """ZProjector, ZProjector.java:17-869. `run(arg)` is the menu entry point."""
 
-    def __init__(self):
+    def __init__(self, imp=None):
+        """Both constructors, `:57-63`. `ZProjector(imp)` is `setImage(imp)` and nothing else.
+
+        The two are one here because the argument is the whole difference, and the
+        one-argument form has exactly one caller in the tree that is not a static helper:
+        `GroupedZProjector.groupZProject:40`. It matters that it is `setImage` and not
+        `setDefaultBounds` — **`isHyperstack` stays false** on an object built this way,
+        whatever shape the image has, and that is what leaves the per-slice
+        `IJ.showStatus`/`showProgress` at `:351-354` live inside a projection driven through
+        `do_hyper_stack_projection`. See that method.
+        """
         self.imp = None
         self.proj_image = None                             # :39
         self.start_slice = 1                               # :45
@@ -405,6 +488,8 @@ class ZProjector:
         self.slice_count = 0                               # :55
         self.is_hyperstack = False
         self.simple_composite = False
+        if imp is not None:
+            self.set_image(imp)                            # :62
 
     # -- the menu entry point ----------------------------------------------
     def run(self, arg):
@@ -503,6 +588,26 @@ class ZProjector:
             return
         self.stop_slice = n
 
+    def set_method(self, proj_method):
+        """setMethod, ZProjector.java:122-124 — an assignment, and **it does not validate**.
+
+        The range check lives one method away, in `do_inner_projection`'s `:307-308`, which
+        silently rewrites an out-of-range method to AVG rather than refusing it. So a caller
+        that sets 99 gets an Average projection titled `AVG_` and no message —
+        `GroupedZProjector.groupZProject:35-36` is the one caller in the tree that guards the
+        value *before* this call, and it returns null instead.
+        """
+        self.method = proj_method
+
+    def get_projection(self):
+        """getProjection, ZProjector.java:127-129 — the most recent projection, or None.
+
+        The field, not a copy. `GroupedZProjector` is the caller that made this method worth
+        having in PyFiji: it drives `do_hyper_stack_projection` directly and then reads the
+        result back, where `run2` returns it.
+        """
+        return self.proj_image                             # :128
+
     def set_default_bounds(self):
         """setDefaultBounds, ZProjector.java:212-230.
 
@@ -556,29 +661,63 @@ class ZProjector:
 
     # -- the projection ----------------------------------------------------
     def do_projection(self, handle_overlay=False):
-        """doProjection, ZProjector.java:304-376, and the `:382-395` wrapper.
+        """doProjection(boolean), ZProjector.java:382-395 — the **outer** of ij1's two.
 
-        ij1 has two methods of this name and the boolean one is the outer
-        (`:382-395`): it picks the hyperstack or RGB path, calls the inner, then
-        **copies the input's calibration onto the result** (`:393-394`) — which is why
-        a projected image keeps the pixel size and the signed-16-bit function of the
-        stack it came from.
+        Three statements: pick an arm, hand the overlay across, and **copy the input's
+        calibration onto the result** (`:393-394`) — which is why a projected image keeps
+        the pixel size and the signed-16-bit function of the stack it came from.
+
+        The two `doProjection`s were one method here until
+        [#368](https://github.com/aseeber/PyFiji/issues/368), because with the hyperstack
+        arm refusing at the top there was nothing for the pair to disagree about. There is
+        now: `do_hyper_stack_projection` calls the **inner** one per frame and per channel
+        (`:439`), so a merged method would have copied the calibration and re-dispatched the
+        hyperstack test `channels x frames` times. The names are
+        `calibration.get_c_value`/`get_c_value_int`'s rule — Python has no overloading and
+        the two differ in what they *do*, not only in arity.
+
+        **No guard on a null `imp`**, and the inner has one (`:305-306`). ij1's asymmetry:
+        this method reads `imp.getType()` at `:385` with nothing above it, so a null image
+        is an NPE here and a quiet return one call down.
 
         No escape polling, and none is missing — see the module docstring.
         """
-        imp = self.imp
-        if imp is None:
-            return
         if self.is_hyperstack:                             # :383-384
-            # `doProjection(boolean)` dispatches here before anything else, and PyFiji
-            # merges ij1's two `doProjection` overloads into this one method — so the
-            # raise sits at the top rather than in `run2`, which is where it was until
-            # #40 built `add_checkbox` and the checkbox stopped being the blocker.
+            self.do_hyper_stack_projection(self.all_time_frames)
+        elif self.imp.image_type == COLOR_RGB:             # :385-386
             raise NotTranscribed(
-                "ZProjector.doHyperStackProjection (ZProjector.java:414-464) "
-                "projects each channel separately and reassembles a hyperstack; the "
-                "All time frames checkbox that feeds it is built and read, but this "
-                "is not")
+                "ZProjector.doRGBProjection(boolean) (ZProjector.java:236-242) splits "
+                "the stack into three channels, projects each and merges")
+        else:
+            self.do_inner_projection()                     # :388
+            if handle_overlay and self.imp.overlay is not None:    # :389-391
+                raise NotTranscribed(
+                    "ZProjector.projectStackRois (ZProjector.java:398-412) filters the "
+                    "overlay to the projected slice range")
+        if self.proj_image is not None:                    # :393-394
+            # A *copy*, because ij1's `setCalibration` clones (`ImagePlus.java:2743-2750`)
+            # and a shared object would make an `Image ▸ Properties...` on the projection
+            # move the stack's pixel size too. `dataclasses.replace` is how `ij1/undo.py`
+            # copies one (`undo.py:264`, `undo.py:318` — spelled out, because every other
+            # bare `:NNN` in this module is a ZProjector.java line).
+            self.proj_image.calibration = replace(self.imp.calibration)
+        return self.proj_image
+
+    def do_inner_projection(self):
+        """doProjection(), ZProjector.java:304-376 — ij1's **no-argument** overload.
+
+        The projection itself: the slice count, the `RayFunction` loop, and the three exits
+        that decide the output type. Everything above it — which arm, the overlay, the
+        calibration — is `do_projection`.
+
+        **It is not private and it is not only reached through the outer.** `:439` calls it
+        directly once per frame and per channel, with `startSlice`/`stopSlice` rewritten to a
+        flat window of the stack each time, which is the whole mechanism of the hyperstack
+        arm and of `Grouped Z Project...` under it.
+        """
+        imp = self.imp
+        if imp is None:                                    # :305-306
+            return
         if not (AVG_METHOD <= self.method <= MEDIAN_METHOD):    # :307-308
             self.method = AVG_METHOD
         if imp.bit_depth() == 24:                          # :309-312
@@ -623,19 +762,114 @@ class ZProjector:
 
         if self.proj_image is None:                        # :374-375
             IJ.error("Z Project", "Error computing projection.")
-            return
-        # :393-394, from the boolean wrapper. A *copy*, because ij1's `setCalibration`
-        # clones (`ImagePlus.java:1730-1737`) and a shared object would make an
-        # `Image ▸ Properties...` on the projection move the stack's pixel size too.
-        # `dataclasses.replace` is how `ij1/undo.py` copies one
-        # (`undo.py:264`, `undo.py:318` — spelled out, because every other bare `:NNN`
-        # in this module is a ZProjector.java line).
-        self.proj_image.calibration = replace(imp.calibration)
-        if handle_overlay and imp.overlay is not None:     # :389-391
-            raise NotTranscribed(
-                "ZProjector.projectStackRois (ZProjector.java:398-412) filters the "
-                "overlay to the projected slice range")
         return self.proj_image
+
+    def do_hyper_stack_projection(self, all_time_frames):
+        """doHyperStackProjection, ZProjector.java:414-464 — a loop over the flat stack.
+
+        **It never projects along an axis.** The body is `channels x frames` calls to
+        `do_inner_projection` with `startSlice` and `stopSlice` rewritten to a window of the
+        *flat* stack index (`:435-436`), so every plane the arithmetic below selects is one
+        ij1's own `getStackIndex` would have named — the reduction is the same one the plain
+        row does, run once per (frame, channel) pair and stacked back up.
+
+            startSlice = (frame-1)*channels*slices + (start-1)*channels + channel;
+            stopSlice  = (frame-1)*channels*slices + (stop-1)*channels + channel;
+
+        with `increment = channels` (`:429`), which is what makes the window step over the
+        other channels rather than through them.
+
+        **`start` and `stop` are read once, at the top** (`:415-416`), because the loop
+        overwrites the fields it read them from. A transcription that read `self.start_slice`
+        inside the loop would project the first window forever, and the answer would be right
+        for a one-frame single-channel call — which is every call `Grouped Z Project...`'s
+        own row makes with the dialog's defaults.
+
+        **The `slices==1` swap** (`:424-427`) is the arm that makes a t-only stack projectable
+        at all: with no z axis the *frames* become the thing to project over and the frame
+        loop collapses to one turn. `GroupedZProjector` reaches it whenever the group size is
+        1, which the dialog accepts — see `grouped_z_projector.show_dialog`.
+
+        **Nothing here clears `is_hyperstack`, and nothing sets it.** `doProjection(boolean)`
+        only arrives here with it true, but `GroupedZProjector` calls this method **directly**
+        on a `ZProjector(imp)` whose constructor never touched the field (`:61-63`) — so the
+        per-slice `IJ.showStatus`/`showProgress` at `:351-354` fire for the grouped row and
+        stay silent for a hyperstack `Z Project...`. The same method, two different progress
+        behaviours, decided by which door called it.
+        """
+        imp = self.imp
+        start = self.start_slice                           # :415
+        stop = self.stop_slice                             # :416
+        first_frame = 1                                    # :417
+        last_frame = imp.n_frames                          # :418
+        if not all_time_frames:                            # :419-420
+            first_frame = last_frame = imp.position[2]     # `imp.getFrame()`
+        planes = []                                        # :421, `new ImageStack(w, h)`
+        channels = imp.n_channels                          # :422
+        slices = imp.n_slices                              # :423
+        if slices == 1:                                    # :424-427
+            slices = imp.n_frames
+            first_frame = last_frame = 1
+        frames = last_frame - first_frame + 1              # :428
+        self.increment = channels                          # :429
+        rgb = imp.bit_depth() == 24                        # :430
+        first_range = None
+        for frame in range(first_frame, last_frame + 1):   # :431
+            # :432-433. **The status string carries no label**, unlike the inner loop's
+            # `"ZProjection : n/stop"`: it is `"" + (frame-firstFrame) + "/" + ...`, so a
+            # single-frame run writes a bare `0/0` to the status line.
+            IJ.show_status(f"{frame - first_frame}/{last_frame - first_frame}")
+            IJ.show_progress_index(frame - first_frame, last_frame - first_frame)
+            for channel in range(1, channels + 1):         # :434
+                self.start_slice = ((frame - 1) * channels * slices
+                                    + (start - 1) * channels + channel)     # :435
+                self.stop_slice = ((frame - 1) * channels * slices
+                                   + (stop - 1) * channels + channel)       # :436
+                if rgb:                                    # :437-438
+                    raise NotTranscribed(
+                        "ZProjector.doHSRGBProjection (ZProjector.java:523-531) "
+                        "duplicates the window's three channels into a stack of their "
+                        "own and projects that")
+                self.do_inner_projection()                 # :439
+                # `:440` adds the **processor**, not the pixels — and a processor carries a
+                # display range where ADR 0007's plane does not. `new ImagePlus(title,
+                # stack)` below then reads its range off `stack.getProcessor(1)`, so what
+                # travels is the *first* sub-projection's, and only when that one has a range
+                # set at all (`minMaxSet`, which `Lut.is_set` is). Every method but MEDIAN
+                # hands back a `FloatProcessor` that has never been through `setMinAndMax`,
+                # so for those this carries nothing and the assembled image derives its own —
+                # the same answer, since its first plane *is* that sub-projection's.
+                if not planes and self.proj_image.lut.is_set:
+                    first_range = self.proj_image.display_range()
+                planes.append(self.proj_image.plane())     # :440
+
+        # :442-443. Two statements, and the second is not a relabelling of a shape the first
+        # already had: `from_array` over a list of planes is ij1's `new ImagePlus(title,
+        # stack)`, which is `nSlices=n` by `ImagePlus.java:1359-1362`'s repair, and
+        # `set_dimensions` then cuts it into `channels x 1 x frames`. The list is appended
+        # frame-major and channel-minor, which is the C order of `(nT, nZ, nC)` exactly — so
+        # the re-cut moves no pixels, which is what `PlaneSource.reshaped` is for.
+        self.proj_image = ImagePlus.from_array(self.make_title(), np.stack(planes))
+        self.proj_image.set_dimensions(channels, 1, frames)
+        if first_range is not None:
+            self.proj_image.set_display_range(*first_range)
+        if channels > 1:                                   # :444-449
+            # `new CompositeImage(projImage, 0)` — and **0 is not a mode**. The constructor's
+            # first two lines clamp anything outside `COMPOSITE..GRAYSCALE` to `COLOR`
+            # (`CompositeImage.java:45-46`), so a multi-channel projection comes up coloured
+            # rather than blended, from an argument that looks like it means something.
+            self.proj_image = composite_image.wrap(self.proj_image, 0)
+            composite_image.copy_luts(self.proj_image, imp)       # :447
+            if self.method in (SUM_METHOD, SD_METHOD):     # :448-449
+                composite_image.reset_display_ranges(self.proj_image)
+        if frames > 1:                                     # :450-451
+            self.proj_image.open_as_hyperstack = True
+        if imp.overlay is not None:                        # :452-459
+            raise NotTranscribed(
+                "ZProjector.projectHyperStackRois (ZProjector.java:490-521) maps each "
+                "overlay Roi's (c, z, t) position onto the projected stack, and "
+                "projectRGBHyperStackRois (:467-487) is its 24-bit twin")
+        IJ.show_progress_index(1, 1)                       # :461
 
     def _slice(self, n):
         """`stack.getPixels(n)` — one plane by its one-based stack index.
@@ -665,6 +899,36 @@ class ZProjector:
         throttled to about 30 updates by `inc = Math.max(height/30, 1)` (`:630`).
         Reproduced as those same 30 calls: the work is one sort rather than a row
         loop, so the progress is emitted around it instead of inside it.
+
+        **`convertToByte(false)` ROUNDS, AND THIS TRUNCATED.** `:639-640` reaches
+        `TypeConverter.convertFloatToByte`'s unscaled arm, which is
+        `ByteProcessor.setPixels(0, fp)` — `value = fPixels[i] + 0.5f`, clamped to
+        `[0, 255]`, then `(byte)value` (`ByteProcessor.java:1268-1278`). So it is
+        round-half-up in **float32** followed by a truncating cast, the same rule
+        `make_output_plane` already carries for the other five methods, and it was a plain
+        `np.clip(...).astype` here until [#368](https://github.com/aseeber/PyFiji/issues/368).
+        The two rules agree on every median of an **odd** count, because that median is one
+        of the samples and a byte sample is an integer; they disagree on half the pixels of
+        an even one, where `(a+b)/2f` ends in `.5`. `grouped-z-project-reference.tsv`'s `t6`
+        rows at group sizes 2 and 6 are where it showed, and its 1 and 3 are why nothing
+        earlier caught it.
+
+        `(byte)Float.NaN` is **0** in Java and neither clamp fires on a NaN — named rather
+        than coded, because this arm is gated on an 8-bit input whose every median is a mean
+        of values in `[0, 255]`.
+
+        **THE DISPLAY RANGE OF A 32-BIT MEDIAN IS THE SOURCE'S, NOT THE MEDIAN'S**, and
+        that is one line of ij1 nobody wrote. `ip2` is `slices[0].duplicate()` (`:625`) and
+        `convertToFloat()` on a `FloatProcessor` **returns the same object** — so for a
+        32-bit input the output processor is a duplicate of a processor
+        `ImageStack.getProcessor` has already called `setMinAndMax` on, and `putPixelValue`
+        clears nothing. The projection therefore displays under the first slice's range. For
+        a 16-bit input `convertToFloat` builds a *new* `FloatProcessor`, which has never been
+        through `setMinAndMax` and so rescans on every read
+        ([#414](https://github.com/aseeber/PyFiji/issues/414)'s finding) — which is why #35
+        measured *"the median plane's own"* on the team's 16-bit stack and why that reading,
+        stated generally in `_image`, was true of every input this repo had until a float
+        stack was projected.
         """
         imp = self.imp
         IJ.show_status("Calculating median...")            # :619
@@ -680,11 +944,20 @@ class ZProjector:
         inc = max(height // 30, 1)                         # :630
         for y in range(0, height, inc):                    # :631-632
             IJ.show_progress_index(y, height - 1)
-        out = median_of(planes)                            # :636
+        out = median_of(planes, imp.bit_depth() == 32)     # :636
         if imp.bit_depth() == 8:                           # :639-640
-            out = np.clip(out, 0, 255).astype(np.uint8)
+            # `ByteProcessor.setPixels(0, fp)`, `ByteProcessor.java:1272-1277`.
+            value = out + np.float32(0.5)
+            np.clip(value, np.float32(0), np.float32(255), out=value)
+            out = value.astype(np.uint8)                   # `(byte)`, toward zero
         IJ.show_progress_index(1, 1)                       # :641
-        return self._image(out)                            # :642
+        projected = self._image(out)                       # :642
+        if imp.bit_depth() == 32:
+            # `:625`'s duplicate carries a range and this is where it survives to — see the
+            # docstring. Not `_image`'s business: every other method here builds its output
+            # from a `FloatProcessor` of its own.
+            projected.set_display_range(*imp.display_range())
+        return projected
 
     def make_output_image(self, f, ptype):
         """makeOutputImage, ZProjector.java:550-586 — the input's type restored.
