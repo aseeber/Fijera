@@ -1300,20 +1300,38 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     being a prediction and became a treadmill. So the rule for picking the specimen changed with
     it: *take the row that will be last*, not the one nearest the row that just went.
 
-    `Plot Z-axis Profile` is that row. `ij.plugin.ZAxisProfiler:105` is
-    `new Plot(title, xAxisLabel, "Mean", x, y)`, and `ij.gui.Plot` is 4,440 lines this tree has
-    no module for and which is **not** one of `command_survey.MECHANISM_NAMES`' thirty-eight —
-    so the class behind this row is further from arriving than any of the other four
-    (`Slicer`, `Orthogonal_Views`, `Projector`, `filter.StackLabeler`), every one of which needs
-    only transcription or a mechanism already named. A specimen chosen for distance rather than
-    for adjacency is one this assertion will not have to re-point every landing.
+    ~~*`Plot Z-axis Profile` is that row*~~ until
+    [#409](https://github.com/aseeber/PyFiji/issues/409), **and the way it stopped being that
+    row is the correction worth keeping.** It was chosen for `ij.gui.Plot` — 4,440 lines its
+    `:105` constructs — on the reading that the other four needed "only transcription or a
+    mechanism already named". That reading was of the *last* statement rather than of the
+    first one that stops: `getZAxisProfile:252` is `analyzer.saveResults(stats, roi)`, whose
+    first line reaches `ResultsTable.setDefaultHeadings`, and the row is a `NeedsMechanism` on
+    that name three methods above the plot. **A distance measured to the wrong statement is
+    not a distance**, and the rule the docstring above states survives it unchanged: pick for
+    distance, but read the class to the first refusal rather than to the deepest one.
+
+    `Orthogonal Views` is the row now — the label with `[H]` taken off, which is what
+    `props_commands` hands a click. `ij.plugin.Orthogonal_Views` is 1,033 lines and the
+    only one of the four left (`Slicer`, `Orthogonal_Views`, `Projector`,
+    `filter.StackLabeler`) whose **product is windows rather than pixels**: `:21` implements
+    four AWT listener interfaces, `:216-233` reaches into two more images' `ImageWindow` and
+    `ImageCanvas` to install itself on them, and `:168-169` is the registration. There is no
+    arm of it that answers without the screen, so it does not turn on any mechanism the queue
+    is already holding — where `Slicer` and `Projector` are transcription and `StackLabeler`
+    reaches `ip.getStringWidth` at `:158` and `ip.drawString` at `:249`, which
+    `Make Montage...` already names.
 
     The loop above it is the half that does not move: **every** row of the submenu answers a
     click, whichever of the four outcomes it answers with.
     """
     for label in menus.props_commands("Stacks"):
         assert label in executer.COMMANDS, label
-    with pytest.raises(NotTranscribed, match=r"ij\.plugin\.ZAxisProfiler"):
+    with pytest.raises(NotTranscribed, match=r"ij\.plugin\.Orthogonal_Views"):
+        executer.Executer("Orthogonal Views").run()
+    # And the row that stopped being the specimen, so the substitution is asserted rather
+    # than only narrated: it answers a click too, with a mechanism and not with its class.
+    with pytest.raises(NotTranscribed, match=r"ResultsTable\.setDefaultHeadings"):
         executer.Executer("Plot Z-axis Profile").run()
 
 

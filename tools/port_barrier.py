@@ -1478,9 +1478,33 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: The two new raises split the way #426's nine did and for the same test: `draw_label` has
 #: nothing to compute — it *is* the drawing — and `run`'s composite raise stands in front of
 #: `makeMontage`, which the same method goes on to call on every other input.
-MODULES = 225               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 273         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 87    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **225 -> 226, 273 -> 274 and 87 -> 88 with
+#: [#409](https://github.com/aseeber/PyFiji/issues/409)**, +1/+1/+1 — and it is the entry two
+#: above it inverted twice over. #374 authored two raises in a module whose row **runs**; this
+#: authors **one** in a module whose row does not, and it narrows somebody else's refusal
+#: without moving a number, which is #374's own finding arriving from the other direction:
+#:
+#:     new         ij1/z_axis_profiler.py             -- one row, and it refuses
+#:     new raise   z_axis_profiler._refuse            -- three sentences, one raiser, whole
+#:     narrowed    image_statistics.ImageStatistics._setup
+#:
+#: **Three sentences and one `def`**, which is the #306 convention doing what it was made for:
+#: `NOT_TRANSCRIBED` names `ResultsTable.setDefaultHeadings` (the row's, `:252`),
+#: `ij.gui.Plot` (`:105`) and `ij.gui.ProfilePlot` (`:265`), and a count of *places a refusal
+#: is authored* sees one. The distance between 1 and 3 here is the same distance #426's entry
+#: is about, and this is the first module in the tree to carry three mechanism sentences under
+#: a single raiser.
+#:
+#: **And the narrowing moves nothing, which is the point.** `_setup` refused on
+#: `cal is not None` — every statistics call handed a `Calibration` at all — where ij1's four
+#: constructors branch on `cal.getCTable()`, null for every image that is not *density*
+#: calibrated (`ByteStatistics.java:33-35`, `Calibration.java:362-385`). One `def` before, one
+#: after, the same sentence, and a row that could not reach its own refusal can now. That is
+#: `channel_splitter.split`'s relation from #374 a second time and on a different axis: there
+#: the guard was above an absent **call**, here it was above an absent **table**.
+MODULES = 226               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 274         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 88    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

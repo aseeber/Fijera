@@ -35,7 +35,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import contrast_enhancer_survey as ces                              # noqa: E402
 
 from pyfiji.ij1 import contrast_enhancer as ce                      # noqa: E402
-from pyfiji.ij1 import analyzer, executer, image_statistics         # noqa: E402
+from pyfiji.ij1 import analyzer, calibration, executer              # noqa: E402
+from pyfiji.ij1 import image_statistics                             # noqa: E402
 from pyfiji.ij1 import measurements, rank_filters                   # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                     # noqa: E402
 
@@ -429,9 +430,30 @@ def test_the_statistics_options_refuse_on_the_word_and_not_on_the_class():
         with pytest.raises(NotTranscribed) as caught:
             image_statistics.get_statistics(plane, measurements.MIN_MAX | bit)
         assert word in str(caught.value)
+    # **The calibration clause was `cal=object()` until
+    # [#409](https://github.com/aseeber/PyFiji/issues/409), and a sentinel was enough
+    # because the guard was `cal is not None`.** It is the table now, not the object:
+    # `ByteStatistics.java:33-35` branches on `cal.getCTable()`, which `makeCTable` leaves
+    # null for every image that is not *density* calibrated. So the pair below is the
+    # narrowing, and the second half is the half that used to be red — a spatially
+    # calibrated image takes the raw arm in ij1 and now takes it here.
+    dense = calibration.Calibration()
+    dense.bit_depth = 8
+    dense.set_function(calibration.STRAIGHT_LINE, [0.0, 2.0], "gray value")
     with pytest.raises(NotTranscribed) as caught:
-        image_statistics.get_statistics(plane, measurements.MIN_MAX, cal=object())
+        image_statistics.get_statistics(plane, measurements.MIN_MAX, cal=dense)
     assert "Calibration" in str(caught.value)
+
+    spatial = calibration.Calibration()
+    spatial.bit_depth = 8
+    spatial.pixel_width = spatial.pixel_height = 0.25
+    spatial.unit = "micron"
+    assert spatial.c_table() is None
+    stats = image_statistics.get_statistics(plane, measurements.MIN_MAX, cal=spatial)
+    assert stats.pixel_count == 768
+    # `setup:183-184` — `roiWidth = rw*pw`, so the *scaled* extent and not the raw one.
+    assert stats.roi_width == pytest.approx(plane.width * 0.25)
+    assert stats.roi_height == pytest.approx(plane.height * 0.25)
 
 
 def test_the_row_runs_end_to_end_through_run_and_not_only_through_its_methods():

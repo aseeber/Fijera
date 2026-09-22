@@ -722,7 +722,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # more hits — not because it is silent about the recorder but because the pin counts the
     # **class name**, which is the distinction the three entries above are about, arriving from
     # a fourth direction: a module that talks about the mechanism without naming the class.
-    assert (recorder_hits, total) == (48, 225)
+    # **#409 moves the denominator alone for a third consecutive landing**, and it is
+    # the first where the class the new module transcribes reaches the recorder only
+    # through a class this tree does not have. `ZAxisProfiler.java` contains the string
+    # `Recorder` **zero** times in 271 lines, and so does every method this row reaches;
+    # the one place it would have entered is `ij.gui.Plot`, constructed at `:105`. So the
+    # absence is two classes away and `ij1/z_axis_profiler.py` has nothing to omit -- one
+    # more file under `src/pyfiji`, no more hits.
+    assert (recorder_hits, total) == (48, 226)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
