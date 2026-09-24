@@ -270,7 +270,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # three, and at `ij.plugin.frame.PlugInDialog` rather than at `PlugInFrame` -- so the
     # largest entry grew by a subclass for the first time since #406 and still not by this
     # ticket's superclass. The derivation above is what says so rather than this comment.
-    assert ranked[MECHANISM] == 31
+    #
+    # **31 -> 32 and `MECHANISM_NAMES` unmoved at 37 with
+    # [#452](https://github.com/aseeber/PyFiji/issues/452)**, which is #451's shape at one
+    # label and the same subclass a second time: `Image > Adjust > Threshold...` is
+    # `ij.plugin.frame.ThresholdAdjuster`, a fourth `ij.plugin.frame.PlugInDialog` class, so
+    # the group behind the entry goes 5 -> 6 over 4 classes and the alphabet still does not
+    # move. These three rows are unaffected a sixth time, and the reason has stopped being
+    # interesting: every arrival since #406 has been a `PlugInDialog`, and the frame these
+    # three wait on is built.
+    assert ranked[MECHANISM] == 32
     assert len(cs.MECHANISM_NAMES) == 37
 
 

@@ -1545,9 +1545,32 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: and both of its absences are in the two arms that hand the volume to somebody else —
 #: `Duplicator` plus a hyperstack relabel, and a menu command run against an image. A class
 #: that does its own arithmetic refuses where it delegates.
-MODULES = 228               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 277         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 88    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **228 -> 229, 277 -> 278 and 88 -> 89 with
+#: [#452](https://github.com/aseeber/PyFiji/issues/452)** — all three by one, which is the
+#: smallest a landing module can move them and is what a `MENU_GAPS` row costs:
+#:
+#:     new         ij1/threshold_adjuster.py              -- one row, and it refuses
+#:     new raise   ThresholdAdjuster.ThresholdAdjuster.run
+#:                                                        -- the whole body, so all three move
+#:
+#: Read against #288's line above, which is where this pin's arithmetic is explained: eight
+#: `MENU_GAPS` refusals cost **zero** whole-body refusals there because a gap is a sentence in
+#: a dict and needs no function. This one row costs one, and the reason is the opposite of
+#: cheapness — the class is declared *anyway*, with a `run` that raises, so that a citation
+#: into `ij.plugin.frame.ThresholdAdjuster` lands somewhere true and so that the day the
+#: window is built there is a door to hang it on. `color_thresholder.ColorThresholder` is the
+#: same shape one row below and is not counted here, because its `run` returns on the arm the
+#: reference measured. **So the third number went up for a row nothing can click**, which is
+#: the one way this pin can move that no reading of the rows would predict.
+#:
+#: The four transcribed functions this module also brings — `is_threshold`, `scale_down`,
+#: `scale_up` and `d2s` — move **none** of the three, which is the right answer and worth
+#: saying: they are built, they raise nothing, and the second number counts refusals rather
+#: than absences. A ticket whose only new refusal is one `run` can still be four functions of
+#: arithmetic wide.
+MODULES = 229               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 278         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 89    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

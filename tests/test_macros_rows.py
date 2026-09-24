@@ -225,9 +225,16 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # **subclass** since #406 took one out. Both halves move by three and in step, which is
     # #406's own signature read forwards -- when the two move together the sentence named a
     # superclass, and when the wider one moves alone it named a constructor call.
-    assert len(on_entry) == 31
+    # **31 -> 32 and `at_super` 11 -> 12 with
+    # [#452](https://github.com/aseeber/PyFiji/issues/452)**, the same signature a second
+    # consecutive time and from the same superclass: `ij.plugin.frame.ThresholdAdjuster` is a
+    # fourth `PlugInDialog` class, its sentence stops at `super("Threshold")`
+    # (`ThresholdAdjuster.java:74`), and both halves move by one in step. Two landings in a row
+    # moving together is the first time this pair has repeated itself, and it says the campaign
+    # is now working through one superclass rather than meeting window classes at random.
+    assert len(on_entry) == 32
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 11
+    assert len(at_super) == 12
     assert "Edit..." in on_entry and "Edit..." not in at_super
     assert RECORD in at_super
     assert RUN not in on_entry
@@ -746,7 +753,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # in the comment saying why it is dead, so `interpreter_hits` below rises. That is this
     # pin's blind spot from a **fourth** direction and the sharpest of them: a module that names
     # the class *only* to record that ij1 wrote the name and then read it nowhere.
-    assert (recorder_hits, total) == (48, 228)
+    # **#452 moves the denominator and neither numerator**, which is the plainest reading this
+    # pin has recorded: `ThresholdAdjuster.java` names `Recorder` on **23** lines — it imports
+    # the class at `:11` and records on five of its arms (`:392-396`, `:519-528`, `:740-744`,
+    # `:799-820`, `:862-865`) — and `ij1/threshold_adjuster.py` names
+    # it **zero**, because every one of those eleven sits below `show()` and the module refuses
+    # there. So a landing can leave both numerators still where a landing that transcribed
+    # nothing of the class would leave them, while the class it read is one of the more
+    # Recorder-dense files in ij1. The pin's subject is what PyFiji *says*, and a refusal says
+    # the least.
+    assert (recorder_hits, total) == (48, 229)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

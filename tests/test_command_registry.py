@@ -1247,7 +1247,12 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # and the queue was ranking without it. `docs/wayfinder/z-axis-profile-rows.md` §1 has the
     # account; the sentence cites `Analyzer.java` rather than `ZAxisProfiler.java` for the
     # reason the paragraph below gives.
-    assert sum(counts) == len(live) == 126, (
+    # **126 -> 127 with [#452](https://github.com/aseeber/PyFiji/issues/452)**, one label on
+    # the entry that was already the largest. The cited file is `ThresholdAdjuster.java`, the
+    # refusing class's own, so the paragraph below is unaffected — this arrival is the plain
+    # case, and it is worth saying which ones are: a row whose refusal stops in its own class
+    # adds to the queue's size and nothing to the spread of files the queue names.
+    assert sum(counts) == len(live) == 127, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1653,7 +1658,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # great deal of (#290's rule); one citing only the callee would have
                        # lost that the row reaches it once per slice with `showResults` false
                        # and the table discarded.
-                       "ZAxisProfiler.java"}, sources
+                       "ZAxisProfiler.java",
+                       # **Forty-eight as of
+                       # [#452](https://github.com/aseeber/PyFiji/issues/452)**, whose one row
+                       # adds one, the refusing class's own — the `ThreadLister` convention, and
+                       # the file is spelled rather than bare because the sentence's first
+                       # citation is the `extends` at `:18` and a bare number there would point
+                       # a reader at a declaration with no statement in it.
+                       #
+                       # **`PlugInDialog.java` still does not join**, and the sentences that
+                       # name it without a number now come from four ij1 classes over six
+                       # labels (`Channels`, `ColorPicker`, `ContrastAdjuster`'s three, and
+                       # this one). #451's paragraph above gives the rule — there is no line of
+                       # `PlugInDialog` in this port to send anyone to — and what this arrival
+                       # adds is that the rule has now survived a row whose sentence names the
+                       # superclass **twice**, once for the `extends` and once for the
+                       # `super("Threshold")` its constructor calls.
+                       "ThresholdAdjuster.java"}, sources
 
 
 # ---------------------------------------------------------------------------

@@ -61,10 +61,18 @@ NOT TRANSCRIBED
 ===============
 
 `ThresholdAdjuster.update()` (`:96`), fired when the *Black background* checkbox flips.
-`ij.plugin.frame.ThresholdAdjuster` is a `PlugInFrame` PyFiji does not have — it is
+`ij.plugin.frame.ThresholdAdjuster` is a `PlugInDialog` PyFiji does not have — it is
 `Image ▸ Adjust ▸ Threshold...`, itself a backlog row — and the call is a repaint of a window
 that is not open. Named rather than stubbed, because a stub would claim the window had been
 told.
+
+**This line said `PlugInFrame` until [#452](https://github.com/aseeber/PyFiji/issues/452)**,
+which is ij1's own mistake copied: `ThresholdAdjuster.java:932` is
+`/** Overrides close() in PlugInFrame. */` above a `close()` that overrides
+`PlugInDialog.close()`, and the declaration at `:18` is `extends PlugInDialog`. The
+distinction became load-bearing at [#406](https://github.com/aseeber/PyFiji/issues/406), which
+built `ui/plug_in_frame.PlugInFrame` — a row filed under the wrong superclass would read as
+buildable today. `ij1/threshold_adjuster.py` is where the row is answered.
 
 `escapePressed` and `IJ.escapePressed()` (`:146`, `:151-155`) are transcribed and the flag
 is read; what has no expression here is `Thread.currentThread().isInterrupted()` (`:150`),
