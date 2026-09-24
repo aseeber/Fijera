@@ -762,7 +762,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # nothing of the class would leave them, while the class it read is one of the more
     # Recorder-dense files in ij1. The pin's subject is what PyFiji *says*, and a refusal says
     # the least.
-    assert (recorder_hits, total) == (48, 229)
+    # **#354 moves the denominator alone, and it is the one landing here whose class forks on
+    # macro-ness in as many words and still names neither counted class.**
+    # `CalibrationBar.java` contains `Recorder` **zero** times and `Interpreter` **zero**
+    # times in 511 lines — and it is not macro-blind: `:106`'s `if (IJ.isMacro())` rewrites
+    # nine fields and `:213`'s `if (!IJ.isMacro())` guards all nine static writes, so the two
+    # arms this row has are chosen by the *state* `ij.macro.Interpreter` leaves behind rather
+    # than by the class. `IJ.isMacro()` is `macroRunning || Interpreter.getInstance()!=null`
+    # (`IJ.java`), so the name is one call away and ij1 never writes it here. That is this
+    # pin's blind spot from a **fifth** direction: a file can be *about* the macro fork
+    # throughout and name neither class, because the fork is asked through `IJ`.
+    assert (recorder_hits, total) == (48, 230)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

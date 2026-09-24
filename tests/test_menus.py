@@ -80,7 +80,8 @@ import pytest
 from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         batch_converter, batch_measure,
                         batch_processor, benchmark, binary, binner, browser_launcher,
-                        calibrator, canvas_resizer, channel_arranger, channel_splitter,
+                        calibration_bar, calibrator, canvas_resizer, channel_arranger,
+                        channel_splitter,
                         channels,
                         clipboard, color_picker, color_thresholder, coordinates,
                         command_finder, command_lister, commands, compiler,
@@ -5466,6 +5467,32 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # against, and `NeedsMechanism` is inside
                                   # `command_survey.BACKLOG`.
                                   - len(threshold_adjuster.MENU_GAPS)
+                                  # **`- len(calibration_bar.MENU_GAPS)` as of
+                                  # [#354](https://github.com/aseeber/PyFiji/issues/354)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **ninth** `MENU_GAPS` term here, and the first whose class
+                                  # is refused by a *widget* rather than by a window, a
+                                  # ResultsTable or a plot. `- len(profiler.MENU_GAPS)` is the
+                                  # nearest shape and this is its other half: `Plots...` and
+                                  # `Calibration Bar...` stop at the same `addCheckboxGroup`
+                                  # in two different classes, so the mechanism that has the
+                                  # most rows in the queue now has two of its four terms in
+                                  # this expression.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #452's reasons one term up: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`. It does not move `TICKETS`
+                                  # either, for the same reason and worth saying because a
+                                  # ticket **was** discharged: `NeedsMechanism` is in the
+                                  # backlog, so the queue keeps emitting this row under a
+                                  # different bucket and the ticket unit cannot see the
+                                  # difference. What moved is the count of rows still
+                                  # somebody's to *build*, which no pin here holds —
+                                  # `.claude/ralph/destination_check.py` is the oracle for
+                                  # that and it reads 57 → 56.
+                                  - len(calibration_bar.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

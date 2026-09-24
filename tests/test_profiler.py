@@ -182,8 +182,17 @@ def test_neither_mechanism_is_new_vocabulary():
     # `ParticleAnalyzer.showDialog:360` with its nine labels and nine states computed and
     # stops on the same call these two do. Asserted as the whole set rather than as a
     # count, so a fourth arrival names itself here.
+    #
+    # **And a fourth arrived, which is this assertion doing the job it was written for**:
+    # [#354](https://github.com/aseeber/PyFiji/issues/354)'s `Analyze ▸ Tools ▸ Calibration
+    # Bar...` stops at `CalibrationBar.showDialog:196`. Its grid is the smallest of the four
+    # — `addCheckboxGroup(2, 2, ...)` over **three** labels, so the last cell is empty, which
+    # `ij1/particle_analyzer.py` had already recorded as the widget's behaviour from the
+    # nine-in-ten side. Four rows, four classes, and no two of them ask the widget for the
+    # same shape.
     assert set(by_mechanism["GenericDialog.addCheckboxGroup"]) == {
-        "Set Measurements...", "Plots...", "Analyze Particles..."}
+        "Set Measurements...", "Plots...", "Analyze Particles...",
+        "Calibration Bar..."}
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
 
