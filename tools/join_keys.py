@@ -733,9 +733,15 @@ POPULATION = {
     # three-argument `IJ.run` and `HyperStackConverter.toHyperStack`, 36 cells each. #368's
     # entry called a prose key a one-off and #374's called it a convention at two; this is the
     # first time the prose key has had to tell two refusals apart rather than count one.
-    "sites": 119,
-    "groups": 94,
-    "files": 55,
+    # **#378 moves all five by two, which no ticket before it has done**, and the reason is
+    # that it brings two env tables rather than one: `scale-bar-env.tsv` is this row's, and
+    # `glyph-ink-env.tsv` belongs to `src/pyfiji/ij1/glyph_ink.txt` -- a **run-time asset**,
+    # the second in this package after `font_advances.txt`, whose env table says whether the
+    # per-character rows it ships can still rebuild a string. Two readers in one new file, so
+    # `files` moves by one and everything else by two. Read off `python tools/join_keys.py`.
+    "sites": 121,
+    "groups": 96,
+    "files": 56,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -786,8 +792,11 @@ POPULATION = {
     # **#376 moves them by one**, the twenty-fifth: `projector-env.tsv` is new and
     # `projector_survey.read_reference` keys on nothing, the same shape a fifteenth time
     # running.
-    "measured": 89,
-    "tables": 89,
+    # **#378 moves them by two**, the twenty-sixth and twenty-seventh: both `scale-bar-env.tsv`
+    # and `glyph-ink-env.tsv` are new to the tree, which is the first time one ticket has
+    # brought two -- see the note above `sites`.
+    "measured": 91,
+    "tables": 91,
     "colliding": 1,
 }
 
@@ -1001,6 +1010,18 @@ KEYED = (
           'asset:command-effects.tsv'),
     Keyed('sampled_cells', '_read', ('label',), "csv.DictReader(handle, delimiter='\\t')", '',
           'asset:command-effects.tsv'),
+    # [#378](https://github.com/aseeber/PyFiji/issues/378) is the first ticket here to bring
+    # **two** env tables, and the reason they are two functions is this tool. One reader with
+    # a `path` argument keys over `read_tsv(path)`, an expression that names no table, so the
+    # join would have arrived unclassifiable — which is exactly the report it produced before
+    # the split. The two tables are not interchangeable either: `scale-bar-env.tsv` is this
+    # row's and `glyph-ink-env.tsv` belongs to a **run-time asset**
+    # (`src/pyfiji/ij1/glyph_ink.txt`) that outlives the row, and its `decompose.failed` cell
+    # is what says the shipped per-character table can still rebuild a string.
+    Keyed('scale_bar_survey', 'read_env', ('key',), 'read_tsv(ENV)', '',
+          'asset:scale-bar-env.tsv'),
+    Keyed('scale_bar_survey', 'read_ink_env', ('key',), 'read_tsv(INK_ENV)', '',
+          'asset:glyph-ink-env.tsv'),
     Keyed('sampled_cells', 'census', ('label',), 'census_mod.load()', "e['reproduces'] == 'no'",
           'asset:cell-reproducibility.tsv|unreproduced'),
     # [#379](https://github.com/aseeber/PyFiji/issues/379)'s is the **tenth** consecutive

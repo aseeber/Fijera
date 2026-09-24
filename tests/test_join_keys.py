@@ -448,9 +448,20 @@ def test_the_population_is_four_times_the_tickets_figure():
     # where the two sentences belong to two *different* arms of the same class, each behind two
     # conditions. So the convention now has a table with two reasons, three reasons, and one
     # that counts zero -- every shape a `compare` can take.
-    assert len(found) == 119
-    assert len({s.tool for s in found}) == 55
-    assert len(jk.groups(found)) == 94
+    # **#378 is the first ticket here to move these by two, and the first whose second
+    # `read_env` is not about a row at all.** `scale_bar_survey` declares `read_env` over
+    # `scale-bar-env.tsv` and `read_ink_env` over `glyph-ink-env.tsv`, and the second belongs
+    # to `src/pyfiji/ij1/glyph_ink.txt` -- a **run-time asset**, the second shipped font table
+    # in this package -- whose `decompose.failed` cell says whether the per-character rows it
+    # ships can still rebuild a string. Two readers rather than one with a `path` argument,
+    # because a join keyed over `read_tsv(path)` names no table and arrives unclassifiable:
+    # this tool reported exactly that before the split, which is the check working on its
+    # author. `accumulators` does **not** move -- `compare` here keeps one counter per outcome
+    # and no prose key, the first `compare` in twenty-six entries with nothing to gate and
+    # nothing to name.
+    assert len(found) == 121
+    assert len({s.tool for s in found}) == 56
+    assert len(jk.groups(found)) == 96
     assert len(jk.accumulators()) == 25
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1030,7 +1041,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "119 sites in 55 file(s), 94 groups" in out
+    assert "121 sites in 56 file(s), 96 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

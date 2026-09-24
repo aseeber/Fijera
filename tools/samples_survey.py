@@ -727,7 +727,40 @@ DECLINES = (
 #: today's tree. That figure is worth what the two above it said it was: the mean is set by how
 #: wide each remaining class has to be measured, this band splits eight to one on exactly that,
 #: and nothing here predicts which of the 65 are which.
-TRACKED_BYTES = 37_586_246
+#: **5 landings** later (2026-09-24) the staged index is 39_675_305, so **+2_089_059 (+5.6%)**
+#: against the recorded figure. Four are committed and were summed with
+#: `git ls-tree -r -l <rev>`; the fifth is this landing, read off the index because it has not
+#: been committed yet. Largest first:
+#:
+#:   +622_507  (staged) #378, `ij.plugin.ScaleBar`: one row, 4,985 reference cells **and an asset**
+#:   +477_302  85eeb13  #374, `ij.plugin.MontageMaker`: one row, and a MODE histogram
+#:   +456_096  58e64ca  #376, `ij.plugin.Projector`: one row, 2,124 reference cells
+#:   +349_082  1897838  #386, `ij.plugin.Slicer`: one row, three new `image_processor` functions
+#:   +179_152  a482e5c  #409, `ij.plugin.ZAxisProfiler`: one row, answered by a refusal
+#:
+#: (The five deltas sum to 2_084_139 rather than to 2_089_059, and the **4_920** between them is
+#: the band above's own offset arriving at its full size: that band read its last entry off a
+#: staged index and this one measures from the *committed* tree at `213fc39`, which is 4,920
+#: bytes larger. The band above paid 11 bytes for the same carry and said the reader is owed the
+#: offset; this is what the offset looks like when the staged landing was a large one. **Fourth
+#: band running with a stated offset, and the first where it is four figures.**)
+#:
+#: **Five of five are row landings, the harness is +0 for a sixth consecutive band, and the
+#: per-landing figure is 417 KB** against 240 in the band above. That is not a rate either, and
+#: this band names the reason the last two could not: **#378 is the first landing in this
+#: project whose bytes are not all evidence.** 287 KB of it is a reference table like every
+#: entry above, and 85 KB is `src/pyfiji/ij1/glyph_ink.txt` — a **run-time asset**, the second
+#: after `font_advances.txt`, which `src/` imports and which no reader of a wayfinder document
+#: will ever open. The band above split its entries into *committed a reference* and *committed
+#: none*; this one adds a third population of one, and the question it raises for the queue is
+#: not how wide a class has to be measured but whether the measurement has to **ship**.
+#:
+#: The queue holds **61** tickets — read it off `tests/test_menus.py`'s `TICKETS`, which
+#: `command_survey` derives — and at this band's mean that is roughly 25.4 MB and **+64%** on
+#: today's tree. Worth less than the three figures above it, for a reason this band supplies
+#: itself: one of its five entries is 3.5x the smallest and carries an asset, and nothing here
+#: predicts how many of the 61 do.
+TRACKED_BYTES = 39_675_305
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

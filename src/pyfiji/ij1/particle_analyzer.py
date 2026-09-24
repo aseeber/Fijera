@@ -151,12 +151,16 @@ CHECKBOX_BITS = (SHOW_RESULTS, EXCLUDE_EDGE_PARTICLES, CLEAR_WORKSHEET,
 #: disjointness rule — the reading about the widgets above it is in this module's docstring,
 #: never inside the refusal.
 NOT_TRANSCRIBED_SENTENCE = (
-    "GenericDialog.addCheckboxGroup, which ParticleAnalyzer.showDialog calls once (:360) to "
-    "lay the nine option boxes out in five rows of two. It is the last of this dialog's "
-    "seven widget calls and every one above it is built -- two addStringFields, an "
-    "addChoice and, on a calibrated image, one addCheckbox -- so the nine labels and the "
-    "nine states are computed here and there is nowhere to put them. ij1 allocates ten "
-    "slots and fills nine (:349-359), and the null tenth is a grid cell the layout skips")
+    "GridBagLayout's column-growth pass, which the Analyze Particles dialog needs under "
+    "every measurer: the 5x2 grid of option boxes ParticleAnalyzer.showDialog builds at "
+    ":360 is a Panel "
+    "spanning both columns and it needs 240px where they give 196 on ij1's own advances, "
+    "268 against 238 at seven pixels a character, and 44 against 42 with a zero-width "
+    "measurer. Every widget above it was already built and the grid itself has been since "
+    "[#378](https://github.com/aseeber/PyFiji/issues/378), so the nine labels and the nine "
+    "states are computed here and it is the layout that cannot place them. ij1 allocates "
+    "ten slots and fills nine (:349-359), and the null tenth is a grid cell the layout "
+    "skips")
 
 #: `:96-98` — `staticMinSize`, `staticMaxSize` and `staticOptions`, and only the third has a
 #: preference behind it. `None` until first asked, which is `plot_window._load`'s shape and

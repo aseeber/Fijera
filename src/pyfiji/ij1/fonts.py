@@ -139,6 +139,55 @@ METRICS_SLOTS = {
 
 UNITS_PER_EM = 2048
 
+#: `java.awt.Font`'s own fallback family. A `Font` built with a name the JVM has neither as a
+#: logical family nor as an installed face reports `getFamily() == "Dialog"` — measured, not
+#: read: `new Font("SanSerif", PLAIN, 14).getFamily()` answers `Dialog` under the JRE Fiji
+#: bundles. `Dialog` is also what `SunGraphics2D`'s default font is, which is why
+#: `INFO_LINE_FONT_SIZE` above cites it.
+JAVA_DEFAULT_FAMILY = "Dialog"
+
+
+def resolve_family(family):
+    """What `java.awt.Font` makes of a family name — **unknown becomes `Dialog`.**
+
+    Added by [#378](https://github.com/aseeber/PyFiji/issues/378) because ij1 asks for a
+    family that does not exist: `ScaleBar.java:296` and `:418` both spell `"SanSerif"`, one
+    `s` short, so every non-serif scale bar is laid out in the default font rather than in
+    the sans one. On the Windows target ADR 0001 pins that costs nothing — `dialog` and
+    `sansserif` both resolve to Arial (module docstring, ADR 0003) — and the point of
+    resolving rather than special-casing is that the *next* misspelling gets the same answer
+    for the same reason.
+
+    A name this module has metrics for is returned unchanged, which covers the four logical
+    families and the five physical faces. Everything else is `Dialog`, including a real font
+    installed on the machine that PyFiji has no measurement for: that is a narrower claim
+    than Java's — Java would find the installed face — and it is the honest one here, since
+    a face with no row in `METRICS_SLOTS_2048` has no numbers either way.
+    """
+    if family in METRICS_SLOTS or family in METRICS_SLOTS_2048:
+        return family
+    return JAVA_DEFAULT_FAMILY
+
+
+#: The families `advances` and `glyph_ink` answer from their `SansSerif` rows.
+#:
+#: **An equivalence that was measured and not assumed.** `SansSerif` and `Dialog` are two
+#: different logical composite fonts; that they report the same advances and the same glyph
+#: pixel boxes is a fact about this JVM's `fontconfig.properties`, where both name Arial as
+#: their alphabetic face. `tools/scale_bar_reference.js`'s `typo` group is the measurement —
+#: `getStringWidth` under both spellings over 144 (size, style, label) combinations, **0
+#: differing cells** — and `SanSerif` is in the tuple because that is the spelling ij1
+#: actually uses and it resolves to `Dialog`.
+#:
+#: Deliberately not a general alias table: `Monospaced` and `Serif` are absent, so asking for
+#: either still returns `None` rather than SansSerif's numbers wearing another name.
+SANS_EQUIVALENT_FAMILIES = ("SansSerif", "Dialog", "SanSerif")
+
+
+def _measured_face(family):
+    """The key the measured tables are stored under, for a family measured equal to it."""
+    return "SansSerif" if family in SANS_EQUIVALENT_FAMILIES else family
+
 
 def metrics_em(family="SansSerif"):
     """The per-2048 triple `FontMetrics` is built from, for a logical family.
@@ -150,7 +199,11 @@ def metrics_em(family="SansSerif"):
 
     A physical face name is accepted too, and simply returns its own triple —
     which is what ij1 gets when a user picks a real face in a font dialog.
+
+    **A name that is neither becomes `Dialog`**, which is `java.awt.Font`'s own rule and
+    `resolve_family`'s whole subject. Added by #378, whose row asks for `"SanSerif"`.
     """
+    family = resolve_family(family)
     slots = METRICS_SLOTS.get(family)
     if slots is None:
         return METRICS_SLOTS_2048[family]
@@ -248,7 +301,7 @@ def advances(size, style="PLAIN", family="SansSerif"):
     a number Fiji can disagree with, which is the whole failure mode the table exists to
     avoid.
     """
-    return _load_advances().get((family, style, int(size)))
+    return _load_advances().get((_measured_face(family), style, int(size)))
 
 
 def java_string_bounds_width(text, size, style="PLAIN", family="SansSerif"):
@@ -324,3 +377,143 @@ def swing_label_baseline(box_h, size, family="SansSerif"):
     """
     ascent, _, _, height = java_font_metrics(size, family)
     return box_h // 2 - height // 2 + ascent
+
+
+# --------------------------------------------------------------------------
+# The rasterized ink box, which is the other half of a string width (#378)
+# --------------------------------------------------------------------------
+# `advances` above answers *how far the pen moves*, and that is not what
+# `ImageProcessor.getStringWidth` returns:
+#
+#     Rectangle2D rect = getStringBounds(s);              ImageProcessor.java:1602-1609
+#     return (int)Math.max(fontMetrics.getStringBounds(s, fmGraphics).getWidth(),
+#                          rect.getX() + rect.getWidth());
+#
+# The second term is `font.createGlyphVector(...).getPixelBounds(...)` (`:1613-1618`) — the
+# box the glyphs' **rasterized pixels** occupy — and ij1's own comment says why both are
+# needed: the advance box "often underestimates the width" and the pixel box "does not
+# include the full character width of e.g. the '1' character". Measured on the pinned
+# target, the ink term is the larger on **71 of the 144** (size, style, label) combinations
+# a scale bar can reach -- by one pixel, and by two for a bold `WWW` and for the Angstrom
+# sign. Read that 71 off `tests/test_scale_bar.py`, which derives it: an earlier draft of
+# this sentence said 33, taken from a scratch probe that had set a font without then
+# calling `setAntialiasedText`, so the two smallest sizes were measured in the wrong half
+# of the table. #195's lesson again -- a number is only as fresh as the thing that last
+# produced it, and a probe is never that thing.
+#
+# **#18 declined to reimplement the hinting engine and this does not reopen that.** The
+# numbers below are measured exactly as the advances were. What makes a *per-character*
+# table enough for a *string* is a property that had to be measured rather than assumed:
+# the ink box of a string is the union of its glyphs' boxes placed at integer advances,
+# with an ink-less glyph taking no part -- of which this face has none, see `glyph_ink`.
+# `tools/glyph_ink_reference.js` rebuilds both edges
+# from this table for 400 random strings per row and got **0 disagreements out of 30,400**,
+# and the same run rebuilt the whole of `getStringWidth` with 0 out of 30,400.
+#
+# **Antialiasing is a key here and is a key of no other font table in this package**, because
+# the glyph vector is built from the `FontRenderContext` that `setupFontMetrics` put the
+# antialiasing hint into (`:1411`). The advance does not move with it; every one of these
+# numbers does. `image_processor.antialiased_text` is what decides the flag, and it is not
+# simply "large font": it depends on the processor's pixel type and display range.
+
+_INK_ASSET = pathlib.Path(__file__).with_name("glyph_ink.txt")
+
+_INK: dict[tuple[str, int, bool], tuple[int, tuple[tuple[int, int] | None, ...]]] | None = None
+
+
+def _load_ink():
+    global _INK
+    if _INK is None:
+        table = {}
+        with _INK_ASSET.open(encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("#") or line.startswith("style\t"):
+                    continue
+                style, size, aa, first, payload = line.rstrip("\n").split("\t")
+                boxes = []
+                for token in payload.split(","):
+                    if token == "-":
+                        boxes.append(None)
+                    else:
+                        lo, hi = token.split(":")
+                        boxes.append((int(lo), int(hi)))
+                table[(style, int(size), aa == "true")] = (int(first), tuple(boxes))
+        _INK = table
+    return _INK
+
+
+def glyph_ink(size, style="PLAIN", antialiased=True):
+    """`(first_code_point, per-code-point (left, right) ink box or None)`, or `None`.
+
+    `None` for a combination nobody measured, for `advances`' reason and by the same rule:
+    the two tables carry the **same** (style, size) domain deliberately, so a caller that
+    has one always has the other and there is no half-answered size.
+
+    **The per-entry `None` is the empty-box encoding and no entry in this table uses it**,
+    which is a measurement and was a surprise. `GlyphVector.getPixelBounds` of a space is
+    not empty on this face: it comes back `(-1, 2)` at BOLD 14 antialiased and `(0, 1)`
+    without, so the glyph has ink where the letterform has none. Over all 76 rows and
+    17,024 code points the count of empty boxes is **0**, asserted in
+    `tests/test_scale_bar.py`. The encoding stays because it is the rasterizer's own answer
+    shape rather than this face's — a second face measured into this table could use it, and
+    `string_pixel_bounds`' union is written for both cases — but nothing here reaches it
+    today, and a reader should know that rather than infer a mechanism from a branch
+    (`CONTEXT.md`'s twelfth caution).
+
+    There is no `family` argument, and that is measured rather than assumed. `ScaleBar`
+    asks for `"SanSerif"` (`ScaleBar.java:296`, `:418`), a family Java does not have, so
+    `Font.getFamily()` answers `Dialog`; on the Windows target ADR 0001 pins both that and
+    `SansSerif` resolve to Arial, and the sibling reference's `typo` group measures the
+    consequence through `getStringWidth` itself — **0 differing cells over 144
+    combinations**. A family key would have been three spellings of one column.
+    """
+    return _load_ink().get((style, int(size), bool(antialiased)))
+
+
+def string_pixel_bounds(text, size, style="PLAIN", antialiased=True):
+    """`ImageProcessor.getStringBounds`'s x and right edge — `(x, x + width)`, or `None`.
+
+    `ImageProcessor.java:1613-1618`, whose `Rectangle2D` is a `GlyphVector.getPixelBounds`
+    and whose y offset (`-fontMetrics.getDescent()`) moves nothing horizontal. Only the
+    horizontal pair is returned because only the horizontal pair is read: `getStringWidth`
+    takes `getX() + getWidth()` and nothing in this package asks for the other two.
+
+    The union is taken over glyphs **that have ink**, with the pen advancing across every
+    glyph whether or not it contributes a box. On this face nothing is skipped, because
+    nothing is ink-less — see `glyph_ink`, and note what that does to a **trailing space**:
+    `"12 "` is a pixel wider than `"12"` rather than the same width, since the space's own
+    box extends past the digits. That matters here rather than in the abstract, because
+    `ij.plugin.ScaleBar`'s label is `d2s(width, digits) + " " + unit` and an image whose unit
+    string is empty produces exactly that trailing space.
+
+    A "take the last glyph's box" shortcut would agree on every string in evidence for the
+    same reason, and is still not written: it is wrong the moment a face has an ink-less
+    glyph or a negative right side bearing, and the union costs one comparison.
+
+    `None` when the (style, size, antialiased) row is unmeasured **or** when the text uses a
+    code point outside it, which is `java_string_bounds_width`'s rule and for its reason: a
+    character silently measured as zero-width is a wrong answer wearing a right one.
+
+    Returns `(0, 0)` for a string with no ink at all, which is what `getPixelBounds` of an
+    empty glyph vector gives.
+    """
+    ink = glyph_ink(size, style, antialiased)
+    adv = advances(size, style)
+    if ink is None or adv is None:
+        return None
+    first, boxes = ink
+    adv_first, table = adv
+    pen = 0
+    left = right = None
+    for ch in text:
+        i = ord(ch) - first
+        j = ord(ch) - adv_first
+        if not (0 <= i < len(boxes) and 0 <= j < len(table)):
+            return None
+        box = boxes[i]
+        if box is not None:
+            lo, hi = pen + box[0], pen + box[1]
+            left = lo if left is None or lo < left else left
+            right = hi if right is None or hi > right else right
+        pen += table[j]
+    return (0, 0) if right is None else (left, right)

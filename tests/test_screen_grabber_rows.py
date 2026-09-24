@@ -720,7 +720,15 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # with a screen grab — which is the point: the pin is on the *vocabulary*, not on this
     # row's half of it, and the assertion directly above it is what makes this row's half
     # checkable at all.
-    assert len(cs.MECHANISM_NAMES) == 37
+    # **37 -> 35 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, the **first
+    # time this line has gone down** and the edit its own comment did not predict. That ticket
+    # built `ij.plugin.ScaleBar`, whose dialog is a 3x2 checkbox grid and a `Remove Scale Bar`
+    # button, so `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel` stopped
+    # being gaps and `test_no_declared_mechanism_is_dead_vocabulary` caught both. The comment
+    # above says the pin is on the *vocabulary* rather than on this row's half of it; a
+    # vocabulary that can only grow would have made that claim untestable in one direction, and
+    # this is the landing that exercised the other.
+    assert len(cs.MECHANISM_NAMES) == 35
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

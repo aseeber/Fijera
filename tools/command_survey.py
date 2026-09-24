@@ -809,13 +809,24 @@ MECHANISM_NAMES = (
     # would collide with the entry above, which is how the tightening two hundred lines up
     # came to be made.
     ("ResultsTable.setDefaultHeadings", r"ResultsTable\.setDefaultHeadings"),
-    # `Analyze > Set Measurements...`, and it is `GenericDialog.addSlider`'s shape exactly:
-    # a row whose whole body is a dialog, stopped by the one widget of that dialog
-    # `ij1/generic_dialog.py` has not built. Every other call in `doSetDialog` -- `setInsets`,
-    # `addChoice`, `addNumericField`, `addHelp`, and the three `getNext*` readers that take
-    # the answers back -- is already there, which is what makes this a widget rather than a
-    # dialog.
-    ("GenericDialog.addCheckboxGroup", r"addCheckboxGroup"),
+    # ~~`GenericDialog.addCheckboxGroup`~~ and ~~`GenericDialog.enableYesNoCancel`~~ were two
+    # entries here until [#378](https://github.com/aseeber/PyFiji/issues/378), and they are
+    # the **first names this table has retired because the mechanism landed**. Every entry
+    # before them left by being renamed or re-scoped.
+    #
+    # `ij.plugin.ScaleBar`'s own dialog is a 3x2 checkbox grid and a `Remove Scale Bar`
+    # button, so building that row built both widgets -- and four live refusals stopped being
+    # true the moment it did. What they refuse on now was **measured** rather than assumed:
+    # `Set Measurements...` needs 272px of spanning cell where its columns give 190 on ij1's
+    # own advances, `Analyze Particles...` 240 against 196, and both `Page Setup...` and
+    # `Plots...` had already said in their own second clauses that paying the widget would
+    # not make them work. All four name `GridBagLayout's column-growth pass` now, which takes
+    # that entry from three rows to seven.
+    #
+    # **The retirement is what `test_no_declared_mechanism_is_dead_vocabulary` is for**, and
+    # it fired: a name here with no live refusal is ADR 0014's fifteenth caution, and the
+    # ratchet caught both within one run of building the widget. That is the reverse
+    # direction of the check the queue is usually read in, and the only time it has fired.
     # [#306](https://github.com/aseeber/PyFiji/issues/306)'s two, over three of
     # `ij.plugin.Hotkeys`' seven rows -- `Add Shortcut... ` and `Add Shortcut by Name... `
     # share the first, because the two labels differ only in how their dialog asks for a
@@ -937,7 +948,6 @@ MECHANISM_NAMES = (
     # rather than a separate construction: `tests/test_printer.py` lays the dialog out with
     # the three-button row `enableYesNoCancel` would give it and it is 42 px over its columns
     # where PyFiji's two-button row is 4 px over.
-    ("GenericDialog.enableYesNoCancel", r"enableYesNoCancel"),
     # `File > Print...`, same ticket. **The one row in the backlog whose whole body is a
     # subsystem outside the JVM**, and the only ij1 class in the pinned tree that names
     # `java.awt.print` at all -- `grep -rl "java.awt.print\|PrinterJob" ij/` answers with

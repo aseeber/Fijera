@@ -110,7 +110,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         printer, profiler, projector, rank_filters, raw, resizer,
                         roi_defaults_dialog,
                         roi_enlarger, roi_scaler, rotator, salt_and_pepper,
-                        scale_dialog, scaler, slicer, specify_roi, straightener,
+                        scale_bar, scale_dialog, scaler, slicer, specify_roi, straightener,
                         simple_commands, stack_editor, stack_reverser, stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
@@ -5444,6 +5444,28 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # registers a bare class name, so there is no argument to
                                   # have an unbuilt arm of.
                                   - len(projector.MENU_ROWS)
+                                  # **`- len(scale_bar.MENU_ROWS)` as of
+                                  # [#378](https://github.com/aseeber/PyFiji/issues/378)**,
+                                  # one row off `NotBuilt` and onto `runs`, and the **first
+                                  # term on this list whose class is answered by a shipped
+                                  # asset rather than by arithmetic**. `ij.plugin.ScaleBar`
+                                  # is transcribed end to end and holds one
+                                  # `NotTranscribed`, on `drawOverlayOnProcessor` — which is
+                                  # `montage_maker`'s `drawLabel` wall one class over, and
+                                  # the fourth module to name it. The exposure argument is
+                                  # the same shape as the two entries above and turns on a
+                                  # **default** rather than on a guard: `useOverlay` is true
+                                  # at `:785`, so the shipped click adds `Roi`s and reaches
+                                  # no rasterizer, while a macro forces it false at `:233`
+                                  # and does. What is new is the other direction — the row's
+                                  # own arithmetic needed `ImageProcessor.getStringWidth`,
+                                  # whose second term is a rasterized glyph box, so
+                                  # `src/pyfiji/ij1/glyph_ink.txt` had to be measured before
+                                  # a single coordinate could be computed.
+                                  # `UNBUILT_ARMS` is untouched: `IJ_Props.txt`'s `tools06`
+                                  # registers a bare class name, so there is no argument to
+                                  # have an unbuilt arm of.
+                                  - len(scale_bar.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -6131,6 +6153,20 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # thing — a landing can be the first caller to put seven
                                # existing modules on one path and find nothing to repair.
                                + len(projector.MENU_ROWS)
+                               # **`+ len(scale_bar.MENU_ROWS)` as of
+                               # [#378](https://github.com/aseeber/PyFiji/issues/378)**, one
+                               # row — and the **inverse** of the two entries above, which is
+                               # what makes the three worth reading together. #386 added a
+                               # gather nobody had asked for; #376 put seven existing modules
+                               # on one path and found nothing to repair; this one could not
+                               # compute a single coordinate until a **new measurement** was
+                               # taken, because `ImageProcessor.getStringWidth` is
+                               # `max(advance sum, rasterized ink box)` and only the first
+                               # term had ever been measured. `src/pyfiji/ij1/glyph_ink.txt`
+                               # is the second shipped font asset in this package and the
+                               # first thing on this list that had to exist before the
+                               # transcription could start rather than after it.
+                               + len(scale_bar.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7098,7 +7134,17 @@ BACKLOG_GROUPS = 52
 #: `NewImage`, `CompositeImage` and `ImageProcessor.resize` — and found nothing in any of them
 #: to narrow or repair. #386 added three functions because what it wanted did not exist; this
 #: one added none, because everything it wanted did.
-BACKLOG_ROWS = 186
+#: **186 → 185 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row, and a
+#: third ratio after the two entries above: `ij.plugin.ScaleBar` needed **five** mechanisms
+#: that did not exist and none of them is a refusal anybody had narrowed.
+#: `ImageProcessor.getStringWidth` and the glyph-ink table under it,
+#: `GenericDialog.addCheckboxGroup`, `enableYesNoCancel`, `GridLayout` inside `arrange_grid`
+#: and `ImageProcessor.reset` — so #386 added three functions to an existing module, #376
+#: added none because everything it wanted existed, and this one adds a **shipped asset**.
+#: What that buys the rows after it is named rather than claimed: `Calibration Bar...` and
+#: `Stacks ▸ Label...` both measure strings through the same method, and neither has to
+#: measure the table again.
+BACKLOG_ROWS = 185
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7967,8 +8013,16 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: five here. If three landings in a row out of one submenu cannot move the submenu unit,
 #: nothing the campaign is doing will, and the entry above's *"as close as this pin can come"*
 #: has now been said three times by three different tickets.
-TICKETS = 62
-TICKETS_BY_CLASS = 41
+#: **62 → 61 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, `_BY_CLASS` 41 → 40
+#: and `_BY_SUBMENU` unmoved at 21 a **fourteenth** consecutive time. `Analyze ▸ Tools
+#: @ specimen-dependent` loses `ScaleBar` and keeps its other classes, so the submenu unit
+#: does not move — which is the entry above's third-consecutive-draw observation holding for a
+#: fourth landing out of a *different* submenu. Fourteen consecutive is long past the point
+#: where the pin is evidence about the campaign rather than about the tree: a class ticket
+#: empties, a submenu ticket does not, and the only thing that would move `_BY_SUBMENU` is a
+#: submenu whose every remaining unbuilt row shares one ticket.
+TICKETS = 61
+TICKETS_BY_CLASS = 40
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8329,7 +8383,16 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # row out of one submenu key, three falls of exactly 1, and `span_only` never once — the
     # ninth entry said the repeat was not evidence either, and the tenth is the one that had the
     # chance to contradict it.
-    assert TICKETS - len(span_only) == 16, "computed, because writing it down went stale twice"
+    # **16 -> 15 with [#378](https://github.com/aseeber/PyFiji/issues/378), an eleventh
+    # instance**, and the first in four landings to draw on a key that is **not**
+    # `Image > Stacks @ specimen-dependent`. `ij.plugin.ScaleBar` leaves
+    # `Analyze > Tools @ specimen-dependent`, which keeps `CalibrationBar`, `Grid`,
+    # `XYCoordinates` and `filter.LineGraphAnalyzer`, and `span_only` is unmoved at 46
+    # for the eleventh time running. The eighth entry said the range had stopped being
+    # evidence and the ninth said the repeat had not restored it; the eleventh is the
+    # first that could have been evidence either way — a different submenu, four
+    # classes left — and it falls by exactly 1 like the ten before it.
+    assert TICKETS - len(span_only) == 15, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the

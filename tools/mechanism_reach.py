@@ -465,7 +465,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: #331's evidence, unchanged — whatever moved sits *above* the mechanisms, and identifying
 #: which 2 of the 422 rows it was is a `--witness` per row rather than a reading of this
 #: table.
-DIGEST = "9dee6ae4ae257781f2a820563d7a4d7637448a597e6bee5500724f5f351285e2"
+DIGEST = "e420e9198152ffb1f56b13a61a88497b3f4349bf057936aa95c6b28a6cbed757"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -756,9 +756,15 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # most of. **Both overloads are one site**, for `IJ.selectWindow`'s reason — the
     # four-argument form is what `doSetDialog` calls twice (`Analyzer.java:170`, `:180`) and
     # the five-argument one adds column headings nothing in the population uses.
-    "GenericDialog.addCheckboxGroup": frozenset({
-        ("ij.gui.GenericDialog", "addCheckboxGroup"),         # GenericDialog.java:620,632
-    }),
+    # ~~`GenericDialog.addCheckboxGroup`~~ left this table with
+    # [#378](https://github.com/aseeber/PyFiji/issues/378), and so did
+    # ~~`GenericDialog.enableYesNoCancel`~~ below — **the first two sites here retired because
+    # the mechanism landed** rather than because a name was re-scoped. `ij.plugin.ScaleBar`'s
+    # own dialog is a 3x2 checkbox grid and a `Remove Scale Bar` button, so building that row
+    # built both widgets; `command_survey.MECHANISM_NAMES` dropped the names, and a site with
+    # no name is an orphan this tool fails on in the direction it is usually read backwards.
+    # The four rows that named them now name `GridBagLayout's column-growth pass`, whose site
+    # is already here.
     # `Plugins > Shortcuts > Add Shortcut... ` and `Add Shortcut by Name... `,
     # [#306](https://github.com/aseeber/PyFiji/issues/306). **The one entry whose site is a
     # method PyFiji has transcribed in full**, and `a floating paste selection` is the
@@ -859,9 +865,6 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # worth stating is the opposite of the entry below — this mechanism's absence is a widget
     # a `GenericDialog` either has or has not got, so a walk that finds the call has found the
     # gap.
-    "GenericDialog.enableYesNoCancel": frozenset({
-        ("ij.gui.GenericDialog", "enableYesNoCancel"),        # GenericDialog.java:1121,1139
-    }),
     # `File > Print...`, same ticket. **The second entry whose mechanism has no node in ij1's
     # class graph**, after the growth pass above, and the substitute is a different shape:
     # there the site is a *call* that over-reports, here it is the ij1 method whose own body

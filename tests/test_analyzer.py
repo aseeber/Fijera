@@ -379,10 +379,20 @@ def test_measure_reaches_set_default_headings_before_it_reaches_a_statistic():
     assert "LAST_HEADING=37" in RT_JAVA.replace(" ", "")
 
 
-def test_set_measurements_stops_at_a_widget_and_nothing_earlier():
-    """Every call `doSetDialog` makes before its first `addCheckboxGroup` is one
-    `ij1/generic_dialog.py` or `ij1/window_manager.py` has. Two of fourteen are absent, and
-    they are the same two."""
+def test_set_measurements_stops_at_the_layout_and_every_widget_it_asks_for_is_built():
+    """**This test asserted the opposite until
+    [#378](https://github.com/aseeber/PyFiji/issues/378)**, and the line that changed is the
+    last one: it required `add_checkbox_group` to be *absent*, because that widget was the
+    one thing `doSetDialog` asked for and PyFiji did not have.
+
+    `ij.plugin.ScaleBar`'s own dialog is a 3x2 checkbox grid, so building that row built this
+    widget — and the refusal underneath this row stopped being true the moment it did. What
+    stops it now was measured rather than assumed: the 10x2 grid at `Analyzer.java:194` is a
+    `Panel` spanning both columns and needs 272px where they give 190 on ij1's own advances,
+    so the row waits on `GridBagLayout`'s column-growth pass along with six others.
+
+    So every call in the method is now one PyFiji has, which is what the loop below says, and
+    the floor moved one level down rather than away."""
     before = DO_SET_DIALOG_BODY.split("addCheckboxGroup")[0]
     assert "WindowManager.getIDList()" in before
     assert "WindowManager.getImage(" in before
@@ -395,9 +405,11 @@ def test_set_measurements_stops_at_a_widget_and_nothing_earlier():
     assert wm.get_nth_image_id(1) == 0
     from pyfiji.ij1 import generic_dialog
     for method in ("set_insets", "add_choice", "add_numeric_field", "add_help",
-                   "get_next_boolean", "get_next_choice_index", "get_next_number"):
+                   "get_next_boolean", "get_next_choice_index", "get_next_number",
+                   "add_checkbox_group"):
         assert hasattr(generic_dialog.GenericDialog, method), method
-    assert not hasattr(generic_dialog.GenericDialog, "add_checkbox_group")
+    assert "column-growth pass" in analyzer.NOT_TRANSCRIBED["set"]
+    assert "addCheckboxGroup" not in analyzer.NOT_TRANSCRIBED["set"]
 
 
 @pytest.mark.parametrize("key", sorted(analyzer.NOT_TRANSCRIBED))

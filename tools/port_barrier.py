@@ -1545,9 +1545,19 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: and both of its absences are in the two arms that hand the volume to somebody else —
 #: `Duplicator` plus a hyperstack relabel, and a menu command run against an image. A class
 #: that does its own arithmetic refuses where it delegates.
-MODULES = 228               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 277         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 88    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **#378 adds one module and four raises, and three of the four are in `ij.process` rather
+#: than in the row's own class.** `ij1/scale_bar.py` refuses once, on the `Overlay`-unticked
+#: arm that goes through `ImageProcessor.drawString` — the fourth module to name that wall
+#: after `hyper_stack_maker`, `montage_maker` and `filler`. The other three are the *new*
+#: text-measuring functions beside it: `image_processor.get_string_bounds` and
+#: `get_string_width` each refuse an unmeasured `(style, size)`, and `scale_bar.string_width`
+#: refuses a `Serif` request. That is the ratio the two entries above read in the other
+#: direction, once more: the arithmetic of six rectangles needed nothing new, and every raise
+#: this ticket added is about a *table* — what has been measured — rather than about a
+#: statement nobody transcribed.
+MODULES = 229               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 281         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 89    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

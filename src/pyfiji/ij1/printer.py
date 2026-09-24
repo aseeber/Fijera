@@ -96,6 +96,16 @@ cannot **drive**, which is a property of the instrument and not of the row. So t
 way: the site is the ij1 method whose body *is* the subsystem. `java.awt` has no node in the
 pinned tree, which #290 measured as the failure mode of naming a mechanism a walk cannot find.
 
+> **CORRECTION, [#378](https://github.com/aseeber/PyFiji/issues/378): the mechanism landed
+> and this row did not move.** `ij.plugin.ScaleBar`'s own dialog is a 3x2 checkbox grid and a
+> `Remove Scale Bar` button, so building that row built `GenericDialog.addCheckboxGroup` and
+> `GenericDialog.enableYesNoCancel` — and both names left `command_survey.MECHANISM_NAMES`,
+> the first two it has ever retired because the mechanism arrived rather than because it was
+> renamed. What every sentence below predicted is exactly what happened: the widget was never
+> what stopped these rows, and each of them now names `GridBagLayout's column-growth pass`,
+> which goes from three live refusals to seven. The measurements in this header stand
+> unchanged; only the name at the top of the sentence moved.
+
 WHAT IS NOT TRANSCRIBED BELOW EACH REFUSAL
 ==========================================
 `pageSetup:50-66` — `wasCanceled`, the seven `getNextNumber`/`getNextBoolean` reads that commit
@@ -243,16 +253,17 @@ def reset():
 #: `MECHANISM_NAMES` to match each live refusal. `setup`'s second clause points at the test
 #: that measures the layout without naming the pattern.
 NOT_TRANSCRIBED = {
-    "setup": "GenericDialog.enableYesNoCancel, which Printer.pageSetup:48 asks for on every "
-             "arm with an image open — gd.enableYesNoCancel(\" OK \", \"Print\") relabels the "
-             "OK button and adds a third one between it and Cancel "
-             "(GenericDialog.java:1139-1145, :1535) — and paying it will not make this row "
-             "work, because the seven widget statements above it build a dialog "
-             "generic_dialog.arrange_grid refuses to place under either font PyFiji can "
-             "measure, and the three-button row the widget would add is 42 px wider than the "
-             "two columns rather than 4; tests/test_printer.py measures both under three "
-             "measurers, and the arm with no image open reaches that raise instead, one "
-             "statement later at Printer.java:49",
+    "setup": "GridBagLayout's column-growth pass, which the Page Setup dialog needs under "
+             "both fonts PyFiji can measure: the seven widget statements above "
+             "Printer.pageSetup:48 build a spanning cell wider than the two columns, and the "
+             "three-button row the Yes/No/Cancel relabel adds is 42px wider than them rather "
+             "than 4. tests/test_printer.py measures both under three measurers, and the arm "
+             "with no image open reaches the same raise one statement later at "
+             "Printer.java:49. ~~This sentence named the button relabel until "
+             "[#378](https://github.com/aseeber/PyFiji/issues/378) built it~~ — and it had "
+             "always said in its own second clause that paying it would not make this row "
+             "work, so what landed changed which of the two gaps the sentence should lead "
+             "with and nothing about the row",
     "print": "java.awt.print.PrinterJob, which Printer.print:70 asks the platform for before "
              "this row does anything else — getPrinterJob(), then setPrintable(this) at :71 "
              "and printDialog() at :73 — so a print job is the whole of the row and not a "

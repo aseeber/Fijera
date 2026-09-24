@@ -271,7 +271,13 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # largest entry grew by a subclass for the first time since #406 and still not by this
     # ticket's superclass. The derivation above is what says so rather than this comment.
     assert ranked[MECHANISM] == 31
-    assert len(cs.MECHANISM_NAMES) == 37
+    # **37 -> 35 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, the first time
+    # this alphabet has shrunk. That ticket built `Analyze > Tools > Scale Bar...`, whose own
+    # dialog is a 3x2 checkbox grid and a `Remove Scale Bar` button, so
+    # `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel` stopped being gaps
+    # and both names retired. Every comment above this line records the alphabet *not* moving
+    # while the queue grew; this is the one landing where it moved, and it moved the other way.
+    assert len(cs.MECHANISM_NAMES) == 35
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

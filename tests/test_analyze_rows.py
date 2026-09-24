@@ -59,12 +59,21 @@ def test_all_four_rows_are_registered_and_every_one_of_them_refuses():
         assert label in MECHANISM_GAPS, label
 
 
-def test_each_of_the_four_names_a_different_mechanism_and_all_four_are_widgets():
+def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     """§0's table. Four rows, four stopping points, and no two on the same call — which is
-    the whole finding and is the thing a later edit to any one module could quietly break."""
+    the whole finding and is the thing a later edit to any one module could quietly break.
+
+    **Three of the four are still widgets and the fourth stopped being one with
+    [#378](https://github.com/aseeber/PyFiji/issues/378)**, which is why this test no longer
+    says *all four are widgets* in its name. That ticket built
+    `GenericDialog.addCheckboxGroup` for `ij.plugin.ScaleBar`'s own dialog, so
+    `Analyze Particles...` fell through to the layout underneath — measured at 240px of
+    spanning cell against 196 — and the name it had carried left the vocabulary entirely.
+    The property this test exists for is unchanged: four rows, four different stopping
+    points."""
     named = {label: MECHANISM_GAPS[label] for label in
              ("Analyze Particles...", "Calibrate...", "Distribution...", "Set Scale...")}
-    assert "addCheckboxGroup" in named["Analyze Particles..."]
+    assert "column-growth pass" in named["Analyze Particles..."]
     assert "addTextAreas" in named["Calibrate..."]
     assert "addPanel" in named["Set Scale..."]
     assert "ij.gui.HistogramWindow" in named["Distribution..."]
@@ -369,7 +378,7 @@ def test_the_show_choice_is_two_lists_and_a_permutation():
         assert particle_analyzer.SHOW_STRINGS2[drawn] == particle_analyzer.SHOW_STRINGS[constant]
 
 
-def test_the_row_stops_at_addCheckboxGroup_with_all_nine_states_computed():
+def test_the_row_stops_at_the_layout_with_all_nine_states_computed():
     class Img:
         def __init__(self):
             self.calibration = Calibration()
@@ -380,7 +389,10 @@ def test_the_row_stops_at_addCheckboxGroup_with_all_nine_states_computed():
     plugin = particle_analyzer.ParticleAnalyzer()
     with pytest.raises(NotTranscribed) as caught:
         plugin.setup("", Img())
-    assert "addCheckboxGroup" in str(caught.value)
+    # `addCheckboxGroup` until [#378](https://github.com/aseeber/PyFiji/issues/378) built it.
+    # The nine states below are still computed and the row still refuses; what moved is the
+    # floor, from the widget to the layout that cannot place it.
+    assert "column-growth pass" in str(caught.value)
     size, circularity, show, labels, states = plugin.pending
     assert size == "0-Infinity"
     # `IJ.d2s(double)` is the two-decimal overload, so ij1's own default circularity

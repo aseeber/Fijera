@@ -746,7 +746,10 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # in the comment saying why it is dead, so `interpreter_hits` below rises. That is this
     # pin's blind spot from a **fourth** direction and the sharpest of them: a module that names
     # the class *only* to record that ij1 wrote the name and then read it nowhere.
-    assert (recorder_hits, total) == (48, 228)
+    # **#378 moves the denominator alone, a fifth time.** `ScaleBar.java` contains `Recorder`
+    # zero times in 862 lines and `Interpreter` zero times as well, so `ij1/scale_bar.py` names
+    # neither class and both numerators hold while `total` rises with the module.
+    assert (recorder_hits, total) == (48, 229)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

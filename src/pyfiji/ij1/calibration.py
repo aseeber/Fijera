@@ -113,6 +113,34 @@ def sanitize_unit(unit):
     return unit
 
 
+def plural_form(unit):
+    """Calibration.pluralForm, Calibration.java:159-170 — three irregular plurals.
+
+        if (unit.equals("pixel")) return "pixels";
+        else if (unit.equals("micron")) return "microns";
+        else if (unit.equals("inch")) return "inches";
+        else return unit;
+
+    Everything else is returned unchanged, so `mm` stays `mm` and the `µm` a
+    `setUnit("um")` rewrite produces stays `µm`. Exact match, so `"Micron"` and `"microns"`
+    both pass straight through — the second being already plural and the first being a
+    different string.
+
+    Private in ij1 and module-level here for `sanitize_unit`'s reason: four methods call it
+    (`getUnits`, `getXUnits`, `getYUnits`, `getZUnits`) and none of them owns it. Extracted
+    by [#378](https://github.com/aseeber/PyFiji/issues/378), which needed the X and Y forms
+    separately; `get_units` had carried the three branches inline since #38, when it was
+    the only caller.
+    """
+    if unit == "pixel":                                            # :161-162
+        return "pixels"
+    if unit == "micron":                                           # :163-164
+        return "microns"
+    if unit == "inch":                                             # :165-166
+        return "inches"
+    return unit                                                    # :167-168
+
+
 @dataclass
 class Calibration:
     """Pixel sizes, origins, units, and the density function's coefficients.
@@ -256,13 +284,29 @@ class Calibration:
         read, inlined here because `unit` can never be null (`setUnit` sends `""` and
         `None` through `sanitizeUnit`, which returns `"pixel"`).
         """
-        if self.unit == "pixel":                                   # :161-162
-            return "pixels"
-        if self.unit == "micron":                                  # :163-164
-            return "microns"
-        if self.unit == "inch":                                    # :165-166
-            return "inches"
-        return self.unit                                           # :167-168
+        return plural_form(self.get_unit())                        # :174
+
+    def get_x_units(self) -> str:
+        """Calibration.getXUnits, Calibration.java:178-180 — `pluralForm(getXUnit())`.
+
+        The same statement as `get_units` today, because X has no unit field of its own
+        (`get_x_unit`'s note), and kept separate for that note's reason: a caller asking
+        about X is not asking about the default. `ij.plugin.ScaleBar.getHUnit:267` is one,
+        and it is what brought both plurals here ([#378](https://github.com/aseeber/PyFiji/issues/378)).
+        """
+        return plural_form(self.get_x_unit())                      # :179
+
+    def get_y_units(self) -> str:
+        """Calibration.getYUnits, Calibration.java:183-185 — `pluralForm(getYUnit())`.
+
+        **This one is not `get_units`**, and that is why the pair is worth having: `yunit`
+        is a real field, so an image with `setYUnit("mm")` over a micron default answers
+        `microns` here and `mm` there. `ScaleBar` labels its horizontal bar from the first
+        and its vertical bar from the second (`:267`, `:277`), so a bar drawn on such an
+        image carries two different units — which is the whole reason the class has two
+        unit methods rather than one.
+        """
+        return plural_form(self.get_y_unit())                      # :184
 
     def scaled(self) -> bool:
         """Calibration.scaled — whether a spatial calibration is in force."""
