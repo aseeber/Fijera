@@ -943,7 +943,27 @@ POPULATION_FLOOR = 350
 #: `docs/wayfinder/projector-reference.tsv` measures both arms and both directions: the 8-bit
 #: interpolate case walks past the first raise and the single-channel hyperstack past the
 #: second.
-ROW_EXPOSURE = 127
+#: **127 -> 128 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row —
+#: `Analyze ▸ Tools ▸ Scale Bar...`. A ninth entry of the same shape, and **the first whose
+#: absence does fire on the row's measured cell**. `ij1/scale_bar.py` names one absence
+#: reachable from `run`: `draw_overlay_on_processor`, the `useOverlay` **off** arm
+#: (`ScaleBar.java:614-655`), refused because it rasterizes the label through
+#: `ImageProcessor.drawString`. The default configuration has `useOverlay` true, so a click
+#: builds `Roi`s and never reaches it — which is what the module and
+#: `docs/wayfinder/scale-bar-rows.md` §5 measure. But `askUserConfiguration:230-233` replaces
+#: the configuration under `IJ.isMacro()` and forces `useOverlay` false, and `IJ.isMacro()`
+#: is `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-441`), which
+#: `IJ.run(command, options)` sets for the call (`IJ.java:324`). `tools/command_effects.js`
+#: drives every row through that door (`:2334`), so `command-effects.tsv:371`'s cell was
+#: recorded **on the refused arm**: `img.px` changes on both specimens (`d3ad2131>ef356318`
+#: on 8-bit, `95e1f19c>eb06a0c0` on 16-bit), which the overlay arm cannot do.
+#:
+#: So every entry above could say *neither can fire on this row's measured cell*, and this
+#: one cannot. The row is `runs` in the partition because the click is transcribed; the
+#: harness's cell is the macro's, and the pixels it burned are the rasterizer this port does
+#: not have. That is the blind spot this bound exists to count, arriving for the first time
+#: as a row whose reference and whose click took different arms of one `if`.
+ROW_EXPOSURE = 128
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
