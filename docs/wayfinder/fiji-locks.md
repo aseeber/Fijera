@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 52 |
+| neither | nothing shared | 53 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -671,6 +671,24 @@ and the two sides of `--compare` would be answering different questions. The ora
 changed is what turns `prefs.loaded=false` from hygiene into a measurement, and this is the
 third shape of that after #374's colours and #409's option word. Findings in
 `docs/wayfinder/reslice-rows.md`.
+
+*52 → 53 with [#376](https://github.com/aseeber/PyFiji/issues/376)*, a **twenty-fourth**
+consecutive **neither**, and the first whose oracle lets a driven click **raise** and records the
+exception as a cell. `tools/projector_reference.js` drives `ij.plugin.Projector.run` the way the
+entry above drives `Slicer.run` — `Macro.setOptions` on a thread named `Run$_project` for the
+dialog, a planted `IJ.macroRunning` for the three `show()` calls, one per arm — and one of its
+fifty-nine clicks throw `java.lang.ArithmeticException` out of ij1's own depth cue, because
+`doOneProjectionZ:704-705` builds its z range from the slice count and a one-slice volume makes
+it a point. A run that treated that as a failure would have lost the finding, so the oracle
+counts it as `cases.threw` and keeps `rows.threw` for a case that failed for a reason nobody
+predicted. **The two numbers are a different question each**, and that distinction is what this
+entry adds to the family: every oracle before it had only the second.
+
+`prefs.loaded` is `false` here for the entry above's reason with a different preference.
+`doRGBProjections:232-233` clears `Prefs.useInvertingLut` and `:260` puts it back with no
+`finally` between them, so the flag is one of the things every case reads afterwards;
+`useInvertingLut.unloaded` records what an unloaded JVM answered before any case ran. Findings
+in `docs/wayfinder/projector-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
