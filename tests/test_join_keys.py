@@ -439,10 +439,19 @@ def test_the_population_is_four_times_the_tickets_figure():
     # behind ij1's own null guard and no macro-driven click reaches it. So this term counts
     # the *shape* of a `compare` rather than what a run of it holds, which the three entries
     # above could not say because all three had something to gate.
-    assert len(found) == 118
-    assert len({s.tool for s in found}) == 54
-    assert len(jk.groups(found)) == 93
-    assert len(jk.accumulators()) == 23
+    # **#376 is the twenty-fifth consecutive `read_env` and the fifth in a row to move
+    # `accumulators` by two** -- and the first whose prose-keyed counter has to tell **two**
+    # refusals apart rather than count one. `projector_survey.compare` keeps the same three
+    # counters the four above it do, and the third holds `the three-argument IJ.run` and
+    # `HyperStackConverter.toHyperStack` at 36 cells each: #409's entry said a row can be gated
+    # by more than one absence and measured three of them on one row, and this is the first
+    # where the two sentences belong to two *different* arms of the same class, each behind two
+    # conditions. So the convention now has a table with two reasons, three reasons, and one
+    # that counts zero -- every shape a `compare` can take.
+    assert len(found) == 119
+    assert len({s.tool for s in found}) == 55
+    assert len(jk.groups(found)) == 94
+    assert len(jk.accumulators()) == 25
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -1021,7 +1030,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "118 sites in 54 file(s), 93 groups" in out
+    assert "119 sites in 55 file(s), 94 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -1035,7 +1044,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "23 counter(s) excluded" in out
+    assert "25 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed
