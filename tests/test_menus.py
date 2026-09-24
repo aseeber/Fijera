@@ -114,7 +114,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         simple_commands, stack_editor, stack_reverser, stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
-                        thread_lister, thresholder, transformer, translator, unsharp_mask,
+                        thread_lister, threshold_adjuster, thresholder, transformer,
+                        translator, unsharp_mask,
                         window_organizer,
                         writer, xy_reader, z_axis_profiler, zoom)
 
@@ -5444,6 +5445,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # registers a bare class name, so there is no argument to
                                   # have an unbuilt arm of.
                                   - len(projector.MENU_ROWS)
+                                  # **`- len(threshold_adjuster.MENU_GAPS)` as of
+                                  # [#452](https://github.com/aseeber/PyFiji/issues/452)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — and it
+                                  # is `- len(contrast_adjuster.MENU_GAPS)`'s shape two hundred
+                                  # lines up at a third of the size, on the same superclass and
+                                  # for the same reason: `ij.plugin.frame.ThresholdAdjuster`
+                                  # extends `PlugInDialog`, so `super("Threshold")` has built
+                                  # the `java.awt.Dialog` before the constructor's first test.
+                                  #
+                                  # The difference from that term is the one this row's module
+                                  # is about: `ContrastAdjuster` overrides `run(String)` and
+                                  # this class overrides **no** `PlugIn` entry at all, so
+                                  # `:873`'s `public void run()` — which is `Runnable`'s worker
+                                  # body — is the only method of that name in 1,037 lines.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #451's reasons one term up: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`.
+                                  - len(threshold_adjuster.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
