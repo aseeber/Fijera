@@ -439,7 +439,13 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # own constructor builds. They stand furthest from this row of anything on the entry —
     # `ImageInfo.showInfo` finishes a 360-line string and *then* wants a window, where those
     # three want theirs before `run(String)` has read its argument.
-    assert len(on_the_window) == 31
+    # **31 -> 32 with [#452](https://github.com/aseeber/PyFiji/issues/452)**, whose
+    # `Image ▸ Adjust ▸ Threshold...` is the fourth `ij.plugin.frame.PlugInDialog` class on the
+    # entry and stands where those three do: `ThresholdAdjuster`'s window is `super("Threshold")`
+    # at `:74`, built before `:76` has asked what kind of image is open. It differs from them in
+    # one way this row's own reading cares about — the class overrides no `run(String)` at all,
+    # so unlike `ContrastAdjuster` there is no second method for the refusal to be above.
+    assert len(on_the_window) == 32
     # The predicate is the survey's own and not a substring test, because some of the
     # twenty-seven reach this name through the pattern's other two alternatives —
     # `Script Editor` and `ControlPanel` — rather than through the phrase itself.
