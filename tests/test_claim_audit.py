@@ -1452,7 +1452,21 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # which of the three a click meets is decided by the file name it was handed. So
             # the residue gains one member for a row with three gaps, which is the inverse of
             # #449's ten members for ten rows with one gap each.
-            "Plugin" + "Installer.install"})
+            "Plugin" + "Installer.install",
+            # **#354's one, and it is `Profiler.doOptions`' shape with the widget in common
+            # as well as the shape**: `Analyze ▸ Tools ▸ Calibration Bar...` stops at
+            # `addCheckboxGroup`, its ruling names the method the call sits in so a reader
+            # knows which of that mechanism's four rows the sentence is about, and
+            # `ij1/calibration_bar.py` transcribes that method up to the call — so
+            # `transcribes` answers yes on the commit that wrote the sentence.
+            #
+            # The two are worth reading together, because they are one sentence at two
+            # widths. `Profiler.doOptions` builds sixteen `gd.` calls before its refusal and
+            # this builds eleven; both discard the dialog they built; and both are here for
+            # #340's reason, that the mechanism alone would not say which row. What the pair
+            # adds is that the argument is now **four** rows deep on one mechanism and the
+            # method is still the only thing in the sentence telling them apart.
+            "Calibration" + "Bar.showDialog"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

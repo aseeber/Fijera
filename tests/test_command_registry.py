@@ -1252,7 +1252,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # refusing class's own, so the paragraph below is unaffected — this arrival is the plain
     # case, and it is worth saying which ones are: a row whose refusal stops in its own class
     # adds to the queue's size and nothing to the spread of files the queue names.
-    assert sum(counts) == len(live) == 127, (
+    # **127 -> 128 with [#354](https://github.com/aseeber/PyFiji/issues/354)**, one label on
+    # `GenericDialog.addCheckboxGroup`, which goes from three rows to **four** — and the
+    # cited file is `CalibrationBar.java`, the refusing class's own, so this is #452's plain
+    # case a second time. What is not plain is the widget: four rows now stop at one
+    # `GenericDialog` call and no two of them ask it for the same grid — `addCheckboxGroup(5,
+    # 2, ...)` for `Analyze Particles...`, `(2, 2, ...)` for `Plots...` with four labels and
+    # `(2, 2, ...)` here with **three**, so the smallest of the four is the one whose grid has
+    # an empty cell. An entry that is ranked by row count is not ranked by how much of the
+    # widget its rows need.
+    assert sum(counts) == len(live) == 128, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

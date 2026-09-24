@@ -1568,9 +1568,29 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: saying: they are built, they raise nothing, and the second number counts refusals rather
 #: than absences. A ticket whose only new refusal is one `run` can still be four functions of
 #: arithmetic wide.
-MODULES = 229               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 278         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 89    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **229 -> 230, 278 -> 279 and 89 -> 90 with
+#: [#354](https://github.com/aseeber/PyFiji/issues/354)** — all three by one again, and it is
+#: #452's arithmetic with the raiser in a different place:
+#:
+#:     new         ij1/calibration_bar.py                 -- one row, and it refuses
+#:     new raise   calibration_bar._refuse                -- the whole body, so all three move
+#:
+#: **The raiser is a module-level function here where #452's was a `run`**, and the difference
+#: is worth the line because it is the one this pin can see. `CalibrationBar.run` and
+#: `CalibrationBar.show_dialog` both *reach* the refusal and neither raises in its own body —
+#: `show_dialog` calls `_refuse()` after eleven `gd.` calls, which is `profiler`'s shape and
+#: its reason — so a class of thirteen methods costs this walk exactly one whole-body refusal,
+#: the same as #452's class of five. What a module costs here is its number of *addresses*,
+#: not its size.
+#:
+#: The eleven transcribed module functions it also brings — `get_color`, `max_text_width`,
+#: `bottom_inset`, `box_height`, `stats_is_dead`, `live_dialog_refresh`, `add_named`,
+#: `remove_named`, `current_color_model`, `statistics_of`, `string_width`, plus two Java
+#: operators — move **none** of the three, which is #452's last paragraph reached again from a
+#: row whose arithmetic is wider than its refusal.
+MODULES = 230               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 279         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 90    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
