@@ -725,10 +725,18 @@ POPULATION = {
     # this population counts and not what it holds: a counter that is written nowhere is
     # still a join, and the survey keeps both because a `compare` that could not report a
     # gate would be asserting its own result.
-    "sites": 118,
-    "groups": 93,
-    "files": 54,
-    "accumulators": 23,
+    # [#376](https://github.com/aseeber/PyFiji/issues/376), the **twenty-fifth** consecutive
+    # `read_env`, and it moves `accumulators` by **two** the way every survey since #368 has —
+    # from a survey whose two gated counters are the **only** ones in this population that
+    # count a two-name reason. `projector_survey.compare` keys a per-group counter, a per-group
+    # gated counter and a per-*reason* one, and the third holds two sentences at once: the
+    # three-argument `IJ.run` and `HyperStackConverter.toHyperStack`, 36 cells each. #368's
+    # entry called a prose key a one-off and #374's called it a convention at two; this is the
+    # first time the prose key has had to tell two refusals apart rather than count one.
+    "sites": 119,
+    "groups": 94,
+    "files": 55,
+    "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -775,8 +783,11 @@ POPULATION = {
     # `ij.gui.ProfilePlot` and the cTable, in the order a click meets them.
     # **#386 moves them by one**, the twenty-fourth: `reslice-env.tsv` is new and
     # `slicer_survey.read_reference` keys on nothing, the same shape a fourteenth time running.
-    "measured": 88,
-    "tables": 88,
+    # **#376 moves them by one**, the twenty-fifth: `projector-env.tsv` is new and
+    # `projector_survey.read_reference` keys on nothing, the same shape a fifteenth time
+    # running.
+    "measured": 89,
+    "tables": 89,
     "colliding": 1,
 }
 
@@ -1148,6 +1159,14 @@ KEYED = (
     # oracle plants the static per case instead of reading it.
     Keyed('slicer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:reslice-env.tsv'),
+    # [#376](https://github.com/aseeber/PyFiji/issues/376)'s, the **twenty-fifth** consecutive
+    # `read_env`, and the first whose table carries a count of the driven clicks that **raised**
+    # as a key of its own. `cases.threw` sits beside `rows.threw` and they ask opposite
+    # questions: one is a finding — ij1's own depth cue divides by zero for a one-slice volume
+    # about the Z axis — and the other is the oracle failing, which is what `measure()` refuses
+    # on. A table that had only the second would have had to call the first a broken run.
+    Keyed('projector_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:projector-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

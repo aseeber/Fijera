@@ -107,7 +107,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         montage_maker,
                         new_plugin, options, paste_controller, plugin_installer, recorder,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
-                        printer, profiler, rank_filters, raw, resizer, roi_defaults_dialog,
+                        printer, profiler, projector, rank_filters, raw, resizer,
+                        roi_defaults_dialog,
                         roi_enlarger, roi_scaler, rotator, salt_and_pepper,
                         scale_dialog, scaler, slicer, specify_roi, straightener,
                         simple_commands, stack_editor, stack_reverser, stack_statistics,
@@ -5425,6 +5426,24 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `IJ_Props.txt`'s `stacks10` registers a bare class name,
                                   # so there is no argument to have an unbuilt arm of.
                                   - len(slicer.MENU_ROWS)
+                                  # **`- len(projector.MENU_ROWS)` as of
+                                  # [#376](https://github.com/aseeber/PyFiji/issues/376)**,
+                                  # one row off `NotBuilt` and onto `runs`, and the **first
+                                  # term on this list whose class throws out of a menu row on
+                                  # a real input**. `ij.plugin.Projector` is transcribed end
+                                  # to end and holds two `NotTranscribed`s, both behind two
+                                  # conditions at once — `zScale:787`'s three-argument
+                                  # `IJ.run` needs *Interpolate* over a 16- or 32-bit source,
+                                  # and `:220`'s `toHyperStack` needs a hyperstack with more
+                                  # than one channel. Neither is on the plain click, on any
+                                  # of the three axes, or on any of the three methods, so
+                                  # the entry above's shape without its dialog problem: this
+                                  # row's interactive arm has **no** two-column message and
+                                  # `generic_dialog.layout` does not refuse it.
+                                  # `UNBUILT_ARMS` is untouched: `IJ_Props.txt`'s `stacks13`
+                                  # registers a bare class name, so there is no argument to
+                                  # have an unbuilt arm of.
+                                  - len(projector.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -6099,6 +6118,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # gains*, and this one says the other thing a landing can do:
                                # add a gather nothing had asked for, and gain the row itself.
                                + len(slicer.MENU_ROWS)
+                               # **`+ len(projector.MENU_ROWS)` as of
+                               # [#376](https://github.com/aseeber/PyFiji/issues/376)**, one
+                               # row — and the **second** in a row to arrive here having
+                               # discharged nothing of anybody else's. It needed `Duplicator`,
+                               # `Concatenator`, `ChannelSplitter`, `RGBStackMerge`,
+                               # `NewImage`, `CompositeImage` and `ImageProcessor.resize`, and
+                               # every one of them was already built and already right: 1,852
+                               # reference cells agree and not one of them came from narrowing
+                               # a refusal. So the entry above says *a landing can add a
+                               # gather nothing had asked for*, and this one says the quieter
+                               # thing — a landing can be the first caller to put seven
+                               # existing modules on one path and find nothing to repair.
+                               + len(projector.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7060,7 +7092,13 @@ BACKLOG_GROUPS = 52
 #: `getInterpolatedRGBPixel` had never been given a public door, only the private array gather
 #: `resize` and `rotate` share — so the landing adds three functions where #368 built an arm
 #: and #374 repaired a guard. One row out of the backlog and no row anywhere else moved.
-BACKLOG_ROWS = 187
+#: **187 → 186 with [#376](https://github.com/aseeber/PyFiji/issues/376)**, one row, and the
+#: same ratio again for the opposite reason: `ij.plugin.Projector` needed seven modules that
+#: were already built — `Duplicator`, `Concatenator`, `ChannelSplitter`, `RGBStackMerge`,
+#: `NewImage`, `CompositeImage` and `ImageProcessor.resize` — and found nothing in any of them
+#: to narrow or repair. #386 added three functions because what it wanted did not exist; this
+#: one added none, because everything it wanted did.
+BACKLOG_ROWS = 186
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -7920,8 +7958,17 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: same group: eight became seven with #374 and seven becomes six here, and the submenu unit saw
 #: neither. Two consecutive landings in one submenu is the shape that would move `_BY_SUBMENU`
 #: if anything could, and it did not.
-TICKETS = 63
-TICKETS_BY_CLASS = 42
+#: **63 → 62 with [#376](https://github.com/aseeber/PyFiji/issues/376)**, `_BY_CLASS` 42 → 41
+#: and `_BY_SUBMENU` unmoved at 21 a **thirteenth** consecutive time — and a **third**
+#: consecutive draw on the same group. `Image ▸ Stacks @ specimen-dependent` loses `Projector`
+#: and keeps five rows behind four classes (`Orthogonal_Views`, `SimpleCommands`,
+#: `StackEditor`, `ZAxisProfiler`, `filter.StackLabeler` — two of the five share
+#: `SimpleCommands`). Eight became seven with #374, seven became six with #386, and six becomes
+#: five here. If three landings in a row out of one submenu cannot move the submenu unit,
+#: nothing the campaign is doing will, and the entry above's *"as close as this pin can come"*
+#: has now been said three times by three different tickets.
+TICKETS = 62
+TICKETS_BY_CLASS = 41
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8275,7 +8322,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # the range was no longer evidence about anything; the ninth says the *repeat* is not either
     # — a key can be drawn down twice in two landings and this gap still falls by exactly 1 each
     # time, because its terms are tickets and nothing about the key is one of them.
-    assert TICKETS - len(span_only) == 17, "computed, because writing it down went stale twice"
+    # **17 -> 16 with [#376](https://github.com/aseeber/PyFiji/issues/376), a tenth instance**,
+    # and the second consecutive draw on the key the ninth drew on: `ij.plugin.Projector` is one
+    # of five classes left under `Image > Stacks @ specimen-dependent` after #386 took the
+    # sixth, and `span_only` is unmoved at 46 for the tenth time running. Three landings in a
+    # row out of one submenu key, three falls of exactly 1, and `span_only` never once — the
+    # ninth entry said the repeat was not evidence either, and the tenth is the one that had the
+    # chance to contradict it.
+    assert TICKETS - len(span_only) == 16, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the

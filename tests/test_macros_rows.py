@@ -738,7 +738,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # which is the sharpest form of the reading the three entries above build up to: the pin's
     # subject is *how widely the two class names are spoken of*, and it is uncorrelated with
     # how much of ij1 a landing transcribes.
-    assert (recorder_hits, total) == (48, 227)
+    # **#376 moves the denominator and the *other* numerator**, which four consecutive landings
+    # before it did not: `Projector.java` contains `Recorder` **zero** times in 870 lines, so
+    # `recorder_hits` holds at 48 — and it contains `Interpreter` **once**, at `:64`'s
+    # `batchMode = Interpreter.isBatchMode()`, a field whose only two readers sit inside a block
+    # ij1 has commented out. `ij1/projector.py` transcribes the dead field and names the class
+    # in the comment saying why it is dead, so `interpreter_hits` below rises. That is this
+    # pin's blind spot from a **fourth** direction and the sharpest of them: a module that names
+    # the class *only* to record that ij1 wrote the name and then read it nowhere.
+    assert (recorder_hits, total) == (48, 228)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -747,7 +755,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # counts a sentence whose whole content is *this is absent*, exactly as `ui/paste_controller`'s
     # `close()` does one paragraph up and as #447's `IJ.isMacro()` did from the other side.
     # Read both pins as *modules that mention the class*, never as *modules that use it*.
-    assert interpreter_hits == 30
+    # **30 -> 31 with [#376](https://github.com/aseeber/PyFiji/issues/376)**, and this time it
+    # *is* the new module — the first of the four blind-spot entries where the naming module is
+    # the landing's own. `ij1/projector.py` names `Interpreter` for `Projector.java:64`'s
+    # `batchMode` field, which ij1 fills and then reads only inside `:428-429`, two lines it has
+    # commented out. So the word search counts a sentence whose whole content is *ij1 wrote this
+    # name and no live statement reads it* — the entry above counts *this is absent*, and
+    # between them the pair covers both ways a name can be in a file that does not use it.
+    assert interpreter_hits == 31
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -784,7 +799,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # reached at #330, on a sentence that says the class names no recorder — which is the
     # second consecutive landing to move one of these two numbers with a *named absence*, and
     # is why the instruction beside `recorder_hits` is now written twice.
-    assert (before, before_interp) == (38, 25)
+    # 25 -> 26 with [#376](https://github.com/aseeber/PyFiji/issues/376), and `before` holds at
+    # 38 — the mirror of the entry above, and the first time `before_interp` has moved while
+    # `before` did not. `ij1/projector.py` is not one of this ticket's own modules by this pin's
+    # reckoning either, so its naming of `Interpreter` reaches both readings and the gap
+    # narrows to 12. It narrowed on a sentence that says ij1 wrote a class name into a field it
+    # then reads nowhere, which is the third of the three ways these two numbers move without a
+    # caller: an absence, an absence named twice, and now a **dead** name.
+    assert (before, before_interp) == (38, 26)
     assert recorder_hits > interpreter_hits
 
 

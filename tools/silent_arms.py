@@ -924,7 +924,26 @@ POPULATION_FLOOR = 350
 #: the image*, and this one covers *what is in the dialog* and *what else is open*: three
 #: different kinds of thing deciding one bound, which is the clearest statement this pin has
 #: that it is an upper bound and not a count.
-ROW_EXPOSURE = 126
+#: **126 -> 127 with [#376](https://github.com/aseeber/PyFiji/issues/376)**, one row —
+#: `Image ▸ Stacks ▸ 3D Project...`. An eighth consecutive entry of the same shape, and the
+#: first whose row joined this bound while the landing beside it did **not**:
+#: [#386](https://github.com/aseeber/PyFiji/issues/386) built `ij.plugin.Slicer`, which names
+#: three absences of its own, and `Reslice [/]...` is not in this set — every one of them sits
+#: behind a guard this tool can see (`!IJ.isMacro()`, or a `getCanvas()==null` return two
+#: statements above). `ij1/projector.py`'s two are not: `z_scale`'s raise and
+#: `do_hyperstack_projections`' are reachable from `run` with nothing in between that this tool
+#: reads as a gate.
+#:
+#: Neither can fire on this row's measured cell, and the pair of reasons is the one this list
+#: has been collecting: `zScale:787`'s three-argument `IJ.run` needs the *Interpolate* checkbox
+#: ticked **and** a 16- or 32-bit source, and `:220`'s `toHyperStack` needs a hyperstack with
+#: more than one channel. So this row's exposure is decided by *what is in the dialog* and *what
+#: is in the image* **at the same time** — two conditions per absence where every earlier entry
+#: named one — which is the sharpest thing this pin has yet said about being an upper bound.
+#: `docs/wayfinder/projector-reference.tsv` measures both arms and both directions: the 8-bit
+#: interpolate case walks past the first raise and the single-channel hyperstack past the
+#: second.
+ROW_EXPOSURE = 127
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -160,9 +160,9 @@ def test_the_corrected_text_passes_where_the_false_one_failed(tmp_path):
     assert not result.triage
 
 
-#: Three ij1 classes no module of `src/pyfiji/ij1` is named after, in the order this file
-#: will spend them. **Spelled in halves for the reason `LEGITIMATE` gives**, so that this
-#: tuple cannot put its own candidates into the index it is about to consult.
+#: ij1 classes no module of `src/pyfiji/ij1` is named after, in the order this file will spend
+#: them. **Spelled in halves for the reason `LEGITIMATE` gives**, so that this tuple cannot put
+#: its own candidates into the index it is about to consult.
 #:
 #: The list exists because [#317](https://github.com/aseeber/PyFiji/issues/317) was the
 #: *second* ticket to break a control by building the class it named: #335 spent
@@ -170,7 +170,17 @@ def test_the_corrected_text_passes_where_the_false_one_failed(tmp_path):
 #: two is a pattern rather than an accident. `_an_absent_class` below is what closes it — the
 #: name is **chosen at run time** against the live index, so the next builder finds the control
 #: already pointing somewhere else.
-_ABSENT_CANDIDATES = ("Sub" + "stackMaker", "Mon" + "tageMaker", "Pro" + "jector")
+#:
+#: **The list ran out at [#376](https://github.com/aseeber/PyFiji/issues/376)**, which built
+#: the third and last of them, and the `AssertionError` that said so is the mechanism working:
+#: the run-time lookup made the exhaustion a collection error naming what to do rather than a
+#: control that had quietly stopped controlling. It is refilled from the backlog's own
+#: `NotBuilt` classes — nine of them, each of which the campaign will eventually build, so the
+#: refill is a queue and not a fix. Take them in order and add more when this note reappears.
+_ABSENT_CANDIDATES = ("Sub" + "stackMaker", "Mon" + "tageMaker", "Pro" + "jector",
+                      "Sur" + "facePlotter", "Sca" + "leBar", "Cal" + "ibrationBar",
+                      "Sta" + "ckCombiner", "Sta" + "ckReducer", "Lin" + "eGraphAnalyzer",
+                      "XYC" + "oordinates", "LUT" + "_Editor", "Cir" + "cularRoiMaker")
 
 
 def _an_absent_class():

@@ -1526,8 +1526,27 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: its own dialog, which is the absence a human click actually meets. A pin that counted
 #: absences *per row* rather than per authoring site would have read three here; this reads
 #: one, and `docs/wayfinder/reslice-rows.md` §8 is the difference written out.
-MODULES = 227               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 275         # defs with a reachable-in-body `raise NotTranscribed`
+#: **227 -> 228 and 275 -> 277 with [#376](https://github.com/aseeber/PyFiji/issues/376)**, and
+#: `WHOLE_BODY_REFUSALS` stands still a **second** consecutive time:
+#:
+#:     new         ij1/projector.py                       -- one row, 870 lines, and it runs
+#:     new raise   projector.Projector.do_hyperstack_projections
+#:                                                        -- HyperStackConverter.toHyperStack,
+#:                                                           behind `getNChannels()>1`
+#:     new raise   projector.Projector.z_scale            -- the three-argument IJ.run,
+#:                                                           behind `getBitDepth()==16||==32`
+#:
+#: Both raises are the shape the entry above separated out: neither is the first statement of
+#: its method, so `claim_audit.refusing_functions` sees neither and the third number does not
+#: move. Two raises for an 870-line class against one for a 764-line one — and the ratio is
+#: the same reading the entry above gave, reached from the other side. `ij.plugin.Slicer`'s
+#: work was a gather and a resize and it needed three new `image_processor` functions to do
+#: it; `ij.plugin.Projector`'s is a triple loop over voxels that needed **nothing new at all**,
+#: and both of its absences are in the two arms that hand the volume to somebody else —
+#: `Duplicator` plus a hyperstack relabel, and a menu command run against an image. A class
+#: that does its own arithmetic refuses where it delegates.
+MODULES = 228               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 277         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 88    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
