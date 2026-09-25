@@ -1270,7 +1270,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # class, and the number it moves does not say that the eleven are one `arg.equals` chain
     # and this one is 631 lines whose every byte already agrees with ij1. A queue ranked by
     # row count ranks what a mechanism *unblocks*, not what is behind each row.
-    assert sum(counts) == len(live) == 129, (
+    # **129 -> 130 with [#408](https://github.com/aseeber/PyFiji/issues/408)**, one label on
+    # `ij.io.SaveDialog`, which goes from twelve rows to **thirteen** and stretches its lead
+    # to six. The cited file is `XYCoordinates.java`, the refusing class's own, so this is
+    # #452's plain case a fourth time — and it is the first arrival on this entry from
+    # **`Analyze`**. The twelve are `ij.plugin.filter.Writer`'s eleven and `AVI_Writer`'s
+    # one, all of them `File ▸ Save As`; the entry also holds `File ▸ Save` and
+    # `Plugins ▸ Install...`, so it was never one submenu's, and this row is the third place
+    # in the tree to reach it and the first outside `File` and `Plugins`. Twelve rows of one
+    # submenu read as a submenu waiting on a chooser;
+    # `Analyze ▸ Tools ▸ Save XY Coordinates...` says it is the *verb* and not the location.
+    #
+    # It is also the first row on this entry whose class opens the chooser **twice**, at
+    # `:86` and at `:144`, one per door — so the row count still moves by one where the
+    # statements behind it moved by two. #410's paragraph above says a queue ranked by row
+    # count ranks what a mechanism unblocks rather than what is behind each row; this row is
+    # that sentence read the other way, because landing the chooser unblocks **one** of its
+    # two doors and `ij1/xy_coordinates.py`'s `NOT_TRANSCRIBED_SENTENCE` says which.
+    assert sum(counts) == len(live) == 130, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

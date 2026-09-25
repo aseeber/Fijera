@@ -348,6 +348,68 @@ def java_double_string(x) -> str:
     return f"{'-' if sign else ''}{mantissa}E{len(digits) - 1 + exponent}"
 
 
+def java_float_string(x) -> str:
+    """`java.lang.Float.toString`, which is `java_double_string` at 24 bits of significand.
+
+    Here for the same reason its sibling above is: a `java.lang` primitive a port needs,
+    kept where its siblings are. Its reader is `ij1/xy_coordinates.py`, whose 32-bit arm
+    prints every pixel it writes as `x+"\\t"+y+"\\t"+v` with `v` a **float**
+    (`XYCoordinates.java:118`) — so `String.valueOf(float)` decides the bytes of the file,
+    and a `Double.toString` of the widened value would print `0.10000000149011612` where
+    ij1 prints `0.1`.
+
+    The three rules are `java_double_string`'s unchanged — the spelled-out specials, a
+    decimal with at least one digit after the point over `1e-3 <= |x| < 1e7`, and
+    `d.dddEexp` outside it. What differs is only **which digits**: the shortest decimal
+    that round-trips to the same *float32*, which is what `numpy.format_float_positional`
+    over an `np.float32` answers and what `repr(float(np.float32(v)))` does not — the
+    widening happens first there and the shortest double is a different string.
+    `ij1/convolver.py:908-916` is that mistake, kept: its one reader has only ever been
+    handed `1.0`, both spellings agree there, and changing it would move a module #408
+    does not measure. Named as residue rather than fixed under cover of another ticket.
+
+    **JAVA 8 DOES NOT ALWAYS PRINT THE SHORTEST, AND THE GAP IS MEASURED HERE RATHER THAN
+    READ.** `docs/wayfinder/xy-coordinates-env.tsv` carries `Float.toString` for 24 chosen
+    bit patterns as ij1's own JVM answered them, and this function reproduces **21**. The
+    three it does not are all the same defect, JDK-4511638, fixed only in JDK 19 and so
+    live in the Zulu 8 the fidelity target runs on — Java emits one digit more than a
+    round-trip needs:
+
+        00000001  Float.MIN_VALUE   Java `1.4E-45`        shortest `1.0E-45`
+        00800000  Float.MIN_NORMAL  Java `1.17549435E-38` shortest `1.1754944E-38`
+        4ceb79a3  123456792.0       Java `1.23456792E8`   shortest `1.2345679E8`
+
+    That is the same divergence `java_double_string` records at `Double.MIN_VALUE`, and it
+    is stated as a limit rather than patched: three hard-coded bit patterns would be a
+    table nobody could extend, and the defect is a property of the JVM's algorithm rather
+    than of these three values.
+
+    **And no value any specimen writes reaches it.** All 220 floats the reference's four
+    32-bit cases print are reproduced exactly, which is why `xy-coordinates-reference.tsv`
+    has no gated cell while three `env.float.*` cells do. `docs/wayfinder/
+    xy-coordinates-rows.md` §6 has the reading.
+    """
+    f = np.float32(x)
+    if np.isnan(f):
+        return "NaN"
+    if f == np.float32(np.inf):
+        return "Infinity"
+    if f == np.float32(-np.inf):
+        return "-Infinity"
+    wide = float(f)
+    # The shortest decimal that round-trips to this **float32**. `trim="0"` keeps one digit
+    # after the point, which is Java's rule for the decimal form and harmless for the other.
+    digits = np.format_float_positional(f, unique=True, trim="0")
+    if wide == 0.0 or 1e-3 <= abs(wide) < 1e7:
+        return digits
+    # The E-notation form, rebuilt from those digits — `java_double_string`'s comment has
+    # the reason `.normalize()` is not cosmetic.
+    d = decimal.Decimal(digits).normalize()
+    sign, tuple_digits, exponent = d.as_tuple()
+    mantissa = str(tuple_digits[0]) + "." + ("".join(str(v) for v in tuple_digits[1:]) or "0")
+    return f"{'-' if sign else ''}{mantissa}E{len(tuple_digits) - 1 + exponent}"
+
+
 def shorten_slice_label(label: str | None, max_chars: int = 60) -> str | None:
     """`ImageStack.getShortSliceLabel(n, max)`'s **rules**, ImageStack.java:283-293.
 

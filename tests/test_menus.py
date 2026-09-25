@@ -121,7 +121,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         thread_lister, threshold_adjuster, thresholder, transformer,
                         translator, unsharp_mask,
                         window_organizer,
-                        writer, xy_reader, z_axis_profiler, zoom)
+                        writer, xy_coordinates, xy_reader, z_axis_profiler, zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -5562,6 +5562,40 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # 185 → 184 and `TICKETS` 61 → 60, for
                                   # `stack_combiner.MENU_ROWS`' reason one term above.
                                   - len(line_graph_analyzer.MENU_ROWS)
+                                  # **`- len(xy_coordinates.MENU_GAPS)` as of
+                                  # [#408](https://github.com/aseeber/PyFiji/issues/408)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **eleventh** `MENU_GAPS` term here, and the first whose
+                                  # class reaches `ij.io.SaveDialog` **twice**. The row has
+                                  # two doors: an area selection goes to
+                                  # `saveSelectionCoordinates:144` and everything else to
+                                  # `run:86`, and both are the same chooser, so one sentence
+                                  # covers a fork rather than a statement.
+                                  #
+                                  # `- len(avi_writer.MENU_GAPS)` is the nearest shape and
+                                  # this differs from it in one way worth the line: that
+                                  # class's chooser is the **whole** of what its row waits
+                                  # on, and this one's is not. `addMessage:59` passes a
+                                  # seven-line string, which `GenericDialog.java:794-795`
+                                  # builds an `ij.gui.MultiLineLabel` for, and
+                                  # `ij1/generic_dialog.py:1879-1886` refuses that at layout
+                                  # — so on the full-image door a click stops one statement
+                                  # *earlier* than the chooser. The mechanism named is still
+                                  # the chooser, because it is the gap neither door avoids
+                                  # and because `command_survey.MECHANISM_NAMES` must match
+                                  # exactly one entry per live refusal.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's reasons unchanged: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`. `destination_check.py` reads
+                                  # 53 → 52 still somebody's to build, and `File ▸ Save As`
+                                  # keeps its twelve while the chooser's whole queue reaches
+                                  # **fifteen labels across four submenus** — `File ▸ Save`
+                                  # and `Plugins ▸ Install...` were already on it, and this
+                                  # is the first from `Analyze`.
+                                  - len(xy_coordinates.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

@@ -757,9 +757,19 @@ POPULATION = {
     # below it is returned — so there is neither a per-group counter nor a per-reason one to
     # keep. #387 held it with a gate that was an assertion; #410 held it the same way; this
     # holds it by having nothing to excuse.
-    "sites": 122,
-    "groups": 97,
-    "files": 58,
+    #
+    # **#408 moves the same three by one and holds `accumulators` at 25 for a fourth
+    # reason**, and the fourth is not the third: that survey *does* have an excused
+    # population — the three `env.float.*` bit patterns Java 8's `Float.toString` spells
+    # differently from the shortest round-trip — but it is not an **accumulator**, because
+    # nothing counts up as the comparison runs. `xy_coordinates_survey.FLOAT_RESIDUE` is a
+    # dict written down in full, keyed by the bit pattern and carrying the reason, and
+    # `float_check` fails on any disagreement *outside* it. So the excused set is a closed
+    # literal rather than a running total, which is the shape this pin is for: a counter can
+    # drift and a named table cannot.
+    "sites": 123,
+    "groups": 98,
+    "files": 59,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -819,8 +829,11 @@ POPULATION = {
     # **#429 moves them by one**, the twenty-eighth: `line-graph-env.tsv` is new and
     # `line_graph_survey.read_reference` keys on nothing, the same shape an eighteenth time
     # running.
-    "measured": 92,
-    "tables": 92,
+    # **#408 moves them by one**, the twenty-ninth: `xy-coordinates-env.tsv` is new and
+    # `xy_coordinates_survey.read_reference` keys on nothing, the same shape a nineteenth
+    # time running.
+    "measured": 93,
+    "tables": 93,
     "colliding": 1,
 }
 
@@ -1232,6 +1245,24 @@ KEYED = (
     # built -- an assertion about the **instrument** and not about the row.
     Keyed('line_graph_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:line-graph-env.tsv'),
+    # [#408](https://github.com/aseeber/PyFiji/issues/408)'s, the **twenty-ninth**
+    # consecutive `read_env`, and the first whose table is read by *three* assertions about
+    # three different things. `measure()` asks the usual question; `mirror_check()` reads the
+    # eight `pixels.<name>` rows, the same mirror check #429 added a ticket earlier; and
+    # `float_check()` reads the twenty-four `float.<bits>` rows, which is a question about
+    # neither the run nor the specimens but about a **printer** — `Float.toString`, the
+    # conversion `XYCoordinates.java:118` makes on every pixel of a 32-bit image.
+    #
+    # That third group is the one worth the line. Its rows are not a property of any case:
+    # they are ij1's own answer for bit patterns chosen to straddle the two boundaries Java's
+    # format turns on and the two ends of the type, so that `image_plus.java_float_string` is
+    # graded where it is *hardest* rather than only where the specimens happen to land. Three
+    # of the twenty-four disagree and `xy_coordinates_survey.FLOAT_RESIDUE` names each; the
+    # 260 graded cells of the reference itself have none, because no value any specimen
+    # writes reaches the divergence. An env table has carried a guard and a mirror before;
+    # this is the first to carry a **calibration of a function**.
+    Keyed('xy_coordinates_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:xy-coordinates-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),
