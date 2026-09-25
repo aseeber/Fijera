@@ -460,9 +460,16 @@ def test_the_population_is_four_times_the_tickets_figure():
     # here that brackets a value the oracle **wrote** — `Toolbar.backgroundColor` is planted
     # white by reflection for half the cases, and `measure()` refuses a table whose two cells
     # disagree.
-    assert len(found) == 123
-    assert len({s.tool for s in found}) == 59
-    assert len(jk.groups(found)) == 98
+    # **#390's entry is the plainest of the five that hold `accumulators` while moving the
+    # other three**: `stack_reducer_survey.compare` tallies disagreements by column and
+    # nothing else counts up, because nothing in that table is excused -- 572 of 572 agree,
+    # so there is no residue dict and no gated cell for a prose key to name. Its env table's
+    # contribution to the vocabulary is an **absence**: no `windows.constructed` beside
+    # `windows.open`, because `Window.getWindows()` answers the garbage collector and four
+    # runs of one script gave 12, 9, 11 and 6.
+    assert len(found) == 124
+    assert len({s.tool for s in found}) == 60
+    assert len(jk.groups(found)) == 99
     assert len(jk.accumulators()) == 25
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1042,7 +1049,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "123 sites in 59 file(s), 98 groups" in out
+    assert "124 sites in 60 file(s), 99 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

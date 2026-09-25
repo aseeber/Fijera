@@ -801,7 +801,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # again, for #410's reason exactly: `pyfiji.ij1.macro` is not `ij.Recorder` and not
     # `ij.macro.Interpreter`. Sixth blind spot, second instance, and the first where what the
     # module does with the fork is the thing the ticket was about.
-    assert (recorder_hits, total) == (48, 234)
+    # **#390 moves the denominator alone, and it is the sixth blind spot from a seventh
+    # direction and the flattest one yet.** `ij1/stack_reducer.py` reaches the fork the way
+    # #387's does -- through a `GenericDialog` whose macro arm `pyfiji.ij1.macro` answers --
+    # and `StackReducer.java` names neither counted class in 105 lines. What it adds is that
+    # the fork is *load-bearing on a measured cell* and still invisible here: `run.hzt.nan`
+    # drives `reduction=abc` through `getNextNumber`'s macro arm, which is the only statement
+    # in the class that logs anything a user did not ask for, and it is
+    # `GenericDialog.java:1223-1227`'s `IJ.error` rather than a `Recorder` call.
+    assert (recorder_hits, total) == (48, 235)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 57 |
+| neither | nothing shared | 58 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -781,6 +781,25 @@ list and is **0**; `env.windows.constructed` carries the 17 beside it, and `--me
 on the first and reports the second. A guard that had counted the wrong one would have been
 red on a run where nothing was ever shown, which is the failure this pair is written against.
 Findings in `docs/wayfinder/xy-coordinates-rows.md`.
+
+*57 → 58 with [#390](https://github.com/aseeber/PyFiji/issues/390)*, a **twenty-ninth**
+consecutive **neither**, and it is the entry above run twice — which is the whole of what it
+adds. `tools/stack_reducer_reference.js` drives `StackReducer.run("")` under macro options on
+the same terms: no `java.awt.headless`, because `showDialog:44` builds a `GenericDialog` too;
+the same per-case `Run$_…` thread with a twenty-second `join` and a `Runtime.halt(1)` on a
+survivor; the same `isShowing()` count for `env.windows.open`, and the same 0.
+
+**The second run is what settles the cell the first one guessed at.** #408 recorded
+`env.windows.constructed` at **17** and read it as *the number of dialogs the run built*. That
+reading is wrong in a way one run could not show: this oracle builds twelve dialogs on every
+run, and four runs of it — one of them byte-identical in every other cell — answered **12, 9,
+11 and 6**. `java.awt.Window.getWindows()` returns what has not been collected yet, so the
+number is the garbage collector's and not the instrument's. There is therefore **no
+`windows.constructed` cell here**, only the comment at the count saying what was measured and
+why it is not a column, and `--measure` reads two guard rows where #408's reads three. A cell
+that changes without the subject changing is not evidence that a window stayed shut; it is a
+cell that will one day be the only thing standing between a green `--measure` and a dialog on
+somebody's screen. Findings in `docs/wayfinder/stack-reducer-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

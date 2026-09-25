@@ -282,6 +282,47 @@ def java_round_to_int_array(values):
     return (((out + 2 ** 31) % _INT32) - 2 ** 31).astype(np.int64)
 
 
+def java_int_cast(value: float) -> int:
+    """`(int)aDouble` — JLS §5.1.3's narrowing conversion, which `int()` is not.
+
+    Three arms, and Python's `int()` gets one of them right:
+
+      * **truncation is toward zero**, which `int()` also does — `3.9` is `3` and `-3.9` is
+        `-3`, not `-4`;
+      * **NaN is 0**, where `int(float("nan"))` raises `ValueError`;
+      * **out of range saturates** at `Integer.MAX_VALUE`/`MIN_VALUE` rather than growing a
+        bignum, so `(int)Double.POSITIVE_INFINITY` is `2147483647`.
+
+    **Here rather than in a caller, because it had three homes and was about to get a
+    fourth.** It arrived as `xy_coordinates.java_int_cast`
+    ([#408](https://github.com/aseeber/PyFiji/issues/408)) — this body, and its tests at
+    `tests/test_xy_coordinates.py:567-571` are still the ones that pin all three arms — and
+    `ij.plugin.StackReducer` needed the same cast for `StackReducer.java:50`'s
+    `factor = (int) gd.getNextNumber()`
+    ([#390](https://github.com/aseeber/PyFiji/issues/390)). Importing it out of a *row's*
+    module would have made `xy_coordinates` a utility provider, and copying it would have
+    been the shape [#141](https://github.com/aseeber/PyFiji/issues/141),
+    [#168](https://github.com/aseeber/PyFiji/issues/168) and
+    [#198](https://github.com/aseeber/PyFiji/issues/198) each found *after* it had drifted.
+    This module is where `java_round`, `java_round_to_int`, `java_double_string` and
+    `java_float_string` already live, so it is where a Java-semantics scalar belongs.
+
+    **Two private spellings are left standing and that is a debt, not an oversight.**
+    `grouped_z_projector._java_int:251` and `montage_maker._java_int:156` are the same
+    paragraph of the JLS written twice more, each covering only the NaN arm on the argument
+    that a dialog's numeric field cannot produce an infinity — which is wrong, because
+    `Tools.parseDouble` parses the literal `Infinity`. Collapsing them is a ticket of its
+    own: both have measured references keyed to their own modules and neither is this row's.
+    """
+    if value != value:                                              # NaN
+        return 0
+    if value == float("inf"):
+        return 0x7FFFFFFF
+    if value == float("-inf"):
+        return -0x80000000
+    return int(value)
+
+
 def java_double_string(x) -> str:
     """`java.lang.Double.toString`, which is not Python's `repr`.
 
