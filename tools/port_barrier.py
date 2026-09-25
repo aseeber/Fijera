@@ -1605,9 +1605,21 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: The six transcribed functions it brings — `reset`, `_set_display_mode`, `_background_color`,
 #: `_fill`, and `lut.luts_differ` in a module that already existed — move none of the three
 #: either, for #354's last paragraph's reason: this walk counts refusals, not arithmetic.
-MODULES = 231               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 279         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 90    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **231 -> 232 with [#410](https://github.com/aseeber/PyFiji/issues/410)**, and all three move
+#: by one, which had last happened at #338:
+#:
+#:     new         ij1/avi_writer.py                      -- one row, and it refuses
+#:     new raise   avi_writer._refuse                     -- whole-body
+#:
+#: The one raise is `_refuse`, whole-body by construction and authored once, which is the
+#: convention since #306. **Three callers reach it and none of them is counted**: `run` (the
+#: row's door, at `ij.io.SaveDialog`), `_write_compressed_frame` (the `javax.imageio` arm) and
+#: `write_image`'s composite/hyperstack/overlay guard. That is the shape this pin is for —
+#: `REFUSING_DEFS` counts where a refusal is *authored*, and a module whose 631-line subject is
+#: otherwise transcribed byte for byte still costs exactly one.
+MODULES = 232               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 280         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 91    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

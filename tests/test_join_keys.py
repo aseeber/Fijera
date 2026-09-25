@@ -460,9 +460,9 @@ def test_the_population_is_four_times_the_tickets_figure():
     # here that brackets a value the oracle **wrote** — `Toolbar.backgroundColor` is planted
     # white by reflection for half the cases, and `measure()` refuses a table whose two cells
     # disagree.
-    assert len(found) == 120
-    assert len({s.tool for s in found}) == 56
-    assert len(jk.groups(found)) == 95
+    assert len(found) == 121
+    assert len({s.tool for s in found}) == 57
+    assert len(jk.groups(found)) == 96
     assert len(jk.accumulators()) == 25
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1042,7 +1042,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "120 sites in 56 file(s), 95 groups" in out
+    assert "121 sites in 57 file(s), 96 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

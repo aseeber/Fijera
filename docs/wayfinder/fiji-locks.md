@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 54 |
+| neither | nothing shared | 55 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -710,6 +710,24 @@ refuses when the two disagree. The setter is avoided on purpose —
 chances for a headless JVM to reach for a peer — so the field is written directly and this
 entry's whole claim to *neither* rests on that. Findings in
 `docs/wayfinder/stack-combiner-rows.md`.
+
+*54 → 55 with [#410](https://github.com/aseeber/PyFiji/issues/410)*, a **twenty-sixth**
+consecutive **neither**, and the first in this bucket whose oracle **writes 34 files to disk**.
+`tools/avi_writer_reference.js` calls `AVI_Writer.writeImage(imp, path, compression, quality)`
+once per specimen per compression and reads every byte back. It touches no window — the chooser
+and the compression dialog are both in `run`, which it never calls — but it is the first entry
+here for which *"nothing shared"* has to be a claim about the **filesystem** rather than about
+the screen or the preference table. The answer is `build/avi-writer-out/`, which is gitignored,
+outside the `build/` path the `fiji-session` lock protects, and named per specimen so two runs
+of the same oracle overwrite each other rather than interleaving.
+
+**And the classification would be wrong for two of its three arms if they ran anywhere else.**
+The PNG and JPEG cases go through `javax.imageio`, which loads the JDK's image-writer service
+providers — a scan of `META-INF/services` on the classpath. Under this launcher that classpath
+is one jar, so the providers are the JDK's own and the bytes are reproducible from the JDK
+version alone; inside a Fiji they would be whatever the plugin jars register. That is not a lock
+question and it is on this list anyway, because it is the same shape as one: *an oracle's answer
+depends on what else is loaded.* Findings in `docs/wayfinder/avi-writer-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

@@ -1261,7 +1261,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `(2, 2, ...)` here with **three**, so the smallest of the four is the one whose grid has
     # an empty cell. An entry that is ranked by row count is not ranked by how much of the
     # widget its rows need.
-    assert sum(counts) == len(live) == 128, (
+    # **128 -> 129 with [#410](https://github.com/aseeber/PyFiji/issues/410)**, one label on
+    # `ij.io.SaveDialog`, which goes from eleven rows to **twelve** and is now the largest
+    # entry in the queue by five. The cited file is `AVI_Writer.java`, the refusing class's
+    # own, so this is #452's plain case a third time — and it is the case that shows what the
+    # plainness costs a reader. The other eleven are `ij.plugin.filter.Writer` at eleven
+    # arguments, so the entry looked like one class's row count; this twelfth is a different
+    # class, and the number it moves does not say that the eleven are one `arg.equals` chain
+    # and this one is 631 lines whose every byte already agrees with ij1. A queue ranked by
+    # row count ranks what a mechanism *unblocks*, not what is behind each row.
+    assert sum(counts) == len(live) == 129, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
