@@ -741,9 +741,18 @@ POPULATION = {
     # comparison has no gate to count — the table is one row per call and one column per
     # answer, so `compare` keeps a single `by_column` tally and nothing keyed on a refusal
     # sentence. A row whose port refuses nothing is a row with no prose key.
-    "sites": 120,
-    "groups": 95,
-    "files": 56,
+    # [#410](https://github.com/aseeber/PyFiji/issues/410), the **twenty-seventh**
+    # consecutive `read_env` and the fourteenth in a row of the plainest shape: one new
+    # survey, one new env table, one site, one group, one file. It holds `accumulators` at
+    # 25 for #387's reason from the other side — `avi_writer_survey.compare` *does* have a
+    # gate, twenty-three calls of it, and still keeps no counter keyed on the refusal,
+    # because the gate there is an **assertion** rather than an excused cell: a gated row
+    # either refuses as recorded or it is a failure, so there is nothing to tally per
+    # reason. Every gated survey since #368 has kept a prose key; this is the first whose
+    # gate makes one unnecessary.
+    "sites": 121,
+    "groups": 96,
+    "files": 57,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -797,8 +806,11 @@ POPULATION = {
     # **#387 moves them by one**, the twenty-sixth: `stack-combiner-env.tsv` is new and
     # `stack_combiner_survey.read_reference` keys on nothing, the same shape a sixteenth time
     # running.
-    "measured": 90,
-    "tables": 90,
+    # **#410 moves them by one**, the twenty-seventh: `avi-writer-env.tsv` is new and
+    # `avi_writer_survey.read_reference` keys on nothing, the same shape a seventeenth time
+    # running.
+    "measured": 91,
+    "tables": 91,
     "colliding": 1,
 }
 
@@ -1188,6 +1200,17 @@ KEYED = (
     # `measure()` refuses when the two cells disagree.
     Keyed('stack_combiner_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-combiner-env.tsv'),
+    # [#410](https://github.com/aseeber/PyFiji/issues/410)'s, the **twenty-seventh**
+    # consecutive `read_env`, and the first whose table carries the *before* and *after* of a
+    # static the subject writes on every call. `jpegQuality.before` and `jpegQuality.after`
+    # bracket `AVI_Writer.writeImage:146`, which clamps its argument into
+    # `private static int jpegQuality` — so a second call inherits the first's quality, and a
+    # table that recorded only the end state could not have said which call put it there.
+    # Every other env table here brackets something the oracle deliberately changed and put
+    # back (#387's `Toolbar.backgroundColor`); this one brackets something the **subject**
+    # changes and does not.
+    Keyed('avi_writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:avi-writer-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

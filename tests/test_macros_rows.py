@@ -779,7 +779,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `GenericDialog`. Three of the five entries above describe a class that is *about* the
     # fork and names neither counted class; this one describes a class that simply is not, and
     # the denominator moves for both alike.
-    assert (recorder_hits, total) == (48, 231)
+    # **#410 moves the denominator alone too, and it is the dullest case with a twist.**
+    # `ij1/avi_writer.py` reaches `ij.macro`'s fork at one statement — `show_dialog` calls
+    # `Macro.getOptions` and `Macro.setOptions` (`AVI_Writer.java:116`, `:121`) and rewrites
+    # the options string twice on the way through — and still names **neither** counted
+    # class, because it goes through `pyfiji.ij1.macro` rather than through `ij.Recorder` or
+    # `ij.macro.Interpreter`. That is this pin's blind spot from a **sixth** direction, and
+    # the sharpest: a file that silently edits what a macro said is a file with a strong
+    # claim on the word *recorder*, and neither word appears in it.
+    assert (recorder_hits, total) == (48, 232)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

@@ -77,7 +77,8 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
+from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
+                        background_subtracter,
                         batch_converter, batch_measure,
                         batch_processor, benchmark, binary, binner, browser_launcher,
                         calibration_bar, calibrator, canvas_resizer, channel_arranger,
@@ -5513,6 +5514,34 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # above it, `TICKETS` as well — a row that runs leaves the
                                   # backlog where a row that names a mechanism stays in it.
                                   - len(stack_combiner.MENU_ROWS)
+                                  # **`- len(avi_writer.MENU_GAPS)` as of
+                                  # [#410](https://github.com/aseeber/PyFiji/issues/410)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **tenth** `MENU_GAPS` term here, and the first whose
+                                  # class is transcribed byte for byte and still refuses.
+                                  # `- len(z_axis_profiler.MENU_GAPS)` is the nearest shape
+                                  # and this is its opposite: that class stops *inside* the
+                                  # method a click calls, so a `MENU_ROWS` entry would have
+                                  # claimed a row that raises before it returns. This one
+                                  # stops one statement into `run` at `ij.io.SaveDialog` and
+                                  # everything under the chooser — `writeImage`, 300 lines of
+                                  # RIFF — agrees with ij1 on every byte of 11 files.
+                                  #
+                                  # So the term is the arithmetic's clearest case of the
+                                  # distinction the buckets are for: the *row* moved one step
+                                  # and the *class* moved all the way, and no pin here can
+                                  # tell those apart. It joins the eleven
+                                  # `ij.plugin.filter.Writer` rows already waiting on that
+                                  # chooser, which makes `File ▸ Save As` twelve rows behind
+                                  # one mechanism and the largest such group in the queue.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #452's and #354's reasons: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`. `destination_check.py` reads
+                                  # 55 → 54 still somebody's to build.
+                                  - len(avi_writer.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

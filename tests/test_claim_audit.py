@@ -1466,7 +1466,24 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # #340's reason, that the mechanism alone would not say which row. What the pair
             # adds is that the argument is now **four** rows deep on one mechanism and the
             # method is still the only thing in the sentence telling them apart.
-            "Calibration" + "Bar.showDialog"})
+            "Calibration" + "Bar.showDialog",
+            # **#410's one, and it is this shape's limit case: the method the sentence names
+            # is transcribed and its body is the refusal.**
+            # `File ▸ Save As ▸ AVI... ` stops at `ij.io.SaveDialog`, and the ruling says
+            # *where* — `AVI_Writer.run:96` — so a reader meeting it learns the chooser is one
+            # statement past the compression dialog rather than at the class door.
+            # `ij1/avi_writer.py` has a `def run`, so `transcribes` answers yes.
+            #
+            # Every entry above names a method the port builds and then stops inside:
+            # `Profiler.doOptions` lays out sixteen `gd.` calls first, `CalibrationBar
+            # .showDialog` eleven. This `run` builds **nothing** — its body is `_refuse()` —
+            # and the name is still owed, because what makes the sentence worth reading is
+            # the class underneath it: `writeImage` is 300 statements and agrees with ij1 on
+            # every byte of eleven files, and the row cannot reach it. So the set gains a name
+            # for a method that is a single raise, and #340's argument survives the inversion
+            # — the method is what tells a reader which of the **twelve** rows on this
+            # mechanism the sentence is about, and here it does that while doing nothing else.
+            "AVI_" + "Writer.run"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

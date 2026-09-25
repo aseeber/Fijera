@@ -215,5 +215,14 @@ class Writer:
 #: `BUILT_LABELS` to be a subset of. `executer.register_menu_rows` is what puts these on
 #: screen, so a gap can only ever answer a label ij1's command table has — and the two rows
 #: of this submenu that are **not** this class, `Image Sequence... ` and `AVI... `, are
-#: `stack_writer`'s and `avi_reader`'s and name different mechanisms entirely.
+#: `stack_writer`'s and `avi_writer`'s.
+#:
+#: **`AVI... ` was attributed to `avi_reader` here until
+#: [#410](https://github.com/aseeber/PyFiji/issues/410), and it names the same chooser these
+#: eleven do.** The mistake was one letter of a class name and it was not harmless: the
+#: reader's row is `File ▸ Import ▸ AVI...` with no trailing space, its gap is
+#: `IJ.getDirectory("downloads")`, and *"name different mechanisms entirely"* was true of the
+#: reader and false of the writer. So this submenu is **twelve** rows behind `ij.io.SaveDialog`
+#: rather than eleven, and the sentence that undercounted it was the one asserting the
+#: opposite.
 MENU_GAPS = {LABELS[arg]: NOT_TRANSCRIBED[arg] for arg in ARGUMENTS}
