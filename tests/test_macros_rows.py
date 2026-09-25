@@ -793,7 +793,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `Recorder` call anywhere in them. #387's entry is the nearest and it still reaches the
     # fork *through* a dialog; this row has no dialog to reach it through, so the click is
     # the same statement for the same statement whether a macro is running or not.
-    assert (recorder_hits, total) == (48, 233)
+    # **#408 moves the denominator alone, and it is #410's twist restated with the fork
+    # *read* rather than rewritten.** `ij1/xy_coordinates.py` asks `macro.get_options()` at
+    # `takes_selection_door` — `XYCoordinates.java:26` — and that reading is the whole of the
+    # row's headline finding, because `:27`'s other half asks `IJ.isMacro()` instead and the
+    # two disagree. So a module whose *subject* is the macro fork names neither counted class
+    # again, for #410's reason exactly: `pyfiji.ij1.macro` is not `ij.Recorder` and not
+    # `ij.macro.Interpreter`. Sixth blind spot, second instance, and the first where what the
+    # module does with the fork is the thing the ticket was about.
+    assert (recorder_hits, total) == (48, 234)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -809,7 +817,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # commented out. So the word search counts a sentence whose whole content is *ij1 wrote this
     # name and no live statement reads it* — the entry above counts *this is absent*, and
     # between them the pair covers both ways a name can be in a file that does not use it.
-    assert interpreter_hits == 31
+    # **31 -> 32 with [#408](https://github.com/aseeber/PyFiji/issues/408)**, the new module
+    # again and a **fourth** way a name reaches a file that does not use it.
+    # `ij1/xy_coordinates.py` names `Interpreter` because it quotes `IJ.isMacro()` whole —
+    # `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`) — and the quote is
+    # load-bearing rather than decorative: `XYCoordinates.java:27` reads that predicate and
+    # `:26` reads `Macro.getOptions()`, and the row's headline finding is that those two ask
+    # different questions one line apart. So the disjunct has to be on the page for the
+    # sentence to be true, and `ij1/ij.py:784-802` records that PyFiji's half of it is
+    # permanently false.
+    #
+    # The three entries above count *this is absent*, *ij1 wrote this and commented out its
+    # only reader*, and now *the name is inside a predicate quoted to be taken apart*. All
+    # four are the same lesson and it is worth restating on the fourth: read both pins as
+    # **modules that mention the class**, never as modules that use it.
+    assert interpreter_hits == 32
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -853,7 +875,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # narrows to 12. It narrowed on a sentence that says ij1 wrote a class name into a field it
     # then reads nowhere, which is the third of the three ways these two numbers move without a
     # caller: an absence, an absence named twice, and now a **dead** name.
-    assert (before, before_interp) == (38, 26)
+    # 26 -> 27 with [#408](https://github.com/aseeber/PyFiji/issues/408), and `before` holds
+    # at 38 — #376's mirror a second time, but **not** for its reason. Every entry above moves
+    # one of these two from a module that is not the landing's own; this one moves it from a
+    # module that *is*, and it still counts here because `TICKET_MODULES` and `LATER_MODULES`
+    # are lists of names written down rather than a derivation. So the gap narrows to 11 on a
+    # file that did not exist when the skip list was last edited, which is what this pair
+    # cannot see and is worth saying once: `before` is *the population minus a literal*, and a
+    # literal only excludes what somebody remembered to put in it.
+    assert (before, before_interp) == (38, 27)
     assert recorder_hits > interpreter_hits
 
 
