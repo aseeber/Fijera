@@ -1588,7 +1588,24 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `remove_named`, `current_color_model`, `statistics_of`, `string_width`, plus two Java
 #: operators — move **none** of the three, which is #452's last paragraph reached again from a
 #: row whose arithmetic is wider than its refusal.
-MODULES = 230               # .py files under src/pyfiji that parse
+#: **230 -> 231 with [#387](https://github.com/aseeber/PyFiji/issues/387), and the other two do
+#: not move at all** — the first landing module in this sequence that adds no refusal of any
+#: kind:
+#:
+#:     new         ij1/stack_combiner.py                  -- one row, and it runs
+#:     new raise   none
+#:
+#: Read against the two entries above, which each cost exactly one whole-body refusal, this is
+#: the third answer a landing can give: `ij.plugin.StackCombiner` is transcribed end to end,
+#: its five methods all have bodies, and the only thing in `run` that can refuse belongs to
+#: somebody else — `rgb_stack_converter.convert_to_rgb`'s `ImageWindow.setNextLocation` raise,
+#: which is already counted and is unreachable from a headless click. So a module can be a
+#: whole menu row wide and move this pin by one and the other two by nought.
+#:
+#: The six transcribed functions it brings — `reset`, `_set_display_mode`, `_background_color`,
+#: `_fill`, and `lut.luts_differ` in a module that already existed — move none of the three
+#: either, for #354's last paragraph's reason: this walk counts refusals, not arithmetic.
+MODULES = 231               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 279         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 90    # of those, the ones `claim_audit.refusing_functions` also sees
 

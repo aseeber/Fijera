@@ -667,6 +667,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     this census reads it**, so the row would produce this same cell with the statement deleted.
     An unanswerable cell is not an unevidenced row; an *answerable* one is not a complete one
     either.
+
+    **Fifty-five to fifty-six with [#387](https://github.com/aseeber/PyFiji/issues/387), and
+    the twentieth reading is the entry above's inverse: the same three keys, and *not* blind.**
+    `Combine...` carries `wins`, `log` and `threw` — the three `cs.PRODUCED` has no channel for
+    — beside **fifteen** it does have, because pass a is a real combination and the census read
+    its pixels, its labels, its title, its window and its undo state. #428's row was
+    unanswerable in all three keys it had; this one is unanswerable in three of eighteen.
+
+    So the list now spans the whole range of *how much* of a cell an unanswerable key spoils,
+    and the reading the two entries make together is that the two questions are independent: a
+    row can be blind because its cell is thin (`Paste Control...`), blind because its cell is a
+    refusal (`Fractal Box Count...`), or merely unanswerable because three of eighteen keys
+    are windows and text. The `log` here is `error()`'s own sentence and the `threw` beside it
+    on pass b is `Macro canceled` — the bit-depth refusal at `StackCombiner.java:24-27`, which
+    means this row's two passes are a combination and a rejection and the instrument can read
+    fifteen keys of the first and none of the second.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -686,7 +702,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 55, "built rows with an unanswerable key in their cell"
+    assert len(unanswerable) == 56, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this

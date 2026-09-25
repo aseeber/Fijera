@@ -112,7 +112,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         roi_defaults_dialog,
                         roi_enlarger, roi_scaler, rotator, salt_and_pepper,
                         scale_dialog, scaler, slicer, specify_roi, straightener,
-                        simple_commands, stack_editor, stack_reverser, stack_statistics,
+                        simple_commands, stack_combiner, stack_editor, stack_reverser,
+                        stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
                         thread_lister, threshold_adjuster, thresholder, transformer,
@@ -5493,6 +5494,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `.claude/ralph/destination_check.py` is the oracle for
                                   # that and it reads 57 → 56.
                                   - len(calibration_bar.MENU_GAPS)
+                                  # **`- len(stack_combiner.MENU_ROWS)` as of
+                                  # [#387](https://github.com/aseeber/PyFiji/issues/387)**,
+                                  # one row off `NotBuilt` and onto `runs`, and the **first
+                                  # of the recent terms whose finding is a guard that is
+                                  # simply absent**. `StackCombiner.java:14` promises the
+                                  # background in every unused area and `:86`/`:121` guard
+                                  # the fill on the dimension perpendicular to the join, so
+                                  # a pair that differs only in **depth** keeps
+                                  # `createProcessor`'s zeros. Nothing here is refused:
+                                  # 844 reference cells over 68 calls agree and the class's
+                                  # five methods are all transcribed.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: `IJ_Props.txt`'s
+                                  # `tools_01` registers a bare class name, so there is no
+                                  # argument to have an unbuilt arm of. It **does** move
+                                  # `BACKLOG_ROWS` and, unlike the three `MENU_GAPS` terms
+                                  # above it, `TICKETS` as well — a row that runs leaves the
+                                  # backlog where a row that names a mechanism stays in it.
+                                  - len(stack_combiner.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -6180,6 +6200,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # thing — a landing can be the first caller to put seven
                                # existing modules on one path and find nothing to repair.
                                + len(projector.MENU_ROWS)
+                               # **`+ len(stack_combiner.MENU_ROWS)` as of
+                               # [#387](https://github.com/aseeber/PyFiji/issues/387)**, one
+                               # row — and the **third** in a row to arrive here having
+                               # discharged nothing of anybody else's. It is the quieter
+                               # entry above again with one difference: this class needed
+                               # `ImageStack.addSlice`, `ImageProcessor.createProcessor`,
+                               # `insert`, `color_value`, `fill` and
+                               # `duplicator.create_image_plus`, every one of them built by a
+                               # row in another submenu, and the only thing it had to add to
+                               # the tree was `LUT.LutsDiffer` — a four-line predicate whose
+                               # single caller in the whole 1.54p tree is `run:30`. So the
+                               # three entries together read: a row can pay for an arm
+                               # another row gains, a row can add a gather nobody asked for,
+                               # and a row can arrive needing one predicate that exists for
+                               # it alone.
+                               + len(stack_combiner.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7147,7 +7183,16 @@ BACKLOG_GROUPS = 52
 #: `NewImage`, `CompositeImage` and `ImageProcessor.resize` — and found nothing in any of them
 #: to narrow or repair. #386 added three functions because what it wanted did not exist; this
 #: one added none, because everything it wanted did.
-BACKLOG_ROWS = 186
+#: **186 → 185 with [#387](https://github.com/aseeber/PyFiji/issues/387)**, one row, and it is
+#: the entry above's ratio a second time with one thing added rather than none — but the thing
+#: is a *predicate nobody else can call*. `LUT.LutsDiffer` (`LUT.java:112-136`) is four lines
+#: whose only caller in the whole 1.54p tree is `StackCombiner.run:30`, so it arrived with this
+#: row and can be reached by no other. Set beside #386's three interpolation functions, which
+#: `resize` and `rotate` had wanted privately for years, the pair brackets what "the landing
+#: added something" can mean: a gather several rows will use, and a predicate exactly one row
+#: ever will. Neither is an absence anybody else was waiting on, which is why this figure moves
+#: by one in both cases and no other row's bucket moves at all.
+BACKLOG_ROWS = 185
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8016,8 +8061,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: five here. If three landings in a row out of one submenu cannot move the submenu unit,
 #: nothing the campaign is doing will, and the entry above's *"as close as this pin can come"*
 #: has now been said three times by three different tickets.
-TICKETS = 62
-TICKETS_BY_CLASS = 41
+#: **62 → 61 with [#387](https://github.com/aseeber/PyFiji/issues/387)**, `_BY_CLASS` 41 → 40
+#: and `_BY_SUBMENU` unmoved at 21 a **fourteenth** consecutive time — and this one is *not*
+#: another draw on `Image ▸ Stacks`. `Image ▸ Stacks ▸ Tools  @ specimen-dependent` loses
+#: `StackCombiner` and keeps two rows behind two classes, `StackPlotter` and `StackReducer`.
+#: The three entries above were three consecutive landings out of one submenu and said that if
+#: *that* could not move the submenu unit nothing would; this is the control for it — a
+#: different submenu, a group going from three rows to two rather than from six to five, and
+#: the same two figures moving by one and none. So the reading is no longer about how often one
+#: key is drawn down: `_BY_SUBMENU` counts tickets whose rows span a submenu and nothing else,
+#: and fourteen landings have now failed to produce one.
+TICKETS = 61
+TICKETS_BY_CLASS = 40
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8378,7 +8433,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # row out of one submenu key, three falls of exactly 1, and `span_only` never once — the
     # ninth entry said the repeat was not evidence either, and the tenth is the one that had the
     # chance to contradict it.
-    assert TICKETS - len(span_only) == 16, "computed, because writing it down went stale twice"
+    # **16 -> 15 with [#387](https://github.com/aseeber/PyFiji/issues/387), an eleventh
+    # instance**, and it breaks the run of three: `ij.plugin.StackCombiner` is one of *three*
+    # classes under `Image > Stacks > Tools  @ specimen-dependent` — the key the seventh
+    # instance drew on and nobody has touched since — leaving `StackPlotter` and `StackReducer`,
+    # and `span_only` is unmoved at 46 for the eleventh time running. So the eleven now cover a
+    # key emptied, keys left with one, three, five and seven, three consecutive draws on one key
+    # and a return to a key three landings old. Every one of them fell by exactly 1 and none of
+    # them moved `span_only`, which is what a gap whose terms are tickets looks like.
+    assert TICKETS - len(span_only) == 15, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
