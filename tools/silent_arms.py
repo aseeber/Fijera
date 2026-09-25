@@ -943,7 +943,25 @@ POPULATION_FLOOR = 350
 #: `docs/wayfinder/projector-reference.tsv` measures both arms and both directions: the 8-bit
 #: interpolate case walks past the first raise and the single-channel hyperstack past the
 #: second.
-ROW_EXPOSURE = 127
+#: **127 -> 128 with [#429](https://github.com/aseeber/PyFiji/issues/429)**, one row —
+#: `Analyze ▸ Tools ▸ Analyze Line Graph`. A ninth consecutive entry of the same shape, and the
+#: first whose absence is reachable on **every** input rather than on a condition: every entry
+#: above it named a pixel type, a checkbox, a selection or a window list that decides whether
+#: the raise fires, and `ij1/line_graph_analyzer.py`'s single raise fires on any image with a
+#: foreground pixel in it. So this one is not an upper bound at all — it is the exposure being
+#: exactly what it says.
+#:
+#: **And it fires on this row's measured cell**, which no entry above it does.
+#: `command-effects.tsv:368` is `OK` on both specimens with a plot window up, and PyFiji
+#: raises on both. That is stated in `docs/wayfinder/line-graph-rows.md` §1a as the price of
+#: the ticket's decision rather than left for this pin to be the only place it appears: the
+#: alternative was a `MENU_GAPS` door, which does not reproduce those two cells either and
+#: additionally puts 315 graded cells of tracing out of a click's reach.
+#:
+#: The one arm that is **not** exposed is the row's quiet ending: `:144-145` returns before the
+#: plot is named when no foreground pixel is found, so an image with nothing in it finishes
+#: normally. `empty` is that specimen and it reads `outcome=NONE` on both sides.
+ROW_EXPOSURE = 128
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -1617,9 +1617,9 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `write_image`'s composite/hyperstack/overlay guard. That is the shape this pin is for —
 #: `REFUSING_DEFS` counts where a refusal is *authored*, and a module whose 631-line subject is
 #: otherwise transcribed byte for byte still costs exactly one.
-MODULES = 232               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 280         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 91    # of those, the ones `claim_audit.refusing_functions` also sees
+MODULES = 233               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 281         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

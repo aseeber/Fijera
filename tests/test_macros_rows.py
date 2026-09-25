@@ -787,7 +787,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `ij.macro.Interpreter`. That is this pin's blind spot from a **sixth** direction, and
     # the sharpest: a file that silently edits what a macro said is a file with a strong
     # claim on the word *recorder*, and neither word appears in it.
-    assert (recorder_hits, total) == (48, 232)
+    # **#429 moves the denominator alone, and it is the sixth blind spot's opposite.**
+    # `ij1/line_graph_analyzer.py` names neither class because `LineGraphAnalyzer.java` has
+    # nothing to name: 262 lines with no `GenericDialog`, no `Macro.getOptions` and no
+    # `Recorder` call anywhere in them. #387's entry is the nearest and it still reaches the
+    # fork *through* a dialog; this row has no dialog to reach it through, so the click is
+    # the same statement for the same statement whether a macro is running or not.
+    assert (recorder_hits, total) == (48, 233)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
