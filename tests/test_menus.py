@@ -112,7 +112,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, projector, rank_filters, raw, resizer,
                         roi_defaults_dialog,
-                        roi_enlarger, roi_scaler, rotator, salt_and_pepper,
+                        roi_enlarger, roi_scaler, roi_writer, rotator, salt_and_pepper,
                         scale_dialog, scaler, slicer, specify_roi, straightener,
                         simple_commands, stack_combiner, stack_editor, stack_reducer,
                         stack_reverser,
@@ -5643,6 +5643,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # one with a trailing space in `File ▸ Import` that is
                                   # **built** and is not on this list at all.
                                   - len(xy_writer.MENU_GAPS)
+                                  # **`- len(roi_writer.MENU_GAPS)` as of
+                                  # [#430](https://github.com/aseeber/PyFiji/issues/430)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **thirteenth** `MENU_GAPS` term here, the fourth in a row
+                                  # naming `ij.io.SaveDialog`, and the props line directly
+                                  # *above* the term before it: `save14` against `save15`.
+                                  #
+                                  # The four consecutive terms are now the same mechanism at
+                                  # four depths, and this one is the shallowest by a distance
+                                  # the others cannot show: the 479-line class under its
+                                  # chooser was transcribed at #123 and graded byte for byte
+                                  # then, so what this landing built below `:42` is a door
+                                  # and four statements. A term here costs the same whether
+                                  # the row brought its own writer or found one already in
+                                  # the tree, which is worth one sentence in the place the
+                                  # cost is counted.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's, #408's and #450's reasons
+                                  # unchanged. `destination_check.py` reads 50 → 49 still
+                                  # somebody's to build, `File ▸ Save As` goes from thirteen
+                                  # rows on this chooser to **fourteen**, and the chooser's
+                                  # whole queue reaches **seventeen labels across four
+                                  # submenus**.
+                                  - len(roi_writer.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

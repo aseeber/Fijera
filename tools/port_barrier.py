@@ -1686,9 +1686,32 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: The two transcribed methods it brings — `Roi.polygon` and `Roi.sub_pixel_resolution`, both
 #: in a module that already existed — move none of the three either, for #354's reason: this
 #: walk counts refusals, not arithmetic.
-MODULES = 236               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 283         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **236 -> 237 with [#430](https://github.com/aseeber/PyFiji/issues/430)**, all three by one
+#: again, and from the props line directly *above* the one before it:
+#:
+#:     new         ij1/roi_writer.py                      -- one row, and it refuses
+#:     new raise   roi_writer._refuse                     -- whole-body
+#:
+#: What this arrival adds to the paragraph above is a **fourth** shape for the same +1, and it
+#: is the one that argues hardest for reading the pin as a count of *authored refusals* rather
+#: than of unbuilt work. Fifty-four lines, one statement a click cannot do — and the 479-line
+#: class under that statement was already transcribed, graded byte for byte, and in the tree
+#: since [#123](https://github.com/aseeber/PyFiji/issues/123). So the increment is identical to
+#: #450's and the amount of new machinery behind it is not comparable: that row brought its own
+#: writer, this one brought a door.
+#:
+#: **The two methods this landing added to `ij1/roi.py` and the door it added to
+#: `ij1/roi_encoder.py` move none of the three.** `Roi.enable_sub_pixel_resolution`,
+#: `Roi.set_fill_color` and `roi_encoder.write` are transcriptions that refuse nothing, which
+#: is #354's reason a third time: this walk counts refusals, not arithmetic and not doors. The
+#: two `roi.py` methods are also the shape #450's paragraph named from the other side — that
+#: landing's new raises were invisible because they were *inside* a refusing def, and these are
+#: invisible because they raise nothing at all. A pin on authored refusals is blind in both
+#: directions, and `docs/wayfinder/roi-writer-rows.md` §3 and §4 are where the two are
+#: measured, because the pin will not say it.
+MODULES = 237               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 284         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

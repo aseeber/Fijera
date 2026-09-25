@@ -783,9 +783,19 @@ POPULATION = {
     # are *no gate*, *a gate that is an assertion*, *nothing to excuse*, *a residue that is a
     # literal* and *nothing counting up*; this is the first survey to hold the pin while
     # carrying two kinds of excuse at once, and it holds it because neither kind is a counter.
-    "sites": 125,
-    "groups": 100,
-    "files": 61,
+    #
+    # **#430 moves the same three by one and holds `accumulators` at 25 for a seventh
+    # reason**, and this one is the plainest of the seven: `roi_writer_survey` has a `GATED`
+    # dict of two rows, and `compare` reports `gated` as `len(GATED) * len(GRADED)` —
+    # arithmetic over two closed literals, computed once, incremented never. The six reasons
+    # above are *no gate*, *a gate that is an assertion*, *nothing to excuse*, *a residue that
+    # is a literal*, *nothing counting up* and *two kinds of excuse, neither a counter*; this
+    # is the first where the excused figure is a **product** rather than a length, which is
+    # worth one line because a product is the shape a reader is likeliest to mistake for a
+    # tally.
+    "sites": 126,
+    "groups": 101,
+    "files": 62,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -854,8 +864,11 @@ POPULATION = {
     # **#450 moves them by one**, the thirty-first: `xy-writer-env.tsv` is new and
     # `xy_writer_survey.read_reference` keys on nothing, the same shape a twenty-first time
     # running.
-    "measured": 95,
-    "tables": 95,
+    # **#430 moves them by one**, the thirty-second: `roi-writer-env.tsv` is new and
+    # `roi_writer_survey.read_reference` keys on nothing, the same shape a twenty-second time
+    # running.
+    "measured": 96,
+    "tables": 96,
     "colliding": 1,
 }
 
@@ -1325,6 +1338,25 @@ KEYED = (
     # can grade more than the arms they happen to take.
     Keyed('xy_writer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:xy-writer-env.tsv'),
+    # [#430](https://github.com/aseeber/PyFiji/issues/430)'s, the **thirty-second**
+    # consecutive `read_env`, and the second in a row with no `pixels.<name>` group —
+    # `RoiWriter.saveRoi` reads a selection and a title off the image and never a pixel. Where
+    # #450 replaced the mirror with two groups, this one replaces it with two *halves of one*:
+    # `roi.<kind>` is the geometry and `attrs.<kind>` is the thirteen fields `RoiEncoder` reads
+    # that are not the outline. The split is not tidiness — everything below this row's chooser
+    # is the encoder, so a specimen differing only in its `scaleStrokeWidth` produces a blob
+    # differing only in bit 8192 of one word, and a mirror that carried geometry alone would
+    # wave it through.
+    #
+    # Its third group is one no table here has had: `sdname.<fname>`, read by `name_check()`,
+    # which is `ij.io.SaveDialog.getFileName()` measured for five basenames. That is a group
+    # about **the mechanism the row refuses at** — the one thing every `ij.io.SaveDialog` entry
+    # in the queue has in common and none of them has ever recorded — and what it grades on the
+    # PyFiji side is one expression, `pathlib.PurePath(f).name`. A key whose joined side is a
+    # standard-library call is still a key, and saying so here is cheaper than discovering it
+    # the day the chooser lands.
+    Keyed('roi_writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:roi-writer-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

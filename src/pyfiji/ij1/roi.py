@@ -745,6 +745,33 @@ class Roi:
             self.scale_stroke_width = True
         self.stroke_width = width
 
+    def set_fill_color(self, colour):
+        """`Roi.setFillColor(Color)`, Roi.java:1984-1988 — **and it clears the other one.**
+
+            fillColor = color;
+            if (fillColor!=null && (isArea()&&!(this instanceof TextRoi)))
+                strokeColor = null;
+
+        Two fields, not one, and the second assignment is the whole reason this is a method:
+        **an area selection cannot carry a fill colour and an outline colour at the same
+        time.** A line can — `isArea()` is false for it — so the same two setters in the same
+        order leave two different objects behind depending on what was drawn.
+
+        That is a byte and not a display detail. `RoiEncoder.java:296-301` writes
+        `STROKE_COLOR` and `FILL_COLOR` as two independent `putInt`s, so a `Roi` carrying both
+        produces a blob ij1 can make for a line and **cannot** make for a rectangle — which is
+        what a plain `roi.fill_color = …` assignment was quietly able to build here until
+        [#430](https://github.com/aseeber/PyFiji/issues/430) measured the pair.
+        `fill` and `linefill` in `docs/wayfinder/roi-writer-reference.tsv` are the two cases.
+
+        NOT TRANSCRIBED: the `instanceof TextRoi` exemption, for `text_roi.py`'s reason —
+        PyFiji's one `Roi` has no text subclass to be an instance of, and `roi_decoder`
+        refuses the subtype on the way in.
+        """
+        self.fill_color = colour                                  # :1985
+        if colour is not None and self.is_area():                 # :1986
+            self.stroke_color = None                              # :1987
+
     def color(self):
         """Roi.getStrokeColor falling back to Roi.getColor — the per-Roi colour
         when one is set, otherwise the preference."""
@@ -935,6 +962,30 @@ class Roi:
         if self.type in (LINE, POINT):                            # Line:655, PointRoi:616
             return True
         return self.sub_pixel                                     # :2368
+
+    def enable_sub_pixel_resolution(self):
+        """`Roi.enableSubPixelResolution()`, Roi.java:2638-2641 — two assignments.
+
+            bounds = new Rectangle2D.Double(getXBase(), getYBase(),
+                                            getFloatWidth(), getFloatHeight());
+            subPixel = true;
+
+        The four getters are `getFloatBounds`' four fields read one at a time
+        (`:2611-2623`, `:2596-2606`), so `float_bounds` above answers all of them and the
+        first statement is a promotion of the integer box **only when there is no float box
+        already** — on a selection that has one it rewrites `bounds` with itself.
+
+        **Its one caller in the tree is a writer, and that is the whole reason this method is
+        worth having as a method.** `RoiEncoder.java:82-83` calls it on any selection whose
+        box reaches past 60000, where the format's signed shorts would wrap — so *saving a
+        ROI changes the ROI*, and a port that promoted into a local would write ij1's bytes
+        and leave a different selection behind. `roi_encoder._write` calls this, and the
+        `huge` case of `docs/wayfinder/roi-writer-reference.tsv` is the measurement: it grades
+        the selection after the save as well as the file
+        ([#430](https://github.com/aseeber/PyFiji/issues/430)).
+        """
+        self.bounds = self.float_bounds()                         # :2639
+        self.sub_pixel = True                                     # :2640
 
     def polygon(self):
         """`Roi.getPolygon()`, Roi.java:558-570 — **the outline as ints**, and its three
