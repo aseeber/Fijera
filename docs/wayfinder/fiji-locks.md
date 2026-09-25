@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 56 |
+| neither | nothing shared | 57 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -753,6 +753,34 @@ That pair — *take the arm, and make the other arm harmless* — is the shape t
 the list, and it is the honest one for a subject with no seam: every entry above it could
 choose not to reach the window, and this one could only choose what happens if it did.
 Findings in `docs/wayfinder/line-graph-rows.md`.
+
+*56 → 57 with [#408](https://github.com/aseeber/PyFiji/issues/408)*, a **twenty-eighth**
+consecutive **neither**, and it is the entry above with its second guard **taken away**.
+`tools/xy_coordinates_reference.js` drives `XYCoordinates.run("")` end to end, and the row
+builds a `ij.gui.GenericDialog` at `:57` — which `extends java.awt.Dialog`, whose
+`Window.init` opens with `GraphicsEnvironment.checkHeadless()`. So `java.awt.headless`, the
+belt #429 wore under its braces, is **unavailable here**: setting it throws out of the
+constructor and the row is never measured at all. Every earlier entry in this bucket that set
+it could; this is the first subject that forbids it.
+
+**What replaces a guard that cannot be set is a bound on being wrong.** Each of the 26 cases
+runs on its own `Run$_…` thread and the driver `join`s it with a twenty-second timeout; a
+thread still alive when that expires is a thread sitting inside a modal `setVisible(true)`, so
+the driver records `TIMEOUT`, flushes what it has and calls `Runtime.halt(1)`, which takes the
+window with it. The thread also refuses to start the row unless `Macro.getOptions()` is
+non-null **and** contains `path=` — the reading `ij.io.SaveDialog:57-79` turns on, stated as a
+precondition rather than assumed. Being wrong therefore costs twenty seconds of a dialog
+nobody is looking at instead of a session somebody has to come and close.
+
+**And the census cell it writes is a different cell from every entry above.**
+`java.awt.Window.getWindows()` counts **17** here, because a `GenericDialog` is a `Window` and
+each full-image case builds one and `dispose()`s it inside `showDialog` — a disposed window
+stays in that list until it is collected. So the raw count is the number of dialogs the run
+built and says nothing about the screen. `env.windows.open` is `isShowing()` over the same
+list and is **0**; `env.windows.constructed` carries the 17 beside it, and `--measure` refuses
+on the first and reports the second. A guard that had counted the wrong one would have been
+red on a run where nothing was ever shown, which is the failure this pair is written against.
+Findings in `docs/wayfinder/xy-coordinates-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

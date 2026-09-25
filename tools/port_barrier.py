@@ -1617,9 +1617,34 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `write_image`'s composite/hyperstack/overlay guard. That is the shape this pin is for —
 #: `REFUSING_DEFS` counts where a refusal is *authored*, and a module whose 631-line subject is
 #: otherwise transcribed byte for byte still costs exactly one.
-MODULES = 233               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 281         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 92    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **232 -> 233 with [#429](https://github.com/aseeber/PyFiji/issues/429)** and all three
+#: moved by one, on `ij1/line_graph_analyzer.py` and its whole-body `_refuse`. That landing
+#: wrote no entry here, which is recorded rather than reconstructed: the pins moved and the
+#: paragraph beside them did not, and the shape of #429's refusal is read off the module
+#: (`line_graph_analyzer.py:143-145`) rather than off a sentence anybody wrote at the time.
+#: A pin whose narrative skips a ticket is the failure mode this block exists to make visible.
+#: **233 -> 234 with [#408](https://github.com/aseeber/PyFiji/issues/408)**, and all three
+#: move by one again — #410's shape exactly, one submenu over:
+#:
+#:     new         ij1/xy_coordinates.py                  -- one row, and it refuses
+#:     new raise   xy_coordinates._refuse                 -- whole-body
+#:
+#: The one raise is `_refuse`, whole-body and authored once, the convention since #306.
+#: **Two callers reach it and neither is counted** — `XYCoordinates.run` at the chooser
+#: `:86` opens, and `XYCoordinates.save_selection_coordinates` at the *second* chooser
+#: `:144` opens. That is the first time this pin has seen a module whose single authored
+#: refusal answers **two statements of ij1's own source**, and it is why #410's closing
+#: sentence generalises rather than repeats: `REFUSING_DEFS` counts where a refusal is
+#: authored, so a class that is stopped twice by one absence costs exactly one, just as a
+#: 631-line class stopped once did.
+#:
+#: The four transcribed module-level functions it brings — `write_coordinates`,
+#: `write_selection_coordinates`, `pixel_values`, `read_dialog` — and
+#: `image_plus.java_float_string` in a module that already existed move none of the three,
+#: for #354's reason: this walk counts refusals, not arithmetic.
+MODULES = 234               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 282         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 93    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

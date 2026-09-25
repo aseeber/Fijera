@@ -1483,7 +1483,38 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # for a method that is a single raise, and #340's argument survives the inversion
             # — the method is what tells a reader which of the **twelve** rows on this
             # mechanism the sentence is about, and here it does that while doing nothing else.
-            "AVI_" + "Writer.run"})
+            "AVI_" + "Writer.run",
+            # **#408's two, and they are the fourth shape and #410's limit case arriving
+            # together — from one sentence, about one row, on the same mechanism.**
+            #
+            #   * `XY` + `Coordinates.run` is `AVI_` + `Writer.run` exactly, one ticket
+            #     later: the sentence says *where* the chooser is — `XYCoordinates.run:86` —
+            #     and `ij1/xy_coordinates.py` has a `def run` whose body is a door test and
+            #     `_refuse()`. What it adds to #410's entry is that this class opens the
+            #     chooser **twice**, so the method name is doing more work than it was
+            #     there: `:86` and `:144` are two doors of one row, and a sentence naming
+            #     only `ij.io.SaveDialog` would leave a reader unable to tell that the one
+            #     they hit depends on whether anything is selected.
+            #   * `Coord` + `inates` is the fourth shape — `Chan` + `nels`' and `Comm` +
+            #     `ands`' exactly. It reaches the sentence inside
+            #     `SaveDialog("Save Coordinates as Text...", …)`, which is `:86` quoted
+            #     verbatim, and `ij1/coordinates.py` is `ij.plugin.Coordinates`, a different
+            #     class in a different submenu that this dialog title has nothing to do with.
+            #     Sharpening means dropping ij1's own statement from a sentence whose content
+            #     is where in that file the row stops, which is `Overlay`'s and `Options`'
+            #     refusal a sixth time.
+            #
+            # **A third name was available and was sharpened away**, which is #327's test
+            # applied at writing time rather than admitted afterwards: the sentence's second
+            # absence first read *"builds an ij.gui.MultiLineLabel for"* and now reads *"builds
+            # a multi-line message label for"*, because `ij.gui.MultiLineLabel` is a declared
+            # entry of `command_survey.MECHANISM_NAMES` and a sentence matching two entries
+            # makes the row's queue position depend on the order of that tuple —
+            # `ij1/compiler.py:423-426`'s rule. So the drop was forced by the *disjointness*
+            # assertion rather than chosen for this set, and it happens to keep a name out of
+            # it. Worth recording because the two pressures point the same way here and will
+            # not always.
+            "XY" + "Coordinates.run", "Coord" + "inates"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

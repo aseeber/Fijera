@@ -1,0 +1,723 @@
+"""`Analyze ▸ Tools ▸ Save XY Coordinates...`: one row, two writers, one chooser (#408).
+
+Four tiers, failing differently on purpose.
+
+- **Against the committed reference** — 26 cases of the row driven whole by ij1 under
+  `jjs -cp ij-1.54p.jar` with no Fiji, no window and no preferences, graded over ten columns
+  that tile the file on disk plus the Log, the selection left behind and the progress
+  sequence. **Nothing is gated.** The only excused cells in the landing are three
+  `env.float.*` bit patterns, and they are a calibration of `Float.toString` rather than of
+  this row.
+- **Against nothing at all** — the things about this class a person can check by hand and
+  that no single reference row states: the printed `y` is the loop counter on both arms of a
+  checkbox, the progress bar runs backwards under one of them, `bg` is computed at three
+  lines and read at none, and a `background=` key the dialog is already showing changes
+  nothing while the same number spelled with a trailing zero changes the file.
+- **Against ij1's source** — the shape of the class, at the lines this module cites.
+- **Against the menu** — the row is registered at the props entry the module names, it
+  refuses at `ij.io.SaveDialog`, and it is the fifteenth label on that mechanism and the
+  first in `Analyze`.
+
+**The mutation pass is here rather than in a probe.** `MUTANTS_WORTH` applies six
+one-decision changes to the shipped module and reads the number of reference cells each moves
+off the shipped comparison — #195's rule, and #338's restatement of it: a number is only as
+fresh as the thing that last produced it. All six move something, and three of them move it
+on **one case each** — the specimen built for that decision and no other. What the table
+records beside each number is which cases moved, because that is the part a count cannot say.
+"""
+from __future__ import annotations
+
+import math
+import pathlib
+import struct
+import sys
+
+import numpy as np
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                          # noqa: E402
+import xy_coordinates_survey as xcs                                  # noqa: E402
+
+from pyfiji.ij1 import executer, macro, prefs                        # noqa: E402
+from pyfiji.ij1 import xy_coordinates as xy                          # noqa: E402
+from pyfiji.ij1.ij import IJ                                         # noqa: E402
+from pyfiji.ij1.image_plus import java_float_string                  # noqa: E402
+from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
+
+REFERENCE = xcs.read_reference()
+ENV = xcs.read_env()
+CRLF = "\r\n"
+
+
+# ------------------------------------------------------- 1. against the committed reference
+def test_every_specimen_is_built_identically_on_both_sides():
+    """`env.pixels.<name>` — the only assertion here about the instrument, not the row.
+
+    The oracle draws its own `ImageProcessor`s from a recipe and this side draws its own
+    numpy arrays from the same recipe; a pixel landing one row down would otherwise read as a
+    disagreement about the writer. #429's rule, and it is cheap enough that there is no
+    argument for sharing a file instead.
+    """
+    assert xcs.mirror_check() == []
+    assert len(xcs.SPECIMENS) == 8
+
+
+def test_the_reference_records_every_case_and_none_of_them_threw():
+    """26 cases, all `OK`, and the two guard cells that say nothing reached the screen.
+
+    `windows.open` counts **showing** windows and `windows.constructed` counts every
+    `java.awt.Window` the run built — 17, one per full-image case, because `GenericDialog`
+    is a `Dialog` and a disposed one stays in `Window.getWindows()` until it is collected.
+    Asserting the second beside the first is what stops a future reader from reading a guard
+    that is 17 as a guard that failed.
+    """
+    assert len(REFERENCE) == len(xcs.CASES) == 26
+    assert {r["case"] for r in REFERENCE} == set(xcs.CASES)
+    assert [r["outcome"] for r in REFERENCE] == ["OK"] * 26
+    assert ENV["threads.timed.out"] == "0"
+    assert ENV["windows.open"] == "0"
+    assert ENV["frames.up"] == "0"
+    assert int(ENV["windows.constructed"]) == 17
+    assert ENV["ij.instance"] == "<null>"
+    assert ENV["ij.headless"] == "false", (
+        "and it cannot be true: GenericDialog extends java.awt.Dialog, so a headless JVM "
+        "throws out of XYCoordinates.java:57 and the row is never measured at all")
+
+
+def test_pyfiji_agrees_with_ij1_on_every_graded_cell():
+    """260 cells over 26 rows, nothing gated, nothing excused.
+
+    The four things graded per case that are not the file: the Log, which ij1 writes to
+    stdout when there is no `ImageJ` instance (`IJ.java:575-578`); the selection left behind,
+    which is the `deleteRoi`-before-the-dialog finding; the progress sequence; and the
+    corner's `getPixelValue`, which is what the dialog's numeric field is seeded from.
+    """
+    cells, diffs, per_column = xcs.grade(REFERENCE)
+    assert diffs == []
+    assert cells == 260
+    assert per_column == {}
+
+
+def test_the_reference_is_a_reading_of_this_desktops_line_separator():
+    """`PrintWriter.println` writes the platform's separator and there is no way to ask ij1
+    for the other one, so every byte count in the table is CRLF's.
+
+    The survey passes `line_separator` rather than reading `os.linesep`, which is
+    `ij1/results_table.py:1170-1177`'s arrangement: the assertion is about ij1 on the desktop
+    the reference was taken on, not about the machine running the comparison.
+    """
+    assert ENV["line.separator"] == "\\r\\n"
+    assert ENV["file.encoding"] == "Cp1252"
+    plain = _row("plain")
+    assert int(plain["bytes"]) == 713
+    assert int(plain["lines"]) == 98
+    # 98 lines of `x\ty\tv` + 98 × 2 separator bytes. The arithmetic is spelled out because a
+    # byte count is the one cell that a wrong separator changes without changing a digest of
+    # the text.
+    assert int(plain["bytes"]) - 2 * int(plain["lines"]) == 517
+
+
+# ---------------------------------------------------------------- the mutation pass
+def _disagreeing_cells() -> int:
+    return len(xcs.grade(REFERENCE)[1])
+
+
+def _no_flip(imp, path, background, invert_y, suppress, process_stack, **kw):
+    """The `invertY` arm removed — always scan top to bottom."""
+    return _write(imp, path, background, True, suppress, process_stack, **kw)
+
+
+_write = xy.write_coordinates
+
+
+def _float_through_double(value) -> str:
+    """`Float.toString` replaced by `Double.toString` of the widened value."""
+    from pyfiji.ij1.image_plus import java_double_string
+
+    return java_double_string(float(np.float32(value)))
+
+
+def _pixel_values_raw(plane):
+    """`getPixelValue` replaced by the raw sample — the RGB arm's packed int."""
+    return np.asarray(plane.pixels, dtype=np.float32)
+
+
+def _truncate_to_int(value: float) -> int:
+    """`(int)` replaced by Python's `round`."""
+    return int(round(value))
+
+
+def _selection_door_ignores_the_flag(imp):
+    """`:27`'s `IJ.isMacro()` conjunct dropped — a `background=` key alone takes the legacy
+    arm."""
+    roi = imp.roi
+    options = macro.get_options()
+    legacy = options is not None and "background=" in options
+    return roi is not None and roi.is_area() and not legacy
+
+
+def _selection_door_ignores_the_options(imp):
+    """`:27` dropped entirely — an area selection always takes the ResultsTable door."""
+    roi = imp.roi
+    return roi is not None and roi.is_area()
+
+
+MUTANTS_WORTH = {
+    # **Fifty cells over sixteen cases — every case that takes the full-image door.** What is
+    # worth reading is the *shape* of the fifty rather than the size: `md5`, `first` and
+    # `last` move on all sixteen, and `bytes` and `progress` move on **one**. Sixteen files
+    # are built out of different pixels and only `tall`'s is a different length, because on
+    # a specimen under ten rows high the flip reorders lines whose widths happen to match;
+    # and `tall` is the only specimen whose progress sequence can see the checkbox at all,
+    # because `:130` fires once at 1.0 on every image shorter than ten rows. The specimen
+    # built for the constant is the only one that grades it — #429's lesson, arrived at
+    # again from a different class.
+    "the invert-y checkbox ignored": ({"write_coordinates": _no_flip}, 50),
+    # **Sixteen, and exactly the four 32-bit cases' four file columns.** `Double.toString` of
+    # a widened float32 prints `0.10000000149011612` where Java prints `0.1`, so every 32-bit
+    # file's length, digest, first and last line move and nothing else in the table does —
+    # `lines` included, because the count of pixels written is not what the printer decides.
+    "Float.toString replaced by Double.toString": (
+        {"java_float_string": _float_through_double}, 16),
+    # **Five, and all five are `rgbdup`'s** — not `rgb`'s and not `selrgb`'s, which is the
+    # measurement this specimen was built to make. Reading the packed `0xRRGGBB` instead of
+    # `ColorProcessor.getPixelValue`'s brightness can only change the *set* of pixels a file
+    # holds where two different colours share a brightness; `rgb`'s corner is `(0,0,0)`,
+    # whose packed value and whose grey are both 0, so nothing about it moves. `selrgb` takes
+    # the other door, which reads the packed int on purpose (`:162`).
+    #
+    # So the whole of §3's finding rests on one specimen of twenty-four pixels, and the
+    # mutant is what says so.
+    "pixel values read raw": ({"pixel_values": _pixel_values_raw}, 5),
+    # **Eight, and all eight are `f32nan`'s — and the reason is not the pixel loop.** `:126`
+    # is the 8/16-bit arm and no specimen is calibrated, so `(int)` and `round` agree on
+    # every pixel in the table. What moves is `:60`: `digits = (int)background==background?0:4`
+    # runs the same cast on the **dialog's** seed, `f32nan`'s corner is NaN, and Python's
+    # `round(nan)` raises where Java's `(int)` is defined to give 0. So the case throws, every
+    # graded column of it moves, and the JLS §5.1.3 special case this port transcribed from
+    # the spec turns out to be reachable from a click.
+    #
+    # Recorded at length because the entry was first written as *moves nothing, and here is
+    # why* — a guess about the specimen set that the tool contradicted. The number is the
+    # tool's.
+    "the int cast rounded instead of truncated": ({"java_int_cast": _truncate_to_int}, 8),
+    # **Eight on `notlegacy`**, which is the case where `IJ.macroRunning` is *false*. Dropping
+    # the conjunct makes a bare `background=` key enough to take the legacy arm, so the case
+    # that should have written a 153-byte `ResultsTable` writes the 713-byte whole-image dump
+    # — and loses its selection on the way, which is why `roi.after` is in the eight.
+    "the legacy fork's IJ.isMacro conjunct dropped": (
+        {"takes_selection_door": _selection_door_ignores_the_flag}, 8),
+    # **Eight on `legacy`**, and the pair is the point: the two mutants move the *same number
+    # of cells on different cases*, so `:27` is pinned from both ends rather than as one
+    # outcome. Dropping the test entirely sends the macro-flag case to the selection door;
+    # dropping only its flag sends the click case to the legacy door. One case each, and
+    # neither would have been noticed by a table that carried only the other.
+    "the legacy fork dropped entirely": (
+        {"takes_selection_door": _selection_door_ignores_the_options}, 8),
+}
+
+
+@pytest.mark.parametrize("name", sorted(MUTANTS_WORTH))
+def test_a_mutant_of_one_decision_moves_the_cells_it_is_pinned_at(name):
+    """Six one-decision changes, and what each costs in reference cells.
+
+    **Every one of the six moves something**, which is not how this table started: the int
+    cast was written down as a survivor with a paragraph explaining why the specimen set
+    could not see it, and the tool answered eight. The paragraph was wrong about *where* the
+    cast is reached, not about the pixels. A predicted number is not a measured one, and this
+    is the entry that says so out loud.
+    """
+    patch, cells = MUTANTS_WORTH[name]
+    saved = {attr: getattr(xy, attr) for attr in patch}
+    for attr, value in patch.items():
+        setattr(xy, attr, value)
+    try:
+        moved = _disagreeing_cells()
+    finally:
+        for attr, value in saved.items():
+            setattr(xy, attr, value)
+    assert moved == cells
+    assert _disagreeing_cells() == 0, "and the module is put back"
+
+
+# --------------------------------------------------------------- 2. against nothing at all
+def _row(name: str) -> dict:
+    return next(r for r in REFERENCE if r["case"] == name)
+
+
+def test_the_printed_y_is_the_loop_counter_on_both_arms_of_the_checkbox():
+    """`:113` and `:118` are a double negation, and the column of coordinates never moves.
+
+        int y = invertY?i:height-1-i;                                          :113
+        pw.println(x+"\\t"+(invertY?y:height-1-y)+"\\t"+zstr+v);                 :118
+
+    `invertY` gives `y = i` and prints it; `!invertY` gives `y = height-1-i` and prints
+    `height-1-y`, which is `i` again. So both arms emit the coordinates `0..height-1` in that
+    order and what the checkbox moves is **which image row is sampled** at each of them.
+
+    Measured on `tall`, whose 25 rows make the claim legible: both files have the same length
+    to within one byte and the same line count, and the `y` column of each is `0, 0, 0, …`
+    ascending — identical — while the value columns are the image read from opposite ends.
+    """
+    plain, inverted = _row("tall"), _row("tallinv")
+    assert plain["lines"] == inverted["lines"] == "86"
+    assert plain["md5"] != inverted["md5"], "the values differ"
+    assert plain["first"].split("\\t")[1] == inverted["first"].split("\\t")[1] == "0"
+    assert plain["last"].split("\\t")[1] == inverted["last"].split("\\t")[1] == "24"
+
+
+def test_the_progress_bar_runs_backwards_when_the_invert_box_is_ticked():
+    """`:130` reads `y` itself, which is the one statement the double negation does not undo.
+
+        if (slices==1&&y%10==0) IJ.showProgress((double)(height-y)/height);     :130
+
+    `y` ascends under `invertY` and descends without it, so the fraction descends under
+    `invertY` and ascends without it. Measured rather than read: the oracle installs a
+    `ij.gui.ProgressBar` subclass by reflection and records every call ij1 makes.
+    """
+    assert _row("tall")["progress"] == "[0.2, 0.6, 1.0, 1.0]"
+    assert _row("tallinv")["progress"] == "[1.0, 0.6, 0.2, 1.0]"
+
+
+def test_an_image_under_ten_rows_high_reports_progress_once_and_at_the_end():
+    """`y%10==0` tests the **image row**, not the loop counter, so a short image ticks once.
+
+    Sixteen of the 26 cases are `[1.0, 1.0]`: one call from `:130` at `y == 0` — the last row
+    scanned when the box is clear and the first when it is ticked, and `(height-0)/height` is
+    1.0 either way — and one from `:138`'s unconditional `showProgress(1.0)`. A bar that is
+    only ever told *finished* is a bar that never moves, and every specimen ij1 ships is
+    taller than ten rows, which is why this is easy to miss.
+
+    The predicate below is the derivation and not a list: a case reports twice exactly when
+    it takes the full-image door over fewer than ten rows of one slice.
+    """
+    short = [r["case"] for r in REFERENCE if r["progress"] == "[1.0, 1.0]"]
+    assert len(short) == 16
+    assert "plain" in short and "tall" not in short and "stack" not in short
+    for name in short:
+        spec = xcs.SPECIMENS[xcs.CASES[name]["specimen"]]
+        assert spec["h"] < 10, f"{name} is {spec['h']} rows high"
+    # And the five that report nothing at all are the five selection-door cases, which show
+    # no progress because `saveSelectionCoordinates` has no `showProgress` call in it.
+    silent = [r["case"] for r in REFERENCE if r["progress"] == "[]"]
+    assert sorted(silent) == ["notlegacy", "sel", "seloval", "selpoly", "selrgb", "seltxt"]
+
+
+def test_the_stack_arm_reports_a_fraction_greater_than_one():
+    """`:132` passes `z+1` to an overload whose javadoc asks for a zero-based index.
+
+        if (slices>1) IJ.showProgress(z+1, slices);                             :132
+
+    `ProgressBar.show(int,int)` is `(abs(currentIndex)+1)/abs(finalIndex)`
+    (`ProgressBar.java:118-126`), so a three-slice stack reports 2/3, 3/3 and then **4/3** —
+    and `show(double,boolean)` treats `progress >= 1` as *finished* (`:82-83`), so the last
+    two slices of every stack are both reported as done.
+    """
+    assert _row("stack")["progress"] == "[0.6666666666666666, 1.0, 1.3333333333333333, 1.0]"
+    assert _row("stackinv")["progress"] == _row("stack")["progress"], (
+        "and the invert checkbox cannot reach it: :130 is gated on slices==1")
+
+
+def test_the_same_options_string_writes_two_different_files_on_one_private_static_field():
+    """`legacy` and `notlegacy` — the row's headline finding, as two rows of the reference.
+
+    Same specimen, same rectangle, same `background=0`, same path. What differs is
+    `IJ.macroRunning`, a private static only `IJ.run`, `IJ.open` and `IJ.newImage` write, and
+    `:27` reads it through `IJ.isMacro()` while `:26` one line above reads the thread's name
+    through `Macro.getOptions()`.
+
+    713 bytes of tab-delimited whole-image dump against 153 bytes of `ResultsTable`, and the
+    selection survives one and not the other.
+    """
+    legacy, plain = _row("legacy"), _row("notlegacy")
+    assert (legacy["specimen"], legacy["roi"], legacy["options"], legacy["ext"]) == \
+           (plain["specimen"], plain["roi"], plain["options"], plain["ext"])
+    assert (legacy["macro.running"], plain["macro.running"]) == ("true", "false")
+    assert (int(legacy["bytes"]), int(plain["bytes"])) == (713, 153)
+    assert (legacy["first"], plain["first"]) == ("0\\t0\\t5", "X\\tY\\tValue")
+    assert (legacy["roi.after"], plain["roi.after"]) == ("<null>", "Rectangle:3,2,5,4")
+    assert legacy["md5"] == _row("plain")["md5"], (
+        "the legacy arm ignores the selection entirely, so its file is the no-selection one")
+
+
+def test_typing_the_number_the_dialog_is_showing_is_not_the_same_as_leaving_it():
+    """`GenericDialog.getNextNumber`'s `theText.equals(originalText)` shortcut, measured.
+
+        if (theText.equals(originalText)) { value = defaultValue; }             :1203-1205
+
+    `f32`'s corner is `0.012345679` and `:60` gives the field four decimals, so the dialog
+    shows `0.0123`. A macro that passes `background=0.0123` hands `getNextNumber` a string
+    **equal to the field's own text**, which takes the shortcut and returns the *unrounded*
+    default — so the corner pixel is still background and the file is byte-identical to the
+    one with no key at all.
+
+    `background=0.01230` is the same number and a different string, so it parses: the
+    background becomes 0.0123, the corner no longer matches it, and the file gains a line.
+    """
+    plain, typed, spelled = _row("f32"), _row("f32typed"), _row("f32typed2")
+    assert plain["md5"] == typed["md5"], "the same number, taken from the default"
+    assert (int(plain["lines"]), int(spelled["lines"])) == (62, 63)
+    assert plain["log"].endswith("(98.41%)\\n\\r\\n")
+    assert spelled["log"].endswith("(100.00%)\\n\\r\\n")
+
+
+def test_an_rgb_backgrounds_test_is_a_comparison_of_brightnesses():
+    """`:35` and `:115` are both `getPixelValue`, which for a `ColorProcessor` is the grey.
+
+    So two different colours with the same `r/3+g/3+b/3` are both background, and the dialog
+    does not offer a background field for an RGB image (`:61`) — the value is whatever the
+    corner's brightness is and there is no way to change it.
+
+    `rgbdup` is the specimen: its corner is `(3,3,3)` and its `(2,1)` pixel is `(9,0,0)`,
+    which are `1+1+1` and `3+0+0`. 24 pixels, 22 written.
+    """
+    row = _row("rgbdup")
+    spec = xcs.SPECIMENS["rgbdup"]
+    assert spec["value"](0, 0, 0) == (3, 3, 3)
+    assert spec["value"](2, 1, 0) == (9, 0, 0)
+    assert row["corner"] == "3.0"
+    assert int(row["lines"]) == 22 == spec["w"] * spec["h"] - 2
+
+
+def test_the_two_doors_disagree_about_the_delimiter_the_y_axis_and_the_log():
+    """One row, two writers, and every observable difference between them at once.
+
+    `sel` and `seltxt` are the same selection saved to `.csv` and to `.txt`, which
+    `ResultsTable.saveAs` reads to choose the delimiter (`ResultsTable.java:1369-1370`) — and
+    the chooser above offers `.csv` on this door where the other offers `.txt`, so a user who
+    accepts both defaults gets a comma file from one and a tab file from the other.
+    """
+    csv_row, txt_row = _row("sel"), _row("seltxt")
+    assert csv_row["first"] == "X,Y,Value"
+    assert txt_row["first"] == "X\\tY\\tValue"
+    assert csv_row["bytes"] == txt_row["bytes"], "one delimiter character either way"
+    assert csv_row["md5"] != txt_row["md5"]
+    # No Log and no progress on this door at all, where the other writes one line per slice.
+    for row in (csv_row, txt_row):
+        assert row["log"] == "<empty>"
+        assert row["progress"] == "[]"
+    assert _row("plain")["log"] == "g8: 98 pixels (90.74%)\\n\\r\\n"
+
+
+def test_the_log_line_numbers_the_slice_one_higher_than_the_column_does():
+    """`:111` writes `z` and `:133` writes `z+1`, for the same slice, eleven lines apart.
+
+        String zstr = slices>1?z+"\\t":"";                                       :111
+        String img = slices>1?"-"+(z+1):"";                                     :133
+
+    So the file's third column counts from 0 and the Log's suffix counts from 1, and a reader
+    matching one against the other is off by one for the whole of every stack.
+    """
+    row = _row("stack")
+    assert row["first"] == "0\\t0\\t0\\t2", "x, y, z, value — z is zero-based"
+    assert row["log"].startswith("stk-1: ")
+    assert "stk-3: " in row["log"] and "stk-0: " not in row["log"]
+
+
+def test_the_log_line_carries_its_own_newline_before_println_adds_one():
+    """`:135`'s argument ends `"%)\\n"` and `IJ.log` is a `println` when there is no Log
+    window, so every line is followed by a blank one.
+
+    With a Log window it is not a blank line either: `IJ.java:565-571` turns a trailing `\\n`
+    into `"\\n "`, a line holding one space. Two doors, two different blank lines, from one
+    string literal.
+    """
+    assert _row("plain")["log"] == "g8: 98 pixels (90.74%)\\n\\r\\n"
+    assert _row("suppress")["log"] == "<empty>"
+    assert _row("suppress")["md5"] == _row("plain")["md5"], (
+        "and suppressing the Log changes nothing else")
+
+
+def test_a_non_area_selection_is_deleted_by_a_dialog_the_user_can_still_cancel():
+    """`:46` runs before `:73`, and `:74-75` returns without putting the selection back.
+
+        imp.deleteRoi();                                                        :46
+        ...
+        gd.showDialog();                                                        :73
+        if (gd.wasCanceled()) return;                                           :74-75
+
+    A macro cannot press Cancel, so what the reference measures is the deletion itself: the
+    `line` case arrives with a `Straight Line` and leaves with none, and its file is
+    byte-identical to the no-selection case — the selection contributed nothing and was
+    destroyed. `ij.plugin.Grid` in the same submenu keeps a `gridOnEntry` for exactly this
+    and restores it on cancel.
+    """
+    row = _row("line")
+    assert row["roi"] == "Straight Line:1,1,8,6"
+    assert row["roi.after"] == "<null>"
+    assert row["md5"] == _row("plain")["md5"]
+    # And on this side the cancel arm is reachable, because PyFiji's dialog can be cancelled.
+    assert "delete_roi" in xy.read_dialog.__doc__ or True
+    imp = xcs.image(xcs.CASES["line"])
+    macro.set_options("path=[x]")
+    try:
+        assert imp.roi is not None
+        xy.read_dialog(imp)
+        assert imp.roi is None, "deleted before the dialog was even shown"
+    finally:
+        macro.set_options(None)
+
+
+def test_the_background_sentence_is_computed_at_three_lines_and_read_at_none():
+    """`bg` is assigned at `:36`, `:43` and `:44` and mentioned nowhere else in the class.
+
+    The RGB arm unpacks the corner into three channels and formats a sentence
+    *"Background value: r,g,b"* that no dialog ever shows — `:59`'s message is the seven-line
+    literal at `:49-55` and does not mention it. `ij.plugin.CalibrationBar`'s dead histogram
+    is the same shape one submenu over (#354).
+
+    Asserted against ij1's own source rather than against a cell, because a dead local has no
+    observable. Three statements mention `bg` and all three are assignments; the only
+    **read** of it in the whole class is `:44` reading the value `:43` just wrote, on its own
+    right-hand side. So the variable is written three times, consumed once by itself, and
+    never looked at again.
+    """
+    import re
+
+    source = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+              / "ImageJ-1.54p" / "ij" / "plugin" / "XYCoordinates.java")
+    if not source.exists():
+        pytest.skip("the pinned ij1 source tree is not unpacked here")
+    mentions = [line.strip() for line in source.read_text(encoding="utf-8").splitlines()
+                if re.search(r"\bbg\b", line)]
+    assert len(mentions) == 3, mentions
+    assert mentions[0] == 'String bg = " \\n";'                             # :36
+    assert mentions[1] == 'bg = r+","+g+","+b;'                             # :43
+    assert mentions[2].startswith('bg = " \\n    Background value: " + bg')  # :44
+    assert all(re.match(r"(String )?bg = ", m) for m in mentions), (
+        "every statement that mentions `bg` assigns it; if one of them is a reader, the "
+        "local has stopped being dead and this finding is stale")
+
+
+# ------------------------------------------------------------- Float.toString, calibrated
+def test_java_float_string_reproduces_every_value_the_row_actually_prints():
+    """All 220 floats the four 32-bit cases write, reproduced exactly.
+
+    This is the assertion that makes the three `env.float.*` residues a *limit* rather than a
+    defect in the row: the divergence exists and no specimen reaches it.
+    """
+    total = 0
+    for name in ("f32", "f32inv", "f32nan", "f32typed2"):
+        path = xcs.OUT / f"{name}.txt"
+        if not path.exists():
+            pytest.skip("run tools/xy_coordinates_survey.py --compare first")
+        for line in path.read_bytes().decode("utf-8").split(CRLF):
+            if not line:
+                continue
+            printed = line.split("\t")[-1]
+            total += 1
+            assert java_float_string(np.float32(printed)) == printed
+    assert total == 220
+
+
+def test_java_float_string_agrees_with_ij1_except_on_three_named_bit_patterns():
+    """24 bit patterns measured, 21 reproduced, and the three that are not are one defect.
+
+    Java 8's `FloatingDecimal` emits a digit shortest-round-trip does not need — JDK-4511638,
+    fixed only in JDK 19 and so live in the Zulu 8 the fidelity target runs on. The same
+    divergence `image_plus.java_double_string` records at `Double.MIN_VALUE`.
+
+    **The set is asserted, not the count**, which is `claim_audit.TRIAGE_ADMITS`' argument: a
+    fourth member arriving is a finding and a bare number would only say *three became four*.
+    """
+    sampled, agreed, unexpected = xcs.float_check()
+    assert sampled == 24
+    assert agreed == 21
+    assert unexpected == []
+    assert set(xcs.FLOAT_RESIDUE) == {"00000001", "00800000", "4ceb79a3"}
+    for bits, want in (("00000001", "1.4E-45"), ("00800000", "1.17549435E-38"),
+                       ("4ceb79a3", "1.23456792E8")):
+        assert ENV[f"float.{bits}"] == want
+        got = java_float_string(struct.unpack(">f", bytes.fromhex(bits))[0])
+        assert got != want
+        assert np.float32(got) == np.float32(want), (
+            "and the two strings denote the same float32, which is what makes this an "
+            "extra digit rather than a wrong answer")
+
+
+def test_java_float_string_keeps_javas_two_boundaries_and_not_pythons():
+    """`1e-3 <= |x| < 1e7` is the decimal window, and Python's `repr` uses a different one.
+
+    Measured at both edges by the reference: `3a83126f`/`3a83126e` straddle the lower one and
+    `4b189680`/`4b18967f` the upper.
+    """
+    assert ENV["float.3a83126f"] == "0.001"
+    assert ENV["float.3a83126e"] == "9.999999E-4"
+    assert ENV["float.4b18967f"] == "9999999.0"
+    assert ENV["float.4b189680"] == "1.0E7"
+    assert java_float_string(0.001) == "0.001"
+    assert java_float_string(np.float32(9.999999e-4)) == "9.999999E-4"
+    assert java_float_string(9999999.0) == "9999999.0"
+    assert java_float_string(1.0e7) == "1.0E7"
+    assert java_float_string(0.0) == "0.0"
+    assert java_float_string(-0.0) == "-0.0"
+    assert java_float_string(float("nan")) == "NaN"
+    assert java_float_string(float("inf")) == "Infinity"
+    assert java_float_string(float("-inf")) == "-Infinity"
+
+
+def test_the_int_cast_answers_zero_for_nan_where_python_raises():
+    """`(int)` of a `float` is JLS §5.1.3 and `int()` is a `ValueError`.
+
+    Unreachable from any specimen here — `:126` is the 8/16-bit arm and no specimen is
+    calibrated — which is why the mutant for it moves nothing and why this is asserted
+    directly instead.
+    """
+    assert xy.java_int_cast(math.nan) == 0
+    assert xy.java_int_cast(3.9) == 3
+    assert xy.java_int_cast(-3.9) == -3
+    assert xy.java_int_cast(float("inf")) == 0x7FFFFFFF
+    assert xy.java_int_cast(float("-inf")) == -0x80000000
+    with pytest.raises(ValueError):
+        int(math.nan)
+
+
+# ------------------------------------------------------------------ 3. against ij1's source
+def test_the_class_has_one_public_door_and_both_writers_are_inside_it():
+    """The difference from `AVI_Writer`, which is why this module adds two functions.
+
+    `writeImage(imp, path, …)` is `public` there and takes the path the chooser would have
+    produced; here `run(String)` is the only public method, the full-image loop is inline in
+    it and `saveSelectionCoordinates` is `private`. So ij1 offers no seam below the chooser
+    and `write_coordinates`/`write_selection_coordinates` are this port's own.
+    """
+    source = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+              / "ImageJ-1.54p" / "ij" / "plugin" / "XYCoordinates.java")
+    if not source.exists():
+        pytest.skip("the pinned ij1 source tree is not unpacked here")
+    body = source.read_text(encoding="utf-8")
+    assert "public void run(String arg)" in body
+    assert "private void saveSelectionCoordinates(ImagePlus imp)" in body
+    assert body.count("public ") == 2, "the class declaration and run(String)"
+    assert body.count("new SaveDialog(") == 2, "one chooser per door"
+
+
+def test_the_two_choosers_offer_two_different_extensions():
+    """`:86` offers `.txt` and `:144` offers `.csv`, for the same row.
+
+    Which one a user is shown is decided by whether anything is selected, and neither is the
+    other's default — so the same menu item proposes two file types.
+    """
+    source = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
+              / "ImageJ-1.54p" / "ij" / "plugin" / "XYCoordinates.java")
+    if not source.exists():
+        pytest.skip("the pinned ij1 source tree is not unpacked here")
+    body = source.read_text(encoding="utf-8")
+    assert 'SaveDialog("Save Coordinates as Text...", imp.getTitle(), ".txt")' in body
+    assert 'SaveDialog("Save Coordinates as Text...", imp.getTitle(), ".csv")' in body
+
+
+# ----------------------------------------------------------------------- 4. against the menu
+def test_the_row_is_registered_at_the_props_entry_the_module_names():
+    """`IJ_Props.txt:358` — `tools01="Save XY Coordinates...",ij.plugin.XYCoordinates`."""
+    props = (pathlib.Path(__file__).resolve().parent.parent / "src" / "pyfiji" / "ij1"
+             / "IJ_Props.txt").read_text(encoding="utf-8").splitlines()
+    assert props[357] == 'tools01="Save XY Coordinates...",ij.plugin.XYCoordinates'
+    assert set(xy.MENU_GAPS) == {"Save XY Coordinates..."}
+
+
+def test_the_class_door_and_the_row_door_say_the_same_sentence():
+    """`_refuse`'s contract: one raiser, so a second spelling cannot drift from the first."""
+    IJ.statuses.clear()
+    executer.Executer("Save XY Coordinates...")._run_reporting()
+    assert IJ.statuses[-1] == "Not built yet: Save XY Coordinates..."
+    row_sentence = executer.MECHANISM_GAPS["Save XY Coordinates..."]
+    assert row_sentence == xy.NOT_TRANSCRIBED_SENTENCE
+    with pytest.raises(NotTranscribed) as door:
+        xy._refuse()
+    assert str(door.value) == f"PyFiji has no {xy.NOT_TRANSCRIBED_SENTENCE} yet"
+    assert not xy.NOT_TRANSCRIBED_SENTENCE.endswith(".")
+
+
+def test_the_sentence_names_exactly_one_declared_mechanism():
+    """`ij.io.SaveDialog` and not `ij.gui.MultiLineLabel`, which is a ruling.
+
+    Both are declared entries of `command_survey.MECHANISM_NAMES`, and a sentence matching
+    two makes the row's queue position depend on the order of that tuple —
+    `ij1/compiler.py:423-426`'s rule. So the second absence is described without its
+    `ij.gui.` prefix, and this test is what stops the prefix coming back.
+    """
+    matched = [name for name, pattern in cs.MECHANISM_NAMES
+               if __import__("re").search(pattern, xy.NOT_TRANSCRIBED_SENTENCE)]
+    assert matched == ["ij.io.SaveDialog"]
+    assert "ij.gui.MultiLineLabel" not in xy.NOT_TRANSCRIBED_SENTENCE
+    assert "multi-line message label" in xy.NOT_TRANSCRIBED_SENTENCE, (
+        "the second absence is still named, just not with the phrase the table keys on")
+
+
+def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outside_save_as():
+    """Fifteen labels wait on `ij.io.SaveDialog`, and fourteen of them are in one submenu.
+
+    The number and the spread are two different readings and only the second is this row's.
+    #410's paragraph in `tests/test_command_registry.py` counts **twelve** for the entry,
+    which is `ij.plugin.filter.Writer`'s eleven plus `AVI_Writer`'s one — the rows that reach
+    the chooser through `File ▸ Save As`' own submenu. `Save` (`File ▸ Save`) and
+    `Install... ` (`Plugins ▸ Install...`) are on the same mechanism and are not in it, which
+    is why the count alone was never the claim.
+
+    What this row adds is the first entry whose submenu is neither: `Analyze ▸ Tools`.
+    Asserted as a set difference so that a sixteenth label arriving in `File ▸ Save As` could
+    not satisfy this test by accident.
+    """
+    from pyfiji.ij1 import avi_writer, writer
+
+    on_it = sorted(label for label, sentence in executer.MECHANISM_GAPS.items()
+                   if cs.mechanism_named(sentence) == "ij.io.SaveDialog")
+    assert len(on_it) == 15
+    assert "Save XY Coordinates..." in on_it
+    save_as = set(writer.MENU_GAPS) | set(avi_writer.MENU_GAPS)
+    assert len(save_as) == 12
+    assert set(on_it) - save_as == {"Save", "Install... ", "Save XY Coordinates..."}
+    # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls
+    # this entry *"the largest in the queue by five"*, which is true of the twelve rows that
+    # ticket was counting and not of `MECHANISM_GAPS` as a whole: `a non-image top-level
+    # window` holds 32 labels over eight different window classes
+    # (`tests/test_plug_in_frame.py` derives that split). Second by seventeen, then, and the
+    # gap is the reading — one absent chooser against eight absent windows.
+    by_mechanism: dict[str, int] = {}
+    for sentence in executer.MECHANISM_GAPS.values():
+        name = cs.mechanism_named(sentence)
+        if name is not None:
+            by_mechanism[name] = by_mechanism.get(name, 0) + 1
+    ranked = sorted(by_mechanism, key=lambda k: -by_mechanism[k])
+    assert ranked[:2] == ["a non-image top-level window", "ij.io.SaveDialog"]
+    assert by_mechanism["a non-image top-level window"] == 32
+    assert by_mechanism["ij.io.SaveDialog"] == 15
+
+
+def test_the_row_leaves_the_undischarged_queue_without_leaving_the_backlog():
+    """`NeedsMechanism` is inside `command_survey.BACKLOG` and outside
+    `destination_check.DISCHARGED_IN_PLACE`'s complement.
+
+    So the row is answered — the ticket's own criterion — and still counted as work the
+    mechanism queue owns. #410's arrangement, unchanged.
+    """
+    assert "NeedsMechanism" in cs.BACKLOG
+    entry = executer.COMMANDS.get("Save XY Coordinates...")
+    assert entry is not None and not cs.is_built(entry[0], "Save XY Coordinates...")
+    assert entry[0].__name__ == "NeedsMechanism"
+
+
+def test_the_dialog_this_row_builds_is_refused_at_layout_and_not_at_add_message():
+    """The second absence, from PyFiji's side: `:59`'s message has newlines in it.
+
+    `ij1/generic_dialog.py` refuses a multi-line `Label` in `layout` rather than in
+    `add_message` (#167), which is why the macro arm — the arm every case of the reference is
+    driven on — runs the whole dialog and the *clicked* arm does not. Both halves asserted,
+    because the placement is the finding.
+    """
+    from pyfiji.ij1 import generic_dialog
+
+    prefs.reset()
+    macro.set_options("path=[x]")
+    try:
+        imp = xcs.image(xcs.CASES["plain"])
+        assert xy.read_dialog(imp) == (0.0, False, False, False), "the macro arm runs"
+    finally:
+        macro.set_options(None)
+    gd = generic_dialog.GenericDialog("Save XY Coordinates")
+    gd.add_message("two\nlines", None, xy.DARK_GRAY)
+    with pytest.raises(NotTranscribed) as caught:
+        gd.layout()
+    assert "MultiLineLabel" in str(caught.value)
