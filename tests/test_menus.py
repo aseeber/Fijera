@@ -114,7 +114,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         roi_defaults_dialog,
                         roi_enlarger, roi_scaler, rotator, salt_and_pepper,
                         scale_dialog, scaler, slicer, specify_roi, straightener,
-                        simple_commands, stack_combiner, stack_editor, stack_reverser,
+                        simple_commands, stack_combiner, stack_editor, stack_reducer,
+                        stack_reverser,
                         stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
@@ -5515,6 +5516,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # above it, `TICKETS` as well — a row that runs leaves the
                                   # backlog where a row that names a mechanism stays in it.
                                   - len(stack_combiner.MENU_ROWS)
+                                  # **`- len(stack_reducer.MENU_ROWS)` as of
+                                  # [#390](https://github.com/aseeber/PyFiji/issues/390)**,
+                                  # one row off `NotBuilt` and onto `runs`, and the **second
+                                  # term here whose finding is a guard that is absent rather
+                                  # than wrong** — `- len(stack_combiner.MENU_ROWS)` six
+                                  # lines up is the first. `StackReducer` reduces along two
+                                  # axes and rescales exactly one: `:100`'s
+                                  # `cal.pixelDepth *= zfactor` is the only calibration
+                                  # statement in the class, so a reduction in T moves
+                                  # nothing, and `Calibration.scaled()` cannot see
+                                  # `frameInterval` at all. Nothing here is refused: 572
+                                  # reference cells over 44 calls agree and the class's four
+                                  # methods are all transcribed.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: `IJ_Props.txt`'s
+                                  # `tools_09` registers a bare class name, so there is no
+                                  # argument to have an unbuilt arm of. It **does** move
+                                  # `BACKLOG_ROWS` and `TICKETS`, #387's shape exactly, and
+                                  # not `BACKLOG_GROUPS` — `Image ▸ Stacks ▸ Tools ` keeps
+                                  # one row behind `ij.plugin.StackPlotter`.
+                                  - len(stack_reducer.MENU_ROWS)
                                   # **`- len(avi_writer.MENU_GAPS)` as of
                                   # [#410](https://github.com/aseeber/PyFiji/issues/410)**,
                                   # one row off `NotBuilt` and onto `NeedsMechanism` — the
@@ -6315,6 +6337,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # one row will ever call, and a row can add a utility that
                                # was never a class here to begin with.
                                + len(line_graph_analyzer.MENU_ROWS)
+                               # **`+ len(stack_reducer.MENU_ROWS)` as of
+                               # [#390](https://github.com/aseeber/PyFiji/issues/390)**, one
+                               # row — and the **fifth** in a row to arrive having discharged
+                               # nothing of anybody else's, which makes the run long enough
+                               # to be the ordinary case rather than a streak. What it adds
+                               # to the tree is not a class, a predicate or a utility but a
+                               # **move**: `image_plus.java_int_cast` is
+                               # `xy_coordinates.java_int_cast`'s body relocated to the
+                               # module that already holds `java_round`, `java_round_to_int`
+                               # and `java_double_string`, because `StackReducer.java:50`
+                               # needed the same JLS §5.1.3 cast and importing it out of a
+                               # row's module would have made `xy_coordinates` a utility
+                               # provider. So the five entries now read: a row can pay for an
+                               # arm another row gains, a row can add a gather nobody asked
+                               # for, a row can add a predicate exactly one row will ever
+                               # call, a row can add a utility that was never a class here,
+                               # and a row can add **nothing at all** and instead give an
+                               # existing function the home a second caller proves it needed.
+                               + len(stack_reducer.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7298,7 +7339,19 @@ BACKLOG_GROUPS = 52
 #: a `tools.py` (`file_saver.py:117`'s rule), and `Extrapolator` is `LineGraphAnalyzer`'s own
 #: inner class. So nothing of anybody else's absence was bought and nothing of anybody else's
 #: was needed — the row was held up by a class it does not reach until `:164`.
-BACKLOG_ROWS = 184
+#: **184 → 183 with [#390](https://github.com/aseeber/PyFiji/issues/390)**, one row, and the
+#: ratio is a **fourth** shape: the landing added nothing and *moved* something. #386's three
+#: interpolation functions were a gather several rows will use, #387's `LUT.LutsDiffer` a
+#: predicate exactly one row can call, #429's two a utility that had never been a class here,
+#: and #376's none at all because everything it wanted existed. `ij.plugin.StackReducer` is
+#: #376's case with one exception: it wanted `image_stack.stack_of`, `set_stack`,
+#: `set_stack_dimensions`, `Stack.add_slice_processor`, `GenericDialog` and
+#: `IJ.show_progress_index`, every one already built, and the one thing it needed twice was a
+#: JLS §5.1.3 `(int)` cast that existed **three times already** under three private names.
+#: So `image_plus.java_int_cast` is `xy_coordinates.java_int_cast`'s body relocated rather
+#: than a fourth copy, and the figure this entry is really about is the one it did not move:
+#: `MODULES` went 234 → 235 and `REFUSING_DEFS` stayed at 282.
+BACKLOG_ROWS = 183
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8184,8 +8237,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: only move `_BY_CLASS`. The entry above called fourteen failures to move `_BY_SUBMENU` a
 #: settled reading; the fifteenth adds nothing to it and is recorded so the count is never
 #: inferred from the streak.
-TICKETS = 60
-TICKETS_BY_CLASS = 39
+#: **60 → 59 with [#390](https://github.com/aseeber/PyFiji/issues/390)**, `_BY_CLASS` 39 → 38
+#: and `_BY_SUBMENU` unmoved at 21 a **sixteenth** consecutive time — and it is #387's control
+#: drawn down one further. `Image ▸ Stacks ▸ Tools  @ specimen-dependent` loses `StackReducer`
+#: and keeps **one** row behind **one** class, `StackPlotter`. #387's entry said the reading
+#: was no longer about how often one key is drawn down; this is the same group going three →
+#: two → one, which is the closest a submenu group can come to emptying without doing it, and
+#: `BACKLOG_GROUPS` therefore holds at 52 as well. Two figures moving by one and two by none.
+TICKETS = 59
+TICKETS_BY_CLASS = 38
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8561,7 +8621,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # instances, twelve falls of exactly 1, `span_only` never once — and the eleventh entry's
     # list of shapes gains nothing from this one, which is the point of recording it rather
     # than of reading it.
-    assert TICKETS - len(span_only) == 14, "computed, because writing it down went stale twice"
+    # **14 -> 13 with [#390](https://github.com/aseeber/PyFiji/issues/390), a thirteenth
+    # instance**, and it is the eleventh's key drawn down again: `ij.plugin.StackReducer` is
+    # the second of the three classes `Image > Stacks > Tools  @ specimen-dependent` held,
+    # leaving `StackPlotter` alone, and `span_only` is unmoved at 46 for the thirteenth time
+    # running. The eleventh entry called a return to a three-landings-old key one of the
+    # shapes the eleven covered; this is a return to the *eleventh's own* key three landings
+    # later, which adds a fourteenth way of being the same fall of exactly 1.
+    assert TICKETS - len(span_only) == 13, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -8670,7 +8737,23 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # Two consecutive landings reducing a two-class key to one, and the pair is the first
     # evidence in this comment that *which* class survives is the fact worth recording rather
     # than the count.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 7
+    #
+    # **7 -> 6 with [#390](https://github.com/aseeber/PyFiji/issues/390)**, and it is the
+    # third consecutive landing of the narrower shape and the first whose survivor is neither
+    # blocked nor already ticketed *in this comment's terms*.
+    # `('submenu', 'Image > Stacks > Tools ', 'specimen-dependent')` held exactly two classes
+    # under the `spans`-only rule -- `ij.plugin.StackPlotter` and `ij.plugin.StackReducer` --
+    # and building the second leaves the key owing a single reference. `len(span_only)` is
+    # unmoved again: the key survives, only its plurality is gone.
+    #
+    # What the third instance adds is a survivor of #414's kind rather than #448's, and the
+    # pair therefore stops being evidence about *which* kind gets left. `Plot XY Profile`
+    # (`IJ_Props.txt:178`, `ij.plugin.StackPlotter`) is plain `NotBuilt` with
+    # [#389](https://github.com/aseeber/PyFiji/issues/389) open on it — buildable, like #414's
+    # survivor and unlike #448's. So of the three landings that have reduced a two-class key
+    # to one, two left a ticket somebody can take and one left a row nobody can, and the count
+    # is the only thing the three have in common.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 6
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under

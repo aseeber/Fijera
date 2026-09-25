@@ -107,7 +107,8 @@ import numpy as np
 from pyfiji.ij1 import generic_dialog, image_processor, macro
 from pyfiji.ij1.float_processor import java_float
 from pyfiji.ij1.ij import IJ, d2s
-from pyfiji.ij1.image_plus import COLOR_RGB, GRAY32, java_float_string
+from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY32, java_float_string,
+                                   java_int_cast)
 from pyfiji.ij1.results_table import ResultsTable
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -167,25 +168,22 @@ def _refuse(sentence=None):
         f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE if sentence is None else sentence} yet")
 
 
-def java_int_cast(value: float) -> int:
-    """`(int)` of a `float`, `:126` — truncation toward zero, `0` for NaN, clamped at both ends.
-
-    Python's `int()` truncates the same way and **raises** on NaN, which is the difference
-    that matters here: `:126` is the arm every 8- and 16-bit image takes, and a *calibrated*
-    one reaches it through `cTable`, where a calibration function is free to answer NaN or an
-    infinity. No specimen in the reference is calibrated, so the three special cases are
-    transcribed from JLS §5.1.3 rather than measured, and this comment is that admission.
-
-    `grouped_z_projector._int_of` is the same cast at a different reader and covers only NaN,
-    because a dialog's numeric field cannot produce an infinity.
-    """
-    if value != value:                                              # NaN
-        return 0
-    if value == float("inf"):
-        return 0x7FFFFFFF
-    if value == float("-inf"):
-        return -0x80000000
-    return int(value)
+# `java_int_cast` — `(int)` of a `float`, `:126`: truncation toward zero, `0` for NaN,
+# clamped at both ends.
+#
+# Python's `int()` truncates the same way and **raises** on NaN, which is the difference that
+# matters here: `:126` is the arm every 8- and 16-bit image takes, and a *calibrated* one
+# reaches it through `cTable`, where a calibration function is free to answer NaN or an
+# infinity. No specimen in the reference is calibrated, so the three special cases are
+# transcribed from JLS §5.1.3 rather than measured, and this comment is that admission.
+#
+# **THE BODY MOVED TO `image_plus.java_int_cast` IN
+# [#390](https://github.com/aseeber/PyFiji/issues/390)**, which needed the same cast for
+# `StackReducer.java:50` and would otherwise have imported it out of a *row's* module or
+# written a fourth copy. The name is still this module's — it comes in at the head with the
+# other `image_plus` names, `:292` and `:449` call it as a module global, and
+# `tests/test_xy_coordinates.py:204`'s mutation fixture rebinds that global — so nothing
+# about this row's reference moved.
 
 
 def pixel_values(plane) -> np.ndarray:

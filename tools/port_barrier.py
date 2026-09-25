@@ -1642,7 +1642,28 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: `write_selection_coordinates`, `pixel_values`, `read_dialog` — and
 #: `image_plus.java_float_string` in a module that already existed move none of the three,
 #: for #354's reason: this walk counts refusals, not arithmetic.
-MODULES = 234               # .py files under src/pyfiji that parse
+#: **234 -> 235 with [#390](https://github.com/aseeber/PyFiji/issues/390), and the other two
+#: do not move at all** — #387's answer a second time, and the second is worth a line because
+#: the class it transcribes has a branch PyFiji cannot execute:
+#:
+#:     new         ij1/stack_reducer.py                   -- one row, and it runs
+#:     new raise   none
+#:
+#: `StackReducer.run:24-29` is `stack instanceof VirtualStack` and
+#: `((VirtualStack)stack).reduce(factor)` under it, and there is no `VirtualStack` in this
+#: package at all (ADR 0007 §5). That is exactly the shape a whole-body `_refuse` is usually
+#: authored for, and it costs nothing here because the branch is **unreachable rather than
+#: unwritten**: `image_stack.Stack.is_virtual` is ij1's own base-class `false`, so no click
+#: can arrive, and a `NotTranscribed` behind a constant-false guard would be a refusal this
+#: walk counted and no user could ever meet. It is a comment at the statement it replaces,
+#: which is the third thing a landing can do with a gap and the first time this block has had
+#: to say so.
+#:
+#: The one transcribed module function it brings — `reset` — moves none of the three, and
+#: neither does `image_plus.java_int_cast`, which is not new arithmetic but
+#: `xy_coordinates.java_int_cast`'s body **moved** to the module where `java_round`,
+#: `java_round_to_int` and `java_double_string` already live.
+MODULES = 235               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 282         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 93    # of those, the ones `claim_audit.refusing_functions` also sees
 
