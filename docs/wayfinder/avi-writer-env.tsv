@@ -1,0 +1,21 @@
+key	value
+jar	ij-1.54p.jar
+instrument	jjs (bundled Zulu 8 JRE), no Fiji running
+prefs.keysBefore	0
+prefs.keysAfter	0
+prefs.loaded	false
+prefs.written	-
+ij.instance	false
+headless	false
+animator.frameRate	7
+jpegQuality.before	90
+jpegQuality.after	90
+endHeadPointer	4096
+no.compression	0
+png.compression	543649392
+jpeg.compression	1196444237
+specimens	11
+rows	34
+rows.ok	34
+rows.threw	0
+cases.threw	1
