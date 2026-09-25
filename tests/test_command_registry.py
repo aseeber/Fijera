@@ -1287,7 +1287,28 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # count ranks what a mechanism unblocks rather than what is behind each row; this row is
     # that sentence read the other way, because landing the chooser unblocks **one** of its
     # two doors and `ij1/xy_coordinates.py`'s `NOT_TRANSCRIBED_SENTENCE` says which.
-    assert sum(counts) == len(live) == 130, (
+    # **130 -> 131 with [#450](https://github.com/aseeber/PyFiji/issues/450)**, one label on
+    # `ij.io.SaveDialog`, which goes from fifteen labels to **sixteen**, thirteen of them
+    # `File ▸ Save As`. Those two figures are read off `cs.live_refusals()` by
+    # `tests/test_xy_writer.py` and are deliberately not an ordinal continuing the paragraphs
+    # above: #410's *"eleven rows to twelve"* counts this submenu and #339's *"twelve labels
+    # to thirteen"* counts the entry, so the sequence of numbers in this comment is two
+    # series interleaved and a new one added by eye would join whichever the reader guessed.
+    # The cited file is `XYWriter.java`, the refusing class's own, so this is #452's
+    # plain case a fifth time, and it is the first arrival that is plain twice over: the
+    # chooser is the row's *only* gap. #410's row had 631 lines of agreement behind it and
+    # #408's had a second mechanism standing in front of the chooser on one of its two doors,
+    # and both paragraphs above are about the queue's number saying nothing of either. This
+    # one is the control for them — `File ▸ Save As ▸ XY Coordinates...` is sixty-five lines
+    # with one fork and nothing else missing, so its `+1` is the whole truth about it, and the
+    # two `+1`s above it are the same increment meaning something else.
+    #
+    # The fourteen are `ij.plugin.filter.Writer`'s eleven, `AVI_Writer`'s one, this one — all
+    # `File ▸ Save As` — and `XYCoordinates`' one in `Analyze ▸ Tools`, plus `File ▸ Save` and
+    # `Plugins ▸ Install...` on the same entry. Two rows of this queue are now labelled
+    # *XY Coordinates* in two different submenus, backed by two unrelated classes, waiting on
+    # the same chooser and writing files that share neither a format nor a delimiter.
+    assert sum(counts) == len(live) == 131, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

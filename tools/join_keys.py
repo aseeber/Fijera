@@ -773,9 +773,19 @@ POPULATION = {
     # disagreements by column into `per_column` and nothing else counts up, because nothing
     # in that table is excused. There is no residue dict to keep and no gated cell to tally
     # -- 572 of 572 agree -- so the counter a prose pin would have to watch does not exist.
-    "sites": 124,
-    "groups": 99,
-    "files": 60,
+    #
+    # **#450 moves the same three by one and holds `accumulators` at 25 for a sixth reason**,
+    # and this one is #408's fourth reason with a gate added rather than a new shape:
+    # `xy_writer_survey` has *both* an excused population and a gated row — `D2S_RESIDUE`, one
+    # value of eighteen, and `GATED`/`POLY_GATED`, one reference row and two env cells — and
+    # all three are **closed literals with their reason beside them**, so `compare` counts
+    # `gated` by arithmetic off `len(GATED)` and never accumulates one. The five reasons above
+    # are *no gate*, *a gate that is an assertion*, *nothing to excuse*, *a residue that is a
+    # literal* and *nothing counting up*; this is the first survey to hold the pin while
+    # carrying two kinds of excuse at once, and it holds it because neither kind is a counter.
+    "sites": 125,
+    "groups": 100,
+    "files": 61,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -841,8 +851,11 @@ POPULATION = {
     # **#390 moves them by one**, the thirtieth: `stack-reducer-env.tsv` is new and
     # `stack_reducer_survey.read_reference` keys on nothing, the same shape a twentieth time
     # running.
-    "measured": 94,
-    "tables": 94,
+    # **#450 moves them by one**, the thirty-first: `xy-writer-env.tsv` is new and
+    # `xy_writer_survey.read_reference` keys on nothing, the same shape a twenty-first time
+    # running.
+    "measured": 95,
+    "tables": 95,
     "colliding": 1,
 }
 
@@ -1289,6 +1302,29 @@ KEYED = (
     # pins against `stack_reducer._factor` so the two sides start a pass from the same memory.
     Keyed('stack_reducer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-reducer-env.tsv'),
+    # [#450](https://github.com/aseeber/PyFiji/issues/450)'s, the **thirty-first** consecutive
+    # `read_env`, and the first whose table has **no `pixels.<name>` group at all** —
+    # `XYWriter.saveXYCoordinates` reads a selection, a title and a calibration off the image
+    # and never a pixel, so the mirror this key has carried since #429 has nothing to digest.
+    # What stands in its place is two groups of recipes, `cal.<name>` and `roi.<kind>`, and
+    # `mirror_check()` reads both: a calibration and a selection are what a specimen *is* for
+    # this row.
+    #
+    # It also carries a **second** calibration-of-a-function group beside #408's, which is the
+    # line worth having. `d2s.<value>` is `IJ.d2s(n,4)` at eighteen doubles, sampled where
+    # `DecimalFormat` and Python's `format` can part company rather than where the four
+    # calibrations happen to land — and one of the eighteen does, which
+    # `xy_writer_survey.D2S_RESIDUE` names. #408's group calibrates a *printer* that every
+    # 32-bit pixel reaches; this one calibrates a *rounder* that every coordinate in every
+    # file reaches, and neither is a property of any case in its own reference.
+    #
+    # And a third group that is neither guard, mirror nor calibration: `poly.<kind>` and
+    # `fpoly.<kind>`, the two outlines of all eleven selections, read by `polygon_check()`.
+    # They are not this row's subject at all — they are `ij.gui.Roi`'s two accessors, recorded
+    # here because `:49` and `:53` reach four overrides between them and no twenty-four files
+    # can grade more than the arms they happen to take.
+    Keyed('xy_writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:xy-writer-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

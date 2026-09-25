@@ -467,9 +467,24 @@ def test_the_population_is_four_times_the_tickets_figure():
     # contribution to the vocabulary is an **absence**: no `windows.constructed` beside
     # `windows.open`, because `Window.getWindows()` answers the garbage collector and four
     # runs of one script gave 12, 9, 11 and 6.
-    assert len(found) == 124
-    assert len({s.tool for s in found}) == 60
-    assert len(jk.groups(found)) == 99
+    # **#450's entry holds `accumulators` for a sixth reason, and it is the first that holds
+    # it while carrying *two* kinds of excuse.** `xy_writer_survey` has a residue dict
+    # (`D2S_RESIDUE`, one value of eighteen) **and** a gated set (`GATED` for a reference row,
+    # `POLY_GATED` for two env cells) -- and all three are closed literals with the reason
+    # beside them, so `compare` reports `gated` as arithmetic off `len(GATED)` and accumulates
+    # nothing. #408 held the pin with a residue that was a literal and #410 with a gate that
+    # was an assertion; this one is both at once, which is the case that says the pin is about
+    # the **shape of the excuse** and not about how many there are.
+    #
+    # Its env table's contribution to the vocabulary is two groups no table here has had:
+    # `cal.<name>`/`roi.<kind>` in place of the `pixels.<name>` mirror -- this row reads no
+    # pixel, so a specimen *is* a calibration and a selection -- and `poly.<kind>`/
+    # `fpoly.<kind>`, which are not about this row at all but about `ij.gui.Roi`'s two
+    # accessors, recorded because one statement of the subject has eight implementations
+    # behind it and twenty-four files reach seven.
+    assert len(found) == 125
+    assert len({s.tool for s in found}) == 61
+    assert len(jk.groups(found)) == 100
     assert len(jk.accumulators()) == 25
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1049,7 +1064,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "124 sites in 60 file(s), 99 groups" in out
+    assert "125 sites in 61 file(s), 100 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

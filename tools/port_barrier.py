@@ -1663,9 +1663,32 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: neither does `image_plus.java_int_cast`, which is not new arithmetic but
 #: `xy_coordinates.java_int_cast`'s body **moved** to the module where `java_round`,
 #: `java_round_to_int` and `java_double_string` already live.
-MODULES = 235               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 282         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 93    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **235 -> 236 with [#450](https://github.com/aseeber/PyFiji/issues/450)**, and all three
+#: move by one — #410's and #408's shape a third time, in the submenu the first of them was
+#: in:
+#:
+#:     new         ij1/xy_writer.py                       -- one row, and it refuses
+#:     new raise   xy_writer._refuse                      -- whole-body
+#:
+#: `REFUSING_DEFS` counts where a refusal is *authored*, and the three paragraphs above have
+#: now said that three ways — a 631-line class stopped once, a class stopped **twice** by one
+#: absence, and this one, which is the simplest case the pin can see: sixty-five lines, one
+#: statement a click cannot do, one caller.
+#:
+#: **The two raises this landing added to `ij1/roi.py` move none of the three**, and that is
+#: the reading worth keeping rather than the increment. `Roi.float_polygon` gained an
+#: `OvalRoi.getFloatPolygon` arm and lost nothing; both new raises are *inside a def that was
+#: already refusing*, so the def is counted once and was counted before. A pin on authored
+#: refusals cannot see a refusal growing an arm, which is the same blindness stated from the
+#: other side by #410's paragraph — and `docs/wayfinder/xy-writer-rows.md` §6 is where the new
+#: arm is measured, because the pin will not say it.
+#:
+#: The two transcribed methods it brings — `Roi.polygon` and `Roi.sub_pixel_resolution`, both
+#: in a module that already existed — move none of the three either, for #354's reason: this
+#: walk counts refusals, not arithmetic.
+MODULES = 236               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 283         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
