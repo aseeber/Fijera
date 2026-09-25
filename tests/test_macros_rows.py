@@ -818,7 +818,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # refuses at. The oracle drives the row under macro options, so the fork is exercised
     # twenty-four times in the reference and named zero times in the module — which is the
     # blind spot stated as plainly as this pin will ever get to state it.
-    assert (recorder_hits, total) == (48, 236)
+    # **#430 moves the denominator alone for a sixth time**, and it is the fifth blind spot's
+    # case rather than the sixth's: `ij1/roi_writer.py` is fifty-four lines with no
+    # `GenericDialog`, no `Macro`, no `Recorder` and no `Interpreter` — the same absence #450's
+    # entry above describes — but its oracle drives the row under macro options **forty-eight**
+    # times, twice a case, because this row is measured by saving twice. The fork is exercised
+    # twice as often as the module before it and named exactly as often: never.
+    assert (recorder_hits, total) == (48, 237)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

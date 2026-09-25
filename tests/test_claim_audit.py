@@ -1147,6 +1147,39 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         four-corner `limit` group disproves — and neither is dropping, because the reader who
         hits the refusal needs to know a path exists that does not.
 
+    **Fifty-four to fifty-six with [#430](https://github.com/aseeber/PyFiji/issues/430)**, two
+    names from one sentence — and the arrival's whole interest is the name that is **not** in
+    it, because it is the *same name* as one of these, one ticket earlier, in the submenu's
+    next row down.
+
+      * `RoiWriter.saveRoi` is `BatchMeasure.run`'s shape — the refusing class's own method,
+        named so the sentence can say **where** the row stops, which is `:42` of eighteen
+        lines. It is `AVI_` + `Writer.run`'s and `XY` + `Coordinates.run`'s entry a third time,
+        on the same mechanism, and it is doing the same work: `ij.io.SaveDialog` now holds
+        seventeen labels and the method is what tells a reader which one the sentence is about.
+      * `RoiEncoder` is the **sixth** shape — a name a ruling gives as the thing PyFiji
+        *already has* — and it is #392's arrival reached from the other direction. That one
+        paid an entry for a sentence made narrower; this one pays for a sentence that says the
+        row's gap is **one statement deep**, because `ij1/roi_encoder.py` has been transcribed
+        and graded byte for byte since [#123](https://github.com/aseeber/PyFiji/issues/123).
+        Sharpening is not available: dropping the name leaves the reader unable to tell a row
+        waiting on a chooser from a row waiting on a file format, which on this entry is the
+        difference between one statement and 479 lines.
+
+    **And `XYWriter.saveXYCoordinates` is not here, for a reason that is about neither the
+    sentence nor the tree.** #450's ruling one props line below names its own method in exactly
+    the shape ruled above, `ij1/xy_writer.py` defines `save_xy_coordinates`, and `transcribes`
+    answers **False** — because `_snake("saveXYCoordinates")` is `save_xycoordinates`, and the
+    acronym in the middle of a camelCase name has nowhere to put the second underscore. So the
+    boundary this set has redrawn four times — by *where the name sits* (#335), by *whose
+    sentence it is* (#301), by *what the sentence is quoting* (#329), and by whether the tree
+    moved under a standing ruling (#325) — has a fifth reading, and it is not a boundary at
+    all: **a name can miss this set because of how it is spelled.** `saveRoi` has no acronym
+    and lands; `saveXYCoordinates` has one and does not. Recorded rather than fixed, for
+    `owed_by_a_prose_ruling`'s own reason: the fix is a rule over English identifiers, which is
+    the guess #171 spent a ticket refusing, and a `_snake` that special-cased runs of capitals
+    would change what every other name in this literal derives from.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -1514,7 +1547,14 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # assertion rather than chosen for this set, and it happens to keep a name out of
             # it. Worth recording because the two pressures point the same way here and will
             # not always.
-            "XY" + "Coordinates.run", "Coord" + "inates"})
+            "XY" + "Coordinates.run", "Coord" + "inates",
+            # **#430's two, and the docstring's paragraph on them is mostly about the third
+            # that is absent.** `Roi` + `Writer.saveRoi` is `AVI_` + `Writer.run`'s entry a
+            # third time, on the same mechanism and doing the same work; `Roi` + `Encoder` is
+            # #392's sixth shape reached from the other side — a name given as the thing
+            # PyFiji *has*, so a reader can tell a row one statement from working from a row
+            # short of a file format.
+            "Roi" + "Writer.saveRoi", "Roi" + "Encoder"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

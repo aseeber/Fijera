@@ -482,9 +482,21 @@ def test_the_population_is_four_times_the_tickets_figure():
     # `fpoly.<kind>`, which are not about this row at all but about `ij.gui.Roi`'s two
     # accessors, recorded because one statement of the subject has eight implementations
     # behind it and twenty-four files reach seven.
-    assert len(found) == 125
-    assert len({s.tool for s in found}) == 61
-    assert len(jk.groups(found)) == 100
+    # **#430's entry holds `accumulators` for a seventh reason, and it is the first where the
+    # excused figure is a *product*.** `roi_writer_survey.compare` reports `gated` as
+    # `len(GATED) * len(GRADED)` — two rows times fourteen columns, computed once off two
+    # closed literals — where the six before it reported a length or a constant. A product
+    # looks more like a tally than a length does, which is exactly why it is worth the line:
+    # what the pin is about is whether anything **increments**, and nothing here does.
+    #
+    # Its env table's contribution to the vocabulary is a group no table here has had:
+    # `sdname.<fname>`, which records `ij.io.SaveDialog.getFileName()` for five basenames.
+    # That is the first cell in this tree measuring **the mechanism a row refuses at** rather
+    # than the row — every `ij.io.SaveDialog` entry in the queue has that chooser in common
+    # and none of them had ever asked it anything.
+    assert len(found) == 126
+    assert len({s.tool for s in found}) == 62
+    assert len(jk.groups(found)) == 101
     assert len(jk.accumulators()) == 25
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1064,7 +1076,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "125 sites in 61 file(s), 100 groups" in out
+    assert "126 sites in 62 file(s), 101 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
