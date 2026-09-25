@@ -772,7 +772,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # (`IJ.java`), so the name is one call away and ij1 never writes it here. That is this
     # pin's blind spot from a **fifth** direction: a file can be *about* the macro fork
     # throughout and name neither class, because the fork is asked through `IJ`.
-    assert (recorder_hits, total) == (48, 230)
+    # **#387 moves the denominator alone as well, and it is the dullest case there is** — which
+    # is worth one line beside the four above because they were all interesting. Neither
+    # `StackCombiner.java` nor `ij1/stack_combiner.py` contains either word: 174 lines that do
+    # not fork on macro-ness at all, do not record, and reach `Macro.getOptions` only through
+    # `GenericDialog`. Three of the five entries above describe a class that is *about* the
+    # fork and names neither counted class; this one describes a class that simply is not, and
+    # the denominator moves for both alike.
+    assert (recorder_hits, total) == (48, 231)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

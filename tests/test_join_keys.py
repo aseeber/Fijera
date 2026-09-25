@@ -448,9 +448,21 @@ def test_the_population_is_four_times_the_tickets_figure():
     # where the two sentences belong to two *different* arms of the same class, each behind two
     # conditions. So the convention now has a table with two reasons, three reasons, and one
     # that counts zero -- every shape a `compare` can take.
-    assert len(found) == 119
-    assert len({s.tool for s in found}) == 55
-    assert len(jk.groups(found)) == 94
+    # **#387 is the twenty-sixth consecutive `read_env` and the first since #368 **not** to
+    # move `accumulators`.** The five entries above trace a convention — three counters, the
+    # third keyed on a refusal sentence — and this one shows what the convention is made of:
+    # `stack_combiner_survey.compare` keeps a single `by_column` tally and no gated counter at
+    # all, because the row it measures reaches no absence and the table is one row per call
+    # with one column per answer rather than one row per cell. #386's entry said the term
+    # counts the *shape* of a `compare` rather than what a run of it holds; this is that
+    # reading's other half, a `compare` whose shape has no room for the prose key. What its env
+    # table adds to the vocabulary is `toolbar.background.unloaded`/`.restored`, the first pair
+    # here that brackets a value the oracle **wrote** — `Toolbar.backgroundColor` is planted
+    # white by reflection for half the cases, and `measure()` refuses a table whose two cells
+    # disagree.
+    assert len(found) == 120
+    assert len({s.tool for s in found}) == 56
+    assert len(jk.groups(found)) == 95
     assert len(jk.accumulators()) == 25
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1030,7 +1042,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "119 sites in 55 file(s), 94 groups" in out
+    assert "120 sites in 56 file(s), 95 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

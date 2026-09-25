@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 53 |
+| neither | nothing shared | 54 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -689,6 +689,27 @@ entry adds to the family: every oracle before it had only the second.
 `finally` between them, so the flag is one of the things every case reads afterwards;
 `useInvertingLut.unloaded` records what an unloaded JVM answered before any case ran. Findings
 in `docs/wayfinder/projector-rows.md`.
+
+*53 → 54 with [#387](https://github.com/aseeber/PyFiji/issues/387)*, a **twenty-fifth**
+consecutive **neither**, and the first whose oracle **writes** into a static rather than reading
+one. `tools/stack_combiner_reference.js` drives `StackCombiner.combineHorizontally` and
+`combineVertically` — not `run`, because `showDialog:140` opens on
+`WindowManager.getIDList()` and that list is fed by `addWindow(Window)`, which takes a peer, so
+the click is the one member of this family that a headless JVM genuinely cannot reach. What it
+does instead is plant `Toolbar.backgroundColor` by reflection for half its cases: the bare JVM's
+background is black, the fill under test writes index 0 on a grey ramp, and
+`ip.createProcessor` has already written zeros there — so on the default the statement and its
+absence are the same pixels.
+
+**That makes the plant part of the measurement rather than part of the setup**, which is the
+`prefs.loaded` family's third form after #374's colours and #409's option word and is why the
+env table carries *two* cells for it: `toolbar.background.unloaded` says what the machine would
+have answered and `toolbar.background.restored` says the oracle put it back, and `--measure`
+refuses when the two disagree. The setter is avoided on purpose —
+`Toolbar.setBackgroundColor:964-968` also calls `repaintTool` and `ColorPicker.update`, two more
+chances for a headless JVM to reach for a peer — so the field is written directly and this
+entry's whole claim to *neither* rests on that. Findings in
+`docs/wayfinder/stack-combiner-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
