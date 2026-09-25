@@ -339,7 +339,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import filler as filler_module
     from pyfiji.ij1 import filters as filters_module
     from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows, transformer
-    from pyfiji.ij1 import fractal_box_counter, unsharp_mask
+    from pyfiji.ij1 import fractal_box_counter, line_graph_analyzer, unsharp_mask
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -409,6 +409,19 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # rest — so a predicate that asked what `setup` *returns* would have to call it before it
     # could classify the row, and calling it is what `IJ.setupDialog` might put a window up
     # for. The question `is_filter` declines to ask is the one that cannot be asked safely.
+    #
+    # **[#429](https://github.com/aseeber/PyFiji/issues/429)'s one is the first row here whose
+    # class reads *none* of the runner's three services**, and it is the limit case of the
+    # entry three up rather than a sixth shape. `LineGraphAnalyzer.setup:26-27` stores `imp`
+    # and returns `DOES_ALL|NO_CHANGES`, and `run(ImageProcessor ip)` then throws its argument
+    # away for `imp.getProcessor()` at `:41` — so the type gate lets everything through by
+    # construction, the single call is all `NO_CHANGES` without `DOES_STACKS` buys, and the
+    # snapshot and the rectangle are both unread. #428's `Fractal Box Count...` asks the
+    # runner for nothing but its type gate; this one asks it for nothing that its flag word
+    # does not already grant. `is_filter` is still right — `setup` exists, so ij1's framework
+    # is what calls this class and the runner is what reproduces that call — which is the
+    # predicate's answer to the question of what a filter is: not what it needs, but who
+    # calls it.
     assert filters == {"Find Maxima...", "Gaussian Blur...", "Apply LUT"} | set(
         image_math.MENU_ROWS) | set(rank_filters.MENU_ROWS) | set(analyzer.MENU_ROWS) | set(
         edm.MENU_ROWS) | set(binary.MENU_ROWS) | set(fft_custom_filter.MENU_ROWS) | set(
@@ -416,7 +429,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         filler_module.MENU_ROWS) | set(salt_and_pepper.MENU_ROWS) | set(
         background_subtracter.MENU_ROWS) | set(transformer.MENU_ROWS) | set(
         unsharp_mask.MENU_ROWS) | set(fractal_box_counter.MENU_ROWS) | set(
-        fft_filter.MENU_ROWS), (
+        fft_filter.MENU_ROWS) | set(line_graph_analyzer.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -433,7 +446,9 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "runner's CONVERT_TO_FLOAT arm takes, and Fractal Box Count... as of #428, the "
         "first row here that asks the runner for nothing but its type gate, and Bandpass "
         "Filter... as of #414, the second row here whose dialog runs inside setup and the "
-        "first whose run reads the rectangle the runner hands it")
+        "first whose run reads the rectangle the runner hands it, and Analyze Line Graph "
+        "as of #429, the first row here that reads none of the runner's three services at "
+        "all because its run discards the processor it is handed")
     # **[#414](https://github.com/aseeber/PyFiji/issues/414)'s one is `Custom Filter...`'
     # sibling — the second `PlugInFilter` here whose dialog runs inside `setup` — and it is
     # the first row in this union for which the runner's `roi` keyword decides the
@@ -579,7 +594,18 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # the measured arm, so the runner takes no snapshot, converts nothing and masks nothing —
     # and the `roi` it passes is what the whole of `filter` is sized from. The entry beside
     # the union above is where that is spelled out.
-    assert len(filters) == 73
+    #
+    # **74 as of [#429](https://github.com/aseeber/PyFiji/issues/429)**, one row, and it
+    # closes the axis the two entries above opened: `Fractal Box Count...` asks the runner for
+    # its type gate alone, `Bandpass Filter...` asks it for the rectangle alone, and
+    # `Analyze Line Graph` asks it for **neither**. `LineGraphAnalyzer.setup:27` returns
+    # `DOES_ALL|NO_CHANGES`, so the type gate refuses nothing, and `run(ImageProcessor ip)`
+    # (`:30-32`) discards its argument for `imp.getProcessor()` — so the rectangle, the mask
+    # and the snapshot are all unread and the one thing the runner does for this row is call
+    # it once. It is still a filter by the only question `is_filter` asks, and it is the
+    # clearest case for asking that question and no other: nothing about what this class
+    # *needs* would have put it here.
+    assert len(filters) == 74
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

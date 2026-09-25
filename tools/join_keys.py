@@ -750,9 +750,16 @@ POPULATION = {
     # either refuses as recorded or it is a failure, so there is nothing to tally per
     # reason. Every gated survey since #368 has kept a prose key; this is the first whose
     # gate makes one unnecessary.
-    "sites": 121,
-    "groups": 96,
-    "files": 57,
+    #
+    # **#429 moves three of the four by one and holds `accumulators` at 25 for a third
+    # reason**, which is worth the line because the first two were about gates: that survey
+    # has **no** gate at all — the row's only absence is `ij.gui.Plot` and every number
+    # below it is returned — so there is neither a per-group counter nor a per-reason one to
+    # keep. #387 held it with a gate that was an assertion; #410 held it the same way; this
+    # holds it by having nothing to excuse.
+    "sites": 122,
+    "groups": 97,
+    "files": 58,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -809,8 +816,11 @@ POPULATION = {
     # **#410 moves them by one**, the twenty-seventh: `avi-writer-env.tsv` is new and
     # `avi_writer_survey.read_reference` keys on nothing, the same shape a seventeenth time
     # running.
-    "measured": 91,
-    "tables": 91,
+    # **#429 moves them by one**, the twenty-eighth: `line-graph-env.tsv` is new and
+    # `line_graph_survey.read_reference` keys on nothing, the same shape an eighteenth time
+    # running.
+    "measured": 92,
+    "tables": 92,
     "colliding": 1,
 }
 
@@ -1211,6 +1221,17 @@ KEYED = (
     # changes and does not.
     Keyed('avi_writer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:avi-writer-env.tsv'),
+    # [#429](https://github.com/aseeber/PyFiji/issues/429)'s, the **twenty-eighth**
+    # consecutive `read_env`, and the first whose table is read by two different assertions
+    # about two different things. `measure()` asks it the usual question -- did this run
+    # measure ij1 rather than this machine -- and adds `frames.up`, which no other env table
+    # here carries because no other oracle *shows* its subject's output: `analyze` calls
+    # `plot.show()` with no seam above it, so a zero there is the whole of the claim that
+    # this instrument is in the *neither* bucket. `mirror_check()` then reads the same table
+    # for its twenty `pixels.<name>` rows, which are a digest of the specimen each side
+    # built -- an assertion about the **instrument** and not about the row.
+    Keyed('line_graph_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:line-graph-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),
