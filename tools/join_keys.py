@@ -767,9 +767,15 @@ POPULATION = {
     # `float_check` fails on any disagreement *outside* it. So the excused set is a closed
     # literal rather than a running total, which is the shape this pin is for: a counter can
     # drift and a named table cannot.
-    "sites": 123,
-    "groups": 98,
-    "files": 59,
+    #
+    # **#390 moves the same three by one and holds `accumulators` at 25 for a fifth reason**,
+    # and the fifth is the plainest of the five: `stack_reducer_survey.compare` counts
+    # disagreements by column into `per_column` and nothing else counts up, because nothing
+    # in that table is excused. There is no residue dict to keep and no gated cell to tally
+    # -- 572 of 572 agree -- so the counter a prose pin would have to watch does not exist.
+    "sites": 124,
+    "groups": 99,
+    "files": 60,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -832,8 +838,11 @@ POPULATION = {
     # **#408 moves them by one**, the twenty-ninth: `xy-coordinates-env.tsv` is new and
     # `xy_coordinates_survey.read_reference` keys on nothing, the same shape a nineteenth
     # time running.
-    "measured": 93,
-    "tables": 93,
+    # **#390 moves them by one**, the thirtieth: `stack-reducer-env.tsv` is new and
+    # `stack_reducer_survey.read_reference` keys on nothing, the same shape a twentieth time
+    # running.
+    "measured": 94,
+    "tables": 94,
     "colliding": 1,
 }
 
@@ -1263,6 +1272,23 @@ KEYED = (
     # this is the first to carry a **calibration of a function**.
     Keyed('xy_coordinates_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:xy-coordinates-env.tsv'),
+    # [#390](https://github.com/aseeber/PyFiji/issues/390)'s, the **thirtieth** consecutive
+    # `read_env`, and the first whose table is narrower than the one before it **on purpose**.
+    # #408's carries `windows.constructed` beside `windows.open`; this one does not, and the
+    # absence is the reading: `java.awt.Window.getWindows()` holds a disposed dialog until it
+    # is collected, so four runs of one unchanged script answered 12, 9, 11 and 6 over the
+    # same twelve `GenericDialog`s. `windows.open` is the `isShowing()` count and is 0 on all
+    # four. A key whose value is the garbage collector's belongs in a comment, so that is
+    # where it went — and `measure()` therefore reads two guard rows here where #408's reads
+    # three.
+    #
+    # The rest of the table is the usual shape: `measure()` asks whether this run measured
+    # ij1 rather than this machine, `mirror_check()` reads the thirteen `pixels.<name>` rows,
+    # and one row is neither — `factor.static.initial`, the field initialiser of
+    # `StackReducer.java:11`'s `private static int factor`, which `tests/test_stack_reducer.py`
+    # pins against `stack_reducer._factor` so the two sides start a pass from the same memory.
+    Keyed('stack_reducer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-reducer-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),
