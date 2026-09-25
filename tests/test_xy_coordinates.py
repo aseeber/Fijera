@@ -659,15 +659,23 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     What this row adds is the first entry whose submenu is neither: `Analyze ▸ Tools`.
     Asserted as a set difference so that a sixteenth label arriving in `File ▸ Save As` could
     not satisfy this test by accident.
+
+    **That sixteenth label arrived**, with
+    [#450](https://github.com/aseeber/PyFiji/issues/450):
+    `File ▸ Save As ▸ XY Coordinates...` on `ij.plugin.filter.XYWriter`, which takes the
+    submenu's own count from twelve to thirteen and the entry from fifteen to sixteen. The set
+    difference is unmoved, which is the whole of what this test was built to say — the
+    *spread* is this row's claim and the count never was. Two labels called `XY Coordinates`
+    now sit on this mechanism in two different submenus, backed by two unrelated classes.
     """
-    from pyfiji.ij1 import avi_writer, writer
+    from pyfiji.ij1 import avi_writer, writer, xy_writer
 
     on_it = sorted(label for label, sentence in executer.MECHANISM_GAPS.items()
                    if cs.mechanism_named(sentence) == "ij.io.SaveDialog")
-    assert len(on_it) == 15
+    assert len(on_it) == 16
     assert "Save XY Coordinates..." in on_it
-    save_as = set(writer.MENU_GAPS) | set(avi_writer.MENU_GAPS)
-    assert len(save_as) == 12
+    save_as = set(writer.MENU_GAPS) | set(avi_writer.MENU_GAPS) | set(xy_writer.MENU_GAPS)
+    assert len(save_as) == 13
     assert set(on_it) - save_as == {"Save", "Install... ", "Save XY Coordinates..."}
     # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls
     # this entry *"the largest in the queue by five"*, which is true of the twelve rows that
@@ -675,6 +683,11 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # window` holds 32 labels over eight different window classes
     # (`tests/test_plug_in_frame.py` derives that split). Second by seventeen, then, and the
     # gap is the reading — one absent chooser against eight absent windows.
+    #
+    # **Second by sixteen as of [#450](https://github.com/aseeber/PyFiji/issues/450)**, whose
+    # row is a sixteenth label on the chooser. The ranking is unmoved and the distance closed
+    # by one, which is what the reading was about: one mechanism would turn sixteen rows on if
+    # it landed and the other is eight mechanisms wearing one name.
     by_mechanism: dict[str, int] = {}
     for sentence in executer.MECHANISM_GAPS.values():
         name = cs.mechanism_named(sentence)
@@ -683,7 +696,7 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     ranked = sorted(by_mechanism, key=lambda k: -by_mechanism[k])
     assert ranked[:2] == ["a non-image top-level window", "ij.io.SaveDialog"]
     assert by_mechanism["a non-image top-level window"] == 32
-    assert by_mechanism["ij.io.SaveDialog"] == 15
+    assert by_mechanism["ij.io.SaveDialog"] == 16
 
 
 def test_the_row_leaves_the_undischarged_queue_without_leaving_the_backlog():

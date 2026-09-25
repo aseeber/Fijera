@@ -122,7 +122,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         thread_lister, threshold_adjuster, thresholder, transformer,
                         translator, unsharp_mask,
                         window_organizer,
-                        writer, xy_coordinates, xy_reader, z_axis_profiler, zoom)
+                        writer, xy_coordinates, xy_reader, xy_writer, z_axis_profiler,
+                        zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -5618,6 +5619,30 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # and `Plugins ▸ Install...` were already on it, and this
                                   # is the first from `Analyze`.
                                   - len(xy_coordinates.MENU_GAPS)
+                                  # **`- len(xy_writer.MENU_GAPS)` as of
+                                  # [#450](https://github.com/aseeber/PyFiji/issues/450)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **twelfth** `MENU_GAPS` term here and the third in a row
+                                  # naming `ij.io.SaveDialog`. The term above it is the one
+                                  # to read it against: that row's chooser is not the whole
+                                  # of what it waits on, and this one's **is** — sixty-five
+                                  # lines, one fork, no `GenericDialog` anywhere in the
+                                  # class. So the three consecutive terms are the same
+                                  # mechanism at three different depths: `AVI_Writer`'s with
+                                  # 631 transcribed lines behind it, `XYCoordinates`' with a
+                                  # second absence in front of it on one of two doors, and
+                                  # this one with nothing on either side of the statement.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's and #408's reasons
+                                  # unchanged. `destination_check.py` reads 51 → 50 still
+                                  # somebody's to build, `File ▸ Save As` goes from twelve
+                                  # rows on this chooser to **thirteen**, and the chooser's
+                                  # whole queue reaches **sixteen labels across four
+                                  # submenus** — two of them now labelled `XY Coordinates`,
+                                  # one with a trailing space in `File ▸ Import` that is
+                                  # **built** and is not on this list at all.
+                                  - len(xy_writer.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
