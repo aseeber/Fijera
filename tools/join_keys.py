@@ -733,9 +733,17 @@ POPULATION = {
     # three-argument `IJ.run` and `HyperStackConverter.toHyperStack`, 36 cells each. #368's
     # entry called a prose key a one-off and #374's called it a convention at two; this is the
     # first time the prose key has had to tell two refusals apart rather than count one.
-    "sites": 119,
-    "groups": 94,
-    "files": 55,
+    # [#387](https://github.com/aseeber/PyFiji/issues/387), the **twenty-sixth** consecutive
+    # `read_env` and the thirteenth in a row of the plainest shape: one new survey, one new env
+    # table, one site, one group, one file. It is the **first since #368 not to move
+    # `accumulators`**, and the reason is worth the line rather than the exception: every gated
+    # survey since then has keyed a per-group counter and a per-*reason* one, and this
+    # comparison has no gate to count — the table is one row per call and one column per
+    # answer, so `compare` keeps a single `by_column` tally and nothing keyed on a refusal
+    # sentence. A row whose port refuses nothing is a row with no prose key.
+    "sites": 120,
+    "groups": 95,
+    "files": 56,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -786,8 +794,11 @@ POPULATION = {
     # **#376 moves them by one**, the twenty-fifth: `projector-env.tsv` is new and
     # `projector_survey.read_reference` keys on nothing, the same shape a fifteenth time
     # running.
-    "measured": 89,
-    "tables": 89,
+    # **#387 moves them by one**, the twenty-sixth: `stack-combiner-env.tsv` is new and
+    # `stack_combiner_survey.read_reference` keys on nothing, the same shape a sixteenth time
+    # running.
+    "measured": 90,
+    "tables": 90,
     "colliding": 1,
 }
 
@@ -1167,6 +1178,16 @@ KEYED = (
     # on. A table that had only the second would have had to call the first a broken run.
     Keyed('projector_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:projector-env.tsv'),
+    # [#387](https://github.com/aseeber/PyFiji/issues/387)'s, the **twenty-sixth** consecutive
+    # `read_env`, and the first whose table carries a *colour* as a key — twice, and the pair is
+    # the point. `toolbar.background.unloaded` and `toolbar.background.restored` bracket a
+    # reflection plant: the oracle writes white into `Toolbar.backgroundColor` for half its
+    # cases, because on the JVM's own black the fill under test writes what
+    # `createProcessor` has already written. Every other env table here records the machine
+    # it refused to read; this one records a value it deliberately changed and put back, and
+    # `measure()` refuses when the two cells disagree.
+    Keyed('stack_combiner_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-combiner-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),
