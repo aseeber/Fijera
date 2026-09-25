@@ -104,6 +104,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         hotkeys, image_math, imagej, imagej_updater, java_properties,
                         list_virtual_stack,
                         lut_applier,
+                        line_graph_analyzer,
                         line_width_adjuster,
                         lut_loader, macro_installer, macro_runner, memory_monitor, menus,
                         montage_maker,
@@ -5542,6 +5543,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `command_survey.BACKLOG`. `destination_check.py` reads
                                   # 55 → 54 still somebody's to build.
                                   - len(avi_writer.MENU_GAPS)
+                                  # **`- len(line_graph_analyzer.MENU_ROWS)` as of
+                                  # [#429](https://github.com/aseeber/PyFiji/issues/429)**,
+                                  # one row off `NotBuilt` and onto `runs` — and it is the
+                                  # first term here for a row whose *whole observable* is a
+                                  # window PyFiji has not got and which is still built. The
+                                  # tracer under `Analyze Line Graph` is 120 lines of curve
+                                  # following and none of it needs `ij.gui.Plot`; only
+                                  # `:164`'s constructor does. So the click runs, 315
+                                  # reference cells grade what it computed, and the refusal
+                                  # is raised from inside `analyze` rather than from the
+                                  # registry — `ij1/fractal_box_counter.py:190-193`'s ruling,
+                                  # applied for the second time.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: `IJ_Props.txt:360`
+                                  # registers a bare class name, so there is no argument to
+                                  # have an unbuilt arm of. It **does** move `BACKLOG_ROWS`
+                                  # 185 → 184 and `TICKETS` 61 → 60, for
+                                  # `stack_combiner.MENU_ROWS`' reason one term above.
+                                  - len(line_graph_analyzer.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -6245,6 +6265,22 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # and a row can arrive needing one predicate that exists for
                                # it alone.
                                + len(stack_combiner.MENU_ROWS)
+                               # **`+ len(line_graph_analyzer.MENU_ROWS)` as of
+                               # [#429](https://github.com/aseeber/PyFiji/issues/429)**, one
+                               # row — and it is the **fourth** in a row to arrive having
+                               # discharged nothing of anybody else's, and the first whose
+                               # additions are two `ij.util` members rather than a method of
+                               # a class this tree builds. `Tools.rank(double[])` and
+                               # `ij.util.FloatArray` had no port at all; both are hosted at
+                               # their one reader, the first as ten lines and the second as
+                               # a Python `list`, which is `file_saver.py:117`'s rule and
+                               # `folder_opener.rank`'s precedent for the same method's
+                               # other overload. So the four entries together now read: a
+                               # row can pay for an arm another row gains, a row can add a
+                               # gather nobody asked for, a row can add a predicate exactly
+                               # one row will ever call, and a row can add a utility that
+                               # was never a class here to begin with.
+                               + len(line_graph_analyzer.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7221,7 +7257,14 @@ BACKLOG_GROUPS = 52
 #: added something" can mean: a gather several rows will use, and a predicate exactly one row
 #: ever will. Neither is an absence anybody else was waiting on, which is why this figure moves
 #: by one in both cases and no other row's bucket moves at all.
-BACKLOG_ROWS = 185
+#: **185 → 184 with [#429](https://github.com/aseeber/PyFiji/issues/429)**, one row, and the
+#: ratio is a third shape beside #386's three-functions and #376's none: the landing added
+#: **two** functions nobody else can call and one nobody else will. `Tools.rank(double[])`
+#: and `ij.util.FloatArray` had no port and were hosted at their one reader rather than given
+#: a `tools.py` (`file_saver.py:117`'s rule), and `Extrapolator` is `LineGraphAnalyzer`'s own
+#: inner class. So nothing of anybody else's absence was bought and nothing of anybody else's
+#: was needed — the row was held up by a class it does not reach until `:164`.
+BACKLOG_ROWS = 184
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8100,8 +8143,15 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: the same two figures moving by one and none. So the reading is no longer about how often one
 #: key is drawn down: `_BY_SUBMENU` counts tickets whose rows span a submenu and nothing else,
 #: and fourteen landings have now failed to produce one.
-TICKETS = 61
-TICKETS_BY_CLASS = 40
+#: **61 → 60 with [#429](https://github.com/aseeber/PyFiji/issues/429)**, `_BY_CLASS` 40 → 39
+#: and `_BY_SUBMENU` unmoved at 21 a **fifteenth** consecutive time. `ticket_key` gives this
+#: row a key of its own — the class holds a specimen-dependent row, so it is `measuring` and
+#: keyed by class rather than by submenu — and a class-keyed ticket leaving the backlog can
+#: only move `_BY_CLASS`. The entry above called fourteen failures to move `_BY_SUBMENU` a
+#: settled reading; the fifteenth adds nothing to it and is recorded so the count is never
+#: inferred from the streak.
+TICKETS = 60
+TICKETS_BY_CLASS = 39
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8470,7 +8520,14 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # key emptied, keys left with one, three, five and seven, three consecutive draws on one key
     # and a return to a key three landings old. Every one of them fell by exactly 1 and none of
     # them moved `span_only`, which is what a gap whose terms are tickets looks like.
-    assert TICKETS - len(span_only) == 15, "computed, because writing it down went stale twice"
+    # **15 -> 14 with [#429](https://github.com/aseeber/PyFiji/issues/429), a twelfth
+    # instance**, and it is the plainest of the twelve: `ij.plugin.filter.LineGraphAnalyzer`
+    # holds one row and is keyed by class, so the ticket that leaves is a key nothing else
+    # was under, and `span_only` is unmoved at 46 for the twelfth time running. Twelve
+    # instances, twelve falls of exactly 1, `span_only` never once — and the eleventh entry's
+    # list of shapes gains nothing from this one, which is the point of recording it rather
+    # than of reading it.
+    assert TICKETS - len(span_only) == 14, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the

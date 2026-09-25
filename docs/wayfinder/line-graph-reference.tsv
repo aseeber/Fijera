@@ -1,0 +1,64 @@
+case	series	outcome	ncurves	title	xlabel	ylabel	n	nans	first	last	md5	note
+single	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+single	x	-	-	-	-	-	40	0	00000000	421c0000	34b9ae36521ab8e06583042d0fc7b475	-
+single	y1	-	-	-	-	-	40	0	41cc0000	40d00000	f05e4aea0a6b6f36bde52381e93992a8	-
+cross	*	OK	2	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+cross	x	-	-	-	-	-	60	0	00000000	426c0000	9353a01d9e45ff677754ba2f527b7d9c	-
+cross	y1	-	-	-	-	-	60	0	42060000	40900000	b7f817260ae4a2be5dd0a82cacaece01	-
+cross	y2	-	-	-	-	-	60	4	40900000	42060000	e21907bcf3fc964b5c88bc76f2b189d9	-
+parallel	*	OK	2	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+parallel	x	-	-	-	-	-	60	0	00000000	426c0000	9353a01d9e45ff677754ba2f527b7d9c	-
+parallel	y1	-	-	-	-	-	60	0	41a40000	40b00000	1de9de4ec97de1bd70a16849667fd56d	-
+parallel	y2	-	-	-	-	-	60	0	42060000	41940000	fbefedbc385da30005e8d9508e6857ad	-
+dashed	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+dashed	x	-	-	-	-	-	45	0	00000000	42300000	3bd8e1ad2aed239d4877b52d926f52bc	-
+dashed	y1	-	-	-	-	-	45	15	41c40000	40200000	daa67726793f06a38a28f3910d110307	-
+bigap	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+bigap	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+bigap	y1	-	-	-	-	-	50	14	41c40000	3fc00000	a410c7914d00482ef9f1852f71ade1fd	-
+jump	*	OK	2	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+jump	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+jump	y1	-	-	-	-	-	50	25	7fc00000	00000000	ac01d85e2c0ba8fd5c324a3a9b1e0e9b	-
+jump	y2	-	-	-	-	-	25	0	41bc0000	419c0000	435af202240735a1b4abf14390f82059	-
+hop	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+hop	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+hop	y1	-	-	-	-	-	50	0	41b40000	41680000	6106ef13ce73d31629b918a4ad5f41e1	-
+band	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+band	x	-	-	-	-	-	40	0	00000000	421c0000	34b9ae36521ab8e06583042d0fc7b475	-
+band	y1	-	-	-	-	-	40	0	41b00000	41200000	b65c5b8f22e6d1ef4ca1e67bb3b0de26	-
+edge	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+edge	x	-	-	-	-	-	32	0	00000000	41f80000	16ace6569249c247ebb7a5cd5244c387	-
+edge	y1	-	-	-	-	-	32	0	41940000	00000000	3c024ac5e60c4483eba2f34c9b006593	-
+noise	*	OK	2	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+noise	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+noise	y1	-	-	-	-	-	50	0	41b40000	41080000	c3a28d3ed53c71e335308fce45fb9560	-
+noise	y2	-	-	-	-	-	44	40	7fc00000	41d00000	050e8cdeb45d5f7b2cbabd0e6514c80f	-
+empty	*	NONE	0	-	-	-	-	-	-	-	-	-
+short16	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+short16	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+short16	y1	-	-	-	-	-	50	0	41c40000	40600000	f07cd96fb3c774895314ddbf95ecdd22	-
+float32	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+float32	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+float32	y1	-	-	-	-	-	50	0	41b40000	40d00000	baa3c699764009730c9ec88ad5a7960c	-
+rgb	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+rgb	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+rgb	y1	-	-	-	-	-	50	0	41bc0000	40900000	45ec0aeb464db83dc94db6340bb8b945	-
+invlut	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+invlut	x	-	-	-	-	-	40	0	00000000	421c0000	34b9ae36521ab8e06583042d0fc7b475	-
+invlut	y1	-	-	-	-	-	40	0	41c40000	40b00000	e7235f05f0251fb785cec41d2fda9161	-
+thresh	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+thresh	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+thresh	y1	-	-	-	-	-	50	0	40200000	41280000	c694da43c029ed4af86bb71ca8c9ca9b	-
+roi	*	OK	2	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+roi	x	-	-	-	-	-	30	0	41200000	421c0000	0f7af70b470918fd59825cd8b471af3f	-
+roi	y1	-	-	-	-	-	30	0	41d40000	41780000	5151b27aa9f8c08da49b726705abe3a5	-
+roi	y2	-	-	-	-	-	30	8	41480000	41bc0000	993bf34cb2d397940ec2b51f15cb3311	-
+cal	*	OK	1	Line Graph-1	X (microns)	Y (micron)	-	-	-	-	-	-
+cal	x	-	-	-	-	-	60	0	00000000	416c0000	d5a809b4857c30fa68fa2ae6624d1a92	-
+cal	y1	-	-	-	-	-	60	0	40500000	417c0000	086eb66fff5eb18603eab728f5f1f245	-
+caldense	*	OK	1	Line Graph-1	X (mm)	Y (mm)	-	-	-	-	-	-
+caldense	x	-	-	-	-	-	60	0	00000000	40bccccd	40369df8b5b11abb4fd52c46bf42ca09	-
+caldense	y1	-	-	-	-	-	60	0	3ff9999a	41173333	9ed503fba1c885b6c7065eb3aecc55f3	-
+calfun	*	OK	1	Line Graph-1	X (pixels)	Y (pixel)	-	-	-	-	-	-
+calfun	x	-	-	-	-	-	50	0	00000000	42440000	e9597e9a3e1c808e07ee99776d395e6d	-
+calfun	y1	-	-	-	-	-	50	0	41bc0000	40b00000	6ab30ebe8918c4e24e9d3037816b8e67	-

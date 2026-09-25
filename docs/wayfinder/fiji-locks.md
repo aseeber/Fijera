@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 55 |
+| neither | nothing shared | 56 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -728,6 +728,31 @@ is one jar, so the providers are the JDK's own and the bytes are reproducible fr
 version alone; inside a Fiji they would be whatever the plugin jars register. That is not a lock
 question and it is on this list anyway, because it is the same shape as one: *an oracle's answer
 depends on what else is loaded.* Findings in `docs/wayfinder/avi-writer-rows.md`.
+
+*55 → 56 with [#429](https://github.com/aseeber/PyFiji/issues/429)*, a **twenty-seventh**
+consecutive **neither**, and the first in this bucket that calls a method whose own last
+statement **shows a window**. `tools/line_graph_reference.js` drives
+`LineGraphAnalyzer.analyze(imp)` end to end, and `:180` is `plot.show()` — there is no
+`getPlot()` seam the way `ij.plugin.ZAxisProfiler` has one (#409, the twenty-second entry
+above), so every previous answer this bucket has given to *"what about the window"* is
+unavailable. It does not suppress the dialog, because there is no dialog; it does not decline
+to call the method, because the method is the row.
+
+**What it does instead is take the class's own no-window arm, and then make being wrong about
+that arm safe.** `Plot.show():1641` returns without a `PlotWindow` when
+`IJ.macroRunning() && IJ.getInstance()==null`, and `IJ.macroRunning()` is a private static that
+only `IJ.run`, `IJ.open` and `IJ.newImage` write — so `Macro.setOptions` on a renamed thread,
+the fork sixteen entries here use, does **not** move it (`IJ.java:434-436`). The oracle sets the
+field by reflection, which is #447's move one class over. And it additionally sets
+`java.awt.headless` before any AWT class loads, so that a reading of `:1641` that turned out to
+be wrong would throw `HeadlessException` out of the constructor instead of opening a window on
+somebody's desktop. `frames.up` and `windows.open` are recorded in the env table and
+`--measure` refuses a run where either is non-zero.
+
+That pair — *take the arm, and make the other arm harmless* — is the shape this entry adds to
+the list, and it is the honest one for a subject with no seam: every entry above it could
+choose not to reach the window, and this one could only choose what happens if it did.
+Findings in `docs/wayfinder/line-graph-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
