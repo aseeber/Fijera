@@ -1,0 +1,57 @@
+key	value
+ij.version	1.54p
+ij.instance	<null>
+ij.headless	false
+file.encoding	Cp1252
+prefs.use.jfilechooser	false
+title	blob
+roicolor	ffffff00
+groupcolor	ffffff00
+roi.rect	Rectangle;3,2,7,5;false
+attrs.rect	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;0
+roi.rectsub	Rectangle;3,2,8,6;true
+attrs.rectsub	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;0
+roi.oval	Oval;3,2,9,7;false
+attrs.oval	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;0
+roi.poly	Polygon;2,1,9,8;false
+attrs.poly	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;3
+roi.polyf	Polygon;2,1,10,9;true
+attrs.polyf	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;3
+roi.polyline	Polyline;1,2,13,7;false
+attrs.polyline	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;3
+roi.line	Straight Line;1,1,12,9;true
+attrs.line	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;0
+roi.linef	Straight Line;2,1,12,10;true
+attrs.linef	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;0
+roi.point	Point;4,3,1,1;true
+attrs.point	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;1
+roi.named	Rectangle;3,2,7,5;false
+attrs.named	spot;-;0;0.0;false;false;0;-;-;0;0,0,0;false;0
+roi.props	Rectangle;3,2,7,5;false
+attrs.props	-;kind: spot\n;0;0.0;false;false;0;-;-;0;0,0,0;false;0
+roi.group	Rectangle;3,2,7,5;false
+attrs.group	-;-;7;0.0;false;false;0;ff00ff00;-;0;0,0,0;false;0
+roi.stroke	Rectangle;3,2,7,5;false
+attrs.stroke	-;-;0;3.5;true;true;0;ffff0000;-;0;0,0,0;false;0
+roi.fill	Rectangle;3,2,7,5;false
+attrs.fill	-;-;0;0.0;false;false;0;-;ff0000ff;0;0,0,0;false;0
+roi.linefill	Straight Line;1,1,12,9;true
+attrs.linefill	-;-;0;0.0;false;false;0;ffff0000;ff0000ff;0;0,0,0;false;0
+roi.czt	Rectangle;3,2,7,5;false
+attrs.czt	-;-;0;0.0;false;false;0;-;-;0;2,3,4;true;0
+roi.position	Rectangle;3,2,7,5;false
+attrs.position	-;-;0;0.0;false;false;0;-;-;7;0,7,0;false;0
+roi.corner	Rectangle;3,2,7,5;false
+attrs.corner	-;-;0;0.0;false;false;8;-;-;0;0,0,0;false;0
+roi.huge	Rectangle;70000,1,10,10;false
+attrs.huge	-;-;0;0.0;false;false;0;-;-;0;0,0,0;false;0
+sdname.rect.roi	rect.roi
+sdname.rect.txt	rect.txt
+sdname.rect.ROI	rect.ROI
+sdname..roi	.roi
+sdname.selection	selection
+threads.timed.out	0
+windows.open	0
+frames.up	0
+cases	24
+rows	24

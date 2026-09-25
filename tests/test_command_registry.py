@@ -1308,7 +1308,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `Plugins ▸ Install...` on the same entry. Two rows of this queue are now labelled
     # *XY Coordinates* in two different submenus, backed by two unrelated classes, waiting on
     # the same chooser and writing files that share neither a format nor a delimiter.
-    assert sum(counts) == len(live) == 131, (
+    # **131 -> 132 with [#430](https://github.com/aseeber/PyFiji/issues/430)**, one label on
+    # `ij.io.SaveDialog`, which goes from sixteen labels to **seventeen**, fourteen of them
+    # `File ▸ Save As`. Both figures are read off `cs.live_refusals()` by
+    # `tests/test_roi_writer.py` and are, again, not an ordinal continuing the paragraphs
+    # above — the warning #450 wrote there holds unchanged and is the reason this arrival
+    # states two derived numbers instead of one position in a sequence.
+    #
+    # What this row adds to the four paragraphs above is a reading about the queue's **unit**
+    # rather than its size. #410's row had 631 transcribed lines behind its chooser, #408's had
+    # a second mechanism in front of it, #450's had sixty-five lines and one fork. This one has
+    # 479 lines behind it that were transcribed, measured and green **three hundred tickets
+    # ago** — `ij1/roi_encoder.py` is #123 — so the whole of what stood between the label and
+    # the file was `:42` and a door. A queue ranked by rows says nothing about that either,
+    # and the honest form of the claim is the one #410's paragraph already gives: the number
+    # counts what a mechanism would unblock, and never what is behind any one of them.
+    #
+    # The cited file is `RoiWriter.java`, the refusing class's own, so #452's plain case a
+    # sixth time — and the second consecutive one, which is the first time that has happened.
+    assert sum(counts) == len(live) == 132, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

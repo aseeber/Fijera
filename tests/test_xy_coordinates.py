@@ -668,14 +668,15 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     *spread* is this row's claim and the count never was. Two labels called `XY Coordinates`
     now sit on this mechanism in two different submenus, backed by two unrelated classes.
     """
-    from pyfiji.ij1 import avi_writer, writer, xy_writer
+    from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
 
     on_it = sorted(label for label, sentence in executer.MECHANISM_GAPS.items()
                    if cs.mechanism_named(sentence) == "ij.io.SaveDialog")
-    assert len(on_it) == 16
+    assert len(on_it) == 17
     assert "Save XY Coordinates..." in on_it
-    save_as = set(writer.MENU_GAPS) | set(avi_writer.MENU_GAPS) | set(xy_writer.MENU_GAPS)
-    assert len(save_as) == 13
+    save_as = (set(writer.MENU_GAPS) | set(avi_writer.MENU_GAPS) | set(xy_writer.MENU_GAPS)
+               | set(roi_writer.MENU_GAPS))
+    assert len(save_as) == 14
     assert set(on_it) - save_as == {"Save", "Install... ", "Save XY Coordinates..."}
     # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls
     # this entry *"the largest in the queue by five"*, which is true of the twelve rows that
@@ -688,6 +689,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # row is a sixteenth label on the chooser. The ranking is unmoved and the distance closed
     # by one, which is what the reading was about: one mechanism would turn sixteen rows on if
     # it landed and the other is eight mechanisms wearing one name.
+    #
+    # **Second by fifteen as of [#430](https://github.com/aseeber/PyFiji/issues/430)**, a
+    # seventeenth label and the fourth consecutive arrival on this entry. Three landings have
+    # now closed the gap by one each and the ranking has not moved once, which is the reading
+    # hardening rather than repeating: the distance is between *one absent chooser* and *eight
+    # absent window classes*, and only the first of those is a number a single ticket can
+    # move.
     by_mechanism: dict[str, int] = {}
     for sentence in executer.MECHANISM_GAPS.values():
         name = cs.mechanism_named(sentence)
@@ -696,7 +704,7 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     ranked = sorted(by_mechanism, key=lambda k: -by_mechanism[k])
     assert ranked[:2] == ["a non-image top-level window", "ij.io.SaveDialog"]
     assert by_mechanism["a non-image top-level window"] == 32
-    assert by_mechanism["ij.io.SaveDialog"] == 16
+    assert by_mechanism["ij.io.SaveDialog"] == 17
 
 
 def test_the_row_leaves_the_undischarged_queue_without_leaving_the_backlog():

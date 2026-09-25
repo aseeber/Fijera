@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 59 |
+| neither | nothing shared | 60 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -817,6 +817,30 @@ says no dialog reached the screen is the thread that could not survive one, not 
 windows that have not been collected. `env.windows.open` and `env.frames.up` are both 0 here
 and `--measure` still refuses on `threads.timed.out` first. Findings in
 `docs/wayfinder/xy-writer-rows.md`.
+
+*59 → 60 with [#430](https://github.com/aseeber/PyFiji/issues/430)*, a **thirty-first**
+consecutive **neither**, and the first entry in this bucket that starts a `Run$_…` thread
+**twice per case**. `tools/roi_writer_reference.js` drives `RoiWriter.saveRoi(imp)` and then
+drives it again over the same file, because the whole finding of that row is that the second
+save is not the first — so the run takes 48 threads over 24 cases where every entry above it
+takes one apiece, with the same twenty-second `join` and the same `Runtime.halt(1)` on a
+survivor.
+
+**That doubling is the reason to say the bucket is about what an instrument *can* touch and
+not about how much it does.** Nothing changes: `ij.plugin.filter.RoiWriter` has no
+`GenericDialog`, `ij.io.SaveDialog`'s constructor returns at `:28-29`, and the only thing
+either drive opens is a `FileOutputStream` under `build/`. A census keyed on *counts* would
+have had to think about this entry; one keyed on *resources* does not, and this is the first
+arrival that puts the difference on the table. `env.windows.open` and `env.frames.up` are both
+0 and `--measure` refuses on `threads.timed.out` first, unchanged.
+
+There is one more thread per run beyond the 48, and it is worth naming because it is the only
+place in this bucket where an instrument builds the refused mechanism on purpose:
+`saveDialogName` constructs a real `ij.io.SaveDialog` under macro options, five times, to
+record what `getFileName()` answers for each basename the cases drive. It takes the macro arm
+like every other `SaveDialog` in this table and returns before it makes a window — which is
+exactly the claim `env.sdname.*` exists to hold down. Findings in
+`docs/wayfinder/roi-writer-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

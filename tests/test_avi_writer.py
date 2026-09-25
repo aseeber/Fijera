@@ -655,7 +655,10 @@ def test_the_submenu_now_has_thirteen_rows_waiting_on_one_chooser():
                if cs.mechanism_named(gap) == "ij.io.SaveDialog"
                and any(r["label"] == label
                        and r["path"].startswith("File > Save As >") for r in rows)]
-    assert len(waiting) == 13
+    # **Thirteen to fourteen with [#430](https://github.com/aseeber/PyFiji/issues/430)**,
+    # `File ▸ Save As ▸ Selection...` on `ij.plugin.filter.RoiWriter` — a fourth class on the
+    # same chooser, and the first whose writer was already in the tree when its row arrived.
+    assert len(waiting) == 14
     assert "AVI... " in waiting
 
 
