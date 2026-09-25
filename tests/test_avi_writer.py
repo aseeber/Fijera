@@ -637,12 +637,15 @@ def test_a_click_refuses_and_says_the_same_sentence_as_the_row():
     assert str(caught.value).startswith("PyFiji has no ")
 
 
-def test_the_submenu_now_has_twelve_rows_waiting_on_one_chooser():
+def test_the_submenu_now_has_thirteen_rows_waiting_on_one_chooser():
     """`command_survey`'s own view: `File ▸ Save As` and how many of it this gap covers.
 
-    Eleven were `ij.plugin.filter.Writer`'s since #449; this is the twelfth and it is the
-    first from a different class. The count is derived rather than written, so a thirteenth
-    landing moves it here rather than leaving the sentence behind.
+    Eleven were `ij.plugin.filter.Writer`'s since #449; `AVI... ` was the twelfth and the
+    first from a different class. The docstring here said *"a thirteenth landing moves it
+    here rather than leaving the sentence behind"*, and
+    [#450](https://github.com/aseeber/PyFiji/issues/450) is that landing:
+    `File ▸ Save As ▸ XY Coordinates...` on `ij.plugin.filter.XYWriter`, a third class on the
+    same chooser. The count is derived, so this is the sentence being moved rather than left.
     """
     rows = [r for r in cs.leaves()
             if r["path"].startswith("File > Save As >") and r["origin"] == "ij-1.54p.jar"]
@@ -652,7 +655,7 @@ def test_the_submenu_now_has_twelve_rows_waiting_on_one_chooser():
                if cs.mechanism_named(gap) == "ij.io.SaveDialog"
                and any(r["label"] == label
                        and r["path"].startswith("File > Save As >") for r in rows)]
-    assert len(waiting) == 12
+    assert len(waiting) == 13
     assert "AVI... " in waiting
 
 

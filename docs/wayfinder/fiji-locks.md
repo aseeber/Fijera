@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 58 |
+| neither | nothing shared | 59 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -800,6 +800,23 @@ why it is not a column, and `--measure` reads two guard rows where #408's reads 
 that changes without the subject changing is not evidence that a window stayed shut; it is a
 cell that will one day be the only thing standing between a green `--measure` and a dialog on
 somebody's screen. Findings in `docs/wayfinder/stack-reducer-rows.md`.
+
+*58 → 59 with [#450](https://github.com/aseeber/PyFiji/issues/450)*, a **thirtieth**
+consecutive **neither**, and it is the first of the three above whose subject builds no
+`java.awt.Window` at all. `tools/xy_writer_reference.js` drives
+`XYWriter.saveXYCoordinates(imp)` under macro options on the same per-case `Run$_…` thread
+with the same twenty-second `join` and the same `Runtime.halt(1)` on a survivor — but
+`ij.plugin.filter.XYWriter` has no `GenericDialog` in it, and `ij.io.SaveDialog`'s constructor
+returns at `:28-29` before it makes anything, so the run's `Window.getWindows()` is **empty**
+rather than a number the collector decides.
+
+**So the three entries together are the argument for keeping the thread guard where the window
+count cannot be relied on.** #408 read the count as a measurement, #390 showed it was the
+collector's, and this one has nothing to count and keeps the `join` anyway: the bound that
+says no dialog reached the screen is the thread that could not survive one, not the list of
+windows that have not been collected. `env.windows.open` and `env.frames.up` are both 0 here
+and `--measure` still refuses on `threads.timed.out` first. Findings in
+`docs/wayfinder/xy-writer-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

@@ -280,10 +280,28 @@ def d2s(n, decimal_places=2):
 
     Two limits, both stated rather than papered over. Only the ordinary branch is
     here — ij1 also returns `"NaN"`, `"3.4e38"` and `"-3.4e38"` for the float
-    sentinels and switches to scientific notation for `decimal_places < 0`. And for
-    a value the double cannot hold exactly (2.345 is not 2.345), Java's and
-    Python's formatters can differ in the last digit; that is **unmeasured**, and
-    it reaches status text only, never a pixel.
+    sentinels and switches to scientific notation for `decimal_places < 0`.
+
+    And for a value the double cannot hold exactly (2.345 is not 2.345), Java's and
+    Python's formatters can differ in the last digit. **That was called unmeasured
+    here until [#450](https://github.com/aseeber/PyFiji/issues/450), and both halves
+    of the sentence were wrong.** It is measured now —
+    `docs/wayfinder/xy-writer-env.tsv`'s `d2s.*` group, eighteen doubles through
+    `IJ.d2s(n,4)` itself, of which **seventeen** agree — and the rule behind the one
+    that does not is exact rather than vague: Java's `DecimalFormat` rounds the
+    double's **shortest decimal spelling** and Python's `format` rounds its exact
+    binary value, so they can only part at a value whose shortest spelling is an
+    exact tie. `5.0E-5` is one: `HALF_EVEN` keeps the `0` and ij1 writes `0.0000`,
+    where `5.0000000000000002e-05` is above the tie and this writes `0.0001`.
+    `2.00005` and `2.00015` are ties in their shortest spelling too and agree on
+    both sides, for opposite reasons; `tools/xy_writer_survey.D2S_RESIDUE` names the
+    one that does not and `docs/wayfinder/xy-writer-rows.md` §8 is the reading.
+
+    It also no longer *"reaches status text only, never a pixel"*.
+    `XYWriter.saveXYCoordinates:51` and `:57` put this function's output into a file
+    a user saves, and `ij1/xy_writer.py` is the caller — so the divergence is a byte
+    now, and the reason it is a residue rather than a fix is that implementing
+    Java's rule would move every `d2s` caller in the tree.
     """
     if math.isnan(n):
         return "NaN"

@@ -809,7 +809,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # drives `reduction=abc` through `getNextNumber`'s macro arm, which is the only statement
     # in the class that logs anything a user did not ask for, and it is
     # `GenericDialog.java:1223-1227`'s `IJ.error` rather than a `Recorder` call.
-    assert (recorder_hits, total) == (48, 235)
+    # **#450 moves the denominator alone, and it is the sixth blind spot's plainest case by
+    # some distance.** The four entries above reach the macro fork through *something* — a
+    # dialog, a `Macro.getOptions` read, a `getNextNumber` — and each explains why naming
+    # neither counted class is still right. `ij1/xy_writer.py` reaches it through nothing at
+    # all: `XYWriter.java` is sixty-five lines with no `GenericDialog`, no `Macro`, no
+    # `Recorder` and no `Interpreter`, and the one dialog it opens is a `SaveDialog` PyFiji
+    # refuses at. The oracle drives the row under macro options, so the fork is exercised
+    # twenty-four times in the reference and named zero times in the module — which is the
+    # blind spot stated as plainly as this pin will ever get to state it.
+    assert (recorder_hits, total) == (48, 236)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
