@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 61 |
+| neither | nothing shared | 62 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -834,8 +834,9 @@ have had to think about this entry; one keyed on *resources* does not, and this 
 arrival that puts the difference on the table. `env.windows.open` and `env.frames.up` are both
 0 and `--measure` refuses on `threads.timed.out` first, unchanged.
 
-There is one more thread per run beyond the 48, and it is worth naming because it is the only
-place in this bucket where an instrument builds the refused mechanism on purpose:
+There is one more thread per run beyond the 48, and it is worth naming because it was the
+first place in this bucket where an instrument builds the refused mechanism on purpose — #355
+is the second, and calls this one *"the only"* no longer:
 `saveDialogName` constructs a real `ij.io.SaveDialog` under macro options, five times, to
 record what `getFileName()` answers for each basename the cases drive. It takes the macro arm
 like every other `SaveDialog` in this table and returns before it makes a window — which is
@@ -867,6 +868,23 @@ hands a writer a path, so `ij.io.SaveDialog` is never reached, and `IJ.error` wi
 `env.windows.open` and `env.frames.up` are both 0 and `--measure` refuses on
 `threads.timed.out` first, unchanged. Findings in
 `docs/wayfinder/measurements-writer-rows.md`.
+
+**61 → 62 with [#355](https://github.com/aseeber/PyFiji/issues/355)**,
+`tools/circular_roi_maker_reference.js`, a **thirty-third** consecutive **neither** — and the
+first
+in the bucket that **constructs ten `java.awt.Dialog`s and still belongs in it.** `ij1`'s
+`GenericDialog` extends `Dialog`, so the `slider` group builds a real one per case to reach
+`addSlider`'s four-argument overload, and the `run` group reaches a second one through
+`CircularRoiMaker.showDialog:37`. None of them is *shown*: nothing calls `showDialog()`
+outside a thread that has `Macro.setOptions` set, and under options `GenericDialog.showDialog`
+disposes at `:1509-1512` instead of going modal.
+
+**A window that exists is not a window that took the screen, and the census cannot tell them
+apart by reading the source.** So this instrument's `--measure` refuses on
+`env.windows.open != 0` as well as on `prefs.loaded` and `ij.instance` — three post-conditions
+where the bucket's other entries carry two, because this is the first one where a peer could
+have been realised by a single missing `if`. Findings in
+`docs/wayfinder/circular-roi-maker-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

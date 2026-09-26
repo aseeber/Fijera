@@ -10,7 +10,10 @@ The ticket's two rows are `Custom Filter...` (`ij.plugin.filter.FFTCustomFilter`
 `FD Math...` (`ij.plugin.FFTMath`). The submenu's third invariant row, `FFT Options...`, is
 `ij.plugin.FFT`'s and stays in the mechanism queue; `Bandpass Filter...` is
 [#414](https://github.com/aseeber/PyFiji/issues/414)'s and `Make Circular Selection...` is
-[#355](https://github.com/aseeber/PyFiji/issues/355)'s. A third row that is nobody's ticket,
+[#355](https://github.com/aseeber/PyFiji/issues/355)'s — **discharged**, as a
+`NeedsMechanism` row on `GenericDialog.addSlider`, with everything on either side of the
+refused statement measured: `docs/wayfinder/circular-roi-maker-rows.md`. A third row that is
+nobody's ticket,
 `Process ▸ FFT ▸ FFT`, was built here as well — §6 is the argument for that.
 
 ---

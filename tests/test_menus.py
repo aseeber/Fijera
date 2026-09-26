@@ -83,7 +83,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         batch_processor, benchmark, binary, binner, browser_launcher,
                         calibration_bar, calibrator, canvas_resizer, channel_arranger,
                         channel_splitter,
-                        channels,
+                        channels, circular_roi_maker,
                         clipboard, color_picker, color_thresholder, coordinates,
                         command_finder, command_lister, commands, compiler,
                         contrast_adjuster, contrast_enhancer,
@@ -5696,6 +5696,35 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # whole queue reaches **eighteen labels across four
                                   # submenus**.
                                   - len(measurements_writer.MENU_GAPS)
+                                  # **`- len(circular_roi_maker.MENU_GAPS)` as of
+                                  # [#355](https://github.com/aseeber/PyFiji/issues/355)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **fifteenth** `MENU_GAPS` term here, and the first since
+                                  # #447 to name `GenericDialog.addSlider` rather than
+                                  # `ij.io.SaveDialog`. It is the **third** label on
+                                  # `SLIDER_ABSENT` by identity, so a `Scrollbar` peer now
+                                  # moves three of these terms in one commit where #447's
+                                  # comment above could only promise two.
+                                  #
+                                  # **And it is the first `MENU_GAPS` term in this sum whose
+                                  # row, in ij1, has already changed the image by the time it
+                                  # reaches the statement PyFiji cannot build.**
+                                  # `CircularRoiMaker.showDialog:36` is an unguarded
+                                  # `drawRoi()` one line above `:38`'s `addSlider`, so the
+                                  # refusal here is a *smaller* effect than ij1's at the same
+                                  # point rather than the same effect stopped earlier. Every
+                                  # other term in this sum refuses before anything the user
+                                  # could see, and `docs/wayfinder/circular-roi-maker-rows.md`
+                                  # §1 is the argument that this is the right answer anyway.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's, #408's and #450's reasons
+                                  # unchanged — `NeedsMechanism` is in `command_survey.BACKLOG`
+                                  # and the class stays in `_BY_CLASS`.
+                                  # `destination_check.py` reads 48 → 47 still somebody's to
+                                  # build, and `Process ▸ FFT` keeps the last ticket its
+                                  # submenu key has.
+                                  - len(circular_roi_maker.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

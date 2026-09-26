@@ -1344,7 +1344,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     #
     # The cited file is `MeasurementsWriter.java`, the refusing class's own, so #452's plain
     # case a seventh time and the third consecutive one.
-    assert sum(counts) == len(live) == 133, (
+    #
+    # **133 -> 134 with [#355](https://github.com/aseeber/PyFiji/issues/355)**, one label on
+    # `GenericDialog.addSlider`, which goes from four labels to **five** over **three**
+    # sentences. Both figures are read off `cs.live_refusals()` and
+    # `executer.MECHANISM_GAPS` by `tests/test_circular_roi_maker.py`; the sentence/mechanism
+    # pair is the one #431 got wrong by treating the smaller as the larger, and the comment in
+    # `generic_dialog.py` that named it *"four labels over two sentences"* was itself wrong
+    # about the smaller number when #355 measured it.
+    #
+    # **The cited file is `GenericDialog.java` and the refusing class is
+    # `ij.plugin.CircularRoiMaker`**, so this is *not* #452's plain case — it is the borrowed
+    # sentence, `rotator`'s and `translator`'s shape, where the refusal object belongs to the
+    # widget's class and three rows share it by identity. Three consecutive plain cases end
+    # here, and the reason is worth one line: a row that refuses at somebody else's statement
+    # cannot cite its own file without saying something false.
+    assert sum(counts) == len(live) == 134, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

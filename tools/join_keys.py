@@ -805,10 +805,21 @@ POPULATION = {
     # empty, and a survey that had deleted the dict rather than emptying it would have put a
     # future gate outside the arithmetic instead of inside it. `live_refusals`' own paragraph
     # makes the same argument about `OPEN_SAMPLES_GAPS`.
-    "sites": 127,
-    "groups": 102,
-    "files": 63,
-    "accumulators": 25,
+    #
+    # **#355 moves the same three by one and is the first landing since #409 to move
+    # `accumulators`** — 25 -> 27, and by two rather than one. `compare` keys a per-group
+    # counter *and* a per-group gated counter, and both are visible here where
+    # `measurements_writer_survey`'s equivalent pair contributed one: the difference is that
+    # this survey reads `row["group"]` in both, so the walk sees two sites keyed on the same
+    # column rather than one keyed on a column and one keyed on a local. The eight reasons
+    # above were all reasons the number **held**; this is the first entry that says out loud
+    # what moves it, which is a shape and not a gate: *two counters keyed on a reference
+    # column*. #409's +2 was a gate with three reasons and this one's `GATED` is empty, so
+    # the two landings that moved this figure moved it for opposite causes.
+    "sites": 128,
+    "groups": 103,
+    "files": 64,
+    "accumulators": 27,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -882,8 +893,11 @@ POPULATION = {
     # **#373 moves them by one**, the thirty-third: `measurements-writer-env.tsv` is new and
     # `measurements_writer_survey.read_reference` keys on nothing, the same shape a
     # twenty-third time running.
-    "measured": 97,
-    "tables": 97,
+    # **#355 moves them by one**, the thirty-fourth: `circular-roi-maker-env.tsv` is new and
+    # `circular_roi_maker_survey.read_reference` keys on nothing, the same shape a
+    # twenty-fourth time running.
+    "measured": 98,
+    "tables": 98,
     "colliding": 1,
 }
 
@@ -1395,6 +1409,20 @@ KEYED = (
     # different verdicts.
     Keyed('measurements_writer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:measurements-writer-env.tsv'),
+    # [#355](https://github.com/aseeber/PyFiji/issues/355)'s, the **twenty-fourth**
+    # consecutive `read_env` — and the first env table in this population whose keys are
+    # checked by `--measure` for a hazard that is neither a preference nor a lock.
+    #
+    # `windows.open` is the key, and it is there because this oracle constructs ten
+    # `java.awt.Dialog`s on purpose: `GenericDialog` extends `Dialog`, and the `slider` group
+    # has to build one per case to reach `addSlider`'s four-argument overload. A peer is
+    # realised only by `setVisible`, which nothing here calls, and the distance between *a
+    # dialog exists* and *a dialog is on somebody's screen* is one statement. Every other
+    # entry in this table can assert `ij.instance` and `prefs.loaded` and be done; this one
+    # asserts a third key, and `docs/wayfinder/fiji-locks.md` is where the same fact is
+    # recorded from the census's side.
+    Keyed('circular_roi_maker_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:circular-roi-maker-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

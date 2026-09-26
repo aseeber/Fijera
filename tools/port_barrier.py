@@ -1727,7 +1727,21 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #:
 #: `results_table.rename_when_saving` is a *field* arriving with them and is the same
 #: blindness a third way — #354's reason restated for state rather than for arithmetic.
-MODULES = 238               # .py files under src/pyfiji that parse
+#:
+#: **238 -> 239 with [#355](https://github.com/aseeber/PyFiji/issues/355), and the other two
+#: hold** — the first landing in five that moves `MODULES` alone:
+#:
+#:     new         ij1/circular_roi_maker.py              -- one row, and it refuses
+#:
+#: The row refuses at `generic_dialog.add_slider`, which is **another module's** whole-body
+#: raise and was already counted by `REFUSING_DEFS` when #307 declared it. So a fifth label
+#: on a mechanism costs this walk nothing, and the landing's five transcribed methods
+#: (`run`, `show_dialog`, `dialog_item_changed`, `draw_roi`, `show_radius`) raise nothing of
+#: their own and are all `built` barriers. That is the cleanest statement yet of what these
+#: three numbers count: **a row that refuses through a borrowed sentence is invisible to
+#: every one of them**, and `docs/wayfinder/circular-roi-maker-rows.md` is where the row's
+#: findings have to live instead.
+MODULES = 239               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 285         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 96    # of those, the ones `claim_audit.refusing_functions` also sees
 
