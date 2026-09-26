@@ -3814,23 +3814,38 @@ def roi_string(roi):
     `2:48,48,24,24:a240facb`, and building the mask off the scaled outline's vertices
     relative to its own bounds reproduces `a240facb` byte for byte.
 
-    So the arm is transcribed for the polygon family and still raises for everything else —
-    `OVAL` has `ij1/oval_mask.py` and no measured cell to check it against, and the line and
-    point types have no mask in ij1 either. A type this cannot answer raises rather than
-    returning a shortened string, because an `img.roi` missing its digest would compare equal
-    to nothing and *look* like a value.
+    **The oval arm arrived with [#355](https://github.com/aseeber/PyFiji/issues/355), and
+    the sentence it replaced was the same shape as the one above it.** That sentence read
+    *"`OVAL` has `ij1/oval_mask.py` and no measured cell to check it against"* — true when it
+    was written and false by the time anybody looked, because `command-effects.tsv:324` is
+    `Process ▸ FFT ▸ Make Circular Selection...` recording `1:16,16,32,32:71889522` on one
+    specimen and `1:24,8,48,48:b164b938` on the other. `oval_mask.get_mask(32,32)` and
+    `(48,48)` digest to exactly those two. So the cell existed in this repository for the
+    whole life of the refusal that said it did not, twelve rows below the one that made the
+    same mistake about polygons — which is [#319](https://github.com/aseeber/PyFiji/issues/319)'s
+    shape a third time: **a refusal naming an absence goes stale silently, because nothing
+    checks the reason a raise gives.**
+
+    The line and point types still raise, and for a different reason that is not about
+    evidence: `ij.gui.Line` and `ij.gui.PointRoi` have no mask in ij1 at all. A type this
+    cannot answer raises rather than returning a shortened string, because an `img.roi`
+    missing its digest would compare equal to nothing and *look* like a value.
 
     The vertices go in **relative to the bounds**, which is `PolygonRoi`'s own storage
     (`PolygonRoi.java:555-568`) and not this tool's convention: PyFiji's `Roi.xs`/`ys` are
     absolute image pixels, so the subtraction below is the conversion ij1 never has to make.
     """
-    from pyfiji.ij1 import polygon_filler, roi as roi_module
+    from pyfiji.ij1 import oval_mask, polygon_filler, roi as roi_module
 
     if roi is None:
         return "none"
     box = f"{roi.type}:{roi.x},{roi.y},{roi.width},{roi.height}"
     if roi.type == roi_module.RECTANGLE:
         return box                                  # `roiStr` appends nothing for a rect
+    if roi.type == roi_module.OVAL:
+        # `OvalRoi.getMask()` (`OvalRoi.java:403-425`), which `ij1/oval_mask.py` is, and
+        # which takes the box and nothing else — an oval has no vertices to shift.
+        return f"{box}:{hex8(hashlib.sha256(oval_mask.get_mask(roi.width, roi.height).tobytes()).digest())}"
     if roi.type not in _MASKED_BY_POLYGON_FILLER:
         raise Unmeasured(
             f"roiStr appends a mask digest for a non-rectangular Roi (type "

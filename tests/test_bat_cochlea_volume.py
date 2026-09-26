@@ -809,16 +809,35 @@ def test_the_overlay_string_names_its_count_and_then_its_parts():
 def test_a_nonrectangular_roi_refuses_rather_than_dropping_the_mask_digest():
     """`roiStr` appends `hexOfPixels(roi.getMask())` for every type but `RECTANGLE`.
 
-    PyFiji's `Roi` has no mask, so producing `type:x,y,w,h` for an oval would be a
-    *shorter* string than Fiji recorded and would fail the comparison for a reason the
-    message would not explain. Refusing names it.
+    Producing `type:x,y,w,h` for a type this port has no mask for would be a *shorter*
+    string than Fiji recorded and would fail the comparison for a reason the message would
+    not explain. Refusing names it.
+
+    **The set that refuses has shrunk twice and this docstring said the opposite both
+    times.** It began *"PyFiji's `Roi` has no mask"*, which #314 falsified for the polygon
+    family with `ij1/polygon_filler.py`; it then said an oval had *"no measured cell to
+    check it against"*, which [#355](https://github.com/aseeber/PyFiji/issues/355)
+    falsified with a cell that had been committed the whole time —
+    `docs/wayfinder/command-effects.tsv:324` is `Process ▸ FFT ▸ Make Circular
+    Selection...` recording `1:16,16,32,32:71889522`, and `oval_mask.get_mask(32,32)`
+    digests to exactly that.
+
+    What still refuses is the line and point families, and for a reason that is not about
+    evidence: `ij.gui.Line` and `ij.gui.PointRoi` have no mask in ij1 at all.
     """
     from pyfiji.ij1 import roi as roi_module
 
     assert cs.roi_string(None) == "none"
     assert cs.roi_string(Roi(32, 32, 16, 16)) == "0:32,32,16,16"
+    # The oval that `command-effects.tsv:324` recorded, mask digest included.
+    assert cs.roi_string(Roi(16, 16, 32, 32, type=roi_module.OVAL)) == \
+        "1:16,16,32,32:71889522"
+    assert cs.roi_string(Roi(24, 8, 48, 48, type=roi_module.OVAL)) == \
+        "1:24,8,48,48:b164b938"
     with pytest.raises(cs.Unmeasured, match="mask"):
-        cs.roi_string(Roi(1, 2, 3, 4, type=roi_module.OVAL))
+        cs.roi_string(Roi(1, 2, 3, 4, type=roi_module.LINE))
+    with pytest.raises(cs.Unmeasured, match="mask"):
+        cs.roi_string(Roi(1, 2, 3, 4, type=roi_module.POINT))
 
 
 # ---------------------------------------------------------------------------
