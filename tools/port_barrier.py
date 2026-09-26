@@ -1741,6 +1741,31 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: three numbers count: **a row that refuses through a borrowed sentence is invisible to
 #: every one of them**, and `docs/wayfinder/circular-roi-maker-rows.md` is where the row's
 #: findings have to live instead.
+#: **[#357](https://github.com/aseeber/PyFiji/issues/357) moves none of the three, and it is
+#: the first landing here where all three hold for *three different reasons at once*.** #355
+#: above moved `MODULES` alone; this one moved nothing, and reading the unchanged lines as
+#: stillness would be wrong three times over:
+#:
+#:     +1 raise    composite_converter.CompositeConverter.run    -- two raises, one def
+#:     -1 raise    stack_converter.convert_to_rgb_hyperstack     -- retired into a call
+#:     no module   ij1/composite_converter.py has been here since #90
+#:
+#: `MODULES` holds because the row's class went into a module the tree already had — #90
+#: built its two statics and the header said *"Not the row."* until now. `REFUSING_DEFS`
+#: holds because the +1 and the -1 land on the same total: `run` refuses at `:33` and again
+#: at `:72-73` on one absent static (`ImageWindow.setNextLocation`), which is **one def and
+#: one increment**, and `convert_to_rgb_hyperstack`'s whole refusal was a sentence naming
+#: this very ticket as the thing it stood behind, which #388's rule retires into a call.
+#: (Spelled that way round on purpose: `claim_audit`'s `waits on #N` census is a substring
+#: rule, and a comment *about* a retired deferral must not be counted as one.)
+#: `WHOLE_BODY_REFUSALS` holds because neither of
+#: `run`'s raises is whole-body — both are guarded by `win is not None`, ij1's own — and the
+#: retired one was not either, being behind a type guard.
+#:
+#: **A pin of totals cannot tell "nothing happened" from "two things cancelled"**, and this
+#: is the first landing where it had to. That is the argument for the paragraphs rather than
+#: against the numbers: the findings are in `docs/wayfinder/composite-converter-rows.md`
+#: §4 and §6, because these three will not say them.
 MODULES = 239               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 285         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 96    # of those, the ones `claim_audit.refusing_functions` also sees

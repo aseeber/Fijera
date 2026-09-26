@@ -770,6 +770,22 @@ class ImagePlus:
         #: selector per axis or stays one selector of every plane. #52 added it because
         #: three of its rows are 22 or 44 px taller for having two or three.
         self.open_as_hyperstack = False
+        #: `ImagePlus.java:68` — `protected boolean dimensionsSet`, written in exactly one
+        #: place (`:1290`, the four-argument `setDimensions`) and read in exactly one
+        #: (`CompositeImage.java:62`). It is a fact about **history**, not about shape:
+        #: *did anybody declare the axes?* — which is why ADR 0007 can carry it even though
+        #: the three dimensions themselves are the plane source's and cannot contradict the
+        #: data. `custom_luts` above is the same kind of bit, and its comment says the same
+        #: thing: it means *somebody chose these*.
+        #:
+        #: [#357](https://github.com/aseeber/PyFiji/issues/357) is what made it observable.
+        #: `composite_image.wrap`'s docstring called `:62-63` an arm with no case, on the
+        #: grounds that all three of #43's call sites require more than one channel;
+        #: `Image ▸ Color ▸ Make Composite`'s `:47` arm hands the constructor a
+        #: **single-channel** stack, and then whether it comes back as `2,1,1` or `1,2,1`
+        #: is exactly this flag. Measured, one specimen digest under two shapes: `g8z2`
+        #: answers `2,1,1` and `g8t3` answers `1,1,3`.
+        self.dimensions_set = False
         # ImagePlus.java:99 — `private int[] position = {1,1,1}`, one-based.
         self._position = [1, 1, 1]
         #: `ImagePlus.java:83`'s `private int currentSlice`, a **second** store of where we
@@ -1162,6 +1178,11 @@ class ImagePlus:
             self.luts = [base.copy() for _ in range(nC)]
         self._position = [1, 1, 1]
         self._current_slice = 1
+        # `:1290`, and it is the **last** statement of the four-argument overload — after
+        # the `updateWin` block, so an image whose dimensions were set by a caller that
+        # asked for no window still carries the flag. One writer, one reader
+        # (`CompositeImage.java:62`); see the field.
+        self.dimensions_set = True
 
     def stack_size(self):
         """ImagePlus.getStackSize, ImagePlus.java:1238-1246 — and it can **lie**.

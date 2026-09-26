@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 62 |
+| neither | nothing shared | 63 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -885,6 +885,23 @@ apart by reading the source.** So this instrument's `--measure` refuses on
 where the bucket's other entries carry two, because this is the first one where a peer could
 have been realised by a single missing `if`. Findings in
 `docs/wayfinder/circular-roi-maker-rows.md`.
+
+**62 → 63 with [#357](https://github.com/aseeber/PyFiji/issues/357)**,
+`tools/composite_converter_reference.js`, a **thirty-fourth** consecutive **neither** — and
+the first in the bucket whose membership was **bought by one assignment rather than
+inherited**. `Image ▸ Color ▸ Make Composite` ends three of its four arms in
+`ImagePlus.show()`, and `ImagePlus.java:496` sends that to the headless arm only under
+`(IJ.isMacro() && ij==null) || Interpreter.isBatchMode()`. One of the oracle's two doors sets
+`macroRunning` **false** on purpose — it is the fork the row dispatches on — so without the
+second disjunct thirteen of its twenty-six drives would each have built a real
+`ij.gui.ImageWindow` on this desktop. `Interpreter.batchMode = true` is the statement that
+makes the bucket true, and the paragraph above is why that is worth a sentence: a window that
+exists is not a window that took the screen, and here a window would have been *shown*.
+
+So `env.batchMode` is read back beside `env.windows.open` and `--measure` refuses on both —
+the flag as well as its effect, because a reference taken with the flag false would be a
+reference taken on a screen and the window count alone cannot say it was not merely closed.
+Findings in `docs/wayfinder/composite-converter-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

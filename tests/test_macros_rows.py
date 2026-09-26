@@ -873,7 +873,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # only reader*, and now *the name is inside a predicate quoted to be taken apart*. All
     # four are the same lesson and it is worth restating on the fourth: read both pins as
     # **modules that mention the class**, never as modules that use it.
-    assert interpreter_hits == 32
+    # **32 -> 33 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, and it is
+    # #408's fourth way for a **second** time — `ij1/composite_converter.py` names
+    # `Interpreter` because it quotes `IJ.isMacro()` whole, `macroRunning ||
+    # Interpreter.getInstance()!=null`, and that quote is the row's headline finding:
+    # `CompositeConverter.java:45`, `:47` and `:74` ask about macros three times with two
+    # predicates, and the one that decides which arm fires is the bare field. A reading that
+    # dropped the disjunct would make the sentence *"two predicates"* unreadable. What is new
+    # against #408 is that this module also names `Interpreter` for a **second** reason —
+    # `Interpreter.isBatchMode()` at `:45`, which is a live conjunct of a statement this row
+    # transcribes — so the fourth way and an ordinary use land in one file and the word
+    # search cannot tell them apart. Read both pins as **modules that mention the class**,
+    # never as modules that use it; the fifth restatement, and the first where the same file
+    # would satisfy either reading.
+    assert interpreter_hits == 33
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -925,7 +938,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # file that did not exist when the skip list was last edited, which is what this pair
     # cannot see and is worth saying once: `before` is *the population minus a literal*, and a
     # literal only excludes what somebody remembered to put in it.
-    assert (before, before_interp) == (38, 27)
+    # 27 -> 28 with [#357](https://github.com/aseeber/PyFiji/issues/357), and `before` holds
+    # at 38 — #408's entry above a third time and for **its** reason rather than #376's:
+    # `ij1/composite_converter.py` is this landing's own module by any ordinary reading, and
+    # it still counts here because `TICKET_MODULES` and `LATER_MODULES` are literals. The gap
+    # narrows to 10. What the two entries add together is the sharper form of that caveat:
+    # #408's file did not exist when the skip list was last edited, and this one **did** —
+    # it has been in the tree since #90 and only grew a class. So a literal excludes what
+    # somebody remembered to put in it *and* cannot express a module that changed hands.
+    assert (before, before_interp) == (38, 28)
     assert recorder_hits > interpreter_hits
 
 

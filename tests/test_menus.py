@@ -84,7 +84,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         calibration_bar, calibrator, canvas_resizer, channel_arranger,
                         channel_splitter,
                         channels, circular_roi_maker,
-                        clipboard, color_picker, color_thresholder, coordinates,
+                        clipboard, color_picker, color_thresholder,
+                        composite_converter, coordinates,
                         command_finder, command_lister, commands, compiler,
                         contrast_adjuster, contrast_enhancer,
                         control_panel, convolver, edm,
@@ -5725,6 +5726,29 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # build, and `Process ▸ FFT` keeps the last ticket its
                                   # submenu key has.
                                   - len(circular_roi_maker.MENU_GAPS)
+                                  # **`- len(composite_converter.MENU_ROWS)` as of
+                                  # [#357](https://github.com/aseeber/PyFiji/issues/357)**,
+                                  # one row off `NotBuilt` and one onto `runs` — and the
+                                  # first term in this expression whose **module was already
+                                  # here**. `ij1/composite_converter.py` landed with
+                                  # [#90](https://github.com/aseeber/PyFiji/issues/90),
+                                  # carrying `makeComposite` and the private behind it, and
+                                  # its header opened with the words *"Not the row."* until
+                                  # now. Every other `MENU_ROWS` term above arrived with a
+                                  # new file; this one is a class added to a file, which is
+                                  # why `port_barrier.MODULES` does not move for it.
+                                  #
+                                  # It **empties a ticket key and not a backlog group**:
+                                  # `ij.plugin.CompositeConverter @ all tiers` had this one
+                                  # row, so `TICKETS` and `TICKETS_BY_CLASS` fall together
+                                  # while `Image ▸ Color` keeps rows of its own and
+                                  # `BACKLOG_GROUPS` and `TICKETS_BY_SUBMENU` hold — the
+                                  # mirror of #432's term above, which emptied a submenu key
+                                  # and left the class one standing.
+                                  #
+                                  # `destination_check.py` reads 47 → 46 still somebody's to
+                                  # build.
+                                  - len(composite_converter.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -6463,6 +6487,33 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # and a row can add **nothing at all** and instead give an
                                # existing function the home a second caller proves it needed.
                                + len(stack_reducer.MENU_ROWS)
+                               # **`+ len(composite_converter.MENU_ROWS)` as of
+                               # [#357](https://github.com/aseeber/PyFiji/issues/357)**, one
+                               # row — and the **sixth** in a row to arrive having
+                               # discharged nothing of anybody else's, except that this one
+                               # did: `stack_converter.convert_to_rgb_hyperstack` stopped
+                               # refusing on the same commit, because its whole refusal was a
+                               # sentence naming this very ticket as the thing it stood
+                               # behind. (Spelled that way round on purpose:
+                               # `claim_audit`'s `waits on #N` census is a substring rule and
+                               # a comment *about* a retired deferral must not read as one.)
+                               # That is not a row and does not show
+                               # here — it is an arm of a class whose rows already run — so
+                               # the sixth entry reads differently from the five above
+                               # without moving this number.
+                               #
+                               # What it adds to the tree is neither a class, a predicate, a
+                               # utility nor a move but a **field**:
+                               # `image_plus.ImagePlus.dimensions_set` is
+                               # `ImagePlus.java:68`, one writer and one reader, and
+                               # `composite_image.wrap` had called that reader an arm with no
+                               # case. So the six entries now read: a row can pay for an arm
+                               # another row gains, a row can add a gather nobody asked for,
+                               # a row can add a predicate exactly one row will ever call, a
+                               # row can add a utility that was never a class here, a row can
+                               # give an existing function a home — and a row can make a
+                               # branch somebody had ruled unreachable fire.
+                               + len(composite_converter.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7458,7 +7509,23 @@ BACKLOG_GROUPS = 52
 #: So `image_plus.java_int_cast` is `xy_coordinates.java_int_cast`'s body relocated rather
 #: than a fourth copy, and the figure this entry is really about is the one it did not move:
 #: `MODULES` went 234 → 235 and `REFUSING_DEFS` stayed at 282.
-BACKLOG_ROWS = 183
+#: **183 → 182 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, one row, and the
+#: ratio is a **fifth** shape: the landing added nothing, moved nothing, and *un-ruled*
+#: something. The four above are a gather several rows will use, a predicate exactly one row
+#: can call, a utility that had never been a class here, and a relocation. This one wanted
+#: `composite_image.wrap`, `set_mode`, `reset_display_ranges`, `GenericDialog.add_choice` and
+#: `IJ.error`, every one already built — #376's case — with one exception that is not a new
+#: function but a **retracted ruling**: `wrap`'s docstring had `CompositeImage.java:62-63`
+#: down as an arm with no case, *"and inventing `dimensionsSet` to express one would be
+#: inventing the field the ADR removed"*. `IJ.macroRunning()` hands that constructor a
+#: single-channel stack and the arm fires, so the field is now
+#: `image_plus.ImagePlus.dimensions_set`, one writer and one reader.
+#:
+#: The figure this entry is really about is again one it did not move: `MODULES`,
+#: `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` all hold, the first because the class went into
+#: a module #90 had already put here and the second because a new refusal and a retired one
+#: cancelled. `tools/port_barrier.py`'s pin block is where that arithmetic is written out.
+BACKLOG_ROWS = 182
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8351,8 +8418,18 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: was no longer about how often one key is drawn down; this is the same group going three →
 #: two → one, which is the closest a submenu group can come to emptying without doing it, and
 #: `BACKLOG_GROUPS` therefore holds at 52 as well. Two figures moving by one and two by none.
-TICKETS = 59
-TICKETS_BY_CLASS = 38
+#: **59 → 58 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, `_BY_CLASS` 38 → 37
+#: and `_BY_SUBMENU` unmoved at 21 a **seventeenth** consecutive time — and this one is the
+#: first of the seventeen whose group is **not** drawn down at all. `ij.plugin.CompositeConverter`
+#: is `measuring` and holds one row, so the ticket is keyed by class and leaving costs
+#: `_BY_CLASS` one; `Image ▸ Color @ specimen-dependent` keeps rows behind other classes, so
+#: `BACKLOG_GROUPS` holds at 52 for a reason opposite to #390's. There the group went three →
+#: two → one and held because one row was left; here the group was never this class's alone.
+#: Two figures moving by one and two by none, a second landing running, and the two hold for
+#: opposite causes — which is the argument for keeping four pins rather than deriving three
+#: of them from the fourth.
+TICKETS = 58
+TICKETS_BY_CLASS = 37
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8735,7 +8812,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # running. The eleventh entry called a return to a three-landings-old key one of the
     # shapes the eleven covered; this is a return to the *eleventh's own* key three landings
     # later, which adds a fourteenth way of being the same fall of exactly 1.
-    assert TICKETS - len(span_only) == 13, "computed, because writing it down went stale twice"
+    # **13 -> 12 with [#357](https://github.com/aseeber/PyFiji/issues/357), a fourteenth
+    # instance**, and `span_only` is unmoved at 46 for the fourteenth time running. It is the
+    # twelfth's shape — `ij.plugin.CompositeConverter` holds one row and is keyed by class, so
+    # the ticket that leaves is a key nothing else was under — with the one difference the
+    # entries above have not had: the *submenu* key this row also sits in,
+    # `Image > Color @ specimen-dependent`, is held by other classes and was never drawn down
+    # at all. Thirteen of the fourteen took a row out of a group somebody was counting down;
+    # this took one out of a group nobody is.
+    assert TICKETS - len(span_only) == 12, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -8860,7 +8945,20 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # survivor and unlike #448's. So of the three landings that have reduced a two-class key
     # to one, two left a ticket somebody can take and one left a row nobody can, and the count
     # is the only thing the three have in common.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 6
+    # **6 -> 5 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, a **fourth**
+    # consecutive landing of the narrower shape.
+    # `('submenu', 'Image > Color', 'specimen-dependent')` held exactly two classes under the
+    # `spans`-only rule -- `ij.plugin.CompositeConverter` and `ij.plugin.LUT_Editor` -- and
+    # building the first leaves the key owing a single reference. `len(span_only)` is unmoved
+    # again at 46: the key survives, only its plurality is gone.
+    #
+    # The survivor is #414's kind a second time — `LUT...` (`IJ_Props.txt` `color11`,
+    # `ij.plugin.LUT_Editor`) is plain `NotBuilt` with
+    # [#371](https://github.com/aseeber/PyFiji/issues/371) open on it. So of the four
+    # landings that have reduced a two-class key to one, three left a ticket somebody can
+    # take and one left a row nobody can; the third entry called the count *"the only thing
+    # the three have in common"* and the fourth does not change that.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 5
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under
