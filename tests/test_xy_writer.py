@@ -615,9 +615,14 @@ def test_the_chooser_entrys_labels_are_counted_off_the_queue_and_not_off_a_sente
     # is `save14` — the props line directly above this row's — and takes `File ▸ Save As` from
     # thirteen to fourteen. Derived here for the same reason it was derived then, so a pin that
     # had been a recital would have needed editing and this one needed a number.
-    assert len(labels) == 17
+    #
+    # **Seventeen to eighteen with [#373](https://github.com/aseeber/PyFiji/issues/373)**,
+    # `save16`, the props line directly *below* this row's, and `File ▸ Save As` from fourteen
+    # to fifteen. Three tickets, three consecutive props lines, and the docstring above did not
+    # have to be edited once — which is what the paragraph was arguing for.
+    assert len(labels) == 18
     save_as = labels - {"Save", "Install... ", "Save XY Coordinates..."}
-    assert len(save_as) == 14
+    assert len(save_as) == 15
 
 
 def test_the_row_is_on_screen_and_does_not_run():

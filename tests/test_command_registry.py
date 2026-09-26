@@ -1326,7 +1326,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     #
     # The cited file is `RoiWriter.java`, the refusing class's own, so #452's plain case a
     # sixth time — and the second consecutive one, which is the first time that has happened.
-    assert sum(counts) == len(live) == 132, (
+    # **132 -> 133 with [#373](https://github.com/aseeber/PyFiji/issues/373)**, one label on
+    # `ij.io.SaveDialog`, which goes from seventeen labels to **eighteen**, fifteen of them
+    # `File ▸ Save As`. Both figures are read off `cs.live_refusals()` by
+    # `tests/test_measurements_writer.py`, two derived numbers and not a position in a
+    # sequence — #450's warning, held for a third arrival running.
+    #
+    # What this one adds is a reading about **which entry** a row joins, which none of the
+    # five paragraphs above had to think about. `MeasurementsWriter.save` reaches
+    # `ij.text.TextWindow` at `:18` and `ij.text.TextPanel` at `:21` before it reaches a
+    # chooser at `:39`, so the label could have gone to *a non-image top-level window* — the
+    # entry with 32 labels that `text_writer`, one props line down, is on. It is here because
+    # `TextPanel.saveAs` opens a `SaveDialog` at `TextPanel.java:1022` and another at `:1041`:
+    # all three arms end at this mechanism and the window only picks which one. A queue whose
+    # unit is *the mechanism a row waits on* has to answer that question per row, and this is
+    # the first row in it where two entries were both true and one was nearer.
+    #
+    # The cited file is `MeasurementsWriter.java`, the refusing class's own, so #452's plain
+    # case a seventh time and the third consecutive one.
+    assert sum(counts) == len(live) == 133, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

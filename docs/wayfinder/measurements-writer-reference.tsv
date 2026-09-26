@@ -1,0 +1,36 @@
+case	table	door	fname	outcome	returned	threw	errhead	bytes	md5	text	title2	delim2	rownums2	quote2	size2	headings2	log
+empty	empty	save	out.csv	OK	true	<null>	<null>	0	d41d8cd98f00b204e9800998ecf8427e	<empty>	<null>	\t	false	false	0	<empty>	<empty>
+cols	cols	save	out.csv	OK	true	<null>	<null>	6	155c82651d1d0b3e91c4fea7eb486dda	Area\r\n	<null>	\t	false	false	0	Area	<empty>
+two	two	save	out.csv	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+two-txt	two	save	out.txt	OK	true	<null>	<null>	31	32f52db12e3d898c8be3a22313cd5c7b	Area\tMean\r\n10\t0.333\r\n11\t0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+rownums	rownums	save	out.csv	OK	true	<null>	<null>	37	0d3b6be68b50da3dcb8534dd2cc1a753	 ,Area,Mean\r\n1,10,0.333\r\n2,11,0.250\r\n	<null>	\t	true	false	2	 \tArea\tMean	<empty>
+rownums-txt	rownums	save	out.txt	OK	true	<null>	<null>	37	b8b09c9a264a46f8157fc0948f799487	 \tArea\tMean\r\n1\t10\t0.333\r\n2\t11\t0.250\r\n	<null>	\t	true	false	2	 \tArea\tMean	<empty>
+noheads	noheads	save	out.csv	OK	true	<null>	<null>	20	69b335cbbaeee743e221a8c7ce2c072c	10,0.333\r\n11,0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+noheads-txt	noheads	save	out.txt	OK	true	<null>	<null>	20	13d68899c02383d510f664b008f7d53d	10\t0.333\r\n11\t0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+label	label	save	out.csv	OK	true	<null>	<null>	16	2d738f9b29792a4f37955a58abf50230	Label,V\r\na;b,1\r\n	<null>	\t	false	false	1	Label\tV	<empty>
+label-txt	label	save	out.txt	OK	true	<null>	<null>	16	01f5660258e28ce7f4b325eb79bef184	Label\tV\r\na,b\t1\r\n	<null>	\t	false	false	1	Label\tV	<empty>
+string	string	save	out.csv	OK	true	<null>	<null>	17	6f9f422663ecb9062f8490828e96d01a	Name,V\r\n"x,y",2\r\n	<null>	\t	false	false	1	Name\tV	<empty>
+string-txt	string	save	out.txt	OK	true	<null>	<null>	15	f435f712588587cba68b2a6e748dab08	Name\tV\r\nx,y\t2\r\n	<null>	\t	false	false	1	Name\tV	<empty>
+nan	nan	save	out.csv	OK	true	<null>	<null>	25	e5fec83685d653f5751302ba405b2ca2	Area,Mean\r\nNaN,1\r\n5,NaN\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+nan-txt	nan	save	out.txt	OK	true	<null>	<null>	25	8187964ebdc1e3a0e148ff17b6e1c34b	Area\tMean\r\nNaN\t1\r\n5\tNaN\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+wide	wide	save	out.csv	OK	true	<null>	<null>	65	a5018c84223cf4964b43bc2895a8dea4	Area,Mean\r\n0.142857,1000000\r\n0.125000,1000001\r\n0.111111,1000002\r\n	<null>	\t	false	false	3	Area\tMean	<empty>
+wide-txt	wide	save	out.txt	OK	true	<null>	<null>	65	a744eafce2d60c8ea8c8e20a2656d248	Area\tMean\r\n0.142857\t1000000\r\n0.125000\t1000001\r\n0.111111\t1000002\r\n	<null>	\t	false	false	3	Area\tMean	<empty>
+titled	titled	save	out.csv	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	My Data	\t	false	false	2	Area\tMean	<empty>
+results	results	save	out.csv	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	Results	\t	false	false	2	Area\tMean	<empty>
+rename-titled	titled	rename	out.csv	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	out.csv	\t	false	false	2	Area\tMean	<empty>
+rename-titled-txt	titled	rename	out.txt	OK	true	<null>	<null>	31	32f52db12e3d898c8be3a22313cd5c7b	Area\tMean\r\n10\t0.333\r\n11\t0.250\r\n	out.txt	\t	false	false	2	Area\tMean	<empty>
+rename-results	results	rename	out.csv	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	Results	\t	false	false	2	Area\tMean	<empty>
+rename-plain	two	rename	out.csv	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+saveas	two	saveas	out.csv	OK	<absent>	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+saveas-bad	two	saveas	missing/out.csv	THREW	<absent>	FileNotFoundException	<null>	-1	<null>	<null>	<null>	,	false	false	2	Area,Mean	<empty>
+save-bad	two	save	missing/out.csv	OK	false	<null>	Error saving results:	-1	<null>	<null>	<null>	\t	false	false	2	Area\tMean	Error saving results:\n   F:\PyFiji\build\measurements-writer-out\missing\out.csv (The system cannot find the path specified)\r\n
+rename-bad	titled	rename	missing/out.csv	OK	false	<null>	Error saving results:	-1	<null>	<null>	My Data	\t	false	false	2	Area\tMean	Error saving results:\n   F:\PyFiji\build\measurements-writer-out\missing\out.csv (The system cannot find the path specified)\r\n
+upper	two	save	out.CSV	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+noext	two	save	out	OK	true	<null>	<null>	31	32f52db12e3d898c8be3a22313cd5c7b	Area\tMean\r\n10\t0.333\r\n11\t0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+tsvext	two	save	out.tsv	OK	true	<null>	<null>	31	32f52db12e3d898c8be3a22313cd5c7b	Area\tMean\r\n10\t0.333\r\n11\t0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+writer	two	writer	out.txt	OK	true	<null>	<null>	31	32f52db12e3d898c8be3a22313cd5c7b	Area\tMean\r\n10\t0.333\r\n11\t0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+writer-csv	two	writer	out.csv	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	<null>	\t	false	false	2	Area\tMean	<empty>
+writer-empty	empty	writer	out.txt	OK	false	<null>	<null>	-1	<null>	<null>	<null>	\t	false	false	0	<empty>	<empty>
+writer-cols	cols	writer	out.csv	OK	false	<null>	<null>	-1	<null>	<null>	<null>	\t	false	false	0	Area	<empty>
+writer-titled	titled	writer	out.csv	OK	true	<null>	<null>	31	f0c18cd528646d9d290041afb426e7a4	Area,Mean\r\n10,0.333\r\n11,0.250\r\n	My Data	\t	false	false	2	Area\tMean	<empty>
+writer-bad	two	writer	missing/out.csv	OK	false	<null>	Error saving results:	-1	<null>	<null>	<null>	\t	false	false	2	Area\tMean	Error saving results:\n   F:\PyFiji\build\measurements-writer-out\missing\out.csv (The system cannot find the path specified)\r\n

@@ -1,0 +1,36 @@
+key	value
+ij.version	1.54p
+ij.instance	<null>
+ij.headless	false
+file.encoding	Cp1252
+line.separator	\r\n
+prefs.use.jfilechooser	false
+prefs.dont.save.row.numbers	false
+prefs.dont.save.headers	false
+prefs.default.results.extension	.csv
+front.window	<null>
+is.results.window	false
+frame.results	<null>
+reflect.title	true
+reflect.delimiter	true
+reflect.quoteCommas	true
+reflect.saveColumnHeaders	true
+reflect.precision	true
+reflect.renameWhenSaving	true
+table.empty	size=0 last=-1 title=null delim=\t rn=false heads=true prec=3 quote=false hdr=<empty> rows=<empty>
+table.cols	size=0 last=0 title=null delim=\t rn=false heads=true prec=3 quote=false hdr=Area rows=<empty>
+table.two	size=2 last=1 title=null delim=\t rn=false heads=true prec=3 quote=false hdr=Area\tMean rows=10\t0.333|11\t0.250
+table.rownums	size=2 last=1 title=null delim=\t rn=true heads=true prec=3 quote=false hdr= \tArea\tMean rows=1\t10\t0.333|2\t11\t0.250
+table.noheads	size=2 last=1 title=null delim=\t rn=false heads=false prec=3 quote=false hdr=Area\tMean rows=10\t0.333|11\t0.250
+table.label	size=1 last=0 title=null delim=\t rn=false heads=true prec=3 quote=false hdr=Label\tV rows=a,b\t1
+table.string	size=1 last=1 title=null delim=\t rn=false heads=true prec=3 quote=false hdr=Name\tV rows=x,y\t2
+table.nan	size=2 last=1 title=null delim=\t rn=false heads=true prec=3 quote=false hdr=Area\tMean rows=NaN\t1|5\tNaN
+table.wide	size=3 last=1 title=null delim=\t rn=false heads=true prec=6 quote=false hdr=Area\tMean rows=0.142857\t1000000|0.125000\t1000001|0.111111\t1000002
+table.titled	size=2 last=1 title=My Data delim=\t rn=false heads=true prec=3 quote=false hdr=Area\tMean rows=10\t0.333|11\t0.250
+table.results	size=2 last=1 title=Results delim=\t rn=false heads=true prec=3 quote=false hdr=Area\tMean rows=10\t0.333|11\t0.250
+threads.timed.out	0
+windows.open	0
+frames.up	0
+macro.options	<null>
+cases	35
+rows	35

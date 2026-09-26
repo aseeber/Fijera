@@ -106,7 +106,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         lut_applier,
                         line_graph_analyzer,
                         line_width_adjuster,
-                        lut_loader, macro_installer, macro_runner, memory_monitor, menus,
+                        lut_loader, macro_installer, macro_runner, measurements_writer,
+                        memory_monitor, menus,
                         montage_maker,
                         new_plugin, options, paste_controller, plugin_installer, recorder,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
@@ -5668,6 +5669,33 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # whole queue reaches **seventeen labels across four
                                   # submenus**.
                                   - len(roi_writer.MENU_GAPS)
+                                  # **`- len(measurements_writer.MENU_GAPS)` as of
+                                  # [#373](https://github.com/aseeber/PyFiji/issues/373)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **fourteenth** `MENU_GAPS` term here, the fifth in a row
+                                  # naming `ij.io.SaveDialog`, and the props line directly
+                                  # *below* the one before that: `save14`, `save15`, `save16`
+                                  # in three landings.
+                                  #
+                                  # The fifth consecutive term is the first that had a second
+                                  # mechanism to choose from and did not take it.
+                                  # `MeasurementsWriter.save` asks for an `ij.text.TextWindow`
+                                  # at `:18` and an `ij.text.TextPanel` at `:21` before it
+                                  # asks for a chooser at `:39`, so this row could have been a
+                                  # term under *a non-image top-level window* — which is what
+                                  # `text_writer`, one props line further down at `save17`,
+                                  # is. It is here because the window arms end at
+                                  # `TextPanel.java:1022` and `:1041`, two more `SaveDialog`s:
+                                  # the window picks which chooser and never whether.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's, #408's and #450's reasons
+                                  # unchanged. `destination_check.py` reads 49 → 48 still
+                                  # somebody's to build, `File ▸ Save As` goes from fourteen
+                                  # rows on this chooser to **fifteen**, and the chooser's
+                                  # whole queue reaches **eighteen labels across four
+                                  # submenus**.
+                                  - len(measurements_writer.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

@@ -658,7 +658,14 @@ def test_the_submenu_now_has_thirteen_rows_waiting_on_one_chooser():
     # **Thirteen to fourteen with [#430](https://github.com/aseeber/PyFiji/issues/430)**,
     # `File ▸ Save As ▸ Selection...` on `ij.plugin.filter.RoiWriter` — a fourth class on the
     # same chooser, and the first whose writer was already in the tree when its row arrived.
-    assert len(waiting) == 14
+    #
+    # **Fourteen to fifteen with [#373](https://github.com/aseeber/PyFiji/issues/373)**,
+    # `File ▸ Save As ▸ Results...` on `ij.plugin.MeasurementsWriter` — a fifth class, and the
+    # second in a row whose writer was already here. `ResultsTable.saveAs` has been in the
+    # tree since #327 and what the row needed was two doors onto it, which is the same shape
+    # #430 found in `roi_encoder` and is starting to look like the rule for this submenu
+    # rather than the exception.
+    assert len(waiting) == 15
     assert "AVI... " in waiting
 
 

@@ -1709,9 +1709,27 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: invisible because they raise nothing at all. A pin on authored refusals is blind in both
 #: directions, and `docs/wayfinder/roi-writer-rows.md` §3 and §4 are where the two are
 #: measured, because the pin will not say it.
-MODULES = 237               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 284         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **237 -> 238 with [#373](https://github.com/aseeber/PyFiji/issues/373)**, all three by one
+#: for a *fourth* consecutive landing, from the props line directly below #450's and above
+#: `text_writer`'s:
+#:
+#:     new         ij1/measurements_writer.py             -- one row, and it refuses
+#:     new raise   measurements_writer._refuse            -- whole-body
+#:
+#: And a **fifth** shape for the same +1, which is the one that settles what the paragraph
+#: above was circling. #430 brought a door to a class already in the tree and #450 brought its
+#: own writer; this brought *two methods of a class this port has built eleven hundred lines
+#: of* — `ResultsTable.save` and `ResultsTable.save_and_rename`, which the module header had
+#: listed under *no caller here* since #327 and which this row is the caller for. Neither
+#: raises, so neither is visible to any of the three numbers below, and both are where the
+#: row's findings live: `docs/wayfinder/measurements-writer-rows.md` §2 and §3 measure them
+#: because the pin will not.
+#:
+#: `results_table.rename_when_saving` is a *field* arriving with them and is the same
+#: blindness a third way — #354's reason restated for state rather than for arithmetic.
+MODULES = 238               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 285         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 96    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
