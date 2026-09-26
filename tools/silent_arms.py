@@ -961,7 +961,31 @@ POPULATION_FLOOR = 350
 #: The one arm that is **not** exposed is the row's quiet ending: `:144-145` returns before the
 #: plot is named when no foreground pixel is found, so an image with nothing in it finishes
 #: normally. `empty` is that specimen and it reads `outcome=NONE` on both sides.
-ROW_EXPOSURE = 128
+#: **128 -> 129 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, one row —
+#: `Image ▸ Color ▸ Make Composite`. A tenth consecutive entry of the same shape, and the
+#: first whose absence is decided by **neither the image nor the dialog** but by whether the
+#: image has a window at all. `ij1/composite_converter.py`'s two raises are the same
+#: sentence (`NEXT_LOCATION_ABSENT`, `ij.gui.ImageWindow.setNextLocation`) at `:33` and
+#: `:72-73`, each under ij1's own `loc != None` guard, and both are reachable from `run` with
+#: nothing in between that this tool reads as a gate.
+#:
+#: **It cannot fire on this row's measured cell and it fires on every click in the
+#: application**, which is the opposite way round from every entry above. Those name a pixel
+#: type, a checkbox, a selection or a window list that has to be *arranged* for the raise to
+#: happen; here the raise happens whenever the image is on screen and is skipped exactly
+#: where a measurement can be taken — `command-effects.tsv:172` is `OK` on both specimens
+#: because a driven Fiji's `getWindow()` answers non-null and `IJ.run` never reaches this
+#: port, and `docs/wayfinder/composite-converter-reference.tsv` is `OK` on all 26 drives
+#: because a `jjs` JVM has no windows. So this pin is measuring a row whose exposure is a
+#: property of *the session* and not of the input, which is the fourth kind of thing to
+#: decide this bound and the first that no reference can vary.
+#:
+#: `docs/wayfinder/composite-converter-rows.md` §6 states it as the price of the ticket's
+#: decision rather than leaving this pin to be the only place it appears — the alternative
+#: was a `MENU_GAPS` door, which would have refused the two arms that touch no window at all
+#: (`:16-23`'s already-a-composite return and `:77-78`'s error) and put 967 graded cells out
+#: of a click's reach.
+ROW_EXPOSURE = 129
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

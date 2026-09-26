@@ -816,9 +816,17 @@ POPULATION = {
     # what moves it, which is a shape and not a gate: *two counters keyed on a reference
     # column*. #409's +2 was a gate with three reasons and this one's `GATED` is empty, so
     # the two landings that moved this figure moved it for opposite causes.
-    "sites": 128,
-    "groups": 103,
-    "files": 64,
+    #
+    # **#357 moves the same three by one and holds `accumulators` at 27**, which is the
+    # first hold since #355 moved it — and the reason is the one #355's entry named from the
+    # other side. That survey keys *two* counters on `row["group"]`, so the walk sees two
+    # sites on one column; `composite_converter_survey.compare` keys **one**, `per_field` on
+    # `row["field"]`, and reports `gated` off a bare `gated += 1` over a local, which is not
+    # an accumulator. So a survey with a gate can move this figure by two or not at all, and
+    # what decides it is whether the gate is tallied per key or counted in a local.
+    "sites": 129,
+    "groups": 104,
+    "files": 65,
     "accumulators": 27,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -896,8 +904,11 @@ POPULATION = {
     # **#355 moves them by one**, the thirty-fourth: `circular-roi-maker-env.tsv` is new and
     # `circular_roi_maker_survey.read_reference` keys on nothing, the same shape a
     # twenty-fourth time running.
-    "measured": 98,
-    "tables": 98,
+    # **#357 moves them by one**, the thirty-fifth: `composite-converter-env.tsv` is new and
+    # `composite_converter_survey.read_reference` keys on nothing, the same shape a
+    # twenty-fifth time running.
+    "measured": 99,
+    "tables": 99,
     "colliding": 1,
 }
 
@@ -1423,6 +1434,21 @@ KEYED = (
     # recorded from the census's side.
     Keyed('circular_roi_maker_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:circular-roi-maker-env.tsv'),
+    # [#357](https://github.com/aseeber/PyFiji/issues/357)'s, the **twenty-fifth**
+    # consecutive `read_env`, and the entry above is its nearest relative rather than its
+    # shape: #355's third asserted key is `windows.open`, a hazard, and this one asserts
+    # `batchMode` as well — the **flag that produced** the zero beside it.
+    #
+    # `Image ▸ Color ▸ Make Composite` ends three of its four arms in `ImagePlus.show()`,
+    # and one of the oracle's two doors sets `IJ.macroRunning` false on purpose because that
+    # is the fork the row dispatches on. `ImagePlus.java:496` would then have built a real
+    # `ij.gui.ImageWindow` for thirteen of the twenty-six drives, so
+    # `Interpreter.batchMode = true` is a statement the measurement depends on and not a
+    # convenience. A `windows.open` of 0 with the flag false would mean the windows were
+    # closed again; with the flag true it means none was built. Two keys, because one of
+    # them cannot distinguish those.
+    Keyed('composite_converter_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:composite-converter-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

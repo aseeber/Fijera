@@ -658,8 +658,19 @@ def test_get_number_truncates_rather_than_rounding_and_a_bad_field_becomes_two(t
 #: Every arm below the guard, and the substring its refusal must still carry. Kept as a
 #: table because the property is uniform: a click gets a sentence naming an ij1 mechanism,
 #: and the sentence has to point at something this tree still does not have.
+#:
+#: **`RGB Stack`'s entry moved with [#357](https://github.com/aseeber/PyFiji/issues/357)**,
+#: and it is the one case where the substring stopped naming what this *class* is missing.
+#: `StackConverter.convertToRGBHyperstack:266` is two statements and the second is
+#: `new ij.plugin.CompositeConverter().run("composite")`; that row is built now, so the arm
+#: is a call and the sentence a click gets comes from **inside** it —
+#: `ij.gui.ImageWindow.setNextLocation`, `CompositeConverter.java:33`, reached because
+#: `rgb_stack` leaves the image with a window. The property the table asserts is unchanged
+#: (a click gets a sentence naming an ij1 mechanism this tree does not have); what changed
+#: is how far down the call chain the mechanism now lives, which is what building a row
+#: does to the rows that called it.
 RGB_ARMS = (
-    ("RGB Stack", "CompositeConverter.run"),
+    ("RGB Stack", "ImageWindow.setNextLocation"),
     ("HSB Stack", "getHSBStack"),
     ("HSB (32-bit)", "getHSB32Stack"),
     ("8-bit Color", "MedianCut"),
@@ -697,6 +708,18 @@ def test_an_rgb_stack_reaches_the_arm_and_it_names_its_mechanism(label, mechanis
     assert mechanism in str(raised.value)
     # And the row converted nothing on the way to saying so.
     assert WindowManager.current_image.image_type == COLOR_RGB
+    # **Except that `RGB Stack` now empties the stack before it refuses, and a type check
+    # cannot see that** ([#357](https://github.com/aseeber/PyFiji/issues/357)). The arm is a
+    # call into `CompositeConverter.run`, whose `:32` is `makeComposite(imp)` — one statement
+    # above `:33`'s refusal — and `convertRGBToComposite:104` deletes every slice of its
+    # argument. So the line above reads as *nothing happened* for three of the four rows and
+    # as *the pixel type did not change* for this one, which is the whole difference between
+    # a refusal before ij1's first effect and a refusal after it.
+    # `docs/wayfinder/composite-converter-rows.md` §6 is the argument that this is ij1's
+    # statement order and therefore the right answer; asserted here so the green is not read
+    # as the other thing.
+    left = image_stack.stack_of(WindowManager.current_image).size()
+    assert left == (0 if label == "RGB Stack" else 17), label
 
 
 def test_the_single_image_rgb_arms_name_theirs_too():
