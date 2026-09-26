@@ -198,7 +198,18 @@ def ignore_next_selection_once() -> None:
 
 
 def split(s, delimiters):
-    """`ij.util.Tools.split(String, String)`, Tools.java:96-108 — a `StringTokenizer`.
+    """`ij.util.Tools.split(String, String)`, Tools.java:250-263 — a `StringTokenizer`.
+
+    **The citation said `:96-108` until [#367](https://github.com/aseeber/PyFiji/issues/367)**,
+    which in the pinned 1.54p tree is the tail of `Tools.getMinMax(float[])` — a range from a
+    different method in the same file, of the shape `overlay.duplicate`'s docstring carried
+    until #447. The two-argument `split` is at `:250` and the one-argument delegator at
+    `:244-246`.
+
+    **The first statement of the real one is not here and cannot be reached**: `:251-252` is
+    `if (delim.equals("\\n")) return splitLines(str)`, and no caller in this tree passes a
+    newline — `" -"` here, `","` from `ij1/grid.py`. Named rather than transcribed, because a
+    branch with no caller transcribed as a branch is a claim about coverage.
 
         StringTokenizer t = new StringTokenizer(str, delim);
         int n = t.countTokens();

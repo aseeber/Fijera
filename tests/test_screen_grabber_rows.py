@@ -720,7 +720,12 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # with a screen grab — which is the point: the pin is on the *vocabulary*, not on this
     # row's half of it, and the assertion directly above it is what makes this row's half
     # checkable at all.
-    assert len(cs.MECHANISM_NAMES) == 37
+    # **37 -> 38 with [#367](https://github.com/aseeber/PyFiji/issues/367)**, which declared
+    # `ij.gui.ShapeRoi` for `Analyze > Tools > Grid...` — the third edit this line's own
+    # comment predicted, and the first from a ticket whose mechanism is a **selection class**
+    # rather than a window or a widget. Same reading as #318's entry above: the pin is on the
+    # vocabulary and the line above it is what keeps this row's half of it checkable.
+    assert len(cs.MECHANISM_NAMES) == 38
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

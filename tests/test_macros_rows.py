@@ -843,7 +843,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # class really does not record. The seven entries above are all *unnamed* or *unreached*;
     # this one is **named, reached and irrelevant to the numerator**, which is the third thing
     # a module can be and the first time this pin has seen it.
-    assert (recorder_hits, total) == (48, 239)
+    # **#367 moves the denominator alone for a ninth time, and it is the eighth entry's case
+    # again with one more thing named.** `ij1/grid.py` imports `macro` and `show_dialog:149`
+    # is `macro.get_options() is not None` — the fork transcribed, as `circular_roi_maker`'s
+    # is — and it *also* names `GenericDialog.showDialog`'s macro arm in prose, because the
+    # dispose-and-call-the-listener-again behaviour is the whole of §5 of its rows doc. The
+    # numerator still holds, because the numerator counts `Recorder` and this class has no
+    # call to one anywhere: `docs/wayfinder/recorded-defaults.tsv:85` records *nothing
+    # recorded* for the row, which is the same fact from the instrument's side.
+    #
+    # So two of the nine are now *named, reached and irrelevant to the numerator*, and the
+    # second one reached the macro arm **twice per drive** where the first reached it once.
+    # A denominator that counts modules cannot tell that either.
+    assert (recorder_hits, total) == (48, 240)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

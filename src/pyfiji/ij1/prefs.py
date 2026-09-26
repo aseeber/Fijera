@@ -1430,6 +1430,45 @@ PLOT_OPTIONS = Key(
          "is one ij1 never reads.",
 )
 
+#: `Grid.OPTIONS`, `Grid.java:13` — `Analyze ▸ Tools ▸ Grid...`'s type, colour and three
+#: flags, packed into one comma-separated string.
+#:
+#: **Three of the dialog's four settings and not four.** `getSettings` (`Grid.java:261-277`)
+#: reads `type`, `color` and a flag field out of this key and takes `areaPerPoint` from
+#: `Grid.saveAreaPerPoint`, a `private static double` that starts at `0.0` and never reaches a
+#: file — so the one number in the dialog is the one setting that does not survive a JVM, and
+#: `showDialog:167`'s `areaPerPoint==0.0` is the test that notices.
+#:
+#: **The flag field is read by `contains` and written with trailing spaces** (`:271-273`,
+#: `:281`), and `"-"` stands in for no flags at all — which is load-bearing rather than
+#: cosmetic: `Tools.split` is a `StringTokenizer` and drops empty tokens, so without the dash
+#: the string would end in `","`, split to **two** fields, and fail `:265`'s `length>=3` guard.
+#: The colour and type of a no-flag session would then be silently dropped.
+#:
+#: **`CALL_SITE`, and `Prefs.get` is reached once per click** — `getSettings` is called from
+#: `showDialog:151` and only when `Macro.getOptions()` is null, so a scripted click reads
+#: neither this key nor the static beside it. That is the `.zproject.method` timing and not
+#: `.gel.options`' static-initialiser one.
+#:
+#: DECLARED DIVERGENCE, and it is `GEL_OPTIONS`': `set` below is session-scoped by ADR 0011,
+#: so PyFiji never commits this over the team's file where Fiji does on quit. The row that
+#: would write it refuses at `ij.gui.ShapeRoi` before `saveSettings` can run
+#: ([#367](https://github.com/aseeber/PyFiji/issues/367)), so today nothing in PyFiji reaches
+#: either end of the key through a click; `tools/grid_survey.py` drives both directly.
+GRID_OPTIONS = Key(
+    ".grid.options", "Lines,Cyan,-",
+    load="Grid.java:262, inside getSettings",
+    save="Grid.java:284, inside saveSettings",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="The default `\"Lines,Cyan,-\"` is passed at the read site, so an install with no "
+         "file gets a Lines grid in cyan with no flags — which is also what a fresh instance's "
+         "own field initialisers say (`Grid.java:29,32-35`), so the two cannot be told apart "
+         "by a first click. Measured whole in `docs/wayfinder/grid-reference.tsv`'s "
+         "`settings` group, which drives `getSettings` over eight stored strings and "
+         "`saveSettings` over four field states.",
+)
+
 #: `GelAnalyzer.OPTIONS`, `GelAnalyzer.java:17` — the three `Analyze ▸ Gels` flags packed
 #: into one integer, and **the whole of what `Gel Analyzer Options...` leaves behind**.
 #:

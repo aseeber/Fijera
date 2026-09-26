@@ -37,6 +37,14 @@ WHAT IS NOT HERE
 `Overlay`'s other thirty-odd methods — `drawLabels`, `setLabelColor`, `setLabelFont`,
 `drawBackgrounds`, the `scalableLabels` flag, `indexOf`, `contains`, `measure`. None is
 reached from `Duplicator`, and ADR 0007 §6 already declines the properties they are about.
+
+**The three name-keyed ones came off that list with
+[#367](https://github.com/aseeber/PyFiji/issues/367)**: `getIndex(String)`, `remove(String)`
+and `add(Roi,String)`, which `ij.plugin.Grid` uses as its whole handle on the ROI it draws
+(`Grid.java:41`, `:121`, `:140`, `:143`, `:187`). They are here rather than in `ij1/grid.py`
+for this module's own reason — they are `Overlay`'s methods, and the next class to name an
+overlay entry should find them under the class that owns the name.
+
 `duplicate()` is here only because `crop_rect`'s `bounds==null` arm is a call to it
 (`:224-225`).
 
@@ -124,6 +132,84 @@ def translate_double(overlay, dx, dy):
     and a reader looking for the overload a row calls should find it under that name."""
     for roi in overlay:
         roi.translate(dx, dy)                                    # :198
+    return overlay
+
+
+def get_index(overlay, name):
+    """`Overlay.getIndex(String)`, Overlay.java:114-122 — **and it searches backwards.**
+
+        if (name==null) return -1;
+        Roi[] rois = toArray();
+        for (int i=rois.length-1; i>=0; i--) {
+            if (name.equals(rois[i].getName())) return i;
+        }
+        return -1;
+
+    So an overlay carrying two ROIs of the same name hands back the **last**, where every
+    other `indexOf` in this tree hands back the first. `remove_named` below then takes out
+    both, which is the pair's whole behaviour on a duplicate: find one, remove two.
+
+    `ij.plugin.Grid.run:41` is the caller this arrived for
+    ([#367](https://github.com/aseeber/PyFiji/issues/367)) — it asks for `|GRID|` so that
+    `showDialog:188` can put the ROI back if the dialog is cancelled, and it is the only class
+    in ij1's tree that keeps a handle on the overlay entry it is about to replace.
+
+    **`name==null` is `-1` and not an error**, which matters because `Grid` reaches here only
+    behind an `overlay!=null` ternary and would otherwise have two guards for one absence."""
+    if name is None:                                            # :115
+        return -1
+    for i in range(len(overlay) - 1, -1, -1):                   # :117-120
+        if overlay[i].name == name:                             # :118
+            return i                                            # :119
+    return -1                                                   # :121
+
+
+def remove_named(overlay, name):
+    """`Overlay.remove(String)`, Overlay.java:82-88, in place — **all of them, not the first.**
+
+        if (name==null) return;
+        for (int i=size()-1; i>=0; i--) {
+            if (name.equals(get(i).getName())) remove(i);
+        }
+
+    Backwards, because it removes as it goes — the shape of every in-place filter in ij1 and
+    the reason a forward loop here would skip entries.
+
+    **`get_index` above finds one and this removes every one**, so the pair is not symmetric.
+    `Grid.drawGrid:140` relies on the plural: it removes `|GRID|` and adds a fresh one on
+    every listener call, and a macro click calls the listener twice
+    ([#367](https://github.com/aseeber/PyFiji/issues/367)), so without it a scripted grid
+    would leave two.
+
+    A list of `Roi` per ADR 0007 §6, so `remove(int)`'s `index>=0` guard (`:71-74`) has no
+    counterpart: the loop cannot produce a negative index."""
+    if name is None:                                            # :83
+        return overlay
+    for i in range(len(overlay) - 1, -1, -1):                   # :84
+        if overlay[i].name == name:                             # :85
+            del overlay[i]                                      # :86
+    return overlay
+
+
+def add_named(overlay, roi, name):
+    """`Overlay.add(Roi,String)`, Overlay.java:44-47 — **the name goes on the ROI.**
+
+        public void add(Roi roi, String name) {
+            roi.setName(name);
+            add(roi);
+        }
+
+    Two statements, and the first is a mutation of the caller's object: an overlay does not
+    keep a side table of names, so a ROI added under a name **is** renamed, and a caller that
+    had its own name for it has lost it. `ij.plugin.filter.RoiWriter` is the class where that
+    matters most ([#430](https://github.com/aseeber/PyFiji/issues/430)); here it is what lets
+    `remove_named` find a grid a different session drew.
+
+    `add(Roi)` (`:38-41`) drops a null rather than appending one, which this overload cannot
+    reach: `roi.setName` would have thrown first."""
+    roi.name = name                                             # :45
+    if roi is not None:                                         # :39
+        overlay.append(roi)                                     # :40
     return overlay
 
 
