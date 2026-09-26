@@ -367,10 +367,12 @@ def test_the_row_is_declared_as_a_gap_and_not_as_a_command():
 def test_the_row_refuses_by_naming_the_mechanism():
     """**Two counts, and #431's comment reported the smaller as the larger.**
 
-    Four labels wait on `GenericDialog.addSlider` and **two** of them share this object; the
-    other two, `Gamma...` and `Remove Outliers...`, name `addSlider` in sentences of their own.
-    Asserted as sets rather than as an ordinal, which is the shape that would have caught the
-    comment `generic_dialog.py` now corrects.
+    **Five** labels wait on `GenericDialog.addSlider` since
+    [#355](https://github.com/aseeber/PyFiji/issues/355) and **three** of them share this
+    object; the other two, `Gamma...` and `Remove Outliers...`, name `addSlider` in sentences
+    of their own. Asserted as sets rather than as an ordinal, which is the shape that would
+    have caught the comment `generic_dialog.py` now corrects — and which is why adding the
+    fifth label cost this test one string and no arithmetic.
     """
     import command_survey as cs
 
@@ -379,10 +381,11 @@ def test_the_row_refuses_by_naming_the_mechanism():
     assert "java.awt.Scrollbar" in translator.MENU_GAPS[LABEL]
     sharing = {label for label, sentence in executer.MECHANISM_GAPS.items()
                if sentence is generic_dialog.GenericDialog.SLIDER_ABSENT}
-    assert sharing == {"Rotate... ", LABEL}
+    assert sharing == {"Rotate... ", "Make Circular Selection...", LABEL}
     on_the_mechanism = {label for label, sentence in cs.live_refusals().items()
                         if cs.mechanism_named(sentence) == "GenericDialog.addSlider"}
-    assert on_the_mechanism == {"Gamma...", "Remove Outliers...", "Rotate... ", LABEL}
+    assert on_the_mechanism == {"Gamma...", "Remove Outliers...", "Rotate... ",
+                                "Make Circular Selection...", LABEL}
     assert sharing < on_the_mechanism
 
 

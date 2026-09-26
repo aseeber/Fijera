@@ -834,7 +834,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # (`structural:save-dialog@MeasurementsWriter.save:39`) from a different instrument
     # entirely. A denominator that counts modules cannot tell *unnamed* from *unreached*, and
     # this is the entry that says so.
-    assert (recorder_hits, total) == (48, 238)
+    # **#355 moves the denominator alone for an eighth time, and it is the first of the eight
+    # where the module names `Macro` in its own code and still does not move the numerator.**
+    # `ij1/circular_roi_maker.py` imports `macro` and `run:22` is
+    # `macro.get_options() is not None` — the fork itself, transcribed — but the numerator
+    # counts `Recorder`, which this class has no call to anywhere. So the pair is doing what
+    # it says for once: the denominator grew by the module and the numerator held because the
+    # class really does not record. The seven entries above are all *unnamed* or *unreached*;
+    # this one is **named, reached and irrelevant to the numerator**, which is the third thing
+    # a module can be and the first time this pin has seen it.
+    assert (recorder_hits, total) == (48, 239)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

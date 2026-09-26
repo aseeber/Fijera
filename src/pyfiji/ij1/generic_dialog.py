@@ -558,7 +558,18 @@ def slider_parameters(label, min_value, max_value, default_value, step_size=None
 
     `step_size=None` is the four-argument overload (`:869-882`), whose rule is *floating
     point if `(max-min)<=5.0` and any of the three is not a whole number*, with a hard-coded
-    `scale = 50.0` and `digits = 2`. No caller in this tree takes it.
+    `scale = 50.0` and `digits = 2`.
+
+    **It has a caller since [#355](https://github.com/aseeber/PyFiji/issues/355)** —
+    `CircularRoiMaker.showDialog:38`, `gd.addSlider("Radius:", 0, imp.getWidth()/2, radius)`
+    — and `docs/wayfinder/circular-roi-maker-reference.tsv`'s `slider` group is the first
+    measurement of this arm anywhere in this tree. What it settles is which of the three
+    disjuncts at `:874` that caller can reach: `minValue` is the literal `0` and `maxValue`
+    is an *integer division*, so both are whole on every image, and the floating-point arm
+    is `defaultValue` alone. That needs an image **eleven pixels wide or narrower** for the
+    `<=5.0` span and a fractional radius, which only `CircularRoiMaker.saveRadius` supplies.
+    Measured both ways: `max=5, default=2.5` is `scale 50.0, digits 2, "2.50"` and
+    `max=5, default=2` is `scale 1.0, digits 0, "2"`.
     """
     from pyfiji.ij1 import float_processor
 
@@ -1609,15 +1620,28 @@ class GenericDialog:
     #: `Process ▸ Math ▸ Gamma...` behind it; `Image ▸ Transform ▸ Rotate... ` came next
     #: ([#431](https://github.com/aseeber/PyFiji/issues/431)) and
     #: `Image ▸ Transform ▸ Translate...` after it
-    #: ([#447](https://github.com/aseeber/PyFiji/issues/447)).
+    #: ([#447](https://github.com/aseeber/PyFiji/issues/447)) and
+    #: `Process ▸ FFT ▸ Make Circular Selection...` after that
+    #: ([#355](https://github.com/aseeber/PyFiji/issues/355)).
+    #:
+    #: **#355 is the first of them whose row has already changed the image when it gets
+    #: here.** The other three reach `addSlider` having read statics and built a dialog
+    #: object; `CircularRoiMaker.showDialog:36` is an unguarded `drawRoi()` one statement
+    #: above the call, so ij1 has replaced the selection before it asks for the widget. A
+    #: sentence that says *PyFiji has no scrollbar* is still the right refusal — but it is
+    #: the first time the refusal is also a **smaller** effect than ij1's, rather than the
+    #: same effect stopped earlier.
     #:
     #: **The mechanism's labels and this sentence's labels are two different counts, and #431
     #: read the smaller one as if it were the larger.** That comment said *"Rotate... is the
     #: second label"*; the queue said three, because `Process ▸ Noise ▸ Remove Outliers...`
     #: names `addSlider` in a sentence of its own. #447 found it by asserting the membership
-    #: rather than the ordinal. Today it is **four** labels over **two** sentences — read both
-    #: off `command_survey --pane mechanism` and `MECHANISM_GAPS`, never off this comment, and
-    #: state which of the two any number you write is.
+    #: rather than the ordinal. #355 added the **third** label to *this* sentence and the
+    #: **fifth** to the mechanism, over three sentences — read both off
+    #: `command_survey --pane mechanism` and `MECHANISM_GAPS`, never off this comment, and
+    #: state which of the two any number you write is. This comment said *"four labels over
+    #: two sentences"* before #355 measured it and found four over **three**, so the pair
+    #: has now been wrong about the smaller number twice in a row.
     #:
     #: **The wording obeys `SAME_ROW_ABSENT`'s constraint**, as `TEXT_AREAS_ABSENT` does:
     #: `addSlider` also wraps its scrollbar and its text field in a `java.awt.Panel`, which

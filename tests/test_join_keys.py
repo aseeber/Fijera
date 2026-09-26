@@ -509,10 +509,18 @@ def test_the_population_is_four_times_the_tickets_figure():
     # `is.results.window` and `frame.results` record three tests the transcription **walks
     # past**, which is a negative fact: the claim they join is that two arms of
     # `MeasurementsWriter.save` are unreachable here *and were not taken in ij1 either*.
-    assert len(found) == 127
-    assert len({s.tool for s in found}) == 63
-    assert len(jk.groups(found)) == 102
-    assert len(jk.accumulators()) == 25
+    # **#355 moves the first three by one and `accumulators` by two**, which is the first
+    # landing since #409 to move the fourth at all and the first ever to move it with an
+    # **empty** `GATED`. `circular_roi_maker_survey.compare` keys a per-group counter and a
+    # per-group *gated* counter, both on `row["group"]`, so the walk sees two sites where
+    # #373's equivalent pair contributed one — the difference is the column, not the gate.
+    # #409's +2 was three gate reasons; this one's gate reasons are none. Two landings, one
+    # figure, opposite causes: read this number off `python tools/join_keys.py` and never off
+    # the shape of the survey that moved it.
+    assert len(found) == 128
+    assert len({s.tool for s in found}) == 64
+    assert len(jk.groups(found)) == 103
+    assert len(jk.accumulators()) == 27
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -1091,7 +1099,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "127 sites in 63 file(s), 102 groups" in out
+    assert "128 sites in 64 file(s), 103 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -1105,7 +1113,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "25 counter(s) excluded" in out
+    assert "27 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed
