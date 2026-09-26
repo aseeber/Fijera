@@ -832,10 +832,18 @@ POPULATION = {
     # figure and both moved it for the same cause, which is what the entry above said would
     # decide it — *whether the gate is tallied per key or counted in a local* — arriving as
     # a prediction that held rather than as a reading taken once.
-    "sites": 130,
-    "groups": 105,
-    "files": 66,
-    "accumulators": 29,
+    #
+    # **#389 moves the three by one and `accumulators` by two a third time**, and it is the
+    # first of the three whose `GATED` is *not* empty: `stack_plotter_survey.compare` gates
+    # two whole groups, and it still keys `counts` and `gated` on `row["group"]` and tallies
+    # `reasons` on a local sentence. So all three landings that moved this figure moved it
+    # by the same two sites, and the presence or absence of a gate has now been shown, from
+    # both sides, to decide nothing here — which retires the question #355's entry opened
+    # and #357's answered halfway.
+    "sites": 131,
+    "groups": 106,
+    "files": 67,
+    "accumulators": 31,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -918,8 +926,11 @@ POPULATION = {
     # **#367 moves them by one**, the thirty-sixth: `grid-env.tsv` is new and
     # `grid_survey.read_reference` keys on nothing, the same shape a twenty-sixth time
     # running.
-    "measured": 100,
-    "tables": 100,
+    # **#389 moves them by one**, the thirty-seventh: `stack-plotter-env.tsv` is new and
+    # `stack_plotter_survey.read_reference` keys on nothing, the same shape a twenty-seventh
+    # time running.
+    "measured": 101,
+    "tables": 101,
     "colliding": 1,
 }
 
@@ -1474,6 +1485,16 @@ KEYED = (
     # refused. Two keys, because one of them cannot distinguish those.
     Keyed('grid_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:grid-env.tsv'),
+    # [#389](https://github.com/aseeber/PyFiji/issues/389)'s, and the **seventeenth**
+    # consecutive `read_env` — which by now is a shape rather than a coincidence and is said
+    # here as one. What this table is asked afterwards is new, though: `measure` reads
+    # `batch.mode` back, because this is the first oracle in the tree that turns batch mode
+    # *on* (`Interpreter.setBatchMode`, so `ImagePlus.show()` takes `ImagePlus.java:496-503`
+    # instead of building a `StackWindow`). A run that left it on would make the next
+    # instrument in a shared JVM silently stop showing windows, which is a hazard whose
+    # symptom is success.
+    Keyed('stack_plotter_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-plotter-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

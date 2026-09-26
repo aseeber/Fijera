@@ -1624,7 +1624,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # docstring and neither joins on its account — both have been members from
             # elsewhere for many tickets, which is why an arrival here is a statement about
             # one sentence and never about one module.
-            "Grid." + "drawGrid"})
+            "Grid." + "drawGrid",
+            # **#389's one, and it is the first entry here whose cited method is the class's
+            # *whole* row rather than one arm of it.** `Stack` + `Plotter.run` is named
+            # because the sentence's second clause is about *where in `run` the refusal
+            # sits* — `:65` is the second statement of the loop and `:58-63` is the first —
+            # and neither half means anything without the method. `Grid.` + `drawGrid` above
+            # is the near shape and the difference is instructive: that citation narrows a
+            # method that also runs, and this one locates a statement inside a method that
+            # never completes at all.
+            #
+            # **And unlike `Grid.` + `drawGrid`, the `def` `transcribes` joins on is the one
+            # the sentence is about.** ij1 has a single `run` here, so the overload blindness
+            # that entry records has nothing to hide behind. Worth saying because it is the
+            # *absence* of a known defect rather than a new property: one Java method, one
+            # Python `def`, and the join is exact for once.
+            "Stack" + "Plotter.run"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "
