@@ -181,9 +181,25 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
     threshold rather than the threshold past the reach — and #315's own new mechanism,
     `an unmeasured Java2D advance`, is not narrow at all: `TextRoi.updateBounds` is reached by
     every row in the tree that builds a text overlay.
+
+    **Six back to five with [#445](https://github.com/aseeber/PyFiji/issues/445), and it is
+    the second loss and the same shape as the first.** `java.awt.Graphics2D's own
+    rasterisation` left for #315's reason repeated with two doors instead of one:
+    `Image ▸ Stacks ▸ Label...` reaches it through `ImageProcessor.getStringWidth` and
+    `ImageProcessor.drawString`, and a site on the most-called class in ij1 reaches 422 rows
+    by `method` and 340 by `sealed`. The grep two entries up was right about `drawColorBar`
+    and wrong about the mechanism, which is exactly what #315 said about `installPlugin`. So
+    both of this tuple's losses have been the second direction firing on a **widening**, and
+    neither has been a name anybody wrote down carelessly.
+
+    **What is new is that the widening needed a walk that could see the methods.** Until this
+    ticket `ij/process/ImageProcessor.java` had 84 method nodes of ~300, because
+    `macro_fork._method_spans` counts braces on raw text and one `{` inside a `//` comment at
+    `:1373` ran `drawDot`'s span to the end of the file. `Tree._method_spans` is the local fix
+    and its note has the measurement. A membership that survives only because the walk cannot
+    see the door is not a narrowness, and this is the first time this tuple has recorded one.
     """
     assert mr.NARROW == ("ImageJ.quit", "Menus.uninstallPlugin",
-                         "java.awt.Graphics2D's own rasterisation",
                          "ij.gui.HistogramWindow",
                          "java.awt.print.PrinterJob",
                          "java.awt.Robot"), (

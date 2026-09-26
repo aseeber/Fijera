@@ -1612,6 +1612,43 @@ RESIZER_ZERO = Key(
          "preference joins it only when a ticket audits it there.",
 )
 
+LABEL_FORMAT = Key(
+    ".label.format", 0.0,            # NUMBER, StackLabeler.java:13
+    load="StackLabeler.java:14, a static field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — and StackLabeler.java:164 writes it from "
+         "inside dialogItemChanged",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="Which of `Image ▸ Stacks ▸ Label...`'s six formats the dialog opens on — `0`, "
+         "`0000`, `00:00`, `00:00:00`, `Text` or `Label` (`StackLabeler.java:12`).\n"
+         "\n"
+         "**A `double` key holding an index**, which is why the default here is `0.0` and "
+         "`stack_labeler.label_format` casts: `Prefs.get(String,double)` is the accessor "
+         "(`Prefs.java:753-760`) and `:14` writes `(int)` round it, so a file holding "
+         "`.label.format=2.9` selects `00:00` and not `00:00:00`. The `parse_double` here "
+         "is that accessor and the cast lives at the call site, as ij1 has it.\n"
+         "\n"
+         "**Written from a dialog *listener*, which is rare and is load-bearing for this "
+         "row.** `dialogItemChanged:164` is the method's last statement, so under a click "
+         "the key is rewritten on every keystroke the dialog receives, and under macro "
+         "options `finalizeRecording` calls the listener once and writes it once. It is "
+         "also **below** `:158`, the statement `stack_labeler.MENU_GAPS` refuses at — so a "
+         "PyFiji click leaves this key exactly where it found it where ij1's moves it, "
+         "which is the one difference in `command-effects.tsv:191`'s prefs cell that this "
+         "port can state rather than reproduce.\n"
+         "\n"
+         "`docs/wayfinder/command-effects.tsv:191` is the measurement: 96 keys before the "
+         "click and 97 after, the new one `+.label.format=0`, identical on both specimens. "
+         "So the team's file carried none before the reference ran and this default is the "
+         "value in force on that desktop — and it is also what "
+         "`docs/wayfinder/stack-labeler-env.tsv`'s `format.initial` reads under `jjs`, "
+         "where `prefs.keysBefore` is 0 and the file is never loaded at all.\n"
+         "\n"
+         "Out of `REGISTRY` for `ENLARGER_DISTANCE`'s reason: that tuple is the audited set "
+         "`tests/test_prefs.py` names key by key, and a dotted per-click plugin preference "
+         "joins it only when a ticket audits it there.",
+)
+
 ENLARGER_DISTANCE = Key(
     ".enlarger.distance", 15.0,
     load="RoiEnlarger.java:16, an **instance** field initialiser",
