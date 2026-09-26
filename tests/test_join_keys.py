@@ -524,10 +524,18 @@ def test_the_population_is_four_times_the_tickets_figure():
     # a local. So a survey with a gate moves this figure by two or not at all, and what
     # decides it is whether the gate is tallied per key or counted in a local — not whether
     # there is a gate. #355's `GATED` was empty and moved it; this one's is not and does not.
-    assert len(found) == 129
-    assert len({s.tool for s in found}) == 65
-    assert len(jk.groups(found)) == 104
-    assert len(jk.accumulators()) == 27
+    # **#367 moves the first three by one and `accumulators` by two, which is #355's shape
+    # repeating for the first time and the prediction the entry above made holding.**
+    # `grid_survey.compare` keys `counts` and `gated` both on `row["group"]`, so the walk sees
+    # two sites on one column; its third tally, `reasons`, is keyed on a local sentence and is
+    # not one. Two of the three landings that have moved this figure moved it for the same
+    # cause and the third did not move it at all, which is the entry above's *what decides it
+    # is whether the gate is tallied per key or counted in a local* arriving as a reading that
+    # held rather than one taken once.
+    assert len(found) == 130
+    assert len({s.tool for s in found}) == 66
+    assert len(jk.groups(found)) == 105
+    assert len(jk.accumulators()) == 29
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -1106,7 +1114,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "129 sites in 65 file(s), 104 groups" in out
+    assert "130 sites in 66 file(s), 105 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -1120,7 +1128,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "27 counter(s) excluded" in out
+    assert "29 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed

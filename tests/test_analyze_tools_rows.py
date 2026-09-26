@@ -279,8 +279,18 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # move. These three rows are unaffected a sixth time, and the reason has stopped being
     # interesting: every arrival since #406 has been a `PlugInDialog`, and the frame these
     # three wait on is built.
+    #
+    # **32 unmoved and `MECHANISM_NAMES` 37 -> 38 with
+    # [#367](https://github.com/aseeber/PyFiji/issues/367)**, which ends the run of two the
+    # entry above began -- and it is the first arrival since #406 that is **not** a window at
+    # all. `Analyze > Tools > Grid...` is this submenu's own row, the first to arrive from
+    # inside it since these three landed, and it waits on `ij.gui.ShapeRoi`: a selection class,
+    # so the largest entry cannot grow by it however many `Analyze > Tools` rows are left. The
+    # alphabet grows and the entry does not, which is #318's signature rather than #451's --
+    # and the pair of them is what this assertion is for, because *a row in this submenu* is
+    # the one case where a reader would expect both numbers to move.
     assert ranked[MECHANISM] == 32
-    assert len(cs.MECHANISM_NAMES) == 37
+    assert len(cs.MECHANISM_NAMES) == 38
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

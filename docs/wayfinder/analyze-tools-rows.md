@@ -271,3 +271,26 @@ at all, and the two facts have one cause. `RoiManager`'s three `checkbox` sites 
   population — Fiji reloads a patched ij1 through `ij1-patcher` — and it is recorded in
   `roi_manager.py` rather than investigated, because `command-inventory.md` already rules on
   the column.
+
+---
+
+## 8. The specimen-dependent tier, which this ticket did not touch
+
+This document is `Analyze ▸ Tools` at the **invariant** tier, where all three rows refuse on
+one mechanism. The submenu's other six are specimen-dependent and are a class ticket each, and
+they have not gone the same way at all — derived from `executer.COMMANDS` rather than listed:
+
+| label | class | today |
+| --- | --- | --- |
+| `Fractal Box Count...` | `ij.plugin.filter.FractalBoxCounter` | runs ([#428](https://github.com/aseeber/PyFiji/issues/428)) |
+| `Analyze Line Graph` | `ij.plugin.filter.LineGraphAnalyzer` | runs ([#429](https://github.com/aseeber/PyFiji/issues/429)) |
+| `Save XY Coordinates...` | `ij.plugin.XYCoordinates` | `NeedsMechanism`, `ij.io.SaveDialog` ([#408](https://github.com/aseeber/PyFiji/issues/408)) |
+| `Calibration Bar...` | `ij.plugin.CalibrationBar` | `NeedsMechanism`, `GenericDialog.addCheckboxGroup` |
+| `Grid...` | `ij.plugin.Grid` | `NeedsMechanism`, `ij.gui.ShapeRoi` ([#367](https://github.com/aseeber/PyFiji/issues/367)) |
+| `Scale Bar...` | `ij.plugin.ScaleBar` | `NotBuilt` ([#378](https://github.com/aseeber/PyFiji/issues/378)) |
+
+So this submenu's nine rows reach **five** distinct mechanisms between them and no two of the
+refusing six stop in the same place — §1's *one refusal, three times* was true of the invariant
+tier and is not true of the submenu. `Grid...` is the newest of them and the only one whose
+mechanism is a **selection class**; `docs/wayfinder/grid-rows.md` is its account, and its §3 is
+the reason a row that merely refuses is still worth a 5,097-cell reference.

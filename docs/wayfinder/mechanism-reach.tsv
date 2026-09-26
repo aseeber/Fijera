@@ -173,6 +173,12 @@ ij.gui.RoiProperties	method	422	0	422
 ij.gui.RoiProperties	guarded	421	1	422
 ij.gui.RoiProperties	partial	367	55	422
 ij.gui.RoiProperties	sealed	332	90	422
+ij.gui.ShapeRoi	name	29	393	422
+ij.gui.ShapeRoi	class	422	0	422
+ij.gui.ShapeRoi	method	422	0	422
+ij.gui.ShapeRoi	guarded	421	1	422
+ij.gui.ShapeRoi	partial	373	49	422
+ij.gui.ShapeRoi	sealed	332	90	422
 ij.io.FileOpener	name	5	417	422
 ij.io.FileOpener	class	422	0	422
 ij.io.FileOpener	method	422	0	422

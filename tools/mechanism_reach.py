@@ -465,7 +465,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: #331's evidence, unchanged — whatever moved sits *above* the mechanisms, and identifying
 #: which 2 of the 422 rows it was is a `--witness` per row rather than a reading of this
 #: table.
-DIGEST = "9dee6ae4ae257781f2a820563d7a4d7637448a597e6bee5500724f5f351285e2"
+DIGEST = "4050dfde4a0a9c8ff959b0d874e7ef9c8194060cc2bd77673fc5514bba9ccb60"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -967,6 +967,21 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "an unmeasured Java2D advance": frozenset({
         ("ij.gui.TextRoi", "updateBounds"),                   # TextRoi.java:489
         ("ij.gui.TextRoi", "stringWidth"),                    # TextRoi.java:544
+    }),
+    # [#367](https://github.com/aseeber/PyFiji/issues/367)'s one, and it is the constructor
+    # rather than the class's other 1,100 lines: `Grid.drawGrid:127` is
+    # `new ShapeRoi(shape)`, the `Shape` overload, and the row stops on the object rather
+    # than on anything it would then be asked. An ij1 node, so this entry needs none of the
+    # apologies `GridBagLayout's column-growth pass` and `java.awt.print.PrinterJob` carry.
+    #
+    # **Both constructors are here**, because `ShapeRoi(Shape)` and `ShapeRoi(Roi)` are the
+    # two doors ij1's own tree uses and `ij.plugin.Duplicator.cropRoi:684-687` reaches the
+    # second — a second reader of this absence, on an *arm* of a built row rather than on a
+    # row of its own (`ij1/duplicator.py:695`). A site set that saw only the `Shape` door
+    # would rule that arm out and say this mechanism gates one row where it gates the arm
+    # too.
+    "ij.gui.ShapeRoi": frozenset({
+        ("ij.gui.ShapeRoi", "<init>"),                        # ShapeRoi.java:91,100
     }),
 }
 

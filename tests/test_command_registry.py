@@ -1359,7 +1359,20 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # widget's class and three rows share it by identity. Three consecutive plain cases end
     # here, and the reason is worth one line: a row that refuses at somebody else's statement
     # cannot cite its own file without saying something false.
-    assert sum(counts) == len(live) == 134, (
+    #
+    # **134 -> 135 with [#367](https://github.com/aseeber/PyFiji/issues/367)**, one label on a
+    # **new** entry: `ij.gui.ShapeRoi`, the first name this vocabulary has taken from `ij.gui`
+    # since `ImageRoi` and the first whose absence ADR 0007 §6 did not decide. So this is not
+    # the entry above's borrowed sentence and not #452's plain case either -- it is the
+    # arrival of a name, which the five paragraphs above have between them seen twice.
+    #
+    # **The cited file is `Grid.java` and the refusing class is `ij.plugin.Grid`**, which is
+    # #452's plain case after all -- the sentence names `Grid.drawGrid:127` and the object it
+    # cannot build in the same clause, and the class whose file that is, is the class whose
+    # row refuses. What is unusual is one statement earlier: the refusal is reached from
+    # `showDialog:182`, above the dialog, so the file a reader is sent to holds both the
+    # statement that stops and the statement that already changed the image.
+    assert sum(counts) == len(live) == 135, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

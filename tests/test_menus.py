@@ -98,7 +98,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
                         fractal_box_counter, frame_commands, gaussian_blur_3d, gel_analyzer,
-                        grouped_z_projector,
+                        grid, grouped_z_projector,
                         hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -5749,6 +5749,43 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 47 → 46 still somebody's to
                                   # build.
                                   - len(composite_converter.MENU_ROWS)
+                                  # **`- len(grid.MENU_GAPS)` as of
+                                  # [#367](https://github.com/aseeber/PyFiji/issues/367)**,
+                                  # one row off `NotBuilt` and **none** onto `runs`, so
+                                  # there is no matching addition below — the fifth
+                                  # `MENU_GAPS` term here after #294's, #305's, #325's and
+                                  # #302's.
+                                  #
+                                  # What separates it from those four is the *reason* the
+                                  # class stops. Each of them refuses at a window, a widget
+                                  # or a table PyFiji has not built; this one refuses at a
+                                  # **selection class** — `ij.gui.ShapeRoi`, the first new
+                                  # name `MECHANISM_NAMES` has taken from `ij.gui` since
+                                  # `ImageRoi`, and the first whose absence ADR 0007 §6 did
+                                  # not decide. The overlay is a list of `Roi` by that
+                                  # section's ruling; a `ShapeRoi` is a `Roi` with a
+                                  # `java.awt.Shape` in it, and `ij1/roi.py` carries its
+                                  # `COMPOSITE` type as a number with nothing behind it.
+                                  #
+                                  # **And it is the first term in this expression that
+                                  # moves no other pin in this file at all.** `BACKLOG_ROWS`,
+                                  # `BACKLOG_GROUPS`, `TICKETS`, `TICKETS_BY_CLASS` and
+                                  # `TICKETS_BY_SUBMENU` every one of them hold, because
+                                  # `NeedsMechanism` is a **backlog bucket**: the row
+                                  # changed promise without leaving, so the ticket key
+                                  # `ij.plugin.Grid @ all tiers` is still raised and the
+                                  # group `Analyze ▸ Tools @ specimen-dependent` still has
+                                  # it alongside `LineGraphAnalyzer`, `XYCoordinates`,
+                                  # `ScaleBar` and `CalibrationBar`.
+                                  #
+                                  # What did move is `.claude/ralph/destination_check.py`,
+                                  # whose `DISCHARGED_IN_PLACE` counts `NeedsMechanism` as
+                                  # answered — so this landing is the cleanest instance in
+                                  # the tree of the thing #367's own body warns about:
+                                  # *do not read the backlog count as the oracle.* Two
+                                  # counts here move by one and every other count in this
+                                  # file by none.
+                                  - len(grid.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
