@@ -116,7 +116,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         roi_defaults_dialog,
                         roi_enlarger, roi_scaler, roi_writer, rotator, salt_and_pepper,
                         scale_dialog, scaler, slicer, specify_roi, straightener,
-                        simple_commands, stack_combiner, stack_editor, stack_reducer,
+                        simple_commands, stack_combiner, stack_editor, stack_plotter,
+                        stack_reducer,
                         stack_reverser,
                         stack_statistics,
                         substack_maker,
@@ -5786,6 +5787,28 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # counts here move by one and every other count in this
                                   # file by none.
                                   - len(grid.MENU_GAPS)
+                                  # **`- len(stack_plotter.MENU_GAPS)` as of
+                                  # [#389](https://github.com/aseeber/PyFiji/issues/389)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # sixth `MENU_GAPS` term here, and the second in a row to
+                                  # move no other pin in this file. #367's entry above said
+                                  # that shape out loud for the first time and this one is
+                                  # its repeat, which is what turns it from an observation
+                                  # into the rule: a `NeedsMechanism` landing moves two
+                                  # counts here and every other count by none.
+                                  #
+                                  # What separates it from #367's is that the mechanism is
+                                  # **not new**. `ij.gui.ProfilePlot` has been a
+                                  # `MECHANISM_NAMES` entry since #290 and `gel_analyzer`
+                                  # and `profiler` name it already, so this row costs the
+                                  # vocabulary nothing at all — where #367 had to add
+                                  # `ij.gui.ShapeRoi`. A row can therefore be discharged by
+                                  # a mechanism entirely on credit, and this is the first
+                                  # `MENU_GAPS` term in this expression that is.
+                                  #
+                                  # `destination_check.py` reads 45 → 44 still somebody's
+                                  # to build.
+                                  - len(stack_plotter.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

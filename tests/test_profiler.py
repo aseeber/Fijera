@@ -175,8 +175,18 @@ def test_neither_mechanism_is_new_vocabulary():
     by_mechanism = {}
     for row, sentence in cs.live_refusals().items():
         by_mechanism.setdefault(cs.mechanism_named(sentence), []).append(row)
+    # **A fifth arrived, and this assertion is written as a whole set so that it would.**
+    # [#389](https://github.com/aseeber/PyFiji/issues/389)'s `Image ▸ Stacks ▸ Tools  ▸ Plot
+    # XY Profile` stops at `StackPlotter.run:65`, which is `new ProfilePlot(imp)` **inside a
+    # loop** — the first of the five to ask for `length` profiles rather than one, and the
+    # only one whose refusal is one statement below a write to the user's image.
+    #
+    # So the mechanism's five rows are three classes and five sentences, and paying it
+    # reaches all five: four go green and `Label Peaks` does not, because its own sentence
+    # says it wants *the mechanism and then a mouse*.
+    # `docs/wayfinder/stack-plotter-rows.md` §9 is that row's account.
     assert set(by_mechanism["ij.gui.ProfilePlot"]) == {
-        "Plot Lanes", "Re-plot Lanes", "Label Peaks", "Plot Profile"}
+        "Plot Lanes", "Re-plot Lanes", "Label Peaks", "Plot Profile", "Plot XY Profile"}
     # **Three since [#301](https://github.com/aseeber/PyFiji/issues/301)**, and the third
     # is the largest class in this queue: `Analyze ▸ Analyze Particles...` reaches
     # `ParticleAnalyzer.showDialog:360` with its nine labels and nine states computed and
