@@ -1766,9 +1766,30 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: is the first landing where it had to. That is the argument for the paragraphs rather than
 #: against the numbers: the findings are in `docs/wayfinder/composite-converter-rows.md`
 #: §4 and §6, because these three will not say them.
-MODULES = 239               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 285         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 96    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **239 -> 240 with [#367](https://github.com/aseeber/PyFiji/issues/367), and all three by
+#: one**, which is #373's signature and the fifth landing to post it:
+#:
+#:     new         ij1/grid.py                            -- one row, and it refuses
+#:     new raise   grid._refuse                           -- whole-body
+#:
+#: What separates it from the four is **where the refusal sits in the module**, and the
+#: per-method census is the only place that shows. Those four put `_refuse` at the door, so
+#: the walk found one refusing def and little else to say. Here the raise is `drawGrid`'s
+#: shape arm, and the ten transcribed methods of the class split **six to four**:
+#:
+#:     refuses   run, drawGrid, showDialog, dialogItemChanged
+#:     built     drawLines, drawHorizontalLines, drawCrosses, drawCircles,
+#:               getSettings, saveSettings
+#:
+#: The four path builders are `built` because each returns a `Path` and calls nothing that
+#: raises, and the two preference halves are `built` because the refusal is downstream of
+#: neither. **A module is not one verdict**, and this is the first entry here where the
+#: reading worth recording is the split rather than the totals — which move by one each and
+#: say nothing about it. `docs/wayfinder/grid-rows.md` §1 is where the position of the raise
+#: is argued.
+MODULES = 240               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 286         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

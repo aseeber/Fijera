@@ -1205,6 +1205,34 @@ MECHANISM_NAMES = (
     # header records that a computed advance is wrong for 10 to 64 of its 224 characters at
     # every size in both styles, because Java2D grid-fits through the face's own hinting.
     ("an unmeasured Java2D advance", r"unmeasured Java2D advance"),
+    # [#367](https://github.com/aseeber/PyFiji/issues/367)'s **one**, over the one unbuilt row
+    # of `Analyze > Tools` at the specimen-dependent tier -- `Grid...`.
+    #
+    # **Named for the class, which most of this table is named for a method to avoid, and here
+    # the class is the right unit for `ij.io.FileOpener`'s reason: PyFiji has no line of it.**
+    # ADR 0007 §6 declined `ij.gui.Overlay` and kept a list of `Roi`; it did not decline
+    # `ShapeRoi`, which is a *selection* with a `java.awt.Shape` inside it and a `COMPOSITE`
+    # type, and `ij1/roi.py` carries that type as a number with nothing behind it. So this is
+    # not a method of a class this project builds -- it is a class in a package this project
+    # builds two neighbours of, and naming `ij.gui.Roi` instead would price the data model at
+    # one row the way `ImagePlus.flatten` says not to.
+    #
+    # **The absence has been spelled in this tree since #94 and this is the first row to wait
+    # on it**, which is `GenericDialog.addPanel`'s shape exactly: `ij1/duplicator.py:695`
+    # refuses `cropRoi`'s edge clip by this name and says in as many words that it is an *arm*
+    # of a built row rather than a row's whole gap. What changed is a row, not a reading --
+    # `Grid.drawGrid:127` is `new ShapeRoi(shape)` and there is nothing else in the method
+    # above it.
+    #
+    # **Landing it turns this row green, which is not true of four other entries here** and is
+    # worth saying because the reference makes it checkable rather than hopeful:
+    # `docs/wayfinder/grid-reference.tsv` grades 4,227 cells of this row against ij1 and
+    # disagrees on none, with 810 gated -- and every gated cell is `:127` or below it.
+    # `docs/wayfinder/grid-rows.md` §7 is the list.
+    #
+    # **`mechanism_reach.SITES` points at `ij.gui.ShapeRoi`'s constructor**, which is an ij1
+    # node and so needs none of the apologies the growth pass and `PrinterJob` carry.
+    ("ij.gui.ShapeRoi", r"ij\.gui\.ShapeRoi"),
 )
 
 

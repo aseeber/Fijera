@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 63 |
+| neither | nothing shared | 64 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -902,6 +902,19 @@ So `env.batchMode` is read back beside `env.windows.open` and `--measure` refuse
 the flag as well as its effect, because a reference taken with the flag false would be a
 reference taken on a screen and the window count alone cannot say it was not merely closed.
 Findings in `docs/wayfinder/composite-converter-rows.md`.
+
+**63 → 64 with [#367](https://github.com/aseeber/PyFiji/issues/367)**,
+`tools/grid_reference.js`, a **thirty-fifth** consecutive **neither** — and the first in the
+bucket that **writes a preference on purpose**. `Grid.saveSettings` is `Prefs.set("grid.options",
+…)` and driving it is one of the seven groups, so the `prefs.loaded` post-condition every other
+entry here reads at *exit* would have called this oracle's own write *"this machine's
+IJ_Prefs.txt arriving"* — #89's check firing on the thing it exists to distinguish from.
+
+So this one reads `prefs.keysBefore` instead, which is the question that check was always
+asking, and adds `prefs.foreign` as the second half: each case removes the key it wrote in its
+own `finally`, and a run that left one is refused. Two post-conditions where the entry above
+carries three and the rest carry two, and they are not weaker — they are the same question
+asked of the moment it can still be answered. Findings in `docs/wayfinder/grid-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

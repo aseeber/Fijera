@@ -824,10 +824,18 @@ POPULATION = {
     # `row["field"]`, and reports `gated` off a bare `gated += 1` over a local, which is not
     # an accumulator. So a survey with a gate can move this figure by two or not at all, and
     # what decides it is whether the gate is tallied per key or counted in a local.
-    "sites": 129,
-    "groups": 104,
-    "files": 65,
-    "accumulators": 27,
+    #
+    # **#367 moves the three by one and `accumulators` by two**, which is #355's shape
+    # exactly and the first repeat of it: `grid_survey.compare` keys `counts` and `gated`
+    # both on `row["group"]`, so the walk sees two sites on one column, and `reasons` is
+    # keyed on a local sentence and is not one of them. Two landings have now moved this
+    # figure and both moved it for the same cause, which is what the entry above said would
+    # decide it — *whether the gate is tallied per key or counted in a local* — arriving as
+    # a prediction that held rather than as a reading taken once.
+    "sites": 130,
+    "groups": 105,
+    "files": 66,
+    "accumulators": 29,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -907,8 +915,11 @@ POPULATION = {
     # **#357 moves them by one**, the thirty-fifth: `composite-converter-env.tsv` is new and
     # `composite_converter_survey.read_reference` keys on nothing, the same shape a
     # twenty-fifth time running.
-    "measured": 99,
-    "tables": 99,
+    # **#367 moves them by one**, the thirty-sixth: `grid-env.tsv` is new and
+    # `grid_survey.read_reference` keys on nothing, the same shape a twenty-sixth time
+    # running.
+    "measured": 100,
+    "tables": 100,
     "colliding": 1,
 }
 
@@ -1449,6 +1460,20 @@ KEYED = (
     # them cannot distinguish those.
     Keyed('composite_converter_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:composite-converter-env.tsv'),
+    # [#367](https://github.com/aseeber/PyFiji/issues/367)'s, the **twenty-sixth**
+    # consecutive `read_env`, and the first of the twenty-six whose oracle reads its
+    # preference witness at **entry** rather than at exit.
+    #
+    # Every other env table here answers `prefs.loaded` off the key set the JVM holds when
+    # the run finishes, which is #89's check: a non-empty table means this machine's
+    # `IJ_Prefs.txt` arrived and the reference measured the machine. `Grid.saveSettings` is
+    # `Prefs.set("grid.options", …)` and driving it is one of the seven groups, so an
+    # exit-time reading would have fired on the oracle's own write. `prefs.keysBefore` is
+    # the question that check was always asking, and `prefs.foreign` is the second half —
+    # each case removes the key it wrote in its own `finally`, and a run that left one is
+    # refused. Two keys, because one of them cannot distinguish those.
+    Keyed('grid_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:grid-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

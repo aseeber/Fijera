@@ -1603,7 +1603,28 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # entry, and a sentence matching two entries makes the row's queue position
             # depend on the order of that tuple — `ij1/compiler.py:423-426`'s rule, and the
             # same pressure the `MultiLineLabel` paragraph above records.
-            "Measurements" + "Writer.save", "Results" + "Table.save"})
+            "Measurements" + "Writer.save", "Results" + "Table.save",
+            # **#367's one, and it is `AVI_` + `Writer.run`'s entry a fifth time with the
+            # citation doing a different job.** `Grid.` + `drawGrid` is the refusing class's
+            # own method, named because this row's gap is not at its door: the cited
+            # statement is the *shape* arm of a method whose other arm runs end to end, and
+            # it is reached from `showDialog:182`, one statement above the dialog. A sentence
+            # naming only `ij.gui.ShapeRoi` would leave a reader unable to tell that ij1 has
+            # already replaced the overlay by then, or that `Grid type: None` never reaches
+            # the refusal at all.
+            #
+            # **The `def` `transcribes` answers on is not the overload the sentence cites.**
+            # ij1 has two `drawGrid` methods and Python can have one name; `ij1/grid.py`'s
+            # `draw_grid` is the no-argument dispatch and `draw_grid_shape` is the one that
+            # raises. So the name joins on a method the sentence is not about, which is
+            # `Text` + `Writer.saveText`'s blindness arriving from a third direction: a
+            # predicate over `def`s cannot see which of two Java overloads a name means.
+            #
+            # `Generic` + `Dialog` and `Over` + `lay` are named at length in that module's
+            # docstring and neither joins on its account — both have been members from
+            # elsewhere for many tickets, which is why an arrival here is a statement about
+            # one sentence and never about one module.
+            "Grid." + "drawGrid"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "
