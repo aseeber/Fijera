@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 64 |
+| neither | nothing shared | 65 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -915,6 +915,23 @@ asking, and adds `prefs.foreign` as the second half: each case removes the key i
 own `finally`, and a run that left one is refused. Two post-conditions where the entry above
 carries three and the rest carry two, and they are not weaker — they are the same question
 asked of the moment it can still be answered. Findings in `docs/wayfinder/grid-rows.md`.
+
+**64 → 65 with [#389](https://github.com/aseeber/PyFiji/issues/389)**,
+`tools/stack_plotter_reference.js`, a **thirty-sixth** consecutive **neither** — and the first in
+the bucket that **shows an image on purpose**. `StackPlotter.run:85` is `output.show()` and the
+oracle drives the whole row, so the default path through `ImagePlus.show()` is `:511`'s
+`new StackWindow(this)`: a window, on somebody's desktop, from an instrument in the *neither*
+bucket.
+
+What keeps it here is one reflected call. `Interpreter.setBatchMode(true)` — package-private at
+`Interpreter.java:2182`, so `getDeclaredMethod` plus `setAccessible` — sends `show()` down
+`ImagePlus.java:496-503` into the batch image table instead, and the oracle turns it off again
+before it writes the env row. So this entry carries **four** post-conditions where the rest carry
+two: `windows.open`, `ij.instance`, `prefs.loaded` and `batch.mode`, and the fourth is the one
+that is new. A run that left batch mode *on* would pass the window check and then make the next
+instrument in a shared JVM silently stop showing windows — a hazard whose only symptom is
+success, which is the shape `docs/agents/measuring.md` §1 says to read back rather than assume.
+Findings in `docs/wayfinder/stack-plotter-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

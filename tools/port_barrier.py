@@ -1787,9 +1787,24 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: reading worth recording is the split rather than the totals — which move by one each and
 #: say nothing about it. `docs/wayfinder/grid-rows.md` §1 is where the position of the raise
 #: is argued.
-MODULES = 240               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 286         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **240 -> 241 with [#389](https://github.com/aseeber/PyFiji/issues/389), and all three by
+#: one again** — the sixth landing to post that signature:
+#:
+#:     new         ij1/stack_plotter.py                   -- one row, and it refuses
+#:     new raise   stack_plotter._refuse                  -- whole-body
+#:
+#: And the split #367 asked for is **one to one**: `run` refuses, `plot_extent` is `built`.
+#: That is the smallest a split can be and it is still the reading worth recording, because
+#: `plot_extent` is not an ij1 method — it is `run:29-50` given a name so that a reference
+#: can grade it, and a walk that found the module entirely `refuses` would be saying this
+#: row's dispatch is unreachable when 80 of the reference's cells reach it. `MODULES` and
+#: `REFUSING_DEFS` cannot see that; `--method StackPlotter.run` and the rows doc §5 can.
+#:
+#: `image_plus.image_stack_size` landed in the same commit and moves **none** of the three:
+#: it is a transcription with no raise in it, in a module that has been here since #43.
+MODULES = 241               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 287         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

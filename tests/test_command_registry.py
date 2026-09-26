@@ -1372,7 +1372,22 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # row refuses. What is unusual is one statement earlier: the refusal is reached from
     # `showDialog:182`, above the dialog, so the file a reader is sent to holds both the
     # statement that stops and the statement that already changed the image.
-    assert sum(counts) == len(live) == 135, (
+    #
+    # **135 -> 136 with [#389](https://github.com/aseeber/PyFiji/issues/389)**, one label on
+    # `ij.gui.ProfilePlot`, which goes from three labels to **four** — and it is the cheapest
+    # shape this queue has: no entry added, no sentence borrowed, a name #290 paid for and
+    # #325 reused. Set beside the paragraph above, the pair is the two ends of what a
+    # `NeedsMechanism` landing can cost the vocabulary: #367 had to name `ij.gui.ShapeRoi`
+    # and this one names nothing at all.
+    #
+    # **The cited file is `StackPlotter.java` and the refusing class is
+    # `ij.plugin.StackPlotter`**, so #452's plain case an eighth time. What the sentence adds
+    # is a *second* line of the same file: `run:65` is the statement that stops and `:58-63`
+    # is the `imp.setPosition` one statement above it, so a reader sent to that file finds
+    # the refusal and the write the row has already made, in the same loop body. #367's entry
+    # above records the same shape one statement apart and across two methods; this is the
+    # tightest instance of it in the queue.
+    assert sum(counts) == len(live) == 136, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
