@@ -125,7 +125,7 @@ no instrument in this repository can grade.
 
 | arm | what it needs | backs a menu row? |
 | --- | --- | --- |
-| `StackConverter.convertToRGBHyperstack:266` | `ij.plugin.CompositeConverter.run` | **yes** — `Image ▸ Color ▸ Make Composite`, [#357](https://github.com/aseeber/PyFiji/issues/357) |
+| ~~`StackConverter.convertToRGBHyperstack:266`~~ **built** | `ij.plugin.CompositeConverter.run` | **yes**, and it landed — `Image ▸ Color ▸ Make Composite`, [#357](https://github.com/aseeber/PyFiji/issues/357), so this arm is a call rather than a refusal |
 | `StackConverter.convertToRGB:230` | `ij.plugin.RGBStackConverter` | **yes** — `Image ▸ Color ▸ Stack to RGB` |
 | `ImageConverter.convertToHSB`, `convertToHSB32`, `StackConverter`'s two hyperstack arms | `ColorProcessor.getHSBStack`/`getHSB32Stack`, i.e. `java.awt.Color.RGBtoHSB` | no |
 | `ImageConverter.convertToLab`, `convertLabToRGB`, `Converter.convert:69-71` | `ij.process.ColorSpaceConverter` (483 lines) | no |

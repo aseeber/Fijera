@@ -204,13 +204,18 @@ strings in code.
   `ij.process.MedianCut` and `ij.process.ColorSpaceConverter` are already in.
 * **A composite's blended `getImage()`**, which is `Stack to RGB`'s composite arm and is also
   what `Image > Color > Make Composite` ([#357](https://github.com/aseeber/PyFiji/issues/357))
-  will meet from the other side. `composite_image.py` has the modes and the LUTs.
+  meets from the other side. `composite_image.py` has the modes and the LUTs. **#357 landed
+  and this bullet did not close**: that row builds the composite and shows it, and what is
+  still absent is the renderer that blends it — `docs/wayfinder/composite-converter-rows.md`
+  §7 says the same thing from the row's side.
 * **`GenericDialog.addPanel`**, which `Arrange Channels...` wants for a `Canvas` that paints
   one 100-pixel icon per channel and reorders them under the pointer. Nothing else in the
   backlog asks for it today.
 * **`ij.gui.ImageWindow.setNextLocation`**, named by `rgb_stack_converter.convert_to_rgb`'s
   `win!=null` half. `ij1/image_window.py` has `next_location`, which is the cascade this
-  would override.
+  would override. **A third call site as of #357**, and the first that is a menu row:
+  `CompositeConverter.run` reaches the same static twice, at `:33` and `:72-73`, on the half
+  a window makes reachable. Building it would retire three refusals at once.
 * **`src/pyfiji/ij1/__init__.py`'s prose census names fewer than half the package**, and
   this ticket adds six modules to the half it does not name — all six, with no exception of
   `raw`'s kind. Derived with `import-rows.md` §8's own one-liner rather than counted:

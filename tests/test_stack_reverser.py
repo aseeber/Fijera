@@ -389,11 +389,21 @@ def test_the_composite_arm_refuses_by_naming_what_it_wants():
     **The reversal has already happened when the raise lands**, because `:37` is above `:38`.
     That is ij1's order and it is left alone: the raise costs the image its `setMinAndMax`
     restore, which is a smaller divergence than reordering statements to make a refusal tidy.
+
+    **The `set_dimensions` call before the wrap is load-bearing as of
+    [#357](https://github.com/aseeber/PyFiji/issues/357)**, and without it this specimen was
+    one ij1 cannot build. `CompositeImage.java:62-63` turns a single-channel stack of eight
+    slices or fewer into `channels = stackSize` unless somebody has *declared* the axes, and
+    PyFiji had no `dimensionsSet` to check until that ticket — so a bare four-slice image
+    came back a one-channel composite here and a **four-channel** one in ij1. Declaring the
+    axes is how ij1 makes a one-channel composite too, so the specimen is now the same image
+    on both sides rather than the same code with a missing branch.
     """
     planes = np.zeros((1, 4, 1, 3, 2), np.uint8)
     for z in range(4):
         planes[0, z, 0] = z + 1
     imp = ImagePlus("one-channel composite", planes)
+    imp.set_dimensions(1, 4, 1)               # ImagePlus.java:1290, `dimensionsSet = true`
     composite_image.wrap(imp, composite_image.COLOR)
     assert imp.composite and not imp.is_hyperstack()
     with pytest.raises(NotTranscribed) as raised:

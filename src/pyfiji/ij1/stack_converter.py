@@ -641,19 +641,30 @@ class StackConverter:
 
         **The second statement is a different row's command**, which is the finding worth
         carrying: `ij.plugin.CompositeConverter.run` is `Image ▸ Color ▸ Make Composite`, and
-        [#357](https://github.com/aseeber/PyFiji/issues/357) is its ticket. PyFiji has that
-        class — `ij1/composite_converter.py` — but deliberately only its two statics, and
-        that module's own docstring opens with **"Not the row."** So `RGB Stack` on an RGB
-        stack is waiting on #357 and not on this class, exactly as
-        `File ▸ Import ▸ LUT...`'s unreachable arm waited on `ij.plugin.TextReader` (#372).
+        [#357](https://github.com/aseeber/PyFiji/issues/357) is its ticket.
+
+        **That ticket landed and this arm is a call now.** It used to refuse here, saying the
+        arm was *"waiting on #357 and not on this class"* — which was true, and #388's rule is
+        that building a class retires every sentence that named it. `converter.py:250-251`
+        carried the same deferral and is corrected in the same commit, beside the arm one
+        line above it that `Stack to RGB` ([#335](https://github.com/aseeber/PyFiji/issues/335))
+        had already turned into a call: two rows, the same shape, the same retirement.
+
+        `run` reads `IJ.getImage()` rather than this class's `imp` (`CompositeConverter.java:15`),
+        so the image it composites is the current one and not necessarily the one
+        `StackConverter` was constructed on. Transcribed as ij1 wrote it; the two are the
+        same image through `Converter.convert`, which is the only caller.
         """
         if self.type != COLOR_RGB:                               # :264-265
             raise UnsupportedConversion("RGB stack required")
-        raise NotTranscribed(
-            "ij.plugin.CompositeConverter.run('composite') (CompositeConverter.java:14-79) "
-            "— Image > Color > Make Composite, which is issue #357's row: window "
-            "bookkeeping, a GenericDialog with one Choice, and IJ.wait(250). "
-            "ij1/composite_converter.py carries the two statics and says 'Not the row.'")
+        # Imported here rather than at module level: `composite_converter` reaches
+        # `ij1/composite_image.py` and `ij1/generic_dialog.py`, and a top-level import
+        # would widen this module's import graph for one statement. `converter.py`'s
+        # `rgb_stack_converter` import two rows over is the same deferral for the same
+        # reason.
+        from pyfiji.ij1 import composite_converter
+
+        composite_converter.CompositeConverter().run("composite")   # :266
 
     def convert_to_hsb_hyperstack(self):
         """StackConverter.convertToHSBHyperstack, StackConverter.java:271-300.
