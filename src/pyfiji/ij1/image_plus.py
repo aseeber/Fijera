@@ -1209,6 +1209,41 @@ class ImagePlus:
             return self.n_channels * self.n_slices * self.n_frames
         return max(self._stack.size(), 1)                       # :1242-1244
 
+    def image_stack_size(self):
+        """ImagePlus.getImageStackSize, ImagePlus.java:1249-1257 — **`stack_size` without
+        the lie**, and here the two are one answer.
+
+            if (stack==null)
+                return 1;
+            else {
+                int slices = stack.size();
+                if (slices==0) slices = 1;
+                return slices;
+            }
+
+        ij1 keeps two stack-size methods and they differ by exactly two things: the
+        `oneSliceStack` short-circuit, which this one has not got, and `slices<=0` against
+        `slices==0`, which can only differ for a negative size no `ImageStack` produces. So
+        the whole of the difference is `oneSliceStack` — a field ADR 0007 has no equivalent
+        of, because the count lives in the shape and a cached stack is a view of it.
+
+        **PyFiji's two bodies are therefore identical, and that is a divergence rather than
+        a duplication.** ij1 answers `1` here and `1` there for a one-slice cached stack, so
+        no *reachable* image tells them apart either; the field's effect is to make
+        `getStackSize` answer 1 for an image whose stack has more in it, which needs
+        `setStack` to have left the flag set and it does not. Declared as its own method
+        anyway, because `StackPlotter.run:37` calls this one and not the other, and a
+        transcription that silently redirected the call would make that reading
+        unrecoverable.
+
+        [#389](https://github.com/aseeber/PyFiji/issues/389), which is the first row to read
+        it. `docs/wayfinder/stack-plotter-reference.tsv`'s `dims` group records both answers
+        and `oneSliceStack` beside them on all ten of its specimens.
+        """
+        if self._stack is None:                                 # :1250-1251
+            return self.n_channels * self.n_slices * self.n_frames
+        return max(self._stack.size(), 1)                       # :1253-1255
+
     # -- the property map --------------------------------------------------
     def set_prop(self, key, value) -> None:
         """ImagePlus.setProp, ImagePlus.java:1525-1537.

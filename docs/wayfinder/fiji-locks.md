@@ -916,6 +916,23 @@ own `finally`, and a run that left one is refused. Two post-conditions where the
 carries three and the rest carry two, and they are not weaker — they are the same question
 asked of the moment it can still be answered. Findings in `docs/wayfinder/grid-rows.md`.
 
+**64 → 65 with [#389](https://github.com/aseeber/PyFiji/issues/389)**,
+`tools/stack_plotter_reference.js`, a **thirty-sixth** consecutive **neither** — and the first in
+the bucket that **shows an image on purpose**. `StackPlotter.run:85` is `output.show()` and the
+oracle drives the whole row, so the default path through `ImagePlus.show()` is `:511`'s
+`new StackWindow(this)`: a window, on somebody's desktop, from an instrument in the *neither*
+bucket.
+
+What keeps it here is one reflected call. `Interpreter.setBatchMode(true)` — package-private at
+`Interpreter.java:2182`, so `getDeclaredMethod` plus `setAccessible` — sends `show()` down
+`ImagePlus.java:496-503` into the batch image table instead, and the oracle turns it off again
+before it writes the env row. So this entry carries **four** post-conditions where the rest carry
+two: `windows.open`, `ij.instance`, `prefs.loaded` and `batch.mode`, and the fourth is the one
+that is new. A run that left batch mode *on* would pass the window check and then make the next
+instrument in a shared JVM silently stop showing windows — a hazard whose only symptom is
+success, which is the shape `docs/agents/measuring.md` §1 says to read back rather than assume.
+Findings in `docs/wayfinder/stack-plotter-rows.md`.
+
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose
 `measure_held` takes both in as many lines because two Fiji windows are on screen for the duration.

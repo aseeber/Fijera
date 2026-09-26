@@ -855,7 +855,18 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # So two of the nine are now *named, reached and irrelevant to the numerator*, and the
     # second one reached the macro arm **twice per drive** where the first reached it once.
     # A denominator that counts modules cannot tell that either.
-    assert (recorder_hits, total) == (48, 240)
+    # **#389 moves the denominator alone for a tenth time, and it is the first of the ten
+    # where the module names neither `Macro` nor `Recorder` anywhere at all.**
+    # `ij1/stack_plotter.py` imports `ij` and `shortfall` and nothing else from the macro
+    # side, because `StackPlotter` has no options fork and no dialog to fork over: the class
+    # is 93 lines with two `IJ.error` calls and a loop in it. So the pair reads *unnamed*
+    # here in the plainest sense the eight earlier entries were reaching for, and the one
+    # macro-visible thing this row does is invisible to both halves — `IJ.error(title, msg)`
+    # reaches `Macro.abort()` (`IJ.java:852`) through a static in a different file, so a
+    # click on either error arm **stops a running macro** and neither counter can see it.
+    # `docs/wayfinder/stack-plotter-reference.tsv`'s `guard`/`macro.abort` cell is where that
+    # is recorded instead.
+    assert (recorder_hits, total) == (48, 241)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -898,7 +909,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # search cannot tell them apart. Read both pins as **modules that mention the class**,
     # never as modules that use it; the fifth restatement, and the first where the same file
     # would satisfy either reading.
-    assert interpreter_hits == 33
+    # **33 -> 34 with [#389](https://github.com/aseeber/PyFiji/issues/389)**, and it is a
+    # **fifth** way for a name to arrive here, distinct from the four above: `ij1/
+    # stack_plotter.py` names `Interpreter` in prose about the *instrument*, not about ij1's
+    # arithmetic. `Interpreter.setBatchMode(true)` is what the oracle does so that
+    # `output.show()` takes `ImagePlus.java:496-503` instead of building a `StackWindow`, and
+    # the module says so because a reader asking how the row below the refusal was measured
+    # without a window has to be told. The class is not transcribed, not quoted from ij1 and
+    # not reachable from any statement in the file.
+    #
+    # So the four ways were *absent*, *dead in ij1*, *inside a quoted predicate* and *an
+    # ordinary use sharing a file with one of those*; the fifth is **named by a measurement
+    # note**. All five say the one thing: read both pins as **modules that mention the
+    # class**, never as modules that use it — the sixth restatement, and the first where the
+    # mention is about how this project measured rather than about what ij1 does.
+    assert interpreter_hits == 34
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -958,7 +983,18 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # #408's file did not exist when the skip list was last edited, and this one **did** —
     # it has been in the tree since #90 and only grew a class. So a literal excludes what
     # somebody remembered to put in it *and* cannot express a module that changed hands.
-    assert (before, before_interp) == (38, 28)
+    # 28 -> 29 with [#389](https://github.com/aseeber/PyFiji/issues/389), and `before` holds
+    # at 38 — #408's and #357's case a **fourth** time, from a module that is this landing's
+    # own and is brand new: `ij1/stack_plotter.py` did not exist an hour before this pin
+    # moved, and `TICKETS_MODULES`/`LATER_MODULES` are still literals, so it counts here. The
+    # gap narrows to 9.
+    #
+    # Four consecutive landings have now moved `before_interp` from their own module, which
+    # means the caveat has stopped being a caveat: this pair's `before` is not *the tree
+    # before this ticket* and has not been for four tickets running. It is the tree minus a
+    # list somebody last edited at #330. Said plainly here rather than as a fifth
+    # restatement, because a qualification repeated four times is a description.
+    assert (before, before_interp) == (38, 29)
     assert recorder_hits > interpreter_hits
 
 

@@ -225,3 +225,27 @@ One difference between the two methods is real and is not a tidy-up: **`crop` ne
   the remainder from the right and the bottom: a 10-pixel-wide montage of three columns gives
   three 3-pixel tiles and loses the last column. Neither a warning nor a rounding, and not
   repaired here.
+
+---
+
+## 7. The submenu grew a third answered row and a third class, and neither is this ticket's
+
+[#389](https://github.com/aseeber/PyFiji/issues/389) answered `Plot XY Profile` —
+`ij.plugin.StackPlotter`, the specimen-dependent row this document did not cover, because
+[#336](https://github.com/aseeber/PyFiji/issues/336) was the **invariant** tier and this one
+is not. Derived from `executer.COMMANDS` rather than listed:
+
+| label | class | tier | today |
+| --- | --- | --- | --- |
+| `Insert...` | `ij.plugin.StackInserter` | invariant | `NeedsMechanism`, *a modal message box* |
+| `Montage to Stack...` | `ij.plugin.StackMaker` | invariant | runs |
+| `Plot XY Profile` | `ij.plugin.StackPlotter` | specimen-dependent | `NeedsMechanism`, `ij.gui.ProfilePlot` |
+
+So the submenu is **answered whole**, and its three rows reach two distinct mechanisms.
+
+§1's reading holds across the third row and gains the cell it was missing. That section argues
+that `IJ.error` is speakable here and `IJ.showMessage` is not, because *error records, logs and
+aborts the running macro*, and it argues it from `ij1/ij.py`'s source. `StackPlotter` has two
+`IJ.error` arms and `docs/wayfinder/stack-plotter-rows.md` §1 **measures** the abort on both —
+`Macro.abort` read by reflection out of a JVM with no Fiji in it. The third leg of §1's
+three-part claim had no committed cell anywhere in this document until then.
