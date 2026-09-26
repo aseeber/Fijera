@@ -205,6 +205,18 @@ does not contain the string `SaveDialog` at all, because it asks for a *folder* 
 defaults to. So the submenu's two invariant rows are its two rows that the file chooser does
 not explain — one in front of it, one beside it.
 
+**And [#373](https://github.com/aseeber/PyFiji/issues/373) put the neighbouring row on the
+other side of this exact question.** `Results...` is `save16`, one props line above `Text...`,
+and `MeasurementsWriter.save` opens with the same two statements as `TextWriter.saveText` —
+`WindowManager.getFrontWindow()` then `instanceof ij.text.TextWindow` — and names
+`ij.io.SaveDialog` rather than the window. The difference is that its fall-through is not an
+error dialog: `:27-45` reaches `ij.measure.ResultsTable`, which this port builds, and reaches
+it for the *same reason ij1 does* — `IJ.isResultsWindow()` is false on any session that has
+not displayed a table. Where §3 above argues that transcribing `TextWriter`'s `else` would
+reproduce a cell by coincidence, that argument has no purchase one row up. Two rows, two
+statements apart, two mechanisms; `docs/wayfinder/measurements-writer-rows.md` §1 is the
+ruling and this paragraph is the pointer to it.
+
 ## 5. What is read here and deliberately not transcribed
 
 Neither module transcribes anything a click cannot reach; ADR 0012's rule is that a

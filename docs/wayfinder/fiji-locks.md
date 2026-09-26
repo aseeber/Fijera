@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 60 |
+| neither | nothing shared | 61 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -841,6 +841,32 @@ record what `getFileName()` answers for each basename the cases drive. It takes 
 like every other `SaveDialog` in this table and returns before it makes a window — which is
 exactly the claim `env.sdname.*` exists to hold down. Findings in
 `docs/wayfinder/roi-writer-rows.md`.
+
+*60 → 61 with [#373](https://github.com/aseeber/PyFiji/issues/373)*, a **thirty-second**
+consecutive **neither**, and the first entry in this bucket that reaches its subject with
+`Field.setAccessible(true)`. `tools/measurements_writer_reference.js` opens six private fields
+of `ij.measure.ResultsTable` — `title`, `delimiter`, `quoteCommas`, `saveColumnHeaders`,
+`precision` and `renameWhenSaving` — because the row's headline finding is about a table
+called something other than `"Results"`, and `title` has no setter at all: `show(String)`
+writes it at `:1070` and needs an `ij.text.TextWindow`.
+
+**That is the reason this entry belongs in the census and not merely in the tally.** The
+public route to the same specimen is `rt.show("My Data")`, which puts a window on the screen
+— an instrument that took it would hold `desktop`, and would be the first `neither` ever to
+have drifted there by accident. Reflection is what keeps the classification true: it reaches a
+window-gated behaviour with no window, and `env.reflect.<field>` records every field it
+opened, so the reach is declared rather than assumed. #338 reached a package-private *method*
+this way and #432 a package-private *field*; this is the same axis on a private one, and it is
+the first time that axis has been what separates the two buckets rather than what made an
+oracle possible at all.
+
+Thirty-five threads over thirty-five cases, one apiece, the same twenty-second `join` and the
+same `Runtime.halt(1)` on a survivor. Nothing here constructs a `java.awt.Window`: every case
+hands a writer a path, so `ij.io.SaveDialog` is never reached, and `IJ.error` with
+`IJ.getInstance()` null prints and returns rather than building a `MessageDialog`.
+`env.windows.open` and `env.frames.up` are both 0 and `--measure` refuses on
+`threads.timed.out` first, unchanged. Findings in
+`docs/wayfinder/measurements-writer-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

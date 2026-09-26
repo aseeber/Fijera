@@ -824,7 +824,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # entry above describes — but its oracle drives the row under macro options **forty-eight**
     # times, twice a case, because this row is measured by saving twice. The fork is exercised
     # twice as often as the module before it and named exactly as often: never.
-    assert (recorder_hits, total) == (48, 237)
+    # **#373 moves the denominator alone for a seventh time**, and it is the first of the
+    # seven where the blind spot is arguably not one. `ij1/measurements_writer.py` names no
+    # `GenericDialog`, no `Macro`, no `Recorder` and no `Interpreter` — the same absence as
+    # the two entries above — but unlike them its oracle drives **nothing** under macro
+    # options: all 35 cases hand a writer a path outright, and `env.macro.options` is
+    # `<null>`. So the fork this pin is blind to is not merely unnamed here, it is untaken,
+    # and `docs/wayfinder/macro-fork.tsv:85` records the class's own arm
+    # (`structural:save-dialog@MeasurementsWriter.save:39`) from a different instrument
+    # entirely. A denominator that counts modules cannot tell *unnamed* from *unreached*, and
+    # this is the entry that says so.
+    assert (recorder_hits, total) == (48, 238)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
