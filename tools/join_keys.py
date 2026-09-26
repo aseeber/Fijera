@@ -793,9 +793,21 @@ POPULATION = {
     # is the first where the excused figure is a **product** rather than a length, which is
     # worth one line because a product is the shape a reader is likeliest to mistake for a
     # tally.
-    "sites": 126,
-    "groups": 101,
-    "files": 62,
+    #
+    # **#373 moves the same three by one and holds `accumulators` at 25 for an eighth
+    # reason**, and it is the first of the eight where the excuse is **empty**:
+    # `measurements_writer_survey.GATED` is `{}`, `compare` reports `len(GATED) * len(GRADED)`
+    # as zero, and not one of the 35 cases is waiting on a mechanism. The seven reasons above
+    # are *no gate*, *a gate that is an assertion*, *nothing to excuse*, *a residue that is a
+    # literal*, *nothing counting up*, *two kinds of excuse neither a counter* and *a product
+    # rather than a length*; this is the first where the dict exists, is read, is printed and
+    # is empty — which is worth a line because an empty table is not evidence it will stay
+    # empty, and a survey that had deleted the dict rather than emptying it would have put a
+    # future gate outside the arithmetic instead of inside it. `live_refusals`' own paragraph
+    # makes the same argument about `OPEN_SAMPLES_GAPS`.
+    "sites": 127,
+    "groups": 102,
+    "files": 63,
     "accumulators": 25,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -867,8 +879,11 @@ POPULATION = {
     # **#430 moves them by one**, the thirty-second: `roi-writer-env.tsv` is new and
     # `roi_writer_survey.read_reference` keys on nothing, the same shape a twenty-second time
     # running.
-    "measured": 96,
-    "tables": 96,
+    # **#373 moves them by one**, the thirty-third: `measurements-writer-env.tsv` is new and
+    # `measurements_writer_survey.read_reference` keys on nothing, the same shape a
+    # twenty-third time running.
+    "measured": 97,
+    "tables": 97,
     "colliding": 1,
 }
 
@@ -1357,6 +1372,29 @@ KEYED = (
     # the day the chooser lands.
     Keyed('roi_writer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:roi-writer-env.tsv'),
+    # [#373](https://github.com/aseeber/PyFiji/issues/373)'s, the **thirty-third** consecutive
+    # `read_env`, and the third in a row with no `pixels.<name>` group — `MeasurementsWriter`
+    # never opens an image at all, so this one's specimens are `ResultsTable`s and its mirror
+    # is `table.<recipe>`, eleven cells of ten facts each read by `mirror_check()`.
+    #
+    # Ten facts and not two, and the reason is the same one #430 gave for splitting geometry
+    # from attributes, arrived at from the other end: **six of the ten are private fields with
+    # no getter**, so a mirror built from the public API would have been size, headings and
+    # rows — and a specimen whose `precision` or `saveColumnHeaders` had moved writes a
+    # different file while agreeing on all three. The oracle opens them with
+    # `Field.setAccessible(true)` and records that it did in `reflect.<field>`, which is the
+    # first group in this table that is **about the instrument's own reach** rather than about
+    # a specimen or a mechanism.
+    #
+    # Its other novel group is `front.window`/`is.results.window`/`frame.results`, read by
+    # `window_check()`. Where #430's `sdname.<fname>` recorded what the mechanism the row
+    # refuses at *answers*, these three record what the three tests the transcription **walks
+    # past** answered on the JVM the reference ran on — a negative fact, joined against two
+    # `WindowManager` reads and one literal `True`. `--measure` refuses the run outright if
+    # any of the three came back otherwise, so the key is checked twice by two tools with
+    # different verdicts.
+    Keyed('measurements_writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:measurements-writer-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),

@@ -648,19 +648,24 @@ def test_the_row_refuses_at_the_chooser_and_says_so_once():
 
 
 def test_the_chooser_entrys_labels_are_counted_off_the_queue_and_not_off_a_sentence():
-    """`ij.io.SaveDialog` now holds **seventeen** labels, fourteen of them `File ▸ Save As`.
+    """`ij.io.SaveDialog` now holds **eighteen** labels, fifteen of them `File ▸ Save As`.
 
     Derived rather than recited, and `tests/test_xy_writer.py` says why in full: the ordinals
     in `tests/test_command_registry.py`'s queue comments do not all count the same thing, so
     an arrival that added its own to the sequence would be extending a run of numbers that
     were never one series. `cs.live_refusals()` owns the count and this reads it.
+
+    **Seventeen to eighteen with [#373](https://github.com/aseeber/PyFiji/issues/373)**,
+    `save16`, the props line two below this row's — so three consecutive props lines have now
+    joined this entry from three consecutive tickets, and the number moved without a word of
+    this docstring having to be trusted.
     """
     labels = {label for label, mechanism in cs.live_refusals().items()
               if "ij.io.SaveDialog" in mechanism}
     assert "Selection..." in labels
-    assert len(labels) == 17
+    assert len(labels) == 18
     save_as = labels - {"Save", "Install... ", "Save XY Coordinates..."}
-    assert len(save_as) == 14
+    assert len(save_as) == 15
 
 
 def test_the_row_is_on_screen_and_does_not_run():

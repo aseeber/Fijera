@@ -147,11 +147,13 @@ NOT TRANSCRIBED, each named rather than dropped
     (`:1453-1574`) — the `Table.*` macro functions, which need `ij.macro.Interpreter`.
   * **`sort`, `deleteRows`, `deleteColumn`, `renameColumn`,
     `clone`, `toString`, `getTableAsImage`, `createTableFromImage`, `update`,
-    `setValues`, `getColumnAsStrings`, `disableRowLabels`, `saveAndRename`, `save`.** No
+    `setValues`, `getColumnAsStrings`, `disableRowLabels`.** No
     caller here. **`reset` and `deleteRow` left this list with #327**: `Analyze > Clear
     Results` is the first and `Analyzer.clearSummary` is the second, and both had been
-    sitting in a bullet whose whole justification was that nobody asked. `save` is `saveAs` wrapped in a `catch` that calls `IJ.error`, which is
-    what `open2` does on the other side and is built there because the plugin calls it.
+    sitting in a bullet whose whole justification was that nobody asked. **`save` and
+    `saveAndRename` left it with [#373](https://github.com/aseeber/PyFiji/issues/373)**,
+    which built `File ▸ Save As ▸ Results...` — the row whose three arms end at those two
+    methods and at nothing else.
   * **`addValue(int,double)` and `setHeading`, the two doors that can leave a column
     *hole*.** ij1 pre-allocates 150 heading slots and finds a free column by scanning for
     the first null, so writing to column 40 of an empty table leaves 40 nulls behind and
@@ -169,8 +171,13 @@ NOT TRANSCRIBED, each named rather than dropped
     API; nothing enforces it, since `addColumns` is what grew past it and is not here.
   * **`getColumnHeadings`'s `headingSet` workaround** (`:645-651`). It repairs a bug in
     `setHeading`, which is not built.
-  * **`renameWhenSaving`** (`:1389-1392`) — `saveAs` renames the table after writing when
-    `saveAndRename` set the flag. Both are window-side.
+  * **`renameWhenSaving` arrived with [#373](https://github.com/aseeber/PyFiji/issues/373)
+    and is no longer in this list.** The bullet that used to sit here called it *window-side*,
+    and that was half right in a way worth keeping: `saveAndRename` is only ever called from
+    `TextPanel.saveAs` (`TextPanel.java:1028`), a class this port has no line of. What the
+    bullet missed is that the flag's *effect* — `title = new File(path).getName()` at
+    `:1391` — writes a field of the **table**, so the arm the window chooses is the arm that
+    decides what this object is called afterwards. See `save_and_rename`.
   * **The unused parameters in `getTableType`** (`:1303-1322`): `firstRow` is never read and
     `boolean csv = path.endsWith(".csv")` is assigned and never used. Kept out of the
     signature rather than transcribed as dead weight, and named here so a reader comparing
@@ -535,6 +542,12 @@ class ResultsTable:
         #: displaying it keeps that answer, and one that was never asked gets `True`.
         self._show_row_numbers_set = False
         self.title: str | None = None                        # :67
+        #: `:69`, and **private in ij1 with no setter at all** — `show` (`:1070`) and
+        #: `save_as`'s own rename (`:1391`) are the only two statements in the class that
+        #: write `title`, and the first needs a window. So in ij1 a table whose title is not
+        #: None has been displayed; here it is a plain attribute and `save_and_rename`'s arm
+        #: is reachable without one. `docs/wayfinder/measurements-writer-rows.md` §4.
+        self.rename_when_saving = False                      # :69
         self._column_deleted = False                         # :68
         #: `:71`, and **public** in ij1 — `clone` copies it (`:1411`) and `show` sets it.
         self.is_results_table = False
@@ -1184,8 +1197,16 @@ class ResultsTable:
         header, and there are no rows, so nothing at all is written — not even a newline.
         It needs *both* halves, so a table with columns and no rows still gets its header.
 
-        `SaveDialog` for an empty path (`:1362-1368`) and `renameWhenSaving` (`:1389-1392`)
-        are window-side and named in the header.
+        **The delimiter is restored last and the write is not the last statement that can
+        fail** (`:1388`). ij1 sets `delimiter` at `:1370`, opens the stream at `:1372` and
+        only puts the delimiter back at `:1388`, so a `saveAs` that throws leaves the table
+        comma-delimited — and `get_column_headings` re-renders with whatever `delimiter`
+        currently is, so the table's own headings come back comma-joined afterwards. `save`
+        below is the only thing that repairs it (`:1346`), which is
+        [#373](https://github.com/aseeber/PyFiji/issues/373)'s finding and
+        `docs/wayfinder/measurements-writer-rows.md` §3.
+
+        `SaveDialog` for an empty path (`:1362-1368`) is window-side and named in the header.
         """
         path = str(path)
         empty_table = self.size() == 0 and self.get_last_column() < 0      # :1361
@@ -1207,6 +1228,64 @@ class ResultsTable:
         pathlib.Path(path).write_bytes(
             payload.encode(PLATFORM_CHARSET, errors="replace"))
         self.delimiter = "\t"                                             # :1388
+        if self.rename_when_saving:                                       # :1389-1392
+            self.title = pathlib.PurePath(path).name
+
+    def save(self, path) -> bool:
+        """`save(String)`, `:1341-1350` — `saveAs` wrapped in a `catch`, and the catch does
+        two things rather than one.
+
+        `IJ.error("Save As>Results", ...)` is the visible half and
+        `ij1/results_table.open2` is its mirror on the reading side. The half that is easy to
+        read past is `delimiter = '\\t'` at `:1346`: `saveAs` sets the delimiter at `:1370`
+        and restores it at `:1388`, and every statement between them can throw, so **the
+        table a failed `saveAs` leaves behind renders comma-delimited and the table a failed
+        `save` leaves behind does not**. `get_column_headings` and `get_row_as_string` both
+        read the field, so the difference is visible in the next thing anything asks the
+        table — not only in the file that was not written.
+
+        The two callers in ij1's tree both pass `""`: `MeasurementsWriter.save:44` and,
+        through it, `Analyzer.resetCounter:950`. So `path` is never empty *here*, because a
+        caller that reached this door already has one —
+        `measurements_writer.MeasurementsWriter.save` refuses at the chooser that would
+        produce it.
+        """
+        from pyfiji.ij1.ij import IJ
+
+        try:
+            self.save_as(path)                               # :1343
+            return True                                      # :1344
+        except OSError as e:                                 # :1345-1349
+            self.delimiter = "\t"                            # :1346
+            IJ.error("Save As>Results", f"Error saving results:\n   {e}")
+            return False
+
+    def save_and_rename(self, path) -> bool:
+        """`saveAndRename(String)`, `:1352-1358` — `save` with one flag set around it.
+
+        **The flag is the whole method and it changes no byte of the file.** `:1353` arms
+        the rename only when `title` is neither None nor `"Results"`, and `:1391` then sets
+        `title` to the saved file's basename. So the same table written to the same path
+        through `save` and through this is the same file and two different tables
+        afterwards.
+
+        `TextPanel.saveAs:1028` is ij1's only caller, which is why this sat in the module
+        header's *no caller here* list until
+        [#373](https://github.com/aseeber/PyFiji/issues/373): `File ▸ Save As ▸ Results...`
+        reaches it on two of its three arms (`MeasurementsWriter.java:20` and `:35`) and
+        reaches `save` on the third, and **which arm a click takes is decided by whether a
+        text window is in front** rather than by anything about the table. That is the row's
+        finding; `docs/wayfinder/measurements-writer-rows.md` §2 has it whole.
+
+        The `title!=null` guard is not decoration here. ij1 writes `title` in exactly two
+        statements — `show:1070`, which needs a `TextWindow`, and `:1391`, which is this — so
+        a table ij1 has never displayed has `title==null` and this method **is** `save`.
+        """
+        if self.title is not None and self.title != "Results":   # :1353
+            self.rename_when_saving = True                       # :1354
+        ok = self.save(path)                                     # :1355
+        self.rename_when_saving = False                          # :1356
+        return ok                                                # :1357
 
     @staticmethod
     def open2(path):

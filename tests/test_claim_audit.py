@@ -1180,6 +1180,32 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
     the guess #171 spent a ticket refusing, and a `_snake` that special-cased runs of capitals
     would change what every other name in this literal derives from.
 
+    **Fifty-six to fifty-eight with [#373](https://github.com/aseeber/PyFiji/issues/373)**, two
+    names from one sentence again, one props line further down — and this pair is the first
+    where the *second* name is something the same ticket built.
+
+      * `MeasurementsWriter.save` is the shape above a fourth time: the refusing class's own
+        method, named so the sentence can say where the row stops, which is `:39` of
+        forty-nine lines. `ij.io.SaveDialog` now holds eighteen labels and the method is what
+        tells a reader which one this sentence is about.
+      * `ResultsTable.save` is the **sixth** shape a third time — a name a ruling gives as the
+        thing PyFiji already has — and it is the sharpest instance of it so far, because the
+        method did not exist when the sentence was drafted. `ResultsTable.saveAs` has been in
+        the tree since [#327](https://github.com/aseeber/PyFiji/issues/327); `save` and
+        `saveAndRename` sat in that module's *no caller here* list until this row became their
+        caller. So the entry names something the landing built, while the row it names still
+        refuses — which is the distinction this set exists to keep visible, and one a sentence
+        naming only the chooser would have flattened.
+
+    **And `TextPanel` and `TextWindow` are not here, for a reason that is about the sentence
+    and is not a choice.** `MeasurementsWriter.save` reaches both before it reaches the
+    chooser — `:18` and `:21` — and the module's docstring names them at length. The refusal
+    does not, because *non-image top-level window* is a declared `command_survey`
+    `MECHANISM_NAMES` entry and a sentence matching two entries makes the row's queue position
+    depend on the order of that tuple. So the sixth reading of this boundary is the
+    `MultiLineLabel` pressure above arriving on a *row* rather than on a phrase: a name can
+    miss this set because naming it would have put the row in the wrong queue.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -1554,7 +1580,30 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # #392's sixth shape reached from the other side — a name given as the thing
             # PyFiji *has*, so a reader can tell a row one statement from working from a row
             # short of a file format.
-            "Roi" + "Writer.saveRoi", "Roi" + "Encoder"})
+            "Roi" + "Writer.saveRoi", "Roi" + "Encoder",
+            # **#373's two, one props line on, and the second is a name PyFiji has because
+            # of this very landing.** `Measurements` + `Writer.save` is `Roi` +
+            # `Writer.saveRoi`'s entry a fourth time: the refusing class's own method, cited
+            # at the statement the row stops at.
+            #
+            # `Results` + `Table.save` is #392's sixth shape again — the thing PyFiji *has*,
+            # named so a reader can tell a row one statement from working from a row short of
+            # a writer — and it is the sharpest instance of that shape so far, because the
+            # method **did not exist when the sentence was drafted**. `ResultsTable.saveAs`
+            # has been here since #327; `save` and `saveAndRename` sat in that module's
+            # *no caller here* list until this row became their caller. So the residue names
+            # something the ticket built, and the row still refuses — which is exactly the
+            # distinction this set exists to keep visible, and one a sentence naming only the
+            # chooser would have flattened.
+            #
+            # `Text` + `Panel` and `Text` + `Window` are named at length in the module's
+            # docstring and are **not** here, because the audit reads the refusal sentence
+            # and the sentence does not name them. That is forced rather than chosen:
+            # *non-image top-level window* is a declared `command_survey.MECHANISM_NAMES`
+            # entry, and a sentence matching two entries makes the row's queue position
+            # depend on the order of that tuple — `ij1/compiler.py:423-426`'s rule, and the
+            # same pressure the `MultiLineLabel` paragraph above records.
+            "Measurements" + "Writer.save", "Results" + "Table.save"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

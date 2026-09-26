@@ -494,9 +494,24 @@ def test_the_population_is_four_times_the_tickets_figure():
     # That is the first cell in this tree measuring **the mechanism a row refuses at** rather
     # than the row — every `ij.io.SaveDialog` entry in the queue has that chooser in common
     # and none of them had ever asked it anything.
-    assert len(found) == 126
-    assert len({s.tool for s in found}) == 62
-    assert len(jk.groups(found)) == 101
+    # **#373's entry holds `accumulators` for an eighth reason, and it is the first where the
+    # excuse is *empty*.** `measurements_writer_survey.GATED` is `{}`, so `compare` reports
+    # `gated` as zero — a product of an empty literal, which is the seventh reason's shape at
+    # its limit. The line is worth having because the dict is still read, still printed and
+    # still counted: a survey that had deleted it rather than emptying it would have put a
+    # future gate *outside* the arithmetic, and `command_survey.live_refusals` makes the same
+    # argument about an `OPEN_SAMPLES_GAPS` that is empty today.
+    #
+    # Its env table's contribution to the vocabulary is two groups no table here has had.
+    # `reflect.<field>` records which six private fields the oracle opened with
+    # `Field.setAccessible(true)` — the first cell in this tree about **the instrument's own
+    # reach** rather than about a specimen or a mechanism. And `front.window`,
+    # `is.results.window` and `frame.results` record three tests the transcription **walks
+    # past**, which is a negative fact: the claim they join is that two arms of
+    # `MeasurementsWriter.save` are unreachable here *and were not taken in ij1 either*.
+    assert len(found) == 127
+    assert len({s.tool for s in found}) == 63
+    assert len(jk.groups(found)) == 102
     assert len(jk.accumulators()) == 25
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1076,7 +1091,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "126 sites in 62 file(s), 101 groups" in out
+    assert "127 sites in 63 file(s), 102 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

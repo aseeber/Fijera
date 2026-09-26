@@ -668,15 +668,16 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     *spread* is this row's claim and the count never was. Two labels called `XY Coordinates`
     now sit on this mechanism in two different submenus, backed by two unrelated classes.
     """
-    from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
+    from pyfiji.ij1 import (avi_writer, measurements_writer, roi_writer, writer,
+                            xy_writer)
 
     on_it = sorted(label for label, sentence in executer.MECHANISM_GAPS.items()
                    if cs.mechanism_named(sentence) == "ij.io.SaveDialog")
-    assert len(on_it) == 17
+    assert len(on_it) == 18
     assert "Save XY Coordinates..." in on_it
     save_as = (set(writer.MENU_GAPS) | set(avi_writer.MENU_GAPS) | set(xy_writer.MENU_GAPS)
-               | set(roi_writer.MENU_GAPS))
-    assert len(save_as) == 14
+               | set(roi_writer.MENU_GAPS) | set(measurements_writer.MENU_GAPS))
+    assert len(save_as) == 15
     assert set(on_it) - save_as == {"Save", "Install... ", "Save XY Coordinates..."}
     # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls
     # this entry *"the largest in the queue by five"*, which is true of the twelve rows that
@@ -696,6 +697,17 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # hardening rather than repeating: the distance is between *one absent chooser* and *eight
     # absent window classes*, and only the first of those is a number a single ticket can
     # move.
+    #
+    # **Second by fourteen as of [#373](https://github.com/aseeber/PyFiji/issues/373)**, an
+    # eighteenth label and the fifth consecutive arrival here — and this one is the arrival
+    # that could have gone the other way. `File ▸ Save As ▸ Results...` reaches
+    # `ij.text.TextWindow` at `MeasurementsWriter.save:18` and `ij.text.TextPanel` at `:21`
+    # before it reaches a chooser at `:39`, so the row could have been a thirty-third label on
+    # the entry above instead of an eighteenth on this one. It is here because every arm of
+    # the class ends at a `SaveDialog` — `TextPanel.java:1022` and `:1041` are the other two —
+    # so the window decides *which* chooser and never *whether*.
+    # `docs/wayfinder/measurements-writer-rows.md` §1 is that ruling, and the four cells below
+    # are what it moved.
     by_mechanism: dict[str, int] = {}
     for sentence in executer.MECHANISM_GAPS.values():
         name = cs.mechanism_named(sentence)
@@ -704,7 +716,7 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     ranked = sorted(by_mechanism, key=lambda k: -by_mechanism[k])
     assert ranked[:2] == ["a non-image top-level window", "ij.io.SaveDialog"]
     assert by_mechanism["a non-image top-level window"] == 32
-    assert by_mechanism["ij.io.SaveDialog"] == 17
+    assert by_mechanism["ij.io.SaveDialog"] == 18
 
 
 def test_the_row_leaves_the_undischarged_queue_without_leaving_the_backlog():
