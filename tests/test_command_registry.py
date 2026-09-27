@@ -1387,7 +1387,24 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the refusal and the write the row has already made, in the same loop body. #367's entry
     # above records the same shape one statement apart and across two methods; this is the
     # tightest instance of it in the queue.
-    assert sum(counts) == len(live) == 136, (
+    #
+    # **136 -> 137 with [#445](https://github.com/aseeber/PyFiji/issues/445)**, one label on
+    # `java.awt.Graphics2D's own rasterisation`, which goes from one label to **two** — the
+    # second time running that a landing costs the vocabulary nothing, and the first that
+    # takes a name *out* of `mechanism_reach.NARROW` by arriving. The paragraph above calls
+    # the #389 shape the cheapest this queue has; this one is the same price with a
+    # consequence, because a mechanism reached by exactly one label was narrow by
+    # construction and a second label is what ends that.
+    #
+    # **The cited file is `ImageProcessor.java` and the refusing class is
+    # `ij.plugin.filter.StackLabeler`**, which is *not* #452's plain case and is the third
+    # departure from it. The sentence has to cite the file the arm stops in, and the arm
+    # stops in a method of a different class: `dialogItemChanged:158` calls
+    # `ip.getStringWidth(...)` and the statement that cannot be transcribed is
+    # `ImageProcessor.java:1602-1610`'s `max`. So a reader sent to the cited file finds the
+    # rasteriser and not the row — the inverse of the two entries above, where the cited file
+    # held both the refusal and the write.
+    assert sum(counts) == len(live) == 137, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

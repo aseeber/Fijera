@@ -1802,8 +1802,42 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #:
 #: `image_plus.image_stack_size` landed in the same commit and moves **none** of the three:
 #: it is a transcription with no raise in it, in a module that has been here since #43.
-MODULES = 241               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 287         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **241 -> 242 with [#445](https://github.com/aseeber/PyFiji/issues/445), which moves two of
+#: the three and holds the third — the first time a new refusing module has done that**, and
+#: it breaks the all-three-by-one signature six landings running had posted.
+#: `ij1/stack_labeler.py` has one raiser, `_refuse`, and its body is `tail = ...` and then the
+#: raise — so it is a refusing def and **not** a whole-body one, where `grid._refuse` and
+#: `z_axis_profiler._refuse` both were. One line of housekeeping above a raise is the whole
+#: difference between the two populations, and it is worth recording because
+#: `WHOLE_BODY_REFUSALS` is the figure `claim_audit.refusing_functions` shares: a landing that
+#: adds a refusal and does not move it has not lost one, it has written the raise a line
+#: lower.
+#:
+#: The per-method reading is `grid`'s shape again and it is **four answers over twelve
+#: methods**, read off `--method` and not off the totals:
+#:
+#:     refuses      showDialog, dialogItemChanged, run, drawLabel
+#:     built        addRange, getRange, updateIndex, pad, zeroFill
+#:     unresolved   setup, getString
+#:     absent       setNPasses
+#:
+#: Three of those four need a sentence. **`setNPasses` reads `absent` and the method is
+#: there** — so do `EDM.setNPasses` and `RankFilters.setNPasses`, checked, so it is this
+#: tool's reading of the name and not this module's spelling; the memory of #367's rename is
+#: what made it worth checking rather than assuming. **`setup` and `getString` are
+#: `unresolved` because the walk meets a dispatch it cannot follow** —
+#: `image_stack.stack_of(imp)` in both — and neither reaches a raise. And **`showDialog`
+#: reads `refuses` with 270 refusals behind it**, none of them this module's: the walk
+#: reaches them through `GenericDialog`, and the one that actually fires is caught.
+#: `generic_dialog.finalize_recording:1581-1586` beeps and logs whatever a `DialogListener`
+#: throws — ij1's own arrangement, transcribed — so the `:158` raise does not leave
+#: `showDialog` at all, and a click stops two methods later at `drawLabel:201`. A static
+#: reachability walk cannot see a `try/except`, which is why that verdict is right about the
+#: barrier and says nothing about where the row stops.
+#: `docs/wayfinder/stack-labeler-rows.md` §3 is the argument.
+MODULES = 242               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 288         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

@@ -116,7 +116,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         roi_defaults_dialog,
                         roi_enlarger, roi_scaler, roi_writer, rotator, salt_and_pepper,
                         scale_dialog, scaler, slicer, specify_roi, straightener,
-                        simple_commands, stack_combiner, stack_editor, stack_plotter,
+                        simple_commands, stack_combiner, stack_editor, stack_labeler,
+                        stack_plotter,
                         stack_reducer,
                         stack_reverser,
                         stack_statistics,
@@ -5809,6 +5810,33 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 45 → 44 still somebody's
                                   # to build.
                                   - len(stack_plotter.MENU_GAPS)
+                                  # **`- len(stack_labeler.MENU_GAPS)` as of
+                                  # [#445](https://github.com/aseeber/PyFiji/issues/445)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # seventh `MENU_GAPS` term here, and the third in a row to
+                                  # move no other pin in this file. Two entries running had
+                                  # already turned that into the rule; a third is what makes
+                                  # it unremarkable, which is the point of writing the first
+                                  # two down.
+                                  #
+                                  # It is #389's shape and not #367's — the mechanism is
+                                  # **not new**. `java.awt.Graphics2D's own rasterisation`
+                                  # has been a `MECHANISM_NAMES` entry since #335, where
+                                  # `lut_viewer` named it for `Image ▸ Color ▸ Show LUT`, so
+                                  # this row costs the vocabulary nothing and is the second
+                                  # term here discharged entirely on credit.
+                                  #
+                                  # **What is new is that arriving on credit still moved
+                                  # something**: #335's name had exactly one label and one
+                                  # site, and `mechanism_reach.NARROW` held it for that
+                                  # reason. A second label reaching it through two
+                                  # `ImageProcessor` methods is what took it back out — so a
+                                  # term that costs the vocabulary nothing can still cost a
+                                  # *narrowness*, which neither entry above had to say.
+                                  #
+                                  # `destination_check.py` reads 44 → 43 still somebody's
+                                  # to build.
+                                  - len(stack_labeler.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

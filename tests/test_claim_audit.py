@@ -1639,7 +1639,27 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # that entry records has nothing to hide behind. Worth saying because it is the
             # *absence* of a known defect rather than a new property: one Java method, one
             # Python `def`, and the join is exact for once.
-            "Stack" + "Plotter.run"})
+            "Stack" + "Plotter.run",
+            # **#445's two, and they are both from one sentence — the first time a single
+            # refusal has put two names in here.** `Stack` + `Labeler.dialogItemChanged` is
+            # the ordinary half: the sentence's whole argument is about *which statement* of
+            # that method stops, `:158`'s `getStringWidth`, ninety-one lines above the
+            # `drawString` at `drawLabel:249` a reader would expect — so the method is
+            # load-bearing exactly as `Stack` + `Plotter.run` above is, and again ij1 has one
+            # `dialogItemChanged`, so the overload blindness two entries up has nothing to
+            # hide behind.
+            #
+            # **`LUT` is the other half and it is not a class at all.** The sentence ends by
+            # attributing the mechanism — *"which is java.awt.Graphics2D's own rasterisation
+            # -- the mechanism #335 named for Image > Color > Show LUT"* — and the last-dot
+            # split reads the final token of that **menu path** as a type. That is a defect
+            # in the predicate and not in the sentence, and it is pinned here rather than
+            # worked around: a clause that says where a mechanism came from is the kind this
+            # repo wants more of, and the tool should not tax it. The third blindness this
+            # set has found in its own predicate — after `Text` + `Writer.saveText`'s
+            # overload split and `Grid.` + `drawGrid`'s two-methods-one-name — and the first
+            # that mistakes a *menu label* for a class.
+            "Stack" + "Labeler.dialogItemChanged", "LUT"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

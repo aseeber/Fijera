@@ -126,6 +126,14 @@ itself writes and that takes a `Graphics`, and `grep -rn drawColorBar ij/` finds
 lines in the pinned tree — the declaration and this row's single call. That is why the name
 went into `mechanism_reach.NARROW` on the same commit, as its fifth and narrowest member.
 
+**It left that tuple with [#445](https://github.com/aseeber/PyFiji/issues/445), and nothing
+about this row moved.** `Image ▸ Stacks ▸ Label...` reaches the same rasteriser through
+`ImageProcessor.getStringWidth` and `ImageProcessor.drawString` — ij1's own methods, and
+therefore nodes the walk can point at where the paragraph above says `Show LUT`'s are not —
+so the site set went from one member to three and the mechanism stopped being narrow. The
+under-reporting this section records was real and was about the *site*; the membership it
+justified was about the *name*, and the two came apart the first time a second row arrived.
+
 **One half of the row is derivable without the pixels and it checks.** `imageWidth = width +
 2*xMargin` and `imageHeight = height + 3*yMargin` over `256`, `35`, `128` and `20` give
 326x188, which is what the running Fiji recorded. `lut_viewer.IMAGE_WIDTH` and
