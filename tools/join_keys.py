@@ -840,10 +840,22 @@ POPULATION = {
     # by the same two sites, and the presence or absence of a gate has now been shown, from
     # both sides, to decide nothing here — which retires the question #355's entry opened
     # and #357's answered halfway.
-    "sites": 131,
-    "groups": 106,
-    "files": 67,
-    "accumulators": 31,
+    #
+    # **#445 moves the three by one and `accumulators` by two a fourth time, and its gate is
+    # the first that is not keyed by group at all.** `stack_labeler_survey.compare` keys
+    # `counts` and `gated` both on `row["group"]` — the two sites, the shape #355 named and
+    # #367 and #389 repeated — and `reasons` is keyed on a local sentence and is not one of
+    # them. What is new is *what the gate is made of*: 1,305 cells over four reasons, three
+    # of which withhold **single fields** rather than whole groups, where #389 gated two
+    # whole groups and #367 gated nothing. The figure moved by exactly the same two. So the
+    # question #355's entry opened has now been answered from all three sides — empty,
+    # whole-group and per-field — and the answer is unchanged: what decides this figure is
+    # *whether the gate is tallied per key or counted in a local*, and nothing whatever about
+    # how much is gated or at what granularity.
+    "sites": 132,
+    "groups": 107,
+    "files": 68,
+    "accumulators": 33,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -929,8 +941,11 @@ POPULATION = {
     # **#389 moves them by one**, the thirty-seventh: `stack-plotter-env.tsv` is new and
     # `stack_plotter_survey.read_reference` keys on nothing, the same shape a twenty-seventh
     # time running.
-    "measured": 101,
-    "tables": 101,
+    # **#445 moves them by one**, the thirty-eighth: `stack-labeler-env.tsv` is new and
+    # `stack_labeler_survey.read_reference` keys on nothing, the same shape a twenty-eighth
+    # time running.
+    "measured": 102,
+    "tables": 102,
     "colliding": 1,
 }
 
@@ -1499,6 +1514,15 @@ KEYED = (
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:writer-env.tsv'),
+    # [#445](https://github.com/aseeber/PyFiji/issues/445)'s one, the **seventeenth**
+    # consecutive `read_env` — and the second in a row whose oracle has a `Prefs.set` in the
+    # class it drives, which is what decides the two keys this table cares about.
+    # `StackLabeler.java:14` *reads* `.label.format` at class load and
+    # `dialogItemChanged:164` *writes* it, so `prefs.loaded` is read off `prefs.keysBefore`
+    # and `prefs.foreign` is the second half. `grid_survey` above is the precedent and the
+    # note there is the argument.
+    Keyed('stack_labeler_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-labeler-env.tsv'),
     # The other is the first join in this table whose key is **three** columns of a
     # reference and whose reader is not a `read_*`. `asked_by_case` builds
     # `(group, case, specimen) -> the asked cell` so that `agrees` can ask, of a cell

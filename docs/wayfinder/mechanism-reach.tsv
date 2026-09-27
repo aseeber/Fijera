@@ -3,56 +3,56 @@ GenericDialog.addCheckboxGroup	name	322	100	422
 GenericDialog.addCheckboxGroup	class	422	0	422
 GenericDialog.addCheckboxGroup	method	422	0	422
 GenericDialog.addCheckboxGroup	guarded	421	1	422
-GenericDialog.addCheckboxGroup	partial	367	55	422
-GenericDialog.addCheckboxGroup	sealed	332	90	422
+GenericDialog.addCheckboxGroup	partial	397	25	422
+GenericDialog.addCheckboxGroup	sealed	338	84	422
 GenericDialog.addPanel	name	323	99	422
 GenericDialog.addPanel	class	422	0	422
 GenericDialog.addPanel	method	422	0	422
 GenericDialog.addPanel	guarded	421	1	422
-GenericDialog.addPanel	partial	368	54	422
-GenericDialog.addPanel	sealed	333	89	422
+GenericDialog.addPanel	partial	397	25	422
+GenericDialog.addPanel	sealed	339	83	422
 GenericDialog.addSlider	name	322	100	422
 GenericDialog.addSlider	class	422	0	422
 GenericDialog.addSlider	method	422	0	422
 GenericDialog.addSlider	guarded	421	1	422
-GenericDialog.addSlider	partial	369	53	422
-GenericDialog.addSlider	sealed	335	87	422
+GenericDialog.addSlider	partial	399	23	422
+GenericDialog.addSlider	sealed	341	81	422
 GenericDialog.addTextAreas	name	322	100	422
 GenericDialog.addTextAreas	class	422	0	422
 GenericDialog.addTextAreas	method	422	0	422
 GenericDialog.addTextAreas	guarded	421	1	422
-GenericDialog.addTextAreas	partial	367	55	422
-GenericDialog.addTextAreas	sealed	332	90	422
+GenericDialog.addTextAreas	partial	397	25	422
+GenericDialog.addTextAreas	sealed	338	84	422
 GenericDialog.addToSameRow	name	322	100	422
 GenericDialog.addToSameRow	class	422	0	422
 GenericDialog.addToSameRow	method	422	0	422
 GenericDialog.addToSameRow	guarded	421	1	422
-GenericDialog.addToSameRow	partial	367	55	422
-GenericDialog.addToSameRow	sealed	332	90	422
+GenericDialog.addToSameRow	partial	397	25	422
+GenericDialog.addToSameRow	sealed	338	84	422
 GenericDialog.enableYesNoCancel	name	322	100	422
 GenericDialog.enableYesNoCancel	class	422	0	422
 GenericDialog.enableYesNoCancel	method	422	0	422
 GenericDialog.enableYesNoCancel	guarded	421	1	422
-GenericDialog.enableYesNoCancel	partial	367	55	422
-GenericDialog.enableYesNoCancel	sealed	332	90	422
+GenericDialog.enableYesNoCancel	partial	397	25	422
+GenericDialog.enableYesNoCancel	sealed	338	84	422
 GridBagLayout's column-growth pass	name	322	100	422
 GridBagLayout's column-growth pass	class	422	0	422
 GridBagLayout's column-growth pass	method	422	0	422
 GridBagLayout's column-growth pass	guarded	421	1	422
-GridBagLayout's column-growth pass	partial	381	41	422
-GridBagLayout's column-growth pass	sealed	350	72	422
+GridBagLayout's column-growth pass	partial	403	19	422
+GridBagLayout's column-growth pass	sealed	367	55	422
 IJ.getDirectory's unbuilt arms	name	405	17	422
 IJ.getDirectory's unbuilt arms	class	422	0	422
 IJ.getDirectory's unbuilt arms	method	422	0	422
 IJ.getDirectory's unbuilt arms	guarded	421	1	422
-IJ.getDirectory's unbuilt arms	partial	371	51	422
-IJ.getDirectory's unbuilt arms	sealed	332	90	422
+IJ.getDirectory's unbuilt arms	partial	400	22	422
+IJ.getDirectory's unbuilt arms	sealed	338	84	422
 IJ.selectWindow	name	405	17	422
 IJ.selectWindow	class	422	0	422
 IJ.selectWindow	method	422	0	422
 IJ.selectWindow	guarded	421	1	422
-IJ.selectWindow	partial	367	55	422
-IJ.selectWindow	sealed	332	90	422
+IJ.selectWindow	partial	397	25	422
+IJ.selectWindow	sealed	338	84	422
 ImageJ.quit	name	174	248	422
 ImageJ.quit	class	422	0	422
 ImageJ.quit	method	10	412	422
@@ -63,8 +63,8 @@ ImagePlus.flatten	name	383	39	422
 ImagePlus.flatten	class	422	0	422
 ImagePlus.flatten	method	422	0	422
 ImagePlus.flatten	guarded	421	1	422
-ImagePlus.flatten	partial	367	55	422
-ImagePlus.flatten	sealed	332	90	422
+ImagePlus.flatten	partial	397	25	422
+ImagePlus.flatten	sealed	338	84	422
 Menus.uninstallPlugin	name	83	339	422
 Menus.uninstallPlugin	class	422	0	422
 Menus.uninstallPlugin	method	7	415	422
@@ -75,62 +75,62 @@ ResultsTable.setDefaultHeadings	name	83	339	422
 ResultsTable.setDefaultHeadings	class	422	0	422
 ResultsTable.setDefaultHeadings	method	422	0	422
 ResultsTable.setDefaultHeadings	guarded	421	1	422
-ResultsTable.setDefaultHeadings	partial	367	55	422
-ResultsTable.setDefaultHeadings	sealed	332	90	422
+ResultsTable.setDefaultHeadings	partial	397	25	422
+ResultsTable.setDefaultHeadings	sealed	338	84	422
 a displayed ResultsTable	name	274	148	422
 a displayed ResultsTable	class	422	0	422
 a displayed ResultsTable	method	422	0	422
 a displayed ResultsTable	guarded	421	1	422
 a displayed ResultsTable	partial	413	9	422
-a displayed ResultsTable	sealed	336	86	422
+a displayed ResultsTable	sealed	355	67	422
 a floating paste selection	name	160	262	422
 a floating paste selection	class	422	0	422
 a floating paste selection	method	422	0	422
 a floating paste selection	guarded	421	1	422
-a floating paste selection	partial	367	55	422
-a floating paste selection	sealed	332	90	422
+a floating paste selection	partial	397	25	422
+a floating paste selection	sealed	338	84	422
 a listener registry	name	420	2	422
 a listener registry	class	422	0	422
 a listener registry	method	422	0	422
 a listener registry	guarded	421	1	422
-a listener registry	partial	368	54	422
-a listener registry	sealed	335	87	422
+a listener registry	partial	398	24	422
+a listener registry	sealed	341	81	422
 a menu bar that gains a row after the build	name	83	339	422
 a menu bar that gains a row after the build	class	422	0	422
 a menu bar that gains a row after the build	method	422	0	422
 a menu bar that gains a row after the build	guarded	421	1	422
-a menu bar that gains a row after the build	partial	367	55	422
-a menu bar that gains a row after the build	sealed	332	90	422
+a menu bar that gains a row after the build	partial	397	25	422
+a menu bar that gains a row after the build	sealed	338	84	422
 a modal message box	name	405	17	422
 a modal message box	class	422	0	422
 a modal message box	method	422	0	422
 a modal message box	guarded	421	1	422
 a modal message box	partial	404	18	422
-a modal message box	sealed	333	89	422
+a modal message box	sealed	339	83	422
 a non-image top-level window	name	118	304	422
 a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
-a non-image top-level window	sealed	343	79	422
+a non-image top-level window	sealed	361	61	422
 a processor-level threshold	name	278	144	422
 a processor-level threshold	class	422	0	422
 a processor-level threshold	method	422	0	422
 a processor-level threshold	guarded	421	1	422
-a processor-level threshold	partial	367	55	422
-a processor-level threshold	sealed	337	85	422
+a processor-level threshold	partial	397	25	422
+a processor-level threshold	sealed	341	81	422
 an overlay's label properties	name	66	356	422
 an overlay's label properties	class	422	0	422
 an overlay's label properties	method	422	0	422
 an overlay's label properties	guarded	421	1	422
-an overlay's label properties	partial	370	52	422
-an overlay's label properties	sealed	333	89	422
+an overlay's label properties	partial	398	24	422
+an overlay's label properties	sealed	339	83	422
 an unmeasured Java2D advance	name	15	407	422
 an unmeasured Java2D advance	class	422	0	422
 an unmeasured Java2D advance	method	422	0	422
 an unmeasured Java2D advance	guarded	421	1	422
-an unmeasured Java2D advance	partial	367	55	422
-an unmeasured Java2D advance	sealed	337	85	422
+an unmeasured Java2D advance	partial	397	25	422
+an unmeasured Java2D advance	sealed	340	82	422
 ij.gui.HistogramWindow	name	3	419	422
 ij.gui.HistogramWindow	class	422	0	422
 ij.gui.HistogramWindow	method	2	420	422
@@ -141,74 +141,74 @@ ij.gui.ImageRoi	name	15	407	422
 ij.gui.ImageRoi	class	422	0	422
 ij.gui.ImageRoi	method	422	0	422
 ij.gui.ImageRoi	guarded	421	1	422
-ij.gui.ImageRoi	partial	367	55	422
-ij.gui.ImageRoi	sealed	332	90	422
+ij.gui.ImageRoi	partial	397	25	422
+ij.gui.ImageRoi	sealed	338	84	422
 ij.gui.ImageWindow.close	name	183	239	422
 ij.gui.ImageWindow.close	class	422	0	422
 ij.gui.ImageWindow.close	method	422	0	422
 ij.gui.ImageWindow.close	guarded	421	1	422
-ij.gui.ImageWindow.close	partial	367	55	422
-ij.gui.ImageWindow.close	sealed	332	90	422
+ij.gui.ImageWindow.close	partial	397	25	422
+ij.gui.ImageWindow.close	sealed	338	84	422
 ij.gui.MultiLineLabel	name	2	420	422
 ij.gui.MultiLineLabel	class	422	0	422
 ij.gui.MultiLineLabel	method	422	0	422
 ij.gui.MultiLineLabel	guarded	421	1	422
-ij.gui.MultiLineLabel	partial	374	48	422
-ij.gui.MultiLineLabel	sealed	332	90	422
+ij.gui.MultiLineLabel	partial	400	22	422
+ij.gui.MultiLineLabel	sealed	338	84	422
 ij.gui.NonBlockingGenericDialog	name	0	422	422
 ij.gui.NonBlockingGenericDialog	class	422	0	422
 ij.gui.NonBlockingGenericDialog	method	422	0	422
 ij.gui.NonBlockingGenericDialog	guarded	421	1	422
-ij.gui.NonBlockingGenericDialog	partial	370	52	422
-ij.gui.NonBlockingGenericDialog	sealed	335	87	422
+ij.gui.NonBlockingGenericDialog	partial	400	22	422
+ij.gui.NonBlockingGenericDialog	sealed	341	81	422
 ij.gui.ProfilePlot	name	16	406	422
 ij.gui.ProfilePlot	class	422	0	422
 ij.gui.ProfilePlot	method	422	0	422
 ij.gui.ProfilePlot	guarded	421	1	422
-ij.gui.ProfilePlot	partial	367	55	422
-ij.gui.ProfilePlot	sealed	332	90	422
+ij.gui.ProfilePlot	partial	397	25	422
+ij.gui.ProfilePlot	sealed	338	84	422
 ij.gui.RoiProperties	name	327	95	422
 ij.gui.RoiProperties	class	422	0	422
 ij.gui.RoiProperties	method	422	0	422
 ij.gui.RoiProperties	guarded	421	1	422
-ij.gui.RoiProperties	partial	367	55	422
-ij.gui.RoiProperties	sealed	332	90	422
+ij.gui.RoiProperties	partial	397	25	422
+ij.gui.RoiProperties	sealed	338	84	422
 ij.gui.ShapeRoi	name	29	393	422
 ij.gui.ShapeRoi	class	422	0	422
 ij.gui.ShapeRoi	method	422	0	422
 ij.gui.ShapeRoi	guarded	421	1	422
-ij.gui.ShapeRoi	partial	373	49	422
-ij.gui.ShapeRoi	sealed	332	90	422
+ij.gui.ShapeRoi	partial	397	25	422
+ij.gui.ShapeRoi	sealed	338	84	422
 ij.io.FileOpener	name	5	417	422
 ij.io.FileOpener	class	422	0	422
 ij.io.FileOpener	method	422	0	422
 ij.io.FileOpener	guarded	421	1	422
-ij.io.FileOpener	partial	367	55	422
-ij.io.FileOpener	sealed	332	90	422
+ij.io.FileOpener	partial	397	25	422
+ij.io.FileOpener	sealed	338	84	422
 ij.io.SaveDialog	name	18	404	422
 ij.io.SaveDialog	class	422	0	422
 ij.io.SaveDialog	method	422	0	422
 ij.io.SaveDialog	guarded	421	1	422
-ij.io.SaveDialog	partial	368	54	422
-ij.io.SaveDialog	sealed	332	90	422
+ij.io.SaveDialog	partial	397	25	422
+ij.io.SaveDialog	sealed	338	84	422
 ij.macro.Interpreter	name	416	6	422
 ij.macro.Interpreter	class	422	0	422
 ij.macro.Interpreter	method	422	0	422
 ij.macro.Interpreter	guarded	421	1	422
-ij.macro.Interpreter	partial	367	55	422
-ij.macro.Interpreter	sealed	332	90	422
+ij.macro.Interpreter	partial	397	25	422
+ij.macro.Interpreter	sealed	338	84	422
 ij.plugin.frame.RoiManager	name	137	285	422
 ij.plugin.frame.RoiManager	class	422	0	422
 ij.plugin.frame.RoiManager	method	422	0	422
 ij.plugin.frame.RoiManager	guarded	421	1	422
-ij.plugin.frame.RoiManager	partial	367	55	422
-ij.plugin.frame.RoiManager	sealed	332	90	422
-java.awt.Graphics2D's own rasterisation	name	5	417	422
+ij.plugin.frame.RoiManager	partial	397	25	422
+ij.plugin.frame.RoiManager	sealed	338	84	422
+java.awt.Graphics2D's own rasterisation	name	280	142	422
 java.awt.Graphics2D's own rasterisation	class	422	0	422
-java.awt.Graphics2D's own rasterisation	method	1	421	422
-java.awt.Graphics2D's own rasterisation	guarded	1	421	422
-java.awt.Graphics2D's own rasterisation	partial	1	421	422
-java.awt.Graphics2D's own rasterisation	sealed	1	421	422
+java.awt.Graphics2D's own rasterisation	method	422	0	422
+java.awt.Graphics2D's own rasterisation	guarded	421	1	422
+java.awt.Graphics2D's own rasterisation	partial	397	25	422
+java.awt.Graphics2D's own rasterisation	sealed	340	82	422
 java.awt.Robot	name	3	419	422
 java.awt.Robot	class	422	0	422
 java.awt.Robot	method	3	419	422
@@ -225,5 +225,5 @@ the toolbar's macro-tool slots	name	92	330	422
 the toolbar's macro-tool slots	class	422	0	422
 the toolbar's macro-tool slots	method	422	0	422
 the toolbar's macro-tool slots	guarded	421	1	422
-the toolbar's macro-tool slots	partial	367	55	422
-the toolbar's macro-tool slots	sealed	332	90	422
+the toolbar's macro-tool slots	partial	397	25	422
+the toolbar's macro-tool slots	sealed	338	84	422

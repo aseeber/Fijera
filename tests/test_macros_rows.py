@@ -866,7 +866,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # click on either error arm **stops a running macro** and neither counter can see it.
     # `docs/wayfinder/stack-plotter-reference.tsv`'s `guard`/`macro.abort` cell is where that
     # is recorded instead.
-    assert (recorder_hits, total) == (48, 241)
+    # **#445 moves the denominator alone for an eleventh time, and it names `Recorder` in a
+    # docstring while the *class* records nothing.** `ij1/stack_labeler.py` is 960 lines of a
+    # class whose whole macro surface is `Macro.getOptions`/`Macro.setOptions` — the reset at
+    # `showDialog:66-75` — and it never touches `Recorder`, because a `PlugInFilter`'s options
+    # are recorded by the filter runner and not by the filter. So the numerator holds at 48 for
+    # the eleventh consecutive landing while the denominator moves, and this one differs from
+    # #389's in the one way worth recording: #389's module named *neither* class anywhere, and
+    # this one names `Macro` throughout and `Recorder` nowhere. A pair that counts modules
+    # cannot separate *does not record* from *is recorded for*, which is the same blind spot
+    # the ten entries above found from ten other directions.
+    assert (recorder_hits, total) == (48, 242)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
