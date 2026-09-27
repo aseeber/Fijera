@@ -606,21 +606,29 @@ def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch
 
     The planted row is counted **against the live total** rather than against a literal, since
     [#305](https://github.com/aseeber/PyFiji/issues/305): `ij.io.SaveDialog` had held exactly
-    one real row since this queue existed and now holds two — `File ▸ Save As ▸ Tiff...` and
-    `File ▸ Save`. A pinned `2` here was therefore measuring the queue's shape rather than the
-    plant, which is not what this test is about; `+ 1` is.
+    one real row since this queue existed and then held two. A pinned `2` here was therefore
+    measuring the queue's shape rather than the plant, which is not what this test is about;
+    `+ 1` is.
+
+    **The mechanism the plant reuses moved at
+    [#482](https://github.com/aseeber/PyFiji/issues/482)**, which built `ij.io.SaveDialog` and
+    retired the name — so a plant naming it would have been a plant on a name nothing
+    declares, and the `before` guard below is exactly the assertion that catches that. It
+    caught it. The plant now reuses `ij.gui.MultiLineLabel`, which two real rows name, and the
+    guard is what makes that substitution safe to make rather than a thing to hope about.
     """
     from pyfiji.ij1 import executer as ex
 
+    reused = "ij.gui." + "MultiLineLabel"
     assert ex.OPEN_SAMPLES_GAPS == {}, "no longer empty; this test's premise needs re-reading"
     before = sum(1 for s in cs.live_refusals().values()
-                 if cs.mechanism_named(s) == "ij.io.SaveDialog")
+                 if cs.mechanism_named(s) == reused)
     assert before, "nothing names the mechanism this plant reuses, so it would prove nothing"
-    monkeypatch.setattr(ex, "OPEN_SAMPLES_GAPS", {"Blobs (25K)": "ij.io.SaveDialog"})
+    monkeypatch.setattr(ex, "OPEN_SAMPLES_GAPS", {"Blobs (25K)": reused})
     live = cs.live_refusals()
-    assert live.get("Blobs (25K)") == "ij.io.SaveDialog"
+    assert live.get("Blobs (25K)") == reused
     assert sum(1 for s in live.values()
-               if cs.mechanism_named(s) == "ij.io.SaveDialog") == before + 1
+               if cs.mechanism_named(s) == reused) == before + 1
 
 
 def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
@@ -1404,7 +1412,15 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `ImageProcessor.java:1602-1610`'s `max`. So a reader sent to the cited file finds the
     # rasteriser and not the row — the inverse of the two entries above, where the cited file
     # held both the refusal and the write.
-    assert sum(counts) == len(live) == 137, (
+    #
+    # **137 -> 132 with [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the
+    # first fall this total has recorded that is larger than one.** Every entry above is an
+    # arrival. `ij.io.SaveDialog` was built, and the eighteen labels behind it left the queue
+    # together: four run, one became `an unbuilt arm`, and thirteen re-entered under other
+    # names — ten on nine new encoder entries and three on names this table already had. So a
+    # ticket that paid one mechanism moved this number by five, not by eighteen, and the
+    # difference between those two figures is the whole of what the queue counts.
+    assert sum(counts) == len(live) == 132, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

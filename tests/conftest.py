@@ -243,6 +243,40 @@ def _no_leaked_dialog_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_file_chooser_door():
+    """Shut the **file** choosers' two process-wide doors after every test.
+
+    `_no_leaked_dialog_door`'s caution — `CONTEXT.md`'s fifty-eighth — applied to the two
+    seams `ui/open_dialog.install` and `ui/save_dialog.install` fill, and it is here because
+    [#482](https://github.com/aseeber/PyFiji/issues/482) collected the debt in the way that
+    caution predicts: **the suite stopped at 24% and never finished.**
+
+    The mechanism is `_no_leaked_dialog_door`'s exactly, one seam over. Any module that
+    builds a `MainWindow` leaves `ij1/save_dialog.show_listener` pointing at
+    `ui/save_dialog._show`, and the first later test to call a no-argument `FileSaver` arm —
+    `tests/test_file_saver.py` has one and expects a **refusal** — emits on the `Marshal`
+    instead and waits on a `threading.Event` while a real `QFileDialog.getSaveFileName` sits
+    on somebody's screen. Alone the module passes; in the suite it hangs, which is the
+    failure mode that caution exists to forbid.
+
+    **Both doors, though only one has bitten.** `open_dialog`'s is the same shape and has
+    been safe only because no test drives `File ▸ Open...` after a window exists —
+    `tests/test_menu_marks.py` names that row as residue it deliberately does not click. A
+    guard that relied on the suite continuing not to would be the kind of luck this fixture
+    replaces.
+
+    With the door `None`, both classes refuse by name and say which installer has not run,
+    which is a test failure a reader can act on. After rather than before, like the fixtures
+    around it, so a test that installed a listener can still inspect what it captured.
+    """
+    from pyfiji.ij1 import open_dialog, save_dialog
+
+    yield
+    open_dialog.show_listener = None
+    save_dialog.show_listener = None
+
+
+@pytest.fixture(autouse=True)
 def _no_leaked_finder_door():
     """Shut `command_finder`'s two process-wide doors after every test.
 

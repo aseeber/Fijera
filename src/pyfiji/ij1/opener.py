@@ -970,6 +970,41 @@ def make_full_path(path):
     return path
 
 
+def get_name(path):
+    """Opener.getName, Opener.java:1118-1126 — the name half of a path split.
+
+    An instance method in ij1 that reads and writes no field, so it is a module
+    function here. `SaveDialog.isMacro` (`SaveDialog.java:72-74`) is the caller that
+    matters: it makes a whole `new Opener()` to call this and `get_dir` once each,
+    which is why the pair is transcribed together rather than folded into one.
+
+    **`i>0` and not `i>=0`** (`:1122`), the same one character
+    `open_dialog.decode_path` turns on: `/f.tif` has its separator at index 0 and
+    comes back whole, name `/f.tif`, directory `""`.
+    """
+    i = path.rfind("/")                                   # :1119
+    if i == -1:                                           # :1120
+        i = path.rfind("\\")                              # :1121
+    if i > 0:                                             # :1122
+        return path[i + 1:]                               # :1123
+    return path                                           # :1125
+
+
+def get_dir(path):
+    """Opener.getDir, Opener.java:1128-1136 — the directory half, **including the separator**.
+
+    `OpenDialog.decodePath` (`OpenDialog.java:190-201`) is the same six lines writing
+    two fields instead of returning one, and the duplication is ij1's: a caller that
+    wants both halves splits the path twice. `SaveDialog.isMacro` is such a caller.
+    """
+    i = path.rfind("/")                                   # :1129
+    if i == -1:                                           # :1130
+        i = path.rfind("\\")                              # :1131
+    if i > 0:                                             # :1132
+        return path[:i + 1]                               # :1133
+    return ""                                             # :1135
+
+
 def looks_extensionless(s: str) -> bool:
     """*"no extension"* by the last dot — **six lines that appear twice in ij1**.
 

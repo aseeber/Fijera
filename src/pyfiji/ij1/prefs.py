@@ -1335,6 +1335,31 @@ IMPORT_SEQUENCE_DIR = Key(
          "and why that reading is an assertion rather than a precaution.",
 )
 
+RESULTS_EXTENSION = Key(
+    ".options.ext", ".csv",
+    load="Prefs.java:722-724, Prefs.defaultResultsExtension — the whole method is the read",
+    save="Prefs.java:674-680, savePluginPrefs — every dotted key round-trips",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="The extension `File ▸ Save As ▸ Results...` offers, and **the only key in this "
+         "registry whose ij1 reader is a one-line public method rather than a field "
+         "initialiser or a dialog**: `defaultResultsExtension()` is `return "
+         "get(\"options.ext\", \".csv\")` and nothing else, so its two call sites read the "
+         "file at the moment of the click. `MeasurementsWriter.java:39` is one — the "
+         "chooser's third argument — and `Analyzer.java` the other.\n"
+         "\n"
+         "Here since [#482](https://github.com/aseeber/PyFiji/issues/482), which built "
+         "`ij1/save_dialog.py` and so reached the statement that needs it. It sits on the "
+         "arm `:38`'s `path.equals(\"\")` guards, which is the arm a **click** takes and a "
+         "macro with `path=` does not — so the key is read by the row and not by the "
+         "reference cell, and `docs/wayfinder/save-dialog.md` §4 says which of the two the "
+         "committed cell graded.\n"
+         "\n"
+         "`.csv` and not `.txt` is ij1's own default, and it is the one that decides "
+         "`ResultsTable.saveAs`'s delimiter (`ResultsTable.java:1346`) — so a hand-edited "
+         "`options.ext` moves the *bytes* of the saved table and not only its name.",
+)
+
 #: `PlotWindow.PREFS_WIDTH` / `PREFS_HEIGHT`, `PlotWindow.java:27-28` — the plot frame's
 #: default size, and the two of `Edit ▸ Options ▸ Plots...`' nine settings that round-trip.
 #:

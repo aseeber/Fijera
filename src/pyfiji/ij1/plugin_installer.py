@@ -190,14 +190,22 @@ NAMED_ARM_SHAPES = tuple(name for name, arm in DESTINATION_SHAPES if arm != "cho
 #:
 #: The census is referred to and not stated, which is #319's lesson at one remove: the name is
 #: what `--check` grades, and a number beside it would be graded by nothing.
+#: **Rewritten by [#482](https://github.com/aseeber/PyFiji/issues/482), and the rewrite is
+#: the finding.** It read *"ij.io.SaveDialog, which PluginInstaller.install opens at
+#: PluginInstaller.java:86 … so this row's gap is the chooser and that call is its second"*.
+#: The chooser was built and the row did **not** run, because the sentence had read `:86` as
+#: one gap when it is two: the chooser is the statement's subject and
+#: `Menus.getPlugInsPath()` is its *second argument*, the same read the other two arms refuse
+#: at. So this row's gap was never behind the chooser at all — it was beside it, and one
+#: statement answers both arms of the fork.
 NOT_TRANSCRIBED_SENTENCE = (
-    "ij.io.SaveDialog, which PluginInstaller.install opens at PluginInstaller.java:86 "
-    "whenever its destination fork at :61-91 has not already chosen a directory — and that "
-    "fork's two other arms are picked by the file's own name, a .jar with no underscore or a "
-    "name ending tool.ijm, tool.txt, tool.class or tool.jar, so the chooser is where every "
-    "other name ij1 accepts goes (plugin_installer.DESTINATION_SHAPES spells one per shape). "
-    "It sits eleven lines above the Menus.updateImageJMenus() at :97 that the other two arms "
-    "stop on instead, so this row's gap is the chooser and that call is its second")
+    "a menu bar that gains a row after the build, which PluginInstaller.install reaches at "
+    "PluginInstaller.java:97 — and this row refuses at :86, the chooser statement, because "
+    "its second argument is the Menus.getPlugInsPath() read that :67 and :76 refuse at too. "
+    "#482 built the chooser itself and left this: the destination fork at :61-91 sends every "
+    "name that is not a .jar without an underscore and not a tool.ijm, tool.txt, tool.class "
+    "or tool.jar here (plugin_installer.DESTINATION_SHAPES spells one per shape), and all "
+    "three arms now stop on the same absence rather than on two")
 
 #: `:64` and `:73`, the two arms that never reach `:86`. Not a `MENU_GAPS` value and so not
 #: matched against `MECHANISM_NAMES`: `install` raises it, a click cannot select it, and
@@ -466,7 +474,11 @@ class PluginInstaller:
             # One raise for two arms because they refuse at the same statement of ij1's, the
             # read of `Menus.getPlugInsPath()`, and `:72` overwrites `:63` when both hold.
             raise NotTranscribed(f"PyFiji has no {DIRECTORY_ARM_SENTENCE} yet")
-        # `:85-91` — `dir` would still be null, so ij1 opens its second chooser.
+        # `:85-91` — `dir` is still null, so ij1 opens its second chooser. #482 built that
+        # chooser; what this arm stops on is the **argument** to it, `Menus.getPlugInsPath()`,
+        # which is the identical read `:67` and `:76` refuse at one arm over. So the raise
+        # stays at `:86` and the sentence under it changed, which is the narrowest kind of
+        # progress a mechanism ticket can leave: one absence where there were two.
         raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")     # :86
 
     def download_file(self, path):

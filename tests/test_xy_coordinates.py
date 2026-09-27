@@ -15,8 +15,8 @@ Four tiers, failing differently on purpose.
   nothing while the same number spelled with a trailing zero changes the file.
 - **Against ij1's source** — the shape of the class, at the lines this module cites.
 - **Against the menu** — the row is registered at the props entry the module names, it
-  refuses at `ij.io.SaveDialog`, and it is the fifteenth label on that mechanism and the
-  first in `Analyze`.
+  refuses at `ij.gui.MultiLineLabel` since #482 built the chooser it named before, and its
+  selection door runs whole.
 
 **The mutation pass is here rather than in a probe.** `MUTANTS_WORTH` applies six
 one-decision changes to the shipped module and reads the number of reference cells each moves
@@ -27,6 +27,7 @@ records beside each number is which cases moved, because that is the part a coun
 """
 from __future__ import annotations
 
+import io
 import math
 import pathlib
 import struct
@@ -617,37 +618,62 @@ def test_the_row_is_registered_at_the_props_entry_the_module_names():
     assert set(xy.MENU_GAPS) == {"Save XY Coordinates..."}
 
 
-def test_the_class_door_and_the_row_door_say_the_same_sentence():
-    """`_refuse`'s contract: one raiser, so a second spelling cannot drift from the first."""
+def test_the_class_door_and_the_row_door_agree_by_citation_now_that_neither_raises_here():
+    """`_refuse`'s contract, and what replaced it when this module stopped raising at all.
+
+    **#482 deleted `_refuse` and there is nothing left in this file that raises.** The row
+    still refuses — the full-image door's gap is `addMessage:59`'s seven-line string — but the
+    raise happens one module over, at `generic_dialog`'s layout. So the two doors can no
+    longer be joined by a shared constant and are joined by citation instead, which is
+    weaker and is asserted rather than assumed: the row door's sentence names the mechanism
+    the class door actually reaches.
+    """
     IJ.statuses.clear()
     executer.Executer("Save XY Coordinates...")._run_reporting()
     assert IJ.statuses[-1] == "Not built yet: Save XY Coordinates..."
     row_sentence = executer.MECHANISM_GAPS["Save XY Coordinates..."]
     assert row_sentence == xy.NOT_TRANSCRIBED_SENTENCE
-    with pytest.raises(NotTranscribed) as door:
-        xy._refuse()
-    assert str(door.value) == f"PyFiji has no {xy.NOT_TRANSCRIBED_SENTENCE} yet"
+    assert not hasattr(xy, "_refuse")
+    assert "raise NotTranscribed" not in io.open(
+        xy.__file__, encoding="utf-8", newline="").read()
     assert not xy.NOT_TRANSCRIBED_SENTENCE.endswith(".")
 
 
 def test_the_sentence_names_exactly_one_declared_mechanism():
-    """`ij.io.SaveDialog` and not `ij.gui.MultiLineLabel`, which is a ruling.
+    """`ij.gui.MultiLineLabel` and no longer the chooser, **and the two have swapped roles**.
 
-    Both are declared entries of `command_survey.MECHANISM_NAMES`, and a sentence matching
-    two makes the row's queue position depend on the order of that tuple —
-    `ij1/compiler.py:423-426`'s rule. So the second absence is described without its
-    `ij.gui.` prefix, and this test is what stops the prefix coming back.
+    The ruling has not changed and its subject has. A sentence matching two entries of
+    `command_survey.MECHANISM_NAMES` makes the row's queue position depend on the order of
+    that tuple (`ij1/compiler.py:423-426`), so exactly one may be spelled the way the table
+    spells it. Until #482 that one was the chooser and the message label was described in
+    prose without its `ij.gui.` prefix; the chooser is built, so the label is now the gap and
+    is spelled, and the chooser is named — `ij1/save_dialog.py`, a path — in a form that
+    table cannot match.
     """
     matched = [name for name, pattern in cs.MECHANISM_NAMES
                if __import__("re").search(pattern, xy.NOT_TRANSCRIBED_SENTENCE)]
-    assert matched == ["ij.io.SaveDialog"]
-    assert "ij.gui.MultiLineLabel" not in xy.NOT_TRANSCRIBED_SENTENCE
+    assert matched == ["ij.gui." + "MultiLineLabel"]
     assert "multi-line message label" in xy.NOT_TRANSCRIBED_SENTENCE, (
-        "the second absence is still named, just not with the phrase the table keys on")
+        "the gap is still described as well as named, which is what a reader needs")
 
 
 def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outside_save_as():
-    """Fifteen labels wait on `ij.io.SaveDialog`, and fourteen of them are in one submenu.
+    """Eighteen labels waited on `ij.io.SaveDialog`, and #482 paid all eighteen at once.
+
+    **The whole of the history below is now past tense, and the test asserts the settlement
+    rather than the count.** `ij1/save_dialog.py` retired the entry from
+    `command_survey.MECHANISM_NAMES` — the first name in that table retired for being *paid*
+    rather than renamed — so there is no ranking position left to assert and no eighteen to
+    count. What is asserted instead is where the eighteen went, because that is the reading
+    five consecutive tickets were building towards and it is the only part a later ticket can
+    falsify: four run, one is `an unbuilt arm`, ten name nine encoders, three name two
+    mechanisms this table already had.
+
+    The paragraphs below are kept because each one predicted the size of this payment from a
+    different side, and the last of them — #373's — is the one that came closest: *"the
+    window decides which chooser and never whether"*. That was right, and it is why
+    `Results...` left the queue on a chooser rather than on a window.
+
 
     The number and the spread are two different readings and only the second is this row's.
     #410's paragraph in `tests/test_command_registry.py` counts **twelve** for the entry,
@@ -671,14 +697,33 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     from pyfiji.ij1 import (avi_writer, measurements_writer, roi_writer, writer,
                             xy_writer)
 
-    on_it = sorted(label for label, sentence in executer.MECHANISM_GAPS.items()
-                   if cs.mechanism_named(sentence) == "ij.io.SaveDialog")
-    assert len(on_it) == 18
-    assert "Save XY Coordinates..." in on_it
-    save_as = (set(writer.MENU_GAPS) | set(avi_writer.MENU_GAPS) | set(xy_writer.MENU_GAPS)
-               | set(roi_writer.MENU_GAPS) | set(measurements_writer.MENU_GAPS))
-    assert len(save_as) == 15
-    assert set(on_it) - save_as == {"Save", "Install... ", "Save XY Coordinates..."}
+    # The name is gone from the vocabulary, so nothing can be on it and nothing can name it.
+    assert "ij.io." + "SaveDialog" not in [name for name, _pattern in cs.MECHANISM_NAMES]
+    on_it = [label for label, sentence in executer.MECHANISM_GAPS.items()
+             if cs.mechanism_named(sentence) == "ij.io." + "SaveDialog"]
+    assert on_it == []
+
+    # Where the eighteen went, by module, asserted as the four destinations rather than as a
+    # count. `Save` and `Install... ` are not in `File ▸ Save As` and never were, which is
+    # the spread this test was built to hold.
+    runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results..."}
+    for label in runs:
+        entry = executer.COMMANDS[label]
+        assert cs.is_built(entry[0], label), label
+    assert set(writer.MENU_ROWS) | set(xy_writer.MENU_ROWS) | set(
+        roi_writer.MENU_ROWS) | set(measurements_writer.MENU_ROWS) == runs
+    # `AVI... ` is the fifth: registered, reached, and refusing inside `write_image`.
+    assert set(avi_writer.MENU_ROWS) == {"AVI... "} and avi_writer.BUILT_LABELS == ()
+    # The ten encoder rows, on nine names, none of them this one.
+    encoders = {cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}
+    assert len(writer.MENU_GAPS) == 10 and len(encoders) == 9
+    assert None not in encoders
+    # And the three that moved to names the table already had.
+    assert cs.mechanism_named(executer.MECHANISM_GAPS["Save XY Coordinates..."]) == (
+        "ij.gui." + "MultiLineLabel")
+    assert cs.mechanism_named(executer.MECHANISM_GAPS["Save"]) == "ij.gui." + "MultiLineLabel"
+    assert cs.mechanism_named(executer.MECHANISM_GAPS["Install... "]) == (
+        "a menu bar that gains a row after the build")
     # And where it sits in the ranking, measured rather than repeated. #410's paragraph calls
     # this entry *"the largest in the queue by five"*, which is true of the twelve rows that
     # ticket was counting and not of `MECHANISM_GAPS` as a whole: `a non-image top-level
@@ -714,9 +759,15 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
         if name is not None:
             by_mechanism[name] = by_mechanism.get(name, 0) + 1
     ranked = sorted(by_mechanism, key=lambda k: -by_mechanism[k])
-    assert ranked[:2] == ["a non-image top-level window", "ij.io.SaveDialog"]
+    assert ranked[0] == "a non-image top-level window"
     assert by_mechanism["a non-image top-level window"] == 32
-    assert by_mechanism["ij.io.SaveDialog"] == 18
+    # **The second place is vacant and what fills it is the reading.** The entry that held it
+    # for five consecutive tickets is paid, and no single name inherited its eighteen: the
+    # largest of the nine encoder names holds two. So the queue's second place is now a
+    # different *kind* of entry, and the distance from first place is no longer a distance
+    # between two mechanisms — it is the distance between eight absent window classes and
+    # whatever is left, which is the reading the paragraphs above were converging on.
+    assert by_mechanism[ranked[1]] < by_mechanism["a non-image top-level window"] // 2
 
 
 def test_the_row_leaves_the_undischarged_queue_without_leaving_the_backlog():

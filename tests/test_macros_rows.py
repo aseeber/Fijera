@@ -876,7 +876,18 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # this one names `Macro` throughout and `Recorder` nowhere. A pair that counts modules
     # cannot separate *does not record* from *is recorded for*, which is the same blind spot
     # the ten entries above found from ten other directions.
-    assert (recorder_hits, total) == (48, 242)
+    # **#482 moves both halves for the first time in twelve landings**, and the numerator
+    # moves by one where the denominator moves by two. `ij1/save_dialog.py` and
+    # `ij1/ui/save_dialog.py`'s transcription half is the two modules; the *numerator* gains
+    # exactly one, because `SaveDialog.getFileName` names `Recorder.recordPath` at `:253-254`
+    # in the docstring that declines to transcribe it, and the Qt half names neither class.
+    #
+    # Which is the blind spot the eleven entries above found from eleven directions, seen from
+    # the twelfth: the numerator counts modules that **name** `Recorder`, and the one that
+    # joined names it in order to say it is not there. A pair that counts modules cannot
+    # separate *records* from *declines to record*, any more than it could separate *does not
+    # record* from *is recorded for*.
+    assert (recorder_hits, total) == (49, 244)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1004,7 +1015,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # before this ticket* and has not been for four tickets running. It is the tree minus a
     # list somebody last edited at #330. Said plainly here rather than as a fifth
     # restatement, because a qualification repeated four times is a description.
-    assert (before, before_interp) == (38, 29)
+    # 38 -> 39 with [#482](https://github.com/aseeber/PyFiji/issues/482), `before_interp`
+    # holding at 29 — the same case a **fifth** time, from two modules that did not exist an
+    # hour before this pin moved. The gap narrows to 10.
+    #
+    # Five consecutive landings, and the description above is now simply what this pin is:
+    # `before` is the tree minus a list last edited at #330, and every ticket that lands a
+    # module naming `Recorder` raises it. Whoever next needs *the tree before this ticket*
+    # should derive it rather than read it here.
+    assert (before, before_interp) == (39, 29)
     assert recorder_hits > interpreter_hits
 
 

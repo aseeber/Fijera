@@ -289,8 +289,22 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # alphabet grows and the entry does not, which is #318's signature rather than #451's --
     # and the pair of them is what this assertion is for, because *a row in this submenu* is
     # the one case where a reader would expect both numbers to move.
+    #
+    # **32 unmoved and `MECHANISM_NAMES` 38 -> 46 with
+    # [#482](https://github.com/aseeber/PyFiji/issues/482)**, and it is by a distance the
+    # largest move either half of this pair has made. `ij.io.SaveDialog` was **paid** — the
+    # first entry of that table retired for being built rather than renamed since #352's
+    # `ij.process.FHT`, and unlike that one it took eighteen labels with it — so the alphabet
+    # loses one name and gains nine, and the queue's second-largest entry disappears while its
+    # largest does not hear about it at all.
+    #
+    # Which is the sharpest instance yet of what these two lines are for. A reader watching
+    # the vocabulary grow by eight would reasonably expect the queue to have grown too; it
+    # shrank by five, because four of the eighteen rows **run** and a fifth became an unbuilt
+    # arm. Nothing about `a non-image top-level window` moved either way, and these three rows
+    # are unaffected a seventh time.
     assert ranked[MECHANISM] == 32
-    assert len(cs.MECHANISM_NAMES) == 38
+    assert len(cs.MECHANISM_NAMES) == 46
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

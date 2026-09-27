@@ -228,15 +228,22 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     assert named == {
         "Close": "ij.gui.ImageWindow.close",
         "Close All": "ij.gui.ImageWindow.close",
-        "Save": "ij.io.SaveDialog",
+        "Save": "ij.gui.MultiLineLabel",
         "Revert": "ij.io.FileOpener",
         "Quit": "ImageJ.quit",
         "Put Behind [tab]": "IJ.selectWindow",
         "Startup Macros...": "a non-image top-level window",
     }
-    # Four names for seven rows, and the two that share one are §3.3's split: `Close` needs
+    # Six names for seven rows, and the two that share one are §3.3's split: `Close` needs
     # the save prompt inside `ImageWindow.close` and `Close All` provably cannot reach it.
-    assert len(set(named.values()) - {"ij.io.SaveDialog",
+    #
+    # **`Save`'s name moved at [#482](https://github.com/aseeber/PyFiji/issues/482)**: the
+    # chooser it used to spell is built, and what the row waits on now is the newline in
+    # `FileSaver.java:55`'s `addMessage`. The count of distinct names is asserted outright
+    # beside the subtraction, because the subtraction was never about which two names this
+    # class happened to be filed under.
+    assert len(set(named.values())) == 6
+    assert len(set(named.values()) - {"ij.gui.MultiLineLabel",
                                       "a non-image top-level window"}) == 4
 
 
@@ -333,7 +340,12 @@ def test_save_s_measured_cell_took_the_arm_that_needs_no_dialog():
     # it a real image would be staging a precondition the method never consults.
     with pytest.raises(NotTranscribed) as raised:
         file_saver.FileSaver.save(None)
-    assert "ij.io.SaveDialog" in str(raised.value)
+    # **#482 built the chooser and this sentence narrowed rather than went green**, which is
+    # the sharper version of what the paragraph above says: the row is nearly free on the
+    # measured arm, and what is left on the unmeasured one is `:55`'s two-line `addMessage`
+    # — an `ij.gui.MultiLineLabel` — and `IJ.saveAs` at `:63`, the arm every stack takes.
+    assert "MultiLineLabel" in str(raised.value)
+    assert "IJ.saveAs" in str(raised.value)
 
 
 def test_quit_is_the_one_row_of_the_class_the_reference_could_not_run():

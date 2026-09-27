@@ -139,12 +139,24 @@ def test_the_new_mechanism_is_declared_in_both_tables_and_carries_exactly_one_ro
 
 def test_the_menu_bar_mechanism_gained_a_third_row_and_its_two_siblings_are_shortcuts():
     """The other half: `Refresh Menus` joins a name that had carried two rows since #158,
-    and the two it joins are `Plugins > Shortcuts`' own."""
+    and the two it joins are `Plugins > Shortcuts`' own.
+
+    **A fourth arrived with [#482](https://github.com/aseeber/PyFiji/issues/482)**, and it
+    arrived by a route none of the three took: `Plugins ▸ Install... ` was filed under
+    `ij.io.SaveDialog` and #339 had argued at length that it must *not* be filed here, because
+    `PluginInstaller.java:86` sits above the `:97` this name is for. Building the chooser
+    settled it — `:86`'s second argument is the same `Menus.getPlugInsPath()` read `:67` and
+    `:76` refuse at — so the row was always beside this mechanism rather than in front of it.
+
+    The list is asserted whole rather than by membership, which is what made that visible: a
+    `>= 3` would have gone on passing.
+    """
     live = cs.live_refusals()
     on_it = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence)
                    == "a menu bar that gains a row after the build")
-    assert on_it == ["Add Shortcut by Name... ", "Add Shortcut... ", "Refresh Menus"]
+    assert on_it == ["Add Shortcut by Name... ", "Add Shortcut... ", "Install... ",
+                     "Refresh Menus"]
 
 
 # ------------------------------------------- 2. one class, two rows, two vocabularies

@@ -85,6 +85,8 @@ import numpy as np
 from pyfiji.ij1 import animator, image_processor, image_stack
 from pyfiji.ij1 import hyper_stack_converter
 from pyfiji.ij1.image_plus import COLOR_RGB, java_round
+from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `AVI_Writer.java:54-56` — the three `biCompression` values `writeImage` accepts. The two
@@ -131,32 +133,33 @@ END_HEAD_POINTER = 4096
 LUT_OFFSET = 212
 LUT_LENGTH = 1024
 
-#: The mechanism the row waits on. One sentence, because
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: requires exactly one `MECHANISM_NAMES` entry to match a live refusal — and
-#: `ij.io.SaveDialog` is first in it, which is what `command_survey.MECHANISM_NAMES` matches
-#: on, exactly as `writer.NOT_TRANSCRIBED`'s eleven values do.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.io.SaveDialog, which AVI_Writer.run:96 opens as "
-    'SaveDialog("Save as AVI...", imp.getTitle(), ".avi") one statement after the '
-    "compression dialog and eleven before writeImage -- and writeImage itself "
-    "(:139-439) is transcribed below, so the chooser is the whole of what this row waits on")
+#: **Deleted by [#482](https://github.com/aseeber/PyFiji/issues/482).** It read
+#: *"ij.io.SaveDialog, which AVI_Writer.run:96 opens as SaveDialog("Save as AVI...",
+#: imp.getTitle(), ".avi") one statement after the compression dialog and eleven before
+#: writeImage -- and writeImage itself (:139-439) is transcribed below, so the chooser is the
+#: whole of what this row waits on"*. The chooser landed and the claim held: `run` is now
+#: whole and the two arms `ARM_GAPS` names are the only refusals left in the class, neither of
+#: which a click on this row's specimen reaches.
+#:
+#: `_refuse` stays, because those two arms still use it.
 
 
-def _refuse(sentence=None):
-    """One raiser, so the class door and the row door say the same sentence.
+def _refuse(sentence):
+    """One raiser for the two `ARM_GAPS` sentences, in the wording a `MENU_GAPS` value has.
 
-    `thread_lister._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
-    which wraps it in *"PyFiji has no ... yet"*, and a second spelling inside the method
-    body is how the two drift.
+    `thread_lister._refuse`'s contract with its default gone: the row door this used to
+    share a sentence with is a `MENU_ROWS` entry since #482, so there is no module-level
+    sentence left to default to and an argument is now required rather than optional.
     """
-    raise NotTranscribed(
-        f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE if sentence is None else sentence} yet")
+    raise NotTranscribed(f"PyFiji has no {sentence} yet")
 
 
 #: The two arms of `writeImage` that are not built, `name -> sentence`. Both are refusals of
-#: a **statement inside a transcribed method**, which is why they are not `MENU_GAPS` values:
-#: a click never reaches either, because the chooser above them refuses first.
+#: a **statement inside a transcribed method**, which is why they are not `MENU_GAPS` values.
+#: Until [#482](https://github.com/aseeber/PyFiji/issues/482) there was a second reason — *a
+#: click never reaches either, because the chooser above them refuses first* — and that one
+#: expired: a click on the reference's specimen now reaches `flatten`, which is what moved
+#: this row into `an unbuilt arm`. See `MENU_ROWS` below.
 #:
 #: They are spelled here rather than inline so that `tests/test_avi_writer.py` can assert the
 #: text against the reference's own `gated` column — a refusal whose wording nothing reads is
@@ -168,6 +171,14 @@ ARM_GAPS = {
         "-- the frame bytes are the JDK's and not ij1's, and "
         "docs/wayfinder/avi-writer-reference.tsv records their length and digest so this "
         "refusal stands on a measurement"),
+    "dialog": (
+        "the five statements of AVI_Writer.showDialog below gd.showDialog() at :128 -- "
+        "wasCanceled, getNextChoiceIndex, getNextNumber, the second fps<=0.5 clamp at :133 "
+        "and imp.getCalibration().fps = fps at :134 -- so a click, which reaches :95 with no "
+        "macro options and therefore with nothing for show_dialog's :117 block to rewrite, "
+        "has no compression index and no frame rate to carry to :96. A macro does: its "
+        "options string is what show_dialog returns, and #482 is where that difference "
+        "started mattering, because the chooser below :95 used to refuse first"),
     "flatten": (
         "ij.ImagePlus.setPositionWithoutUpdate and the ColorProcessor(imp.getImage()) "
         "beside it, which AVI_Writer.writeImage:337-351 uses to render a composite, a "
@@ -230,6 +241,11 @@ class AVI_Writer:                                             # noqa: N801 — i
         #: module-level mutable would outlive the call the way ij1's does. The reference
         #: records `jpegQuality.before`/`after` so the difference is on the record.
         self.jpeg_quality = DEFAULT_JPEG_QUALITY
+        #: `:50` — ij1's own field, `null` until `setup` writes it. Seeded here since
+        #: [#482](https://github.com/aseeber/PyFiji/issues/482) made `run` reach it: a
+        #: `PlugInFilter` constructed and run without a `setup` is ij1's `NullPointer` and
+        #: Python's `AttributeError`, and the second is the one that reads like a port bug.
+        self.imp = None
         self._raf = None
         self._line_pad = 0
         self._frame_data_size = 0
@@ -256,17 +272,62 @@ class AVI_Writer:                                             # noqa: N801 — i
         self.imp = imp
         return plugin_filter.DOES_ALL + plugin_filter.NO_CHANGES
 
-    def run(self, ip=None):
-        """AVI_Writer.run, AVI_Writer.java:94-113 — refused at its second question.
+    def run(self, plane=None, *, roi=None, mask=None, snapshot=None):
+        """AVI_Writer.run, AVI_Writer.java:94-113 — **whole**, since #482 built `:96`.
 
             if (!showDialog(imp)) return;                                      :95
             SaveDialog sd = new SaveDialog("Save as AVI...", ...);             :96
 
         The first statement is a `GenericDialog` PyFiji has the widgets for — one
         `addChoice` and one `addNumericField` with a unit — and `show_dialog` below is it.
-        The second is the chooser, and it is what this row waits on.
+        The second was the chooser, and it was the whole of what this row waited on, which
+        is the claim `NOT_TRANSCRIBED_SENTENCE` made and which held.
+
+        **`:101-104` is a refusal ij1 itself makes**, and it is the only one of the three
+        arms below the chooser that is not a write: a **virtual** stack saved back over the
+        file it is paged from gets `IJ.error("AVI Writer", "Virtual stacks cannot be saved
+        in place.")` and no write. The test is four conjuncts and the last two compare the
+        chooser's answer against the image's `FileInfo` field by field, not by joined path.
+
+        The keyword arguments are `PlugInFilterRunner._call`'s contract and not ij1's; see
+        `writer.Writer.run`.
         """
-        _refuse()                                             # :96
+        answered = self.show_dialog(self.imp)                 # :95
+        if answered is None:
+            # **`:95` is `if (!showDialog(imp)) return;` and PyFiji's `show_dialog` is only
+            # its top half.** ij1's returns false on a cancel; this one returns the rewritten
+            # options string, or `None` where ij1's `:117` block is skipped — which is where
+            # a *click* lands, and where `gd.showDialog()` at `:128` and the four getters
+            # under it would have answered. Those five statements are `ARM_GAPS["dialog"]`.
+            #
+            # The distinction is the reason this is a raise and not a `return`: ij1's false
+            # means *the user said no* and `None` here means *nobody was asked*, and
+            # answering the second with the first would make a click on this row look like a
+            # cancelled dialog. Until [#482](https://github.com/aseeber/PyFiji/issues/482)
+            # the question never arose, because `run` refused at the chooser one statement
+            # below and this method's docstring said so.
+            _refuse(ARM_GAPS["dialog"])                       # :128-134
+        if not answered:
+            return None
+        sd = SaveDialog("Save as AVI...", self.imp.title, ".avi")   # :96
+        file_name = sd.get_file_name()                        # :97
+        if file_name is None:                                 # :98
+            return None                                       # :99
+        file_dir = sd.get_directory()                         # :100
+        fi = self.imp.original_file_info                      # :101
+        if (fi is not None and image_stack.stack_of(self.imp).is_virtual()    # :102
+                and file_dir == fi.directory and file_name == fi.file_name):
+            IJ.error("AVI Writer", "Virtual stacks cannot be saved in place.")   # :103
+            return None                                       # :104
+        try:
+            self.write_image(self.imp, file_dir + file_name,  # :107
+                             COMPRESSION_TYPES[self.compression_index],
+                             self.jpeg_quality)
+            IJ.show_status("")                                # :108
+        except OSError as e:                                  # :109
+            IJ.error("AVI Writer",                            # :110
+                     f"An error occured writing the file.\n \n{e}")
+        return None
 
     def show_dialog(self, imp):
         """AVI_Writer.showDialog, AVI_Writer.java:115-136 — the compression dialog.
@@ -292,9 +353,15 @@ class AVI_Writer:                                             # noqa: N801 — i
         is everything of `showDialog` above `gd.showDialog()` at `:128`. The five statements
         below that — `wasCanceled`, `getNextChoiceIndex`, `getNextNumber`, the second
         `fps<=0.5` clamp at `:133` and `imp.getCalibration().fps = fps` at `:134` — need the
-        widget's answers, and a click never reaches them because `run` refuses one statement
-        later. `decimal_places` below is the other half of `:124` that a caller with no
-        screen can still ask for.
+        widget's answers. `decimal_places` below is the other half of `:124` that a caller
+        with no screen can still ask for.
+
+        **This docstring said *"a click never reaches them because `run` refuses one
+        statement later"* until [#482](https://github.com/aseeber/PyFiji/issues/482)**, and
+        that ticket built the statement it was talking about. A click reaches `:95` now, so
+        the five are `ARM_GAPS["dialog"]` and `run` refuses there instead — which is four
+        statements *earlier* than the sentence assumed, not later. A refusal that is only
+        unreachable because of a second refusal has a lifetime, and this is where it ended.
         """
         from pyfiji.ij1 import macro
 
@@ -761,12 +828,34 @@ class AVI_Writer:                                             # noqa: N801 — i
 
 #: The one label this class answers, **with its trailing space** — `IJ_Props.txt`'s `save08`
 #: is `save08="AVI... ",ij.plugin.filter.AVI_Writer` and the space is in the label, not in
-#: the props file's formatting. `writer.MENU_GAPS` holds the other eleven rows of this
-#: submenu and `stack_writer` holds `Image Sequence... `; this is the twelfth and it names
-#: the same chooser they do.
+#: the props file's formatting. `writer.MENU_GAPS` held the other eleven rows of this
+#: submenu and `stack_writer` holds `Image Sequence... `; this was the twelfth and it named
+#: the same chooser they did. Eleven of those twelve left `ij.io.SaveDialog` in one commit
+#: and `Image Sequence... ` was never on it — `stack_writer`'s gap is
+#: `IJ.getDirectory`'s, which is a different chooser and a different queue entry.
 #:
-#: No `MENU_ROWS`: the row does not run, so there is nothing for `BUILT_LABELS` to be a
-#: subset of. Everything below the chooser is `write_image`, which a caller reaches directly.
-MENU_GAPS = {
-    "AVI... ": NOT_TRANSCRIBED_SENTENCE,                      # IJ_Props.txt save08
+#: **`MENU_ROWS` since #482, and `BUILT_LABELS` empty — the row classifies as `an unbuilt
+#: arm`.** This is the one label of the eighteen whose answer the chooser changed twice.
+#:
+#: The sentence #482 deleted said *"the chooser is the whole of what this row waits on"*, and
+#: driving the row is what showed it was not: `run` is whole now and reaches `write_image`,
+#: which refuses at `ARM_GAPS["flatten"]` because the effect reference's specimen carries an
+#: **overlay** (`ovl=1:4,4,8,8`) and `AVI_Writer.writeImage:337-351` renders a showing
+#: overlay through `setPositionWithoutUpdate` and `ColorProcessor(imp.getImage())` rather
+#: than through its pixels. A claim about one statement, checked by running it, and wrong.
+#:
+#: So the row leaves the mechanism queue without becoming green: what it waits on is two
+#: statements inside a method this port transcribes, which is `executer`'s `UNBUILT_ARM`
+#: bucket and not a mechanism. `ARM_GAPS`' own comment above said these were not `MENU_GAPS`
+#: values *"because the chooser above them refuses first"* — that half of the reason expired
+#: with the chooser and the other half, that a statement-level refusal is not a mechanism,
+#: did not.
+MENU_ROWS = {
+    "AVI... ": "",                                            # IJ_Props.txt save08
 }
+
+MENU_COMMAND = AVI_Writer
+
+#: **Empty, deliberately.** A label in `MENU_ROWS` and not here is `an unbuilt arm`, which is
+#: exactly this row: registered, reached, and refusing inside the method it reached.
+BUILT_LABELS = ()

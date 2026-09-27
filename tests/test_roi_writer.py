@@ -19,8 +19,9 @@ Four tiers, failing differently on purpose.
   filename, a rectangle past 60000 is written with a header box wrong by 65536 and comes back
   from the save sub-pixel, and an area selection cannot carry both colours where a line can.
 - **Against ij1's source** — the shape of the class, at the lines this module cites.
-- **Against the menu** — the row is registered at the props entry the module names, it refuses
-  at `ij.io.SaveDialog`, and the label count on that entry is read off the queue.
+- **Against the menu** — the row is registered at the props entry the module names and, since
+  #482 built the chooser at `:42`, it **runs** the whole of `saveRoi` including the two
+  statements at `:49-51` that rename the selection.
 
 **The mutation pass is here rather than in a probe.** `MUTANTS_WORTH` applies six one-decision
 changes to the shipped modules and reads the number of cells each moves off the shipped
@@ -621,66 +622,61 @@ def test_the_macro_arm_returns_before_the_extension_is_applied():
 
 # ---------------------------------------------------------------- 5. against the menu
 def test_the_row_is_registered_at_the_props_entry_the_module_names():
-    """`IJ_Props.txt`'s `save14`, one line above the row that landed before it."""
+    """`IJ_Props.txt`'s `save14`, and since #482 it is a **row** rather than a gap."""
     props = (REPO / "src" / "pyfiji" / "ij1" / "IJ_Props.txt").read_text(encoding="utf-8")
     assert 'save14="Selection...",ij.plugin.filter.RoiWriter' in props
     assert 'save15="XY Coordinates...",ij.plugin.filter.XYWriter' in props
-    assert set(rw.MENU_GAPS) == {"Selection..."}
-    assert not hasattr(rw, "MENU_ROWS")
+    assert set(rw.MENU_ROWS) == {"Selection..."}
+    assert not hasattr(rw, "MENU_GAPS")
+    assert rw.BUILT_LABELS == ("Selection...",)
 
 
-def test_the_row_refuses_at_the_chooser_and_says_so_once():
-    """One sentence, one raiser — `avi_writer._refuse`'s contract.
+def test_the_row_has_no_sentence_left_and_the_statement_it_named_runs():
+    """One sentence, one raiser — `avi_writer._refuse`'s contract, discharged by #482.
 
-    `ij.io.SaveDialog` is first in the sentence because that is what
-    `command_survey.MECHANISM_NAMES` matches on, and a sentence that buried it would drop the
-    row out of the mechanism queue silently.
+    The sentence led with the chooser because that is what
+    `command_survey.MECHANISM_NAMES` matched on, and it claimed that chooser was *the only
+    gap this row has*. The chooser landed and the claim held, so the constant and its raiser
+    are both deleted and what is asserted is the discharge: `:42` reaches a dialog, and
+    with no toolkit installed the refusal names the installer rather than a class.
     """
-    sentence = rw.NOT_TRANSCRIBED_SENTENCE
-    assert sentence.startswith("ij.io.SaveDialog")
-    assert "RoiWriter.saveRoi:42" in sentence
-    assert rw.MENU_GAPS["Selection..."] is sentence
+    assert not hasattr(rw, "NOT_TRANSCRIBED_SENTENCE")
+    assert not hasattr(rw, "_refuse")
     imp = _blank_image()
     imp.roi = rws.make_roi("rect")
     with pytest.raises(NotTranscribed) as excinfo:
         rw.RoiWriter().save_roi(imp)
-    assert str(excinfo.value) == f"PyFiji has no {sentence} yet"
+    assert "ui/save_dialog.install" in str(excinfo.value)
 
 
-def test_the_chooser_entrys_labels_are_counted_off_the_queue_and_not_off_a_sentence():
-    """`ij.io.SaveDialog` now holds **eighteen** labels, fifteen of them `File ▸ Save As`.
+def test_the_chooser_entry_is_gone_from_the_queue_and_this_row_was_one_of_the_eighteen():
+    """The entry held **eighteen** labels, and #482 paid all eighteen in one commit.
 
-    Derived rather than recited, and `tests/test_xy_writer.py` says why in full: the ordinals
-    in `tests/test_command_registry.py`'s queue comments do not all count the same thing, so
-    an arrival that added its own to the sequence would be extending a run of numbers that
-    were never one series. `cs.live_refusals()` owns the count and this reads it.
-
-    **Seventeen to eighteen with [#373](https://github.com/aseeber/PyFiji/issues/373)**,
-    `save16`, the props line two below this row's — so three consecutive props lines have now
-    joined this entry from three consecutive tickets, and the number moved without a word of
-    this docstring having to be trusted.
+    Derived rather than recited, which is what this test was always for: the ordinals in
+    `tests/test_command_registry.py`'s queue comments do not all count the same thing, so an
+    arrival that added its own to the sequence would be extending a run of numbers that were
+    never one series. `cs.live_refusals()` owns the count and this reads it — and it now
+    reads zero, which is the one number in that series nobody had to add.
     """
     labels = {label for label, mechanism in cs.live_refusals().items()
-              if "ij.io.SaveDialog" in mechanism}
-    assert "Selection..." in labels
-    assert len(labels) == 18
-    save_as = labels - {"Save", "Install... ", "Save XY Coordinates..."}
-    assert len(save_as) == 15
+              if "ij.io." + "SaveDialog" in mechanism}
+    assert labels == set()
+    assert "Selection..." not in cs.live_refusals()
 
 
-def test_the_row_is_on_screen_and_does_not_run():
-    """The walk finds the module and the label is registered as a gap rather than as a row.
+def test_the_row_is_on_screen_and_runs():
+    """The walk finds the module and the label is registered as a row rather than a gap.
 
     `MECHANISM_GAPS` is the table the walk *writes*, so reading it here is reading what a
-    click would meet rather than what this module declares — and `COMMANDS` holds the label
-    too, bound to `NeedsMechanism` rather than to a class, which is what *on screen and does
-    not run* means in this registry.
+    click would meet rather than what this module declares — and `COMMANDS` now binds the
+    label to the class rather than to `NeedsMechanism`, which is what *on screen and runs*
+    means in this registry.
     """
-    assert "Selection..." in cs.live_refusals()
-    assert executer.MECHANISM_GAPS.get("Selection...") == rw.NOT_TRANSCRIBED_SENTENCE
+    assert "Selection..." not in executer.MECHANISM_GAPS
     command, argument = executer.COMMANDS["Selection..."]
-    assert command is executer.NeedsMechanism
-    assert argument == rw.NOT_TRANSCRIBED_SENTENCE
+    assert command is rw.RoiWriter
+    assert argument == ""
+    assert cs.is_built(command, "Selection...")
 
 
 def test_the_format_this_row_writes_has_had_a_reader_since_60_and_a_writer_since_123():

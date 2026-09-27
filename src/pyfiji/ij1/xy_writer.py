@@ -95,7 +95,7 @@ import pathlib
 from pyfiji.ij1 import plugin_filter
 from pyfiji.ij1.float_processor import java_float
 from pyfiji.ij1.ij import d2s
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.save_dialog import SaveDialog
 
 #: The charset `new PrintWriter(OutputStream)` writes, which is the platform's default and
 #: **not** UTF-8 — `Cp1252` on this desktop, recorded as `env.file.encoding`.
@@ -121,22 +121,14 @@ SETUP_FLAGS = (plugin_filter.DOES_ALL + plugin_filter.ROI_REQUIRED
 #: on, and a sentence that buried it would drop the row out of the mechanism queue silently.
 #: Unlike `xy_coordinates.NOT_TRANSCRIBED_SENTENCE`, there is no second mechanism to describe
 #: after it: this class builds no dialog.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.io.SaveDialog, which XYWriter.saveXYCoordinates:32 opens as "
-    'SaveDialog("Save Coordinates as Text...", imp.getTitle(), ".txt") as the second '
-    "statement of the method and the first a click cannot do -- the only gap this row has, "
-    "with write_xy_coordinates below transcribed under it and graded whole by "
-    "docs/wayfinder/xy-writer-reference.tsv")
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `avi_writer._refuse`'s contract, and `xy_coordinates._refuse`'s after it: `MENU_GAPS`
-    hands its value to `NeedsMechanism`, which wraps it in *"PyFiji has no … yet"*, and a
-    second spelling inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
+#: **Deleted by [#482](https://github.com/aseeber/PyFiji/issues/482), with `_refuse` under
+#: it.** It read *"ij.io.SaveDialog, which XYWriter.saveXYCoordinates:32 opens as
+#: SaveDialog("Save Coordinates as Text...", imp.getTitle(), ".txt") as the second statement
+#: of the method and the first a click cannot do -- the only gap this row has"*. The chooser
+#: is built and the clause held: `:32` now returns a path and `:33-63` runs under it.
+#:
+#: `roi_writer.py` carries the same paragraph for the same reason. A refusal sentence naming
+#: exactly one thing is a prediction, and two of them came true in one commit.
 
 
 def sub_pixel_resolution(roi) -> bool:
@@ -244,26 +236,39 @@ class XYWriter:
         self.imp = imp                                             # :20
         return SETUP_FLAGS                                         # :21
 
-    def run(self, ip=None):
-        """XYWriter.run, `:24-26` — one statement, and `ip` is ignored.
+    def run(self, plane=None, *, roi=None, mask=None, snapshot=None):
+        """XYWriter.run, `:24-26` — one statement, and the processor is ignored.
 
-        Ignored exactly as ij1 ignores it: `NO_CHANGES` is why the runner hands this filter a
-        processor it will not touch, and the whole of the work is on `imp`.
+        Ignored exactly as ij1 ignores its `ip`: `NO_CHANGES` is why the runner hands this
+        filter a processor it will not touch, and the whole of the work is on `imp`. The
+        keyword arguments are `PlugInFilterRunner._call`'s contract and not ij1's; see
+        `writer.Writer.run` for what a missing one costs.
         """
-        return self.save_xy_coordinates(self.imp)                  # :25
+        self.save_xy_coordinates(self.imp)                         # :25
+        return None
 
     def save_xy_coordinates(self, imp):
-        """`saveXYCoordinates(ImagePlus)`, `:28-63`, down to the chooser at `:32`.
+        """`saveXYCoordinates(ImagePlus)`, `:28-63` — **whole**, since #482 built `:32`.
 
-        Two statements above it and both are here. The null check raises before the chooser is
-        reached, so a caller with no selection gets ij1's own answer rather than the refusal —
-        which is the only way this method ever returns something other than the refusal, and
-        is `writer.py`'s `fits`/`lut` shape in a class with one arm instead of eleven.
+        Two statements above the chooser and both are here. The null check raises before the
+        chooser is reached, so a caller with no selection gets ij1's own
+        `IllegalArgumentException` rather than a dialog.
+
+        **`:34-35` is the cancel** — a bare `return` with the file never opened — and `:36`
+        reads the directory only after it. Below that is `write_xy_coordinates`, which is
+        `:37-63` with its `PrintWriter` failure arm; the `IJ.error("XYWriter", …)` at `:42`
+        belongs to the open and is reached through that function's own `OSError` arm.
         """
         roi = imp.roi                                              # :29
         if roi is None:                                            # :30-31
             raise ValueError("ROI required")
-        _refuse()                                                  # :32
+        sd = SaveDialog("Save Coordinates as Text...", imp.title, ".txt")   # :32
+        name = sd.get_file_name()                                  # :33
+        if name is None:                                           # :34
+            return None                                            # :35
+        directory = sd.get_directory()                             # :36
+        write_xy_coordinates(imp, directory + name)                # :37-63
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -273,10 +278,14 @@ class XYWriter:
 #: so the label reaches the menu through the props table `menus.py` already reads and this
 #: file adds no item to it.
 #:
-#: **`MENU_GAPS` and no `MENU_ROWS`**: the row does not run, so there is nothing for
-#: `BUILT_LABELS` to be a subset of. Everything below the chooser is `write_xy_coordinates`,
-#: which a caller reaches directly — the shape `avi_writer.MENU_GAPS` states, in the same
-#: submenu.
-MENU_GAPS = {
-    "XY Coordinates...": NOT_TRANSCRIBED_SENTENCE,                 # IJ_Props.txt save15
+#: **`MENU_ROWS` and no `MENU_GAPS` since #482**: the chooser at `:32` was the only gap this
+#: row had. `write_xy_coordinates` keeps its own door, because that is where the reference
+#: grades it and a door below the chooser is not a door the chooser closed.
+MENU_ROWS = {
+    "XY Coordinates...": "",                                       # IJ_Props.txt save15
 }
+
+MENU_COMMAND = XYWriter
+
+#: The one row, because it is built.
+BUILT_LABELS = tuple(MENU_ROWS)
