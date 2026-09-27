@@ -2888,7 +2888,15 @@ RUNNING_ROWS = 51
 #: specimens — the same after-side ten times over, which is why all five are `invariant`. So a
 #: row can leave this bucket by reproducing a refusal, and `RUNNING_ROWS` below is untouched
 #: because none of the seven is a *new* registration: the asymmetry `- UNBUILT_ARMS` exists for.
-UNBUILT_ARMS = 6
+#:
+#: **6 -> 7 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, and it is the first
+#: arrival in this bucket that came from `NeedsMechanism` rather than from `NotBuilt`.
+#: `File ▸ Save As ▸ AVI... ` had a sentence claiming the chooser was the whole of its gap;
+#: the chooser landed, `run` ran, and `write_image` refused at the arm a showing overlay
+#: takes. So the row is registered, reached, and refusing inside the method it reached —
+#: which is what this bucket is for, and it got here by a mechanism being **paid** rather
+#: than by a class being transcribed.
+UNBUILT_ARMS = 7
 
 #: Every row `ij.plugin.SimpleCommands` backs — the whole of
 #: [#147](https://github.com/aseeber/PyFiji/issues/147), and the largest number of rows any one
@@ -5194,7 +5202,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It does not move `- UNBUILT_ARMS`: the module declares
                                   # no `MENU_ROWS` at all, so no arm of it is built and
                                   # none is an unbuilt arm of a built class.
-                                  - (len(writer.MENU_GAPS) - 1)
+                                  #
+                                  # **The `- 1` moved to the other side at
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**:
+                                  # `Tiff...` is in `writer.MENU_ROWS` now, not in
+                                  # `MENU_GAPS`, so the row that *went first* is the one the
+                                  # second term counts. The value is the same eleven-minus-one
+                                  # it always was and it is still derived; what changed is
+                                  # which table holds the eleventh. That is the plainest
+                                  # statement this arithmetic has of what #449 and #482 did
+                                  # between them — one ticket moved ten rows onto the
+                                  # chooser and the next moved all eleven off it, four of
+                                  # them all the way to `runs`.
+                                  - (len(writer.MENU_GAPS) + len(writer.MENU_ROWS) - 1)
                                   # **`- len(overlay_labels.MENU_GAPS)` as of
                                   # [#318](https://github.com/aseeber/PyFiji/issues/318)**,
                                   # one row off `NotBuilt` and none onto `runs` — the tenth
@@ -5569,7 +5589,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # against, and `NeedsMechanism` is inside
                                   # `command_survey.BACKLOG`. `destination_check.py` reads
                                   # 55 → 54 still somebody's to build.
-                                  - len(avi_writer.MENU_GAPS)
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+                                  # which built the chooser and found the row still short:
+                                  # `writeImage:337-351` renders a showing overlay through
+                                  # `setPositionWithoutUpdate`, and the reference's specimen
+                                  # has one. So the row is `an unbuilt arm` rather than a
+                                  # mechanism gap, the term is the same 1, and the attribute
+                                  # it is read off is the only thing that moved. It **does**
+                                  # move `- UNBUILT_ARMS`, which the entry below records.
+                                  - len(avi_writer.MENU_ROWS)
                                   # **`- len(line_graph_analyzer.MENU_ROWS)` as of
                                   # [#429](https://github.com/aseeber/PyFiji/issues/429)**,
                                   # one row off `NotBuilt` and onto `runs` — and it is the
@@ -5646,7 +5676,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # submenus** — two of them now labelled `XY Coordinates`,
                                   # one with a trailing space in `File ▸ Import` that is
                                   # **built** and is not on this list at all.
-                                  - len(xy_writer.MENU_GAPS)
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+                                  # which built the chooser this row's sentence named and
+                                  # found the sentence right: the row **runs**. It leaves
+                                  # `NotBuilt` by the same one row it left it by before, so
+                                  # the term is unchanged and only the attribute moved.
+                                  - len(xy_writer.MENU_ROWS)
                                   # **`- len(roi_writer.MENU_GAPS)` as of
                                   # [#430](https://github.com/aseeber/PyFiji/issues/430)**,
                                   # one row off `NotBuilt` and onto `NeedsMechanism` — the
@@ -5671,7 +5708,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # rows on this chooser to **fourteen**, and the chooser's
                                   # whole queue reaches **seventeen labels across four
                                   # submenus**.
-                                  - len(roi_writer.MENU_GAPS)
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+                                  # which built the chooser this row's sentence named and
+                                  # found the sentence right: the row **runs**. It leaves
+                                  # `NotBuilt` by the same one row it left it by before, so
+                                  # the term is unchanged and only the attribute moved.
+                                  - len(roi_writer.MENU_ROWS)
                                   # **`- len(measurements_writer.MENU_GAPS)` as of
                                   # [#373](https://github.com/aseeber/PyFiji/issues/373)**,
                                   # one row off `NotBuilt` and onto `NeedsMechanism` — the
@@ -5698,7 +5742,14 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # rows on this chooser to **fifteen**, and the chooser's
                                   # whole queue reaches **eighteen labels across four
                                   # submenus**.
-                                  - len(measurements_writer.MENU_GAPS)
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+                                  # which built the chooser this row's sentence named and
+                                  # found the sentence right: the row **runs**. It leaves
+                                  # `NotBuilt` by the same one row it left it by before, so
+                                  # the term is unchanged and only the attribute moved.
+                                  - len(measurements_writer.MENU_ROWS)
                                   # **`- len(circular_roi_maker.MENU_GAPS)` as of
                                   # [#355](https://github.com/aseeber/PyFiji/issues/355)**,
                                   # one row off `NotBuilt` and onto `NeedsMechanism` — the
@@ -6602,6 +6653,35 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # give an existing function a home — and a row can make a
                                # branch somebody had ruled unreachable fire.
                                + len(composite_converter.MENU_ROWS)
+                               # **[#482](https://github.com/aseeber/PyFiji/issues/482)'s
+                               # four, and they are the first rows to reach this side from
+                               # `NeedsMechanism` rather than from `NotBuilt`.** One
+                               # mechanism was paid — `ij.io.SaveDialog`, eighteen labels —
+                               # and four of the eighteen ran: `Tiff...`, `Selection...`,
+                               # `XY Coordinates...` and `Results...`, one per module, each
+                               # the whole of its own `MENU_ROWS` and its own
+                               # `BUILT_LABELS`.
+                               #
+                               # A fifth left the queue and is **not** here:
+                               # `avi_writer`'s `AVI... ` is in `MENU_ROWS` with an empty
+                               # `BUILT_LABELS`, so it counts under `- UNBUILT_ARMS` below,
+                               # which is why that pin went 6 -> 7 on the same commit. One
+                               # ticket, one mechanism, and the two sides of this arithmetic
+                               # moving in opposite directions for rows that were in the
+                               # same bucket an hour earlier — which is what the
+                               # `runs`/`an unbuilt arm` split is for.
+                               + len(writer.BUILT_LABELS)
+                               + len(roi_writer.BUILT_LABELS)
+                               + len(xy_writer.BUILT_LABELS)
+                               + len(measurements_writer.BUILT_LABELS)
+                               # And `AVI... ` is added here **so that `- UNBUILT_ARMS` can
+                               # take it away again**, which is the shape that pin's own note
+                               # describes: a row is subtracted there only if it was counted
+                               # as a registration here. Leaving it out of both would have
+                               # been arithmetically identical and would have made the
+                               # subtraction's population stop meaning *registered rows whose
+                               # arm is unbuilt*.
+                               + len(avi_writer.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -6633,12 +6713,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # `converter.LABELS` now, so `options` is the only key left and the paragraph above has
     # gone from naming two classes to naming one. That is the second module to leave this
     # bucket the way #303's did, and it is the larger of the two: seven rows rather than four.
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 6
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 7
+    # **The filter was `> 1` until [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+    # and it made this sum blind to exactly one shape: a module with a **single** row whose
+    # arm is unbuilt. `executer` only requires `BUILT_LABELS` of a module registering more
+    # than one label, so the derivation borrowed that threshold — and `avi_writer` is the
+    # first module to register one row and declare `BUILT_LABELS = ()` on purpose, which
+    # made the sum read 6 against a bucket of 7.
+    #
+    # The gate is the **declaration** now rather than the row count: a module that says which
+    # of its labels are built is asked, however many it has. That is the rule `is_built`
+    # actually follows, and borrowing a threshold from a different rule is what went wrong.
     per_module = {m.__name__.rsplit(".", 1)[-1]:
                   len(m.MENU_ROWS) - len(m.BUILT_LABELS)
                   for m in executer.command_modules()
-                  if len(getattr(m, "MENU_ROWS", None) or {}) > 1}
-    assert {k: v for k, v in per_module.items() if v} == {"options": 6}
+                  if (getattr(m, "MENU_ROWS", None)
+                      and getattr(m, "BUILT_LABELS", None) is not None)}
+    assert {k: v for k, v in per_module.items() if v} == {"options": 6, "avi_writer": 1}
     assert sum(per_module.values()) == UNBUILT_ARMS
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
@@ -7613,7 +7704,18 @@ BACKLOG_GROUPS = 52
 #: `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` all hold, the first because the class went into
 #: a module #90 had already put here and the second because a new refusal and a retired one
 #: cancelled. `tools/port_barrier.py`'s pin block is where that arithmetic is written out.
-BACKLOG_ROWS = 182
+#: **182 -> 178 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, four rows, and
+#: it is the largest single fall this pin has recorded. Every entry above moves it by one,
+#: because a row ticket builds a row; this one built a **mechanism** — `ij.io.SaveDialog`,
+#: eighteen labels — and four of the eighteen ran on the same commit. The other fourteen
+#: stayed in the backlog: ten moved to encoder names, three to mechanisms the queue already
+#: had, and one became `an unbuilt arm`, which is inside `BACKLOG` too.
+#:
+#: So the ratio this block has been tracking reads a sixth shape: a landing that moved
+#: eighteen rows and discharged four. `port_barrier` is the figure that makes the
+#: difference visible from the other side — 288 -> 286 refusing defs while `MODULES` went
+#: 242 -> 244, the first commit here to add modules and subtract refusals at once.
+BACKLOG_ROWS = 178
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8516,8 +8618,19 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: Two figures moving by one and two by none, a second landing running, and the two hold for
 #: opposite causes — which is the argument for keeping four pins rather than deriving three
 #: of them from the fourth.
-TICKETS = 58
-TICKETS_BY_CLASS = 37
+#: **58 -> 55 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, `_BY_CLASS`
+#: 37 -> 34 and `_BY_SUBMENU` unmoved at 21 a **seventeenth** consecutive time. Three
+#: class-keyed tickets left at once — `ij.plugin.filter.XYWriter`, `ij.plugin.filter.RoiWriter`
+#: and `ij.plugin.MeasurementsWriter`, each a one-row class whose row now runs — while
+#: `ij.plugin.filter.Writer` keeps its ticket for the ten arms that do not.
+#:
+#: The seventeenth unmoved `_BY_SUBMENU` is the sharpest of the seventeen: this landing
+#: emptied four rows out of `File ▸ Save As`, which is the largest submenu group in the
+#: backlog, and the count still did not move — because every one of those rows was keyed by
+#: **class**. A submenu-keyed ticket needs rows whose classes are each too small to key on,
+#: and a submenu full of one-class rows never produces one however many of them land.
+TICKETS = 55
+TICKETS_BY_CLASS = 34
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8908,7 +9021,18 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # `Image > Color @ specimen-dependent`, is held by other classes and was never drawn down
     # at all. Thirteen of the fourteen took a row out of a group somebody was counting down;
     # this took one out of a group nobody is.
-    assert TICKETS - len(span_only) == 12, "computed, because writing it down went stale twice"
+    # **12 -> 9 with [#482](https://github.com/aseeber/PyFiji/issues/482), a fifteenth
+    # instance and the first that is not a fall of exactly 1.** Three class-keyed tickets
+    # left together — one mechanism paid, four rows run, three of them the whole of a
+    # one-row class — and `span_only` is unmoved at 46 for the fifteenth time running.
+    #
+    # Fourteen falls of one and then a fall of three, with `span_only` never once moving,
+    # is the clearest reading this gap has produced: the number it measures is *tickets
+    # keyed by something other than a submenu*, and a mechanism ticket discharges those in
+    # batches where a row ticket discharges them one at a time. The shape the fourteen
+    # entries above were each finding a new way to describe was never about the size of the
+    # fall.
+    assert TICKETS - len(span_only) == 9, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -9067,8 +9191,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # `ZAxisProfiler`, `filter.StackLabeler` and `SimpleCommands`. `span_only` held at 46 for
     # the third time in a row, and the entry above's reading is now a measurement rather than a
     # pair: three consecutive landings, one key, 1 off this number and 0 off that one each time.
-    assert max(len(v) for v in owed.values()) == 5, (
-        "`Image > Stacks @ specimen-dependent` is 7 rows and five references")
+    # **5 -> 4 with [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the first
+    # time the key holding the maximum has *changed*.** The three entries above are one key
+    # drawn down three landings running; this one drew a **different** key down by three and
+    # the maximum moved to whatever was underneath.
+    #
+    # `File ▸ Save As @ specimen-dependent` held five classes — `Writer`, `AVI_Writer`,
+    # `XYWriter`, `RoiWriter` and `MeasurementsWriter` — and one mechanism ticket discharged
+    # the last three at once, leaving two. The maximum is now `Image ▸ Stacks @
+    # specimen-dependent` **and** `Analyze ▸ Tools @ specimen-dependent`, tied at four, and
+    # the message below no longer names a single key because there is not one.
+    #
+    # `span_only` held at 46 for the fourth time in a row, which is what says the fall was
+    # class-keyed tickets leaving rather than a submenu group emptying.
+    assert max(len(v) for v in owed.values()) == 4, (
+        "two keys tie at four references: Image > Stacks and Analyze > Tools, both "
+        "specimen-dependent — File > Save As held five until #482 discharged three")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.

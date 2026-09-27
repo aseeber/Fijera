@@ -5,8 +5,14 @@
 `PluginInstaller.java:97` is the third caller of `Menus.updateImageJMenus`, so the row *"is
 already sited and will land on"* that mechanism. The siting is right and the landing is
 wrong. `install`'s destination fork opens a **second** chooser as its fall-through, so the
-row waits on `ij.io.SaveDialog` — the mechanism `File ▸ Save As`' eleven
-`ij.plugin.filter.Writer` rows already wait on — and the menu rebuild is its *second* gap.
+row waited on `ij.io.SaveDialog` — the mechanism `File ▸ Save As`' eleven
+`ij.plugin.filter.Writer` rows waited on too — and the menu rebuild was its *second* gap.
+
+[#482](https://github.com/aseeber/PyFiji/issues/482) built that chooser and the row did not
+turn green: `:86`'s **second argument** is `Menus.getPlugInsPath()`, the same read `:67` and
+`:76` refuse at, so the fall-through arm stops where the two named arms already did and the
+row's mechanism is the menu rebuild after all. The siting was right, the landing was wrong,
+and the correction to the correction is one argument wide.
 
 WHAT THIS FILE ASSERTS AND WHERE EACH ASSERTION'S EVIDENCE COMES FROM
 =====================================================================
@@ -123,26 +129,30 @@ def test_the_row_refuses_by_a_mechanism_the_survey_declares_and_is_the_registrys
     sentence = plugin_installer.MENU_GAPS[LABEL]
     assert executer.MECHANISM_GAPS[LABEL] is sentence
     assert sentence is plugin_installer.NOT_TRANSCRIBED_SENTENCE
-    assert cs.mechanism_named(sentence) == "ij.io.SaveDialog"
+    assert cs.mechanism_named(sentence) == "a menu bar that gains a row after the build"
 
 
-def test_the_sentence_names_exactly_one_declared_mechanism_and_not_the_one_behind_it():
-    """The row's second gap is a **declared** name, so the sentence must not spell it.
+def test_the_sentence_names_exactly_one_declared_mechanism_and_it_is_the_one_behind_it():
+    """**The ruling inverted at [#482](https://github.com/aseeber/PyFiji/issues/482)**, and
+    the reason it could is the whole of what that ticket found about this row.
 
-    `a menu bar that gains a row after the build` is `MECHANISM_NAMES`' own entry and
-    `imagej_updater` and `hotkeys` already file rows under it. A sentence that reached for
-    it as well would match two patterns, which `tests/test_command_registry.py` forbids —
-    and it would file this row under a mechanism whose arrival would leave it refusing,
-    because `PluginInstaller.java:86` is above `:97`. So the assertion is the *count* and
-    not the string.
+    This test used to assert the opposite: `a menu bar that gains a row after the build` is
+    `MECHANISM_NAMES`' own entry, `PluginInstaller.java:86` is above `:97`, and so a sentence
+    reaching for that name would have filed the row under a mechanism whose arrival would
+    leave it refusing. Sound, and it rested on `:86` being **one** gap.
+
+    It is two. The chooser is the statement's subject and `Menus.getPlugInsPath()` is its
+    second argument — the identical read `:67` and `:76` refuse at on the arms that skip the
+    chooser. #482 built the chooser and the row did not move, so the name it must spell is
+    now the one it was careful not to, and the count is still the assertion.
     """
     sentence = plugin_installer.NOT_TRANSCRIBED_SENTENCE
     matched = [name for name, pattern in cs.MECHANISM_NAMES
                if cs.re.search(pattern, sentence)]
-    assert matched == ["ij.io.SaveDialog"], matched
-    assert "Menus.updateImageJMenus" in sentence, (
-        "the second gap is referred to -- a reader who came for it should not have to open "
-        "the module to find it")
+    assert matched == ["a menu bar that gains a row after the build"], matched
+    assert "Menus.getPlugInsPath()" in sentence, (
+        "the argument is the gap, and a reader who came for it should not have to open the "
+        "module to find out which half of :86 is missing")
 
 
 def test_the_row_one_trailing_space_away_belongs_to_another_class():

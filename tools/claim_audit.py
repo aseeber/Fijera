@@ -450,15 +450,26 @@ TRIAGE = (
 #:
 #: What would bring it down is `GenericDialog.addTextAreas` and `GenericDialog.addPanel`
 #: landing, which is two names in that queue and three of these candidates at once.
+#: **[#482](https://github.com/aseeber/PyFiji/issues/482) moved two of the six and the
+#: ceiling with them, and both moved for the same reason: a landing that retires a mechanism
+#: has to say where its rows went.** The two new `waits on #N` and `later ticket` candidates
+#: are `plugin_installer`'s corrected ruling, `writer.PATH_ARMS`' ten sentences naming
+#: nine encoders, and `docs/wayfinder/save-dialog.md`'s own account of them — every one a
+#: genuine deferral to a ticket nobody has raised
+#: yet, which is exactly what this census counts and exactly what it cannot resolve.
+#:
+#: Worth one line because it is the **first** movement here caused by paying a mechanism
+#: rather than by naming one: eighteen rows left the queue and two of them arrived in this
+#: census on the way out. A ticket that discharges work can raise this number honestly.
 TRIAGE_ADMITS = {
-    _DEFER: 36,
-    "waits on #N": 11,
+    _DEFER: 38,
+    "waits on #N": 12,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 59
+TRIAGE_CEILING = 62
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.

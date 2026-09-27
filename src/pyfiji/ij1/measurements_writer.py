@@ -75,7 +75,8 @@ statically-false test as `:18`.
 """
 from __future__ import annotations
 
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1 import prefs
+from pyfiji.ij1.save_dialog import SaveDialog
 
 #: The mechanism the row waits on. One sentence, spelled once, so the class door and the row
 #: door cannot drift — `avi_writer.NOT_TRANSCRIBED_SENTENCE`'s contract.
@@ -86,24 +87,19 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: `test_the_patterns_are_disjoint_over_every_live_refusal` requires exactly one entry of that
 #: table to match a live refusal, and *non-image top-level window* is an entry — which is
 #: `text_writer.NOT_TRANSCRIBED_SENTENCE`'s rule read from the other side.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.io.SaveDialog, which MeasurementsWriter.save:39 opens as "
-    'SaveDialog("Save as Text", "Results", Prefs.defaultResultsExtension()) as the fourth '
-    "statement of the one arm of three a click here can reach -- ij1 calls this method from "
-    "two places and both pass the empty path, so :38 is true at every call site and the "
-    "chooser is the only way the arm that writes ever gets one, with ResultsTable.save and "
-    "saveAndRename below it transcribed and graded whole by "
-    "docs/wayfinder/measurements-writer-reference.tsv")
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `avi_writer._refuse`'s contract and `roi_writer._refuse`'s after it: `MENU_GAPS` hands
-    its value to `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second
-    spelling inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
+#: **Deleted by [#482](https://github.com/aseeber/PyFiji/issues/482), with `_refuse` under
+#: it.** It read *"ij.io.SaveDialog, which MeasurementsWriter.save:39 opens as
+#: SaveDialog("Save as Text", "Results", Prefs.defaultResultsExtension()) as the fourth
+#: statement of the one arm of three a click here can reach"*, and that chooser is built.
+#:
+#: **The clause after it is the one worth keeping, because it turned out to be the whole
+#: reason this row is quiet.** *"ij1 calls this method from two places and both pass the
+#: empty path, so `:38` is true at every call site"* — true, and it is `:29`'s `size()==0`
+#: that a click reaches first here. `tools/command_survey.py:4266-4269` names `rt=2` as the
+#: one precondition term `precondition` cannot answer, so PyFiji's accumulator is empty where
+#: the reference's held two rows: ij1 fell through to `:38`'s chooser and wrote 21 bytes, and
+#: PyFiji returns `False` at `:31-32` nine statements above it. The row **runs** and the cell
+#: is still ungradeable, for a reason that has nothing to do with the chooser.
 
 
 class MeasurementsWriter:
@@ -174,7 +170,12 @@ class MeasurementsWriter:
             WindowManager.get_frame("Results")                 # :30
             return False                                       # :31-32
         if path == "":                                         # :38
-            _refuse()                                          # :39-42
+            sd = SaveDialog("Save as Text", "Results",          # :39
+                            prefs.get(prefs.RESULTS_EXTENSION))
+            file = sd.get_file_name()                          # :40
+            if file is None:                                   # :41
+                return False                                   # :41
+            path = sd.get_directory() + file                   # :42
         return rt.save(path)                                   # :44
 
 
@@ -186,11 +187,16 @@ class MeasurementsWriter:
 #: adds no item to it. `save14` and `save15` above it are `roi_writer`'s and `xy_writer`'s,
 #: which name the same mechanism; `save17` below it is `text_writer`'s, which does not.
 #:
-#: **`MENU_GAPS` and no `MENU_ROWS`**: the row does not run, so there is nothing for
-#: `BUILT_LABELS` to be a subset of. Everything below the chooser is `ResultsTable.save`,
-#: which a caller reaches directly — the shape `avi_writer.MENU_GAPS` states, in the same
-#: submenu, and the one difference here is that the door below the chooser is a method of a
-#: class ij1 already has rather than a function this port had to cut.
-MENU_GAPS = {
-    "Results...": NOT_TRANSCRIBED_SENTENCE,                   # IJ_Props.txt save16
+#: **`MENU_ROWS` and no `MENU_GAPS` since #482**: the chooser at `:39` was this row's only
+#: named gap and it is built, so a click runs the method whole. What a click *does* is still
+#: `return False` at `:31-32`, because PyFiji's accumulator is empty where the reference's
+#: held two rows — the deleted sentence's paragraph above says why, and it is a precondition
+#: this port cannot set rather than a statement it has not transcribed.
+MENU_ROWS = {
+    "Results...": "",                                         # IJ_Props.txt save16
 }
+
+MENU_COMMAND = MeasurementsWriter
+
+#: The one row, because it is built.
+BUILT_LABELS = tuple(MENU_ROWS)

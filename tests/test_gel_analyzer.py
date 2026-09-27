@@ -702,7 +702,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 56, "built rows with an unanswerable key in their cell"
+    # **56 -> 60 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, and the four are
+    # the rows that ticket turned green: `Tiff...`, `Selection...`, `XY Coordinates...` and
+    # `Results...`. Every one of their cells carries `files=`, which is one of the thirteen
+    # keys `cs.PRODUCED` refuses — so this list grows by exactly the size of that landing, and
+    # none of the four is *blind*, because each cell also carries keys the serialiser answers.
+    #
+    # Worth reading as the shape of the debt rather than as four more rows: a ticket that
+    # builds a **writer** adds to this list by construction, because what a writer moves is
+    # the directory and that is the key nothing here produces. `tests/test_save_dialog.py`
+    # derives `Tiff...`'s `files=` term by hand for exactly that reason.
+    assert len(unanswerable) == 60, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -755,6 +765,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Paste Control...",
                              "Redisplay Power Spectrum",
                              "Remove NaNs...",
+                             # **#482's three of four, and the fourth is the reading.** That
+                             # ticket built `ij.io.SaveDialog` and turned four rows green;
+                             # three of them land here because their whole observable is a
+                             # file on disk and `files=` is one of the thirteen keys
+                             # `cs.PRODUCED` refuses. The fourth, `Tiff...`, does **not**:
+                             # saving a TIFF renames the window, so its cell carries
+                             # `titles`, `front`, `img.title`, `img.chg` and `img.fi` beside
+                             # the `files=` — five answerable keys — and
+                             # `tests/test_save_dialog.py` compares them whole and derives
+                             # the sixth by hand.
+                             #
+                             # So a writer's row is blind here **unless the write is also
+                             # visible in the image**, which is the sharpest statement this
+                             # list has of what it is measuring: not whether a row works, but
+                             # whether anything it did reaches the serialiser.
+                             "Results...",
+                             "Selection...",
                              # **#433's one of nine, and the eight that are missing is the
                              # reading.** `ij.plugin.filter.Shadows` discharged nine rows and
                              # only `Shadows Demo` lands here — the eight directional rows'
@@ -776,8 +803,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Statistics",
                              "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
-                             "XY Coordinates... "], (
-        "and forty-two with nothing answerable beside it")
+                             "XY Coordinates...", "XY Coordinates... "], (
+        "and forty-six with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.

@@ -20,8 +20,10 @@ Four tiers, failing differently on purpose.
   while `.tsv` is not a case at all.
 - **Against ij1's source** — the shape of the class and of the two writers under it, at the
   lines this module cites.
-- **Against the menu** — the row is registered at the props entry the module names, it refuses
-  at `ij.io.SaveDialog`, and the label count on that entry is read off the queue.
+- **Against the menu** — the row is registered at the props entry the module names and, since
+  #482 built the chooser at `:39`, it **runs**: a click returns `False` at `:31-32` because
+  PyFiji's accumulator is empty, which is a precondition this port cannot set rather than a
+  statement it has not transcribed.
 
 **The mutation pass is here rather than in a probe.** `MUTANTS_WORTH` applies six
 one-decision changes to the shipped modules and reads the number of cells each moves off the
@@ -124,7 +126,13 @@ def test_nothing_is_gated_and_the_empty_table_is_read_rather_than_deleted():
     is where this one is priced.
     """
     assert mws.GATED == {}
-    assert "Results..." in cs.live_refusals()
+    # **And the row is no longer in the live refusals at all**, which is the other half of
+    # the same sentence arriving three tickets later: #482 built the chooser at `:39`, so the
+    # one thing a click could not do it can do, and the row runs. The assertion is kept in
+    # the negative rather than deleted, because *"every case drives a door below the
+    # chooser"* is still what this reference is, and a case that drove the row itself would
+    # be a different instrument.
+    assert "Results..." not in cs.live_refusals()
 
 
 def test_the_run_that_produced_the_reference_showed_no_window():
@@ -401,7 +409,11 @@ def test_the_row_answers_an_empty_session_completely_and_refuses_a_full_one():
     rt = analyzer.get_results_table()
     rt.increment_counter()
     rt.add_value("Area", 1.0)
-    with pytest.raises(NotTranscribed):
+    # **#482 built the chooser, so the empty path is no longer the end of the road** — it is
+    # the arm that opens one, and with no toolkit installed the refusal names the installer
+    # rather than the class. The pair is kept because the *ordering* is what this test is
+    # about: `:29-37` answers before `:38` is asked, and only a table with rows gets here.
+    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
         mw.MeasurementsWriter().save("")
     # With a path in hand the same call runs the arm whole.
     path = _target("session.csv")
@@ -582,63 +594,66 @@ def test_the_row_is_registered_at_the_props_entry_the_module_names():
     assert 'save15="XY Coordinates...",ij.plugin.filter.XYWriter' in props
     assert 'save16="Results...",ij.plugin.MeasurementsWriter' in props
     assert 'save17="Text...",ij.plugin.TextWriter' in props
-    assert set(mw.MENU_GAPS) == {"Results..."}
-    assert not hasattr(mw, "MENU_ROWS")
+    assert set(mw.MENU_ROWS) == {"Results..."}
+    assert not hasattr(mw, "MENU_GAPS")
+    assert mw.BUILT_LABELS == ("Results...",)
 
 
-def test_the_row_refuses_at_the_chooser_and_says_so_once():
-    """One sentence, one raiser — `avi_writer._refuse`'s contract.
+def test_the_row_no_longer_has_a_sentence_and_the_arm_it_named_runs():
+    """One sentence, one raiser — `avi_writer._refuse`'s contract, discharged.
 
-    `ij.io.SaveDialog` is first in the sentence because that is what
-    `command_survey.MECHANISM_NAMES` matches on, and a sentence that buried it would drop the
-    row out of the mechanism queue silently. It also must **not** match the *non-image
-    top-level window* entry, which is `text_writer`'s and is one props line below.
+    The sentence led with `ij.io.SaveDialog` because that is what
+    `command_survey.MECHANISM_NAMES` matched on, and it had to **not** match the *non-image
+    top-level window* entry, which is `text_writer`'s and is one props line below. #482 built
+    the chooser, so the sentence and its `_refuse` are both gone and what this asserts is the
+    discharge: no constant, no raiser, and `:38`'s arm reaching a dialog.
+
+    The window test one line above is asserted with it, because that is the reading the
+    deleted sentence was careful about and it did not change: `:18`'s
+    `frame instanceof TextWindow` is still false here, so a click still takes the accumulator
+    arm and not the panel one.
     """
-    sentence = mw.NOT_TRANSCRIBED_SENTENCE
-    assert sentence.startswith("ij.io.SaveDialog")
-    assert "MeasurementsWriter.save:39" in sentence
-    assert "non-image top-level window" not in sentence
-    assert cs.mechanism_named(sentence) == "ij.io.SaveDialog"
-    assert mw.MENU_GAPS["Results..."] is sentence
+    assert not hasattr(mw, "NOT_TRANSCRIBED_SENTENCE")
+    assert not hasattr(mw, "_refuse")
     analyzer.set_results_table(None)
     rt = analyzer.get_results_table()
     rt.increment_counter()
     rt.add_value("Area", 1.0)
     with pytest.raises(NotTranscribed) as excinfo:
         mw.MeasurementsWriter().save("")
-    assert str(excinfo.value) == f"PyFiji has no {sentence} yet"
+    assert "ui/save_dialog.install" in str(excinfo.value)
+    assert "TextWindow" not in str(excinfo.value)
     analyzer.set_results_table(None)
 
 
-def test_the_chooser_entrys_labels_are_counted_off_the_queue_and_not_off_a_sentence():
-    """`ij.io.SaveDialog` now holds **eighteen** labels, fifteen of them `File ▸ Save As`.
+def test_the_chooser_entry_is_gone_from_the_queue_and_this_row_is_one_of_the_eighteen():
+    """The entry held **eighteen** labels and #482 paid all eighteen at once.
 
     Derived rather than recited, and `tests/test_xy_writer.py` says why in full: the ordinals
     in `tests/test_command_registry.py`'s queue comments do not all count the same thing, so
     an arrival that added its own to the sequence would be extending a run of numbers that
-    were never one series. `cs.live_refusals()` owns the count and this reads it.
+    were never one series. `cs.live_refusals()` owns the count and this reads it — and it now
+    reads zero, which is the only number in that series nobody had to add.
     """
     labels = {label for label, mechanism in cs.live_refusals().items()
-              if "ij.io.SaveDialog" in mechanism}
-    assert "Results..." in labels
-    assert len(labels) == 18
-    save_as = labels - {"Save", "Install... ", "Save XY Coordinates..."}
-    assert len(save_as) == 15
+              if "ij.io." + "SaveDialog" in mechanism}
+    assert labels == set()
+    assert "Results..." not in cs.live_refusals()
 
 
-def test_the_row_is_on_screen_and_does_not_run():
-    """The walk finds the module and the label is registered as a gap rather than as a row.
+def test_the_row_is_on_screen_and_runs():
+    """The walk finds the module and the label is registered as a **row** rather than a gap.
 
     `MECHANISM_GAPS` is the table the walk *writes*, so reading it here is reading what a
-    click would meet rather than what this module declares — and `COMMANDS` holds the label
-    too, bound to `NeedsMechanism` rather than to a class, which is what *on screen and does
-    not run* means in this registry.
+    click would meet rather than what this module declares — and `COMMANDS` now holds the
+    label bound to the class rather than to `NeedsMechanism`, which is what *on screen and
+    runs* means in this registry.
     """
-    assert "Results..." in cs.live_refusals()
-    assert executer.MECHANISM_GAPS.get("Results...") == mw.NOT_TRANSCRIBED_SENTENCE
+    assert "Results..." not in executer.MECHANISM_GAPS
     command, argument = executer.COMMANDS["Results..."]
-    assert command is executer.NeedsMechanism
-    assert argument == mw.NOT_TRANSCRIBED_SENTENCE
+    assert command is mw.MeasurementsWriter
+    assert argument == ""
+    assert cs.is_built(command, "Results...")
 
 
 def test_the_two_doors_this_row_needed_left_the_no_caller_here_list_to_get_here():

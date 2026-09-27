@@ -74,6 +74,16 @@ class Marshal(QObject):
     #: (`OpenDialog.java:172-180`), so what crosses the seam is three strings out and
     #: two back. `ui/open_dialog.py` owns both ends.
     file_dialog = Signal(object)
+    #: `(title, directory, fileName, box)` — the *writing* chooser, and a second signal
+    #: rather than a mode flag on the one above. `SaveDialog.save` hands the platform a
+    #: `FileDialog` constructed with `FileDialog.SAVE` (`SaveDialog.java:192`) where
+    #: `OpenDialog.open` constructs the default LOAD one, and Qt's two static convenience
+    #: calls are likewise different functions — `getSaveFileName` asks the shell for the
+    #: overwrite prompt AWT's SAVE mode asks for, and `getOpenFileName` has none to ask
+    #: for. A single slot branching on the box's keys is exactly the shape `dialog` and
+    #: `file_dialog` were deliberately not folded into, and this is the third of them.
+    #: `ui/save_dialog.py` owns both ends ([#482](https://github.com/aseeber/PyFiji/issues/482)).
+    save_file_dialog = Signal(object)
     #: `(box)` and `(box)` — the fourth and fifth backwards seams, and the first pair that
     #: is not a window at all. `QClipboard` belongs to `QGuiApplication` and is thread-affine
     #: like every other Qt object, so `Edit ▸ Copy to System` and

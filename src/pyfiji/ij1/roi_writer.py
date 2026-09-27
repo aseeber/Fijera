@@ -94,7 +94,7 @@ import pathlib
 
 from pyfiji.ij1 import plugin_filter, roi_encoder
 from pyfiji.ij1.ij import IJ
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.save_dialog import SaveDialog
 
 #: `RoiWriter.setup`'s return value, `DOES_ALL+ROI_REQUIRED+NO_CHANGES` (`:21`) — the same
 #: three flags `xy_writer.SETUP_FLAGS` carries, one props line below this row.
@@ -107,33 +107,20 @@ from pyfiji.ij1.shortfall import NotTranscribed
 SETUP_FLAGS = (plugin_filter.DOES_ALL + plugin_filter.ROI_REQUIRED
                + plugin_filter.NO_CHANGES)
 
-#: The mechanism the row waits on. One sentence, spelled once, so the class door and the row
-#: door cannot drift — `avi_writer.NOT_TRANSCRIBED_SENTENCE`'s contract.
+#: **There is no `NOT_TRANSCRIBED_SENTENCE` here any more.** It read *"ij.io.SaveDialog,
+#: which RoiWriter.saveRoi:42 opens as SaveDialog("Save Selection...", name, ".roi") as the
+#: fourth statement of the method and the first a click cannot do -- the only gap this row
+#: has"*, and [#482](https://github.com/aseeber/PyFiji/issues/482) built that chooser. The
+#: clause *"the only gap this row has"* was the claim under test and it held: with `:42`
+#: transcribed the method runs to `:51` and the row writes, so the sentence is deleted rather
+#: than reworded and `_refuse` with it.
 #:
-#: `ij.io.SaveDialog` is first because that is what `command_survey.MECHANISM_NAMES` matches
-#: on, and a sentence that buried it would drop the row out of the mechanism queue silently.
-#: Like `xy_writer`'s and unlike `xy_coordinates`', there is no second mechanism to describe
-#: after it: this class builds no dialog.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.io.SaveDialog, which RoiWriter.saveRoi:42 opens as "
-    'SaveDialog("Save Selection...", name, ".roi") as the fourth statement of the method '
-    "and the first a click cannot do -- the only gap this row has, with write_roi below "
-    "transcribed under it over a RoiEncoder graded byte for byte since #123, and the row "
-    "itself graded whole by docs/wayfinder/roi-writer-reference.tsv")
+#: Kept in prose because the shape is worth one paragraph: a refusal sentence that names
+#: exactly one thing is a prediction, and this is what it looks like when it comes true.
 
 #: `:49`'s suffix, and it is written down once because two statements read it — the test at
 #: `:49` and the arithmetic at `:50`, which is `name.length()-4` and not a `lastIndexOf`.
 ROI_EXTENSION = ".roi"
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `avi_writer._refuse`'s contract and `xy_writer._refuse`'s after it: `MENU_GAPS` hands its
-    value to `NeedsMechanism`, which wraps it in *"PyFiji has no … yet"*, and a second
-    spelling inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 
 
 def default_name(imp) -> str:
@@ -212,44 +199,61 @@ class RoiWriter:
         self.imp = imp                                             # :20
         return SETUP_FLAGS                                         # :21
 
-    def run(self, ip=None):
-        """RoiWriter.run, `:24-33` — one call in a `try`, and `ip` is ignored.
+    def run(self, plane=None, *, roi=None, mask=None, snapshot=None):
+        """RoiWriter.run, `:24-33` — one call in a `try`, and the processor is ignored.
 
-        Ignored exactly as ij1 ignores it: `NO_CHANGES` is why the runner hands this filter a
-        processor it will not touch, and the whole of the work is on `imp`.
+        Ignored exactly as ij1 ignores its `ip`: `NO_CHANGES` is why the runner hands this
+        filter a processor it will not touch, and the whole of the work is on `imp`. The
+        keyword arguments are `PlugInFilterRunner._call`'s contract
+        (`plugin_filter_runner.py:733`) and not ij1's; `writer.Writer.run` carries the
+        account of what a missing one costs, which is a `TypeError` swallowed into `IJ.log`
+        by `Executer.run`'s `catch (Throwable)` and a row that reports success having done
+        nothing.
 
-        **The `catch` is transcribed and cannot fire through this door**, which is
-        `CONTEXT.md`'s twelfth caution rather than a dead arm: ij1's `catch (IOException)`
-        wraps the whole of `saveRoi`, write included, and PyFiji's `save_roi` stops at the
-        chooser four statements before the write. So the arm is reachable from `write_roi`'s
-        callers and not from here, and `tests/test_roi_writer.py` grades it by supplying the
-        `OSError` this door cannot produce. `IOException` is `OSError` for the reason
+        **The `catch` was transcribed and unreachable through this door until
+        [#482](https://github.com/aseeber/PyFiji/issues/482)**, because `save_roi` stopped
+        at the chooser four statements above the write. The chooser exists now and the whole
+        of `saveRoi` runs, so the arm is live from here as well as from `write_roi`'s other
+        callers — and `tests/test_roi_writer.py`'s substituted `OSError` is now one way of
+        reaching a thing rather than the only one. `IOException` is `OSError` for the reason
         `binary_processor.py:241` fixes `IllegalArgumentException` as `ValueError`: the class
         is the one cell no port can match and the sentence is the one it can.
         """
         try:
-            return self.save_roi(self.imp)                         # :26
+            self.save_roi(self.imp)                                # :26
         except OSError as e:                                       # :27
             msg = str(e)                                           # :28
             if not msg:                                            # :29-30
                 msg = repr(e)                                      # :30
             IJ.error("ROI Writer", msg)                            # :31
-            return None
+        return None
 
     def save_roi(self, imp):
-        """`saveRoi(ImagePlus)`, `:35-52`, down to the chooser at `:42`.
+        """`saveRoi(ImagePlus)`, `:35-52` — **whole**, since #482 built the chooser at `:42`.
 
-        Three statements above it and all three are here — which is one more than the sibling
-        row has, and the extra one is `default_name`, whose value the chooser is the only
-        reader of. The null check raises before the chooser is reached, so a caller with no
-        selection gets ij1's own answer rather than the refusal; that is the only way this
-        method ever returns something other than the refusal.
+        Three statements above the chooser and all three are here; the extra one over the
+        sibling row is `default_name`, whose value the chooser is the only reader of. The
+        null check raises before the chooser is reached, so a caller with no selection gets
+        ij1's own `IllegalArgumentException` rather than a dialog.
+
+        **`:43-45` is the cancel and it is a bare `return`**, which is why this method can
+        finish having written nothing: `sd.getFileName()` is null and `:46`'s
+        `getDirectory()` is never reached. `write_roi` below is `:47-51`, and the rename it
+        performs is why saving the same untouched selection twice writes two different files
+        — [#430](https://github.com/aseeber/PyFiji/issues/430)'s finding, which this row
+        now reaches for real.
         """
         roi = imp.roi                                              # :36
         if roi is None:                                            # :37-38
             raise ValueError("ROI required")
-        default_name(imp)                                          # :39-41
-        _refuse()                                                  # :42
+        name = default_name(imp)                                   # :39-41
+        sd = SaveDialog("Save Selection...", name, ROI_EXTENSION)  # :42
+        name = sd.get_file_name()                                  # :43
+        if name is None:                                           # :44
+            return None                                            # :45
+        directory = sd.get_directory()                             # :46
+        write_roi(imp, directory + name)                           # :47-51
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -259,9 +263,15 @@ class RoiWriter:
 #: the label reaches the menu through the props table `menus.py` already reads and this file
 #: adds no item to it. `save15` one line below is `xy_writer`'s row, which landed first.
 #:
-#: **`MENU_GAPS` and no `MENU_ROWS`**: the row does not run, so there is nothing for
-#: `BUILT_LABELS` to be a subset of. Everything below the chooser is `write_roi`, which a
-#: caller reaches directly — the shape `avi_writer.MENU_GAPS` states, in the same submenu.
-MENU_GAPS = {
-    "Selection...": NOT_TRANSCRIBED_SENTENCE,                      # IJ_Props.txt save14
+#: **`MENU_ROWS` and no `MENU_GAPS` since #482**: the chooser at `:42` was the only gap this
+#: row had, so the row runs and the argument is the props table's empty one. `write_roi`
+#: stays a module function with its own door, because that is where `roi_encoder`'s graders
+#: reach it and a door below the chooser is not a door the chooser closed.
+MENU_ROWS = {
+    "Selection...": "",                                            # IJ_Props.txt save14
 }
+
+MENU_COMMAND = RoiWriter
+
+#: The one row, because it is built.
+BUILT_LABELS = tuple(MENU_ROWS)

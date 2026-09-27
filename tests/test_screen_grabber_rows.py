@@ -725,7 +725,15 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # comment predicted, and the first from a ticket whose mechanism is a **selection class**
     # rather than a window or a widget. Same reading as #318's entry above: the pin is on the
     # vocabulary and the line above it is what keeps this row's half of it checkable.
-    assert len(cs.MECHANISM_NAMES) == 38
+    # **38 -> 46 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, the fourth edit
+    # this line's own comment predicted and the only one so far that is a *net* of two
+    # movements: one name retired and nine declared, because `ij.io.SaveDialog` was built and
+    # the ten `File ▸ Save As` rows behind it came out on nine encoder names. Same reading as
+    # #318's and #367's entries above — the pin is on the vocabulary and the line above it
+    # keeps this row's half checkable — with one addition this commit makes visible for the
+    # first time: **the vocabulary can shrink**, so a pin that only ever went up was recording
+    # a habit rather than a rule.
+    assert len(cs.MECHANISM_NAMES) == 46
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

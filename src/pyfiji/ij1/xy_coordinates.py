@@ -110,7 +110,7 @@ from pyfiji.ij1.ij import IJ, d2s
 from pyfiji.ij1.image_plus import (COLOR_RGB, GRAY32, java_float_string,
                                    java_int_cast)
 from pyfiji.ij1.results_table import ResultsTable
-from pyfiji.ij1.shortfall import NotTranscribed
+from pyfiji.ij1.save_dialog import SaveDialog
 
 #: The charset `new PrintWriter(OutputStream)` writes, which is the platform's default and
 #: **not** UTF-8 — `Cp1252` on this desktop, recorded as `env.file.encoding`.
@@ -144,28 +144,37 @@ DARK_GRAY = (64, 64, 64)
 #: turn this row green.** The full-image door would still stop at `:59`. That is the property
 #: `MECHANISM_NAMES`' own comment records for four other names, `ij.gui.MultiLineLabel`
 #: included, and `docs/wayfinder/xy-coordinates-rows.md` §7 has both measurements.
+#: **Rewritten by [#482](https://github.com/aseeber/PyFiji/issues/482), and the old sentence
+#: predicted its own replacement in its last clause**: *"landing this chooser alone leaves a
+#: click with no selection stopping thirty statements earlier"*. That is exactly what
+#: happened. The chooser at `:86` and `:144` is built, `saveSelectionCoordinates` runs whole,
+#: and the full-image door — the one a click with no selection takes — stops at
+#: `addMessage:59` as predicted. So the row keeps a gap and the gap changed its name.
+#:
+#: The **door** the queue counts is the one a click takes with the reference's specimen,
+#: which carries a rectangle; that door runs now. The row is still `MENU_GAPS` because the
+#: *other* door refuses, and a row is in the queue if any door of it is — which is the same
+#: rule `analyzer.MENU_GAPS`' `Measure` entry states for one label at two paths.
 NOT_TRANSCRIBED_SENTENCE = (
-    "ij.io.SaveDialog, which XYCoordinates.run:86 opens as "
-    'SaveDialog("Save Coordinates as Text...", imp.getTitle(), ".txt") thirteen statements '
-    "after the dialog and sixteen before the writing loop, and which "
-    "saveSelectionCoordinates:144 opens again with .csv -- the one gap neither door of this "
-    "row avoids, with write_coordinates and write_selection_coordinates below transcribed "
-    "under it. A second absence stands in front of it on the full-image door: addMessage:59 "
-    "passes a seven-line string, which GenericDialog.java:794-795 builds a multi-line message "
-    "label for instead of a Label, and ij1/generic_dialog.py:1879-1886 refuses that at layout "
-    "-- so landing this chooser alone leaves a click with no selection stopping thirty "
-    "statements earlier")
+    "ij.gui.MultiLineLabel, which XYCoordinates.run reaches at addMessage:59 with a "
+    "seven-line string -- GenericDialog.java:794-795 builds a multi-line message label for "
+    "such a string instead of a Label, and ij1/generic_dialog.py:1879-1886 refuses that at "
+    "layout, thirteen statements above the chooser. #482 built that chooser and both writing "
+    "doors under it, so this row's selection door runs whole and its full-image door stops "
+    "thirty statements earlier than it used to -- which is the sentence this one replaced "
+    "saying in advance what it would leave behind")
 
 
-def _refuse(sentence=None):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `avi_writer._refuse`'s contract, and `thread_lister._refuse`'s before it: `MENU_GAPS`
-    hands its value to `NeedsMechanism`, which wraps it in *"PyFiji has no … yet"*, and a
-    second spelling inside the method body is how the two drift.
-    """
-    raise NotTranscribed(
-        f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE if sentence is None else sentence} yet")
+#: **`_refuse` was deleted by #482 and its absence is the finding.** It existed so that the
+#: class door and the row door could not drift, and after the chooser landed there is no
+#: statement in this module that raises at all: the full-image door's gap is
+#: `generic_dialog`'s, raised one module over at layout, and the row door's sentence names
+#: the same thing so the two still agree — by citation now rather than by a shared constant.
+#:
+#: That is a weaker join and it is written down rather than papered over:
+#: `tests/test_xy_coordinates.py` asserts that a click with no selection raises from
+#: `generic_dialog` and that `MENU_GAPS`' value names `ij.gui.MultiLineLabel`, which is the
+#: pair a shared `_refuse` used to make true by construction.
 
 
 # `java_int_cast` — `(int)` of a `float`, `:126`: truncation toward zero, `0` for NaN,
@@ -503,17 +512,39 @@ class XYCoordinates:
         imp = IJ.get_image()                                       # :24
         if takes_selection_door(imp):                              # :25-28
             return self.save_selection_coordinates(imp)            # :29-30
-        if read_dialog(imp) is None:                               # :32-84
+        answers = read_dialog(imp)                                 # :32-84
+        if answers is None:                                        # :74
             return None                                            # :75
-        _refuse()                                                  # :86
+        background, invert_y, suppress, process_stack = answers
+        sd = SaveDialog("Save Coordinates as Text...", imp.title, ".txt")   # :86
+        name = sd.get_file_name()                                  # :87
+        if name is None:                                           # :88
+            return None                                            # :89
+        directory = sd.get_directory()                             # :90
+        write_coordinates(imp, directory + name, background, invert_y,      # :91-136
+                          suppress, process_stack)
+        return None
 
     def save_selection_coordinates(self, imp):
-        """`saveSelectionCoordinates(ImagePlus)`, `:143-172`, down to the chooser at `:144`.
+        """`saveSelectionCoordinates(ImagePlus)`, `:143-172` — **whole**, since #482.
 
         The chooser is the method's **first** statement, so unlike the other door there is
         nothing above it to transcribe and `write_selection_coordinates` is everything below.
+
+        **`.csv` and not `.txt`** (`:144` against `:86`), which is the one argument the two
+        doors of this row disagree about and the reason a click with a selection writes a
+        differently-named file from a click without one. The extension reaches
+        `SaveDialog.setExtension` only on the GUI arm; under a macro's `path=` both doors
+        return whatever was asked for, which is why the reference's two cases differ by
+        content and not by name.
         """
-        _refuse()                                                  # :144
+        sd = SaveDialog("Save Coordinates as Text...", imp.title, ".csv")   # :144
+        name = sd.get_file_name()                                  # :145
+        if name is None:                                           # :146
+            return None                                            # :147
+        directory = sd.get_directory()                             # :148
+        write_selection_coordinates(imp, directory + name)         # :149-172
+        return None
 
 
 # ---------------------------------------------------------------------------
