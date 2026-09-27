@@ -852,10 +852,10 @@ POPULATION = {
     # whole-group and per-field — and the answer is unchanged: what decides this figure is
     # *whether the gate is tallied per key or counted in a local*, and nothing whatever about
     # how much is gated or at what granularity.
-    "sites": 131,
-    "groups": 106,
-    "files": 67,
-    "accumulators": 31,
+    "sites": 132,
+    "groups": 107,
+    "files": 68,
+    "accumulators": 33,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -944,8 +944,8 @@ POPULATION = {
     # **#445 moves them by one**, the thirty-eighth: `stack-labeler-env.tsv` is new and
     # `stack_labeler_survey.read_reference` keys on nothing, the same shape a twenty-eighth
     # time running.
-    "measured": 101,
-    "tables": 101,
+    "measured": 102,
+    "tables": 102,
     "colliding": 1,
 }
 

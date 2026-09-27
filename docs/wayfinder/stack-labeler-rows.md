@@ -126,10 +126,10 @@ Three consequences, and the first is the one worth stating plainly:
    click through the menu never gets there, because `MENU_GAPS` answers before `Executer`
    builds the class; the distinction matters to the survey and to anything that drives the
    class directly.
-2. **`port_barrier --method StackLabeler.showDialog` reads `refuses` with 269 refusals
+2. **`port_barrier --method StackLabeler.showDialog` reads `refuses` with 270 refusals
    behind it**, none of them this module's — the walk reaches them through `GenericDialog`.
    A static reachability walk cannot see a `try/except`, so that verdict is right about the
-   barrier and says nothing about where the row stops. `tools/port_barrier.py:1775` records
+   barrier and says nothing about where the row stops. `tools/port_barrier.py:1817` records
    the whole per-method reading.
 3. **`:149`'s veto is the one path past `:158` that does not refuse there.**
    `if (gd.invalidNumber()) return false;` is set by `getNextNumber` and by nothing else, so

@@ -1828,7 +1828,7 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: what made it worth checking rather than assuming. **`setup` and `getString` are
 #: `unresolved` because the walk meets a dispatch it cannot follow** —
 #: `image_stack.stack_of(imp)` in both — and neither reaches a raise. And **`showDialog`
-#: reads `refuses` with 269 refusals behind it**, none of them this module's: the walk
+#: reads `refuses` with 270 refusals behind it**, none of them this module's: the walk
 #: reaches them through `GenericDialog`, and the one that actually fires is caught.
 #: `generic_dialog.finalize_recording:1581-1586` beeps and logs whatever a `DialogListener`
 #: throws — ij1's own arrangement, transcribed — so the `:158` raise does not leave
@@ -1836,8 +1836,8 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: reachability walk cannot see a `try/except`, which is why that verdict is right about the
 #: barrier and says nothing about where the row stops.
 #: `docs/wayfinder/stack-labeler-rows.md` §3 is the argument.
-MODULES = 241               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 287         # defs with a reachable-in-body `raise NotTranscribed`
+MODULES = 242               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 288         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

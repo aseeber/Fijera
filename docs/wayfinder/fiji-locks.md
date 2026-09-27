@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 65 |
+| neither | nothing shared | 66 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -932,6 +932,37 @@ that is new. A run that left batch mode *on* would pass the window check and the
 instrument in a shared JVM silently stop showing windows — a hazard whose only symptom is
 success, which is the shape `docs/agents/measuring.md` §1 says to read back rather than assume.
 Findings in `docs/wayfinder/stack-plotter-rows.md`.
+
+**65 → 66 with [#445](https://github.com/aseeber/PyFiji/issues/445)**,
+`tools/stack_labeler_reference.js`, a **thirty-seventh** consecutive **neither** — and it is in
+the bucket for a reason the entry above had to *engineer*. `StackLabeler` is an
+`ExtendedPlugInFilter`, so nothing in the row it measures calls `show()` at all: the class
+draws into an `ImageProcessor` the filter runner already owns, and the oracle constructs its own
+processors and reads pixels back off them. Where #389 needed a reflected
+`Interpreter.setBatchMode(true)` to keep a `show()` off the screen, this one needs nothing,
+because there is no window in the row to suppress.
+
+That makes it the plainer of the two and worth recording as the contrast rather than as another
+tally mark: the *neither* bucket now holds instruments for two different reasons — the row never
+had a window, and the row's window was diverted — and only the second kind owes a post-condition
+about the diversion.
+
+This entry still carries **four**, and they are not #389's four. `stack_labeler_survey.measure`
+reads `windows.open` and `ij.instance` as everything here does, and then `prefs.loaded` and
+`prefs.foreign`, which is #367's pair rather than #389's `batch.mode`. It owes that pair for the
+reason #367 did and one this row makes sharper: `dialogItemChanged:164` **writes** a preference
+key as part of the row under measurement, so a `prefs.loaded` taken from the table's size at exit
+would fire on the oracle's own write. It is therefore read off `keysBefore`, and `prefs.foreign`
+is the half that still asks the question `keysAfter` would have — each case removes what it wrote
+in its own `finally`, and a run that left a key behind is refused. Two instruments in this bucket
+can hold four post-conditions and share only two of them; the count is not the reading, the
+question each one asks is.
+
+One thing it does share with #389 is that the measurement reaches AWT: `getStringWidth` rasterises
+glyphs onto a `BufferedImage`'s `Graphics2D` (`ImageProcessor.java:1615-1620`). That is headless
+Java2D and not a desktop — no window is realised and no pointer is taken — which is why a row
+whose whole finding is *this measurement is a rasterisation* still books neither lock.
+Findings in `docs/wayfinder/stack-labeler-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

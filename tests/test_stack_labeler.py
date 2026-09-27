@@ -457,7 +457,7 @@ def test_the_glyph_term_wins_on_ten_of_the_widths_the_reference_measured(referen
     assert "antialiased text not supported on 16 and 32 bit images" in java(IP_JAVA, 1406, 1407)
 
 
-def test_the_advance_table_would_have_been_right_on_the_other_182(reference):
+def test_the_advance_table_would_have_been_right_on_the_other_198(reference):
     """The honest half: `metricBounds` **is** the advance sum, and it is the answer 198 times.
 
     So a transcription built on `src/pyfiji/ij1/font_advances.txt` would have been green on

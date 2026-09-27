@@ -32,7 +32,7 @@ censuses — a gate that is not printed is a gate nobody re-examines.
 **The three listener fields are the measured price of the refusal**, which is the reason they
 are in the reference at all rather than being left out of the drive: `maxWidth` is what
 `drawLabel:232` right-aligns every label against, and `docs/wayfinder/stack-labeler-rows.md`
-§5 reads the ten-slice case off the `ten` specimen's cell.
+§6 reads the ten-slice case off the `ten` specimen's cell.
 """
 from __future__ import annotations
 
