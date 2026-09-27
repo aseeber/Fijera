@@ -12,8 +12,10 @@ Four tiers, failing differently on purpose.
   chunk's payload outlives the chunk, a 16-bit movie is windowed by frame 1, and the macro
   options string is rewritten twice without the recorder hearing.
 - **Against ij1's source** — the shape of the class, at the lines this module cites.
-- **Against the menu** — the row is registered at the props entry the module names, it refuses
-  at `ij.io.SaveDialog`, and it is the twelfth row of that submenu to do so.
+- **Against the menu** — the row is registered at the props entry the module names, and since
+  #482 built the chooser it is `an unbuilt arm` rather than a mechanism gap: it reaches
+  `write_image` and stops at `ARM_GAPS["flatten"]`, because the reference's specimen carries
+  an overlay.
 
 **The mutation pass is here rather than in a probe.** `MUTANTS_WORTH` applies six one-decision
 changes to the shipped module and reads the number of reference cells each moves off the
@@ -52,6 +54,21 @@ ROW_KEYS = [(r["specimen"], r["compression"]) for r in REFERENCE]
 ROWS = {k: r for k, r in zip(ROW_KEYS, REFERENCE)}
 UNGATED = [k for k in ROW_KEYS if ROWS[k]["gated"] == "-" and ROWS[k]["compression"] != "bogus"]
 GATED = [k for k in ROW_KEYS if k not in UNGATED]
+
+
+def _overlaid_specimen():
+    """One specimen with a **showing overlay**, which is the reference's own precondition.
+
+    `command-effects.tsv`' row for this label was recorded on an image carrying
+    `ovl=1:4,4,8,8`, and that is the fact that decides which arm `write_image` takes.
+    Built here rather than in the survey because the survey measures `writeImage` with a
+    path in hand and this is about the row above it.
+    """
+    from pyfiji.ij1.roi import Roi
+
+    imp = aws.image_of("fast8")
+    imp.overlay = [Roi(4, 4, 8, 8)]              # `command_survey.precondition`'s own
+    return imp
 
 
 def java_lines():
@@ -599,18 +616,21 @@ def test_the_three_compression_constants_are_the_four_character_codes_they_claim
 
 
 # ------------------------------------------------------------------------- 5. the registry
-def test_the_row_is_registered_at_save08_and_names_the_chooser():
-    """One label, with its trailing space, and the mechanism `MECHANISM_NAMES` declares.
+def test_the_row_is_registered_at_save08_and_is_an_unbuilt_arm():
+    """One label, with its trailing space, and the bucket #482 left it in.
 
-    The sentence is never spelled here: `mechanism_named` is asked, which is the same
-    function `report_mechanism_queue` grades every live refusal with.
+    The sentence it used to carry claimed *"the chooser is the whole of what this row waits
+    on"*. The chooser landed, `run` runs whole, and the row stops inside `write_image` — so
+    it leaves the mechanism queue without turning green, because a statement-level refusal
+    inside a transcribed method is `executer`'s `UNBUILT_ARM` and not a mechanism.
     """
-    assert set(aw.MENU_GAPS) == {"AVI... "}
-    sentence = aw.MENU_GAPS["AVI... "]
-    assert executer.MECHANISM_GAPS["AVI... "] is sentence
-    assert cs.mechanism_named(sentence) == "ij.io.SaveDialog"
-    assert not sentence.endswith(".")
-    assert " " in sentence, "a value with a space is exempt from claim_audit's last-dot split"
+    assert set(aw.MENU_ROWS) == {"AVI... "}
+    assert not hasattr(aw, "MENU_GAPS")
+    assert aw.BUILT_LABELS == (), "registered, reached, and refusing inside what it reached"
+    assert "AVI... " not in executer.MECHANISM_GAPS
+    command, argument = executer.COMMANDS["AVI... "]
+    assert command is aw.AVI_Writer and argument == ""
+    assert not cs.is_built(command, "AVI... ")
 
 
 def test_the_props_entry_is_the_label_with_its_trailing_space():
@@ -621,19 +641,33 @@ def test_the_props_entry_is_the_label_with_its_trailing_space():
     props = (pathlib.Path(aw.__file__).parent / "IJ_Props.txt").read_text(encoding="utf-8")
     assert 'save08="AVI... ",ij.plugin.filter.AVI_Writer' in props
     assert 'import11="AVI...",ij.plugin.AVI_Reader' in props
-    assert "AVI... " in aw.MENU_GAPS and "AVI..." not in aw.MENU_GAPS
+    assert "AVI... " in aw.MENU_ROWS and "AVI..." not in aw.MENU_ROWS
     assert "AVI..." in avi_reader.MENU_GAPS and "AVI... " not in avi_reader.MENU_GAPS
-    assert aw.MENU_GAPS["AVI... "] != avi_reader.MENU_GAPS["AVI..."], (
+    assert cs.mechanism_named(avi_reader.MENU_GAPS["AVI..."]) is not None, (
         "one space apart, two submenus, two mechanisms — and `writer.MENU_GAPS`' own comment "
         "had them the wrong way round until #410")
 
 
-def test_a_click_refuses_and_says_the_same_sentence_as_the_row():
-    """One raiser, two doors — `thread_lister._refuse`'s contract."""
+def test_a_click_reaches_write_image_and_stops_at_the_arm_the_specimen_needs():
+    """The row door, driven the way the runner drives it, on the reference's own specimen.
+
+    Two things are asserted and the second is the finding. `run` reaches `write_image`, which
+    is what #482 bought; and it stops at `ARM_GAPS["flatten"]` rather than at the chooser,
+    because a **showing overlay** sends `writeImage:337-351` through
+    `setPositionWithoutUpdate` and `ColorProcessor(imp.getImage())` instead of through the
+    pixels. The sentence this row used to carry said the chooser was its only gap. It was
+    not, and only running the row could say so.
+    """
+    # The options string is the reference's own shape and it is load-bearing twice over:
+    # `show_dialog` reads its two fields off `Macro.getOptions` (`:116-117`) and returns
+    # false without one, and `isMacro` reads `path=` so the chooser answers without a
+    # toolkit. Both are what a driven row gets and neither is what a bare call gets.
+    macro.set_options("path=/nowhere/o.avi compression=None")
     writer = aw.AVI_Writer()
+    writer.setup("", _overlaid_specimen())
     with pytest.raises(NotTranscribed) as caught:
         writer.run(None)
-    assert aw.MENU_GAPS["AVI... "] in str(caught.value)
+    assert aw.ARM_GAPS["flatten"] in str(caught.value)
     assert str(caught.value).startswith("PyFiji has no ")
 
 
@@ -665,8 +699,11 @@ def test_the_submenu_now_has_thirteen_rows_waiting_on_one_chooser():
     # tree since #327 and what the row needed was two doors onto it, which is the same shape
     # #430 found in `roi_encoder` and is starting to look like the rule for this submenu
     # rather than the exception.
-    assert len(waiting) == 15
-    assert "AVI... " in waiting
+    # **Fifteen to zero with [#482](https://github.com/aseeber/PyFiji/issues/482)**, which
+    # built the chooser all five classes were waiting on. The count was derived every time,
+    # which is the only reason this paragraph can end rather than gaining a sixth entry.
+    assert waiting == []
+    assert "AVI... " not in executer.MECHANISM_GAPS
 
 
 def test_the_setup_flags_are_the_pair_the_other_save_as_rows_use():
@@ -681,8 +718,11 @@ def test_the_setup_flags_are_the_pair_the_other_save_as_rows_use():
 def test_the_module_leaves_one_place_a_refusal_is_authored():
     """`port_barrier` counts where a refusal is *written*, and this module writes one.
 
-    Three callers reach `_refuse` — the row's door, the compressed arm and the composite
-    guard — and the pin does not move for any of them, which is the convention since #306.
+    Three callers reach `_refuse` — the compressed arm, the composite guard and, since #482,
+    `run`'s `:95`, which is where a **click** lands now that the chooser below it works. The
+    row's own door is a `MENU_ROWS` entry and has no sentence to say, so `_refuse`'s default
+    argument went with that caller and a new one arrived above it; the pin does not move for
+    any of the three, which is the convention since #306.
     """
     source = io.open(aw.__file__, encoding="utf-8", newline="").read()
     assert source.count("raise NotTranscribed") == 1

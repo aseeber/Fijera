@@ -32,9 +32,11 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
 ===============================================
 * **`ij.io.SaveDialog`** — the no-argument `saveAsTiff()` (`:86-94`) goes through
   `getPath`, which is a modal file chooser forking on `Prefs.useJFileChooser` exactly as
-  `OpenDialog` does. `ij1/open_dialog.py` refuses the same fork by name for
-  [#61](https://github.com/aseeber/PyFiji/issues/61); this is its sibling. The *dispatch*
-  the dialog feeds is transcribed, so only the chooser is missing.
+  `OpenDialog` does. **Built by
+  [#482](https://github.com/aseeber/PyFiji/issues/482)** as `ij1/save_dialog.py`, the
+  sibling of the fork `ij1/open_dialog.py` settled for
+  [#61](https://github.com/aseeber/PyFiji/issues/61) — so `getPath` below is a
+  transcription rather than a refusal, and `File ▸ Save As ▸ Tiff...` runs.
 * **`ij.io.RoiEncoder`** — `fi.roi` (`:117`) and `fi.overlay` (`:118`). **No longer
   refused**: [#123](https://github.com/aseeber/PyFiji/issues/123) built
   `ij1/roi_encoder.py`, and the reference's two `group=gap` rows — a rectangle's 128
@@ -55,6 +57,19 @@ WHAT IS REFUSED, AND WHY EACH REFUSAL IS NARROW
   transcribed, because every one of them is `getPath` and a dispatch and the class beyond
   the chooser is never reached from a click: `File ▸ Save As` is eleven rows and one
   dialog, which is what `writer.NOT_TRANSCRIBED` now says eleven times.
+
+EVERY `getPath` IS FOLLOWED BY `if (path==null) return false`, AND ELEVEN WERE MISSING
+======================================================================================
+ij1 writes that guard after each of the eleven `getPath` calls — `:88-89`, `:350-352`,
+`:376-378` and so on — and it is what a **cancelled** chooser does: the method returns
+false and writes nothing. PyFiji had dropped all eleven, and could, because `get_path`
+raised: a statement below an unconditional raise cannot be wrong.
+
+[#482](https://github.com/aseeber/PyFiji/issues/482) built the chooser and the eleven became
+reachable in one commit. The first test to substitute a cancelling dialog got a `TypeError`
+out of `open(None, "wb")` — a Python-level crash where ij1 returns `False` quietly — so the
+guards are here now, one per arm. **An unreachable statement is not a transcribed one**, and
+the eleven were the largest single block of that in this file.
 
 THE ELEVEN ROWS OF `File ▸ Save As` THAT ARE THIS CLASS MEET ONE GAP, AND TWO OF THEM DO NOT
 ============================================================================================
@@ -81,6 +96,7 @@ import os
 
 from pyfiji.ij1 import (composite_image, file_info as fi_mod, prefs, roi_encoder,
                         tiff_encoder)
+from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -156,9 +172,11 @@ class FileSaver:
             if (path==null) return false;
             if (fi.nImages>1) return saveAsTiffStack(path); else return saveAsTiff(path);
 
-        so calling it with no path reaches `get_path`, which refuses at `SaveDialog`. The
-        dispatch itself is here rather than behind that refusal, so a runner that later
-        supplies a dialog gets a tested branch.
+        so calling it with no path reaches `get_path`, which opened a `SaveDialog` and is
+        the statement this method spent from #89 to #482 refusing at. The dispatch was kept
+        here rather than behind that refusal *"so a runner that later supplies a dialog gets
+        a tested branch"* — which it now does: `File ▸ Save As ▸ Tiff...` runs through this
+        line and `docs/wayfinder/save-dialog.md` §4 grades the cell it produces.
 
         The path arm's own order is worth keeping: `fi.info`, then the slice label, then
         the description, then the plot, ROI, overlay and properties, and only then the
@@ -171,6 +189,8 @@ class FileSaver:
         """
         if path is None:                                           # :87-89
             path = self.get_path("TIFF", ".tif")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         if self.fi.n_images > 1:                                   # :90-93, :99-100
             return self.save_as_tiff_stack(path)
 
@@ -420,6 +440,8 @@ class FileSaver:
         """
         if path is None:                                           # :287
             path = self.get_path("TIFF/ZIP", ".zip")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_zip")
 
     def save_as_gif(self, path=None) -> bool:
@@ -435,6 +457,8 @@ class FileSaver:
         """
         if path is None:                                           # :350
             path = self.get_path("GIF", ".gif")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_gif")
 
     def save_as_jpeg(self, path=None) -> bool:
@@ -449,12 +473,16 @@ class FileSaver:
         """
         if path is None:                                           # :376-377
             path = self.get_path(f"JPEG ({get_jpeg_quality()})", ".jpg")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_jpeg")
 
     def save_as_bmp(self, path=None) -> bool:
         """FileSaver.saveAsBmp, the dialog arm at `:397-403`, path arm at `:406-410`."""
         if path is None:                                           # :398
             path = self.get_path("BMP", ".bmp")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_bmp")
 
     def save_as_pgm(self, path=None) -> bool:
@@ -473,12 +501,16 @@ class FileSaver:
         if path is None:                                           # :418-419
             extension = ".pnm" if self.imp.bit_depth() == 24 else ".pgm"
             path = self.get_path("PGM", extension)
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_pgm")
 
     def save_as_png(self, path=None) -> bool:
         """FileSaver.saveAsPng, the dialog arm at `:437-443`, path arm at `:446-450`."""
         if path is None:                                           # :438
             path = self.get_path("PNG", ".png")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_png")
 
     def save_as_fits(self, path=None) -> bool:
@@ -498,6 +530,8 @@ class FileSaver:
             return False
         if path is None:                                           # :456
             path = self.get_path("FITS", ".fits")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_fits")
 
     def save_as_raw(self, path=None) -> bool:
@@ -513,6 +547,8 @@ class FileSaver:
         """
         if path is None:                                           # :482
             path = self.get_path("Raw", ".raw")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         if self.imp.stack_size() == 1:                             # :485-488
             return self._refuse_format("save_as_raw")
         return self._refuse_format("save_as_raw_stack")
@@ -529,6 +565,8 @@ class FileSaver:
         """
         if path is None:                                           # :577
             path = self.get_path("Text", ".csv")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_text")
 
     def save_as_lut(self, path=None) -> bool:
@@ -552,6 +590,8 @@ class FileSaver:
             return False                                           # :614
         if path is None:                                           # :616
             path = self.get_path("LUT", ".lut")
+            if path is None:                                       # a cancel: ij1's own
+                return False
         return self._refuse_format("save_as_lut")
 
     # -- refusals ----------------------------------------------------------
@@ -582,7 +622,7 @@ class FileSaver:
         IJ.error("FileSaver", msg)                                 # :711
 
     def get_path(self, kind, extension):
-        """FileSaver.getPath, FileSaver.java:71-81 — the `SaveDialog`, refused by name.
+        """FileSaver.getPath, FileSaver.java:71-81 — **built** by #482, and it writes two fields.
 
             name = imp.getTitle();
             SaveDialog sd = new SaveDialog("Save as "+type, name, extension);
@@ -592,19 +632,37 @@ class FileSaver:
             imp.startTiming();
             return directory+name;
 
-        Everything except the middle three lines is transcribable and none of it is worth
-        having without them, so this raises rather than half-existing. `SaveDialog` forks
-        on `Prefs.useJFileChooser` (`SaveDialog.java:33`, `:51`) exactly as `OpenDialog`
-        does — the same bit, measured **clear** on this install
-        (`prefs.JFILE_CHOOSER_BIT`), so the arm somebody eventually builds is the AWT
-        one. `ij1/open_dialog.py` refuses the reading half for #61 and this is the pair.
+        Refused by name from #89 to
+        [#482](https://github.com/aseeber/PyFiji/issues/482), which built
+        `ij1/save_dialog.py`. Three things the transcription makes visible that the refusal's
+        one sentence did not:
+
+          * **`name` and `directory` here are the `FileSaver`'s own fields** (`:29-30`), not
+            locals, and they are what `_update_imp` (`:676-699`) later writes into the
+            image's `FileInfo`. So a chooser is what makes `File ▸ Save As ▸ Tiff...` rename
+            the window: the row's committed cell moves `img.title`, `img.fi` and `titles` for
+            that reason and not because the encoder touched them.
+          * **The dialog's title is `"Save as "+type`** — `Save as Tiff`, not the static
+            `SaveDialog.getPath`'s literal `"Save As"`. `SaveDialog.isMacro` looks the title
+            up as a macro key *first* (`SaveDialog.java:61`) and trims it at the first space,
+            so the two entry points differ on screen and are **one key**, `save`, to a macro.
+            `tests/test_save_dialog.py` asserts that over all seven titles in the tree; this
+            bullet claimed the opposite until the test asked.
+          * **`imp.startTiming()` at `:79`** is on the success path only, which is why a
+            cancelled save leaves the previous command's elapsed time in place. Not
+            transcribed: PyFiji has no `ImagePlus.startTiming`, and the substitution
+            `binner.py:288` and `convolver.py:361` both made — a `time.monotonic()` local —
+            has nothing to be local to here, because the only reader is an `IJ.showTime` in a
+            *later* method of a class that does not call one.
         """
-        raise NotTranscribed(
-            f"FileSaver.getPath(\"{kind}\", \"{extension}\") needs ij.io.SaveDialog "
-            "(FileSaver.java:71-81), a modal file chooser forking on "
-            "Prefs.useJFileChooser at SaveDialog.java:33 and :51 — the sibling of the "
-            "OpenDialog fork ij1/open_dialog.py refuses for #61. Pass a path: every one "
-            "of smFRETanalyzer's twelve call sites does, and saveAsTiff(path) is built")
+        name = self.imp.title                                      # :72
+        sd = SaveDialog(f"Save as {kind}", name, extension)        # :73
+        self.name = sd.get_file_name()                             # :74
+        if self.name is None:                                      # :75
+            return None                                            # :76
+        self.directory = sd.get_directory()                        # :77
+        # `:79`, `imp.startTiming()`. Named in the docstring above.
+        return self.directory + self.name                          # :80
 
     def _save_roi_and_overlay(self) -> None:
         """`fi.roi` and `fi.overlay`, FileSaver.java:117-118 — `ij.io.RoiEncoder`.
@@ -752,19 +810,35 @@ class FileSaver:
 
     # -- the ten formats that are not built --------------------------------
     def save(self) -> bool:
-        """FileSaver.save, FileSaver.java:42-69 — `File ▸ Save`, and it needs two dialogs.
+        """FileSaver.save, FileSaver.java:42-69 — `File ▸ Save`, and **the two gaps moved**.
 
-        A `GenericDialog` to confirm an overwrite (`:54-59`) and, on every other path,
-        `saveAsTiff()`'s `SaveDialog`. The *decision* it makes is transcribable and
-        useless alone, so it is refused whole: `Commands("save")`'s row is not this
-        ticket's.
+        Until [#482](https://github.com/aseeber/PyFiji/issues/482) this named a
+        `GenericDialog` overwrite prompt (`:54-59`) and `ij.io.SaveDialog` beyond it. The
+        chooser is built, so the reading is now narrower and stranger: `:68`'s else and
+        `:65`'s single-image resave are both `saveAsTiff`, which runs, and what is left is
+
+          * **`:55`'s message**, `"…" already exists.\nDo you want to replace it?` — a
+            **two-line** string, which `GenericDialog.java:794-795` gives an
+            `ij.gui.MultiLineLabel` and `generic_dialog.py:1879-1886` refuses at layout. So
+            the prompt is not missing because it is a dialog; it is missing because of the
+            newline in it.
+          * **`:63`'s `IJ.saveAs(imp, "tif", path)`**, which every image with more than one
+            slice takes instead of `:65` — a dispatcher this port has no line of, five
+            statements past a chooser that now works.
+
+        Still refused **whole** rather than built down to the first gap, and the reason is
+        the same one it always was: the decision `:44-48` makes is four reads of a `FileInfo`
+        and is useless without a statement that writes. What changed is that the sentence can
+        now say which two statements those are.
         """
         raise NotTranscribed(
-            "FileSaver.save (FileSaver.java:42-69) is File ▸ Save's own logic: it "
-            "resaves in place when the title still matches the original FileInfo and "
-            "otherwise falls back to saveAsTiff(), and both arms need a dialog — a "
-            "GenericDialog to confirm the overwrite at :54-59 and ij.io.SaveDialog "
-            "beyond it. Use save_as_tiff(path)")
+            "FileSaver.save (FileSaver.java:42-69) is File ▸ Save's own logic: it resaves "
+            "in place when the title still matches the original FileInfo and otherwise "
+            "falls back to saveAsTiff(). #482 built the chooser under that fallback and "
+            "two statements are left — the overwrite prompt at :53-59, whose addMessage "
+            "string has a newline in it and so wants an ij.gui.MultiLineLabel, and "
+            "IJ.saveAs(imp, \"tif\", path) at :63, the arm every stack takes. Use "
+            "save_as_tiff(path)")
 
 
 #: The `FileSaver` methods that write a format PyFiji does not encode, each with the ij1

@@ -494,7 +494,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: The uniformity is worth the same reading #426's entry gave its own: +30 on 22 mechanisms and
 #: +6 on 27 is one change sitting *above* the mechanisms, not thirty-three separate ones, and
 #: identifying which rows moved is a `--witness` per row rather than a reading of this table.
-DIGEST = "132db5c78f24fad3976ff25a4569f4fd2c4ced62b9dfd2afec7717ba0620a763"
+DIGEST = "0e6724c0f4b338037e610eca83a3fa23feafe6e78850afe83792ea3ad8f26a8e"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -527,8 +527,66 @@ ENTRY_FALLBACK = ("run", "setup")
 #: The keys are checked against `MECHANISM_NAMES` in both directions, which is that table's own
 #: retirement rule one tool over: a mechanism paid and a mechanism created both go red here.
 SITES: dict[str, frozenset[tuple[str, str]]] = {
-    "ij.io.SaveDialog": frozenset({
-        ("ij.io.SaveDialog", "<init>"),                       # SaveDialog.java:25,45
+    # `ij.io.SaveDialog` was the first entry of this table and stood here until
+    # [#482](https://github.com/aseeber/PyFiji/issues/482) built the class; its node was
+    # `("ij.io.SaveDialog", "<init>")`, both constructors. Retired with its
+    # `MECHANISM_NAMES` entry, which is the `vocabulary` clause's second direction and only
+    # the **second** subtraction this asset has recorded — #406's was the first, and that one
+    # was a rename where this is a payment.
+    #
+    # The nine below are where the ten `File ▸ Save As` rows stop instead, and **seven of the
+    # nine need a substitute node for one reason: ij1 reaches those classes by *name*.**
+    # `FileSaver.saveAsGif:361` is `IJ.runPlugIn("ij.plugin.GifWriter", path)`, and five more
+    # are the same statement with a different string. A call graph built from source cannot
+    # follow a string to a class, so the honest node is the **dispatching statement's own
+    # method** — `("ij.io.FileSaver", "saveAsGif")` — which is one-to-one with the mechanism
+    # because each `saveAs*` dispatches to exactly one writer and to nothing else.
+    #
+    # That was found by running it rather than by reasoning: the first spelling here used
+    # `("ij.plugin.BMP_Writer", "run")` and the walk answered *"no path on this arm"* for six
+    # of the nine, **unsealed**, so the `second-reading` clause fired at a reading that was
+    # blind rather than at a port that was wrong. `GridBagLayout's column-growth pass` is the
+    # precedent for a substitute and this is the same trade one degree less severe: there the
+    # substitute over-reports, here it reports the reachable end of an edge whose far side the
+    # tool cannot see.
+    #
+    # `ij.io.TextEncoder` joins them for a second reason: `saveAsText:592` constructs it
+    # directly and then calls `write` on the **local**, which the resolver cannot type — so
+    # the constructor is the reachable node and the write is not. `ij.io.ImageWriter` needs
+    # none of this, which is why it is the one name of the nine with a node inside its own
+    # class and two rows behind it.
+    "ij.plugin.GifWriter": frozenset({
+        ("ij.io.FileSaver", "saveAsGif"),                     # dispatch, FileSaver.java:361
+    }),
+    "ij.plugin.JpegWriter": frozenset({
+        ("ij.io.FileSaver", "saveAsJpeg"),                    # dispatch, FileSaver.java:391
+    }),
+    "ij.plugin.BMP_Writer": frozenset({
+        ("ij.io.FileSaver", "saveAsBmp"),                     # dispatch, FileSaver.java:408
+    }),
+    "ij.plugin.PNG_Writer": frozenset({
+        ("ij.io.FileSaver", "saveAsPng"),                     # dispatch, FileSaver.java:448
+    }),
+    "ij.plugin.PNM_Writer": frozenset({
+        ("ij.io.FileSaver", "saveAsPgm"),                     # dispatch, FileSaver.java:431
+    }),
+    "ij.plugin.FITS_Writer": frozenset({
+        ("ij.io.FileSaver", "saveAsFits"),                    # dispatch, FileSaver.java:466
+    }),
+    "ij.io.TextEncoder": frozenset({
+        ("ij.io.TextEncoder", "<init>"),                      # TextEncoder.java:16, from :592
+    }),
+    "ij.io.ImageWriter": frozenset({
+        ("ij.io.ImageWriter", "write"),                       # ImageWriter.java:272
+    }),
+    # **A substitute node**, and the second entry of this table to need one. The mechanism is
+    # `java.util.zip.ZipOutputStream`, which is the JDK's and has no node in ij1's class
+    # graph; `GridBagLayout's column-growth pass` is the precedent and its comment carries
+    # the argument. The site is the ij1 method that does the wrapping, so the walk reaches the
+    # mechanism exactly when it reaches the one statement that needs it — which is a *closer*
+    # substitute than that entry's, because `saveAsZip` has no other purpose.
+    "FileSaver.saveAsZip's ZipOutputStream wrap": frozenset({
+        ("ij.io.FileSaver", "saveAsZip"),                     # FileSaver.java:286,295
     }),
     "a modal message box": frozenset({
         ("ij.IJ", "showMessageWithCancel"),                   # IJ.java:876
@@ -1145,7 +1203,39 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # `captureImage` — with three menu rows hung off them. `Hotkeys`' two labels on one
           # branch is the same distinction seen at the other end, and the reading it produces
           # is the same: `partial == guarded` exactly, so the completions buy nothing here.
-          "java.awt.Robot")
+          "java.awt.Robot",
+          # [#482](https://github.com/aseeber/PyFiji/issues/482)'s **eight**, and they are the
+          # first arrivals here that say more about this tuple than about themselves.
+          #
+          # One ticket paid `ij.io.SaveDialog` — eighteen labels, the second-largest name the
+          # queue had — and the ten `File ▸ Save As` rows that were behind it came out the
+          # other side on nine names, eight of which reach exactly one row. So the largest
+          # single movement in this table's history was also the largest addition this set has
+          # had, and the two facts are one fact: **a broad mechanism is often a narrow one
+          # wearing the name of the thing in front of it.** Eighteen rows looked like one wide
+          # gap and were one chooser and nine private encoders.
+          #
+          # `ij.io.ImageWriter` is the exception and the control: two rows (`Raw Data...` and
+          # `LUT...`, a header-less write and a 768-byte palette), so it stays broad, and it is
+          # also the one of the nine whose `SITES` node is inside its own class rather than a
+          # substitute. Narrowness and reachability turned out to travel together here, which
+          # is not a rule and is worth one line in case it happens again.
+          #
+          # Each is narrow by the same grep `Menus.uninstallPlugin` and `drawColorBar` were:
+          # `IJ.runPlugIn("ij.plugin.GifWriter"` and its five siblings have one call site each
+          # in the whole tree, `new TextEncoder(` has one, and `saveAsZip`'s stream wrap has
+          # nowhere else to be. Unlike `drawColorBar`'s, these greps are over a **string**
+          # rather than a symbol — which is the same blindness that made the substitute nodes
+          # necessary, read from the other side, and the reason to expect these memberships to
+          # be durable: a string nothing else spells cannot gain a second caller by accident.
+          "FileSaver.saveAsZip's ZipOutputStream wrap",
+          "ij.io.TextEncoder",
+          "ij.plugin.BMP_Writer",
+          "ij.plugin.FITS_Writer",
+          "ij.plugin.GifWriter",
+          "ij.plugin.JpegWriter",
+          "ij.plugin.PNG_Writer",
+          "ij.plugin.PNM_Writer")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
 #: the row**, and this constant is where the difference shows: it was `1` from
@@ -1210,7 +1300,13 @@ GROUND_TRUTH: dict[str, tuple[int, int]] = {
 #: Four of #150's five hand-written citations, re-derived. `--check` asserts the *hop*, not the
 #: whole path, because BFS may legitimately route round a tie and the hop is what the citation is.
 DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
-    "Tiff...": ("ij.io.SaveDialog", ("ij.io.FileSaver", "getPath")),
+    # **`Tiff...`/`ij.io.SaveDialog` stood here from #150 to
+    # [#482](https://github.com/aseeber/PyFiji/issues/482)**, deriving through
+    # `("ij.io.FileSaver", "getPath")`. The mechanism is built and the row runs, so the
+    # citation has nothing left to derive; `Gif...` inherits the slot because it is the same
+    # hop one method over — `FileSaver.saveAsGif` is where the eleven-armed `Writer` chain
+    # sends it, and what lies past it is the encoder rather than the chooser.
+    "Gif...": ("ij.plugin.GifWriter", ("ij.io.FileSaver", "saveAsGif")),
     "Reset... ": ("a modal message box", ("ij.plugin.Options", "reset")),
     "Remove Shortcut...": ("a modal message box", ("ij.plugin.Hotkeys", "removeHotkey")),
     "Stack to Images": ("a modal message box", ("ij.plugin.StackEditor", "convertStackToImages")),
@@ -1227,7 +1323,24 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: PyFiji's own call graph instead, so the witness survives, and what was pinned as a known defect
 #: is now pinned as the thing that must keep working. Same pair, opposite sense; a stale exemption
 #: outliving its reason is `check_clauses`' own `RED_ON_PURPOSE` caution one tool over.
-SEALED_KEEPS = ("Tiff...", "ij.io.SaveDialog")
+#: **And the clause below predicted its own successor.** It ended *"either `port_barrier` now
+#: calls `FileSaver.saveAsTiff` a barrier, or the port has built `ij.io.SaveDialog` and this
+#: pin retires with `SEALED_KEEPS`"* — and
+#: [#482](https://github.com/aseeber/PyFiji/issues/482) built it. The pair moves rather than
+#: the pin being deleted, because the *shape* #193 pinned is still here and is still the only
+#: thing that tells the two boundaries apart: a row whose witness passes **through** a
+#: `FileSaver` method the port transcribes and refuses one call below. `saveAsTiff` was that
+#: method until its refusal was paid; `saveAsRaw` is it now.
+#:
+#: **`Gif...` was tried first and does not work, which is a reading of the substitute nodes.**
+#: `ij.plugin.GifWriter`'s site *is* `("ij.io.FileSaver", "saveAsGif")` — the dispatcher, because
+#: ij1 reaches that class by string — so the witness is two hops and its last hop is the
+#: barrier itself. A walk may **enter** a barrier node; what it may not do is pass through one.
+#: So sealing the method cannot delete a witness that ends there, and the pin would have been
+#: green under exactly the defect it exists to catch. `ij.io.ImageWriter` is the one of #482's
+#: nine names whose node is inside its own class, so its witness has a hop *past* `FileSaver`
+#: and the clause has something to lose.
+SEALED_KEEPS = ("Raw Data...", "ij.io.ImageWriter")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob

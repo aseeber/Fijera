@@ -133,10 +133,18 @@ BUCKETS = ("name:local", "name:imported", "self:method", "attr:imported",
 
 VERDICTS = ("built", "refuses", "unresolved", "absent")
 
-#: The witness this whole ticket is about: `FileSaver.saveAsTiff` must **not** be a barrier, and it
-#: must not be one for the *refusal* reason rather than for want of resolution. Pinned as a pair so
-#: that a port which later builds `SaveDialog` turns this red instead of silently sealing again.
-WITNESS = ("FileSaver", "saveAsTiff", "refuses")
+#: The witness this whole ticket is about: the named method must be a barrier for the *refusal*
+#: reason rather than for want of resolution. Pinned as a pair so that a port which later builds
+#: the mechanism behind it turns this red instead of silently sealing again.
+#:
+#: **And that is exactly what happened.** It was `FileSaver.saveAsTiff` from #193 until
+#: [#482](https://github.com/aseeber/PyFiji/issues/482) built `ij.io.SaveDialog`, which is the
+#: outcome the sentence above anticipated — the method still reads `refuses`, because a dozen
+#: things below it do, but the refusal it was pinned *for* is paid and the verdict had stopped
+#: meaning what the pin says. `saveAsRaw` is the same shape one argument over: transcribed by
+#: `claim_audit`, refusing one call below at `_refuse_format`, and the method
+#: `mechanism_reach.SEALED_KEEPS` now seals to delete its witness. Nine more stand behind it.
+WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 
 #: Where the package's own numbers sit today. Pins, so that a port landing a module moves them
 #: visibly; each is asserted in `--check` and printed by `--census`.
@@ -1836,9 +1844,21 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: reachability walk cannot see a `try/except`, which is why that verdict is right about the
 #: barrier and says nothing about where the row stops.
 #: `docs/wayfinder/stack-labeler-rows.md` §3 is the argument.
-MODULES = 242               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 288         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#482](https://github.com/aseeber/PyFiji/issues/482) moved all three at once, and it is
+#: the first commit that moved `REFUSING_DEFS` *down* while adding modules.** Two `.py` files
+#: arrived — `ij1/save_dialog.py` and `ui/save_dialog.py` — and eleven refusals left: the five
+#: `_refuse` helpers `roi_writer`, `xy_writer`, `measurements_writer`, `xy_coordinates` and
+#: `avi_writer` kept beside a `MENU_GAPS` sentence each, `file_saver.get_path`'s, and the arms
+#: those five guarded. The two new modules put three back — `save_dialog.j_save`,
+#: `save_dialog._replace_file_dialog` and `SaveDialog._save`'s no-listener guard — so the net
+#: is 288 → 286 across a ticket whose whole subject was building something.
+#:
+#: That is the shape worth naming: **a chooser is not one refusal, it is the reason eleven
+#: other functions had one.** A tool that counted only the module it landed would have
+#: predicted 291.
+MODULES = 244               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 286         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

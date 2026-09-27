@@ -542,11 +542,17 @@ def test_the_colour_map_puts_each_eight_bit_value_in_the_high_byte():
 # ---------------------------------------------------------------------------
 # 5. the refusals, each naming one class
 # ---------------------------------------------------------------------------
-def test_the_no_argument_arm_refuses_at_save_dialog_and_the_dispatch_is_still_built():
-    """`saveAsTiff()` is `getPath` plus a dispatch, and only the chooser is missing."""
-    with pytest.raises(NotTranscribed, match="ij.io.SaveDialog"):
+def test_the_no_argument_arm_reaches_the_chooser_and_the_dispatch_is_still_built():
+    """`saveAsTiff()` is `getPath` plus a dispatch, and since #482 only the *dialog* is.
+
+    The class is transcribed and this census installs no toolkit, so the arm gets as far as
+    `SaveDialog.save`'s `:189-236` and stops for want of `ui/save_dialog.install`. Both the
+    single-image and the stack door are driven, because `:90-93`'s dispatch sits **below**
+    the chooser and a guard that moved above it would make one of them silent.
+    """
+    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
         FileSaver(_image()).save_as_tiff()
-    with pytest.raises(NotTranscribed, match="ij.io.SaveDialog"):
+    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
         FileSaver(_image(n=3)).save_as_tiff()
 
 
@@ -636,7 +642,10 @@ def test_the_other_ten_formats_refuse_by_name_when_a_path_is_supplied():
     # generated and the only two that take no path here.
     with pytest.raises(NotTranscribed, match="name= line"):
         saver.serialize()
-    with pytest.raises(NotTranscribed, match="GenericDialog"):
+    # `save()` is still refused whole, and #482 narrowed its sentence rather than paying it:
+    # the chooser under `saveAsTiff()` is built, and what is left is `:55`'s two-line
+    # `addMessage` — an `ij.gui.MultiLineLabel` — and `IJ.saveAs` at `:63`.
+    with pytest.raises(NotTranscribed, match="MultiLineLabel"):
         saver.save()
 
 
@@ -656,7 +665,7 @@ def test_a_virtual_stack_is_refused_at_both_ends():
 # ---------------------------------------------------------------------------
 # 6. the row
 # ---------------------------------------------------------------------------
-def test_the_row_refuses_at_a_save_dialog_and_the_class_is_transcribed():
+def test_the_row_runs_now_and_the_class_behind_it_is_transcribed():
     """`File ▸ Save As ▸ Tiff...` still refuses, and **#106 moved the reason one step in.**
 
     The discipline that table states: a label lands there when its ij1 class exists.
@@ -677,7 +686,8 @@ def test_the_row_refuses_at_a_save_dialog_and_the_class_is_transcribed():
     `tests/test_writer.py` owns the registry. What is left here is the one claim this file is
     about: the class behind the row is transcribed.
     """
-    assert executer.MECHANISM_GAPS["Tiff..."] == "ij.io.SaveDialog"
+    assert "Tiff..." not in executer.MECHANISM_GAPS
+    assert executer.COMMANDS["Tiff..."] == (writer.Writer, "tiff")
     w = writer.Writer()
     # **159, and this line asserted 63 until #87.** `NO_CHANGES` is 128
     # (`PlugInFilter.java:57`) and #89 transcribed the bit's position in the list. The
@@ -700,11 +710,16 @@ def test_the_writers_chain_does_nothing_for_an_unrecognised_argument():
     assert w.run(None) is None
 
 
-def test_the_writers_tiff_arm_reaches_the_dialog_refusal_and_not_an_attribute_error():
-    """With no path there is nowhere to write to, and the refusal says which class."""
+def test_the_writers_tiff_arm_reaches_the_dialog_and_not_an_attribute_error():
+    """With no path and no installed dialog there is nowhere to write to, and it says so.
+
+    `run`'s signature is `PlugInFilterRunner._call`'s and not ij1's, which is why the call
+    below passes the processor positionally: a two-parameter `run` here was a `TypeError`
+    the runner swallowed into `IJ.log` for as long as no row reached it.
+    """
     w = writer.Writer("tiff")
     w.imp = _image()
-    with pytest.raises(NotTranscribed, match="ij.io.SaveDialog"):
+    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
         w.run(None)
 
 

@@ -18,8 +18,9 @@ Four tiers, failing differently on purpose.
   and leaves every line untouched, and the class's own `IllegalArgumentException` cannot be
   reached from the menu it is on.
 - **Against ij1's source** — the shape of the class, at the lines this module cites.
-- **Against the menu** — the row is registered at the props entry the module names, it refuses
-  at `ij.io.SaveDialog`, and it is the fourteenth label on that mechanism.
+- **Against the menu** — the row is registered at the props entry the module names and, since
+  #482 built the chooser at `:32`, it **runs**: `saveXYCoordinates` goes through to
+  `write_xy_coordinates` with a path.
 
 **The mutation pass is here rather than in a probe.** `MUTANTS_WORTH` applies six
 one-decision changes to the shipped module and reads the number of cells each moves off the
@@ -572,72 +573,64 @@ def test_the_two_arms_are_the_lines_the_module_transcribes():
 
 # ---------------------------------------------------------------- 5. against the menu
 def test_the_row_is_registered_at_the_props_entry_the_module_names():
-    """`IJ_Props.txt`'s `save15`, and the label reaches the menu through the props table."""
+    """`IJ_Props.txt`'s `save15`, and since #482 it is a **row** rather than a gap."""
     props = (REPO / "src" / "pyfiji" / "ij1" / "IJ_Props.txt").read_text(encoding="utf-8")
     assert 'save15="XY Coordinates...",ij.plugin.filter.XYWriter' in props
-    assert set(xw.MENU_GAPS) == {"XY Coordinates..."}
-    assert not hasattr(xw, "MENU_ROWS")
+    assert set(xw.MENU_ROWS) == {"XY Coordinates..."}
+    assert not hasattr(xw, "MENU_GAPS")
+    assert xw.BUILT_LABELS == ("XY Coordinates...",)
 
 
-def test_the_row_refuses_at_the_chooser_and_says_so_once():
-    """One sentence, one raiser — `avi_writer._refuse`'s contract.
+def test_the_row_has_no_sentence_left_and_the_statement_it_named_runs():
+    """One sentence, one raiser — `avi_writer._refuse`'s contract, discharged by #482.
 
-    `ij.io.SaveDialog` is first in the sentence because that is what
-    `command_survey.MECHANISM_NAMES` matches on, and a sentence that buried it would drop the
-    row out of the mechanism queue silently.
+    The sentence led with the chooser because that is what
+    `command_survey.MECHANISM_NAMES` matched on, and it claimed that chooser was *the only
+    gap this row has*. The chooser landed and the claim held, so the constant and its raiser
+    are both deleted and what is asserted is the discharge: `:32` reaches a dialog, and
+    with no toolkit installed the refusal names the installer rather than a class.
     """
-    sentence = xw.NOT_TRANSCRIBED_SENTENCE
-    assert sentence.startswith("ij.io.SaveDialog")
-    assert "XYWriter.saveXYCoordinates:32" in sentence
-    assert xw.MENU_GAPS["XY Coordinates..."] is sentence
-    roi = xws.make_roi("rect")
-    imp = _blank_image()
-    imp.roi = roi
+    assert not hasattr(xw, "NOT_TRANSCRIBED_SENTENCE")
+    assert not hasattr(xw, "_refuse")
+    import numpy as np
+
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    imp = ImagePlus.from_array("blank", np.zeros((4, 4), dtype=np.uint8))
+    imp.roi = xws.make_roi("rect")
     with pytest.raises(NotTranscribed) as excinfo:
         xw.XYWriter().save_xy_coordinates(imp)
-    assert str(excinfo.value) == f"PyFiji has no {sentence} yet"
+    assert "ui/save_dialog.install" in str(excinfo.value)
 
 
-def test_the_chooser_entrys_labels_are_counted_off_the_queue_and_not_off_a_sentence():
-    """`ij.io.SaveDialog` now holds **sixteen** labels, thirteen of them `File ▸ Save As`.
+def test_the_chooser_entry_is_gone_from_the_queue_and_this_row_was_one_of_the_eighteen():
+    """The entry held **eighteen** labels, and #482 paid all eighteen in one commit.
 
-    Derived rather than recited, and that is worth a paragraph. The ordinals in
-    `tests/test_command_registry.py`'s queue comments do **not** all count the same thing —
-    #410's *"eleven rows to twelve"* is this submenu's rows, #339's *"twelve labels to
-    thirteen"* is the whole entry — so an arrival that added its own ordinal to the sequence
-    would be extending a run of numbers that were never one series. `cs.live_refusals()` is
-    what owns the count; this test reads it, and the two figures below say which is which.
+    Derived rather than recited, which is what this test was always for: the ordinals in
+    `tests/test_command_registry.py`'s queue comments do not all count the same thing, so an
+    arrival that added its own to the sequence would be extending a run of numbers that were
+    never one series. `cs.live_refusals()` owns the count and this reads it — and it now
+    reads zero, which is the one number in that series nobody had to add.
     """
     labels = {label for label, mechanism in cs.live_refusals().items()
-              if "ij.io.SaveDialog" in mechanism}
-    assert "XY Coordinates..." in labels
-    # **Sixteen to seventeen with [#430](https://github.com/aseeber/PyFiji/issues/430)**, which
-    # is `save14` — the props line directly above this row's — and takes `File ▸ Save As` from
-    # thirteen to fourteen. Derived here for the same reason it was derived then, so a pin that
-    # had been a recital would have needed editing and this one needed a number.
-    #
-    # **Seventeen to eighteen with [#373](https://github.com/aseeber/PyFiji/issues/373)**,
-    # `save16`, the props line directly *below* this row's, and `File ▸ Save As` from fourteen
-    # to fifteen. Three tickets, three consecutive props lines, and the docstring above did not
-    # have to be edited once — which is what the paragraph was arguing for.
-    assert len(labels) == 18
-    save_as = labels - {"Save", "Install... ", "Save XY Coordinates..."}
-    assert len(save_as) == 15
+              if "ij.io." + "SaveDialog" in mechanism}
+    assert labels == set()
+    assert "XY Coordinates..." not in cs.live_refusals()
 
 
-def test_the_row_is_on_screen_and_does_not_run():
-    """The walk finds the module and the label is registered as a gap rather than as a row.
+def test_the_row_is_on_screen_and_runs():
+    """The walk finds the module and the label is registered as a row rather than a gap.
 
     `MECHANISM_GAPS` is the table the walk *writes*, so reading it here is reading what a
-    click would meet rather than what this module declares — and `COMMANDS` holds the label
-    too, bound to `NeedsMechanism` rather than to a class, which is what *on screen and does
-    not run* means in this registry.
+    click would meet rather than what this module declares — and `COMMANDS` now binds the
+    label to the class rather than to `NeedsMechanism`, which is what *on screen and runs*
+    means in this registry.
     """
-    assert "XY Coordinates..." in cs.live_refusals()
-    assert executer.MECHANISM_GAPS.get("XY Coordinates...") == xw.NOT_TRANSCRIBED_SENTENCE
+    assert "XY Coordinates..." not in executer.MECHANISM_GAPS
     command, argument = executer.COMMANDS["XY Coordinates..."]
-    assert command is executer.NeedsMechanism
-    assert argument == xw.NOT_TRANSCRIBED_SENTENCE
+    assert command is xw.XYWriter
+    assert argument == ""
+    assert cs.is_built(command, "XY Coordinates...")
 
 
 def test_the_reader_of_this_format_is_the_same_label_one_trailing_space_away():

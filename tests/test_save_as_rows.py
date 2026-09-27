@@ -222,7 +222,12 @@ def test_eleven_of_the_submenus_seventeen_ij1_rows_are_one_class():
             if r["path"].startswith("File > Save As >") and r["origin"] == "ij-1.54p.jar"]
     assert len(rows) == 17
     assert sum(r["klass"] == "ij.plugin.filter.Writer" for r in rows) == 11
-    assert "SaveDialog" in writer.MENU_GAPS["Tiff..."]
+    # **`Tiff...` left `MENU_GAPS` at
+    # [#482](https://github.com/aseeber/PyFiji/issues/482)**, which built the chooser its
+    # value named. Eleven rows, ten sentences and one `MENU_ROWS` entry; §4 of this file's
+    # own document is the paragraph that was counting them.
+    assert set(writer.MENU_ROWS) == {"Tiff..."}
+    assert len(writer.MENU_GAPS) == 10 and "Tiff..." not in writer.MENU_GAPS
 
 
 # ------------------------------- 5. nothing else in 1.54p reaches either class, and what follows

@@ -340,6 +340,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import filters as filters_module
     from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows, transformer
     from pyfiji.ij1 import fractal_box_counter, line_graph_analyzer, unsharp_mask
+    from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -429,7 +430,9 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         filler_module.MENU_ROWS) | set(salt_and_pepper.MENU_ROWS) | set(
         background_subtracter.MENU_ROWS) | set(transformer.MENU_ROWS) | set(
         unsharp_mask.MENU_ROWS) | set(fractal_box_counter.MENU_ROWS) | set(
-        fft_filter.MENU_ROWS) | set(line_graph_analyzer.MENU_ROWS), (
+        fft_filter.MENU_ROWS) | set(line_graph_analyzer.MENU_ROWS) | set(
+        writer.MENU_ROWS) | set(roi_writer.MENU_ROWS) | set(xy_writer.MENU_ROWS) | set(
+        avi_writer.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -448,7 +451,12 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "Filter... as of #414, the second row here whose dialog runs inside setup and the "
         "first whose run reads the rectangle the runner hands it, and Analyze Line Graph "
         "as of #429, the first row here that reads none of the runner's three services at "
-        "all because its run discards the processor it is handed")
+        "all because its run discards the processor it is handed, and #482's four writers — "
+        "Tiff..., Selection..., XY Coordinates... and AVI... , the first rows here that ask "
+        "the runner for nothing at all: every one of them carries NO_CHANGES and ignores the "
+        "processor, so what is_filter buys them is the type gate and the ROI_REQUIRED gate "
+        "and no service, which is why their run signatures were wrong for four tickets "
+        "without anything noticing")
     # **[#414](https://github.com/aseeber/PyFiji/issues/414)'s one is `Custom Filter...`'
     # sibling — the second `PlugInFilter` here whose dialog runs inside `setup` — and it is
     # the first row in this union for which the runner's `roi` keyword decides the
@@ -605,7 +613,22 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # it once. It is still a filter by the only question `is_filter` asks, and it is the
     # clearest case for asking that question and no other: nothing about what this class
     # *needs* would have put it here.
-    assert len(filters) == 74
+    #
+    # **78 as of [#482](https://github.com/aseeber/PyFiji/issues/482)**, four rows, and they
+    # go one step past `Analyze Line Graph` on the axis the three entries above opened. That
+    # row asks the runner for neither the rectangle nor the snapshot and is still *handed* a
+    # processor it discards; these four are the writers — `Tiff...`, `Selection...`,
+    # `XY Coordinates...` and `AVI... ` — whose whole job is a `FileSaver` or an encoder call
+    # on `imp`, so the processor is not even discarded, it is a parameter nothing reads.
+    #
+    # **And that is how their signatures were wrong for four tickets.** `Writer.run` took
+    # `(self, ip=None)` where `_call` invokes `run(plane, roi=…, mask=…, snapshot=…)`; no row
+    # of the four had ever reached the runner, because all four were `MENU_GAPS`, so the
+    # `TypeError` waited until the chooser landed and then arrived inside `Executer.run`'s
+    # `catch (Throwable)` as a silent success. A class is a `PlugInFilter` to `is_filter` the
+    # moment it has a `setup`; whether its `run` can be *called* is a different question, and
+    # this union is where the four rows that could not answer it joined.
+    assert len(filters) == 78
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

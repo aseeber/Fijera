@@ -190,9 +190,22 @@ ELSEWHERE = "<refused elsewhere>"
 def _asked(imp, arg):
     """`(asked, returned, error)` for one PyFiji arm, the way the oracle reports one.
 
-    `asked` is `yes` when `FileSaver.get_path` raised — the chooser's own refusal and the
-    only thing in these eleven arms that can raise before a format writer is named. Any
-    other `NotTranscribed` is `REFUSED`, which no committed cell matches.
+    `asked` is `yes` when the arm **reached the chooser**, and what that means changed under
+    it at [#482](https://github.com/aseeber/PyFiji/issues/482) without changing a cell.
+
+    Until then the chooser did not exist and `FileSaver.get_path` raised naming it. The class
+    exists now, and this census still runs with **no toolkit and no macro options** — so
+    `SaveDialog.save` reaches its AWT arm, finds `ui/save_dialog.install` has not run, and
+    refuses there instead. Same reading, four statements further down: the arm got as far as
+    a dialog and there is no dialog. The marker is the arm's own span rather than the class
+    name, because the class name is now in the tree and a substring match on it would go on
+    passing after somebody deleted the transcription.
+
+    **What this census still cannot say, and now could**: `tiff`'s arm has a PyFiji side past
+    the chooser as of #482 — the row writes Fiji's bytes, graded in
+    `tests/test_save_dialog.py` against `command-effects.tsv:70`. Answering `returned` for it
+    here would mean this instrument opening a file, which is a different kind of census; the
+    cell stays `REFUSED` and the grading lives where the write is.
     """
     from pyfiji.ij1 import writer
     from pyfiji.ij1.file_saver import FileSaver
@@ -203,7 +216,7 @@ def _asked(imp, arg):
     try:
         returned = getattr(FileSaver(imp), writer.ARGUMENTS[arg])()
     except NotTranscribed as exc:
-        if "ij.io.SaveDialog" not in str(exc):
+        if "SaveDialog.java:189-236" not in str(exc):
             return ELSEWHERE, ELSEWHERE, ELSEWHERE
         return "yes", REFUSED, REFUSED
     message = IJ.get_error_message()

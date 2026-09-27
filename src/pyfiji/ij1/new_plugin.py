@@ -103,7 +103,7 @@ what is left is one window for nine rows.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import generic_dialog, macro
+from pyfiji.ij1 import generic_dialog, macro, save_dialog
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -176,26 +176,16 @@ def editor_options(name, monospaced=False, menu_bar=True):
     return options
 
 
-def set_extension(name, extension):
-    """SaveDialog.setExtension, SaveDialog.java:81-93 — the whole static.
-
-    Here because `createMacro` is one of its callers (`:94`, `:97`) and PyFiji has no
-    `save_dialog.py`; when one arrives this moves and this docstring goes with it. Transcribed
-    whole rather than as the two branches `createMacro` reaches, because the third — a name
-    whose dot is followed by a **digit**, where ij1 appends instead of replacing so that
-    `image.001` does not become `image.ijm` — is the one a partial copy would silently drop.
-    """
-    if name is None or extension is None or len(extension) == 0:      # :82-83
-        return name
-    dot_index = name.rfind(".")                                       # :84
-    if dot_index >= 0 and (len(name) - dot_index) <= 5:               # :85
-        if dot_index + 1 < len(name) and name[dot_index + 1].isdigit():   # :86
-            name += extension                                         # :87
-        else:
-            name = name[:dot_index] + extension                       # :89
-    elif not name.endswith(extension):                                # :90
-        name += extension                                             # :91
-    return name
+#: `SaveDialog.setExtension` (`SaveDialog.java:81-93`), **and it has moved out of this
+#: module**. It lived here from [#221](https://github.com/aseeber/PyFiji/issues/221) because
+#: `createMacro` is one of its two callers (`:94`, `:97`) and PyFiji had no `save_dialog.py`;
+#: the docstring said *"when one arrives this moves and this docstring goes with it"*, and
+#: [#482](https://github.com/aseeber/PyFiji/issues/482) built the class. Re-exported under the
+#: old name rather than re-spelled, so that `createMacro`'s three call sites and
+#: `SaveDialog.save`'s own `:211` cannot drift apart: there is one function and `compiler.py`'s
+#: `:164` note about hosting a foreign static where its live caller is now names a host that
+#: kept nothing.
+set_extension = save_dialog.set_extension
 
 
 def macro_file_name(type, name):

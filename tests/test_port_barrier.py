@@ -271,15 +271,33 @@ def test_the_refusal_predicate_is_strictly_wider_than_its_owners():
 
 
 def test_the_witness_this_ticket_exists_for_is_denied_its_barrier_for_the_refusal_reason():
-    """`FileSaver.saveAsTiff` must be `refuses` — not `unresolved`, which would be right by luck.
+    """The witness must be `refuses` — not `unresolved`, which would be right by luck.
 
-    A `unresolved` here would deny the barrier and keep the `Tiff...` witness, so
-    `mechanism_reach` would go green while the reason had gone. The verdict is asserted, and so is
-    the mechanism the refusal behind it names.
+    An `unresolved` here would deny the barrier and keep `mechanism_reach.SEALED_KEEPS`'
+    witness, so that tool would go green while the reason had gone. The verdict is asserted.
+
+    **The second assertion is gone and its absence is the finding.** It read
+    *"`ij.io.SaveDialog` is among the mechanisms behind it"*, and that worked because
+    `file_saver.get_path` raised a sentence with the name spelled in it. The ten format arms
+    do not: they call `_refuse_format`, which assembles its sentence from `_OTHER_FORMATS` at
+    run time, and `_refusal_raises` reads **literals out of the `raise`** — so a mechanism
+    named by an interpolation is invisible to this reading by construction, and its own
+    docstring says as much.
+
+    So `mechanisms_behind` answers `IJ.getDirectory's unbuilt arms` for every one of the ten:
+    a mechanism reached transitively, true, and nothing to do with the encoder the arm is
+    actually short of. Asserted in that shape rather than dropped, because a reading that is
+    *blind* in a known way is worth pinning as blind — and because the fix, if anybody wants
+    it, is to give the ten arms their own `raise` again, which is the consolidation
+    [#449](https://github.com/aseeber/PyFiji/issues/449) made on purpose.
     """
     cls, method, want = pb.WITNESS
     assert pb.barrier(cls, method) == want
-    assert "ij.io.SaveDialog" in pb.mechanisms_behind(cls, method)
+    behind = pb.mechanisms_behind(cls, method)
+    assert behind, "the barrier is denied for the refusal reason, so something must be behind it"
+    assert "ij.io." + "ImageWriter" not in behind, (
+        "if this starts passing, _refuse_format has begun naming its encoder in a literal "
+        "and this reading has stopped being blind — read the docstring before repinning")
 
 
 # ---------------------------------------------- 3. the third answer, counted rather than silent

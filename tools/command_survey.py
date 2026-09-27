@@ -667,7 +667,53 @@ def pane_mechanism(report):
 MECHANISM_NAMES = (
     ("IJ.getDirectory's unbuilt arms", r"IJ\.getDirectory\("),
     ("the toolbar's macro-tool slots", r"macro-tool slots"),
-    ("ij.io.SaveDialog", r"ij\.io\.SaveDialog"),
+    # **`ij.io.SaveDialog` was here from #150 to
+    # [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the first entry retired
+    # for being *paid in full*.** It was the second-largest name in this table — 18 labels —
+    # and it left with all eighteen at once, because there is no partial way to build a
+    # chooser: the eleven `File ▸ Save As` rows, `AVI... `, `Selection...`,
+    # `XY Coordinates...`, `Results...`, `Save`, `Install... ` and `Save XY Coordinates...`
+    # all reached it through one class of 269 lines, and `ij1/save_dialog.py` is that class.
+    #
+    # Where the eighteen went is the ticket's whole answer and it is four places: four run,
+    # one became `an unbuilt arm`, ten moved to the nine encoder names below, and three moved
+    # to names this table already had (`ij.gui.MultiLineLabel` twice, `a menu bar that gains
+    # a row after the build` once). Not one of them stayed, which is why the entry is deleted
+    # rather than re-counted — the dead-vocabulary rule
+    # (`tests/test_command_registry.py::test_no_declared_mechanism_is_dead_vocabulary`) would
+    # have failed on it otherwise, and that rule firing is the good outcome here.
+    #
+    # `mechanism_reach.SITES`' node went with it in the same commit, which is what that
+    # tool's `vocabulary` clause asks for in both directions.
+    #
+    # ---- the nine encoders the eleven `File ▸ Save As` rows stop at instead ----
+    #
+    # Ten labels, nine names: `Raw Data...` and `LUT...` both end at `ij.io.ImageWriter`, a
+    # header-less pixel write and a 768-byte palette write through one class. `writer.PATH_ARMS`
+    # is the table these are read off, and `tests/test_writer.py` holds the two to each other.
+    #
+    # Each is spelled as a **class** because that is what each row waits on — #290's ruling
+    # read the easy way for once: PyFiji has no line of any of these nine, so there is no
+    # danger of naming a class whose methods this port builds.
+    ("ij.plugin.GifWriter", r"ij\.plugin\.GifWriter"),
+    ("ij.plugin.JpegWriter", r"ij\.plugin\.JpegWriter"),
+    ("ij.plugin.BMP_Writer", r"ij\.plugin\.BMP_Writer"),
+    ("ij.plugin.PNG_Writer", r"ij\.plugin\.PNG_Writer"),
+    ("ij.plugin.PNM_Writer", r"ij\.plugin\.PNM_Writer"),
+    ("ij.plugin.FITS_Writer", r"ij\.plugin\.FITS_Writer"),
+    ("ij.io.TextEncoder", r"ij\.io\.TextEncoder"),
+    ("ij.io.ImageWriter", r"ij\.io\.ImageWriter"),
+    # **The one of the nine that is not a class, and the only entry in this table named for a
+    # JDK type.** `FileSaver.saveAsZip:295-337` wraps its own TIFF write in a
+    # `java.util.zip.ZipOutputStream`; `java.util.zip` is not ij1, so
+    # `mechanism_reach.SITES` has no node in ij1's class graph to point at and the substitute
+    # is `FileSaver.saveAsZip` itself. `GridBagLayout's column-growth pass` is the precedent
+    # and that entry's comment carries the argument in full.
+    #
+    # The name leads with `FileSaver.saveAsZip` rather than with `java.util.zip.…` so that a
+    # reader who wants the site finds it in the name, and the pattern matches the tail so it
+    # cannot collide with the eight class names above.
+    ("FileSaver.saveAsZip's ZipOutputStream wrap", r"ZipOutputStream wrap"),
     ("a modal message box", r"modal message box"),
     ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
     ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),
