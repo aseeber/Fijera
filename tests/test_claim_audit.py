@@ -1574,18 +1574,52 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             "Plugin" + "Installer.install",
             # **#354's one, and it is `Profiler.doOptions`' shape with the widget in common
             # as well as the shape**: `Analyze ▸ Tools ▸ Calibration Bar...` stops at
-            # `addCheckboxGroup`, its ruling names the method the call sits in so a reader
-            # knows which of that mechanism's four rows the sentence is about, and
-            # `ij1/calibration_bar.py` transcribes that method up to the call — so
-            # `transcribes` answers yes on the commit that wrote the sentence.
+            # **#354's one was `Calibration` + `Bar.showDialog` and
+            # [#378](https://github.com/aseeber/PyFiji/issues/378) replaced it with
+            # `Calibration` + `Bar.run`, which is the first member of this set to be swapped
+            # for another method of its own class.** Every departure above is a sentence
+            # deleted or reworded off a name; this one is a sentence that still names a method
+            # of the same class, thirty statements further down. `Analyze ▸ Tools ▸ Calibration
+            # Bar...` stopped at `addCheckboxGroup`; #378 built that widget for `Scale Bar...`,
+            # the dialog was then laid out and **fits**, and the row re-filed at
+            # `CalibrationBar.run:132` on `ImagePlus.flatten`. `ij1/calibration_bar.py` has a
+            # `def run`, so `transcribes` answers yes on the same commit, exactly as it did for
+            # `show_dialog` before it.
             #
-            # The two are worth reading together, because they are one sentence at two
-            # widths. `Profiler.doOptions` builds sixteen `gd.` calls before its refusal and
-            # this builds eleven; both discard the dialog they built; and both are here for
-            # #340's reason, that the mechanism alone would not say which row. What the pair
-            # adds is that the argument is now **four** rows deep on one mechanism and the
-            # method is still the only thing in the sentence telling them apart.
-            "Calibration" + "Bar.showDialog",
+            # `Profiler.doOptions`' shape is still what it is, and the pair reads differently
+            # now: that entry and this one used to be *one sentence at two widths* on one
+            # mechanism, and paying the mechanism separated them. What survives the separation
+            # is #340's argument — the method is the only thing in either sentence telling a
+            # reader which row it is about — and it survived a change of mechanism, which is a
+            # direction it had not been tested from.
+            "Calibration" + "Bar.run",
+            # **#378's second, and it is `IJ.` + `getDirectory`'s shape — the class/arm gap
+            # #153 ruled on — arriving for the first time since that ruling.** The same
+            # sentence ends *"the arm IJ.isMacro() forces at :106-107"*, and `PROSE_IDENT`
+            # lifts `IJ.isMacro` out of it because `ij1/ij.py` has a `def is_macro`. The name
+            # is not what the row is short of; it is what *chooses* the arm that is. Left in
+            # for #153's reason exactly: excluding it needs a rule that reads granularity out
+            # of English, and a sentence that says which arm its refusal is on is the kind
+            # this repo wants more of.
+            "IJ." + "isMacro",
+            # **#378's third, and it is the one this function's own docstring predicted**:
+            # *"a reader who finds a name here should ask which of the two moved, the sentence
+            # or the tree."* Here it is the **tree**, and no sentence moved at all.
+            # `Image ▸ Stacks ▸ Label...`'s ruling has named
+            # `Image` + `Processor.getStringWidth` since #445 and stayed out of this set the
+            # whole time, because `transcribes` asks whether the port has a `def` of that name
+            # and it did not. #378 needed that method for `Scale Bar...`'s own arithmetic —
+            # `max(advance sum, rasterized ink box)`, and the ink term wins on 71 of 144 — so
+            # `ij1/image_processor.py` grew a `get_string_width` and a sentence written for a
+            # different row in a different submenu joined here on a commit that did not touch
+            # it.
+            #
+            # That is the inverse of `Plugin` + `Installer.install` above, which joined when a
+            # *caller's* sentence was deleted and the class started claiming the name itself.
+            # This one joins with its sentence untouched and its row still refusing, which is
+            # the cleanest instance this set has of a residue that is a fact about the port
+            # rather than about anybody's prose.
+            "Image" + "Processor.getStringWidth",
             # **#410's one, and it is this shape's limit case: the method the sentence names
             # is transcribed and its body is the refusal.**
             # `File ▸ Save As ▸ AVI... ` stops at `ij.io.SaveDialog`, and the ruling says
