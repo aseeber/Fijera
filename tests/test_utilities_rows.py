@@ -145,12 +145,28 @@ def test_a_pyfiji_group_header_is_the_name_alone_and_the_threads_carry_no_priori
     assert "Max Priority:" not in text
 
 
-def test_the_threads_row_refuses_at_its_window_and_names_no_second_mechanism():
+def test_the_threads_row_refuses_above_its_window_and_names_no_second_mechanism():
+    """**The window landed and this row did not**, which is what its sentence predicted.
+
+    Before [#483](https://github.com/aseeber/PyFiji/issues/483) the refusal read *"PyFiji has
+    no a non-image top-level window for ij.text.TextWindow ... and paying it will not make
+    this row faithful"*. #483 paid it. The sentence still names `ij.text.TextWindow` — so
+    `command_survey` still counts this label under the same entry and
+    `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` still groups it under the same class —
+    and what it now says PyFiji has not got is the **`java.lang.ThreadGroup` tree above** the
+    window, which is the half the old sentence's second clause was already about.
+
+    Both substrings are asserted rather than the whole sentence: the class name is what the
+    grouping derives from and the mechanism phrase is what `MECHANISM_NAMES` matches, and a
+    rewrite that dropped either would move a count in another file with nothing here to say
+    so.
+    """
     executer._register_command_modules()
     with pytest.raises(NotTranscribed) as excinfo:
         thread_lister.ThreadLister().run("")
     message = str(excinfo.value)
-    assert "non-image top-level window for ij.text.TextWindow" in message
+    assert "non-image top-level window ij.text.TextWindow" in message
+    assert "java.lang.ThreadGroup" in message
     assert message == f"PyFiji has no {executer.MECHANISM_GAPS['Threads']} yet"
 
 

@@ -88,10 +88,11 @@ WINDOW_HEIGHT = 420
 #: ruling above is stated in this module's docstring and never inside the refusal, which is
 #: `profiler.NOT_TRANSCRIBED`'s rule and #324's before it.
 NOT_TRANSCRIBED_SENTENCE = (
-    "a non-image top-level window for ij.text.TextWindow, which ThreadLister.run "
-    "constructs at :22 as TextWindow(\"Threads\", text, 420, 420) — and paying it will not "
-    "make this row faithful, because the text above it is a java.lang.ThreadGroup tree and "
-    "three of the four fields it prints per thread are Python's while getPriority has no "
+    "java.lang.ThreadGroup tree to fill the non-image top-level window ij.text.TextWindow "
+    "with — #483 built the window ThreadLister.run constructs at :22 as "
+    "TextWindow(\"Threads\", text, 420, 420), and this sentence said before it landed that "
+    "paying it would not make the row faithful; what is left is the text above it, where "
+    "three of the four fields it prints per thread are Python's and getPriority has no "
     "counterpart at all; this module's docstring is the ruling and tests/test_thread_lister.py "
     "measures which fields survive")
 

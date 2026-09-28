@@ -10,9 +10,13 @@ at, and everything above that window is here —
     :43-52  getShortcuts        two Menus tables into one list        transcribed
     :54-76  addShortcutsToVector the decode, the fold, the space      transcribed
     :79     showList            Arrays.sort CASE_INSENSITIVE_ORDER    transcribed
-    :83     showList            new TextWindow(...)                   the row's mechanism
+    :83     showList            new TextWindow(...)                   built, #483
 
-— which makes every line the window would draw computable without it.
+— which made every line the window would draw computable **before** it, and is why
+[#483](https://github.com/aseeber/PyFiji/issues/483) picked this row out of the five that
+named `ij.text.TextWindow`: the other four each say, in the sentence a click showed the user,
+that the window is not all they wait on. `ij1/text_window.py` §WHICH OF THE FIVE is that
+argument; `docs/wayfinder/text-window.md` is the write-up.
 `docs/wayfinder/command-lister-reference.tsv`'s `window` group is those lines as **ij1
 produced them**, and `tests/test_command_lister.py` grades this module against every one.
 How many there are is the install's business rather than this class's — one per key in the
@@ -97,9 +101,8 @@ from __future__ import annotations
 
 from functools import cmp_to_key
 
-from pyfiji.ij1 import menus
+from pyfiji.ij1 import menus, text_window
 from pyfiji.ij1.folder_opener import compare_ignore_case
-from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `KeyEvent.getKeyText` for every key code a `Menus` shortcut table can hold whose answer is
 #: not the character itself. Measured — `docs/wayfinder/command-lister-reference.tsv`'s
@@ -168,37 +171,14 @@ SHORTCUTS_HEADINGS = "Shortcut\tCommand"
 COMMANDS_TITLE = "Commands"
 COMMANDS_HEADINGS = " \tCommand\tPlugin"
 
-#: `:83` — `new TextWindow(title, headings, list2, 600, 500)`. Declared although the refusal
-#: is above them, for `thread_lister.WINDOW_WIDTH`'s reason: a later reader finding them
-#: absent would have to guess whether that was a reading or an oversight.
+#: `:83` — `new TextWindow(title, headings, list2, 600, 500)`. **The two numbers the window
+#: is actually built with as of [#483](https://github.com/aseeber/PyFiji/issues/483)**; they
+#: were declared here while `:83` refused, for `thread_lister.WINDOW_WIDTH`'s reason, and
+#: `ij1/text_window.remembered_geometry` is why they survive to `resize()` rather than being
+#: overridden out of a preferences file: `Keyboard Shortcuts` is none of the three titles
+#: `TextWindow.create:110-122` looks up.
 WINDOW_WIDTH = 600
 WINDOW_HEIGHT = 500
-
-#: The mechanism this row waits on. One sentence, because
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: requires exactly one `MECHANISM_NAMES` entry to match a live refusal — so the reading about
-#: the *content* stays in this module's docstring and never inside the refusal, which is
-#: `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule.
-#:
-#: **It says what paying the window would buy**, which `tools/command_survey.py`'s
-#: `GenericDialog.enableYesNoCancel` entry is the precedent for: here the answer is *the whole
-#: row*, because every line the window draws is built below and graded against ij1's own.
-NOT_TRANSCRIBED_SENTENCE = (
-    "a non-image top-level window for ij.text.TextWindow, which CommandLister.showList "
-    "constructs at :83 as TextWindow(title, headings, list, 600, 500) after sorting the "
-    "lines at :79 — and it is the whole of what this row waits on, because shortcut_lines() "
-    "below builds every line that window would draw and "
-    "docs/wayfinder/command-lister-reference.tsv grades all of them against ij1's own")
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `thread_lister._refuse`'s contract, repeated for its reason: `MENU_GAPS` hands its value
-    to `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second spelling
-    inside a method body is how the two drift apart.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 
 
 def get_key_text(code):
@@ -303,17 +283,21 @@ def sorted_lines(lines):
 def show_list(title, headings, lines):
     """showList, CommandLister.java:78-84 — the sort, then the window.
 
-    Split where the refusal is: `:79` runs and `:83` is the mechanism. That is
-    `hotkeys.list_commands`' split one class over, and it is what lets a test read the text
-    this row would show without the window that would show it.
+    `lines` is sorted **in place**, as `Arrays.sort` does, so a caller holding the list sees
+    the order; the window is then built from the same list. ij1 copies it into an `ArrayList`
+    first (`:80-82`), which is the conversion a Python list does not need.
 
-    `lines` is sorted in place, as `Arrays.sort` does, so a caller holding the list sees the
-    order even though this method goes on to refuse. `title` and `headings` are accepted and
-    unused for the same reason `thread_lister.WINDOW_TITLE` exists: dropping the parameters
-    would hide that `listCommands` and `listShortcuts` pass different ones.
+    `title` and `headings` were accepted and unused while `:83` refused; they are now what
+    the window is built with, and the two call sites pass different ones — which is why they
+    were kept as parameters rather than folded into the constants above.
+
+    Returns the window, which ij1's `TextWindow tw = ...` (`:83`) assigns and then drops on
+    the next line. Returned here because `ij1/` has no other handle on it and a test needs
+    one; that the local is dead in ij1 is the reason nothing else does.
     """
     lines[:] = sorted_lines(lines)                           # :79
-    _refuse()                                                # :83
+    return text_window.open_window(                          # :83
+        title, headings, lines, WINDOW_WIDTH, WINDOW_HEIGHT)
 
 
 def shortcut_lines():
@@ -369,9 +353,9 @@ class CommandLister:
 
         The `else` is not a catch-all the way `Hotkeys.run`'s is: it answers every argument
         that is not `"shortcuts"` with `listCommands`, and no command-table entry carries
-        one. `executer` therefore registers no class for this module at all — `MENU_GAPS`
-        below is the whole declaration — so a click reaches `NeedsMechanism` with the same
-        sentence this door raises.
+        one. `MENU_ROWS` below passes `"shortcuts"`, so a click takes `:15` and the `else`
+        is reachable only from Python — which is what it was before #483 as well, when both
+        arms ended at the same refusal.
         """
         if arg == "shortcuts":                               # :14
             self.list_shortcuts()                            # :15
@@ -379,25 +363,47 @@ class CommandLister:
             self.list_commands()                             # :17
 
     def list_shortcuts(self):
-        """listShortcuts, CommandLister.java:34-41 — the lines, then the window."""
+        """listShortcuts, CommandLister.java:34-41 — the lines, then the window.
+
+        **`shortcut_lines` sorts and `show_list` sorts again.** That is ij1's too: `:35-39`
+        hands `showList` an unsorted array and `:79` sorts it, while `shortcut_lines` sorts
+        because its other caller is a test asking what the window draws. Sorting a sorted
+        list is the price of that method being readable on its own, and
+        `folder_opener.compare_ignore_case` is a total order, so the second pass moves
+        nothing.
+        """
         lines = shortcut_lines()                             # :35-39
-        show_list(SHORTCUTS_TITLE, SHORTCUTS_HEADINGS, lines)  # :40
+        return show_list(SHORTCUTS_TITLE, SHORTCUTS_HEADINGS, lines)  # :40
 
     def list_commands(self):
-        """listCommands, CommandLister.java:20-32 — the other one, and no row reaches it."""
+        """listCommands, CommandLister.java:20-32 — the other one, and no row reaches it.
+
+        Built and unreachable from the bar, which it was before #483 as well; what changed
+        is that it now opens a window rather than raising. The module docstring says which
+        class the row called *List Commands* actually belongs to.
+        """
         lines = command_lines()                              # :21-30
-        show_list(COMMANDS_TITLE, COMMANDS_HEADINGS, lines)  # :31
+        return show_list(COMMANDS_TITLE, COMMANDS_HEADINGS, lines)  # :31
 
 
 # ---------------------------------------------------------------------------
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one label this class answers, and it is a `MENU_GAPS` entry rather than a `MENU_ROWS`
-#: one: `MENU_ROWS` is the table of labels a click *runs*, and this one ends at a window.
-#: `thread_lister.MENU_GAPS` and `image_info`'s are the precedent for a module that declares
-#: gaps and no rows — **and no `MENU_COMMAND`**, which `executer._register_module` reads as a
-#: module whose labels all refuse (`calibrator` is where that shape is spelled out).
-MENU_GAPS = {
-    "List Shortcuts": NOT_TRANSCRIBED_SENTENCE,   # IJ_Props.txt shortcuts04
+#: The one label this class answers. **A `MENU_ROWS` entry as of
+#: [#483](https://github.com/aseeber/PyFiji/issues/483)**, where it was a `MENU_GAPS` one for
+#: the whole of this module's history: `MENU_ROWS` is the table of labels a click *runs*, and
+#: this one now ends in a window rather than in front of it.
+#:
+#: The argument is `ij.plugin.CommandLister("shortcuts")` in `command-inventory.tsv:735`, and
+#: it is the value here rather than `""` because `run:14` branches on it and the `else` is
+#: dead from every row in the bar — see `run`.
+#:
+#: **No `BUILT_LABELS`**, which `executer.ROW_DECLARATIONS` requires only of a module whose
+#: `MENU_ROWS` holds more than one label; this one holds one.
+MENU_ROWS = {
+    "List Shortcuts": "shortcuts",                # IJ_Props.txt shortcuts04
 }
+
+#: The class those labels run — `executer.ROW_DECLARATIONS`' second name.
+MENU_COMMAND = CommandLister

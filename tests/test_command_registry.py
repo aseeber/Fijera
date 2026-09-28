@@ -1420,7 +1420,12 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # names — ten on nine new encoder entries and three on names this table already had. So a
     # ticket that paid one mechanism moved this number by five, not by eighteen, and the
     # difference between those two figures is the whole of what the queue counts.
-    assert sum(counts) == len(live) == 132, (
+    # **132 -> 131 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, one label off
+    # `a non-image top-level window` — `Plugins ▸ Shortcuts ▸ List Shortcuts`. A mechanism
+    # ticket whose entry holds five labels naming the class it built and which frees one of
+    # them, for the reason `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` derives: the other
+    # four each say in their own sentence that the class is not all they wait on.
+    assert sum(counts) == len(live) == 131, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
