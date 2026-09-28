@@ -712,7 +712,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # builds a **writer** adds to this list by construction, because what a writer moves is
     # the directory and that is the key nothing here produces. `tests/test_save_dialog.py`
     # derives `Tiff...`'s `files=` term by hand for exactly that reason.
-    assert len(unanswerable) == 60, "built rows with an unanswerable key in their cell"
+    #
+    # **60 -> 61 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, and the one row
+    # is `Plugins ▸ Shortcuts ▸ List Shortcuts`, whose whole cell is `wins=`. So the sentence
+    # above generalises the way a one-instance reading usually does not: **a ticket that
+    # builds a *window* adds to this list by construction too**, for the identical reason a
+    # writer does — what a window moves is `WindowManager.getNonImageTitles()`, and that is a
+    # key `cs.PRODUCED` refuses. `tests/test_text_window.py` §5 derives that row's `wins=`
+    # delta by hand, exactly as `tests/test_save_dialog.py` derives `Tiff...`'s `files=`.
+    #
+    # Two landings, two mechanisms, one shape: the keys this serialiser cannot produce are the
+    # keys that live *outside* the image, and both of the mechanisms paid so far move one.
+    assert len(unanswerable) == 61, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -743,6 +754,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Install...", "Inverse FFT", "LUT... ",
                              # #406's one -- see the docstring's thirteenth reading.
                              "Line Width... ",
+                             # **#483's one, and it is `Line Width... `'s twin one mechanism
+                             # later.** Both cells are `wins=` and nothing else, because both
+                             # rows' whole observable is that a window appeared -- and `wins=`
+                             # is the key `cs.PRODUCED` refuses, so a mechanism ticket that
+                             # frees a *window* row lands here by construction. Two of the
+                             # seven window classes under `a non-image top-level window` have
+                             # now been built and each has put exactly one row on this list,
+                             # which is the narrowest possible confirmation of the sentence
+                             # above `unanswerable` and the reason it is worth having.
+                             "List Shortcuts",
                              "Make Subset...", "Make Substack...",
                              "Median",
                              "Merge Channels...",
@@ -840,8 +861,20 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # class. Every built `PlugInFrame` row will land here, because what the click does is open
     # a window and `PRODUCED` has no window in it — see the docstring's eighteenth reading.
     assert shapes["Paste Control..."] == ("wins",), "and the third, from the same mechanism"
+    # **#483's, and it is the first from a *different* mechanism.** The three above are one
+    # window class between them — `ij.plugin.frame.PlugInFrame`, directly or through the
+    # `CommandFinder` whose frame `ui/` had already drawn. This one is `ij.text.TextWindow`,
+    # the second of the seven classes under `a non-image top-level window`, and it lands on the
+    # same shape by the same route: the click's whole observable is that a window appeared, and
+    # `PRODUCED` has no window in it.
+    #
+    # So the prediction the entry above made from one mechanism — *every built window row will
+    # land here* — is confirmed across two, which is the difference between a rule about
+    # `PlugInFrame` and a rule about **windows**. Five window classes remain; each will add a
+    # label to this list on the day it lands.
+    assert shapes["List Shortcuts"] == ("wins",), "and the first from a second window class"
     assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
-        "Find Commands...", "Line Width... ", "Paste Control..."]
+        "Find Commands...", "Line Width... ", "List Shortcuts", "Paste Control..."]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.

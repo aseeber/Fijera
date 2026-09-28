@@ -295,30 +295,63 @@ def test_the_whole_of_text_writer_is_one_three_armed_question():
     assert "Macro." not in text and "GenericDialog" not in text
 
 
-# --------------------------------------- 7. the two classes PyFiji lacks are still lacking
-@pytest.mark.parametrize("absent", ["TextWindow", "Editor", "TextPanel"])
-def test_the_port_still_has_no_class_of_this_name(absent):
-    """The ruling in `docs/wayfinder/save-as-rows.md` §3 rests on both `instanceof` tests being
-    statically false here. If one of these classes is built, the `else` stops being the only
-    reachable arm and this row's refusal has to be re-read."""
+# --------------------------- 7. one of the three classes PyFiji lacked is lacking no longer
+#: Where each of `saveText`'s `instanceof` subjects is defined in this port, as of
+#: [#483](https://github.com/aseeber/PyFiji/issues/483). `Editor` is still nowhere; the other
+#: two arrived with that ticket, so `docs/wayfinder/save-as-rows.md` §3's ruling had to be
+#: **re-read rather than re-asserted** — which is what the test below does and what the
+#: parametrised absence it replaces was written to force.
+CLASS_HOMES = {
+    "TextWindow": ["ui/text_window.py"],
+    "TextPanel": ["ij1/text_panel.py"],
+    "Editor": [],
+}
+
+
+@pytest.mark.parametrize("name", sorted(CLASS_HOMES))
+def test_where_each_instanceof_subject_lives_in_this_port(name):
+    """§3's ruling rested on **both** `instanceof` tests being statically false here.
+    [#483](https://github.com/aseeber/PyFiji/issues/483) built `ij.text.TextWindow` and its
+    panel, so `:19`'s test is answerable for the first time and only `:22`'s is still
+    statically false.
+
+    **The row still refuses, and the reason moved one statement.** What stops it is
+    `TextPanel.saveAs` — 68 lines (`TextPanel.java:1010-1077`) ending in a `SaveDialog` and a
+    `ResultsTable.save` fork — and not the condition. `ij1/text_writer.py`'s docstring is the
+    re-read; `tests/test_text_window.py` §6 is where this label's membership of the mechanism
+    queue is derived.
+
+    Derived from the tree rather than asserted as a bare absence, so the day `Editor` lands
+    this fails with the file that built it rather than with an empty list.
+    """
     defined = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
-               if re.search(r"^class " + absent + r"\b",
+               if re.search(r"^class " + name + r"\b",
                             io.open(p, encoding="utf-8").read(), re.M)]
-    assert defined == []
+    assert defined == CLASS_HOMES[name]
 
 
-def test_the_front_window_this_port_offers_is_none():
-    """The other half of §3's ruling, and the reason transcribing ij1's `else` would be a
-    coincidence: ij1 reached it with a non-null front window of the wrong class, and this port
-    would reach it because `:19`'s **first** conjunct fails.
+def test_the_front_window_this_port_offers_starts_as_none_and_now_has_two_callers():
+    """The other half of §3's ruling, re-read for the same reason as the test above.
+
+    ij1 reached the `else` with a non-null front window of the wrong class. Before #483 this
+    port would reach it because `:19`'s **first** conjunct fails — `set_window` had one caller
+    and no image window touches it. **It now has two**, and the second can put a real
+    `ij.text.TextWindow` there, so the premise is ij1's for the first time.
 
     A fresh state rather than the module's singleton, which any earlier test may have written
-    to: the claim is about what this port *starts* with, and `set_window` is its one writer.
+    to: the claim is about what this port *starts* with, and `set_window` is still the field's
+    one writer.
     """
     assert WindowManagerState().front_window is None
     writers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                if "_front_window =" in io.open(p, encoding="utf-8").read()]
     assert writers == ["ij1/window_manager.py"]
+    # `ui/text_window.changeEvent` reaches it through `WindowManager.set_window`, the public
+    # door — and it carries `TextWindow.java:292`'s guard that `PlugInFrame` has not: a window
+    # titled `Log` never becomes the front window.
+    callers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
+               if "WindowManager.set_window(" in io.open(p, encoding="utf-8").read()]
+    assert callers == ["ui/plug_in_frame.py", "ui/text_window.py"]
 
 
 # ---------------------------------------------------------------- 8. the two committed cells

@@ -1,0 +1,941 @@
+"""`ij.text.TextWindow`, the second window class behind the queue's largest entry — #483.
+
+[#406](https://github.com/aseeber/PyFiji/issues/406) built `ij.plugin.frame.PlugInFrame` and
+derived that `a non-image top-level window` is **one vocabulary name over seven window
+classes**. This file is the oracle for the second of the seven, for the row #150's landing
+rule requires, and for the correction that class makes to #406's own prediction:
+
+    Plugins ▸ Shortcuts ▸ List Shortcuts    ij.plugin.CommandLister("shortcuts")    runs
+
+Findings: `docs/wayfinder/text-window.md`. The modules are `src/pyfiji/ij1/text_panel.py`,
+`src/pyfiji/ij1/text_window.py` and `src/pyfiji/ui/text_window.py`.
+
+WHAT IS GRADED HERE AND WHAT IS NOT
+===================================
+The window's **pixels** are not, and `tests/test_plug_in_frame.py`'s reason is unchanged: the
+committed cell for this row records one thing — a window appeared, titled
+`Keyboard Shortcuts` — and `wins=` is `WindowManager.getNonImageTitles()` joined by `|`
+(`WindowManager.java:219-230`), taken before and after every click by
+`tools/command_effects.js` and never a screenshot. #201 is the shape of the ticket that would
+grade a frame against Fiji's, and it needs the `desktop` lock this loop refuses.
+
+What **is** graded beyond the cell is unusual for a window row and is the reason this class
+was the one to build: `docs/wayfinder/command-lister-reference.tsv`'s `window` group is every
+line this window draws **as ij1 produced them**, measured under `jjs` with no Fiji anywhere,
+and `tests/test_command_lister.py` already grades all of them. So the row is green line by
+line and not merely by its title — §5.
+
+THE FIVE, AND WHY ONLY ONE LEFT
+===============================
+Five labels named `ij.text.TextWindow`. §6 derives which of them the class frees and reads
+the answer against `docs/wayfinder/non-image-windows.md` §1's prediction, which this class is
+the first arrival to falsify. §7 does the same for the seven labels of a different entry that
+reach this class through `ResultsTable.show`.
+"""
+from __future__ import annotations
+
+import csv
+import pathlib
+import sys
+
+import pytest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                        # noqa: E402
+
+from pyfiji.ij1 import command_lister, executer, text_window       # noqa: E402
+from pyfiji.ij1.ij import IJ                                       # noqa: E402
+from pyfiji.ij1.text_panel import NO_SELECTION, TextPanel          # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ui.text_window import TextWindow                       # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+#: The row, and the two titles the reference recorded. `List Shortcuts` has no trailing space
+#: — `tests/test_command_lister.py` derives that off the live command table rather than
+#: asserting it.
+LABEL = "List Shortcuts"
+WINDOW_TITLE = "Keyboard Shortcuts"
+
+#: The mechanism's canonical name in `command_survey.MECHANISM_NAMES`, and the class name the
+#: entry's sentences are grouped by. **Both spelled in halves**, which is
+#: `tests/test_plug_in_frame.py`'s rule and `tools/redaction_sweep.py`'s reason applied to a
+#: different sweep: this file states what a live refusal says, and `tools/prose_pins.py`,
+#: `tools/claim_audit.py` and `tools/range_citations.py` all walk `git ls-files`. A fixture
+#: that spelled a live mechanism name or a declared class whole is indistinguishable from a
+#: module declaring one, so neither sits in this file whole.
+MECHANISM = "a non-image top-level " + "window"
+KLASS = "ij.text." + "TextWindow"
+TABLE_MECHANISM = "a displayed " + "ResultsTable"
+
+EFFECTS = {r["label"]: r for r in cs.effects()}
+
+
+@pytest.fixture(autouse=True)
+def _empty_registry():
+    """`WindowManager.reset()` around every test here.
+
+    `tests/test_plug_in_frame.py`'s fixture, for its reason and with one addition of this
+    class's own: a `TextWindow`'s constructor calls **both** `add_window` and `set_window`
+    (`TextWindow.java:107`, `:132`), so a leaked window here poisons the front-window field as
+    well as the list — and `front_window` is what `TextWriter.saveText:18` reads.
+    """
+    WindowManager.reset()
+    yield
+    WindowManager.reset()
+
+
+# ===========================================================================
+# 1. The model: the headings, the rows, and the null that is a state
+# ===========================================================================
+
+def test_a_fresh_panel_has_no_vector_and_the_first_append_makes_one():
+    """`vData==null` is a real state and three methods test for it.
+
+    `TextPanel()` leaves the field null (`TextPanel.java:65-85` never assigns it) and
+    `appendLine`/`append`/`append(ArrayList)` each repair it by calling `setColumnHeadings("")`
+    — so a panel nobody gave headings to grows one nameless column on first use, which is
+    every single-column window this class makes.
+    """
+    panel = TextPanel()
+    assert panel.rows is None                                # :34, never assigned
+    assert panel.get_column_headings() == ""                 # :152, the null-coalesce
+    assert panel.get_text() == ""                            # :1079-1080
+    assert panel.get_line_count() == 0
+
+    panel.append_line("one")
+    assert panel.rows == ["one"]                             # :183-185
+    assert panel.col_count == 1                              # :129
+    assert panel.col_head == ("",)                           # :130-131
+    assert panel.get_text() == "one\n"                       # :1086-1090
+
+
+def test_set_column_headings_clears_the_rows_and_update_column_headings_does_not():
+    """`:124-148` against `:155-169` — fifteen lines twice, and one of them throws the table
+    away.
+
+    ij1's javadoc says so for the first (*"Clears this TextPanel and sets the column
+    headings"*) and says nothing at all for the second, which is the only place the
+    difference is written down in the original.
+    """
+    panel = TextPanel("t")
+    panel.set_column_headings("a\tb")
+    panel.append_list(["1\t2", "3\t4"])
+    assert panel.get_line_count() == 2
+
+    panel.update_column_headings("a\tb\tc")                  # :155
+    assert panel.col_count == 3
+    assert panel.get_line_count() == 2, "the rows survive an update"
+
+    panel.set_column_headings("a\tb\tc")                     # :124
+    assert panel.get_line_count() == 0, ":138-144 throws the table away"
+    assert panel.rows == [], ":139 leaves a vector, not a null"
+
+
+def test_the_trailing_tab_is_stripped_from_the_field_and_not_from_the_split():
+    """`:133-134` — `this.labels` loses the tab and `sColHead` is made from the stripped copy.
+
+    So `getColumnHeadings()` answers a string one character shorter than the caller passed,
+    and a caller round-tripping headings through this pair loses it silently. No live caller
+    in this port takes the arm; `Analyze ▸ Set Measurements...` is the row that would.
+    """
+    panel = TextPanel()
+    panel.set_column_headings("a\tb\t")
+    assert panel.get_column_headings() == "a\tb"             # :134
+    assert panel.col_head == ("a", "b")                      # :135
+    assert panel.col_count == 2
+
+
+def test_append_splits_on_newlines_and_append_list_does_not():
+    """`:198-211` against `:214-223`, and the difference is one row per embedded newline.
+
+    `CommandLister.showList:83` reaches the **list** overload, so a line containing a newline
+    would be one row there and two through `append` — which is why `ij1/text_window.open_window`
+    takes a list and offers no text form.
+    """
+    by_text = TextPanel()
+    by_text.append("a\nb")
+    assert by_text.get_line_count() == 2                     # :204-206
+
+    by_list = TextPanel()
+    by_list.append_list(["a\nb"])
+    assert by_list.get_line_count() == 1                     # :217-218
+    assert by_list.get_line(0) == "a\nb"
+
+
+def test_java_split_drops_the_trailing_empty_field_and_python_split_does_not():
+    """`:204`'s `text.split("\\n")` — and `_split_lines` is the one place this port is not a
+    character-for-character transcription.
+
+    `"a\\nb\\n".split("\\n")` is **two** elements in Java and three in Python, so a text ending
+    in a newline — which is every text `TextWindow(title, text, w, h)` is given by
+    `ThreadLister` and by `ImageInfo` — would get one blank row too many. The lone-newline
+    special case at `:202-203` is asserted beside it, because it is the input where the two
+    languages agree and ij1 still writes a branch.
+    """
+    trailing = TextPanel()
+    trailing.append("a\nb\n")
+    assert trailing.get_line_count() == 2, "Java drops the trailing empty field"
+
+    lone = TextPanel()
+    lone.append("\n")                                        # :202-203
+    assert lone.get_line_count() == 1
+    assert lone.get_line(0) == ""
+
+    both = TextPanel()
+    both.append("a\n\nb")
+    assert both.get_line_count() == 3, "an interior blank line is a row"
+
+
+def test_flush_nulls_the_vector_and_leaves_the_row_count_standing():
+    """`:1201-1205` — and `iRowCount` is not touched, which is the class's own inconsistency.
+
+    `TextWindow.close:339` calls this on every close, so a closed window's panel answers
+    `get_line_count()` with the number of rows it had and `get_text()` with `""`. Both are
+    asserted, because a reimplementation that "tidied" the pair would be changing ij1.
+    """
+    panel = TextPanel()
+    panel.append_list(["a", "b", "c"])
+    panel.flush()
+    assert panel.rows is None                                # :1204
+    assert panel.get_line_count() == 3, ":1201-1205 never touches iRowCount"
+    assert panel.get_text() == ""                            # :1079-1080
+    # `:227`'s guard: a flushed panel silently drops an append and the count with it.
+    panel.append_without_update("d")
+    assert panel.get_line_count() == 3
+
+
+def test_append_without_update_is_the_only_one_that_does_not_arm_the_save_flag():
+    """`unsavedLines` is model state sharing a guard with a repaint — `ij1/text_panel.py`
+    §WHAT `isShowing()` GUARDS.
+
+    `TextWindow.saveContents:348` reads it to decide whether closing the Results window offers
+    to save, so it cannot be dropped with the `updateDisplay()` it is written beside. Three
+    methods set it and the fourth is ij1's own exception.
+    """
+    for method, arg in (("append_line", "x"), ("append", "x"), ("append_list", ["x"])):
+        panel = TextPanel()
+        getattr(panel, method)(arg)
+        assert panel.unsaved_lines is True, method
+
+    quiet = TextPanel()
+    quiet.set_column_headings("")
+    quiet.append_without_update("x")                         # :226-232
+    assert quiet.unsaved_lines is False
+
+
+# ===========================================================================
+# 2. getChars: three answers a String.split does not have
+# ===========================================================================
+
+def test_an_empty_field_reads_as_null_where_a_split_would_give_an_empty_string():
+    """`:275-276` — `if (chars[start]=='\\t') return null;`.
+
+    The first of three exits that make `getChars` a walk rather than a split, and the one a
+    reimplementation loses first. `TextCanvas` draws nothing for it; `getCell` would throw a
+    NullPointerException on it in ij1 (`:245`'s `new String(null)`), which
+    `ij1/text_panel.get_cell` answers `None` for instead and says why.
+    """
+    panel = TextPanel()
+    panel.set_column_headings("a\tb\tc")
+    panel.append_list(["1\t\t3"])
+    assert panel.get_cell(0, 0) == "1"
+    assert panel.get_cell(1, 0) is None, ":275-276, and a split would say ''"
+    assert panel.get_cell(2, 0) == "3"
+    assert "1\t\t3".split("\t")[1] == "", "which is what this method is NOT"
+
+
+def test_a_column_past_the_last_tab_reads_as_null_and_a_trailing_tab_has_no_final_column():
+    """`:268-269` — `start>=length` inside the walk, reached two different ways.
+
+    Asking for a column the line does not have, and asking for the column **after** a trailing
+    tab. The second is the one worth the test: the line has the right number of tabs, so a
+    split would answer `""` and the walk runs off the end instead.
+    """
+    panel = TextPanel()
+    panel.set_column_headings("a\tb")
+    panel.append_list(["only"])
+    assert panel.get_cell(0, 0) == "only"
+    assert panel.get_cell(1, 0) is None                      # :268-269
+
+    trailing = TextPanel()
+    trailing.set_column_headings("a\tb")
+    trailing.append_list(["x\t"])
+    assert trailing.get_cell(0, 0) == "x"
+    assert trailing.get_cell(1, 0) is None, "the walk runs off the end at :268"
+    assert "x\t".split("\t")[1] == "", "which is what this method is NOT"
+
+
+def test_a_single_column_panel_hands_back_the_whole_line_tabs_included():
+    """`:257-258` — the shortcut that makes `Threads` and `Info for ...` one column.
+
+    Taken **before** the walk, so a one-column panel holding tab-delimited text is not
+    divided at all. That is why the three single-column windows this class makes have no
+    columns rather than one narrow one.
+    """
+    panel = TextPanel()
+    panel.set_column_headings("")                            # :128-131
+    panel.append_list(["a\tb\tc"])
+    assert panel.col_count == 1
+    assert panel.get_cell(0, 0) == "a\tb\tc"                 # :258
+
+
+def test_get_cell_bounds_first_and_an_empty_line_has_no_column_zero():
+    """`:243`'s four bounds, then `:254-255`'s `chars.length==0`.
+
+    The empty line is the third of `getChars`' nulls and the one that passes every bound: row
+    0 of a one-row panel, column 0 of a one-column panel, and still `None`.
+    """
+    panel = TextPanel()
+    panel.append_list([""])
+    assert panel.get_line_count() == 1
+    assert panel.get_cell(0, 0) is None                      # :254-255
+    assert panel.get_cell(-1, 0) is None                     # :243
+    assert panel.get_cell(0, 1) is None                      # :243
+
+
+# ===========================================================================
+# 3. The selection: a toggle, five clamps, and an empty panel
+# ===========================================================================
+
+def test_select_all_on_an_already_full_selection_deselects():
+    """`:909-912` — `Edit ▸ Select All` on a text window is a **toggle**.
+
+    No other Select All in the menu bar is, which is why it is transcribed rather than
+    simplified to the three assignments below it.
+    """
+    panel = TextPanel()
+    panel.append_list(["a", "b", "c"])
+    panel.select_all()
+    assert (panel.get_selection_start(), panel.get_selection_end()) == (0, 2)
+    panel.select_all()                                       # :909
+    assert panel.get_selection_start() == NO_SELECTION
+    assert panel.get_selection_end() == NO_SELECTION
+
+
+def test_an_inverted_range_collapses_to_its_start_before_either_end_is_clamped():
+    """`:934-938` — five clamps in ij1's order, and the order is observable.
+
+    `setSelection(9, 2)` on a three-row panel selects row 2 twice, not rows 2 to 9: `:934`
+    collapses the range *first*, and only then do the bounds run.
+    """
+    panel = TextPanel()
+    panel.append_list(["a", "b", "c"])
+    panel.set_selection(9, 2)
+    assert (panel.get_selection_start(), panel.get_selection_end()) == (2, 2)
+    panel.set_selection(-5, 99)
+    assert (panel.get_selection_start(), panel.get_selection_end()) == (0, 2)
+
+
+def test_a_selection_on_an_empty_panel_lands_on_the_no_selection_sentinel_by_arithmetic():
+    """`:937-938`'s `iRowCount-1` is **-1** when there are no rows, which is `NO_SELECTION`.
+
+    So `setSelection` answers *"nothing selected"* on an empty panel without a guard, and
+    `getSelectionStart()` cannot tell that from a `resetSelection`. Recorded rather than
+    repaired: a guard here would be a statement ij1 does not make.
+    """
+    panel = TextPanel()
+    panel.set_column_headings("")
+    panel.set_selection(0, 0)
+    assert panel.get_selection_start() == NO_SELECTION       # :937
+    assert panel.get_selection_end() == NO_SELECTION         # :938
+
+
+def test_get_line_throws_out_of_range_with_ij1s_own_message():
+    """`:1108-1109` — `IllegalArgumentException("index out of range: "+index)`.
+
+    `IndexError` here, because the caller's mistake is an index; the message is ij1's word for
+    word so a test can tell this raise from a bare list index. `setLine`'s guard is the same
+    and its `vData!=null` test is *after* it, which is why a flushed panel throws from one and
+    silently drops the write from the other.
+    """
+    panel = TextPanel()
+    panel.append_list(["a"])
+    with pytest.raises(IndexError) as raised:
+        panel.get_line(1)
+    assert str(raised.value) == "index out of range: 1"
+    with pytest.raises(IndexError):
+        panel.set_line(-1, "x")
+
+
+# ===========================================================================
+# 4. The window: the title fold, the registry, the close, the Log guard
+# ===========================================================================
+
+def test_the_window_registers_itself_and_becomes_the_front_window(app):
+    """`TextWindow.java:107` and `:132`, either side of the `show()` this port moved out.
+
+    **Registration is the class's own statement**, as it is for every `PlugInFrame` subclass
+    (`docs/wayfinder/non-image-windows.md` §2), and `set_window` is the statement ij1 makes
+    immediately after `show()`. `ui/text_window._create` keeps both and drops only the
+    `show()` between them, which is why a window built and not shown is already in
+    `get_non_image_titles()` — the property the committed cell in §5 is gradeable by.
+    """
+    win = TextWindow(WINDOW_TITLE, "Shortcut\tCommand", ["a\tb"], 600, 500)
+    try:
+        assert WindowManager.get_non_image_titles() == (WINDOW_TITLE,)   # :107
+        assert WindowManager.front_window is win                         # :132
+        assert win.get_title() == WINDOW_TITLE
+        assert win.isVisible() is False, "the suite paints on nobody's desktop"
+    finally:
+        win.close()
+    assert WindowManager.get_non_image_titles() == ()                    # :338
+
+
+def test_a_results_suffix_renames_the_window_and_the_panel_together():
+    """`create:97-104` — the test that can rename the window it is testing.
+
+        isResultsTable = title2.equals("Results");
+        if (!isResultsTable && title2.endsWith("(Results)")) { ... setTitle(title2); ... }
+
+    A window asked for as `Everything (Results)` is **displayed** as `Everything`, which
+    matters to every committed cell because `wins=` is the titles array. `ResultsTable.show`
+    (`ResultsTable.java:1117`) is the caller that uses the suffix, and §7 is where that row
+    stands.
+
+    `ij1.text_window.is_results_title` is asserted directly as well as through a window: the
+    function is the one `ResultsTable.show` will call and the window is one of its two
+    readers.
+    """
+    assert text_window.is_results_title("Results") == ("Results", True)
+    # **The space survives**: `:101` is `substring(0, length()-9)` and `RESULTS_SUFFIX` is
+    # nine characters, so the separator before it is not counted and nothing trims it.
+    # `wins=` is the titles array, so a cell for any row that goes through the suffix
+    # records a title ending in a space.
+    assert text_window.is_results_title("Everything (Results)") == ("Everything ", True)
+    assert text_window.RESULTS_SUFFIX == "(Results)" and len("(Results)") == 9
+    assert text_window.is_results_title("Threads") == ("Threads", False)
+
+
+def test_the_suffix_is_stripped_on_the_registered_window_too(app):
+    """The fold, through a real window — the title `WindowManager` reports is the short one."""
+    win = TextWindow("Everything (Results)", "", ["x"], 300, 300)
+    try:
+        assert win.get_title() == "Everything "               # :102, space and all
+        assert win.windowTitle() == "Everything "
+        assert win.text_panel.title == "Everything "          # :103
+        assert win.is_results_table is True                   # :100
+        assert WindowManager.get_non_image_titles() == ("Everything ",)
+    finally:
+        win.close()
+
+
+def test_the_panels_own_results_test_ran_on_the_unstripped_title(app):
+    """`TextPanel.java:91` against `TextWindow.java:98-104` — two tests, one string, one
+    rewrite between them.
+
+    The panel is constructed at `:75` with the caller's title and asks its own Results
+    question there; the window's fold happens at `:97-104` and then *overwrites* the panel's
+    title field. So `results_popup` records an answer taken from a string the panel no longer
+    holds, which is ij1's arrangement and is why `ij1/text_panel.py` keeps the flag.
+    """
+    win = TextWindow("Everything (Results)", "", None, 300, 300)
+    try:
+        assert win.text_panel.results_popup is True           # TextPanel.java:91
+        assert win.text_panel.title == "Everything "          # TextWindow.java:103
+    finally:
+        win.close()
+
+
+def test_the_log_window_is_the_one_registered_window_activation_does_not_front(app):
+    """`processWindowEvent:292` — `id==WINDOW_ACTIVATED && !"Log".equals(getTitle())`.
+
+    `ui/plug_in_frame.PlugInFrame` has no such guard, which is one of the three statements
+    that say this class is not one of its subclasses. The reader that would see it is
+    `TextWriter.saveText:18`, so `File ▸ Save As ▸ Text...` with the Log window in front saves
+    the *previous* front window's text.
+
+    Driven through `window_activated`'s effect rather than through a real activation event,
+    because `changeEvent`'s other two conjuncts are Qt's and asserting them would be asserting
+    Qt. The guard is the transcribed statement and it is what is asserted.
+    """
+    ordinary = TextWindow("Threads", "", ["x"], 420, 420)
+    logwin = TextWindow(text_window.LOG_TITLE, "", ["y"], 400, 250)
+    try:
+        # Both registered; the second constructor's `:132` made it front.
+        assert set(WindowManager.get_non_image_titles()) == {"Threads",
+                                                             text_window.LOG_TITLE}
+        WindowManager.set_window(ordinary)
+        # `:292`'s guard, applied the way `changeEvent` applies it.
+        for win in (logwin, ordinary):
+            if win.get_title() != text_window.LOG_TITLE:
+                WindowManager.set_window(win)
+        assert WindowManager.front_window is ordinary, (
+            "the Log window never takes the front on activation")
+    finally:
+        logwin.close()
+        ordinary.close()
+
+
+def test_close_removes_the_window_flushes_the_panel_and_hides_it(app):
+    """`:337-339` — the three unconditional statements at the bottom of the title switch.
+
+    `dispose()` is `hide()` here for `ui/plug_in_frame.PlugInFrame`'s reason; the two
+    statements that matter to the registry are the other two, and `textPanel.flush()` is the
+    one with an afterlife — the panel keeps its row count and loses its text.
+    """
+    win = TextWindow(WINDOW_TITLE, "Shortcut\tCommand", ["a\tb", "c\td"], 600, 500)
+    win.close()
+    assert win.isVisible() is False                          # :337
+    assert WindowManager.get_non_image_titles() == ()        # :338
+    assert win.text_panel.rows is None                       # :339
+    assert win.text_panel.get_line_count() == 2, "flush leaves iRowCount standing"
+
+
+def test_the_geometry_arm_ij1_takes_on_this_install_is_the_one_this_port_cannot(app):
+    """`create:108-130`, and **the fixture is the evidence** that the absence costs something.
+
+    `docs/wayfinder/non-image-windows.md` §8 recorded for `ij.plugin.frame.PlugInFrame` that
+    `Prefs.getLocation`'s absence *"costs this row's cell nothing —
+    `docs/wayfinder/ij-prefs-fixture.txt` carries no `.line.loc` line"*. For this class the
+    fixture carries **seven** lines, so `:123`'s first arm is the one Fiji takes on the team's
+    install for a window titled `Results` or `Log`, and the `width`/`height` arguments are
+    discarded there.
+
+    Derived off the fixture rather than named, so a re-measured prefs file moves this test
+    instead of stranding the sentence. `Keyboard Shortcuts` is none of the three titles, which
+    is the second reason it is the cheapest of the five (§6).
+    """
+    fixture = (ROOT / "docs" / "wayfinder" / "ij-prefs-fixture.txt").read_text(
+        encoding="utf-8")
+    keys = {text_window.LOC_KEY, text_window.WIDTH_KEY, text_window.HEIGHT_KEY,
+            text_window.LOG_LOC_KEY, text_window.LOG_WIDTH_KEY,
+            text_window.LOG_HEIGHT_KEY, text_window.DEBUG_LOC_KEY}
+    present = {key for key in keys if f"\n.{key}=" in "\n" + fixture}
+    assert present == keys, "all seven of this class's preference keys are measured"
+    # And the font-size key is the one it does **not** carry, which is why the default index
+    # and the install agree and `_set_font` costs nothing.
+    assert f"\n.{text_window.FONT_SIZE_KEY}=" not in "\n" + fixture
+
+    # `remembered_geometry` answers None for every title, `Results` included — the absence,
+    # written down where a reader will find it.
+    for title in ("Results", "Log", "Debug", WINDOW_TITLE):
+        assert text_window.remembered_geometry(title) is None
+
+    win = TextWindow(WINDOW_TITLE, "", ["x"], 600, 500)
+    try:
+        # `:127`'s else-arm, which is the arm ij1 takes for this title too.
+        assert (win.width(), win.height()) == (600, 500)
+    finally:
+        win.close()
+
+
+def test_the_menu_bar_is_declared_and_every_item_is_somebody_elses_command(app):
+    """`addMenuBar:156-207` — twenty-one items over four menus, none of them drawn.
+
+    Asserted as a census rather than as widgets: `ui/text_window.MENU_CENSUS` is the debt list
+    and the count is derived off it, so an item added to the declaration without a reason
+    moves this number. The fourth menu is conditional on `isResultsTable`, which is the one
+    thing about the bar this port evaluates.
+    """
+    from pyfiji.ui.text_window import MENU_CENSUS
+
+    assert list(MENU_CENSUS) == ["File", "Edit", "Font", "Results"]
+    assert sum(len(items) for items in MENU_CENSUS.values()) == 21
+    assert len(MENU_CENSUS["Results"]) == 7, "the conditional menu, :194-205"
+    assert all(reason for items in MENU_CENSUS.values() for _, reason in items)
+
+    plain = TextWindow("Threads", "", ["x"], 420, 420)
+    results = TextWindow("Results", "", ["x"], 400, 300)
+    try:
+        assert plain.is_results_table is False               # :98
+        assert results.is_results_table is True              # :98, so the fourth menu applies
+    finally:
+        plain.close()
+        results.close()
+
+
+# ===========================================================================
+# 5. The row, and its committed cell
+# ===========================================================================
+
+def test_the_committed_cell_is_one_window_and_both_specimens_agree():
+    """`docs/wayfinder/command-effects.tsv:384`, read rather than retyped.
+
+    Both specimens are read, because the two agreeing is what makes this an invariant-tier
+    cell rather than a measurement. The `Results` half of `wins=` cannot be reproduced — it is
+    an `ij.text.TextWindow` this port still refuses (§7) — so the **delta** is derived from
+    the reference's own `obs` term and that is what the row is graded against, which is
+    `tests/test_plug_in_frame.py`'s arrangement for the same reason.
+    """
+    row = EFFECTS[LABEL]
+    assert row["klass"] == "ij.plugin.CommandLister"
+    assert row["arg"] == "shortcuts"
+    assert row["outcome"] == "OK"
+    assert row["after_a"] == row["after_b"] == "wins=Results|Keyboard Shortcuts"
+    assert row["obs_a"] == row["obs_b"] == "wins=Results>Results|Keyboard Shortcuts"
+
+    before, after = row["obs_a"][len("wins="):].split(">")
+    gained = [title for title in after.split("|") if title not in before.split("|")]
+    assert gained == [WINDOW_TITLE]
+
+
+def test_the_row_runs_and_leaves_the_window_the_reference_recorded(app):
+    """**#150's landing rule**: a row that refused before this ticket now runs, cell asserted.
+
+    The listener is the application's seam with the `show()` taken out, which is what
+    `ui/main_window._build_text_window` does for the suite's reason — so what is exercised
+    here is `CommandLister.run` → `listShortcuts` → `showList` → `open_window` and the
+    constructor, every statement of which is the transcription.
+    """
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    try:
+        assert WindowManager.get_non_image_titles() == ()
+        executer.run(LABEL)
+        assert list(WindowManager.get_non_image_titles()) == [WINDOW_TITLE]
+        assert len(built) == 1
+        win = built[0]
+        assert (win.width(), win.height()) == (command_lister.WINDOW_WIDTH,
+                                               command_lister.WINDOW_HEIGHT)
+        assert win.text_panel.get_column_headings() == command_lister.SHORTCUTS_HEADINGS
+    finally:
+        for win in built:
+            win.close()
+
+
+def test_the_window_holds_the_lines_command_lister_builds_in_the_order_it_sorts_them(app):
+    """The content, which is the half this row has that the other four do not.
+
+    `docs/wayfinder/command-lister-reference.tsv`'s `window` group is every one of these lines
+    as ij1 produced them and `tests/test_command_lister.py` grades them there. What is
+    asserted here is the *join*: the window's panel holds exactly what `shortcut_lines()`
+    returns, in that order, split into the two columns `SHORTCUTS_HEADINGS` names.
+    """
+    lines = command_lister.shortcut_lines()
+    win = TextWindow(command_lister.SHORTCUTS_TITLE,
+                     command_lister.SHORTCUTS_HEADINGS, lines,
+                     command_lister.WINDOW_WIDTH, command_lister.WINDOW_HEIGHT)
+    try:
+        panel = win.text_panel
+        assert panel.get_line_count() == len(lines)
+        assert [panel.get_line(i) for i in range(len(lines))] == lines
+        assert panel.col_count == 2
+        first_shortcut, first_command = lines[0].split("\t", 1)
+        assert panel.get_cell(0, 0) == first_shortcut
+        assert panel.get_cell(1, 0) == first_command
+        # The heading row is drawn, unlike the single-column windows of §2.
+        assert win.table.horizontalHeader().isHidden() is False
+        assert win.table.rowCount() == len(lines)
+    finally:
+        win.close()
+
+
+def test_a_row_reaching_the_window_with_no_listener_says_so_rather_than_refusing(app):
+    """`text_window.open_window`'s `RuntimeError`, and it is **not** a `NotTranscribed`.
+
+    `paste_controller.run`'s contract: a caller that reached a window with no way to open one
+    is a wiring fault in the application, not a shortfall in the port, and ADR 0018's classes
+    are about the second. The autouse `_no_leaked_text_window_door` fixture is what makes this
+    the state a test starts in.
+
+    **Both doors are asserted, because they answer differently and ij1 is why.** The class
+    door raises; the *click* does not, because `Executer.run`'s `catch (Throwable)`
+    (`Executer.java:74`) catches everything that is not a `NotTranscribed` and logs it
+    (`:85-117`). So a wiring fault in the application is reported and swallowed exactly as an
+    ij1 plugin's exception would be — which is the behaviour that let `Writer.run`'s wrong
+    signature run, write nothing and report success for 376 tickets
+    ([#482](https://github.com/aseeber/PyFiji/issues/482)), and is worth an assertion here
+    rather than a discovery there.
+    """
+    assert text_window.show_listener is None
+    with pytest.raises(RuntimeError) as raised:
+        command_lister.CommandLister().run("shortcuts")
+    assert "show_listener is unset" in str(raised.value)
+
+    logged = []
+    IJ.log_listener = logged.append
+    try:
+        executer.run(LABEL)                       # Executer.java:74, catch (Throwable)
+    finally:
+        IJ.log_listener = None
+    assert any("show_listener is unset" in line for line in logged)
+    assert WindowManager.get_non_image_titles() == (), "and no window was opened"
+
+
+# ===========================================================================
+# 6. The five labels, and #406's prediction read against them
+# ===========================================================================
+
+def test_the_class_frees_one_of_the_five_labels_that_name_it():
+    """**The finding.** `docs/wayfinder/non-image-windows.md` §1 predicted a fall of five.
+
+        "the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1 as each window class lands,
+         and a fall of a different size means a sentence was pointing at the wrong class"
+
+    The fall is **one**, and no sentence was pointing at the wrong class: all five name
+    `ij.text.TextWindow` and all five are right to. What the prediction assumed is that a
+    group's members wait on *nothing but* the class they name, and four of these five had
+    already written down in their own refusal that they do not.
+
+    Derived from the live refusals rather than named, so the four are read out of what a user
+    would be shown. `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` carries the corrected
+    prediction beside the count it moved.
+    """
+    live = cs.live_refusals()
+    named = sorted(label for label, sentence in live.items()
+                   if KLASS in sentence and cs.mechanism_named(sentence) == MECHANISM)
+    assert LABEL not in named, "the row this ticket freed"
+    assert named == ["Show Info...", "Text File... ", "Text...", "Threads"]
+    assert len(named) == 4
+
+    # **An eighth label names the class and is not in this group**, which is why the filter
+    # above is on the mechanism as well as on the class: `Plugins > Utilities > List Commands`
+    # reaches a window of this class through `ResultsTable.show` and its sentence therefore
+    # says `a displayed` + `ResultsTable`. §7 is where that one and its six siblings are
+    # accounted for, and the split is the reason a census by class name alone would have
+    # over-counted this group by one from the day #333 landed.
+    by_class = {label for label, sentence in live.items() if KLASS in sentence}
+    assert by_class - set(named) == {"List Commands"}
+
+    # Each of the four says, in the sentence a click shows, what it waits on **besides** the
+    # class — which is the property that made the prediction wrong and is the one to keep.
+    assert "java.lang.ThreadGroup" in live["Threads"]
+    assert "eight collaborators" in live["Show Info..."]
+    assert "FOURTH" in live["Text File... "]
+    assert "ij.plugin.frame.Editor" in live["Text..."]
+
+    # And all four still name the entry, so the vocabulary is unmoved — the name dies only
+    # when its last live refusal leaves.
+    for label in named:
+        assert cs.mechanism_named(live[label]) == MECHANISM
+    assert MECHANISM in {name for name, _ in cs.MECHANISM_NAMES}
+
+
+def test_the_freed_row_is_the_only_one_of_the_five_whose_content_had_a_reference():
+    """The second half of the argument for the pick, and it is not about cost.
+
+    `docs/wayfinder/command-lister-reference.tsv` is every line this row's window draws as ij1
+    produced them. None of the other four has one: `Threads` cannot have one (the text is a
+    JVM's live threads), `Show Info...`' text needs eight absent collaborators,
+    `Text File... `' text is whatever file a user picks, and `Text...` writes rather than
+    draws. So this is the one of the five that paying the window makes green **line by line**
+    rather than by its title.
+    """
+    reference = ROOT / "docs" / "wayfinder" / "command-lister-reference.tsv"
+    assert reference.exists()
+    groups = {line.split("\t")[0] for line in
+              reference.read_text(encoding="utf-8").splitlines()[1:] if line}
+    assert "window" in groups
+
+
+# ===========================================================================
+# 7. The seven labels of the other entry, and what each still waits on
+# ===========================================================================
+
+#: The seven labels whose mechanism is `a displayed ResultsTable`, and the thing each still
+#: needs **besides** the window this ticket built. Spelled as a table because the ticket asks
+#: for each of the seven to be accounted for, and a prose paragraph cannot be checked.
+#:
+#: `ResultsTable.show`'s non-Results arm (`ResultsTable.java:1097-1139`) is what they share:
+#: `WindowManager.getFrame(title)` and an `instanceof` reuse test, a five-branch width
+#: computation off the first row's length, the `(Results)` suffix this class strips again at
+#: `TextWindow.java:99`, `TextPanel.setResultsTable` with a `clone()`, a loop of
+#: `appendWithoutUpdate` over `getRowAsString`, and `scrollToTop`. **None of it is built**, so
+#: the window is necessary for all seven and sufficient for none.
+STILL_OWED = {
+    "Image to Results": "ResultsTable.createTableFromImage",
+    "List Commands": "ResultsTable.show's non-Results arm, :1097-1139",
+    "List Elements": "ResultsTable.show's non-Results arm, :1097-1139",
+    "Measure Overlay": "Analyze > Measure, which refuses above the statistics",
+    "Results to Image": "ResultsTable.getTableAsImage",
+    "Results... ": "Opener.openResultsTable",
+    "Table... ": "Opener.openTable",
+}
+
+
+def test_the_other_entrys_seven_labels_are_unmoved_and_each_one_is_accounted_for():
+    """**The window frees none of the seven**, and the write-up says so with the reason.
+
+    All seven reach `ij.text.TextWindow` through `ResultsTable.show` (`ResultsTable.java:1117`
+    is the constructor call), so this ticket is on every one of their paths — and
+    `ij1/results_table.show` still stops at `:1092`, transcribing the model half and declining
+    the window arm by name. Two of the seven need **only** that arm; the other five need a
+    method of their own above it as well.
+
+    The entry's count is therefore unmoved, which is what `command_survey --check` reports and
+    what #483's acceptance criteria ask to be stated rather than assumed.
+    """
+    live = cs.live_refusals()
+    on_table = sorted(label for label, sentence in live.items()
+                      if cs.mechanism_named(sentence) == TABLE_MECHANISM)
+    assert on_table == sorted(STILL_OWED), on_table
+    assert len(on_table) == 7
+
+    # Two of the seven name nothing above the window arm; the other five each name a method.
+    only_the_arm = {label for label, owed in STILL_OWED.items()
+                    if owed.startswith("ResultsTable.show")}
+    assert only_the_arm == {"List Commands", "List Elements"}
+    for label in on_table:
+        assert TABLE_MECHANISM.split(" ", 2)[-1] in live[label], label
+
+
+def test_results_table_show_still_declines_the_window_arm_by_name():
+    """`ij1/results_table.show` is a **silent partial** and this is what keeps it visible.
+
+    It makes the model half of `show(String)` (`:1065-1092`) and stops at `IJ.getTextPanel()`,
+    which in ij1 *creates* the Results window rather than finding it. That is not a
+    `NotTranscribed` — the method does real work and returns — so nothing but this assertion
+    and the comment it reads would say the second half is missing.
+
+    Asserted against the module's source, because the absence has no runtime shape.
+    """
+    source = (ROOT / "src" / "pyfiji" / "ij1" / "results_table.py").read_text(
+        encoding="utf-8")
+    assert ":1097-1139" in source, "the window arm, declined by line number"
+    assert "1097" in source and KLASS in source
+
+
+# ===========================================================================
+# 8. What landing this class did to `sealed`, and it is not what it looks like
+# ===========================================================================
+
+def test_the_class_adds_built_methods_and_moves_no_other_verdict():
+    """**The near miss, pinned as an assertion because a green ratchet could not see it.**
+
+    `ij.text.TextPanel` is the first class this port has transcribed whose ij1 method names
+    are the commonest identifiers in Python — `append`, `clear`, `get_text`, `set_title` —
+    and `tools/port_barrier.py` resolves an unqualified call **by name** where it cannot
+    resolve it by module. This module's first draft split lines with `text.split("\\n")`;
+    `_resolve` sent that bare `split` to `ij1/channel_splitter.split`, which refuses, so
+    `TextPanel.append` read `refuses` and **every `.append(` in `src/pyfiji` resolved to a
+    refusing function**. The census went 665/659/4 → 803/546/3: **130 methods flipped
+    `built` → `refuses` and not one was a refusal anybody wrote.**
+
+    **Three of the four ratchets stayed green through that**, and one of them went green
+    *because* of it: `sealed` became identical to `guarded` for all 46 mechanisms, which is
+    the constant `tools/mechanism_reach.py`'s §`sealed` predicts, and its `discrimination:`
+    clause asserts the flattening as an inequality. What caught it was
+    `tests/test_mechanism_reach.py`'s `sealed-keeps` **positive control**: a boundary that
+    seals nothing cannot be rerouted, so the clause that keeps the `Raw Data...` witness
+    stopped being able to fire. #226's rule — *a gate is only known to work where something is
+    still walking into it* — is the only thing in this tree that noticed.
+
+    `ij1/text_panel._java_split` is the fix and it is also the more faithful reading: Java's
+    no-limit `String.split` drops trailing empty strings where `str.split` keeps them, so the
+    library call was wrong about `setColumnHeadings("a\\t\\t")` independently of any tool.
+
+    What is asserted is the shape a window class should have: **it adds built methods and
+    moves nothing else.**
+    """
+    import collections
+    import sys as _sys
+
+    _sys.path.insert(0, str(ROOT / "tools"))
+    import port_barrier as pb
+
+    census = collections.Counter(v for _, _, v in pb.transcribed_methods())
+    # 665 and 4 are what a pristine `main` derived at #483; 659 was its `built`, and 683 is
+    # 659 plus this class's 24. This is a census of **ij1 methods** and
+    # `port_barrier.REFUSING_DEFS` is a count of **Python defs**, so the two are different
+    # populations and neither is derived from the other.
+    #
+    # **[#369](https://github.com/aseeber/PyFiji/issues/369) is the first landing after this
+    # one, and it moved two of the three.** `ij1/histogram.py` contributes exactly four ij1
+    # methods — `Histogram.<init>` built, and `run`, `show_dialog` and `setup_dialog`
+    # refusing — so 665 -> 668, 683 -> 684, and `unresolved` unmoved at 4. Those four are the
+    # whole of the difference, which is why the numbers are re-based here rather than the
+    # assertion loosened: a census that only ever grows by a named class's own methods is
+    # still able to fire on the 130-method flip the docstring above is about, and a
+    # `>=` would not be.
+    # **[#378](https://github.com/aseeber/PyFiji/issues/378) is the third landing after this
+    # one and the first whose `built` delta is not one class's own methods.** `ij1/scale_bar.py`
+    # contributes 29 ij1 methods of `ScaleBar` — 13 refusing and 16 built — so `refuses` goes
+    # 668 -> 681 and every one of the thirteen is that class's. `built` goes 684 -> **704**,
+    # which is four more than those sixteen: `Calibration.get_x_units` and `get_y_units`, and
+    # `GenericDialog.add_checkbox_group` and `enable_yes_no_cancel`. The last two are the
+    # widgets that landing retired from `MECHANISM_NAMES`, so a census of ij1 methods records
+    # a mechanism being paid as **two methods of somebody else's class**, in the one column
+    # that cannot say which row wanted them. `unresolved` is unmoved at 4 a third time.
+    #
+    # Derived rather than added up: `port_barrier.transcribed_methods()` was run against a
+    # `git archive main` copy of `src/` and `tools/` in a separate process and differenced
+    # against this tree, which is why the four cross-class methods are named rather than
+    # inferred from the arithmetic not closing.
+    assert census["refuses"] == 681, "668 at #369, plus `ij.plugin.ScaleBar`'s thirteen (#378)"
+    assert census["unresolved"] == 4, "unmoved by all three landings"
+    assert census["built"] == 704, "684, plus ScaleBar's 16 and four of two other classes (#378)"
+    # The 24 this class contributes, every one of them built.
+    mine = [(c, m, v) for c, m, v in pb.transcribed_methods()
+            if c in ("TextPanel", "TextWindow")]
+    assert {v for _, _, v in mine} == {"built"}
+    assert len(mine) == 24
+
+    # And `mechanism-reach.tsv` was byte-identical to its pre-#483 self, which is the other
+    # half of *"moves nothing else"* and the thing the flattened draft destroyed.
+    #
+    # **[#378](https://github.com/aseeber/PyFiji/issues/378) is the first landing since to move
+    # it, and the move is a narrowing**: `GenericDialog.addCheckboxGroup` and
+    # `GenericDialog.enableYesNoCancel` were built, so `mechanism_reach --write` re-derived the
+    # asset at **0 rows added and 12 removed** — two mechanisms times six readings — and every
+    # surviving row is byte-identical. So the count moves 46 → 44 and the two figures under it
+    # do not: `flat` holds at 13, and both of this class's cells are unmoved. That is the
+    # assertion worth keeping distinct from the count, because it is the one the flattened
+    # draft broke: a boundary that seals nothing makes `sealed` equal `guarded` everywhere, and
+    # 13 of 44 is the measurement saying it does not.
+    asset = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
+    with asset.open(encoding="utf-8", newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    by = {}
+    for row in rows:
+        by.setdefault(row["mechanism"], {})[row["reading"]] = (
+            int(row["reaches"]), int(row["ruled_out"]))
+    assert len(by) == 44, "46 at #483, less the two widgets #378 built"
+    flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
+    assert len(flat) == 13, "sealed still discriminates on 31 of the 44"
+    assert by[MECHANISM]["sealed"] == (360, 62)
+    assert by[MECHANISM]["guarded"] == (421, 1)
+    assert by[TABLE_MECHANISM]["sealed"] == (354, 68)
+
+
+def test_java_split_drops_the_trailing_field_a_str_split_keeps():
+    """`_java_split`, and the headings case is the one a library call got wrong.
+
+    `setColumnHeadings("a\\t\\t")` reaches `:133-134`, which strips **one** trailing tab, so
+    `:135` splits `"a\\t"` — and `String.split` answers a one-element array where `str.split`
+    answers two. One column against two is a column ij1 does not draw.
+    """
+    from pyfiji.ij1.text_panel import _java_split
+
+    assert _java_split("a\t", "\t") == ["a"]
+    assert "a\t".split("\t") == ["a", ""], "which is what _java_split is NOT"
+    assert _java_split("", "\n") == [""]
+    assert _java_split("a\nb\n", "\n") == ["a", "b"]
+    assert _java_split("a\n\nb", "\n") == ["a", "", "b"]
+
+    panel = TextPanel()
+    panel.set_column_headings("a\t\t")
+    assert panel.col_count == 1                              # :134 then :135-136
+    assert panel.col_head == ("a",)
+
+
+def test_the_windows_constructor_is_unresolved_to_port_barrier_and_that_is_the_right_answer():
+    """`barrier("TextWindow", "<init>")` is **`unresolved`**, not `built` and not `absent`.
+
+    `claim_audit.transcribed_classes` maps the class to `ij1/text_window.py`, which has no
+    class and no `__init__` — the constructor is `ui/text_window.TextWindow.__init__`, because
+    ADR 0002 puts the widget in `ui/` and `ij1/` may not import Qt. So the Python side of this
+    ij1 method cannot be resolved from the module `claim_audit` credits, and #193's guard
+    answers with its counted third answer rather than sealing silently.
+
+    **That is load-bearing for `mechanism_reach`.** `ij.text.TextWindow.<init>` is a `SITES`
+    node under two mechanisms; had it answered `built`, the `sealed` walk would have cut the
+    graph at the site itself and both entries would have read *nothing reaches this* — a
+    window that is built reported as a mechanism nobody can get to. `unresolved` is what keeps
+    the two entries honest, and it is the shape every class this port splits across `ij1/` and
+    `ui/` will have.
+    """
+    import sys as _sys
+
+    _sys.path.insert(0, str(ROOT / "tools"))
+    import port_barrier as pb
+
+    assert pb.barrier("TextWindow", "<init>") == "unresolved"
+    assert pb.barrier("TextPanel", "append") == "built"
+    assert pb.barrier("TextPanel", "getLine") == "built"

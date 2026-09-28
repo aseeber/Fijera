@@ -288,7 +288,10 @@ question.** `tests/test_command_registry.py::test_no_declared_mechanism_is_dead_
 failed, and so did `mechanism_reach`'s orphaned-site check: a declared name nothing reaches is
 ADR 0014's fifteenth caution. Both names and both sites are retired — **the first two this
 project has removed because the mechanism arrived** rather than because it was renamed or
-re-scoped — and `len(MECHANISM_NAMES)` went **down for the first time**, 37 → 35.
+re-scoped — and `len(MECHANISM_NAMES)` went **down on its own row's account for the first
+time**, 46 → 44, derived by `mechanism_reach --write` rather than counted by hand. (#482 had
+already taken the count down once, but as arithmetic: that landing retired one name and
+declared nine, so the net was a gain of eight.)
 
 That is the half of this ticket nobody asked for and it is not scope creep: the rows were not
 touched, their tickets were not taken, and the alternative was four refusal sentences claiming

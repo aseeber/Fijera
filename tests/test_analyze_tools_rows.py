@@ -303,8 +303,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # shrank by five, because four of the eighteen rows **run** and a fifth became an unbuilt
     # arm. Nothing about `a non-image top-level window` moved either way, and these three rows
     # are unaffected a seventh time.
+    # **32 -> 31 and `MECHANISM_NAMES` unmoved at 46 with
+    # [#483](https://github.com/aseeber/PyFiji/issues/483)**, which is the pair's mirror image
+    # of #482 and the reason both halves are pinned here rather than one. #482 moved the
+    # vocabulary by eight and left the entry alone; this one moves the entry and leaves the
+    # vocabulary alone — `ij.text.TextWindow` is **not** a `MECHANISM_NAMES` name, it is one
+    # of seven window classes under the one entry, so building it can only ever move the
+    # count. The name dies when its last live refusal leaves, and four of them are still
+    # here. These three rows are unaffected an eighth time.
     #
-    # **32 unmoved and `MECHANISM_NAMES` 46 -> 44 with
+    # **31 unmoved and `MECHANISM_NAMES` 46 -> 44 with
     # [#378](https://github.com/aseeber/PyFiji/issues/378)**, and it is the first time this
     # alphabet has **shrunk on its own row's account**. #482's entry above is the nearest and
     # it is not the same thing: that one retired a name *and* declared nine, so the net was a
@@ -314,12 +322,13 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # building it built `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel`
     # and `test_no_declared_mechanism_is_dead_vocabulary` retired both.
     #
-    # And the entry does not move, an eighth time, for #367's reason rather than #451's: what
+    # And the entry does not move, a ninth time, for #367's reason rather than #451's: what
     # these three rows wait on is a window, and a widget is not one. So a reader watching two
     # widgets get paid out of this very submenu would reasonably expect the largest entry to
     # notice, and it does not — which is the same asymmetry the entry above records from the
-    # growing side.
-    assert ranked[MECHANISM] == 32
+    # growing side, and the previous entry is the one case where it did move: a *window* class
+    # built, not a widget.
+    assert ranked[MECHANISM] == 31
     assert len(cs.MECHANISM_NAMES) == 44
 
 

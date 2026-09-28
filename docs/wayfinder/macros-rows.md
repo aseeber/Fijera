@@ -73,11 +73,11 @@ Derived rather than counted (`tests/test_macros_rows.py`):
 
 | | modules under `src/pyfiji` that spell it |
 | --- | --- |
-| `Recorder` | **43** of 201 |
-| `Interpreter` | **28** of 201 |
+| `Recorder` | **50** of 245 |
+| `Interpreter` | **35** of 245 |
 
 Subtract this ticket's own three modules **and every module added since** and the pair is
-**34 to 23**, which is the gap as it stood the moment before the row was answered.
+**40 to 30**, which is the gap as it stood the moment before the row was answered.
 
 The first pair is the live tree and moves with every landing; the second is a counterfactual and
 does not, which is why `tests/test_macros_rows.py` pins them separately and keeps a `LATER_MODULES`

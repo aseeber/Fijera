@@ -760,7 +760,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
             by_mechanism[name] = by_mechanism.get(name, 0) + 1
     ranked = sorted(by_mechanism, key=lambda k: -by_mechanism[k])
     assert ranked[0] == "a non-image top-level window"
-    assert by_mechanism["a non-image top-level window"] == 32
+    # **32 -> 31 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, which built
+    # `ij.text.TextWindow` and freed one of the five labels that name it. It is the entry's
+    # **first fall** since the queue was invented, and it is still the largest entry by a
+    # distance -- which is the property this assertion is about, and the reason the number
+    # beside it is worth keeping: a fall of one where the group is five is the finding, and
+    # `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` is where the corrected prediction is.
+    assert by_mechanism["a non-image top-level window"] == 31
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a

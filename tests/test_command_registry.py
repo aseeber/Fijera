@@ -1420,6 +1420,37 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # names — ten on nine new encoder entries and three on names this table already had. So a
     # ticket that paid one mechanism moved this number by five, not by eighteen, and the
     # difference between those two figures is the whole of what the queue counts.
+    #
+    # **132 -> 131 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, one label off
+    # `a non-image top-level window` — `Plugins ▸ Shortcuts ▸ List Shortcuts`. A mechanism
+    # ticket whose entry holds five labels naming the class it built and which frees one of
+    # them, for the reason `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` derives: the other
+    # four each say in their own sentence that the class is not all they wait on.
+    #
+    # **131 -> 132 with [#369](https://github.com/aseeber/PyFiji/issues/369)**, one label on
+    # `ij.gui.HistogramWindow`, which goes from one label to **two** — the third *arrival*
+    # running that a landing costs the vocabulary nothing, and the second whose name had
+    # exactly one label before it. The two entries between it and #445 are both falls and
+    # neither interrupts that run: #482 added nine names while freeing eighteen labels, and
+    # #483 above freed one label and added none. It is #445's shape with the consequence removed: that entry took a
+    # name *out* of `mechanism_reach.NARROW` by arriving, and this one does not, because the
+    # narrowness there is about the **sites** a name is reached through and both labels reach
+    # `ij.gui.HistogramWindow` at the same constructor. So a second label ends a
+    # one-label narrowness and leaves a one-site narrowness standing, which is the two halves
+    # of `NARROW` separating for the first time.
+    #
+    # **What is new is that the entry named this row in advance.** #301 wrote
+    # `ij.gui.HistogramWindow` for `Analyze ▸ Distribution...` and its comment reads
+    # *"`Analyze > Histogram` (#369) is the second row on the same name and is not #301's to
+    # build"* — so this is the first arrival in this block discharged against a queue position
+    # written down by number before anybody took the ticket.
+    #
+    # **The cited file is `Histogram.java` and the refusing class is `ij.plugin.Histogram`**,
+    # so #452's plain case a ninth time — but the sentence cites **three** lines of it rather
+    # than one, `:85`, `:143` and `run:80`, because the row reaches this mechanism at two
+    # unrelated statements and only the third is a window. A reader sent to the cited file
+    # finds the refusal, and above it the read and the write of a public static belonging to
+    # the class that is missing.
     assert sum(counts) == len(live) == 132, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
@@ -1842,7 +1873,45 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # adds is that the rule has now survived a row whose sentence names the
                        # superclass **twice**, once for the `extends` and once for the
                        # `super("Threshold")` its constructor calls.
-                       "ThresholdAdjuster.java"}, sources
+                       "ThresholdAdjuster.java",
+                       # **Fifty-two as of
+                       # [#369](https://github.com/aseeber/PyFiji/issues/369) — and the entry
+                       # above says forty-eight against a live fifty, so this running total
+                       # had drifted by two before this row touched it.** Read it off
+                       # `len(sources)`, never off these comments: the assertion is on the
+                       # *set*, so a landing can add a file and leave every number in this
+                       # block wrong with the test still green. That is `CLAUDE.md`'s
+                       # tool-count caution recurring in a test, and the honest correction is
+                       # to say so rather than to quietly re-base the figure.
+                       #
+                       # This row adds **two** — the `About ImageJ...` shape (#315) and
+                       # the `Plot Z-axis Profile` shape (#409), one file for where the click
+                       # stops and one for what it stops on. What is new is *which* of the two
+                       # is the absent class's. `About ImageJ...` cites `TextRoi.java` for a
+                       # measurement taken in somebody else's class that PyFiji partly builds;
+                       # this sentence cites `HistogramWindow.java:44` for a **public static
+                       # field declaration** in a class PyFiji has no line of at all.
+                       #
+                       # By #288's `ImageRoi.java` rule that should not have a number — *"a
+                       # sentence citing `ImageRoi.java:27` would be sending a reader to a
+                       # constructor nobody here has read"* — and this one has one anyway,
+                       # for the reason #327's `ResultsTable.java` entry gives from the other
+                       # direction: **a line is owed when the reader has something to compare
+                       # it to.** `:44` declares `nBins`, and `ij1/histogram.py` holds that
+                       # field, because `Histogram.java:85` and `:143` are its only reader and
+                       # its only writer in the tree. So the reader sent to `:44` can put a
+                       # declaration beside the Python that carries it, which is exactly what
+                       # `ImageRoi.java:27` had nothing on this side to offer. The rule is
+                       # unchanged; the new case is a class PyFiji has none of that still owes
+                       # a line, because one field of it lives here.
+                       #
+                       # `Histogram.java` is the other, cited three times — `:85`, `:143` and
+                       # `run:80` — which is the first sentence in this queue to cite three
+                       # lines of the refusing class's own file. #328's `RankFilters.java` also
+                       # carried three, and the difference is that those were three statements
+                       # of one dialog; these are two halves of a static's lifetime and the
+                       # window that never reads it.
+                       "Histogram.java", "HistogramWindow.java"}, sources
 
 
 # ---------------------------------------------------------------------------

@@ -852,6 +852,17 @@ POPULATION = {
     # whole-group and per-field — and the answer is unchanged: what decides this figure is
     # *whether the gate is tallied per key or counted in a local*, and nothing whatever about
     # how much is gated or at what granularity.
+    #
+    # **#369 moves the three by one and `accumulators` by nothing**, which is the first hold
+    # on that figure since #357's and the first one whose cause is neither of the two the
+    # entries above have been arguing between. `histogram_survey.compare` **does** have a
+    # gate — 975 of 4,093 cells, over six reasons — and it tallies that gate in
+    # `gated[reason] = gated.get(reason, 0) + 1`, keyed on a **local sentence** rather than
+    # on any column of the reference, which `_accumulates` reads as a counter and the walk
+    # does not count as a site at all. So the rule #389 retired stands unchanged and the
+    # third possibility it had not seen is now on the record: a gate can be tallied per key,
+    # counted in a local, *or* keyed on something that is not a key of the table — and only
+    # the first of the three moves this figure.
     # **#378 moves four of these five and leaves `accumulators` where it found it**, which
     # no entry above has managed, and the reason is that it brings **two** env tables in one
     # file: `scale-bar-env.tsv` is this row's, and `glyph-ink-env.tsv` belongs to
@@ -867,9 +878,9 @@ POPULATION = {
     # asset and still move this figure by nothing at all. What decides it remains *whether the
     # gate is tallied per key*, and it is now known to be independent of how many tables a
     # landing brings as well as of how much those tables gate.
-    "sites": 134,
-    "groups": 109,
-    "files": 69,
+    "sites": 135,
+    "groups": 110,
+    "files": 70,
     "accumulators": 33,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -959,14 +970,17 @@ POPULATION = {
     # **#445 moves them by one**, the thirty-eighth: `stack-labeler-env.tsv` is new and
     # `stack_labeler_survey.read_reference` keys on nothing, the same shape a twenty-eighth
     # time running.
-    # **#378 moves them by two**, the thirty-ninth and fortieth, and it is the first landing
+    # **#369 moves them by one**, the thirty-ninth: `histogram-env.tsv` is new and
+    # `histogram_survey.read_reference` keys on nothing, the same shape a twenty-ninth time
+    # running.
+    # **#378 moves them by two**, the fortieth and forty-first, and it is the first landing
     # to move this pair by anything but one: `scale-bar-env.tsv` and `glyph-ink-env.tsv` are
     # both new to the tree and `scale_bar_survey` reads both, so one survey answers for two
-    # tables. Each still keys on nothing, the same shape a twenty-ninth time running — the
+    # tables. Each still keys on nothing, the same shape a thirtieth time running — the
     # shape is what has been constant here, not the increment, and this is the landing that
     # separates the two.
-    "measured": 104,
-    "tables": 104,
+    "measured": 105,
+    "tables": 105,
     "colliding": 1,
 }
 
@@ -1592,6 +1606,20 @@ KEYED = (
           'asset:slice-reference.tsv|planemd5'),
     Keyed('zproject_survey', 'read_reference', ('case',), 'rows', '',
           'asset:zproject-reference.tsv'),
+    # [#369](https://github.com/aseeber/PyFiji/issues/369)'s one, the **eighteenth**
+    # consecutive `read_env` — and the first whose env table is read back by `compare` as a
+    # *mirror check* rather than only by `measure` as a precondition.
+    # `histogram_survey.compare` asks `histogram-env.tsv` for `setupOptions`, `seedOptions`,
+    # `doorStates`, `rangeDepths` and `specimens` — five lengths — and refuses before it
+    # diffs a single cell if any of them disagrees with the list mirrored in the Python.
+    # That is what this key protects: the reference's `state` column is `opt=3`, an *index*
+    # into a list that lives in two files, so a mirror that drifted by one would line every
+    # `setuparm` row up against the wrong option string and report the misalignment as a
+    # disagreement about ij1. Every other entry here keys an env table that is read once and
+    # asserted; this one keys a table that is read to decide whether the comparison is
+    # meaningful at all.
+    Keyed('histogram_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:histogram-env.tsv'),
 )
 
 

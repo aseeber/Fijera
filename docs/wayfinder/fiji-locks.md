@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 68 |
+| neither | nothing shared | 69 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -991,10 +991,44 @@ Java2D and not a desktop — no window is realised and no pointer is taken — w
 whose whole finding is *this measurement is a rasterisation* still books neither lock.
 Findings in `docs/wayfinder/stack-labeler-rows.md`.
 
-**66 → 68 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, and it is the **first
-entry here to move this cell by two**. Thirty-seven consecutive landings added one instrument
+**66 → 67 with [#369](https://github.com/aseeber/PyFiji/issues/369)**,
+`tools/histogram_reference.js`, a **thirty-eighth** consecutive **neither** — and the first in
+the bucket that **declines to build a window ij1 would itself have kept off the screen**.
+`Histogram.run:80` is `plot.show()` and `HistogramPlot.show():371` is
+`new HistogramWindow(this, …)`, a `java.awt.Frame` subclass; `ImageWindow.java:146` is
+
+    if (Interpreter.isBatchMode() || (IJ.getInstance()==null && this instanceof HistogramWindow))
+
+— a branch naming that one class, which under `jjs` with no ImageJ instance sends the image to
+the batch table instead of calling `show()`. So the construction would *probably* have been
+invisible, and the script does not make it. **`probably` is not a lock an unattended instrument
+may spend**, which is the clearest statement this census has of what the bucket is for: every
+entry from #328 down has claimed *neither* on an arm it left out, and this is the first where
+the arm left out is one ij1 had already written the exemption for. #389 needed a reflected
+`Interpreter.setBatchMode(true)` to divert a `show()`; #445 needed nothing because its row had
+no window; this one had ij1's own diversion available and still declined, because a reading of
+somebody else's guard is not a measurement of what it does on this desktop.
+
+Everything *above* the constructor is driven for real, including `plot.draw(imp, …)` at
+`run:79`, whose 300x246 RGB canvas is digested — so the picture the row produces is measured
+without the frame that holds it, and the refusal is a frame rather than a plot.
+
+It carries **eight** post-conditions, the most in this file, and the count is not the reading:
+three of them are *restorations* rather than checks on the desktop. `rows.threw`,
+`prefs.loaded`, `prefs.foreign`, `ij.instance` and `windows.open` are the familiar five; the
+other three are `macroRunning`, `altDown` and `HistogramWindow.nBins`, each read before the
+drive and again at exit. The first two are ambient statics the `door` group sets on purpose —
+`run:34` dispatches on both — and the third is the one no other instrument here has had to
+think about: **`showDialog:143` writes a public static of the very class this row waits on**,
+so a run that left `nBins` at `64` would have moved a field belonging to the mechanism, in a
+JVM the next instrument may share. A reference that mutates its own subject's class state and
+does not put it back is the shape `docs/agents/measuring.md` §1 calls a hazard whose only
+symptom is success. Findings in `docs/wayfinder/histogram-rows.md`.
+
+**67 → 69 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, and it is the **first
+entry here to move this cell by two**. Thirty-eight consecutive landings added one instrument
 each; this one adds `tools/scale_bar_reference.js` and `tools/glyph_ink_reference.js`, a
-thirty-eighth and a thirty-ninth consecutive **neither**, and the second is why the number is
+thirty-ninth and a fortieth consecutive **neither**, and the second is why the number is
 not one.
 
 `scale_bar_reference.js` is the row's oracle and belongs to the bucket for the plain reason:
@@ -1012,7 +1046,7 @@ the two apart because it classifies by what an instrument **takes**, not by what
 Both take neither lock and both are right to.
 
 That is the distinction worth recording rather than the tally. A bucket that has counted
-thirty-seven oracles in a row now holds something that is not one, and the thing that kept the
+thirty-eight oracles in a row now holds something that is not one, and the thing that kept the
 classification correct is that `needs_session()` reads the header's own command line rather than
 guessing from the filename or the output path. Had it inferred from *writes a reference table*,
 the second of these two would have come back UNMARKED — which is #328's failure, one bucket over

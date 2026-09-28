@@ -98,7 +98,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
                         fractal_box_counter, frame_commands, gaussian_blur_3d, gel_analyzer,
-                        grid, grouped_z_projector,
+                        grid, grouped_z_projector, histogram,
                         hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -5051,7 +5051,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # own `addShortcutsToVector` under `jjs`. So the term is
                                   # one, `- UNBUILT_ARMS` does not move, and the thing the
                                   # row waits on is a widget and nothing else.
-                                  - len(command_lister.MENU_GAPS)
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` with
+                                  # [#483](https://github.com/aseeber/PyFiji/issues/483)**,
+                                  # which built the widget. The **term does not move** —
+                                  # one row is one row whichever table declares it, and it
+                                  # was off `NotBuilt` either way — and the row is now off
+                                  # `NeedsMechanism` and onto `runs`, which is the only
+                                  # term in this expression to have made that second move
+                                  # after making the first in an earlier ticket. So a term
+                                  # here can be paid twice, and the second payment is
+                                  # invisible to the arithmetic: what it moves is the
+                                  # mechanism queue, 132 -> 131, and `BACKLOG_ROWS` below.
+                                  - len(command_lister.MENU_ROWS)
                                   # **`- len(scaler.MENU_ROWS)` as of
                                   # [#379](https://github.com/aseeber/PyFiji/issues/379)**,
                                   # one row off `NotBuilt` and one onto `runs`. The term is
@@ -5888,6 +5900,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 44 → 43 still somebody's
                                   # to build.
                                   - len(stack_labeler.MENU_GAPS)
+                                  # **`- len(histogram.MENU_GAPS)` as of
+                                  # [#369](https://github.com/aseeber/PyFiji/issues/369)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # eighth `MENU_GAPS` term here, and the fourth in a row to
+                                  # move no other pin in this file.
+                                  #
+                                  # It is #445's shape and not #367's: the mechanism is not
+                                  # new. `ij.gui.HistogramWindow` has been a
+                                  # `MECHANISM_NAMES` entry since #301, where `distribution`
+                                  # named it for `Analyze ▸ Distribution...`. **What is new
+                                  # is that the entry named this row in advance** — its
+                                  # comment reads *"`Analyze > Histogram` (#369) is the
+                                  # second row on the same name and is not #301's to
+                                  # build"* — so this is the first term in this chain
+                                  # discharged against a queue position written down by
+                                  # number before the row was taken.
+                                  #
+                                  # And `mechanism_reach.NARROW` does **not** move, which
+                                  # separates it from #445 one entry up: that name's site
+                                  # set is the `HistogramWindow` constructor, and a second
+                                  # label reaching the same constructor widens nothing.
+                                  #
+                                  # `destination_check.py` reads 44 → 43 still somebody's
+                                  # to build.
+                                  - len(histogram.MENU_GAPS)
                                   # **`- len(scale_bar.MENU_ROWS)` as of
                                   # [#378](https://github.com/aseeber/PyFiji/issues/378)**,
                                   # one row off `NotBuilt` and onto `runs`, and the **first
@@ -5909,6 +5946,9 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `UNBUILT_ARMS` is untouched: `IJ_Props.txt`'s `tools06`
                                   # registers a bare class name, so there is no argument to
                                   # have an unbuilt arm of.
+                                  #
+                                  # `destination_check.py` reads 43 → 42 still somebody's
+                                  # to build.
                                   - len(scale_bar.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
@@ -6704,6 +6744,26 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # subtraction's population stop meaning *registered rows whose
                                # arm is unbuilt*.
                                + len(avi_writer.MENU_ROWS)
+                               # **`+ len(command_lister.MENU_ROWS)` as of
+                               # [#483](https://github.com/aseeber/PyFiji/issues/483)**, one
+                               # row off `NeedsMechanism` and onto `runs` —
+                               # `Plugins ▸ Shortcuts ▸ List Shortcuts`, on
+                               # `ij.text.TextWindow`. The **second** mechanism paid in two
+                               # landings, after #482's chooser, and the contrast between
+                               # them is the reading: that one freed four rows of eighteen
+                               # labels at once, this one frees **one of five** — because
+                               # four of the five had already written into their own refusal
+                               # that the window is not all they wait on
+                               # (`tests/test_text_window.py` §6).
+                               #
+                               # No `BUILT_LABELS`, because the module's `MENU_ROWS` holds
+                               # one label; and no movement in `- UNBUILT_ARMS`, because the
+                               # row has no second arm to be unbuilt. The same module's
+                               # `- len(command_lister.MENU_GAPS)` term above became
+                               # `- len(command_lister.MENU_ROWS)` on the same commit and did
+                               # **not** move, which is the first time a module has appeared
+                               # on both sides of this file's two expressions at once.
+                               + len(command_lister.MENU_ROWS)
                                # **`+ len(scale_bar.MENU_ROWS)` as of
                                # [#378](https://github.com/aseeber/PyFiji/issues/378)**, one
                                # row — and the **inverse** of the two entries above, which is
@@ -7751,7 +7811,14 @@ BACKLOG_GROUPS = 52
 #: eighteen rows and discharged four. `port_barrier` is the figure that makes the
 #: difference visible from the other side — 288 -> 286 refusing defs while `MODULES` went
 #: 242 -> 244, the first commit here to add modules and subtract refusals at once.
-#: **178 → 177 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row, and a
+#: **178 -> 177 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, one row —
+#: `Plugins ▸ Shortcuts ▸ List Shortcuts` — and it is the first entry here whose row was
+#: **already declared** when the landing began. #338 took it off `NotBuilt` and put it on
+#: `NeedsMechanism`, where it sat in this count; #483 built the mechanism and it left. So the
+#: backlog's arithmetic and the expression above disagree about what a mechanism ticket does,
+#: and both are right: the expression counts declarations and this counts rows that do not
+#: work. A row moves this number twice in its life and that one once.
+#: **177 → 176 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row, and a
 #: **seventh** shape for the ratio this block tracks: `ij.plugin.ScaleBar` needed five
 #: mechanisms that did not exist and not one of them was a refusal anybody had narrowed.
 #: `ImageProcessor.getStringWidth` and the glyph-ink table under it,
@@ -7769,7 +7836,7 @@ BACKLOG_GROUPS = 52
 #: moved eighteen rows and discharged four. What separates them is not the size of the
 #: mechanism but whether the rows behind it were waiting on *only* that — and nothing short
 #: of building it can tell you which kind you have.
-BACKLOG_ROWS = 177
+BACKLOG_ROWS = 176
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
