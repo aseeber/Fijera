@@ -497,8 +497,13 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # third consecutive time -- and the group is now six labels over four classes, which is the
     # first time this entry has held a *superclass* whose labels outnumber its classes by more
     # than one.
-    assert per_name[MECHANISM] == 32
-    assert per_name[MECHANISM] - 8 == 24, "what #406 left the entry holding"
+    # **32 -> 31 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, which builds
+    # `ij.text.TextWindow` and is the **first landing since #406 to make this number fall**:
+    # every arrival in between grew it. It falls by **one** where the group it pays is five,
+    # and `test_the_twenty_four_that_stay_name_seven_different_window_classes` below is where
+    # that is read against #406's own prediction.
+    assert per_name[MECHANISM] == 31
+    assert per_name[MECHANISM] - 7 == 24, "what #406 left the entry holding"
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -560,7 +565,34 @@ WINDOW_CLASSES = (
     # 4 -> 5 with [#338](https://github.com/aseeber/PyFiji/issues/338): `List Shortcuts`
     # constructs one at `CommandLister.java:83`, which is `Show Info...`' shape and not
     # `Text...`' -- so the group grows and `TWO_WINDOWS` stays the one exemption.
-    ("ij.text." + "TextWindow", 5),
+    #
+    # **5 -> 4 with [#483](https://github.com/aseeber/PyFiji/issues/483), and that is the
+    # first time any of the seven has fallen.** #483 builds the class and frees **one** of
+    # the five, which
+    # `docs/wayfinder/non-image-windows.md` §1 predicted would be five:
+    #
+    #     "the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1 as each window class
+    #      lands, and a fall of a different size means a sentence was pointing at the wrong
+    #      class"
+    #
+    # **No sentence was pointing at the wrong class.** All five name `ij.text.TextWindow` and
+    # all five are right to. What the prediction assumed is that a group's members wait on
+    # *nothing but* the class they name, and four of these five had already written down in
+    # their own refusal that they do not: `Threads` and `Show Info...` each say in as many
+    # words that paying the window *"will not make this row faithful"*, `Text...` is
+    # `TWO_WINDOWS` and names two classes, and `Text File... ` waits on the **fourth**
+    # constructor -- the file one at `TextWindow.java:141-154`, which #483 did not build.
+    # Only `List Shortcuts` said the window was the whole of its debt, and only that one
+    # left.
+    #
+    # So the corrected reading is: **a group's size is an upper bound on the fall, and the
+    # fall is the number of its sentences that name the class and nothing else.** That is
+    # still a testable prediction and it is still this file's, and `docs/wayfinder/text-window.md`
+    # §1 is where the correction is written up. #451's addendum qualified §1 from the window
+    # side (5 labels over 3 windows) and #330's from the row side (6 sentences over 9 rows);
+    # this is the first to qualify it from the *arrival* side, which is the direction the
+    # prediction was actually about.
+    ("ij.text." + "TextWindow", 4),
     ("ij.plugin." + "Text,", 1),
 )
 
@@ -613,9 +645,19 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # 31 -> 32 with #452, a sixth `PlugInDialog` -- and the six are unmoved for the sixth
     # time running. Six landings have now grown the entry by seven labels and none has moved
     # the group the built frame answers.
-    assert len(still) == 32
+    # 32 -> 31 with #483, the first fall this entry has had -- and the six `PlugInFrame`
+    # labels this test is about are unmoved for the **seventh** time running. Six landings
+    # grew the entry by seven labels and a seventh shrank it by one; none of the seven has
+    # moved the group the built frame answers. The claim the six pin is now two-sided: the
+    # queue's largest entry grows where the built class is not, and it shrinks there too.
+    assert len(still) == 31
     assert "ROI Manager..." in still
     assert "Record..." in still
+    # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
+    # four `ij.text.TextWindow` labels that stayed, because the four are the finding --
+    # see `WINDOW_CLASSES`.
+    assert "List Shortcuts" not in still
+    assert {"Threads", "Show Info...", "Text File... ", "Text..."} <= set(still)
     # #356's arrival, and it is `Editor`'s ninth. Named here rather than left to the
     # arithmetic, so the group that grew is readable beside the two that are pinned above.
     assert "Edit..." in still
@@ -640,10 +682,11 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
             grouped.setdefault(klass, []).append(label)
     assert doubled == [TWO_WINDOWS], doubled
     assert {klass: len(labels) for klass, labels in grouped.items()} == dict(WINDOW_CLASSES)
-    # 32 labels, 33 memberships -- the one-label difference is still `TWO_WINDOWS` and
-    # nothing else, which is what #451's three arrivals and #452's one leave standing: each
-    # of their sentences names one class, and all four name the same one.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 33
+    # 31 labels, 32 memberships -- the one-label difference is still `TWO_WINDOWS` and
+    # nothing else, which #483 is the sharpest test of yet: the label it did **not** free out
+    # of the `ij.text.TextWindow` group is the one that names two classes, so the exemption
+    # survives the first fall the entry has had.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 32
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
         "the frame this ticket built answers six of the entry -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 10, (

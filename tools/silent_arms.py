@@ -985,7 +985,28 @@ POPULATION_FLOOR = 350
 #: was a `MENU_GAPS` door, which would have refused the two arms that touch no window at all
 #: (`:16-23`'s already-a-composite return and `:77-78`'s error) and put 967 graded cells out
 #: of a click's reach.
-ROW_EXPOSURE = 129
+#: **129 -> 130 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, one row —
+#: `Plugins ▸ Shortcuts ▸ List Shortcuts` — and it is the **first entry of this pin that rose
+#: because a row started working.** Every one of the eleven above it names a module that
+#: already ran and an absence inside it; this one is a row that was a `MENU_GAPS` entry an
+#: hour ago, so it was outside the population entirely — a refusing row cannot sit in the
+#: blind spot, because its door is the entry this tool looks for.
+#:
+#: That is the pin's own definition read the uncomfortable way: **paying a mechanism moves a
+#: row from "refuses, and says why" to "runs, over a module carrying absences of the inline
+#: kind nobody has re-read."** `ij1/command_lister.py` carries a block of them — the `ArrayList` copy at
+#: `:80-82` and the two `Vector.copyInto` pairs — all of which are Java-to-Python shape and
+#: none of which is an arm the row can take. (The block's own heading is `BLOCK_MARKER` and is
+#: deliberately **not** spelled here: this file is inside its own corpus, and
+#: `tests/test_silent_arms.py` fires on a tool that spells the marker it sweeps for. That
+#: assertion caught this paragraph on its first run.) The exposure is real all the same and
+#: the tool is right to count it: nothing here checks that claim except a reader, which is
+#: what the `NOTE` line calls an upper bound.
+#:
+#: Expect this number to rise on **every** mechanism ticket that frees a row, and expect the
+#: rise to be uninformative on most of them. What would be informative is a landing where it
+#: rises by more than the number of labels freed.
+ROW_EXPOSURE = 130
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

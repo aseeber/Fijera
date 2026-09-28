@@ -1856,9 +1856,50 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: That is the shape worth naming: **a chooser is not one refusal, it is the reason eleven
 #: other functions had one.** A tool that counted only the module it landed would have
 #: predicted 291.
-MODULES = 244               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 286         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#483](https://github.com/aseeber/PyFiji/issues/483) is the same shape again and it is
+#: smaller, which is the point.** Three modules arrive — `ij1/text_panel.py`,
+#: `ij1/text_window.py`, `ui/text_window.py` — and not one of them raises: a window class has
+#: no refusal of its own, it is what other modules were refusing *at*. So 244 → 247 with the
+#: refusing count going **down** by one, `command_lister.show_list`'s, and the whole-body
+#: count down by one with it, `command_lister._refuse`'s — because building a mechanism
+#: deletes refusals in the files that named it and adds none in the file that answers them.
+#:
+#: 286 → 285 where #482 went 288 → 286. A chooser was the reason eleven functions refused; a
+#: window was the reason one did, and four more still do for reasons of their own
+#: (`tests/test_text_window.py` §6). **The ratio of refusals deleted to labels freed is the
+#: same number both times and means two different things**, which is why both are pinned here
+#: rather than derived from each other.
+#:
+#: **#483 also found the largest `_resolve` name-fallback failure this tree has produced, and
+#: the three counts above could not see it.** `transcribed_methods`' verdicts went
+#: `refuses`/`built`/`unresolved` 665/659/4 → **803/546/3** on the first draft of
+#: `ij1/text_panel.py` — **130 methods flipped `built` → `refuses` and not one of them was a
+#: refusal anybody wrote.** `ij.text.TextPanel` is the first class this port has transcribed
+#: whose ij1 method names are the commonest identifiers in Python: `append`, `clear`,
+#: `get_text`, `set_title`. Its `_split_lines` called `text.split("\n")`, `_resolve` sent that
+#: bare `split` to `ij1/channel_splitter.split`, which refuses — so `TextPanel.append` read
+#: `refuses`, and **every `.append(` in `src/pyfiji` then resolved by name to a refusing
+#: function.**
+#:
+#: The visible damage was one column of `docs/wayfinder/mechanism-reach.tsv`: `sealed` became
+#: identical to `guarded` for **all 46** mechanisms, which is the constant
+#: `tools/mechanism_reach.py`'s own §`sealed` predicts and which `--check` therefore reports
+#: as **green** — its `discrimination:` clause asserts the flattening. What caught it was
+#: `tests/test_mechanism_reach.py`'s `sealed-keeps` **positive control**: a boundary that
+#: seals nothing cannot be rerouted, so the clause that exists to keep the `Raw Data...`
+#: witness stopped being able to fire at all. A gate losing its specimen is exactly what
+#: #226's rule is about, and it is the only thing in the tree that noticed.
+#:
+#: **The fix is in the transcription and it is also the more faithful reading.**
+#: `ij1/text_panel._java_split` is now a scan: Java's no-limit `String.split` drops trailing
+#: empty strings and `str.split` keeps them, so the library call was wrong about
+#: `setColumnHeadings("a\t\t")` as well as expensive here. After it, the census is
+#: 665/**683**/4 — `refuses` and `unresolved` unmoved and `built` up by exactly the 24 methods
+#: the new class contributes — and `mechanism-reach.tsv` is byte-identical to its pre-#483
+#: self. `tests/test_text_window.py` §8 pins that census and the near miss.
+MODULES = 247               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 285         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

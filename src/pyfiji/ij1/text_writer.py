@@ -16,31 +16,53 @@
     }
 
 `WindowManager.getFrontWindow` is built (`ij1/window_manager.py`'s `front_window`). **Both
-arms that do the command's work are not**, and neither is a transcription gap: `ij.text.
+arms that do the command's work are still not**, and neither is a transcription gap: `ij.text.
 TextWindow` (`TextWindow.java:17`, a `Frame`) and `ij.plugin.frame.Editor` (`Editor.java:19`,
-a `PlugInFrame`) are two classes this port has no line of, and `window_manager.set_window`'s
-docstring had already named the first as *the other half of the* non-image top-level window
-*mechanism*. So this row joins a queue it did not lengthen and costs no new name.
+a `PlugInFrame`) were two classes this port had no line of when
+[#333](https://github.com/aseeber/PyFiji/issues/333) wrote this file, and
+`window_manager.set_window`'s docstring had already named the first as *the other half of the*
+non-image top-level window *mechanism*. So this row joins a queue it did not lengthen and
+costs no new name.
 
-THE `else` IS REACHABLE AND TRANSCRIBING IT WOULD BE A COINCIDENCE
-==================================================================
-This is the ruling, because the tempting alternative is obvious and wrong. PyFiji has no
-`TextWindow` class and no `Editor` class, so both `instanceof` tests are *statically* false
-here; a transcription of the `else` alone would compile, run, and reproduce the measured cell
-on both specimens. It would also be a row that agrees with ij1 on one observation and
-disagrees with it on the only condition the method tests, and it would leave the backlog
-saying *built*.
+WHAT [#483](https://github.com/aseeber/PyFiji/issues/483) CHANGED, AND WHY THE ROW STILL
+REFUSES
+=========================================================================================
+#483 built `ij.text.TextWindow` — `ui/text_window.py` and `ij1/text_panel.py` — so **`:19`'s
+`instanceof` is answerable for the first time**. The row is still refused, and the reason has
+moved one statement:
 
-**The premise is not even the same premise.** ij1 reached the `else` with `frame` non-null
-and of the wrong class — the reference's front window on both preconditions is an
-`ImageWindow`. PyFiji's `_front_window` has exactly one writer in the whole port,
-`PlugInFrame`'s activation and focus-gained paths (`PlugInFrame.java:45-51`), and no image
-window writes it, so `front_window` is `None` and `:19`'s **first** conjunct is what fails.
-Same statement, a different reason, and nothing in the cell can tell the two apart. That is
+* `:19` can now be **true**, and when it is, `:20-21` is `getTextPanel()` and then
+  `TextPanel.saveAs("")` — 68 lines (`TextPanel.java:1010-1077`) ending in a
+  `new SaveDialog("Save Table"/"Save as Text", ...)` and a `ResultsTable.save` fork. That
+  method is not built. `ui/text_window.MENU_CENSUS`' *File ▸ Save As...* is the same debt
+  from the window's side.
+* `:22`'s `instanceof Editor` is still **statically false**, because `ij.plugin.frame.Editor`
+  is a class this port has no line of. It is also **unobservable**: nothing here can put an
+  `Editor` in front, so the arm could not be taken even if the test were written.
+
+THE `else` IS REACHABLE, AND UNTIL #483 TRANSCRIBING IT WOULD HAVE BEEN A COINCIDENCE
+======================================================================================
+This is the ruling, and the half of it that has changed is worth reading in both directions.
+
+**Before #483** PyFiji had neither class, so both `instanceof` tests were statically false; a
+transcription of the `else` alone would have compiled, run, and reproduced the measured cell
+on both specimens. It would also have been a row that agrees with ij1 on one observation and
+disagrees with it on the only condition the method tests. **The premise was not even the same
+premise**: ij1 reached the `else` with `frame` non-null and of the wrong class — the
+reference's front window on both preconditions is an `ImageWindow` — while PyFiji's
+`_front_window` had exactly one writer in the whole port, `PlugInFrame`'s activation and
+focus-gained paths, so `front_window` was `None` and `:19`'s **first** conjunct was what
+failed. Same statement, a different reason, and nothing in the cell can tell the two apart.
+
+**After #483 the premise is ij1's**, because `ui/text_window.TextWindow` writes
+`_front_window` from `changeEvent` and a `Keyboard Shortcuts` window really is a non-null
+front window of the wrong class for `:22`. What stops the row is no longer the condition: it
+is `TextPanel.saveAs`, the work the *true* arm does. Transcribing the `else` now would give
+a user with a text window in front an error dialog saying the command *"requires a
+TextWindow"* while one is in front of them, which is a worse lie than the one this ruling was
+written to avoid. That is
 [ADR 0018](../../../docs/adr/0018-refusal-classes.md)'s question exactly: the promise a row
-makes to a user. *"PyFiji has no non-image top-level window yet"* is true; a silent error
-dialog claiming the front window is of the wrong kind, on a port where there is no right
-kind, is not.
+makes to a user.
 
 ONE SUBMENU, TWO GATES, AND THIS ROW IS IN FRONT OF BOTH
 =========================================================
@@ -102,8 +124,10 @@ ERROR_MESSAGE = ('This command requires a TextWindow, such\n'
 NOT_TRANSCRIBED_SENTENCE = (
     "non-image top-level window to save the text of -- TextWriter.saveText:19 asks whether "
     "the front window is an ij.text.TextWindow and :22 whether it is an "
-    "ij.plugin.frame.Editor, and this port has neither class, so both of the arms that write "
-    "a file sit behind a window nothing here can open")
+    "ij.plugin.frame.Editor, and #483 built the first of those two while the second is a "
+    "class this port has no line of, so one of the arms that write a file still sits behind "
+    "a window nothing here can open and the other sits behind TextPanel.saveAs, which is "
+    "not built either")
 
 
 def _refuse():
@@ -137,10 +161,11 @@ class TextWriter:
     def save_text(self):
         """saveText(), TextWriter.java:17-31 — the three-armed question, refused.
 
-        The refusal is `:19`, not `:18`: `WindowManager.getFrontWindow` is built and would
-        answer `None` here, which is a fact about this port's window bookkeeping rather than
-        about this class. See the module docstring on why the `else` at `:25-29` is not
-        transcribed even though it is the arm both reference specimens took.
+        The refusal is `:19`, not `:18`: `WindowManager.getFrontWindow` is built, and as of
+        [#483](https://github.com/aseeber/PyFiji/issues/483) it can answer with a real
+        `ij.text.TextWindow` rather than only with `None`. See the module docstring on why
+        the `else` at `:25-29` is still not transcribed — and on why the reason changed when
+        the window landed.
         """
         _refuse()                                             # :19
 

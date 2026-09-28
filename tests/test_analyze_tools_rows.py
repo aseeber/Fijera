@@ -303,7 +303,15 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # shrank by five, because four of the eighteen rows **run** and a fifth became an unbuilt
     # arm. Nothing about `a non-image top-level window` moved either way, and these three rows
     # are unaffected a seventh time.
-    assert ranked[MECHANISM] == 32
+    # **32 -> 31 and `MECHANISM_NAMES` unmoved at 46 with
+    # [#483](https://github.com/aseeber/PyFiji/issues/483)**, which is the pair's mirror image
+    # of #482 and the reason both halves are pinned here rather than one. #482 moved the
+    # vocabulary by eight and left the entry alone; this one moves the entry and leaves the
+    # vocabulary alone — `ij.text.TextWindow` is **not** a `MECHANISM_NAMES` name, it is one
+    # of seven window classes under the one entry, so building it can only ever move the
+    # count. The name dies when its last live refusal leaves, and four of them are still
+    # here. These three rows are unaffected an eighth time.
+    assert ranked[MECHANISM] == 31
     assert len(cs.MECHANISM_NAMES) == 46
 
 
