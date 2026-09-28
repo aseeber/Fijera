@@ -863,9 +863,24 @@ POPULATION = {
     # third possibility it had not seen is now on the record: a gate can be tallied per key,
     # counted in a local, *or* keyed on something that is not a key of the table — and only
     # the first of the three moves this figure.
-    "sites": 133,
-    "groups": 108,
-    "files": 69,
+    # **#378 moves four of these five and leaves `accumulators` where it found it**, which
+    # no entry above has managed, and the reason is that it brings **two** env tables in one
+    # file: `scale-bar-env.tsv` is this row's, and `glyph-ink-env.tsv` belongs to
+    # `src/pyfiji/ij1/glyph_ink.txt` — a **run-time asset**, the second in this package after
+    # `font_advances.txt`, whose env table says whether the per-character rows it ships can
+    # still rebuild a string. Both readers live in `tools/scale_bar_survey.py`, so `files`
+    # moves by one where `sites` and `groups` move by two.
+    #
+    # `accumulators` not moving is the finding, and it answers from a fourth side what
+    # #355's entry first asked. `scale_bar_survey.compare` tallies its gate in a local
+    # `dict` that no key reaches — the same shape `stack_labeler_survey` was read for above —
+    # so a ticket can add two whole reference tables, 4,985 graded cells and a second run-time
+    # asset and still move this figure by nothing at all. What decides it remains *whether the
+    # gate is tallied per key*, and it is now known to be independent of how many tables a
+    # landing brings as well as of how much those tables gate.
+    "sites": 135,
+    "groups": 110,
+    "files": 70,
     "accumulators": 33,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -958,8 +973,14 @@ POPULATION = {
     # **#369 moves them by one**, the thirty-ninth: `histogram-env.tsv` is new and
     # `histogram_survey.read_reference` keys on nothing, the same shape a twenty-ninth time
     # running.
-    "measured": 103,
-    "tables": 103,
+    # **#378 moves them by two**, the fortieth and forty-first, and it is the first landing
+    # to move this pair by anything but one: `scale-bar-env.tsv` and `glyph-ink-env.tsv` are
+    # both new to the tree and `scale_bar_survey` reads both, so one survey answers for two
+    # tables. Each still keys on nothing, the same shape a thirtieth time running — the
+    # shape is what has been constant here, not the increment, and this is the landing that
+    # separates the two.
+    "measured": 105,
+    "tables": 105,
     "colliding": 1,
 }
 
@@ -1173,6 +1194,18 @@ KEYED = (
           'asset:command-effects.tsv'),
     Keyed('sampled_cells', '_read', ('label',), "csv.DictReader(handle, delimiter='\\t')", '',
           'asset:command-effects.tsv'),
+    # [#378](https://github.com/aseeber/PyFiji/issues/378) is the first ticket here to bring
+    # **two** env tables, and the reason they are two functions is this tool. One reader with
+    # a `path` argument keys over `read_tsv(path)`, an expression that names no table, so the
+    # join would have arrived unclassifiable — which is exactly the report it produced before
+    # the split. The two tables are not interchangeable either: `scale-bar-env.tsv` is this
+    # row's and `glyph-ink-env.tsv` belongs to a **run-time asset**
+    # (`src/pyfiji/ij1/glyph_ink.txt`) that outlives the row, and its `decompose.failed` cell
+    # is what says the shipped per-character table can still rebuild a string.
+    Keyed('scale_bar_survey', 'read_env', ('key',), 'read_tsv(ENV)', '',
+          'asset:scale-bar-env.tsv'),
+    Keyed('scale_bar_survey', 'read_ink_env', ('key',), 'read_tsv(INK_ENV)', '',
+          'asset:glyph-ink-env.tsv'),
     Keyed('sampled_cells', 'census', ('label',), 'census_mod.load()', "e['reproduces'] == 'no'",
           'asset:cell-reproducibility.tsv|unreproduced'),
     # [#379](https://github.com/aseeber/PyFiji/issues/379)'s is the **tenth** consecutive

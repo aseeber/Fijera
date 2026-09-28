@@ -433,6 +433,63 @@ def panel_size(sizes, hgap):
             max(h for _, h in sizes))
 
 
+def grid_panel_size(sizes, rows, columns, hgap, vgap):
+    """A `Panel` under `GridLayout(rows, columns, hgap, vgap)` — `preferredLayoutSize`.
+
+        w = max over components of preferred width      java.awt.GridLayout:341-361
+        h = max over components of preferred height
+        return (ncols*w + (ncols-1)*hgap, nrows*h + (nrows-1)*vgap)
+
+    **Every cell is the widest cell**, which is the whole difference from `panel_size`
+    above: a `FlowLayout` row is as wide as its children add up to, a `GridLayout` one is
+    as wide as its widest child times the column count. `addCheckboxGroup` is the only
+    `add*` in this class that builds one (`GenericDialog.java:633-635`), and
+    `ij.plugin.ScaleBar` is the row that made it worth building
+    ([#378](https://github.com/aseeber/PyFiji/issues/378)).
+
+    The gap is between only, not at the ends — the opposite of `FlowLayout`'s, and the
+    reason the two cannot share a formula. A panel with no children is 0x0 here where a
+    `FlowLayout` one is `2*hgap` wide.
+
+    The insets term of AWT's own method is dropped rather than transcribed: a `java.awt.Panel`
+    has zero insets and `addCheckboxGroup` sets no border, so `getInsets()` is `(0,0,0,0)` at
+    the one call site. Named because a `Panel` subclass with a border would need it back.
+    """
+    if not sizes:
+        return (0, 0)
+    w = max(cw for cw, _ in sizes)
+    h = max(ch for _, ch in sizes)
+    return (columns * w + (columns - 1) * hgap, rows * h + (rows - 1) * vgap)
+
+
+def grid_layout_positions(panel_w, panel_h, n, rows, columns, hgap, vgap):
+    """Where `GridLayout` puts each child — `layoutContainer`, row-major.
+
+        w = (width - (ncols-1)*hgap) / ncols            java.awt.GridLayout:396-420
+        h = (height - (nrows-1)*vgap) / nrows
+        x = c*(w+hgap), y = r*(h+vgap)
+
+    Integer division, which is AWT's: `GridLayout` gives the remainder to nobody, so a
+    panel one pixel wider than its columns need leaves that pixel unused on the right.
+    Every child gets the **same** size, which is the other half of `grid_panel_size`'s
+    finding and is what makes a short checkbox as wide as the longest one beside it.
+
+    Row-major, and that is measured against ij1 rather than assumed from the layout:
+    `addCheckboxGroup` computes a *column-major* index `i2 = col*rows+row` at
+    `GenericDialog.java:655` and stores it in an `index` array **that nothing ever
+    reads**. The components go into the panel in `i1` order (`:678`, `:680`), which is
+    the order the labels are given in, so the grid fills across. The dead array is
+    transcribed as a comment there rather than as code.
+    """
+    w = (panel_w - (columns - 1) * hgap) // columns
+    h = (panel_h - (rows - 1) * vgap) // rows
+    out = []
+    for i in range(n):
+        r, c = divmod(i, columns)
+        out.append((c * (w + hgap), r * (h + vgap), w, h))
+    return out
+
+
 def flow_layout_positions(panel_width, widths, hgap, align):
     """Where `FlowLayout` puts each child, left to right — `layoutContainer`.
 
@@ -625,12 +682,12 @@ class Cell:
     __slots__ = ("kind", "text", "items", "columns", "selected", "children",
                  "gridx", "gridy", "gridwidth", "anchor", "insets", "fill",
                  "font", "color", "state", "hgap", "align", "browse", "drop_target",
-                 "enabled", "x", "y", "w", "h", "screen_h")
+                 "enabled", "grid", "x", "y", "w", "h", "screen_h")
 
     def __init__(self, kind, gridx, gridy, gridwidth, anchor, insets,
                  text=None, items=None, columns=None, selected=0, children=(),
                  fill=NONE, font=None, color=None, state=False,
-                 hgap=0, align=LEFT, browse=None, drop_target=False):
+                 hgap=0, align=LEFT, browse=None, drop_target=False, grid=None):
         self.kind = kind
         self.text = text
         self.items = list(items) if items is not None else None
@@ -660,6 +717,12 @@ class Cell:
         #: raw label, not the dialog title, because the title is derived in
         #: `actionPerformed` at click time (`:2032-2037`) and `ui/` is where the click
         #: lands. `None` on every button that is not a Browse.
+        #: `(rows, columns, hgap, vgap)` when this `Panel` is under a `GridLayout` rather
+        #: than a `FlowLayout`, and `None` otherwise. `addCheckboxGroup` is the one `add*`
+        #: that builds one (`GenericDialog.java:635`); the two layouts size and position
+        #: their children by different rules, so the shape has to be recorded rather than
+        #: inferred from `children`.
+        self.grid = grid
         self.browse = browse
         #: `tf.setDropTarget(null); new DropTarget(tf, new TextDropTarget(tf))`
         #: (`:308-309`). True on every `addStringField` field and no other, which is
@@ -690,8 +753,10 @@ class Cell:
         if self.kind == "Checkbox":
             return checkbox_size(self.text, measure, self.font)
         if self.kind == "Panel":
-            return panel_size([c.preferred_size(measure) for c in self.children],
-                              self.hgap)
+            sizes = [c.preferred_size(measure) for c in self.children]
+            if self.grid is not None:
+                return grid_panel_size(sizes, *self.grid)
+            return panel_size(sizes, self.hgap)
         raise NotTranscribed(f"no peer metric for a {self.kind}")
 
     def __repr__(self):
@@ -888,10 +953,19 @@ def arrange_grid(cells, measure):
             cell.y = top + (bottom - top - h) // 2
             cell.screen_h = (PEER_CHOICE_SCREEN_HEIGHT if cell.kind == "Choice"
                              else h)
-        # a Panel's children, laid out by the Panel's own FlowLayout
+        # a Panel's children, laid out by the Panel's own FlowLayout — or by its
+        # GridLayout, which `addCheckboxGroup` is the one caller to build (#378).
         for cell in band:
             if cell.kind == "Panel" and cell.children:
                 child_sizes = [c.preferred_size(measure) for c in cell.children]
+                if cell.grid is not None:
+                    rows_, cols_, hgap_, vgap_ = cell.grid
+                    boxes = grid_layout_positions(cell.w, cell.h, len(cell.children),
+                                                  rows_, cols_, hgap_, vgap_)
+                    for child, (cx, cy, cw, ch) in zip(cell.children, boxes):
+                        child.x, child.y, child.w, child.h = cx, cy, cw, ch
+                        child.screen_h = ch
+                    continue
                 xs = flow_layout_positions(cell.w, [s[0] for s in child_sizes],
                                            cell.hgap, cell.align)
                 for child, (cw, ch), cx in zip(cell.children, child_sizes, xs):
@@ -972,6 +1046,11 @@ class GenericDialog:
         #: Help button; `""` means a button that does nothing, which is ij1's own
         #: documented way of getting one.
         self.help_url = None
+        #: `okay`'s and `no`'s labels (`GenericDialog.java:1121-1145`). `OK_LABEL` and
+        #: `None` until `enable_yes_no_cancel` moves them, which is the only writer —
+        #: ij1 builds `okay` with `"  OK  "` at `:1517` and leaves `no` null.
+        self.ok_label = OK_LABEL
+        self.no_label = None
         self.error_message = None
         self._was_canceled = False      # :55
         self._was_oked = False          # :57, behind the `was_oked` property below
@@ -1409,6 +1488,99 @@ class GenericDialog:
         # property `MaximumFinder:141-142` relies on.
         self.the_label = self.cells[-1]                              # :797
         return self.cells[-1]
+
+    def add_checkbox_group(self, rows, columns, labels, default_values):
+        """addCheckboxGroup, GenericDialog.java:632-689 — the two-argument overload.
+
+        A `java.awt.Panel` under `GridLayout(rows, columns, 6, 0)` (`:635`) holding one
+        `Checkbox` per label, added to the dialog spanning both columns with
+        `insets = getInsets(10, 0, 0, 0)` (`:683-686`). Built for
+        [#378](https://github.com/aseeber/PyFiji/issues/378)'s `Analyze ▸ Tools ▸ Scale
+        Bar...`, whose six boxes are the only measured use of it in the rows this project
+        shows.
+
+        **The layout is a grid and not a flow**, which is why `Cell.grid` exists: every
+        checkbox comes out as wide as the widest one, so `Horizontal` and `Vertical` get
+        the same column width as `Serif Font` and `Overlay` beside them. `grid_panel_size`
+        has the formula and the one term of AWT's that is dropped.
+
+        **ij1 computes a column-major index and throws it away, and that is transcribed as
+        this comment rather than as code.** `:655` is `int i2 = col*rows+row` and `:657`
+        stores it in `index[i1]`; `index` is a local that nothing reads again, and the
+        components go into the panel in `i1` order (`:678`, `:680`) — so the grid fills
+        **across**, row by row, in the order the labels were given. The array is not inert
+        decoration in one respect: `:656`'s `if (i2>=labels.length) break` tests the
+        *column-major* index, so a grid with more cells than labels stops on a different
+        cell than a row-major reading would predict. Unreachable from the one live caller,
+        which passes a full 3x2 grid for six labels, and named because a partial grid would
+        make it observable.
+
+        `headings` is the five-argument overload's and no caller here passes one, so the
+        `nRows = rows+1` branch and its bold 12px `SansSerif` labels (`:640-650`) are a
+        named absence. So is the Linux arm at `:673-679`, which wraps each box in a
+        `BorderLayout` panel — ADR 0001 pins Windows, where `:680`'s plain `panel.add(cb)`
+        is the branch.
+
+        An empty or `None` label is a spacer `Label("")` that consumes a default value and
+        adds no checkbox (`:659-664`), so `getNextBoolean` does **not** see it. Transcribed,
+        because `checkbox.addElement` is what `getNextBoolean` walks and a spacer never
+        reaches it.
+        """
+        panel_children = []
+        i1 = 0
+        for row in range(rows):                                      # :653
+            for col in range(columns):                               # :654
+                i2 = col * rows + row                                # :655
+                if i2 >= len(labels):                                # :656
+                    break
+                label = labels[i1]
+                if label is None or label == "":                     # :659-664
+                    panel_children.append(
+                        Cell("Label", gridx=0, gridy=0, gridwidth=1, anchor=WEST,
+                             insets=(0, 0, 0, 0), text=""))
+                    i1 += 1
+                    continue
+                text = label.replace("_", " ") if "_" in label else label   # :665-666
+                cb = Cell("Checkbox", gridx=0, gridy=0, gridwidth=1, anchor=WEST,
+                          insets=(0, 0, 0, 0), text=text,
+                          state=bool(default_values[i1]))            # :667-669
+                panel_children.append(cb)
+                self.checkbox.append(cb)                             # :668
+                self._save_label(cb, labels[i1])                     # :671-672
+                i1 += 1
+        self._gridy += 1                                             # :682
+        self.cells.append(Cell(
+            "Panel", gridx=0, gridy=self._gridy, gridwidth=2, anchor=WEST,
+            insets=self._insets(10, 0, 0, 0),                        # :685
+            grid=(rows, columns, 6, 0),                              # :635
+            children=panel_children))
+        return self.cells[-1]
+
+    def enable_yes_no_cancel(self, yes_label=" Yes ", no_label=" No "):
+        """enableYesNoCancel, GenericDialog.java:1121-1145 — **both overloads.**
+
+            okay.setLabel(yesLabel);
+            if (no != null) no.setLabel(noLabel);
+            else if (noLabel!=null) no = new Button(noLabel);
+
+        It relabels OK and adds a third button between OK and Cancel, so the dialog has
+        **three** answers rather than two: `wasOKed()` for the yes button, `wasCanceled()`
+        for cancel, and *neither* for the no button — which is the state
+        `ij.plugin.ScaleBar.run:63-70` reads as *"remove the scale bar"*, and the reason
+        that row cannot be driven by a boolean.
+
+        `_add_buttons` was a named absence for this until
+        [#378](https://github.com/aseeber/PyFiji/issues/378) — *"no measured dialog has
+        one, and it would sit between OK and Cancel"* — and the position is ij1's own
+        (`:1533-1538`) rather than a guess: the Windows arm is OK, No, Cancel, Help.
+
+        The `no != null` arm relabels an existing button rather than adding a second, so
+        calling this twice leaves three buttons and not four. Transcribed, because the
+        second call is what a plugin does when it rebuilds its dialog.
+        """
+        self.ok_label = yes_label                                    # :1140
+        if no_label is not None:                                     # :1143
+            self.no_label = no_label                                 # :1142, :1144
 
     def add_checkbox(self, label, default_value):
         """addCheckbox, GenericDialog.java:534-570.
@@ -1866,11 +2038,20 @@ class GenericDialog:
         panel is `EAST`-anchored, so all three buttons move left by 45 and the
         client width does not change at all.
 
-        The `No` button (`:1522-1525`, `enableYesNoCancel`) is a named absence: no
-        measured dialog has one, and it would sit between OK and Cancel.
+        ~~*"The `No` button (`:1522-1525`, `enableYesNoCancel`) is a named absence: no
+        measured dialog has one, and it would sit between OK and Cancel."*~~ —
+        [#378](https://github.com/aseeber/PyFiji/issues/378) built it, and the position
+        that sentence predicted is ij1's own. `Analyze ▸ Tools ▸ Scale Bar...` is the
+        first measured dialog with one, and only on a second invocation: `ScaleBar.java:678`
+        calls `enableYesNoCancel("OK", "Remove Scale Bar")` **only if** the image already
+        carries a bar this plugin drew, so the same row builds a two-button dialog and a
+        three-button one depending on what is on screen.
         """
         self._gridy += 1                                            # :1548
-        labels = [OK_LABEL, CANCEL_LABEL]                            # :1533-1538
+        labels = [self.ok_label]                                     # :1533-1538
+        if self.no_label is not None:                                # :1522-1525
+            labels.append(self.no_label)
+        labels.append(CANCEL_LABEL)
         if self.help_url is not None:                                # :1528, :1537
             labels.append(HELP_LABEL)
         panel = Cell("Panel", gridx=0, gridy=self._gridy, gridwidth=2,

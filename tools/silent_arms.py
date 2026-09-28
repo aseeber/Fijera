@@ -1006,7 +1006,40 @@ POPULATION_FLOOR = 350
 #: Expect this number to rise on **every** mechanism ticket that frees a row, and expect the
 #: rise to be uninformative on most of them. What would be informative is a landing where it
 #: rises by more than the number of labels freed.
-ROW_EXPOSURE = 130
+#: **130 -> 131 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row —
+#: `Analyze ▸ Tools ▸ Scale Bar...` — and it is the entry above's shape a **second**
+#: consecutive time, arrived at from the other door: #483's row entered this population by
+#: having its mechanism paid, and this one enters it by being built from `NotBuilt`. Both were
+#: outside the population an hour before the landing, which retires that entry's claim to be
+#: the first of its kind and replaces it with a rule — **every row that starts working joins
+#: this bound, however it started**. What is this one's own is the **second** absence to fire
+#: on the row's measured cell: #429's entry above is the first, and the two get there by
+#: opposite routes, which is what this one is worth.
+#:
+#: `ij1/scale_bar.py` names one absence reachable from `run`: `draw_overlay_on_processor`, the
+#: `useOverlay` **off** arm (`ScaleBar.java:614-655`), refused because it rasterizes the label
+#: through `ImageProcessor.drawString`. The default configuration has `useOverlay` true
+#: (`:785`), so a click builds `Roi`s and never reaches it — which is what the module and
+#: `docs/wayfinder/scale-bar-rows.md` §5 measure. But `askUserConfiguration:230-233` replaces
+#: the configuration wholesale under `IJ.isMacro()` and forces `useOverlay` false, and
+#: `IJ.isMacro()` is `macroRunning || Interpreter.getInstance()!=null`, which
+#: `IJ.run(command, options)` sets for the call (`IJ.java:324`). `tools/command_effects.js`
+#: drives every row through that door, so `docs/wayfinder/command-effects.tsv:371`'s cell was
+#: recorded **on the refused arm**: `img.px` changes on both specimens
+#: (`d3ad2131>ef356318` on 8-bit, `95e1f19c>eb06a0c0` on 16-bit), which the overlay arm
+#: cannot do.
+#:
+#: So #429's fires on its measured cell because it fires on *everything* — its raise has no
+#: condition at all — and this one fires on its measured cell because the harness and the user
+#: take **different arms of one `if`**. The first is an absence with no gate; the second is an
+#: absence whose gate the instrument itself flips. Every entry above #429 could say *neither
+#: absence can fire on this row's measured cell*, and the reason was always a pixel type, a
+#: checkbox, a selection, a window list or a session — something *in front of* the row. This is
+#: the first time the reason is the **measuring apparatus**, and it is the blind spot this
+#: bound exists to count arriving in the one form no reference table can correct for: the row
+#: is `runs` in the partition because the click is transcribed, and the cell beside it in
+#: `command-effects.tsv` is not a cell about that arm.
+ROW_EXPOSURE = 131
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

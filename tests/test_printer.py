@@ -155,7 +155,7 @@ def test_both_paths_are_still_on_fijis_menu_bar():
 
 
 @pytest.mark.parametrize("label,mechanism", [
-    ("Page Setup...", "GenericDialog.enableYesNoCancel"),
+    ("Page Setup...", "GridBagLayout's column-growth pass"),
     ("Print...", "java.awt.print.PrinterJob"),
 ])
 def test_each_row_names_a_mechanism_the_survey_recognises(label, mechanism):
@@ -176,7 +176,14 @@ def test_both_mechanisms_are_new_vocabulary_and_each_has_exactly_this_one_row():
     by_mechanism = {}
     for row, sentence in cs.live_refusals().items():
         by_mechanism.setdefault(cs.mechanism_named(sentence), []).append(row)
-    assert by_mechanism["GenericDialog.enableYesNoCancel"] == ["Page Setup..."]
+    # **This asserted a *new* mechanism until
+    # [#378](https://github.com/aseeber/PyFiji/issues/378) built the button.** What it
+    # asserts now is the other half: `Page Setup...` has joined a name six other rows already
+    # carried. The row did not move — its own sentence had said since #308 that paying the
+    # relabel would not make it work, and the geometry measured below is unchanged — so what
+    # changed is which of its two gaps the sentence leads with.
+    assert "Page Setup..." in by_mechanism["GridBagLayout's column-growth pass"]
+    assert "GenericDialog.enableYesNoCancel" not in by_mechanism
     assert by_mechanism["java.awt.print.PrinterJob"] == ["Print..."]
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
@@ -368,8 +375,16 @@ def test_enable_yes_no_cancel_is_not_only_a_button():
     """
     assert "okay.setLabel(yesLabel);" in ENABLE_BODY
     assert "no = new Button(noLabel);" in ENABLE_BODY
-    assert not hasattr(GenericDialog, "enable_yes_no_cancel")
+    # **Both lines asserted absence until #378**: `enable_yes_no_cancel` did not exist and
+    # `_add_buttons`' docstring carried *the No button* as a named absence.
+    # `ij.plugin.ScaleBar` builds a three-button dialog whenever it already drew a bar, so the
+    # method landed with that row — and the position `_add_buttons` predicted for the button,
+    # between OK and Cancel, is where it went. That prediction is what the third line checks.
+    assert hasattr(GenericDialog, "enable_yes_no_cancel")
     assert "enableYesNoCancel" in generic_dialog.GenericDialog._add_buttons.__doc__
+    made = GenericDialog("t")
+    made.enable_yes_no_cancel(" OK ", "Print")
+    assert [b.text for b in made._add_buttons().children] == [" OK ", "Print", "Cancel"]
 
 
 # ---------------------------------------------------------------------------
@@ -397,11 +412,11 @@ def test_both_measured_cells_carry_an_image_so_both_reach_the_widget():
 def test_the_click_on_the_measured_state_refuses_at_the_widget(staged):
     """A click on the state the reference measured. `:48`, not `:49`."""
     generic_dialog.measurer = lambda: real
-    with pytest.raises(NotTranscribed, match="enableYesNoCancel") as raised:
+    with pytest.raises(NotTranscribed, match="column-growth pass") as raised:
         executer.run("Page Setup...")
     assert "Printer.pageSetup:48" in str(raised.value)
 
-    with pytest.raises(NotTranscribed, match="enableYesNoCancel"):
+    with pytest.raises(NotTranscribed, match="column-growth pass"):
         printer.Printer().page_setup()
 
 

@@ -4343,3 +4343,155 @@ def invert_lut(channel_lut):
     reversed_palette = np.ascontiguousarray(channel_lut.palette[::-1])   # :237-239
     return lut_module.Lut(reversed_palette,                              # :242
                           channel_lut.min, channel_lut.max)              # :245-246
+
+
+# --------------------------------------------------------------------------
+# The text-measuring half of drawString, which is reachable without drawString (#378)
+# --------------------------------------------------------------------------
+# `drawString` itself is a `BufferedImage` and a `Graphics2D` and is refused by name in
+# three modules already (`hyper_stack_maker`, `montage_maker`, `filler`). **Measuring** a
+# string is a different question and a reachable one: `ij.plugin.ScaleBar` never draws a
+# label without an overlay, and it lays every element of the bar out from
+# `getStringWidth` -- so the row needs the ruler and not the pen.
+
+
+def antialiased_text(plane: Plane, size: int, requested: bool | None = None) -> bool:
+    """The `antialiasedText` flag a string is then measured under. **Three methods.**
+
+        setFont            if (font.getSize()>=14 || isMacOSX())     ImageProcessor.java:1572-1573
+                               antialiasedText = true;
+        setAntialiasedText if (want && ((this instanceof ByteProcessor              :1592-1595
+                               && getMin()==0.0 && getMax()==255.0)
+                               || this instanceof ColorProcessor))
+                               this.antialiasedText = want; else = false;
+        setupFontMetrics   if (this instanceof ShortProcessor                       :1406-1407
+                               || this instanceof FloatProcessor)
+                               antialiasedText = false;
+
+    `requested` is `None` for a caller that only set a font, and a bool for one that then
+    called `setAntialiasedText` -- `ScaleBar.updateFont:419` passes `True`, and passing it
+    is not the same as getting it.
+
+    **The flag is not a property of the font, and that is the finding.** It is read off the
+    *pixel type and the display range of the image behind the text*, so the same label in
+    the same font measures one width on a plain 8-bit image and another on a 16-bit one --
+    measured at one pixel for `50 um` at the default size, and the reference's `bytype`
+    group is that comparison over every label. An 8-bit image whose display range has been
+    moved off 0..255 measures as the 16-bit one does, because `setAntialiasedText`'s gate
+    reads `getMin()`/`getMax()` and not the depth.
+
+    The macOS disjunct at `:1572` and the `IJ.font12` arm at `:1404-1405` are both ADR
+    0001's other platform and are named rather than transcribed: this port's target is
+    Windows, where `IJ.isMacOSX()` is false at both sites.
+    """
+    flag = size >= 14                                              # :1572-1573
+    if requested is not None:                                      # :1591-1596
+        lo, hi = plane.range()
+        flag = bool(requested) and (
+            (plane.image_type in (GRAY8, COLOR_256) and lo == 0.0 and hi == 255.0)
+            or plane.image_type == COLOR_RGB)
+    if plane.image_type in (GRAY16, GRAY32):                       # :1406-1407
+        flag = False
+    return flag
+
+
+def get_string_bounds(plane: Plane, text: str, size: int, style: str = "PLAIN",
+                      antialiased: bool | None = None) -> tuple[int, int]:
+    """`getStringBounds`'s x and right edge, ImageProcessor.java:1612-1619.
+
+        GlyphVector gv = font.createGlyphVector(fmGraphics.getFontRenderContext(), s);
+        Rectangle2D rect = gv.getPixelBounds(null, 0.f, -fontMetrics.getDescent());
+        return new Rectangle((int)rect.getX(), ..., (int)rect.getWidth(), ...);
+
+    `fonts.string_pixel_bounds` is the measured table this comes out of and the argument
+    for a table is there. `antialiased` defaults to `antialiased_text(plane, size)` --
+    a caller that set only a font -- and `ScaleBar` passes the resolved flag instead.
+
+    Raises rather than returning `None` for an unmeasured (style, size) or a code point
+    outside the table, because every caller here is laying out pixels and has nothing to
+    do with a missing number. `fonts` returns `None` and the caller decides, which is that
+    module's own rule for why the measurer is not the refuser.
+    """
+    from pyfiji.ij1 import fonts
+
+    if antialiased is None:
+        antialiased = antialiased_text(plane, size)
+    pair = fonts.string_pixel_bounds(text, size, style, antialiased)
+    if pair is None:
+        raise shortfall.NotTranscribed(
+            f"no measured glyph ink for {style} {size}px antialiased={antialiased}, or a "
+            f"code point outside it in {text!r} -- src/pyfiji/ij1/glyph_ink.txt carries the "
+            f"sizes font_advances.txt carries, and extending either means running "
+            f"tools/glyph_ink_reference.js rather than interpolating")
+    return pair
+
+
+def get_string_width(plane: Plane, text: str, size: int, style: str = "PLAIN",
+                     antialiased: bool | None = None) -> int:
+    """`getStringWidth`, ImageProcessor.java:1602-1609 -- **the larger of two rulers.**
+
+        Rectangle2D rect = getStringBounds(s);
+        return (int)Math.max(fontMetrics.getStringBounds(s, fmGraphics).getWidth(),
+                             rect.getX() + rect.getWidth());
+
+    ij1's own comment above it is the reason there are two: the advance box "often
+    underestimates the width" and the rasterized box "does not include the full character
+    width of e.g. the '1' character", so neither alone is right and the max is the answer.
+
+    **Taking the advance term alone would be wrong about half the time.** Over the 144
+    (size, style, label) combinations `ij.plugin.ScaleBar` can reach, the ink term is the
+    larger on **71** -- by one pixel, and by two for a bold `WWW` and for the Angstrom
+    sign. `tests/test_scale_bar.py` derives that 71; do not retype it from here.
+    Every horizontal coordinate of a scale bar is derived from this number, so a port that
+    shipped the cheaper ruler would put the bar's text one pixel off on a quarter of its
+    inputs and be exact on the rest, which is the shape of defect a whole-image digest
+    finds and a spot check does not.
+
+    The cast is Java's `(int)` -- truncation toward zero -- and both terms are non-negative
+    here, so `int()` is faithful. `fonts.java_string_bounds_width` is the advance term and
+    is the *unrounded* sum on purpose: rounding it before the max would round a loser.
+    """
+    from pyfiji.ij1 import fonts
+
+    if antialiased is None:
+        antialiased = antialiased_text(plane, size)
+    advance = fonts.java_string_bounds_width(text, size, style)
+    if advance is None:
+        raise shortfall.NotTranscribed(
+            f"no measured advances for {style} {size}px, or a code point outside them in "
+            f"{text!r} -- src/pyfiji/ij1/font_advances.txt, and #18's rule that a missing "
+            f"row is not the nearest one")
+    _left, right = get_string_bounds(plane, text, size, style, antialiased)
+    return int(max(advance, right))
+
+
+def reset(plane: Plane, snapshot_pixels: np.ndarray) -> Plane:
+    """`reset()`, ImageProcessor's four overrides -- the pixels, and nothing else.
+
+        ByteProcessor.java:175-179    System.arraycopy(snapshotPixels, 0, pixels, ...)
+        ColorProcessor.java:197-202   the same, plus `caSnapshot = null`
+        ShortProcessor.java:200-206   the same, plus `findMinAndMax()`
+        FloatProcessor.java:253-258   the same, and **no** range recalculation
+
+    `snapshot` above is what produces the array, and the asymmetry between the two 16-bit
+    lines is the thing to keep: `ShortProcessor.reset` calls `findMinAndMax()`, so undoing
+    a filter on a 16-bit image **recomputes the display range from the restored pixels**,
+    while the float one leaves whatever range the snapshot fixed. Both are transcribed
+    rather than unified.
+
+    Reached here because `ij.plugin.ScaleBar` snapshots the front image before it does
+    anything (`ScaleBar.java:57`) and `removeScalebar:87` resets it before every redraw --
+    which is how the dialog's live preview does not accumulate bars on the pixels.
+
+    **In place, because ij1's is.** Every override is a `System.arraycopy` into the live
+    `pixels` array, so an `ImagePlus` holding a view of it sees the restore without being
+    told. A `Plane` is frozen and its `pixels` is not, which is the one place in this module
+    that asymmetry is load-bearing rather than incidental. The returned `Plane` carries the
+    16-bit range recomputation; the array is the same object that went in.
+    """
+    np.copyto(plane.pixels, snapshot_pixels)
+    if plane.image_type == GRAY16:                                 # ShortProcessor.java:204
+        return plane.like(plane.pixels,
+                          dmin=float(plane.pixels.min()),
+                          dmax=float(plane.pixels.max()))
+    return plane

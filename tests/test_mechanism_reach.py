@@ -611,7 +611,20 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # three hops to the citation, and a long one to a mechanism nothing about this row wants:
     # the number is what a reader uses, and the tool will not turn it into a threshold.
     assert "   3   ij.io.ImageWriter" in text
-    assert "  14   GenericDialog.addCheckboxGroup" in text
+    # **The long arm was `14   GenericDialog.addCheckboxGroup` until
+    # [#378](https://github.com/aseeber/PyFiji/issues/378)**, which built that widget and
+    # retired the name, so the fourteen-hop line is not in this report any more — the far end
+    # of `Tiff...`'s reach got shorter because somebody built a checkbox grid for a row in
+    # `Analyze ▸ Tools`. That is the whole argument for the hop count being printed and never
+    # thresholded, arriving as a fact instead of a caution: a reading this far out is about
+    # the *tree*, and what it says about **this** row is nothing at all.
+    #
+    # Twelve is the far end now, and it is a better specimen than the one it replaces: the
+    # path leaves `Writer` through `setupFFTSave`, opens a zip, opens a text URL, creates an
+    # `Editor`, installs its macros and ends in `Toolbar.addTool`. Nothing a `Tiff...` click
+    # does goes near any of it.
+    assert "  12   the toolbar's macro-tool slots" in text
+    assert "GenericDialog.addCheckboxGroup" not in text
 
 
 def test_an_unknown_label_is_a_named_miss_and_not_an_empty_answer(tree):

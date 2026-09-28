@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 67 |
+| neither | nothing shared | 69 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -672,6 +672,33 @@ changed is what turns `prefs.loaded=false` from hygiene into a measurement, and 
 third shape of that after #374's colours and #409's option word. Findings in
 `docs/wayfinder/reslice-rows.md`.
 
+*53 → 55 with [#378](https://github.com/aseeber/PyFiji/issues/378)*, a **twenty-fifth**
+consecutive **neither** and the first ticket to bring **two** of them at once, because one of
+its two oracles does not measure a row at all. `tools/scale_bar_reference.js` is the ordinary
+shape — 294 cases of `ij.plugin.ScaleBar` driven through reflection on a bare JVM, no window,
+no preference read. `tools/glyph_ink_reference.js` is the other, and what it writes is not a
+reference under `docs/wayfinder/` but a **run-time asset** at `src/pyfiji/ij1/glyph_ink.txt`:
+the rasterized pixel box of every glyph `ImageProcessor.getStringWidth` can measure a string
+with, which is the second shipped font table after `font_advances.txt` and exists for that
+one's reason — the numbers come out of a hinting engine and a rasterizer, so they are measured
+rather than derived.
+
+**Neither lock, and the second oracle is why that is worth saying twice.** An asset `src/`
+imports at run time is the kind of thing a reader expects to have come off a screen; it did
+not. `jjs -cp ij-1.54p.jar` builds a `ByteProcessor`, sets a font on it and asks
+`getStringBounds` 17,024 times, and the only thing on this desktop it touches is the jar.
+
+`prefs.loaded` is `false` for both. Nothing in `ScaleBar` reads a preference at all — its
+configuration is a JVM static rather than a `Prefs` key — so the witness cannot fire here, and
+it is recorded anyway because *"this class does not read preferences"* is a reading where
+`prefs.loaded` is a measurement. What the scale-bar oracle has instead is `sConfig.restored`:
+`private static final ScaleBarConfiguration sConfig` is written **in place** by
+`persistConfiguration`, so a case that left it moved would make every case after it measure
+the one before. `final` stops an assignment and not a `Field.set`, and restoring it by
+`updateFrom` would have run the very defect the `config` group exists to measure — so the
+oracle writes its sixteen fields back one at a time. Findings in
+`docs/wayfinder/scale-bar-rows.md`.
+
 *52 → 53 with [#376](https://github.com/aseeber/PyFiji/issues/376)*, a **twenty-fourth**
 consecutive **neither**, and the first whose oracle lets a driven click **raise** and records the
 exception as a cell. `tools/projector_reference.js` drives `ij.plugin.Projector.run` the way the
@@ -997,6 +1024,33 @@ so a run that left `nBins` at `64` would have moved a field belonging to the mec
 JVM the next instrument may share. A reference that mutates its own subject's class state and
 does not put it back is the shape `docs/agents/measuring.md` §1 calls a hazard whose only
 symptom is success. Findings in `docs/wayfinder/histogram-rows.md`.
+
+**67 → 69 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, and it is the **first
+entry here to move this cell by two**. Thirty-eight consecutive landings added one instrument
+each; this one adds `tools/scale_bar_reference.js` and `tools/glyph_ink_reference.js`, a
+thirty-ninth and a fortieth consecutive **neither**, and the second is why the number is
+not one.
+
+`scale_bar_reference.js` is the row's oracle and belongs to the bucket for the plain reason:
+`ScaleBar` builds `Roi`s and rectangles, the oracle constructs its own processors and reads
+geometry back off them, and no arm of the row it measures calls `show()`. It is #445's shape
+rather than #389's — nothing to divert, so nothing to post-condition about a diversion.
+
+`glyph_ink_reference.js` is the new thing, and it is **not an oracle for a row at all**. It
+measures `ImageProcessor.getStringWidth`, which is `max(advance sum, rasterized ink box)`, and
+what it writes is not a reference table but a **shipped asset**:
+`src/pyfiji/ij1/glyph_ink.txt`, the second run-time font table in this package after
+`font_advances.txt`. Every entry above this one classifies an instrument that answers *what did
+ij1 do to this image*; this one answers *what shape is this glyph*, and the census cannot tell
+the two apart because it classifies by what an instrument **takes**, not by what it produces.
+Both take neither lock and both are right to.
+
+That is the distinction worth recording rather than the tally. A bucket that has counted
+thirty-eight oracles in a row now holds something that is not one, and the thing that kept the
+classification correct is that `needs_session()` reads the header's own command line rather than
+guessing from the filename or the output path. Had it inferred from *writes a reference table*,
+the second of these two would have come back UNMARKED — which is #328's failure, one bucket over
+and from the other direction.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

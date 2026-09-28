@@ -1,0 +1,16 @@
+key	value
+jar	ij-1.54p.jar
+specimens	8
+geomCases	16
+roiCases	3
+labels	12
+rows	4985
+rows.ok	294
+rows.raised	0
+rows.threw	0
+prefs.loaded	false
+prefs.keysAfter	0
+ij.instance	false
+thread	Run$_scale_bar
+headless	false
+sConfig.restored	true

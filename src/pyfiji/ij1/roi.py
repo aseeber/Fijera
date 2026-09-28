@@ -693,6 +693,37 @@ class Roi:
     #: from the blob*. Arrived with [#406](https://github.com/aseeber/PyFiji/issues/406).
     wide_line: bool = False
 
+    # -- what a TextRoi in an overlay carries, and #378 had no writer for ------
+    #
+    # `subtype` above says a decoded text ROI *is* one and nothing said what it said.
+    # That was enough while every text ROI in evidence arrived from a `.roi` blob and
+    # was refused on the way out; `ij.plugin.ScaleBar` **builds** one
+    # (`ScaleBar.java:327`, `:332`) and puts it in the image's overlay, so the label has
+    # to live somewhere. Same shape as `corner_diameter`'s arrival with #123: a field
+    # here because something now produces the value rather than reading past it.
+
+    #: `TextRoi.java:20`'s `private String[] theText = new String[MAX_LINES]`, joined.
+    #: Stored as the original string rather than the split array because
+    #: `text_roi.split_lines` is the splitter and owns the `StringTokenizer` rule that
+    #: makes `str.split` wrong; splitting at construction would bake in a second spelling.
+    text: str | None = None
+    #: `TextRoi.java:21`'s `private Font font`, as `(family, style, size)` — ADR 0007's
+    #: rule that a `java.awt.Font` is three values and not an object. `None` for a ROI
+    #: that is not text; `text_roi.DEFAULT_FAMILY`/`DEFAULT_STYLE`/`DEFAULT_SIZE` are
+    #: `init`'s fallbacks (`TextRoi.java:103-107`) and are applied by the caller, because
+    #: ij1 applies them in the constructor and not in the field.
+    text_font: tuple[str, str, int] | None = None
+    #: `TextRoi.java:32`'s `private double angle`, in degrees, set by `setAngle`
+    #: (`:704-708`). **Not a no-op field:** `setAngle` also forces antialiasing on for a
+    #: non-zero angle, and `ScaleBar.java:334` is the one caller here — a vertical scale
+    #: bar's label is the same TextRoi turned 90 degrees.
+    #:
+    #: The *rotation itself* is `text_roi`'s named absence (`text_roi.py:12-13`), so this
+    #: records what was asked for and no geometry depends on it yet. That is the honest
+    #: split: the overlay carries ij1's value, and the drawing that would use it refuses
+    #: by name.
+    angle: float = 0.0
+
     def update_wide_line(self, width):
         """`Roi.updateWideLine(float)`, Roi.java:2045-2054 — what the Line Width slider does
         to the selection under it.

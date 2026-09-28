@@ -185,30 +185,56 @@ reproduces the accumulator rather than `max(...) + 5`, and the test asserts both
 two agree on the measured specimens and that they part company on a specimen whose labels
 differ by less than the pad.
 
+THE WIDGET THIS ROW WAS FILED UNDER WAS PAID, AND THE ROW MOVED DOWN ITS OWN CLASS
+==================================================================================
+This row was filed at `showDialog:196` until
+[#378](https://github.com/aseeber/PyFiji/issues/378). That statement is
+`gd.addCheckboxGroup(2, 2, labels, states)` for `Bold text`, `Overlay` and `Show unit` — three
+labels in a two-by-two grid, so the grid's last cell is empty, which is
+`ij1/particle_analyzer.py`'s note one class along. `ij.plugin.ScaleBar` needed the same widget
+for its own 3x2 grid and built it.
+
+**The filing was then re-measured rather than re-pointed**, and that distinction is the whole
+of this section. Four rows named that widget; with it built, each one's dialog was laid out and
+the four answered four different ways. `Set Measurements...` still needs 272px of spanning cell
+where its columns give 190, `Analyze Particles...` 240 against 196, and `Plots...` had already
+said in its own second clause that paying the widget would not make it work — all three are
+short of `GridBagLayout's column-growth pass`, which is what they are filed under now. This
+dialog **fits**, under both of `tests/test_profiler.py`'s live measurers. So the widget was
+never this row's wall; it was thirty statements of scaffolding in front of one.
+
+Everything from `:196` to `:131` is transcribed below: the checkbox group, the
+`getCheckboxes().elementAt(1)`/`setEnabled(false)` pair at `:197-199` — which fires only for
+`Separate Image`, where `:149` flattens whatever the box says — `showDialog` at `:200`, the
+cancel test, the ten `getNext*` readers, and the nine static writes behind
+`if (!IJ.isMacro())` at `:213-223`. A PyFiji click used to leave all nine of this dialog's
+remembered settings where it found them; they are written now, and `:117-123`'s Cancel arm is
+reachable for the first time.
+
 WHERE THIS STOPS, AND WHAT IS NOT TRANSCRIBED BELOW IT
 =======================================================
-`showDialog:196` is `gd.addCheckboxGroup(2, 2, labels, states)` for `Bold text`, `Overlay`
-and `Show unit` — three labels in a two-by-two grid, so the grid's last cell is empty, which
-is `ij1/particle_analyzer.py`'s note one class along. Every other widget call of this dialog
-is already here: four `addChoice`/`addNumericField` pairs, `setInsets`, and the seven
-`getNext*` readers that take the answers back.
+The wall is `run:132`, `imp.flatten()`, and this docstring named it one ticket before it
+became the filing.
 
-Below it, and named rather than dropped:
-
-* `:197-199` — `gd.getCheckboxes().elementAt(1)` and `setEnabled(false)`, the disabling of
-  the `Overlay` box when the location is `Separate Image`. `generic_dialog` has
-  `get_checkboxes`; what it has not got is the group those three would have been added to.
-* `:200-224` — `showDialog`, the cancel test, the seven reads, and the nine static writes
-  behind `if (!IJ.isMacro())`. So a PyFiji click leaves all nine of this dialog's remembered
-  settings where it found them, where ij1's non-macro click writes every one.
-* `:126-158` — the flatten and `Separate Image` arms. `ImagePlus.flatten` is a declared
-  mechanism of its own ([#288](https://github.com/aseeber/PyFiji/issues/288)) and is on this
-  row's path; it is **not** what the row is filed under, because a row is filed under what
-  it waits on first and `:196` is thirty lines above `:132`'s caller.
+* `:130-158` — the flatten and `Separate Image` arms. Both need the same method:
+  `ImagePlus.flatten` is a declared mechanism of its own
+  ([#288](https://github.com/aseeber/PyFiji/issues/288)), `:132` calls it on the user's image
+  and `:149` calls it again on the RGB scratch image the `Separate Image` arm builds out of
+  the bar's own ROIs. `:139`'s `overlay.setIsCalibrationBar(false)` is the flag with nowhere
+  to live here, above.
+* **The gate above them is `:127`, and the shipped click falls past it.** `sFlatten` is
+  `false` (`:45`), so `Overlay` arrives ticked and `flatten` stays false; `Upper Right` is not
+  `Separate Image`. What makes `ImagePlus.flatten` the honest filing anyway is that the row's
+  one recorded cell is not a click: `run:106-107` forces `flatten = true` under
+  `IJ.isMacro()`, so `docs/wayfinder/command-effects.tsv:372` — both specimens — is taken
+  inside the block and ends at `:132`. The row is filed under what its **measurement**
+  reaches, which is the only arm anybody has evidence about.
 * `LiveDialog` (`:425-509`) — the two listeners. Transcribed as `live_dialog_refresh` below,
   which is the decision each of the four fields makes, because that decision is what turns
   one keystroke into two histograms; the `TextEvent`/`ItemEvent` plumbing around it is
-  `generic_dialog`'s and has no counterpart here.
+  `generic_dialog`'s and has no counterpart here. This is why building the widget did not
+  make the row work: `GenericDialog` here has no listener seam, so the bar under the dialog
+  is drawn once at `:105` rather than on every keystroke.
 * `Analyzer.getPrecision` at `:254` is reached only when `decimalPlaces == -1`, and that
   arm carries a defect of its own worth writing down: `win_width` is measured at `:241`,
   **before** `:253-254` replaces the sentinel, so the widths are taken from
@@ -223,7 +249,7 @@ a geometry claim a measurement instead of a reading.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (byte_processor, fonts, ij as ij_module,
+from pyfiji.ij1 import (byte_processor, fonts, ij as ij_module, image_plus,
                         roi as roi_module, roi_decoder, text_roi)
 from pyfiji.ij1.generic_dialog import GenericDialog
 from pyfiji.ij1.ij import IJ
@@ -400,12 +426,28 @@ def stats_is_dead():
 
 #: What this row waits on. One sentence, one mechanism —
 #: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: wants exactly one entry of `MECHANISM_NAMES` to match, so `ImagePlus.flatten` is named in
-#: the module docstring and **not** here even though it is on the same path.
+#: wants exactly one entry of `MECHANISM_NAMES` to match.
+#:
+#: **It named `GenericDialog.addCheckboxGroup` until
+#: [#378](https://github.com/aseeber/PyFiji/issues/378)**, and that ticket paid the widget for
+#: `Analyze ▸ Tools ▸ Scale Bar...`. The sentence was not re-pointed on the strength of the
+#: retirement — the dialog was **laid out** with the widget built, under both of
+#: `tests/test_profiler.py`'s live measurers, and it fits — so the row is not blocked at `:196`
+#: any more and the next stop had to be measured rather than assumed. It is `run:132`, and this
+#: module's docstring had already said as much one ticket early: *`ImagePlus.flatten` is a
+#: declared mechanism of its own ([#288](https://github.com/aseeber/PyFiji/issues/288)) and is
+#: on this row's path; it is **not** what the row is filed under, because a row is filed under
+#: what it waits on first and `:196` is thirty lines above `:132`'s caller.* The thirty lines
+#: were paid and the filing moved to what was behind them.
+#:
+#: So this row costs `MECHANISM_NAMES` nothing in either direction: it arrived on a name three
+#: other modules already carry (`overlay_commands`, `clipboard`, `printer`) and it leaves the
+#: widget's entry to be retired by the ticket that built it.
 NOT_TRANSCRIBED = (
-    "GenericDialog.addCheckboxGroup, for the Bold text / Overlay / Show unit grid "
-    "CalibrationBar.showDialog:196 builds with rows=2, columns=2 — three labels in four "
-    "cells, and the eleven gd. calls above it are all already here"
+    "ImagePlus.flatten, which CalibrationBar.run:132 calls to burn the bar into an RGB copy "
+    "titled \"<name> with bar\" — the arm IJ.isMacro() forces at :106-107 and the only one "
+    "docs/wayfinder/command-effects.tsv:372 has ever recorded, with :149's Separate Image "
+    "arm needing the same method again"
 )
 
 
@@ -513,10 +555,11 @@ class CalibrationBar:
             self.font_size = 12                                 # :113
             self.decimal_places = 0                             # :114
         if not self.show_dialog():                              # :116
-            # `:117-123`, the Cancel arm. Unreachable from here — `show_dialog` refuses
-            # above its `wasCanceled` test — and transcribed because it is the **only**
-            # statement in ij1 that pairs `remove(CALIBRATION_BAR)` with a cleared flag on
-            # an image that keeps its overlay. See the module docstring.
+            # `:117-123`, the Cancel arm. Reached now that `show_dialog` is whole — it was
+            # unreachable until [#378](https://github.com/aseeber/PyFiji/issues/378) built
+            # the widget above `:200` — and it is still the **only** statement in ij1 that
+            # pairs `remove(CALIBRATION_BAR)` with a cleared flag on an image that keeps its
+            # overlay. See the module docstring.
             overlay = self.imp.overlay                          # :117
             if overlay is not None:                             # :118
                 remove_named(overlay, CALIBRATION_BAR)          # :119
@@ -524,10 +567,34 @@ class CalibrationBar:
                 # here and no reader in this port. Named in the module docstring.
                 self.imp.draw()                                 # :121
             return                                              # :123
-        raise AssertionError(                                   # :125-158
-            "CalibrationBar.run reached :125 with a dialog: show_dialog has stopped "
-            "refusing and CalibrationBar.java:125-158 (the second updateColorBar, the "
-            "flatten arm and the Separate Image arm) is not transcribed")
+        # `:125`. The **second** `updateColorBar()`, and the first thing below the dialog.
+        # `:105`'s built the bar with the statics; this one rebuilds it with whatever the
+        # seven reads at `:203-209` replaced them with.
+        self.update_color_bar()                                 # :125
+        separate = self.location == LOCATIONS[SEPARATE_IMAGE]   # :126
+        # `:127`. **The gate this row now stops behind.** Both its terms are false for the
+        # shipped click — `sFlatten` is `False` (`:45`) so the `Overlay` checkbox arrives
+        # ticked, and `Upper Right` is not `Separate Image` — so a default click falls past
+        # the whole block and finishes with the overlay `:125` installed. Every arm *inside*
+        # it flattens: `:132` for `flatten` and `:149` for `separate`, and ij1's own comment
+        # on the second is *"ignore the 'overlay' checkbox"*.
+        #
+        # `IJ.isMacro()` is what makes that gate the measured one rather than the rare one:
+        # `run:106-107` forces `flatten = true`, so `docs/wayfinder/command-effects.tsv:372`
+        # — the only recorded cell this row has, on both specimens — is taken **inside** this
+        # block and ends at `:132`. That is why `NOT_TRANSCRIBED` names `ImagePlus.flatten`
+        # and not the widget: the statement the reference reached is the statement this port
+        # has not got.
+        if self.flatten or separate:                            # :127
+            self.imp.delete_roi()                               # :128
+            IJ.wait(100)                                        # :129
+            # `:130-134`. `imp2` is the flattened copy and `:133` retitles it; `:135-155`
+            # then strips the bar out of the original's overlay, and `:137-152`'s
+            # `Separate Image` arm builds a second RGB image out of the bar's own ROIs and
+            # flattens **that**. Both arms are below the raise and neither is transcribed —
+            # `:149` needs the same method `:132` does, so nothing under this gate can be
+            # reached without it.
+            _refuse()                                           # :132
 
     # -- updateColorBar, :161-182 -------------------------------------------
 
@@ -575,18 +642,22 @@ class CalibrationBar:
     # -- showDialog, :184-225 -----------------------------------------------
 
     def show_dialog(self):
-        """showDialog, CalibrationBar.java:184-225, to `:196`.
+        """showDialog, CalibrationBar.java:184-225 — the whole method.
 
-        Eleven `gd.` calls build the dialog, then `addCheckboxGroup` stops it. The dialog is
-        built and thrown away, which is `profiler.plot_defaults_dialog`'s arrangement for its
-        reason: the eleven calls are this row's own reads, `generic_dialog` builds no widgets
-        until `layout`, and a discarded `GenericDialog` costs a list of cells.
+        **It stopped at `:196` until [#378](https://github.com/aseeber/PyFiji/issues/378)**,
+        which built `GenericDialog.addCheckboxGroup` for `Analyze ▸ Tools ▸ Scale Bar...` and
+        retired the name this row was filed under. What #354 could not know, and what that
+        ticket measured, is that the widget was the *only* thing between here and the end of
+        the method: the eleven `gd.` calls above `:196` were already built, and the ten
+        `getNext*` readers and nine static writes below it are assignments. So the row moved
+        down **twenty-nine statements** for one widget, and where it stops now is `run:132`.
 
-        **`LiveDialog` is a `GenericDialog` subclass and the subclass is the point**: ij1
-        builds one here (`:185`) so that every keystroke and every choice redraws the bar
+        **`LiveDialog` is a `GenericDialog` subclass and the subclass is still the point**:
+        ij1 builds one here (`:185`) so that every keystroke and every choice redraws the bar
         under the dialog. `generic_dialog.GenericDialog` has no listener seam to hang that
         on, so the plain class is built and `live_dialog_refresh` below carries what the
-        listeners decide.
+        listeners decide. That is a divergence in *when* the bar is drawn, not in what this
+        method returns, and it is why building the widget did not make the row work.
         """
         gd = GenericDialog("Calibration Bar")                   # :185
         gd.add_choice("Location:", LOCATIONS, self.location)    # :186
@@ -602,8 +673,51 @@ class CalibrationBar:
         labels = ("Bold text", "Overlay", "Show unit")          # :193
         states = (self.bold_text, not self.flatten, self.show_unit)       # :194
         gd.set_insets(10, 30, 0)                                # :195
-        del labels, states
-        _refuse()                                               # :196
+        # `:196`. Three labels in a **two-by-two** grid, so the last cell is empty — the
+        # smallest of the five grids in the tree and the only one that does not fill.
+        gd.add_checkbox_group(2, 2, labels, states)             # :196
+        # `:197-199`. `getCheckboxes()` hands back the vector `addCheckboxGroup` filled, and
+        # `elementAt(1)` is `Overlay` — an index into the grid's **fill order**, not a lookup
+        # by label, which is why the empty fourth cell above it costs nothing here and would
+        # have cost everything had the gap been in the middle.
+        #
+        # `setEnabled(false)` is the one statement of this dialog that disables a widget, and
+        # it fires only for `Separate Image`, where the checkbox decides nothing anyway:
+        # `run:126`'s `separate` takes the same arm as `flatten` and `:148`'s `impSep.flatten()`
+        # runs whatever the box says — ij1's own comment on that line is *"ignore the 'overlay'
+        # checkbox"*. So the disabling is honest rather than defensive.
+        overlay_box = gd.get_checkboxes()[1]                    # :197
+        if self.location == LOCATIONS[SEPARATE_IMAGE]:          # :198
+            overlay_box.enabled = False                         # :199
+        gd.show_dialog()                                        # :200
+        if gd.was_canceled:                                     # :201
+            return False                                        # :202
+        self.location = gd.get_next_choice()                    # :203
+        self.fill_color = gd.get_next_choice()                  # :204
+        self.text_color = gd.get_next_choice()                  # :205
+        self.num_labels = image_plus.java_int_cast(gd.get_next_number())        # :206
+        self.decimal_places = image_plus.java_int_cast(gd.get_next_number())    # :207
+        self.font_size = image_plus.java_int_cast(gd.get_next_number())         # :208
+        self.zoom = gd.get_next_number()                        # :209
+        self.bold_text = gd.get_next_boolean()                  # :210
+        # `:211`. The checkbox is `Overlay` and the field is `flatten`, so the read is
+        # negated — the same inversion `:194` wrote going in.
+        self.flatten = not gd.get_next_boolean()                # :211
+        self.show_unit = gd.get_next_boolean()                  # :212
+        # `:213-223`. Nine statics written, and `showUnit` is **not** among them although it
+        # was just read — see `STATICS`' note. A macro writes none of the nine, so a macro
+        # run leaves every remembered setting of this dialog where it found it.
+        if not IJ.is_macro():                                   # :213
+            STATICS["s_flatten"] = self.flatten                 # :214
+            STATICS["s_fill_color"] = self.fill_color           # :215
+            STATICS["s_text_color"] = self.text_color           # :216
+            STATICS["s_location"] = self.location               # :217
+            STATICS["s_zoom"] = self.zoom                       # :218
+            STATICS["s_num_labels"] = self.num_labels           # :219
+            STATICS["s_font_size"] = self.font_size             # :220
+            STATICS["s_decimal_places"] = self.decimal_places   # :221
+            STATICS["s_bold_text"] = self.bold_text             # :222
+        return True                                             # :224
 
     # -- drawBarAsOverlay, :227-266 -----------------------------------------
 
