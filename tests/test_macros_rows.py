@@ -908,7 +908,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `Recorder` is that ij1 does not call it here, which is a third thing the pair cannot
     # separate from the two it already could not: *records*, *declines to record*, and *is the
     # one place in the tree that says ij1 itself does not record*.
-    assert (recorder_hits, total) == (50, 247)
+    # **#369 moves both halves by one a third consecutive time, and the numerator moves for a
+    # *fourth* distinct reason.** `ij1/histogram.py` names `Recorder` in the sentence
+    # that declines to transcribe `setupDialog:175-180`'s two `recordOption` calls — the only
+    # two writes in that method, and what makes a click's answer reproducible from a recorded
+    # macro afterwards. So the tally now holds four different relationships under one count:
+    # a module that *records* (#319's `image_properties`), one that *declines to record*
+    # (#482's `save_dialog`), one that says **ij1 itself does not record here** (#483's
+    # `ui/text_window`), and this one, which names the class to say that **the row's only
+    # recording happens in a branch PyFiji cannot reach at all** — `:175` and `:179` are both
+    # below the `YesNoCancelDialog` at `:170`.
+    #
+    # Which is the blind spot the thirteen entries above found from thirteen directions, seen
+    # from the fourteenth. Both pins move by one, so the ratio held (51 against 35).
+    assert (recorder_hits, total) == (51, 248)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -965,7 +978,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # note**. All five say the one thing: read both pins as **modules that mention the
     # class**, never as modules that use it — the sixth restatement, and the first where the
     # mention is about how this project measured rather than about what ij1 does.
-    assert interpreter_hits == 34
+    # **34 -> 35 with [#369](https://github.com/aseeber/PyFiji/issues/369)**, and it is #408's
+    # third way — *inside a quoted predicate* — for a third time, with the quotation doing the
+    # same job #357's did and pointing at #357. `ij1/histogram.py` quotes `IJ.isMacro()` whole,
+    # `macroRunning || Interpreter.getInstance()!=null`, because `Histogram.java:34`'s third
+    # disjunct asks it and `CompositeConverter` one class over asks the **bare field** at the
+    # same fork — so the module names `Interpreter` in order to say which of two predicates
+    # this row uses. Two modules now name the class for the same contrast, from the two sides
+    # of it, and neither reaches a statement of `ij.macro.Interpreter`.
+    #
+    # Read both pins as **modules that mention the class**, never as modules that use it: the
+    # seventh restatement, and the first where one module's mention exists because *another
+    # module's row answered differently*.
+    assert interpreter_hits == 35
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1048,7 +1073,11 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # holding at 29 — a **sixth** consecutive landing, from one of the three modules that did
     # not exist an hour before this pin moved. The gap narrows to 11, and the sentence above
     # is the reading: derive it rather than read it here.
-    assert (before, before_interp) == (40, 29)
+    # 40 -> 41 with [#369](https://github.com/aseeber/PyFiji/issues/369), and `before_interp`
+    # moves too, 29 -> 30 — a **seventh** consecutive landing on `before`, and the **first**
+    # ever to raise both halves of this pair, which is the paragraph above arriving as a
+    # demonstration rather than as a seventh restatement. The gap holds at 11.
+    assert (before, before_interp) == (41, 30)
     assert recorder_hits > interpreter_hits
 
 

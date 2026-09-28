@@ -831,12 +831,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     import port_barrier as pb
 
     census = collections.Counter(v for _, _, v in pb.transcribed_methods())
-    # 665 and 4 are what a pristine `main` derives; 659 was its `built`. This is a census of
-    # **ij1 methods** and `port_barrier.REFUSING_DEFS` is a count of **Python defs**, so the
-    # two are different populations and neither is derived from the other.
-    assert census["refuses"] == 665, "unmoved by this landing"
-    assert census["unresolved"] == 4, "unmoved by this landing"
-    assert census["built"] == 683, "659 plus this class's 24"
+    # 665 and 4 are what a pristine `main` derived at #483; 659 was its `built`, and 683 is
+    # 659 plus this class's 24. This is a census of **ij1 methods** and
+    # `port_barrier.REFUSING_DEFS` is a count of **Python defs**, so the two are different
+    # populations and neither is derived from the other.
+    #
+    # **[#369](https://github.com/aseeber/PyFiji/issues/369) is the first landing after this
+    # one, and it moved two of the three.** `ij1/histogram.py` contributes exactly four ij1
+    # methods — `Histogram.<init>` built, and `run`, `show_dialog` and `setup_dialog`
+    # refusing — so 665 -> 668, 683 -> 684, and `unresolved` unmoved at 4. Those four are the
+    # whole of the difference, which is why the numbers are re-based here rather than the
+    # assertion loosened: a census that only ever grows by a named class's own methods is
+    # still able to fire on the 130-method flip the docstring above is about, and a
+    # `>=` would not be.
+    assert census["refuses"] == 668, "665 at #483, plus `ij.plugin.Histogram`'s three (#369)"
+    assert census["unresolved"] == 4, "unmoved by both landings"
+    assert census["built"] == 684, "659, plus this class's 24, plus `Histogram.<init>` (#369)"
     # The 24 this class contributes, every one of them built.
     mine = [(c, m, v) for c, m, v in pb.transcribed_methods()
             if c in ("TextPanel", "TextWindow")]
