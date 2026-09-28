@@ -37,7 +37,7 @@ that could have kept it itself. `_window_n_bins` below is that field, and it liv
 module rather than in an `ij1/histogram_window.py` for a reason that is a measurement and
 not a convenience: **ij1's own coupling is exactly one plugin class to one static**, so
 hosting it here reproduces the tree's reader set and writer set to the line.
-`ij1/image_statistics.py:128` set the precedent from the other side — it records `histYMax`
+`ij1/image_statistics.py:127` set the precedent from the other side — it records `histYMax`
 as a field *"for `ij.gui.HistogramWindow` and `ij.plugin.filter.ParticleAnalyzer`, neither of
 which PyFiji has"* — and this is the same move with the field in the module that uses it.
 
@@ -148,10 +148,16 @@ twice.
 branch runs. `ij1/ij.py`'s `alt_key_down` is a constant `False` (`:1264-1277`), so PyFiji
 takes the `else` arm of `:34` on every non-32-bit image and the write has nothing to undo.
 
-`range16` is `ImagePlus.getDefault16bitRange()`, whose backing static is written only by
-`ImagePlus.setDefault16bitRange` and `Edit ▸ Options ▸ Conversions...`; `ij1/prefs.py:2030`
-already declares that preference unreachable. `default_16bit_range()` below is the read, and
-it answers `0` for the same reason `alt_key_down` answers `False`.
+`range16` is `ImagePlus.getDefault16bitRange()` (`ImagePlus.java:3200-3202`), a read of the
+private static at `:98`. `grep -rn "setDefault16bitRange" ij/ --include=*.java` answers nine
+lines and **exactly one of them is a call**: `ContrastAdjuster.set16bitRange:1013`, reached
+from `Edit ▸ Options ▸ Appearance...`'s *16-bit range:* choice and from the contrast window.
+Four of the other eight are `Recorder` strings naming the method for a macro to call, one is
+a javadoc `@see`, and two are `Startup.java`'s canned statements. `ij1/prefs.py:2053`'s
+`DEFAULT_16BIT_RANGE` carries that reading already — *"reachable only through
+setDefault16bitRange (:3193) … which touches no Prefs at all"* — and defaults to `0`.
+`default_16bit_range()` below is the read, and it answers `0` for the same reason
+`alt_key_down` answers `False`.
 """
 from __future__ import annotations
 
@@ -212,12 +218,12 @@ def window_n_bins() -> int:
 def default_16bit_range() -> int:
     """`ImagePlus.getDefault16bitRange()` (`ImagePlus.java:3200-3202`) — always `0` here.
 
-    The backing `private static int default16bitDisplayRange` (`:98`) is written by
-    `setDefault16bitRange` and by `Edit ▸ Options ▸ Conversions...`, and `ij1/prefs.py:2030`
-    already records that preference as one nothing in PyFiji can reach. So the read is a
-    constant and the arm it guards at `run:51` is unreachable — stated here rather than left
-    for a reader to infer from a missing branch, which is `ij1/ij.py`'s `alt_key_down`
-    arrangement one class over.
+    The backing `private static int default16bitDisplayRange` (`:98`) has one call site in
+    the tree that writes it — `ContrastAdjuster.set16bitRange:1013`, behind
+    `Edit ▸ Options ▸ Appearance...` — and `ij1/prefs.py:2053` already records the key and
+    its default. So the read is a constant and the arm it guards at `run:51` is unreachable
+    — stated here rather than left for a reader to infer from a missing branch, which is
+    `ij1/ij.py`'s `alt_key_down` arrangement one class over.
     """
     return 0
 
@@ -573,8 +579,9 @@ NOT_TRANSCRIBED: dict[str, str] = {
         "constant so there is nothing here to clear"),
     "range16": (
         "ImagePlus.getDefault16bitRange (Histogram.java:51), whose backing static "
-        "ImagePlus.java:98 is written only by setDefault16bitRange and by Edit > Options > "
-        "Conversions..., which ij1/prefs.py:2030 already records as unreachable. "
+        "ImagePlus.java:98 has one writing call site in the tree -- "
+        "ContrastAdjuster.set16bitRange:1013, behind Edit > Options > Appearance... -- and "
+        "whose key ij1/prefs.py:2053 already carries at its default. "
         "default_16bit_range() answers 0, so :52-54's arm never fires"),
 }
 

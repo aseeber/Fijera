@@ -37,7 +37,7 @@ the memory could have held it itself. `src/pyfiji/ij1/histogram.py`'s `_window_n
 that field, and it lives in the plugin's module rather than in an `ij1/histogram_window.py`
 for a reason that is a measurement and not a convenience: **ij1's own coupling is exactly one
 plugin class to one static**, so hosting it there reproduces the tree's reader set and writer
-set to the line. `ij1/image_statistics.py:119` set the precedent from the other side, where
+set to the line. `ij1/image_statistics.py:127` set the precedent from the other side, where
 it lists `histYMax` among the fields it does not carry — *"Fields for `ij.gui.HistogramWindow`
 and `ij.plugin.filter.ParticleAnalyzer`, neither of which PyFiji has"*.
 
@@ -274,7 +274,7 @@ arithmetic at `:50-69` are transcribed and graded. Of 4,093 cells, **3,118 are c
 
 | cells | reason | kind |
 | --: | --- | --- |
-| 576 | `ImagePlus.getDefault16bitRange` has no writer here (`ij1/prefs.py:2030`) | a state gate |
+| 576 | `ImagePlus.getDefault16bitRange` has no writer here (`ij1/prefs.py:2053`) | a state gate |
 | 297 | `ij.gui.HistogramPlot` and `ip.drawString` | **the refusal** |
 | 54 | `IJ.alt_key_down` is a constant `False` (`ij1/ij.py:1264-1277`) | a state gate |
 | 45 | the heading is inside `HistogramWindow` | **the refusal** |

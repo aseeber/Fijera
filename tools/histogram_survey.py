@@ -63,9 +63,10 @@ GATED_FIELDS: dict[str, str] = {
 GATED_STATES: dict[str, tuple[str, str]] = {
     "door": ("alt=1", "IJ.alt_key_down is a constant False (ij1/ij.py:1264-1277), so the "
                       "second disjunct of run:34 is unreachable from a PyFiji gesture"),
-    "range": ("dr=", "ImagePlus.getDefault16bitRange has no writer here and ij1/prefs.py:2030 "
-                     "records Edit > Options > Conversions... as unreachable, so :51's arm "
-                     "never fires"),
+    "range": ("dr=", "ImagePlus.getDefault16bitRange has no writer here: the one call site "
+                     "in ij1 that writes its static is ContrastAdjuster.set16bitRange:1013, "
+                     "behind Edit > Options > Appearance..., and ij1/prefs.py:2053 carries "
+                     "the key at its default of 0, so :51's arm never fires"),
     "setuparm": ("hide=1", "IJ.hideProcessStackDialog has no reader in PyFiji; ij1/ij.py:547 "
                            "refuses at the modal instead, and Histogram's own copy of the "
                            "method has no such branch either"),
