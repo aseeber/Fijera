@@ -860,8 +860,8 @@ POPULATION = {
     # still rebuild a string. Both readers live in `tools/scale_bar_survey.py`, so `files`
     # moves by one where `sites` and `groups` move by two.
     #
-    # `accumulators` not moving is the finding and it is the answer #355's question has been
-    # collecting from a fourth side. `scale_bar_survey.compare` tallies its gate in a local
+    # `accumulators` not moving is the finding, and it answers from a fourth side what
+    # #355's entry first asked. `scale_bar_survey.compare` tallies its gate in a local
     # `dict` that no key reaches — the same shape `stack_labeler_survey` was read for above —
     # so a ticket can add two whole reference tables, 4,985 graded cells and a second run-time
     # asset and still move this figure by nothing at all. What decides it remains *whether the

@@ -768,8 +768,9 @@ def test_a_click_with_overlay_ticked_falls_past_the_gate_and_finishes(measured):
 
     This is the arm nobody has a measurement of, and it is asserted rather than described
     because it is what makes `MENU_GAPS` a *choice* here: the row is refused at the door
-    while its default arm runs to the end. #378's resolution says so in as many words, and
-    this test is what would have to change if a later ticket decided the other way.
+    while its default arm runs to the end. #378's resolution rules on that explicitly and
+    records what would overturn it, so this assertion is the one that has to move if the
+    ruling is ever reversed.
     """
     imp = specimen_a()
     cb.reset_statics()
