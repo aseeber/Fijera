@@ -1,0 +1,311 @@
+# The row waits on one class twice, and the first time it is not a window
+
+[#369](https://github.com/aseeber/PyFiji/issues/369), `Analyze ▸ Histogram`,
+`ij.plugin.Histogram`. The code is `src/pyfiji/ij1/histogram.py`; the evidence is
+`docs/wayfinder/histogram-reference.tsv` (4,093 cells over 363 cases, built by
+`tools/histogram_reference.js` under `jjs` with no Fiji running and diffed by
+`tools/histogram_survey.py --compare`) and `docs/wayfinder/command-effects.tsv:356`, which a
+**running** Fiji recorded months before this ticket; the assertions are
+`tests/test_histogram.py`.
+
+The row is a **`NeedsMechanism`** row on `ij.gui.HistogramWindow`, the name
+[#301](https://github.com/aseeber/PyFiji/issues/301) created for `Analyze ▸ Distribution...`
+and whose entry in `command_survey.MECHANISM_NAMES` predicted this row in as many words:
+*"`Analyze > Histogram` (#369) is the second row on the same name and is not #301's to
+build."* Read the number of labels on that sentence off `command_survey --pane mechanism`
+and never off a comment here.
+
+---
+
+## 1. The remembered bin count is parked on the absent class, by a class that could have kept it
+
+`showDialog:85` is
+
+```java
+nBins = HistogramWindow.nBins;
+```
+
+and `:143` is `HistogramWindow.nBins = nBins`. **Those two lines are the only reader and the
+only writer of that field in the whole 1.54p tree.** `grep -rn "HistogramWindow" ij/
+--include=*.java` outside `HistogramWindow.java` itself answers thirteen lines, and exactly
+two of them touch `nBins` — both here. `HistogramWindow.java:44` declares
+`public static int nBins = 256` and its own 727 lines never read it: every other `nBins` in
+that file is `stats.nBins`, a field of the statistics object the window is handed.
+
+So the class PyFiji has ruled absent is holding this row's memory, and the class that wanted
+the memory could have held it itself. `src/pyfiji/ij1/histogram.py`'s `_window_n_bins` is
+that field, and it lives in the plugin's module rather than in an `ij1/histogram_window.py`
+for a reason that is a measurement and not a convenience: **ij1's own coupling is exactly one
+plugin class to one static**, so hosting it there reproduces the tree's reader set and writer
+set to the line. `ij1/image_statistics.py:119` set the precedent from the other side, where
+it lists `histYMax` among the fields it does not carry — *"Fields for `ij.gui.HistogramWindow`
+and `ij.plugin.filter.ParticleAnalyzer`, neither of which PyFiji has"*.
+
+### And the whole of it is behind `!IJ.isMacro()`
+
+`:84` guards the read and `:141` guards the write, and `IJ.run` sets `macroRunning` for the
+duration (`IJ.java:324-327`). So **a click moves the static and the identical options string
+through `IJ.run` does not.** The `seed` group walks `mr=0` and `mr=1` over the same eight
+option strings on all nine specimens — 144 cases — and `windowNBins` after `bins=64 ` is
+
+| | `mr=0` (a click) | `mr=1` (through `IJ.run`) |
+| --- | --: | --: |
+| `HistogramWindow.nBins` | 64 | 256 |
+| `staticXMax` on the 8-bit specimen | 255.0 | 0.0 |
+| `staticYMax` | `[Auto]` | `[Auto]` |
+
+`nBins` on the *instance* is 64 in both — the dialog was read either way. Only the memory
+forks.
+
+---
+
+## 2. A bin width that is not exactly 1 costs the plot both its macro properties, silently
+
+`HistogramPlot.show()` (`HistogramPlot.java:369-381`) is an override that shows nothing of
+its own:
+
+```java
+public void show() {
+    HistogramWindow hw = new HistogramWindow(this, WindowManager.getImage(srcImageID));
+    try {
+        ResultsTable rt = hw.getResultsTable();
+        int col = rt.getColumnIndex("value");
+        ...
+    } catch (Exception e) {}
+}
+```
+
+and `HistogramWindow.getResultsTable():508` is
+
+```java
+String vheading = stats.binSize==1.0?"value":"bin start";
+```
+
+So on any image whose bin width is not exactly `1.0` the column is called something else,
+`getColumnIndex` answers `COLUMN_NOT_FOUND` (`ResultsTable.java:28`, `-1`), `getColumn(-1)`
+throws `IllegalArgumentException` (`:336-337`), and `:380`'s `catch (Exception e) {}` eats it.
+The plot is shown with neither `XValues` nor `YValues` set, `Plot.getValues()` in the macro
+language finds nothing, and **nothing is logged**.
+
+**Measured twice, by two instruments, on two machines' worth of assumptions.** The `table`
+group carries `binSize` per specimen, read off the real `HistogramPlot` after a real
+`plot.draw`:
+
+| specimen | `binSize` | heading | `XValues`/`YValues` |
+| --- | --: | --- | --- |
+| 8-bit, RGB, calibrated 8-bit, both 3-slice | `1.0` | `value` | set |
+| 16-bit (60000–64999) | `19.53125` | `bin start` | **not set** |
+| 32-bit float | `0.9990234375` | `bin start` | **not set** |
+
+A float image loses them for being a *thousandth* off. And `command-effects.tsv:356` recorded
+the same thing on a running Fiji before the ticket existed:
+
+```
+obs_a   img.prop=none>2:03bf2225      # the 64x64x17 8-bit specimen
+obs_b   img.prop=none>0:e3b0c442      # the 96x64x16 16-bit one
+```
+
+where `e3b0c442` is the first eight hex digits of the sha-256 of the empty string. **Two
+properties on one, none on the other**, from a click nobody instrumented for this.
+
+The same row of that table says `img.w=64>300`, `img.h=64>246` and `img.bd=8>24`, which is
+the third independent reading of the 300x246 RGB canvas the `plot` group digests.
+
+---
+
+## 3. The private copy of `IJ.setupDialog` has drifted in seven ways, and one of them is why the copy exists
+
+`setupDialog:160-183` is 24 lines; `IJ.setupDialog` (`IJ.java:1250-1293`) is 44. They ask the
+same question — *does this row process the whole stack?* — and this class answers it itself.
+
+| `IJ.setupDialog` | the copy | verdict |
+| --- | --- | --- |
+| `:1251-1254` `imp==null \|\| ij.hotkey` escape | absent | inert, and measurably so |
+| `:1258-1261` a composite arm | absent | **live**, not measured here |
+| `:1268-1269` `if (hideProcessStackDialog) return flags` | absent | **live**, and a user can tick it |
+| `:1270` the ` There is\nno Undo…` note | absent | the question's text |
+| `:1272` `"Process Stack?"` / `"Process all N images?"` | `:170-171` `"Histogram"` / `"Include all N images?"` | the question's text |
+| `:1276-1285` the virtual-stack refusal | absent | **live**, and it is the reason |
+| `:1260`/`:1264`/`:1287` `flags \| DOES_STACKS` | `:166`/`:177` `flags + DOES_STACKS` | inert |
+
+**The sixth is why the copy is there at all.** `IJ.setupDialog:1276-1285` refuses a virtual
+stack — *"Use the Process>Batch>Virtual Stack command to process a virtual stack…"* — and
+returns `DONE`, guarded on `(flags&NO_CHANGES)==0`. Both of this class's call sites pass
+`flags=0`, so the guard would fire, and the shared helper would stop `Analyze ▸ Histogram` on
+a virtual stack with an error about a command for *processing* one. Counting pixels changes
+no pixel. The copy is this class opting out of a refusal written for rows that write, and the
+six other differences are what a fork costs once it has been taken.
+
+**The third is the one a user can see.** `Edit ▸ Options ▸ Misc...` draws a checkbox labelled
+*Hide "Process Stack?" dialog* (`Options.java:38`) whose only effect is
+`IJ.hideProcessStackDialog = gd.getNextBoolean()` (`:74`), and `IJ.java:1268` is its only
+reader in the tree. Tick it and every `PlugInFilter` row stops asking; this one keeps asking.
+The `setuparm` group drives both methods on the same inputs and carries an `agrees` cell for
+each — `true` on all 54 — plus one `hide=1` case on `IJ.setupDialog` alone, which is the only
+cell in the table that is a source reading rather than a drive and is labelled `GATED` for it.
+
+**The first is inert, and the reason is a count rather than a reading.** `ij.hotkey` is
+written `true` at exactly two sites in the tree — `ImageJ.java:521` for `Clear` and `:570`
+for `Fill` and `Draw` — so no invocation of this row can set it. Its own `H` accelerator
+reaches `doCommand` at `:574` and touches the field not at all. And `imp` cannot be null,
+because `run:32` is `IJ.getImage()`. The seventh is inert too: `+` and `|` agree whenever the
+left operand has the bit clear, and both call sites pass `0`. Both are recorded because a
+reader cannot tell an inert difference from an absent one without being told which.
+
+**The second is live and is not measured**, which is said here rather than left to be
+inferred from a gate count: no specimen in the reference is a `CompositeImage`.
+
+---
+
+## 4. `restack ` processes the whole stack, and that one is *not* drift
+
+`:165` is `macroOptions.indexOf("stack ")>=0` — a substring test with a **trailing space** in
+the needle — and `Macro.getOptions():91` appends a space to whatever `setOptions` stored. The
+`setuparm` group walks six strings against that pair on all nine specimens, and the answer is
+not the one the strings look like:
+
+| written | what `:163` reads | `DOES_STACKS`? |
+| --- | --- | --- |
+| `stack ` | `stack  ` | yes |
+| `stack` | `stack ` | yes — the appended space is what matches |
+| `stack=1` | `stack=1 ` | no — `stack=` is not `stack ` |
+| `slice` | `slice ` | no |
+| `use stack ` | `use stack  ` | yes |
+| `restack ` | `restack  ` | **yes** — `restack ` contains `stack ` |
+
+Four of six, on each of the four multi-slice specimens: 16 of the 54 cases answer `32` and 38
+answer `0`. `IJ.setupDialog` answers identically in all 54, so this is the one place the copy
+did **not** drift — and it means a macro that writes `restack` for any reason at all makes
+`Analyze ▸ Histogram` include every slice.
+
+The mapping from what a caller writes to what `:163` sees is therefore not the identity, and
+the reference enforces that rather than assuming it: the oracle checks `Macro.getOptions()`
+per case, because `Macro.setOptions` *removes* the thread's entry for `null` **or** `""`
+(`Macro.java:99-100`), and an empty string in that list would have fallen through to `:170`'s
+modal. It was written that way once and the run hung on a `YesNoCancelDialog` with no owner
+until it was killed. `tools/histogram_survey.py` mirrors the same discipline from the other
+side: `_drive_setuparm` reads the string back out of `macro.get_options()` rather than
+echoing the list entry, and the first `--compare` of this ticket reported all 54 of these
+cells as disagreements about ij1 when it did not.
+
+---
+
+## 5. The bins guard protects the memory and not the run
+
+`:142` is `if (nBins>=2 && nBins<=1000) HistogramWindow.nBins = nBins;` — and it guards only
+the write-back. `:135`'s `nBins = (int)gd.getNextNumber()` is unguarded, and `run:71-79` hands
+whatever came out of it to `StackStatistics` or to `HistogramPlot.draw`. The `seed` group
+drives both ends of the range on a click:
+
+| options | the instance's `nBins` | `HistogramWindow.nBins` afterwards |
+| --- | --: | --: |
+| `bins=1 ` | 1 | 256 |
+| `bins=1001 ` | 1001 | 256 |
+| `bins=64 ` | 64 | 64 |
+
+So a one-bin histogram is drawn and a 1001-bin histogram is drawn; what the guard refuses is
+to *remember* either. The next click on the same image gets 256 back and no indication that
+anything was rejected.
+
+---
+
+## 6. The calibration is applied to the seed and not to the data
+
+`:100-101` pushes `xMin` and `xMax` through `cal.getCValue` before they are shown, and
+`:137-138` reads the two fields straight back as the histogram's raw range. On the calibrated
+8-bit specimen — a `STRAIGHT_LINE` function with coefficients `(0.0, 2.0)` — the reference
+records `defaultMax [510.00]`, `xMax 510.0` and `staticXMax 510.0` against raw pixel values
+that never exceed 199. The two numeric fields speak calibrated units and are read as raw
+ones. That asymmetry is ij1's and is transcribed rather than corrected.
+
+---
+
+## 7. A three-slice stack is exempted from the stack question by a string
+
+`run:40-46`:
+
+```java
+boolean noDialog = stackSize==1;
+if (stackSize==3) {
+    String label1 = stack.getSliceLabel(1);
+    if ("Hue".equals(label1)) noDialog = true;
+}
+```
+
+The three-slice arm is ij1's HSB stack, which `ImageConverter.convertToHSB` labels
+`Hue`/`Saturation`/`Brightness` — so the row special-cases a colour space by reading the
+**first slice's label** and comparing it against a literal. `"Hue".equals(label1)` is
+null-safe and case-sensitive in that order: a null label is false, and a stack labelled `hue`
+is asked the question a stack labelled `Hue` is not. Nothing else about the image is
+consulted, which is why the `nodialog` group carries two three-slice specimens that differ
+only in their labels — `hsb` (`Hue`/`Saturation`/`Brightness`) answers `noDialog true` and
+`nothue` (`Red`/`Green`/`Blue`) answers `false` — and they are otherwise the same 64x64x3
+bytes.
+
+---
+
+## 8. `ImagePlus.isRGB` is not a type test, and the citation is how that was found
+
+`run:69`'s `customHistogram` predicate and `:55`'s range arm both ask `imp.isRGB()`, and the
+first draft of `ij1/histogram.py` transcribed it as `imp.image_type == COLOR_RGB` with the
+citation `ImagePlus.java:1096-1098` beside it. The method is at `:3535-3537` and its body is
+
+```java
+return ip!=null && ip.getNChannels()==3;
+```
+
+`tools/range_citations.py` ([#235](https://github.com/aseeber/PyFiji/issues/235)) refused it,
+and its finding sentence — *"Either the citation is wrong or the sentence beside it is"* —
+arrived with both of them wrong at once, which is the first time that tool has fired on a
+pair rather than on a number. The two readings agree on every image that has a processor,
+because `getNChannels` is `1` at `ImageProcessor.java:2510` and `3` at
+`ColorProcessor.java:1419` and nowhere else; the `ip!=null` conjunct is the whole of the
+difference. The transcription goes through `image_processor.get_n_channels` now, which is the
+function that already carried both of those citations.
+
+---
+
+## 9. What the reference could not drive, and what `--compare` costs
+
+**Nothing above `run:70` is gated.** The three-way door at `:34`, the no-dialog rules at
+`:39-46`, the whole of `showDialog`, the whole of `setupDialog`'s macro arm and the range
+arithmetic at `:50-69` are transcribed and graded. Of 4,093 cells, **3,118 are compared,
+3,118 agree, 0 disagree**, and 975 are gated for six reasons:
+
+| cells | reason | kind |
+| --: | --- | --- |
+| 576 | `ImagePlus.getDefault16bitRange` has no writer here (`ij1/prefs.py:2030`) | a state gate |
+| 297 | `ij.gui.HistogramPlot` and `ip.drawString` | **the refusal** |
+| 54 | `IJ.alt_key_down` is a constant `False` (`ij1/ij.py:1264-1277`) | a state gate |
+| 45 | the heading is inside `HistogramWindow` | **the refusal** |
+| 2 | `IJ.hideProcessStackDialog` has no reader here | a state gate |
+| 1 | `histogramHasTheBranch` is a source reading, not a drive | asserted in the tests |
+
+The two refusal gates are 342 cells — **18 of the 363 cases**, `plot` and `table` at nine
+specimens each. The other three are narrower than a group and are keyed on the state string
+the oracle stamped, so a case that stops being gated stops silently rather than being quietly
+compared: `door` is compared on four of its five states and `range` on a fifth of its cases
+rather than not at all.
+
+The window itself is never constructed, and `docs/wayfinder/fiji-locks.md` §3's entry for this
+instrument is why: `ImageWindow.java:146` has a branch naming `HistogramWindow` by class,
+which under `jjs` with no ImageJ instance would probably have kept the frame off the screen —
+and *probably* is not a lock an unattended instrument may spend. Everything above the
+constructor is driven for real, `plot.draw` included, so the picture the row produces is
+measured and the frame that holds it is not.
+
+### What is still owed
+
+The row turns green the day `ij.gui.HistogramWindow` lands. Three of the four things it needs
+are already here: `ij1/image_statistics.py` and `ij1/stack_statistics.py` compute what the
+window is handed, `ij1/plot_window.py` is the peer widget, and `ij1/histogram.py` holds the
+one static the window's own file never reads. The fourth is `ip.drawString`, which is
+`java.awt.Graphics2D's own rasterisation` and is somebody else's queue position
+([#335](https://github.com/aseeber/PyFiji/issues/335)).
+
+The `table` group's five cells per specimen are a *derivation* rather than a drive, and the
+oracle says so at its own site: `binSize` is measured off a real `HistogramPlot`, and the
+ternary at `HistogramWindow:508` is reproduced in JavaScript because reaching it means
+constructing the window. The `command-effects.tsv:356` reading in §2 is the independent
+confirmation that the derivation is right, and it is the only one available without the
+`fiji-session` lock.

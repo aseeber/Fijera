@@ -1856,8 +1856,19 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: That is the shape worth naming: **a chooser is not one refusal, it is the reason eleven
 #: other functions had one.** A tool that counted only the module it landed would have
 #: predicted 291.
-MODULES = 244               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 286         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **[#369](https://github.com/aseeber/PyFiji/issues/369) moved both the ordinary way, and
+#: the interesting half is the one that did not move.** `ij1/histogram.py` is one module and
+#: two refusals — `Histogram.run:375` at `ij.gui.HistogramWindow` and
+#: `Histogram.setup_dialog:496` at `ij.gui.YesNoCancelDialog` — so 244 → 245 and 286 → 288
+#: with `WHOLE_BODY_REFUSALS` unmoved at 95, because neither raise is the whole of its body:
+#: `run` transcribes 38 statements above its raise and `setup_dialog`'s sits under two `if`s.
+#: That is the arithmetic #482's note above predicted from the other direction — *a landing
+#: that adds a refusal and does not move it has written the raise a line lower* — arriving
+#: as its complement, a landing that adds two refusals and moves `WHOLE_BODY_REFUSALS` by
+#: neither.
+MODULES = 245               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 288         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
