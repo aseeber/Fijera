@@ -103,6 +103,29 @@ def split_lines(text):
     return [part for part in text.split("\n") if part][:MAX_LINES]
 
 
+def get_text(text):
+    """`TextRoi.getText`, `TextRoi.java:631-638` — **not the string that was stored.**
+
+        String text = "";
+        for (int i=0; i<MAX_LINES; i++) {
+            if (theText[i]==null) break;
+            text += theText[i]+"\\n";
+        }
+
+    A `TextRoi` holds a `String[50]` that `init` filled through `Tools.split`, and this
+    rejoins it with a newline after **every** line, the last one included. So a ROI built
+    from `"20 pixels"` answers `"20 pixels\\n"`, and one built from `"a\\n\\nb"` answers
+    `"a\\nb\\n"` — the blank line is gone, because `split_lines`' tokenizer never yielded it.
+
+    `roi.Roi.text` keeps the original string, so this is the function that turns a stored
+    text into the one ij1's accessor reports. Both spellings exist because both are real:
+    the field is what was asked for and this is what a reader gets back, and
+    `tools/scale_bar_survey.py` found the difference as 152 differing cells before it was
+    written ([#378](https://github.com/aseeber/PyFiji/issues/378)).
+    """
+    return "".join(line + "\n" for line in split_lines(text))
+
+
 def update_bounds(x, y, width, height, text, size, style=DEFAULT_STYLE,
                   family=DEFAULT_FAMILY, justification=LEFT, mag=1.0):
     """`TextRoi.updateBounds`, `TextRoi.java:489-523`. Returns `(x, y, width, height)`.

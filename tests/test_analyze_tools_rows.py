@@ -311,8 +311,25 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # of seven window classes under the one entry, so building it can only ever move the
     # count. The name dies when its last live refusal leaves, and four of them are still
     # here. These three rows are unaffected an eighth time.
+    #
+    # **31 unmoved and `MECHANISM_NAMES` 46 -> 44 with
+    # [#378](https://github.com/aseeber/PyFiji/issues/378)**, and it is the first time this
+    # alphabet has **shrunk on its own row's account**. #482's entry above is the nearest and
+    # it is not the same thing: that one retired a name *and* declared nine, so the net was a
+    # gain and the shrink was arithmetic. This one retires two and declares none.
+    # `Analyze > Tools > Scale Bar...` is this submenu's own row a second time after #367's
+    # `Grid...`, and its dialog is a 3x2 checkbox grid with a `Remove Scale Bar` button, so
+    # building it built `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel`
+    # and `test_no_declared_mechanism_is_dead_vocabulary` retired both.
+    #
+    # And the entry does not move, a ninth time, for #367's reason rather than #451's: what
+    # these three rows wait on is a window, and a widget is not one. So a reader watching two
+    # widgets get paid out of this very submenu would reasonably expect the largest entry to
+    # notice, and it does not — which is the same asymmetry the entry above records from the
+    # growing side, and the previous entry is the one case where it did move: a *window* class
+    # built, not a widget.
     assert ranked[MECHANISM] == 31
-    assert len(cs.MECHANISM_NAMES) == 46
+    assert len(cs.MECHANISM_NAMES) == 44
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -921,7 +921,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     #
     # Which is the blind spot the thirteen entries above found from thirteen directions, seen
     # from the fourteenth. Both pins move by one, so the ratio held (51 against 35).
-    assert (recorder_hits, total) == (51, 248)
+    # **#378 moves the denominator alone, a thirteenth time.** `ScaleBar.java` contains
+    # `Recorder` zero times in 862 lines and `Interpreter` zero times as well, so
+    # `ij1/scale_bar.py` names neither class and both numerators hold while `total` rises with
+    # the module. It is #354's entry above with the fork one step further away: that class at
+    # least asks `IJ.isMacro()` in as many words, and this one asks it too
+    # (`askUserConfiguration:230`) *and* reads `Macro.getOptions()` twice
+    # (`computeDefaultBarWidth:165`, `dialogItemChanged:726`) — three statements whose whole
+    # subject is the macro fork, and the two counted class names appear in none of them.
+    assert (recorder_hits, total) == (51, 249)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

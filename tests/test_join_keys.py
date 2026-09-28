@@ -561,9 +561,30 @@ def test_the_population_is_four_times_the_tickets_figure():
     # table** — which also holds it, and for a different reason. The cause is unchanged and
     # is now stated in the form that survives all three: this figure counts *sites that key
     # on a reference column*, and a tally is only one of those if its key came out of a row.
-    assert len(found) == 133
-    assert len({s.tool for s in found}) == 69
-    assert len(jk.groups(found)) == 108
+    #
+    # **#378 is the first ticket here to move the first two by two and one, and the first
+    # whose second `read_env` is not about a row at all.** `scale_bar_survey` declares
+    # `read_env` over `scale-bar-env.tsv` and `read_ink_env` over `glyph-ink-env.tsv`, and the
+    # second belongs to `src/pyfiji/ij1/glyph_ink.txt` — a **run-time asset**, the second
+    # shipped font table in this package — whose `decompose.failed` cell says whether the
+    # per-character rows it ships can still rebuild a string. Two readers rather than one with
+    # a `path` argument, because a join keyed over `read_tsv(path)` names no table and arrives
+    # unclassifiable: this tool reported exactly that before the split, which is the check
+    # working on its author. Both readers are in one file, so `sites` and `groups` move by two
+    # where `files` moves by one.
+    #
+    # `accumulators` does **not** move, and set against the five entries above that is what
+    # this landing is worth here. Four of those moved it by two and each of the four had a
+    # gate; #445's read the gate's granularity and #389's its scope, and the figure did the
+    # same thing every time. #369 is the one that held, and it held because its gate keys on
+    # something that is not a column. This one holds for a **third** reason, which is neither:
+    # `scale_bar_survey.compare` keeps one counter per outcome and no prose
+    # key at all, so a landing carrying two reference tables and 4,985 graded cells moves this
+    # figure by nothing — which is the cleanest statement yet that what it counts is the
+    # *shape of the tally* and not the size of the measurement behind it.
+    assert len(found) == 135
+    assert len({s.tool for s in found}) == 70
+    assert len(jk.groups(found)) == 110
     assert len(jk.accumulators()) == 33
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1143,7 +1164,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "133 sites in 69 file(s), 108 groups" in out
+    assert "135 sites in 70 file(s), 110 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

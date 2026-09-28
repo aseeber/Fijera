@@ -31,7 +31,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                          # noqa: E402
 
 from pyfiji.ij1 import calibration_bar as cb                         # noqa: E402
-from pyfiji.ij1 import executer, fonts, roi_decoder                  # noqa: E402
+from pyfiji.ij1 import executer, fonts, generic_dialog, roi_decoder  # noqa: E402
+from pyfiji.ij1 import ij as ij_module, macro                        # noqa: E402
 from pyfiji.ij1.image_plus import ImagePlus                          # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
 
@@ -45,8 +46,13 @@ needs_tree = pytest.mark.skipif(not IJ1.exists(),
 LABEL = "Calibration Bar..."
 PATH = "Analyze > Tools > " + LABEL
 
-#: The mechanism the refusal names — declared since #327, and not a new name.
-MECHANISM = "GenericDialog.addCheckboxGroup"
+#: The mechanism the refusal names. **It was `GenericDialog.addCheckboxGroup` until
+#: [#378](https://github.com/aseeber/PyFiji/issues/378)**, which built that widget for
+#: `Analyze ▸ Tools ▸ Scale Bar...` and retired the name. The filing was re-measured
+#: rather than re-pointed — §4 lays the dialog out and it fits — so this row moved down
+#: its own class to `run:132` instead of sideways onto the layout pass the three other
+#: rows at that widget went to. Declared since #288 and not a new name either.
+MECHANISM = "ImagePlus.flatten"
 
 EFFECTS = {r["label"]: r for r in cs.effects()}
 
@@ -82,9 +88,10 @@ def test_the_row_is_declared_as_a_gap_and_not_as_a_built_row():
 def test_the_sentence_names_exactly_one_declared_mechanism():
     """`command_survey.mechanism_named` must pick one, and it must be the declared one.
 
-    The path is also `ImagePlus.flatten`'s and `an unmeasured Java2D advance`'s, and both
-    are named in the module docstring rather than in the sentence for this reason: two
-    matches is red whichever one `mechanism_named` returns.
+    The path is also `an unmeasured Java2D advance`'s, which is named in the module
+    docstring rather than in the sentence for this reason: two matches is red whichever one
+    `mechanism_named` returns. `addCheckboxGroup` is no longer a name at all — #378 retired
+    it — so the sentence could not collide with it even if it spelled it.
     """
     assert cs.mechanism_named(cb.NOT_TRANSCRIBED) == MECHANISM
     matched = [name for name, pattern in cs.MECHANISM_NAMES
@@ -498,12 +505,21 @@ def test_the_width_is_measured_before_the_precision_sentinel_is_replaced():
 
 @needs_tree
 def test_the_refusal_is_at_the_statement_the_docstring_names():
-    """`showDialog:196` is the `addCheckboxGroup` call, and `:195` is the last thing above it."""
+    """`run:132` is `imp.flatten()`, and `:127` is the gate that decides whether it runs.
+
+    `:196`'s `addCheckboxGroup` is still asserted, because the thirty statements between the
+    two are what #378 paid for and a tree that moved one of them should say so. `:149` is the
+    `Separate Image` arm's second call to the same method, which is why nothing under `:127`
+    can be reached without it.
+    """
     body = lines_of(*BAR)
     assert "gd.addCheckboxGroup(2, 2, labels, states);" in body[196]
     assert "gd.setInsets(10, 30, 0);" in body[195]
     assert "gd.showDialog();" in body[200]
+    assert "return true;" in body[224]
+    assert "if (flatten || separate) {" in body[127]
     assert "imp2 = imp.flatten();" in body[132]
+    assert "impSep = impSep.flatten();" in body[149]
 
 
 # ---------------------------------------------------------------------------
@@ -638,33 +654,138 @@ def test_stats_is_dead_names_the_three():
 # §4  The refusal itself
 # ---------------------------------------------------------------------------
 
-def test_show_dialog_refuses_with_the_sentence_the_row_is_registered_under():
-    imp = specimen_a()
-    bar = macro_bar(imp)
-    with pytest.raises(NotTranscribed) as excinfo:
-        bar.show_dialog()
-    assert cb.NOT_TRANSCRIBED in str(excinfo.value)
-    assert "addCheckboxGroup" in str(excinfo.value)
+#: `docs/wayfinder/recorded-macros.tsv:175-176`, the option string the measured cell was
+#: driven with. Used verbatim rather than simplified: `:106-114`'s nine overwrites are what
+#: put the row on the flatten arm, and they only happen because this string makes
+#: `IJ.isMacro()` true.
+RECORDED_OPTIONS = ("location=[Upper Right] fill=White label=Black number=5 "
+                    "decimal=0 font=12 zoom=1")
 
 
-def test_run_reaches_the_dialog_and_stops_there():
-    """Everything above `:116` runs, including `:105`'s `updateColorBar`."""
+def _real(text):
+    """ij1's own measured advances at `Dialog 12`, `test_profiler.real`'s function.
+
+    `show_dialog` reaches `gd.showDialog()` at `:200` now that the widget above it is built,
+    and `GenericDialog.layout` will not guess a font. The measurer is this row's **evidence**
+    and not a fixture detail: `tests/test_profiler.py` lays this dialog out under `real` and
+    under `crude` and it fits under both, which is why the refusal moved down this class
+    rather than sideways onto `GridBagLayout's column-growth pass` beside the three rows that
+    still overflow.
+    """
+    return fonts.java_string_bounds_width(text, 12)
+
+
+@pytest.fixture
+def measured():
+    """Install `_real`, and a listener that answers OK, for the duration."""
+    previous, listener = generic_dialog.measurer, generic_dialog.show_listener
+    generic_dialog.measurer = lambda: _real
+    generic_dialog.show_listener = lambda gd: None
+    try:
+        yield
+    finally:
+        generic_dialog.measurer = previous
+        generic_dialog.show_listener = listener
+
+
+@pytest.fixture
+def driven():
+    """Both halves of the door `tools/command_effects.js` drove the committed cell through.
+
+    `IJ.run(command, options)` does two things and this row reads both: it sets the options
+    for the calling thread, which is what `GenericDialog`'s macro arm answers from, **and**
+    it sets `macroRunning` (`IJ.java:324`), which is the only thing `IJ.isMacro()` reads
+    here — `ij1/ij.py`'s note on the permanently-false second disjunct. Setting the options
+    alone leaves `:106` and `:213` on the click's arm, so a fixture that did would drive a
+    dialog nobody can reach and assert the wrong nine statics.
+    """
+    macro.set_options(RECORDED_OPTIONS, macro.threading.current_thread())
+    ij_module.IJ.set_macro_running(True)
+    try:
+        yield
+    finally:
+        ij_module.IJ.set_macro_running(False)
+        macro.set_options(None, macro.threading.current_thread())
+
+
+def test_show_dialog_lays_the_whole_dialog_out_and_returns_without_refusing(measured):
+    """`:185-224` runs end to end — the statement this row used to stop at is `:196`.
+
+    That the method *returns* is the whole measurement behind the refusal having moved:
+    there is nothing left in it to stop on.
+    """
+    bar = macro_bar(specimen_a())
+    assert bar.show_dialog() is True
+
+
+def test_the_nine_statics_are_untouched_by_a_macro_and_written_by_a_click(measured, driven):
+    """`:213`'s `if (!IJ.isMacro())` guards all nine.
+
+    Asserted now that `show_dialog` reaches them: until the widget was paid this was a claim
+    about a method nobody could run to the end. Both arms, because a guard asserted from one
+    side is a guard nobody has tested.
+    """
+    cb.reset_statics()
+    before = dict(cb.STATICS)
+    assert macro_bar(specimen_a()).show_dialog() is True
+    assert cb.STATICS == before                              # the macro arm writes none
+
+    macro.set_options(None, macro.threading.current_thread())
+    ij_module.IJ.set_macro_running(False)
+    bar = macro_bar(specimen_a())
+    bar.location = cb.LOCATIONS[cb.LOWER_LEFT]
+    assert bar.show_dialog() is True
+    assert cb.STATICS["s_location"] == cb.LOCATIONS[cb.LOWER_LEFT]
+
+
+def test_run_reaches_the_flatten_and_stops_there(measured, driven):
+    """`:89-131` runs, including `:105`'s and `:125`'s two `updateColorBar` calls.
+
+    The macro arm is the one with evidence behind it: `:106-107` forces `flatten = true`, so
+    `:127`'s gate opens and `:132` is reached. `docs/wayfinder/command-effects.tsv:372` was
+    recorded through exactly this door, which is why the row is filed here.
+    """
     imp = specimen_a()
     cb.reset_statics()
     bar = cb.CalibrationBar()
-    bar.location = cb.LOCATIONS[cb.UPPER_RIGHT]
-    from pyfiji.ij1 import ij as ij_module
     saved = ij_module.IJ.get_image
     ij_module.IJ.get_image = lambda: imp
     try:
-        with pytest.raises(NotTranscribed):
+        with pytest.raises(NotTranscribed) as excinfo:
             bar.run("")
+    finally:
+        ij_module.IJ.get_image = saved
+    assert cb.NOT_TRANSCRIBED in str(excinfo.value)
+    assert "ImagePlus.flatten" in str(excinfo.value)
+    assert "addCheckboxGroup" not in str(excinfo.value)
+    assert bar.flatten is True                               # `:107`, not a default
+    assert imp.overlay is not None
+    assert bar.win_width == 61
+
+
+def test_a_click_with_overlay_ticked_falls_past_the_gate_and_finishes(measured):
+    """`:127` is `flatten || separate` and the shipped click makes both false.
+
+    This is the arm nobody has a measurement of, and it is asserted rather than described
+    because it is what makes `MENU_GAPS` a *choice* here: the row is refused at the door
+    while its default arm runs to the end. #378's resolution rules on that explicitly and
+    records what would overturn it, so this assertion is the one that has to move if the
+    ruling is ever reversed.
+    """
+    imp = specimen_a()
+    cb.reset_statics()
+    bar = cb.CalibrationBar()
+    assert bar.flatten is False                      # `:45`, so `Overlay` arrives ticked
+    bar.location = cb.LOCATIONS[cb.UPPER_RIGHT]
+    saved = ij_module.IJ.get_image
+    ij_module.IJ.get_image = lambda: imp
+    try:
+        assert bar.run("") is None
     finally:
         ij_module.IJ.get_image = saved
     assert imp.overlay is not None
     assert len(imp.overlay) == 135
-    assert bar.win_width == 61
-
+    assert cb.STATICS["s_location"] == cb.LOCATIONS[cb.UPPER_RIGHT]
 
 def test_an_rgb_image_returns_before_anything_is_built():
     """`run:90-93` — and the return is a return, not a refusal."""

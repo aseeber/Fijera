@@ -1909,9 +1909,29 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: that adds a refusal and does not move it has written the raise a line lower* — arriving
 #: as its complement, a landing that adds two refusals and moves `WHOLE_BODY_REFUSALS` by
 #: neither.
-MODULES = 248               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 287         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#378](https://github.com/aseeber/PyFiji/issues/378) adds one module, four refusals and
+#: one whole-body refusal — 248/287/94 → 249/291/95 — and three of its four raises are in
+#: `ij.process` rather than in the row's own class.** `ij1/scale_bar.py` refuses once, on the `Overlay`-unticked arm that goes
+#: through `ImageProcessor.drawString` — the fourth module to name that wall after
+#: `hyper_stack_maker`, `montage_maker` and `filler`. The other three are the *new*
+#: text-measuring functions beside it: `image_processor.get_string_bounds` and
+#: `get_string_width` each refuse an unmeasured `(style, size)`, and `scale_bar.string_width`
+#: refuses a `Serif` request.
+#:
+#: Read against #482's entry above, which moved `REFUSING_DEFS` **down** while adding modules,
+#: this is the same lesson from the other side: every raise this ticket added is about a
+#: *table* — what has been measured — rather than about a statement nobody transcribed. The
+#: arithmetic of the row's six rectangles needed nothing new at all.
+#:
+#: **And the same commit moves `ij1/calibration_bar.py` without adding a module**, which is
+#: why the second and third numbers do not move together with the first. That row was filed at
+#: `GenericDialog.addCheckboxGroup`; this ticket built the widget, so `showDialog` was
+#: transcribed to its end and `run`'s raise moved thirty statements down to `:132`'s
+#: `ImagePlus.flatten`. One raiser before and one after — `_refuse` is shared by the method
+#: door and the row door, which is what keeps that move off both counts.
+MODULES = 249               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 291         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -844,17 +844,41 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # assertion loosened: a census that only ever grows by a named class's own methods is
     # still able to fire on the 130-method flip the docstring above is about, and a
     # `>=` would not be.
-    assert census["refuses"] == 668, "665 at #483, plus `ij.plugin.Histogram`'s three (#369)"
-    assert census["unresolved"] == 4, "unmoved by both landings"
-    assert census["built"] == 684, "659, plus this class's 24, plus `Histogram.<init>` (#369)"
+    # **[#378](https://github.com/aseeber/PyFiji/issues/378) is the third landing after this
+    # one and the first whose `built` delta is not one class's own methods.** `ij1/scale_bar.py`
+    # contributes 29 ij1 methods of `ScaleBar` — 13 refusing and 16 built — so `refuses` goes
+    # 668 -> 681 and every one of the thirteen is that class's. `built` goes 684 -> **704**,
+    # which is four more than those sixteen: `Calibration.get_x_units` and `get_y_units`, and
+    # `GenericDialog.add_checkbox_group` and `enable_yes_no_cancel`. The last two are the
+    # widgets that landing retired from `MECHANISM_NAMES`, so a census of ij1 methods records
+    # a mechanism being paid as **two methods of somebody else's class**, in the one column
+    # that cannot say which row wanted them. `unresolved` is unmoved at 4 a third time.
+    #
+    # Derived rather than added up: `port_barrier.transcribed_methods()` was run against a
+    # `git archive main` copy of `src/` and `tools/` in a separate process and differenced
+    # against this tree, which is why the four cross-class methods are named rather than
+    # inferred from the arithmetic not closing.
+    assert census["refuses"] == 681, "668 at #369, plus `ij.plugin.ScaleBar`'s thirteen (#378)"
+    assert census["unresolved"] == 4, "unmoved by all three landings"
+    assert census["built"] == 704, "684, plus ScaleBar's 16 and four of two other classes (#378)"
     # The 24 this class contributes, every one of them built.
     mine = [(c, m, v) for c, m, v in pb.transcribed_methods()
             if c in ("TextPanel", "TextWindow")]
     assert {v for _, _, v in mine} == {"built"}
     assert len(mine) == 24
 
-    # And `mechanism-reach.tsv` is byte-identical to its pre-#483 self, which is the other
+    # And `mechanism-reach.tsv` was byte-identical to its pre-#483 self, which is the other
     # half of *"moves nothing else"* and the thing the flattened draft destroyed.
+    #
+    # **[#378](https://github.com/aseeber/PyFiji/issues/378) is the first landing since to move
+    # it, and the move is a narrowing**: `GenericDialog.addCheckboxGroup` and
+    # `GenericDialog.enableYesNoCancel` were built, so `mechanism_reach --write` re-derived the
+    # asset at **0 rows added and 12 removed** — two mechanisms times six readings — and every
+    # surviving row is byte-identical. So the count moves 46 → 44 and the two figures under it
+    # do not: `flat` holds at 13, and both of this class's cells are unmoved. That is the
+    # assertion worth keeping distinct from the count, because it is the one the flattened
+    # draft broke: a boundary that seals nothing makes `sealed` equal `guarded` everywhere, and
+    # 13 of 44 is the measurement saying it does not.
     asset = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
     with asset.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
@@ -862,9 +886,9 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     for row in rows:
         by.setdefault(row["mechanism"], {})[row["reading"]] = (
             int(row["reaches"]), int(row["ruled_out"]))
-    assert len(by) == 46
+    assert len(by) == 44, "46 at #483, less the two widgets #378 built"
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
-    assert len(flat) == 13, "sealed still discriminates on 33 of the 46"
+    assert len(flat) == 13, "sealed still discriminates on 31 of the 44"
     assert by[MECHANISM]["sealed"] == (360, 62)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert by[TABLE_MECHANISM]["sealed"] == (354, 68)

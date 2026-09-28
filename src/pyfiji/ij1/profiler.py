@@ -12,6 +12,16 @@ vocabulary nothing and moves two rows out of `NotBuilt`:
 `Plot Lanes`, `Re-plot Lanes` and `Label Peaks`; `set` becomes the **second** on
 `GenericDialog.addCheckboxGroup`, beside `Analyze ▸ Set Measurements...`.
 
+> **CORRECTION, [#378](https://github.com/aseeber/PyFiji/issues/378): the mechanism landed
+> and this row did not move.** `ij.plugin.ScaleBar`'s own dialog is a 3x2 checkbox grid and a
+> `Remove Scale Bar` button, so building that row built `GenericDialog.addCheckboxGroup` and
+> `GenericDialog.enableYesNoCancel` — and both names left `command_survey.MECHANISM_NAMES`,
+> the first two it has ever retired because the mechanism arrived rather than because it was
+> renamed. What every sentence below predicted is exactly what happened: the widget was never
+> what stopped these rows, and each of them now names `GridBagLayout's column-growth pass`,
+> which goes from three live refusals to seven. The measurements in this header stand
+> unchanged; only the name at the top of the sentence moved.
+
 THE FINDING: PAYING `addCheckboxGroup` DOES NOT MAKE `Plots...` WORK
 ====================================================================
 `docs/wayfinder/analyzer-arms.md` prices `GenericDialog.addCheckboxGroup` as *"the
@@ -138,11 +148,13 @@ NOT_TRANSCRIBED = {
             "Profiler.java:38 and then asks for a Plot — and both specimens' preconditions "
             "carry a rectangular selection, so there is no measured arm of this row that "
             "misses the constructor",
-    "set": "GenericDialog.addCheckboxGroup, for the Vertical/Interpolate/Live grid "
-           "Profiler.doOptions:71 builds with rows=2, columns=2 — and paying it will not "
-           "make this row work, because the sixteen gd. calls above it build a "
-           "dialog generic_dialog.arrange_grid cannot lay out under any measurer, which "
-           "tests/test_profiler.py measures under three",
+    "set": "GridBagLayout's column-growth pass, which the Plots dialog needs under every "
+           "measurer: the sixteen gd. calls above Profiler.doOptions:71 build a spanning "
+           "cell generic_dialog.arrange_grid cannot place, which tests/test_profiler.py "
+           "measures under three. ~~This sentence named the 2x2 Vertical/Interpolate/Live "
+           "grid until [#378](https://github.com/aseeber/PyFiji/issues/378) built it~~ — and "
+           "it had always said in its own second clause that paying it would not make this "
+           "row work, so the entry that was true is now the one it leads with",
 }
 
 

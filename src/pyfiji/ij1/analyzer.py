@@ -300,12 +300,15 @@ NOT_TRANSCRIBED = {
                 "statement, through reset (:259, :306-307), before it asks the image for "
                 "single number; ij1/results_table.py builds the dense model that named "
                 "this door as the one a sparse model would be needed for"),
-    "set": ("GenericDialog.addCheckboxGroup, which Set Measurements is two of "
-            "(Analyzer.java:194, :204) — a 10x2 grid for the eighteen measurement bits "
-            "and a 3x2 grid for the six options. Every other call in that dialog is one "
-            "ij1/generic_dialog.py already has, setInsets and addChoice and "
-            "addNumericField and addHelp among them, and so are the three getNext readers "
-            "that take the answers back"),
+    "set": ("GridBagLayout's column-growth pass, which the Set Measurements dialog needs "
+            "under every measurer: the 10x2 grid of measurement bits at Analyzer.java:194 "
+            "is a Panel spanning both columns and it needs 272px where they give 190 on "
+            "ij1's own advances, 324 against 217 at seven pixels a character, and 44 "
+            "against 42 with a zero-width measurer, which is the insets alone. Every widget "
+            "it asks for is built — the two checkbox grids since "
+            "[#378](https://github.com/aseeber/PyFiji/issues/378), and setInsets, addChoice, "
+            "addNumericField and addHelp before that — so what is missing is the layout pass "
+            "that would widen a column to fit a spanning cell"),
 }
 
 

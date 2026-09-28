@@ -494,7 +494,26 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: The uniformity is worth the same reading #426's entry gave its own: +30 on 22 mechanisms and
 #: +6 on 27 is one change sitting *above* the mechanisms, not thirty-three separate ones, and
 #: identifying which rows moved is a `--witness` per row rather than a reading of this table.
-DIGEST = "0e6724c0f4b338037e610eca83a3fa23feafe6e78850afe83792ea3ad8f26a8e"
+#: **Re-derived by [#378](https://github.com/aseeber/PyFiji/issues/378), and it is the first
+#: entry here that is purely a *narrowing*.** `git diff --numstat` on the asset reads `0 12`:
+#: **0 added, 12 removed**, so the shape goes 46 x 6 to **44 x 6** and not one of the 264
+#: surviving rows changed by a digit. The twelve that left are two mechanisms' six readings
+#: each — `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel`, both built
+#: for `Analyze ▸ Tools ▸ Scale Bar...` and retired from `command_survey.MECHANISM_NAMES`.
+#:
+#: Every entry above moved *numbers*: a site set gained a member, or the walk stopped losing
+#: nodes, and rows shifted between `reaches` and `ruled_out`. This one moves no number at all,
+#: which is what paying a mechanism looks like in this table as opposed to reading one better.
+#: The distinction is worth the line because the two are indistinguishable from the digest
+#: alone, and a table that only ever grew would have made the difference invisible.
+#:
+#: `Analyze ▸ Tools ▸ Calibration Bar...` changing hands in the same commit — from the retired
+#: widget to `ImagePlus.flatten` — costs this asset **nothing**, and that is the right answer
+#: rather than a missed update: what these rows count is which rows *reach* a mechanism's sites
+#: in the 1.54p tree, and `CalibrationBar.run:132` reached `ImagePlus.flatten` before anybody
+#: filed it there. Where a row is filed is `command_survey`'s reading; what a row reaches is
+#: this one's, and the commit that separates them is the commit that proves they are two.
+DIGEST = "1df7a516cc3fe47e3bd0f4a0dd6ddaaec71480cb80879f7b8c3e95101345b071"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -866,9 +885,15 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # most of. **Both overloads are one site**, for `IJ.selectWindow`'s reason — the
     # four-argument form is what `doSetDialog` calls twice (`Analyzer.java:170`, `:180`) and
     # the five-argument one adds column headings nothing in the population uses.
-    "GenericDialog.addCheckboxGroup": frozenset({
-        ("ij.gui.GenericDialog", "addCheckboxGroup"),         # GenericDialog.java:620,632
-    }),
+    # ~~`GenericDialog.addCheckboxGroup`~~ left this table with
+    # [#378](https://github.com/aseeber/PyFiji/issues/378), and so did
+    # ~~`GenericDialog.enableYesNoCancel`~~ below — **the first two sites here retired because
+    # the mechanism landed** rather than because a name was re-scoped. `ij.plugin.ScaleBar`'s
+    # own dialog is a 3x2 checkbox grid and a `Remove Scale Bar` button, so building that row
+    # built both widgets; `command_survey.MECHANISM_NAMES` dropped the names, and a site with
+    # no name is an orphan this tool fails on in the direction it is usually read backwards.
+    # The four rows that named them now name `GridBagLayout's column-growth pass`, whose site
+    # is already here.
     # `Plugins > Shortcuts > Add Shortcut... ` and `Add Shortcut by Name... `,
     # [#306](https://github.com/aseeber/PyFiji/issues/306). **The one entry whose site is a
     # method PyFiji has transcribed in full**, and `a floating paste selection` is the
@@ -969,9 +994,6 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # worth stating is the opposite of the entry below — this mechanism's absence is a widget
     # a `GenericDialog` either has or has not got, so a walk that finds the call has found the
     # gap.
-    "GenericDialog.enableYesNoCancel": frozenset({
-        ("ij.gui.GenericDialog", "enableYesNoCancel"),        # GenericDialog.java:1121,1139
-    }),
     # `File > Print...`, same ticket. **The second entry whose mechanism has no node in ij1's
     # class graph**, after the growth pass above, and the substitute is a different shape:
     # there the site is a *call* that over-reports, here it is the ij1 method whose own body

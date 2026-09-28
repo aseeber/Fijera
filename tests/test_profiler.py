@@ -151,26 +151,37 @@ def test_both_paths_are_still_on_fijis_menu_bar():
 
 @pytest.mark.parametrize("label,mechanism", [
     ("Plot Profile", "ij.gui.ProfilePlot"),
-    ("Plots...", "GenericDialog.addCheckboxGroup"),
+    ("Plots...", "GridBagLayout's column-growth pass"),
 ])
 def test_each_row_names_a_mechanism_the_survey_recognises(label, mechanism):
     """`command_survey.mechanism_named` on the sentence the row's door raises.
 
-    The pairing is the assertion and not the pattern: `mechanism_named` returns the **first**
-    entry of `MECHANISM_NAMES` that matches, and `Plots...`' sentence names two of them —
-    `addCheckboxGroup` and, in its second clause, `column-growth pass`. `addCheckboxGroup` is
-    earlier in the table and so it wins, which is what puts the row under the mechanism it
-    actually waits on. #327's own comment is where that hazard is recorded.
+    The pairing is the assertion and not the pattern. It used to guard a collision:
+    `Plots...`' sentence named **two** entries — `addCheckboxGroup` and, in its second
+    clause, `column-growth pass` — and `mechanism_named` returns the first that matches, so
+    the table's order was what put the row under the right one. #327's comment records that
+    hazard.
+
+    **[#378](https://github.com/aseeber/PyFiji/issues/378) removed the collision by building
+    the widget**, so the sentence names one entry and the ordering no longer decides
+    anything here. The pairing stays, because what it asserts is the row's *floor* and that
+    is exactly what moved.
     """
     assert cs.mechanism_named(profiler.MENU_GAPS[label]) == mechanism
 
 
 def test_neither_mechanism_is_new_vocabulary():
-    """**The ticket's cost to `MECHANISM_NAMES`, which is zero.**
+    """**The ticket's cost to `MECHANISM_NAMES`, which is zero — and #378's, which is -2.**
 
-    Both names were already there and both already had rows, so this ticket adds a fourth row
-    to one and a second to the other. Read off `live_refusals` rather than off either module,
-    so a row moving between the two tables shows up here.
+    #325 added neither name: both were already there with rows, so it added a fourth row to
+    one and a second to the other. [#378](https://github.com/aseeber/PyFiji/issues/378) then
+    **retired** `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel`, the
+    first two names this table has lost because the mechanism landed rather than because it
+    was renamed — building `ij.plugin.ScaleBar`'s own 3x2 checkbox grid and its
+    `Remove Scale Bar` button built both.
+
+    Read off `live_refusals` rather than off either module, so a row moving between tables
+    shows up here.
     """
     by_mechanism = {}
     for row, sentence in cs.live_refusals().items():
@@ -195,14 +206,38 @@ def test_neither_mechanism_is_new_vocabulary():
     #
     # **And a fourth arrived, which is this assertion doing the job it was written for**:
     # [#354](https://github.com/aseeber/PyFiji/issues/354)'s `Analyze ▸ Tools ▸ Calibration
-    # Bar...` stops at `CalibrationBar.showDialog:196`. Its grid is the smallest of the four
-    # — `addCheckboxGroup(2, 2, ...)` over **three** labels, so the last cell is empty, which
-    # `ij1/particle_analyzer.py` had already recorded as the widget's behaviour from the
-    # nine-in-ten side. Four rows, four classes, and no two of them ask the widget for the
-    # same shape.
-    assert set(by_mechanism["GenericDialog.addCheckboxGroup"]) == {
-        "Set Measurements...", "Plots...", "Analyze Particles...",
-        "Calibration Bar..."}
+    # Bar...` stopped at `CalibrationBar.showDialog:196`. Its grid was the smallest of the
+    # four — `addCheckboxGroup(2, 2, ...)` over **three** labels, so the last cell is empty,
+    # which `ij1/particle_analyzer.py` had already recorded as the widget's behaviour from
+    # the nine-in-ten side. Four rows, four classes, and no two of them asked the widget for
+    # the same shape.
+    #
+    # **Then [#378](https://github.com/aseeber/PyFiji/issues/378) paid it, and the four went
+    # four different ways** — which is the sharpest thing this assertion has recorded,
+    # because a reader would expect a paid widget to turn its rows green together.
+    # `ij.plugin.ScaleBar` needed the same widget and built it, so the name retired; what
+    # each of the four does next was **measured** by laying its dialog out with the widget
+    # present, and no two answers agree:
+    #
+    #   `Set Measurements...`    still blocked — 272px of spanning cell against 190 of column
+    #   `Analyze Particles...`   still blocked — 240 against 196
+    #   `Plots...`               still blocked — and it had said so in its own second clause
+    #   `Calibration Bar...`     **fits**, so it moved to what was behind the widget
+    #
+    # The first three share `GridBagLayout's column-growth pass`, which is the thing the
+    # widget needs and does not have. The fourth laid out under both live measurers and is
+    # filed at `CalibrationBar.run:132` on `ImagePlus.flatten` instead — the statement
+    # `docs/wayfinder/command-effects.tsv:372` actually reached, because `run:106-107` forces
+    # `flatten` true under `IJ.isMacro()`. So paying a mechanism is not one event per row: it
+    # moved three rows sideways onto a layout pass and one row **down its own class** by
+    # thirty statements, and the only way to tell which was to build the dialog and measure.
+    #
+    # The retired name is asserted absent so this test fails if it ever comes back without a
+    # row.
+    assert "GenericDialog.addCheckboxGroup" not in by_mechanism
+    assert {"Set Measurements...", "Plots...", "Analyze Particles..."} <= set(
+        by_mechanism["GridBagLayout's column-growth pass"])
+    assert "Calibration Bar..." in by_mechanism["ImagePlus.flatten"]
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
 
@@ -302,18 +337,22 @@ def test_arrange_grids_docstring_now_says_the_cause_was_not_necessary():
 # 3. The row's own door, and what it does not write
 # ---------------------------------------------------------------------------
 
-def test_the_row_refuses_by_name_at_the_checkbox_group():
+def test_the_row_refuses_by_name_at_the_layout():
     """A click. `executer` raises the `MENU_GAPS` sentence and the class raises the same one.
 
     Both doors, because `_refuse` exists to keep them from drifting: `MENU_GAPS` hands its
     value to `NeedsMechanism` and the method body wraps the same string.
+
+    **The name in the match moved with [#378](https://github.com/aseeber/PyFiji/issues/378)**
+    and the statement it stops at did not: `doOptions:71` is still where the method returns,
+    and what is missing below it is the layout rather than the widget.
     """
-    with pytest.raises(NotTranscribed, match="addCheckboxGroup"):
+    with pytest.raises(NotTranscribed, match="column-growth pass"):
         executer.run("Plots...")
-    with pytest.raises(NotTranscribed, match="addCheckboxGroup") as raised:
+    with pytest.raises(NotTranscribed, match="column-growth pass") as raised:
         profiler.Profiler().do_options()
     assert "Profiler.doOptions:71" in str(raised.value)
-    assert "rows=2, columns=2" in str(raised.value)
+    assert "under every measurer" in str(raised.value)
 
 
 def test_the_refusal_writes_nothing_where_ij1s_macro_arm_moves_two_statics():

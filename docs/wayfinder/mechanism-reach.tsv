@@ -5,12 +5,6 @@ FileSaver.saveAsZip's ZipOutputStream wrap	method	11	411	422
 FileSaver.saveAsZip's ZipOutputStream wrap	guarded	1	421	422
 FileSaver.saveAsZip's ZipOutputStream wrap	partial	1	421	422
 FileSaver.saveAsZip's ZipOutputStream wrap	sealed	1	421	422
-GenericDialog.addCheckboxGroup	name	322	100	422
-GenericDialog.addCheckboxGroup	class	422	0	422
-GenericDialog.addCheckboxGroup	method	422	0	422
-GenericDialog.addCheckboxGroup	guarded	421	1	422
-GenericDialog.addCheckboxGroup	partial	397	25	422
-GenericDialog.addCheckboxGroup	sealed	337	85	422
 GenericDialog.addPanel	name	323	99	422
 GenericDialog.addPanel	class	422	0	422
 GenericDialog.addPanel	method	422	0	422
@@ -35,12 +29,6 @@ GenericDialog.addToSameRow	method	422	0	422
 GenericDialog.addToSameRow	guarded	421	1	422
 GenericDialog.addToSameRow	partial	397	25	422
 GenericDialog.addToSameRow	sealed	337	85	422
-GenericDialog.enableYesNoCancel	name	322	100	422
-GenericDialog.enableYesNoCancel	class	422	0	422
-GenericDialog.enableYesNoCancel	method	422	0	422
-GenericDialog.enableYesNoCancel	guarded	421	1	422
-GenericDialog.enableYesNoCancel	partial	397	25	422
-GenericDialog.enableYesNoCancel	sealed	337	85	422
 GridBagLayout's column-growth pass	name	322	100	422
 GridBagLayout's column-growth pass	class	422	0	422
 GridBagLayout's column-growth pass	method	422	0	422

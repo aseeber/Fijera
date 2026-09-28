@@ -317,7 +317,16 @@ def test_the_reducer_row_refuses_by_a_mechanism_the_survey_recognises():
         "GridBagLayout's column-growth pass")
     waiting = {label for label, sentence in executer.MECHANISM_GAPS.items()
                if "column-growth pass" in sentence}
-    assert waiting == {"FFT Options...", "Roi Defaults...", "Reduce Dimensionality..."}
+    # **Three became seven with [#378](https://github.com/aseeber/PyFiji/issues/378)**, and
+    # not one of the four arrivals is a new row: `Set Measurements...`, `Analyze Particles...`,
+    # `Page Setup...` and `Plots...` all named a widget that ticket built, so each fell through
+    # to the gap its own sentence had been pointing at underneath. Two of the four had said so
+    # in as many words since #308 and #325 — *paying it will not make this row work* — and the
+    # other two were measured when the widget landed. Asserted as the whole set rather than as
+    # a count, so a row leaving names itself here.
+    assert waiting == {"FFT Options...", "Roi Defaults...", "Reduce Dimensionality...",
+                       "Set Measurements...", "Analyze Particles...", "Page Setup...",
+                       "Plots..."}
 
 
 def test_the_guard_reproduces_the_cell_even_though_the_row_refuses():
