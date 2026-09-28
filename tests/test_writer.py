@@ -45,6 +45,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import writer_survey as survey                                      # noqa: E402
 
 from pyfiji.ij1 import executer, file_saver, plugin_filter, writer   # noqa: E402
+from pyfiji.ij1 import save_dialog as sd_module                      # noqa: E402
 from pyfiji.ij1.file_saver import FileSaver                          # noqa: E402
 from pyfiji.ij1.ij import IJ                                        # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
@@ -168,15 +169,22 @@ def test_the_two_guarded_arms_answer_an_rgb_image_with_no_chooser(arg, message_o
 
 
 @pytest.mark.parametrize("arg", sorted(writer.ARGUMENTS))
-def test_every_other_arm_raises_at_the_chooser_and_names_it(arg):
+def test_every_other_arm_reaches_the_chooser_and_stops_for_want_of_a_dialog(arg):
     """Nine of eleven on a grayscale image, and all eleven when the guards cannot fire.
 
-    The sentence is asserted to contain the mechanism `MECHANISM_NAMES` matches on, read off
-    that table rather than spelled here.
+    **Rewritten by [#482](https://github.com/aseeber/PyFiji/issues/482), and the rewrite is
+    the whole of what that ticket did to this class.** It used to read *"raises at the
+    chooser and names it"*, and asserted the refusal contained the mechanism
+    `MECHANISM_NAMES` declared. There is no such mechanism now: the chooser is transcribed
+    and `MECHANISM_NAMES` retired the name.
+
+    What is asserted instead is the statement the arm reaches with no toolkit installed —
+    `SaveDialog.save`'s AWT arm at `:189-236`, refusing because `ui/save_dialog.install` has
+    not run. That is a refusal *inside* a transcription rather than a refusal *of* one, and
+    the difference is visible in the sentence: it names an installer, not a class.
     """
-    name = dict(cs.MECHANISM_NAMES)
-    assert "ij.io.SaveDialog" in name, "MECHANISM_NAMES no longer declares this mechanism"
-    with pytest.raises(NotTranscribed, match="SaveDialog"):
+    assert "ij.io." + "SaveDialog" not in dict(cs.MECHANISM_NAMES)
+    with pytest.raises(NotTranscribed, match="ui/save_dialog.install"):
         getattr(FileSaver(survey.build("g8")), writer.ARGUMENTS[arg])()
 
 
@@ -198,15 +206,18 @@ def test_the_path_arms_still_refuse_by_the_writer_they_need(arg):
 def test_a_path_arm_refusal_does_not_name_the_chooser_and_a_dialog_arm_does():
     """The two sentences are different on purpose and the difference is the ticket.
 
-    Before #449 both doors said the encoder's name; the click door now says the chooser's.
-    Asserted as a pair so that collapsing them back into one would be red.
+    Before #449 both doors said the encoder's name; the click door then said the chooser's.
+    **#482 built the chooser and the pair survives with a third value on one side**: the
+    dialog arm now stops for want of an *installed dialog* rather than of a class, and the
+    path arm is unchanged. Asserted as a pair so that collapsing them back into one would be
+    red, which is what this test was for and still is.
     """
     saver = FileSaver(survey.build("g8"))
     with pytest.raises(NotTranscribed) as dialog_arm:
         saver.save_as_gif()
     with pytest.raises(NotTranscribed) as path_arm:
         saver.save_as_gif("/nowhere/x.gif")
-    assert "SaveDialog" in str(dialog_arm.value)
+    assert "ui/save_dialog.install" in str(dialog_arm.value)
     assert "SaveDialog" not in str(path_arm.value)
     assert "GifWriter" in str(path_arm.value)
     assert "GifWriter" not in str(dialog_arm.value)
@@ -230,22 +241,26 @@ def test_each_dialog_arm_is_the_method_and_the_span_its_constant_cites(arg):
 @needs_tree
 @pytest.mark.parametrize("arg", sorted(writer.DIALOG_ARMS))
 def test_the_type_and_extension_pyfiji_hands_the_chooser_are_the_ones_in_the_tree(arg):
-    """`getPath`'s two arguments, which no headless run can observe — §4 of the findings.
+    """`getPath`'s two arguments, which no headless run could observe — §4 of the findings.
 
-    PyFiji's are recovered from the refusal it raises, ij1's from the `getPath(...)` call in
-    the arm's own span. Nine are literals; the two that are not are checked as the
-    expressions they are.
+    **#482 turned this from a reading of a refusal into a measurement.** PyFiji's two
+    arguments used to be recovered from the sentence `get_path` raised, because there was no
+    chooser to hand them to. There is one now, so they are read off the dialog itself: a
+    substituted `show_listener` records the `(title, directory, fileName)` the class passes
+    and answers `None`, which is `:206`'s null `getFile()` and takes every arm to a quiet
+    `False` with no file written.
+
+    The title is `"Save as "+type` and the default file name is `setExtension(imp.getTitle(),
+    extension)`, so both of `getPath`'s arguments are in what the dialog was handed. ij1's
+    are still read out of the `getPath(...)` call in the arm's own span; nine are literals and
+    the two that are not are checked as the expressions they are.
     """
     method, span, _beyond = writer.DIALOG_ARMS[arg]
     source = lines_of(java("io/FileSaver.java"), span)
     call = re.search(r'getPath\(([^;]*)\)', source).group(1)
 
     imp = survey.build("rgb" if arg in ("pgm",) else "g8")
-    try:
-        getattr(FileSaver(imp), writer.ARGUMENTS[arg])()
-        pytest.fail(f"{arg} did not reach the chooser")
-    except NotTranscribed as exc:
-        said = str(exc)
+    said = _handed(imp, arg)
 
     if arg == "jpeg":
         # `:376` builds the type from `getJpegQuality()`, so the literal in the tree is the
@@ -259,17 +274,41 @@ def test_the_type_and_extension_pyfiji_hands_the_chooser_are_the_ones_in_the_tre
         # the pixmap one, and the graymap one is the assertion after it.
         assert '?".pnm":".pgm"' in source.replace(" ", "")
         assert '".pnm"' in said and '"PGM"' in said
-        assert '".pgm"' in str(_raise_of(survey.build("g8"), "pgm"))
+        assert '".pgm"' in _handed(survey.build("g8"), "pgm")
         return
 
     kind, extension = [part.strip() for part in call.split(",")]
     assert kind in said and extension in said
 
 
-def _raise_of(imp, arg):
-    with pytest.raises(NotTranscribed) as excinfo:
+def _handed(imp, arg):
+    """What one arm hands `SaveDialog`, as a string the assertions above can search.
+
+    The listener answers `None` — `SaveDialog.save`'s `:206` null `getFile()` — so
+    `get_path` returns `None` at `:76` and the arm returns `False` without writing. The
+    title carries `getPath`'s *type* argument and the default file name carries its
+    *extension*, which is why one string is enough for both.
+    """
+    seen: list[tuple] = []
+
+    def listener(title, directory, file_name):
+        seen.append((title, directory, file_name))
+        return None
+
+    previous = sd_module.show_listener
+    sd_module.show_listener = listener
+    try:
         getattr(FileSaver(imp), writer.ARGUMENTS[arg])()
-    return excinfo.value
+    finally:
+        sd_module.show_listener = previous
+    assert len(seen) == 1, f"{arg} did not reach the chooser exactly once"
+    title, _directory, file_name = seen[0]
+    # `"Save as TIFF"` -> `"TIFF"` quoted the way the tree spells the argument, and
+    # `"s.tif"` -> `".tif"` likewise, so both can be matched against the source's literals.
+    kind = title[len("Save as "):]
+    dot = file_name.rfind(".")
+    extension = file_name[dot:] if dot >= 0 else ""
+    return f'"{kind}" "{extension}"'
 
 
 @needs_tree
@@ -348,51 +387,61 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
     The sentence is never spelled here: `mechanism_named` is asked, which is the same
     function `report_mechanism_queue` grades every live refusal with.
     """
-    assert len(writer.MENU_GAPS) == len(writer.ARGUMENTS) == 11
-    assert set(writer.MENU_GAPS) == set(writer.LABELS.values())
-    assert len(set(writer.MENU_GAPS.values())) == 11, "eleven distinct sentences"
+    assert len(writer.ARGUMENTS) == 11
+    assert len(writer.MENU_GAPS) == 10 and len(writer.MENU_ROWS) == 1
+    assert set(writer.MENU_GAPS) | set(writer.MENU_ROWS) == set(writer.LABELS.values())
+    assert len(set(writer.MENU_GAPS.values())) == 10, "ten distinct sentences"
+    named = set()
     for label, sentence in writer.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] is sentence
-        assert cs.mechanism_named(sentence) == "ij.io.SaveDialog"
+        name = cs.mechanism_named(sentence)
+        assert name is not None, label
+        named.add(name)
         assert not sentence.endswith(".")
+    # **Ten rows, nine names**: `raw` and `lut` both stop at `ij.io.ImageWriter`, for
+    # opposite reasons. That is the one many-to-one in the table and it is asserted rather
+    # than left to the count, because a tenth name appearing would mean one of them had been
+    # renamed and nothing else would say so.
+    assert len(named) == 9
+    assert (cs.mechanism_named(writer.NOT_TRANSCRIBED["raw"])
+            == cs.mechanism_named(writer.NOT_TRANSCRIBED["lut"]))
 
 
-def test_ten_sentences_end_in_the_second_gap_and_the_eleventh_has_none():
-    """The tail carries the second gap, so the queue's optimism is visible at the row.
+def test_ten_sentences_lead_with_the_encoder_and_the_eleventh_is_not_a_sentence_at_all():
+    """The tail used to carry the second gap; #482 made the second gap the whole sentence.
 
-    `Tiff...` is the one whose second gap is already closed — `ij.io.TiffEncoder` has been
-    here since #89 — so its value is the **bare class name**, which is also the last value of
-    that shape in `MECHANISM_GAPS` and the control
-    `tests/test_claim_audit.py::test_a_prose_mechanism_puts_no_junk_in_the_exemption_set`
-    reads. Both halves are asserted here, because the second is a fact about another tool
-    that this module can break without touching it.
+    Until then each value read *"ij.io.SaveDialog, which FileSaver.saveAsX … before <the
+    encoder>"* — the chooser first, because that is what `MECHANISM_NAMES` matched on, and
+    the encoder as a tail so a reader could see the second gap without opening the module.
+    The chooser is built, so the tail is the whole claim and leads.
+
+    **`Tiff...` is not here at all, and what it took with it is a control in another tool.**
+    Its value was the last in `MECHANISM_GAPS` with no space in it — the one input
+    `claim_audit.live_mechanisms`' last-dot split had left — and `DIALOG_ARMS`' comment said
+    in as many words that giving it a sentence *"would leave that branch matching nothing at
+    all"*. The row ran instead, which removes the value the same way. Both halves asserted:
+    the table no longer holds a bare value, and `claim_audit` is told so by its own test
+    rather than by this one.
     """
-    tailed = 0
-    for arg, (_method, _span, beyond) in writer.DIALOG_ARMS.items():
+    for arg, (name, _span) in writer.PATH_ARMS.items():
         sentence = writer.NOT_TRANSCRIBED[arg]
         assert writer.LABELS[arg] in writer.MENU_GAPS
-        if beyond is None:
-            assert " " not in sentence, (
-                "a value with a space in it is not split on its last dot by "
-                "claim_audit.live_mechanisms, so the bare spelling stops being exempt")
-            continue
-        tailed += 1
-        assert sentence.endswith(beyond)
+        assert sentence.startswith(name), arg
+        assert cs.mechanism_named(sentence) == name, arg
         assert " " in sentence
-    assert tailed == 10
+    assert len(writer.PATH_ARMS) == 10
+    assert "tiff" not in writer.PATH_ARMS
 
     from pyfiji.ij1 import tiff_encoder
     assert hasattr(tiff_encoder, "TiffEncoder"), (
-        "tiff's value is bare because nothing is missing behind the chooser for that row; "
+        "tiff has no sentence because nothing is missing behind the chooser for that row; "
         "if the encoder goes, this table is the first thing that is wrong"
     )
-    bare = [v for v in executer.MECHANISM_GAPS.values() if " " not in v]
-    assert bare == [writer.NOT_TRANSCRIBED["tiff"]], (
-        "the last bare mechanism value in the whole table, and claim_audit's last-dot "
-        "split matches nothing without it")
+    assert not [v for v in executer.MECHANISM_GAPS.values() if " " not in v], (
+        "the table held exactly one bare mechanism value and it was this row's")
 
 
-def test_the_eleven_rows_are_the_submenus_eleven_and_none_of_them_runs():
+def test_the_eleven_rows_are_the_submenus_eleven_and_one_of_them_runs():
     """`command_survey`'s own view of the submenu, and the bucket every one of them is in."""
     rows = [r for r in cs.leaves()
             if r["path"].startswith("File > Save As >") and r["origin"] == "ij-1.54p.jar"]
@@ -400,6 +449,8 @@ def test_the_eleven_rows_are_the_submenus_eleven_and_none_of_them_runs():
     ours = [r for r in rows if r["klass"] == "ij.plugin.filter.Writer"]
     assert len(ours) == 11
     assert {r["label"] for r in ours} == set(writer.LABELS.values())
-    assert not hasattr(writer, "MENU_ROWS"), (
-        "no arm runs, so there is nothing for BUILT_LABELS to be a subset of")
-    assert not hasattr(writer, "MENU_COMMAND")
+    assert writer.MENU_COMMAND is writer.Writer
+    assert writer.BUILT_LABELS == ("Tiff...",)
+    factory, argument = executer.COMMANDS["Tiff..."]
+    assert factory is writer.Writer and argument == "tiff"
+    assert cs.is_built(factory, "Tiff...")

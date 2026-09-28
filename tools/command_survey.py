@@ -667,7 +667,53 @@ def pane_mechanism(report):
 MECHANISM_NAMES = (
     ("IJ.getDirectory's unbuilt arms", r"IJ\.getDirectory\("),
     ("the toolbar's macro-tool slots", r"macro-tool slots"),
-    ("ij.io.SaveDialog", r"ij\.io\.SaveDialog"),
+    # **`ij.io.SaveDialog` was here from #150 to
+    # [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the first entry retired
+    # for being *paid in full*.** It was the second-largest name in this table — 18 labels —
+    # and it left with all eighteen at once, because there is no partial way to build a
+    # chooser: the eleven `File ▸ Save As` rows, `AVI... `, `Selection...`,
+    # `XY Coordinates...`, `Results...`, `Save`, `Install... ` and `Save XY Coordinates...`
+    # all reached it through one class of 269 lines, and `ij1/save_dialog.py` is that class.
+    #
+    # Where the eighteen went is the ticket's whole answer and it is four places: four run,
+    # one became `an unbuilt arm`, ten moved to the nine encoder names below, and three moved
+    # to names this table already had (`ij.gui.MultiLineLabel` twice, `a menu bar that gains
+    # a row after the build` once). Not one of them stayed, which is why the entry is deleted
+    # rather than re-counted — the dead-vocabulary rule
+    # (`tests/test_command_registry.py::test_no_declared_mechanism_is_dead_vocabulary`) would
+    # have failed on it otherwise, and that rule firing is the good outcome here.
+    #
+    # `mechanism_reach.SITES`' node went with it in the same commit, which is what that
+    # tool's `vocabulary` clause asks for in both directions.
+    #
+    # ---- the nine encoders the eleven `File ▸ Save As` rows stop at instead ----
+    #
+    # Ten labels, nine names: `Raw Data...` and `LUT...` both end at `ij.io.ImageWriter`, a
+    # header-less pixel write and a 768-byte palette write through one class. `writer.PATH_ARMS`
+    # is the table these are read off, and `tests/test_writer.py` holds the two to each other.
+    #
+    # Each is spelled as a **class** because that is what each row waits on — #290's ruling
+    # read the easy way for once: PyFiji has no line of any of these nine, so there is no
+    # danger of naming a class whose methods this port builds.
+    ("ij.plugin.GifWriter", r"ij\.plugin\.GifWriter"),
+    ("ij.plugin.JpegWriter", r"ij\.plugin\.JpegWriter"),
+    ("ij.plugin.BMP_Writer", r"ij\.plugin\.BMP_Writer"),
+    ("ij.plugin.PNG_Writer", r"ij\.plugin\.PNG_Writer"),
+    ("ij.plugin.PNM_Writer", r"ij\.plugin\.PNM_Writer"),
+    ("ij.plugin.FITS_Writer", r"ij\.plugin\.FITS_Writer"),
+    ("ij.io.TextEncoder", r"ij\.io\.TextEncoder"),
+    ("ij.io.ImageWriter", r"ij\.io\.ImageWriter"),
+    # **The one of the nine that is not a class, and the only entry in this table named for a
+    # JDK type.** `FileSaver.saveAsZip:295-337` wraps its own TIFF write in a
+    # `java.util.zip.ZipOutputStream`; `java.util.zip` is not ij1, so
+    # `mechanism_reach.SITES` has no node in ij1's class graph to point at and the substitute
+    # is `FileSaver.saveAsZip` itself. `GridBagLayout's column-growth pass` is the precedent
+    # and that entry's comment carries the argument in full.
+    #
+    # The name leads with `FileSaver.saveAsZip` rather than with `java.util.zip.…` so that a
+    # reader who wants the site finds it in the name, and the pattern matches the tail so it
+    # cannot collide with the eight class names above.
+    ("FileSaver.saveAsZip's ZipOutputStream wrap", r"ZipOutputStream wrap"),
     ("a modal message box", r"modal message box"),
     ("a non-image top-level window", r"non-image top-level window|Script Editor|ControlPanel"),
     ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),
@@ -815,13 +861,26 @@ MECHANISM_NAMES = (
     # before them left by being renamed or re-scoped.
     #
     # `ij.plugin.ScaleBar`'s own dialog is a 3x2 checkbox grid and a `Remove Scale Bar`
-    # button, so building that row built both widgets -- and four live refusals stopped being
-    # true the moment it did. What they refuse on now was **measured** rather than assumed:
-    # `Set Measurements...` needs 272px of spanning cell where its columns give 190 on ij1's
-    # own advances, `Analyze Particles...` 240 against 196, and both `Page Setup...` and
-    # `Plots...` had already said in their own second clauses that paying the widget would
-    # not make them work. All four name `GridBagLayout's column-growth pass` now, which takes
-    # that entry from three rows to seven.
+    # button, so building that row built both widgets -- and **five** live refusals stopped
+    # being true the moment it did. What each of them refuses on now was **measured** by
+    # laying its dialog out with the widgets present, and the five did not answer alike:
+    #
+    #     Set Measurements...    272px of spanning cell against 190 of column   -> layout pass
+    #     Analyze Particles...   240 against 196                                -> layout pass
+    #     Page Setup...          said so already in its own second clause       -> layout pass
+    #     Plots...               said so already in its own second clause       -> layout pass
+    #     Calibration Bar...     **fits** under both live measurers             -> its own :132
+    #
+    # Four name `GridBagLayout's column-growth pass` now, which takes that entry from three
+    # rows to seven. The fifth does not: with nothing left in `showDialog` to stop on, the row
+    # moved **down its own class** by thirty statements to `CalibrationBar.run:132` and
+    # `ImagePlus.flatten`, which is the statement its one recorded cell actually reached.
+    #
+    # **So paying a mechanism is not one event per row**, and this is the entry that shows it.
+    # A reader would expect a retired name to turn its rows green together, or failing that to
+    # move them together onto whatever is behind it. These five went three ways -- four
+    # sideways onto a layout pass, one down its own class, and none green -- and the only
+    # thing that could tell them apart was building the dialog and measuring each one.
     #
     # **The retirement is what `test_no_declared_mechanism_is_dead_vocabulary` is for**, and
     # it fired: a name here with no live refusal is ADR 0014's fifteenth caution, and the
@@ -1215,6 +1274,34 @@ MECHANISM_NAMES = (
     # header records that a computed advance is wrong for 10 to 64 of its 224 characters at
     # every size in both styles, because Java2D grid-fits through the face's own hinting.
     ("an unmeasured Java2D advance", r"unmeasured Java2D advance"),
+    # [#367](https://github.com/aseeber/PyFiji/issues/367)'s **one**, over the one unbuilt row
+    # of `Analyze > Tools` at the specimen-dependent tier -- `Grid...`.
+    #
+    # **Named for the class, which most of this table is named for a method to avoid, and here
+    # the class is the right unit for `ij.io.FileOpener`'s reason: PyFiji has no line of it.**
+    # ADR 0007 §6 declined `ij.gui.Overlay` and kept a list of `Roi`; it did not decline
+    # `ShapeRoi`, which is a *selection* with a `java.awt.Shape` inside it and a `COMPOSITE`
+    # type, and `ij1/roi.py` carries that type as a number with nothing behind it. So this is
+    # not a method of a class this project builds -- it is a class in a package this project
+    # builds two neighbours of, and naming `ij.gui.Roi` instead would price the data model at
+    # one row the way `ImagePlus.flatten` says not to.
+    #
+    # **The absence has been spelled in this tree since #94 and this is the first row to wait
+    # on it**, which is `GenericDialog.addPanel`'s shape exactly: `ij1/duplicator.py:695`
+    # refuses `cropRoi`'s edge clip by this name and says in as many words that it is an *arm*
+    # of a built row rather than a row's whole gap. What changed is a row, not a reading --
+    # `Grid.drawGrid:127` is `new ShapeRoi(shape)` and there is nothing else in the method
+    # above it.
+    #
+    # **Landing it turns this row green, which is not true of four other entries here** and is
+    # worth saying because the reference makes it checkable rather than hopeful:
+    # `docs/wayfinder/grid-reference.tsv` grades 4,227 cells of this row against ij1 and
+    # disagrees on none, with 810 gated -- and every gated cell is `:127` or below it.
+    # `docs/wayfinder/grid-rows.md` §7 is the list.
+    #
+    # **`mechanism_reach.SITES` points at `ij.gui.ShapeRoi`'s constructor**, which is an ij1
+    # node and so needs none of the apologies the growth pass and `PrinterJob` carry.
+    ("ij.gui.ShapeRoi", r"ij\.gui\.ShapeRoi"),
 )
 
 
@@ -3824,23 +3911,38 @@ def roi_string(roi):
     `2:48,48,24,24:a240facb`, and building the mask off the scaled outline's vertices
     relative to its own bounds reproduces `a240facb` byte for byte.
 
-    So the arm is transcribed for the polygon family and still raises for everything else —
-    `OVAL` has `ij1/oval_mask.py` and no measured cell to check it against, and the line and
-    point types have no mask in ij1 either. A type this cannot answer raises rather than
-    returning a shortened string, because an `img.roi` missing its digest would compare equal
-    to nothing and *look* like a value.
+    **The oval arm arrived with [#355](https://github.com/aseeber/PyFiji/issues/355), and
+    the sentence it replaced was the same shape as the one above it.** That sentence read
+    *"`OVAL` has `ij1/oval_mask.py` and no measured cell to check it against"* — true when it
+    was written and false by the time anybody looked, because `command-effects.tsv:324` is
+    `Process ▸ FFT ▸ Make Circular Selection...` recording `1:16,16,32,32:71889522` on one
+    specimen and `1:24,8,48,48:b164b938` on the other. `oval_mask.get_mask(32,32)` and
+    `(48,48)` digest to exactly those two. So the cell existed in this repository for the
+    whole life of the refusal that said it did not, twelve rows below the one that made the
+    same mistake about polygons — which is [#319](https://github.com/aseeber/PyFiji/issues/319)'s
+    shape a third time: **a refusal naming an absence goes stale silently, because nothing
+    checks the reason a raise gives.**
+
+    The line and point types still raise, and for a different reason that is not about
+    evidence: `ij.gui.Line` and `ij.gui.PointRoi` have no mask in ij1 at all. A type this
+    cannot answer raises rather than returning a shortened string, because an `img.roi`
+    missing its digest would compare equal to nothing and *look* like a value.
 
     The vertices go in **relative to the bounds**, which is `PolygonRoi`'s own storage
     (`PolygonRoi.java:555-568`) and not this tool's convention: PyFiji's `Roi.xs`/`ys` are
     absolute image pixels, so the subtraction below is the conversion ij1 never has to make.
     """
-    from pyfiji.ij1 import polygon_filler, roi as roi_module
+    from pyfiji.ij1 import oval_mask, polygon_filler, roi as roi_module
 
     if roi is None:
         return "none"
     box = f"{roi.type}:{roi.x},{roi.y},{roi.width},{roi.height}"
     if roi.type == roi_module.RECTANGLE:
         return box                                  # `roiStr` appends nothing for a rect
+    if roi.type == roi_module.OVAL:
+        # `OvalRoi.getMask()` (`OvalRoi.java:403-425`), which `ij1/oval_mask.py` is, and
+        # which takes the box and nothing else — an oval has no vertices to shift.
+        return f"{box}:{hex8(hashlib.sha256(oval_mask.get_mask(roi.width, roi.height).tobytes()).digest())}"
     if roi.type not in _MASKED_BY_POLYGON_FILLER:
         raise Unmeasured(
             f"roiStr appends a mask digest for a non-rectangular Roi (type "

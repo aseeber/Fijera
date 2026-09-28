@@ -9,17 +9,33 @@ says otherwise.
 
 ## 1. The ruling
 
-> **`Plugins ▸ Install... ` waits on `ij.io.SaveDialog`, not on the menu rebuild.**
+> **`Plugins ▸ Install... ` waited on `ij.io.SaveDialog`, not on the menu rebuild.**
 > `install`'s destination fork (`:61-91`) has a **second chooser** as its fall-through
 > (`:86`), and two arms that skip it — both selected by the file name the user picked out of
 > the *first* chooser. So the `Menus.updateImageJMenus()` at `:97` is the row's **second**
 > gap, eleven lines further down, and a click that takes the fall-through never arrives.
 
-The row is `executer.MECHANISM_GAPS`' thirteenth label on that mechanism, joining the twelve
+The row was `executer.MECHANISM_GAPS`' thirteenth label on that mechanism, joining the twelve
 `File ▸ Save As` already there. No vocabulary was added: `command_survey.MECHANISM_NAMES`
-has declared `ij.io.SaveDialog` since [#106](https://github.com/aseeber/PyFiji/issues/106)
-and `mechanism_reach.SITES` sites it on `SaveDialog.<init>`, which is the node
+had declared `ij.io.SaveDialog` since [#106](https://github.com/aseeber/PyFiji/issues/106)
+and `mechanism_reach.SITES` sited it on `SaveDialog.<init>`, which is the node
 `PluginInstaller.install:86` reaches.
+
+### 1a. Addendum, [#482](https://github.com/aseeber/PyFiji/issues/482): the ruling was half right
+
+`ij1/save_dialog.py` built the chooser, and this row did **not** turn green. The ruling above
+read `:86` as one gap when it is two: the chooser is the statement's subject and
+`Menus.getPlugInsPath()` is its **second argument** — the same read `:67` and `:76` refuse at
+on the two arms that skip the chooser. So the row's gap was never *behind* the chooser, it was
+*beside* it, and all three arms of the destination fork now stop on one absence where they
+stopped on two.
+
+What survives of §1 is the correction it was written for. #315's hand-off had the row
+pre-assigned to `:97` by a call graph, and that is still wrong: `:97` is not what a click
+reaches first. What §1 got wrong was the second half of its own sentence — *not on the menu
+rebuild* — because the mechanism named for the rebuild is exactly where the row landed when
+the chooser was paid. A reading that is right about the statement and wrong about the argument
+looks identical to a right one until somebody builds the thing it named.
 
 ## 2. What it corrects, and the shape of the mistake
 

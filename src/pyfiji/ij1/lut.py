@@ -248,6 +248,74 @@ class Lut:
         return Lut(np.ascontiguousarray(self.palette[::-1]))          # :74-79
 
 
+def luts_differ(imp1, imp2) -> bool:
+    """LUT.LutsDiffer(ImagePlus, ImagePlus), LUT.java:112-136 — **and it answers `false`
+    for every pair that is not two composites**.
+
+        if (!imp1.isComposite() || !imp2.isComposite())
+            return false;
+        LUT[] luts1 = ((CompositeImage)imp1).getLuts();
+        LUT[] luts2 = ((CompositeImage)imp2).getLuts();
+        if (luts1==null || luts2==null) return false;
+        if (luts1.length!=luts2.length) return true;
+        for (int i=0; i<luts1.length; i++) {
+            if (luts1[i].min!=luts2[i].min) return true;
+            if (luts1[i].max!=luts2[i].max) return true;
+            byte[] bytes1 = luts1[i].getBytes();
+            ...
+        }
+        return false;
+
+    Its one caller in the 1.54p tree is `StackCombiner.run:30`, which converts **both**
+    images to RGB when it answers true — so a pair of composites whose channel palettes
+    disagree is combined as colour and a pair that agrees is combined channel by channel.
+    That makes the first three lines the interesting ones: a composite beside a **plain**
+    image answers `false` and goes down the channel path with two palettes that are not the
+    same, because the predicate never compared them.
+
+    Three things this transcription has to say out loud:
+
+    * **the range is compared before the bytes**, so two channels carrying one palette at
+      different display windows count as differing;
+    * **`getBytes()` returns `None` for a palette that is not 256 entries** (`:53-61`, and
+      `Lut.get_bytes` above), which ij1 then dereferences — `bytes1.length` on a null is a
+      `NullPointerException` out of a menu row. Reproduced as the same failure rather than
+      as a `False`: a two-entry indexed palette in a composite channel is a crash in ij1 and
+      pretending otherwise would be a divergence nothing could see until it mattered;
+    * **`luts1==null` is unreachable** from `CompositeImage.getLuts`, which builds the array
+      and fills every slot (`CompositeImage.java:575-586`). Transcribed as the empty-list
+      test it is here, because PyFiji's `imp.luts` is a list and `None` is not one of its
+      values.
+
+    **`Lut.min` is `None` where ij1's is `0.0`** (this module's own sentinel, see `Lut`), so
+    two channels whose ranges were never set compare equal here and in ij1 alike, and an
+    unset one against a literal 0.0 differs here where ij1 would call them the same. No
+    caller can build that pair: `CompositeImage.setupLuts` gives every channel a range.
+    """
+    if not imp1.composite or not imp2.composite:                      # :113-114
+        return False
+    luts1 = imp1.luts                                                 # :115
+    luts2 = imp2.luts                                                 # :116
+    if not luts1 or not luts2:                                        # :117-118
+        return False
+    if len(luts1) != len(luts2):                                      # :119-120
+        return True
+    for i in range(len(luts1)):                                       # :121
+        if luts1[i].min != luts2[i].min:                              # :122-123
+            return True
+        if luts1[i].max != luts2[i].max:                              # :124-125
+            return True
+        bytes1 = luts1[i].get_bytes()                                 # :126
+        bytes2 = luts2[i].get_bytes()                                 # :127
+        # `bytes1.length` on ij1's null — see the docstring. `len(None)` raises `TypeError`
+        # where Java raises `NullPointerException`; both are the same statement failing.
+        if len(bytes1) != len(bytes2):                                # :128-129
+            return True
+        if not np.array_equal(bytes1, bytes2):                        # :130-133
+            return True
+    return False                                                      # :135
+
+
 def grayscale() -> Lut:
     """The default: a linear black-to-white ramp, range unset."""
     return Lut()

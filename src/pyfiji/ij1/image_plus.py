@@ -282,6 +282,47 @@ def java_round_to_int_array(values):
     return (((out + 2 ** 31) % _INT32) - 2 ** 31).astype(np.int64)
 
 
+def java_int_cast(value: float) -> int:
+    """`(int)aDouble` — JLS §5.1.3's narrowing conversion, which `int()` is not.
+
+    Three arms, and Python's `int()` gets one of them right:
+
+      * **truncation is toward zero**, which `int()` also does — `3.9` is `3` and `-3.9` is
+        `-3`, not `-4`;
+      * **NaN is 0**, where `int(float("nan"))` raises `ValueError`;
+      * **out of range saturates** at `Integer.MAX_VALUE`/`MIN_VALUE` rather than growing a
+        bignum, so `(int)Double.POSITIVE_INFINITY` is `2147483647`.
+
+    **Here rather than in a caller, because it had three homes and was about to get a
+    fourth.** It arrived as `xy_coordinates.java_int_cast`
+    ([#408](https://github.com/aseeber/PyFiji/issues/408)) — this body, and its tests at
+    `tests/test_xy_coordinates.py:567-571` are still the ones that pin all three arms — and
+    `ij.plugin.StackReducer` needed the same cast for `StackReducer.java:50`'s
+    `factor = (int) gd.getNextNumber()`
+    ([#390](https://github.com/aseeber/PyFiji/issues/390)). Importing it out of a *row's*
+    module would have made `xy_coordinates` a utility provider, and copying it would have
+    been the shape [#141](https://github.com/aseeber/PyFiji/issues/141),
+    [#168](https://github.com/aseeber/PyFiji/issues/168) and
+    [#198](https://github.com/aseeber/PyFiji/issues/198) each found *after* it had drifted.
+    This module is where `java_round`, `java_round_to_int`, `java_double_string` and
+    `java_float_string` already live, so it is where a Java-semantics scalar belongs.
+
+    **Two private spellings are left standing and that is a debt, not an oversight.**
+    `grouped_z_projector._java_int:251` and `montage_maker._java_int:156` are the same
+    paragraph of the JLS written twice more, each covering only the NaN arm on the argument
+    that a dialog's numeric field cannot produce an infinity — which is wrong, because
+    `Tools.parseDouble` parses the literal `Infinity`. Collapsing them is a ticket of its
+    own: both have measured references keyed to their own modules and neither is this row's.
+    """
+    if value != value:                                              # NaN
+        return 0
+    if value == float("inf"):
+        return 0x7FFFFFFF
+    if value == float("-inf"):
+        return -0x80000000
+    return int(value)
+
+
 def java_double_string(x) -> str:
     """`java.lang.Double.toString`, which is not Python's `repr`.
 
@@ -346,6 +387,68 @@ def java_double_string(x) -> str:
     sign, digits, exponent = d.as_tuple()
     mantissa = str(digits[0]) + "." + ("".join(str(v) for v in digits[1:]) or "0")
     return f"{'-' if sign else ''}{mantissa}E{len(digits) - 1 + exponent}"
+
+
+def java_float_string(x) -> str:
+    """`java.lang.Float.toString`, which is `java_double_string` at 24 bits of significand.
+
+    Here for the same reason its sibling above is: a `java.lang` primitive a port needs,
+    kept where its siblings are. Its reader is `ij1/xy_coordinates.py`, whose 32-bit arm
+    prints every pixel it writes as `x+"\\t"+y+"\\t"+v` with `v` a **float**
+    (`XYCoordinates.java:118`) — so `String.valueOf(float)` decides the bytes of the file,
+    and a `Double.toString` of the widened value would print `0.10000000149011612` where
+    ij1 prints `0.1`.
+
+    The three rules are `java_double_string`'s unchanged — the spelled-out specials, a
+    decimal with at least one digit after the point over `1e-3 <= |x| < 1e7`, and
+    `d.dddEexp` outside it. What differs is only **which digits**: the shortest decimal
+    that round-trips to the same *float32*, which is what `numpy.format_float_positional`
+    over an `np.float32` answers and what `repr(float(np.float32(v)))` does not — the
+    widening happens first there and the shortest double is a different string.
+    `ij1/convolver.py:908-916` is that mistake, kept: its one reader has only ever been
+    handed `1.0`, both spellings agree there, and changing it would move a module #408
+    does not measure. Named as residue rather than fixed under cover of another ticket.
+
+    **JAVA 8 DOES NOT ALWAYS PRINT THE SHORTEST, AND THE GAP IS MEASURED HERE RATHER THAN
+    READ.** `docs/wayfinder/xy-coordinates-env.tsv` carries `Float.toString` for 24 chosen
+    bit patterns as ij1's own JVM answered them, and this function reproduces **21**. The
+    three it does not are all the same defect, JDK-4511638, fixed only in JDK 19 and so
+    live in the Zulu 8 the fidelity target runs on — Java emits one digit more than a
+    round-trip needs:
+
+        00000001  Float.MIN_VALUE   Java `1.4E-45`        shortest `1.0E-45`
+        00800000  Float.MIN_NORMAL  Java `1.17549435E-38` shortest `1.1754944E-38`
+        4ceb79a3  123456792.0       Java `1.23456792E8`   shortest `1.2345679E8`
+
+    That is the same divergence `java_double_string` records at `Double.MIN_VALUE`, and it
+    is stated as a limit rather than patched: three hard-coded bit patterns would be a
+    table nobody could extend, and the defect is a property of the JVM's algorithm rather
+    than of these three values.
+
+    **And no value any specimen writes reaches it.** All 220 floats the reference's four
+    32-bit cases print are reproduced exactly, which is why `xy-coordinates-reference.tsv`
+    has no gated cell while three `env.float.*` cells do. `docs/wayfinder/
+    xy-coordinates-rows.md` §6 has the reading.
+    """
+    f = np.float32(x)
+    if np.isnan(f):
+        return "NaN"
+    if f == np.float32(np.inf):
+        return "Infinity"
+    if f == np.float32(-np.inf):
+        return "-Infinity"
+    wide = float(f)
+    # The shortest decimal that round-trips to this **float32**. `trim="0"` keeps one digit
+    # after the point, which is Java's rule for the decimal form and harmless for the other.
+    digits = np.format_float_positional(f, unique=True, trim="0")
+    if wide == 0.0 or 1e-3 <= abs(wide) < 1e7:
+        return digits
+    # The E-notation form, rebuilt from those digits — `java_double_string`'s comment has
+    # the reason `.normalize()` is not cosmetic.
+    d = decimal.Decimal(digits).normalize()
+    sign, tuple_digits, exponent = d.as_tuple()
+    mantissa = str(tuple_digits[0]) + "." + ("".join(str(v) for v in tuple_digits[1:]) or "0")
+    return f"{'-' if sign else ''}{mantissa}E{len(tuple_digits) - 1 + exponent}"
 
 
 def shorten_slice_label(label: str | None, max_chars: int = 60) -> str | None:
@@ -667,6 +770,22 @@ class ImagePlus:
         #: selector per axis or stays one selector of every plane. #52 added it because
         #: three of its rows are 22 or 44 px taller for having two or three.
         self.open_as_hyperstack = False
+        #: `ImagePlus.java:68` — `protected boolean dimensionsSet`, written in exactly one
+        #: place (`:1290`, the four-argument `setDimensions`) and read in exactly one
+        #: (`CompositeImage.java:62`). It is a fact about **history**, not about shape:
+        #: *did anybody declare the axes?* — which is why ADR 0007 can carry it even though
+        #: the three dimensions themselves are the plane source's and cannot contradict the
+        #: data. `custom_luts` above is the same kind of bit, and its comment says the same
+        #: thing: it means *somebody chose these*.
+        #:
+        #: [#357](https://github.com/aseeber/PyFiji/issues/357) is what made it observable.
+        #: `composite_image.wrap`'s docstring called `:62-63` an arm with no case, on the
+        #: grounds that all three of #43's call sites require more than one channel;
+        #: `Image ▸ Color ▸ Make Composite`'s `:47` arm hands the constructor a
+        #: **single-channel** stack, and then whether it comes back as `2,1,1` or `1,2,1`
+        #: is exactly this flag. Measured, one specimen digest under two shapes: `g8z2`
+        #: answers `2,1,1` and `g8t3` answers `1,1,3`.
+        self.dimensions_set = False
         # ImagePlus.java:99 — `private int[] position = {1,1,1}`, one-based.
         self._position = [1, 1, 1]
         #: `ImagePlus.java:83`'s `private int currentSlice`, a **second** store of where we
@@ -1059,6 +1178,11 @@ class ImagePlus:
             self.luts = [base.copy() for _ in range(nC)]
         self._position = [1, 1, 1]
         self._current_slice = 1
+        # `:1290`, and it is the **last** statement of the four-argument overload — after
+        # the `updateWin` block, so an image whose dimensions were set by a caller that
+        # asked for no window still carries the flag. One writer, one reader
+        # (`CompositeImage.java:62`); see the field.
+        self.dimensions_set = True
 
     def stack_size(self):
         """ImagePlus.getStackSize, ImagePlus.java:1238-1246 — and it can **lie**.
@@ -1084,6 +1208,41 @@ class ImagePlus:
         if self._stack is None:
             return self.n_channels * self.n_slices * self.n_frames
         return max(self._stack.size(), 1)                       # :1242-1244
+
+    def image_stack_size(self):
+        """ImagePlus.getImageStackSize, ImagePlus.java:1249-1257 — **`stack_size` without
+        the lie**, and here the two are one answer.
+
+            if (stack==null)
+                return 1;
+            else {
+                int slices = stack.size();
+                if (slices==0) slices = 1;
+                return slices;
+            }
+
+        ij1 keeps two stack-size methods and they differ by exactly two things: the
+        `oneSliceStack` short-circuit, which this one has not got, and `slices<=0` against
+        `slices==0`, which can only differ for a negative size no `ImageStack` produces. So
+        the whole of the difference is `oneSliceStack` — a field ADR 0007 has no equivalent
+        of, because the count lives in the shape and a cached stack is a view of it.
+
+        **PyFiji's two bodies are therefore identical, and that is a divergence rather than
+        a duplication.** ij1 answers `1` here and `1` there for a one-slice cached stack, so
+        no *reachable* image tells them apart either; the field's effect is to make
+        `getStackSize` answer 1 for an image whose stack has more in it, which needs
+        `setStack` to have left the flag set and it does not. Declared as its own method
+        anyway, because `StackPlotter.run:37` calls this one and not the other, and a
+        transcription that silently redirected the call would make that reading
+        unrecoverable.
+
+        [#389](https://github.com/aseeber/PyFiji/issues/389), which is the first row to read
+        it. `docs/wayfinder/stack-plotter-reference.tsv`'s `dims` group records both answers
+        and `oneSliceStack` beside them on all ten of its specimens.
+        """
+        if self._stack is None:                                 # :1250-1251
+            return self.n_channels * self.n_slices * self.n_frames
+        return max(self._stack.size(), 1)                       # :1253-1255
 
     # -- the property map --------------------------------------------------
     def set_prop(self, key, value) -> None:

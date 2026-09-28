@@ -25,6 +25,7 @@ from pyfiji.ui import clipboard as clipboard_ui
 from pyfiji.ui import drag_and_drop as drag_and_drop_ui
 from pyfiji.ui import generic_dialog as generic_dialog_ui
 from pyfiji.ui import open_dialog as open_dialog_ui
+from pyfiji.ui import save_dialog as save_dialog_ui
 from pyfiji.ui.command_thread import marshal
 from pyfiji.ui.fonts import ij_font
 from pyfiji.ui.menu import Ij1Menu
@@ -264,6 +265,12 @@ class MainWindow(QWidget):
         # position or measure. `ui/open_dialog` says why that makes it the one surface
         # PyFiji does not draw.
         open_dialog_ui.install(self)
+        # Its writing twin, and the one eighteen menu rows stopped at until
+        # [#482](https://github.com/aseeber/PyFiji/issues/482). A separate seam because
+        # `SaveDialog.save` constructs its `FileDialog` with `FileDialog.SAVE`
+        # (`SaveDialog.java:192`) and Qt's SAVE-mode static is a different function that
+        # brings the shell's overwrite prompt with it — see `ui/save_dialog`.
+        save_dialog_ui.install(self)
         # The fourth and fifth backwards seams, and the first that open no window: the
         # system clipboard, which `ij1/clipboard.setup` names and cannot reach because
         # `ij1/` may name no Qt class. `Edit ▸ Copy to System` writes it and

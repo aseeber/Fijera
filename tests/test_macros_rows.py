@@ -225,9 +225,16 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # **subclass** since #406 took one out. Both halves move by three and in step, which is
     # #406's own signature read forwards -- when the two move together the sentence named a
     # superclass, and when the wider one moves alone it named a constructor call.
-    assert len(on_entry) == 31
+    # **31 -> 32 and `at_super` 11 -> 12 with
+    # [#452](https://github.com/aseeber/PyFiji/issues/452)**, the same signature a second
+    # consecutive time and from the same superclass: `ij.plugin.frame.ThresholdAdjuster` is a
+    # fourth `PlugInDialog` class, its sentence stops at `super("Threshold")`
+    # (`ThresholdAdjuster.java:74`), and both halves move by one in step. Two landings in a row
+    # moving together is the first time this pair has repeated itself, and it says the campaign
+    # is now working through one superclass rather than meeting window classes at random.
+    assert len(on_entry) == 32
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 11
+    assert len(at_super) == 12
     assert "Edit..." in on_entry and "Edit..." not in at_super
     assert RECORD in at_super
     assert RUN not in on_entry
@@ -746,10 +753,149 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # in the comment saying why it is dead, so `interpreter_hits` below rises. That is this
     # pin's blind spot from a **fourth** direction and the sharpest of them: a module that names
     # the class *only* to record that ij1 wrote the name and then read it nowhere.
-    # **#378 moves the denominator alone, a fifth time.** `ScaleBar.java` contains `Recorder`
-    # zero times in 862 lines and `Interpreter` zero times as well, so `ij1/scale_bar.py` names
-    # neither class and both numerators hold while `total` rises with the module.
-    assert (recorder_hits, total) == (48, 229)
+    # **#452 moves the denominator and neither numerator**, which is the plainest reading this
+    # pin has recorded: `ThresholdAdjuster.java` names `Recorder` on **23** lines — it imports
+    # the class at `:11` and records on five of its arms (`:392-396`, `:519-528`, `:740-744`,
+    # `:799-820`, `:862-865`) — and `ij1/threshold_adjuster.py` names
+    # it **zero**, because every one of those eleven sits below `show()` and the module refuses
+    # there. So a landing can leave both numerators still where a landing that transcribed
+    # nothing of the class would leave them, while the class it read is one of the more
+    # Recorder-dense files in ij1. The pin's subject is what PyFiji *says*, and a refusal says
+    # the least.
+    # **#354 moves the denominator alone, and it is the one landing here whose class forks on
+    # macro-ness in as many words and still names neither counted class.**
+    # `CalibrationBar.java` contains `Recorder` **zero** times and `Interpreter` **zero**
+    # times in 511 lines — and it is not macro-blind: `:106`'s `if (IJ.isMacro())` rewrites
+    # nine fields and `:213`'s `if (!IJ.isMacro())` guards all nine static writes, so the two
+    # arms this row has are chosen by the *state* `ij.macro.Interpreter` leaves behind rather
+    # than by the class. `IJ.isMacro()` is `macroRunning || Interpreter.getInstance()!=null`
+    # (`IJ.java`), so the name is one call away and ij1 never writes it here. That is this
+    # pin's blind spot from a **fifth** direction: a file can be *about* the macro fork
+    # throughout and name neither class, because the fork is asked through `IJ`.
+    # **#387 moves the denominator alone as well, and it is the dullest case there is** — which
+    # is worth one line beside the four above because they were all interesting. Neither
+    # `StackCombiner.java` nor `ij1/stack_combiner.py` contains either word: 174 lines that do
+    # not fork on macro-ness at all, do not record, and reach `Macro.getOptions` only through
+    # `GenericDialog`. Three of the five entries above describe a class that is *about* the
+    # fork and names neither counted class; this one describes a class that simply is not, and
+    # the denominator moves for both alike.
+    # **#410 moves the denominator alone too, and it is the dullest case with a twist.**
+    # `ij1/avi_writer.py` reaches `ij.macro`'s fork at one statement — `show_dialog` calls
+    # `Macro.getOptions` and `Macro.setOptions` (`AVI_Writer.java:116`, `:121`) and rewrites
+    # the options string twice on the way through — and still names **neither** counted
+    # class, because it goes through `pyfiji.ij1.macro` rather than through `ij.Recorder` or
+    # `ij.macro.Interpreter`. That is this pin's blind spot from a **sixth** direction, and
+    # the sharpest: a file that silently edits what a macro said is a file with a strong
+    # claim on the word *recorder*, and neither word appears in it.
+    # **#429 moves the denominator alone, and it is the sixth blind spot's opposite.**
+    # `ij1/line_graph_analyzer.py` names neither class because `LineGraphAnalyzer.java` has
+    # nothing to name: 262 lines with no `GenericDialog`, no `Macro.getOptions` and no
+    # `Recorder` call anywhere in them. #387's entry is the nearest and it still reaches the
+    # fork *through* a dialog; this row has no dialog to reach it through, so the click is
+    # the same statement for the same statement whether a macro is running or not.
+    # **#408 moves the denominator alone, and it is #410's twist restated with the fork
+    # *read* rather than rewritten.** `ij1/xy_coordinates.py` asks `macro.get_options()` at
+    # `takes_selection_door` — `XYCoordinates.java:26` — and that reading is the whole of the
+    # row's headline finding, because `:27`'s other half asks `IJ.isMacro()` instead and the
+    # two disagree. So a module whose *subject* is the macro fork names neither counted class
+    # again, for #410's reason exactly: `pyfiji.ij1.macro` is not `ij.Recorder` and not
+    # `ij.macro.Interpreter`. Sixth blind spot, second instance, and the first where what the
+    # module does with the fork is the thing the ticket was about.
+    # **#390 moves the denominator alone, and it is the sixth blind spot from a seventh
+    # direction and the flattest one yet.** `ij1/stack_reducer.py` reaches the fork the way
+    # #387's does -- through a `GenericDialog` whose macro arm `pyfiji.ij1.macro` answers --
+    # and `StackReducer.java` names neither counted class in 105 lines. What it adds is that
+    # the fork is *load-bearing on a measured cell* and still invisible here: `run.hzt.nan`
+    # drives `reduction=abc` through `getNextNumber`'s macro arm, which is the only statement
+    # in the class that logs anything a user did not ask for, and it is
+    # `GenericDialog.java:1223-1227`'s `IJ.error` rather than a `Recorder` call.
+    # **#450 moves the denominator alone, and it is the sixth blind spot's plainest case by
+    # some distance.** The four entries above reach the macro fork through *something* — a
+    # dialog, a `Macro.getOptions` read, a `getNextNumber` — and each explains why naming
+    # neither counted class is still right. `ij1/xy_writer.py` reaches it through nothing at
+    # all: `XYWriter.java` is sixty-five lines with no `GenericDialog`, no `Macro`, no
+    # `Recorder` and no `Interpreter`, and the one dialog it opens is a `SaveDialog` PyFiji
+    # refuses at. The oracle drives the row under macro options, so the fork is exercised
+    # twenty-four times in the reference and named zero times in the module — which is the
+    # blind spot stated as plainly as this pin will ever get to state it.
+    # **#430 moves the denominator alone for a sixth time**, and it is the fifth blind spot's
+    # case rather than the sixth's: `ij1/roi_writer.py` is fifty-four lines with no
+    # `GenericDialog`, no `Macro`, no `Recorder` and no `Interpreter` — the same absence #450's
+    # entry above describes — but its oracle drives the row under macro options **forty-eight**
+    # times, twice a case, because this row is measured by saving twice. The fork is exercised
+    # twice as often as the module before it and named exactly as often: never.
+    # **#373 moves the denominator alone for a seventh time**, and it is the first of the
+    # seven where the blind spot is arguably not one. `ij1/measurements_writer.py` names no
+    # `GenericDialog`, no `Macro`, no `Recorder` and no `Interpreter` — the same absence as
+    # the two entries above — but unlike them its oracle drives **nothing** under macro
+    # options: all 35 cases hand a writer a path outright, and `env.macro.options` is
+    # `<null>`. So the fork this pin is blind to is not merely unnamed here, it is untaken,
+    # and `docs/wayfinder/macro-fork.tsv:85` records the class's own arm
+    # (`structural:save-dialog@MeasurementsWriter.save:39`) from a different instrument
+    # entirely. A denominator that counts modules cannot tell *unnamed* from *unreached*, and
+    # this is the entry that says so.
+    # **#355 moves the denominator alone for an eighth time, and it is the first of the eight
+    # where the module names `Macro` in its own code and still does not move the numerator.**
+    # `ij1/circular_roi_maker.py` imports `macro` and `run:22` is
+    # `macro.get_options() is not None` — the fork itself, transcribed — but the numerator
+    # counts `Recorder`, which this class has no call to anywhere. So the pair is doing what
+    # it says for once: the denominator grew by the module and the numerator held because the
+    # class really does not record. The seven entries above are all *unnamed* or *unreached*;
+    # this one is **named, reached and irrelevant to the numerator**, which is the third thing
+    # a module can be and the first time this pin has seen it.
+    # **#367 moves the denominator alone for a ninth time, and it is the eighth entry's case
+    # again with one more thing named.** `ij1/grid.py` imports `macro` and `show_dialog:149`
+    # is `macro.get_options() is not None` — the fork transcribed, as `circular_roi_maker`'s
+    # is — and it *also* names `GenericDialog.showDialog`'s macro arm in prose, because the
+    # dispose-and-call-the-listener-again behaviour is the whole of §5 of its rows doc. The
+    # numerator still holds, because the numerator counts `Recorder` and this class has no
+    # call to one anywhere: `docs/wayfinder/recorded-defaults.tsv:85` records *nothing
+    # recorded* for the row, which is the same fact from the instrument's side.
+    #
+    # So two of the nine are now *named, reached and irrelevant to the numerator*, and the
+    # second one reached the macro arm **twice per drive** where the first reached it once.
+    # A denominator that counts modules cannot tell that either.
+    # **#389 moves the denominator alone for a tenth time, and it is the first of the ten
+    # where the module names neither `Macro` nor `Recorder` anywhere at all.**
+    # `ij1/stack_plotter.py` imports `ij` and `shortfall` and nothing else from the macro
+    # side, because `StackPlotter` has no options fork and no dialog to fork over: the class
+    # is 93 lines with two `IJ.error` calls and a loop in it. So the pair reads *unnamed*
+    # here in the plainest sense the eight earlier entries were reaching for, and the one
+    # macro-visible thing this row does is invisible to both halves — `IJ.error(title, msg)`
+    # reaches `Macro.abort()` (`IJ.java:852`) through a static in a different file, so a
+    # click on either error arm **stops a running macro** and neither counter can see it.
+    # `docs/wayfinder/stack-plotter-reference.tsv`'s `guard`/`macro.abort` cell is where that
+    # is recorded instead.
+    # **#445 moves the denominator alone for an eleventh time, and it names `Recorder` in a
+    # docstring while the *class* records nothing.** `ij1/stack_labeler.py` is 960 lines of a
+    # class whose whole macro surface is `Macro.getOptions`/`Macro.setOptions` — the reset at
+    # `showDialog:66-75` — and it never touches `Recorder`, because a `PlugInFilter`'s options
+    # are recorded by the filter runner and not by the filter. So the numerator holds at 48 for
+    # the eleventh consecutive landing while the denominator moves, and this one differs from
+    # #389's in the one way worth recording: #389's module named *neither* class anywhere, and
+    # this one names `Macro` throughout and `Recorder` nowhere. A pair that counts modules
+    # cannot separate *does not record* from *is recorded for*, which is the same blind spot
+    # the ten entries above found from ten other directions.
+    # **#482 moves both halves for the first time in twelve landings**, and the numerator
+    # moves by one where the denominator moves by two. `ij1/save_dialog.py` and
+    # `ij1/ui/save_dialog.py`'s transcription half is the two modules; the *numerator* gains
+    # exactly one, because `SaveDialog.getFileName` names `Recorder.recordPath` at `:253-254`
+    # in the docstring that declines to transcribe it, and the Qt half names neither class.
+    #
+    # Which is the blind spot the eleven entries above found from eleven directions, seen from
+    # the twelfth: the numerator counts modules that **name** `Recorder`, and the one that
+    # joined names it in order to say it is not there. A pair that counts modules cannot
+    # separate *records* from *declines to record*, any more than it could separate *does not
+    # record* from *is recorded for*.
+    # **#378 moves the denominator alone, a thirteenth time.** `ScaleBar.java` contains
+    # `Recorder` zero times in 862 lines and `Interpreter` zero times as well, so
+    # `ij1/scale_bar.py` names neither class and both numerators hold while `total` rises with
+    # the module. It is #354's entry above with the fork one step further away: that class at
+    # least asks `IJ.isMacro()` in as many words, and this one asks it too
+    # (`askUserConfiguration:230`) *and* reads `Macro.getOptions()` twice
+    # (`computeDefaultBarWidth:165`, `dialogItemChanged:726`) — three statements whose whole
+    # subject is the macro fork, and the two counted class names appear in none of them.
+    assert (recorder_hits, total) == (49, 245)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -765,7 +911,48 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # commented out. So the word search counts a sentence whose whole content is *ij1 wrote this
     # name and no live statement reads it* — the entry above counts *this is absent*, and
     # between them the pair covers both ways a name can be in a file that does not use it.
-    assert interpreter_hits == 31
+    # **31 -> 32 with [#408](https://github.com/aseeber/PyFiji/issues/408)**, the new module
+    # again and a **fourth** way a name reaches a file that does not use it.
+    # `ij1/xy_coordinates.py` names `Interpreter` because it quotes `IJ.isMacro()` whole —
+    # `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`) — and the quote is
+    # load-bearing rather than decorative: `XYCoordinates.java:27` reads that predicate and
+    # `:26` reads `Macro.getOptions()`, and the row's headline finding is that those two ask
+    # different questions one line apart. So the disjunct has to be on the page for the
+    # sentence to be true, and `ij1/ij.py:784-802` records that PyFiji's half of it is
+    # permanently false.
+    #
+    # The three entries above count *this is absent*, *ij1 wrote this and commented out its
+    # only reader*, and now *the name is inside a predicate quoted to be taken apart*. All
+    # four are the same lesson and it is worth restating on the fourth: read both pins as
+    # **modules that mention the class**, never as modules that use it.
+    # **32 -> 33 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, and it is
+    # #408's fourth way for a **second** time — `ij1/composite_converter.py` names
+    # `Interpreter` because it quotes `IJ.isMacro()` whole, `macroRunning ||
+    # Interpreter.getInstance()!=null`, and that quote is the row's headline finding:
+    # `CompositeConverter.java:45`, `:47` and `:74` ask about macros three times with two
+    # predicates, and the one that decides which arm fires is the bare field. A reading that
+    # dropped the disjunct would make the sentence *"two predicates"* unreadable. What is new
+    # against #408 is that this module also names `Interpreter` for a **second** reason —
+    # `Interpreter.isBatchMode()` at `:45`, which is a live conjunct of a statement this row
+    # transcribes — so the fourth way and an ordinary use land in one file and the word
+    # search cannot tell them apart. Read both pins as **modules that mention the class**,
+    # never as modules that use it; the fifth restatement, and the first where the same file
+    # would satisfy either reading.
+    # **33 -> 34 with [#389](https://github.com/aseeber/PyFiji/issues/389)**, and it is a
+    # **fifth** way for a name to arrive here, distinct from the four above: `ij1/
+    # stack_plotter.py` names `Interpreter` in prose about the *instrument*, not about ij1's
+    # arithmetic. `Interpreter.setBatchMode(true)` is what the oracle does so that
+    # `output.show()` takes `ImagePlus.java:496-503` instead of building a `StackWindow`, and
+    # the module says so because a reader asking how the row below the refusal was measured
+    # without a window has to be told. The class is not transcribed, not quoted from ij1 and
+    # not reachable from any statement in the file.
+    #
+    # So the four ways were *absent*, *dead in ij1*, *inside a quoted predicate* and *an
+    # ordinary use sharing a file with one of those*; the fifth is **named by a measurement
+    # note**. All five say the one thing: read both pins as **modules that mention the
+    # class**, never as modules that use it — the sixth restatement, and the first where the
+    # mention is about how this project measured rather than about what ij1 does.
+    assert interpreter_hits == 34
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -809,7 +996,42 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # narrows to 12. It narrowed on a sentence that says ij1 wrote a class name into a field it
     # then reads nowhere, which is the third of the three ways these two numbers move without a
     # caller: an absence, an absence named twice, and now a **dead** name.
-    assert (before, before_interp) == (38, 26)
+    # 26 -> 27 with [#408](https://github.com/aseeber/PyFiji/issues/408), and `before` holds
+    # at 38 — #376's mirror a second time, but **not** for its reason. Every entry above moves
+    # one of these two from a module that is not the landing's own; this one moves it from a
+    # module that *is*, and it still counts here because `TICKET_MODULES` and `LATER_MODULES`
+    # are lists of names written down rather than a derivation. So the gap narrows to 11 on a
+    # file that did not exist when the skip list was last edited, which is what this pair
+    # cannot see and is worth saying once: `before` is *the population minus a literal*, and a
+    # literal only excludes what somebody remembered to put in it.
+    # 27 -> 28 with [#357](https://github.com/aseeber/PyFiji/issues/357), and `before` holds
+    # at 38 — #408's entry above a third time and for **its** reason rather than #376's:
+    # `ij1/composite_converter.py` is this landing's own module by any ordinary reading, and
+    # it still counts here because `TICKET_MODULES` and `LATER_MODULES` are literals. The gap
+    # narrows to 10. What the two entries add together is the sharper form of that caveat:
+    # #408's file did not exist when the skip list was last edited, and this one **did** —
+    # it has been in the tree since #90 and only grew a class. So a literal excludes what
+    # somebody remembered to put in it *and* cannot express a module that changed hands.
+    # 28 -> 29 with [#389](https://github.com/aseeber/PyFiji/issues/389), and `before` holds
+    # at 38 — #408's and #357's case a **fourth** time, from a module that is this landing's
+    # own and is brand new: `ij1/stack_plotter.py` did not exist an hour before this pin
+    # moved, and `TICKETS_MODULES`/`LATER_MODULES` are still literals, so it counts here. The
+    # gap narrows to 9.
+    #
+    # Four consecutive landings have now moved `before_interp` from their own module, which
+    # means the caveat has stopped being a caveat: this pair's `before` is not *the tree
+    # before this ticket* and has not been for four tickets running. It is the tree minus a
+    # list somebody last edited at #330. Said plainly here rather than as a fifth
+    # restatement, because a qualification repeated four times is a description.
+    # 38 -> 39 with [#482](https://github.com/aseeber/PyFiji/issues/482), `before_interp`
+    # holding at 29 — the same case a **fifth** time, from two modules that did not exist an
+    # hour before this pin moved. The gap narrows to 10.
+    #
+    # Five consecutive landings, and the description above is now simply what this pin is:
+    # `before` is the tree minus a list last edited at #330, and every ticket that lands a
+    # module naming `Recorder` raises it. Whoever next needs *the tree before this ticket*
+    # should derive it rather than read it here.
+    assert (before, before_interp) == (39, 29)
     assert recorder_hits > interpreter_hits
 
 

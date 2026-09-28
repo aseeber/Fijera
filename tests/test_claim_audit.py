@@ -209,7 +209,18 @@ LEGITIMATE = {
     "past tense": f"The two survivors waited on `Text{'Roi'}.updateBounds` re-measuring.",
     "quoted negation": f'The runner is built, so *"you are waiting on {_RUNNER}" *'
                        f"stopped being true of any of the five.",
-    "a live mechanism": "`Tiff...` waits on `ij.io.SaveDialog` and nothing else.",
+    # **Spelled in halves and re-pointed by
+    # [#482](https://github.com/aseeber/PyFiji/issues/482)**, which is this dict's own idiom
+    # arriving at a third entry the hard way. It named `Tiff...` and the chooser it used to
+    # stop at — quoted here in neither direction, because **the comment explaining the fix
+    # reintroduced the defect on the first attempt**: a restatement of the old fixture is a
+    # claim in the corpus exactly as the fixture was, and `range_citations` learned the same
+    # thing from its own worked examples. So: a fixture that was true when written, a live
+    # refusal the tool had to exempt, and a **finding in this very file** the day the chooser
+    # landed and the row ran. A tool whose corpus is `git ls-files` cannot tell a fixture
+    # from a document, and the fix is the one `redaction_sweep` states: defer the spelling to
+    # run time so the file cannot be its own hit.
+    "a live mechanism": f"`Gif...` waits on `ij.plugin.{'Gif' + 'Writer'}` and nothing else.",
     # **Spelled in halves as of [#335](https://github.com/aseeber/PyFiji/issues/335) and
     # *derived* as of [#317](https://github.com/aseeber/PyFiji/issues/317)**, which is the
     # file's own idiom arriving here the hard way twice. This entry read `ChannelSplitter.split`
@@ -308,9 +319,17 @@ def test_the_index_maps_a_class_only_to_the_module_named_after_it():
     # bet is settled by the commit that does. #335's replacement, `HyperStackReducer`, was
     # settled the same way by [#317](https://github.com/aseeber/PyFiji/issues/317) — two
     # literals in two tickets — so the third slot is **derived** now and the two hard-coded
-    # ones stay because `ij.io.SaveDialog` and `ij.plugin.Selection` are mechanisms rather
-    # than a class somebody is about to transcribe for a row.
-    for absent in ("SaveDialog", "Selection", _an_absent_class()):
+    # ones stayed because `ij.io.SaveDialog` and `ij.plugin.Selection` were mechanisms
+    # rather than classes somebody was about to transcribe for a row.
+    #
+    # **[#482](https://github.com/aseeber/PyFiji/issues/482) settled the first of those two
+    # bets and lost it**, which is the third time this list has been settled by a commit and
+    # the first time the settled name was a *mechanism* rather than a class awaiting a row.
+    # The sentence above was wrong about which kind of thing `ij.io.SaveDialog` was: a
+    # mechanism is a class somebody eventually transcribes, and the only question was who.
+    # So the derived slot does the work now and one hard-coded name is left.
+    assert index["SaveDialog"] == "ij1/save_dialog.py"
+    for absent in ("Selection", _an_absent_class()):
         assert absent not in index
 
 
@@ -326,7 +345,14 @@ def test_a_method_claim_needs_the_method_and_not_just_the_class():
     assert ca.transcribes("TextRoi", "updateBounds")
     assert ca.transcribes("TextRoi", None)
     assert not ca.transcribes("TextRoi", "thisMethodDoesNotExist")
-    assert not ca.transcribes("SaveDialog", None)
+    # `SaveDialog` was the untranscribed control here until #482 built it; the negative case
+    # is now a class this port has no module for, derived rather than named, so the control
+    # cannot be settled out from under the test a fourth time.
+    assert not ca.transcribes(_an_absent_class(), None)
+    # And the class it used to be is answered both ways, which is what the method half of
+    # this predicate is for: the chooser is transcribed and `jSave` is not a method of it.
+    assert ca.transcribes("SaveDialog", "setExtension")
+    assert not ca.transcribes("SaveDialog", "jSaveDispatchThread")
 
 
 def test_a_live_mechanism_is_never_a_finding_however_transcribed_it_is():
@@ -339,7 +365,20 @@ def test_a_live_mechanism_is_never_a_finding_however_transcribed_it_is():
     class, the table says so and the rule falls silent by itself.
     """
     live = ca.live_mechanisms()
-    assert "ij.io.SaveDialog" in live
+    # **The specimen moved at #482 and the argument did not.** `ij.io.SaveDialog` was the
+    # live mechanism this test pointed at, and it is now the retired one — a class PyFiji has
+    # *and* no row waits on, which is the case the rule falls silent for by itself. The
+    # replacement is `ij.io.ImageWriter`, which two rows still wait on and which this port
+    # has no module for; the assertion is the same one, made where it still bites.
+    from pyfiji.ij1 import executer as ex
+    assert ex.MECHANISM_GAPS["Save"] in live, (
+        "the sentence itself is the exemption, and `File > Save`'s names FileSaver.save")
+    assert ca.transcribes("FileSaver", None), (
+        "a class PyFiji has, still named by a live refusal — which is the case the "
+        "exemption exists for; the *method* it names, FileSaver.save, is the half that is "
+        "not transcribed, and that is the #95 narrowing this whole file turns on")
+    assert not ca.transcribes("FileSaver", "save")
+    assert "ij.io." + "SaveDialog" not in live
     assert "PlugInFilterRunner" not in live, (
         "#106 built the runner and re-pointed all five rows; if this fails the tree has "
         "changed and every finding below it is about a different question")
@@ -655,7 +694,7 @@ def test_the_open_samples_table_is_part_of_the_gates_oracle_even_while_empty(
         ca.gapped_rows.cache_clear()
 
 
-def test_a_prose_mechanism_puts_no_junk_in_the_exemption_set():
+def test_a_prose_mechanism_puts_no_junk_in_the_exemption_set(monkeypatch):
     """`live_mechanisms` splits on the last dot, and #147 made most values sentences.
 
     The split was written when every `MECHANISM_GAPS` value was a dotted class name. After
@@ -664,14 +703,35 @@ def test_a_prose_mechanism_puts_no_junk_in_the_exemption_set():
     rather than raising one. A dotted class name has no space and a sentence does, which is
     why this needs no parsing.
 
-    `SaveDialog` is the control: the one value that is still a dotted class name must keep
-    its bare form, because `file_saver.py`'s prose says `SaveDialog` and
-    `MECHANISM_GAPS` says `ij.io.SaveDialog`.
+    **`Tiff...`/`ij.io.SaveDialog` was the control until
+    [#482](https://github.com/aseeber/PyFiji/issues/482), and it is now the finding.** That
+    ticket built the chooser, so the row runs and its value is gone — and it was the **last
+    value in the whole table with no space in it**, which `writer.DIALOG_ARMS`' comment had
+    said in as many words three tickets earlier: *"giving it one would leave that branch
+    matching nothing at all."* It did.
+
+    So the split branch is now unexercised by the live tables, and this test says both halves
+    of that rather than one: the live tables must still put no junk in the set, and the split
+    must still work — asserted against a **planted** value, because a branch tested only by
+    whatever the tree happens to hold is a branch that stops being tested the day the tree
+    changes. That is the same reason `test_a_planted_open_samples_gap_is_exempt` above plants
+    rather than reads.
     """
     live = ca.live_mechanisms()
     assert not [m for m in live if m.startswith("java:")]
     assert not [m for m in live if m.endswith(")") and ":" in m and " " not in m]
-    assert "SaveDialog" in live and "ij.io.SaveDialog" in live
+    # The finding: no live value is a bare dotted class any more.
+    assert not [m for m in live if " " not in m]
+
+    ex = ca._executer()
+    monkeypatch.setitem(ex.OPEN_SAMPLES_GAPS, "Merge Channels...", "ij.io." + "SaveDialog")
+    ca.live_mechanisms.cache_clear() if hasattr(ca.live_mechanisms, "cache_clear") else None
+    ca.gapped_rows.cache_clear()
+    try:
+        planted = ca.live_mechanisms()
+        assert "SaveDialog" in planted and "ij.io." + "SaveDialog" in planted
+    finally:
+        ca.gapped_rows.cache_clear()
 
 
 def test_the_prose_hole_is_the_row_at_one_end_and_the_class_alone_at_the_other(tmp_path):
@@ -1147,6 +1207,65 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         four-corner `limit` group disproves — and neither is dropping, because the reader who
         hits the refusal needs to know a path exists that does not.
 
+    **Fifty-four to fifty-six with [#430](https://github.com/aseeber/PyFiji/issues/430)**, two
+    names from one sentence — and the arrival's whole interest is the name that is **not** in
+    it, because it is the *same name* as one of these, one ticket earlier, in the submenu's
+    next row down.
+
+      * `RoiWriter.saveRoi` is `BatchMeasure.run`'s shape — the refusing class's own method,
+        named so the sentence can say **where** the row stops, which is `:42` of eighteen
+        lines. It is `AVI_` + `Writer.run`'s and `XY` + `Coordinates.run`'s entry a third time,
+        on the same mechanism, and it is doing the same work: `ij.io.SaveDialog` now holds
+        seventeen labels and the method is what tells a reader which one the sentence is about.
+      * `RoiEncoder` is the **sixth** shape — a name a ruling gives as the thing PyFiji
+        *already has* — and it is #392's arrival reached from the other direction. That one
+        paid an entry for a sentence made narrower; this one pays for a sentence that says the
+        row's gap is **one statement deep**, because `ij1/roi_encoder.py` has been transcribed
+        and graded byte for byte since [#123](https://github.com/aseeber/PyFiji/issues/123).
+        Sharpening is not available: dropping the name leaves the reader unable to tell a row
+        waiting on a chooser from a row waiting on a file format, which on this entry is the
+        difference between one statement and 479 lines.
+
+    **And `XYWriter.saveXYCoordinates` is not here, for a reason that is about neither the
+    sentence nor the tree.** #450's ruling one props line below names its own method in exactly
+    the shape ruled above, `ij1/xy_writer.py` defines `save_xy_coordinates`, and `transcribes`
+    answers **False** — because `_snake("saveXYCoordinates")` is `save_xycoordinates`, and the
+    acronym in the middle of a camelCase name has nowhere to put the second underscore. So the
+    boundary this set has redrawn four times — by *where the name sits* (#335), by *whose
+    sentence it is* (#301), by *what the sentence is quoting* (#329), and by whether the tree
+    moved under a standing ruling (#325) — has a fifth reading, and it is not a boundary at
+    all: **a name can miss this set because of how it is spelled.** `saveRoi` has no acronym
+    and lands; `saveXYCoordinates` has one and does not. Recorded rather than fixed, for
+    `owed_by_a_prose_ruling`'s own reason: the fix is a rule over English identifiers, which is
+    the guess #171 spent a ticket refusing, and a `_snake` that special-cased runs of capitals
+    would change what every other name in this literal derives from.
+
+    **Fifty-six to fifty-eight with [#373](https://github.com/aseeber/PyFiji/issues/373)**, two
+    names from one sentence again, one props line further down — and this pair is the first
+    where the *second* name is something the same ticket built.
+
+      * `MeasurementsWriter.save` is the shape above a fourth time: the refusing class's own
+        method, named so the sentence can say where the row stops, which is `:39` of
+        forty-nine lines. `ij.io.SaveDialog` now holds eighteen labels and the method is what
+        tells a reader which one this sentence is about.
+      * `ResultsTable.save` is the **sixth** shape a third time — a name a ruling gives as the
+        thing PyFiji already has — and it is the sharpest instance of it so far, because the
+        method did not exist when the sentence was drafted. `ResultsTable.saveAs` has been in
+        the tree since [#327](https://github.com/aseeber/PyFiji/issues/327); `save` and
+        `saveAndRename` sat in that module's *no caller here* list until this row became their
+        caller. So the entry names something the landing built, while the row it names still
+        refuses — which is the distinction this set exists to keep visible, and one a sentence
+        naming only the chooser would have flattened.
+
+    **And `TextPanel` and `TextWindow` are not here, for a reason that is about the sentence
+    and is not a choice.** `MeasurementsWriter.save` reaches both before it reaches the
+    chooser — `:18` and `:21` — and the module's docstring names them at length. The refusal
+    does not, because *non-image top-level window* is a declared `command_survey`
+    `MECHANISM_NAMES` entry and a sentence matching two entries makes the row's queue position
+    depend on the order of that tuple. So the sixth reading of this boundary is the
+    `MultiLineLabel` pressure above arriving on a *row* rather than on a phrase: a name can
+    miss this set because naming it would have put the row in the wrong queue.
+
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
     assert ca.owed_by_a_prose_ruling() == frozenset({
@@ -1452,7 +1571,178 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # which of the three a click meets is decided by the file name it was handed. So
             # the residue gains one member for a row with three gaps, which is the inverse of
             # #449's ten members for ten rows with one gap each.
-            "Plugin" + "Installer.install"})
+            "Plugin" + "Installer.install",
+            # **#354's one, and it is `Profiler.doOptions`' shape with the widget in common
+            # as well as the shape**: `Analyze ▸ Tools ▸ Calibration Bar...` stops at
+            # `addCheckboxGroup`, its ruling names the method the call sits in so a reader
+            # knows which of that mechanism's four rows the sentence is about, and
+            # `ij1/calibration_bar.py` transcribes that method up to the call — so
+            # `transcribes` answers yes on the commit that wrote the sentence.
+            #
+            # The two are worth reading together, because they are one sentence at two
+            # widths. `Profiler.doOptions` builds sixteen `gd.` calls before its refusal and
+            # this builds eleven; both discard the dialog they built; and both are here for
+            # #340's reason, that the mechanism alone would not say which row. What the pair
+            # adds is that the argument is now **four** rows deep on one mechanism and the
+            # method is still the only thing in the sentence telling them apart.
+            "Calibration" + "Bar.showDialog",
+            # **#410's one, and it is this shape's limit case: the method the sentence names
+            # is transcribed and its body is the refusal.**
+            # `File ▸ Save As ▸ AVI... ` stops at `ij.io.SaveDialog`, and the ruling says
+            # *where* — `AVI_Writer.run:96` — so a reader meeting it learns the chooser is one
+            # statement past the compression dialog rather than at the class door.
+            # `ij1/avi_writer.py` has a `def run`, so `transcribes` answers yes.
+            #
+            # Every entry above names a method the port builds and then stops inside:
+            # `Profiler.doOptions` lays out sixteen `gd.` calls first, `CalibrationBar
+            # .showDialog` eleven. This `run` builds **nothing** — its body is `_refuse()` —
+            # and the name is still owed, because what makes the sentence worth reading is
+            # the class underneath it: `writeImage` is 300 statements and agrees with ij1 on
+            # every byte of eleven files, and the row cannot reach it. So the set gains a name
+            # for a method that is a single raise, and #340's argument survives the inversion
+            # — the method is what tells a reader which of the **twelve** rows on this
+            # mechanism the sentence is about, and here it does that while doing nothing else.
+            # **Retired by [#482](https://github.com/aseeber/PyFiji/issues/482)**, which is
+            # the first departure this set has recorded for a sentence that was *deleted*
+            # rather than reworded. `AVI_` + `Writer.run`, `XY` + `Coordinates.run`,
+            # `Coord` + `inates`, `Roi` + `Writer.saveRoi`, `Roi` + `Encoder`,
+            # `Measurements` + `Writer.save` and `Results` + `Table.save` all reached this
+            # set through one mechanism's sentences, and that mechanism was paid: four of the
+            # five rows run, `AVI... ` became `an unbuilt arm`, and each module deleted its
+            # `NOT_TRANSCRIBED_SENTENCE` with the `_refuse` under it.
+            #
+            # Six names out in one commit, which is this set's largest single loss and is
+            # worth reading beside its largest single gain: the ten encoder sentences that
+            # replaced them keep only their `FileSaver.saveAsX` members, because those
+            # sentences name the method and no longer name the class the port has. A residue
+            # derived from rulings shrinks when the rulings are discharged, which is what it
+            # is for and the first time that has been visible at this size.
+            #
+            #
+            # `XY` + `Coordinates.run` is the one to read twice, and it **stayed**: its row
+            # still refuses, and the sentence that replaced its old one still names the
+            # method — `XYCoordinates.run reaches at addMessage:59` — because that is still
+            # where a reader has to look. Its partner `Coord` + `inates` left with the
+            # chooser. One sentence rewritten, one name kept and one lost, which is the
+            # finest grain this residue has ever moved at.
+            "XY" + "Coordinates.run",
+            # **#408's two, and they are the fourth shape and #410's limit case arriving
+            # together — from one sentence, about one row, on the same mechanism.**
+            #
+            #   * `XY` + `Coordinates.run` is `AVI_` + `Writer.run` exactly, one ticket
+            #     later: the sentence says *where* the chooser is — `XYCoordinates.run:86` —
+            #     and `ij1/xy_coordinates.py` has a `def run` whose body is a door test and
+            #     `_refuse()`. What it adds to #410's entry is that this class opens the
+            #     chooser **twice**, so the method name is doing more work than it was
+            #     there: `:86` and `:144` are two doors of one row, and a sentence naming
+            #     only `ij.io.SaveDialog` would leave a reader unable to tell that the one
+            #     they hit depends on whether anything is selected.
+            #   * `Coord` + `inates` is the fourth shape — `Chan` + `nels`' and `Comm` +
+            #     `ands`' exactly. It reaches the sentence inside
+            #     `SaveDialog("Save Coordinates as Text...", …)`, which is `:86` quoted
+            #     verbatim, and `ij1/coordinates.py` is `ij.plugin.Coordinates`, a different
+            #     class in a different submenu that this dialog title has nothing to do with.
+            #     Sharpening means dropping ij1's own statement from a sentence whose content
+            #     is where in that file the row stops, which is `Overlay`'s and `Options`'
+            #     refusal a sixth time.
+            #
+            # **A third name was available and was sharpened away**, which is #327's test
+            # applied at writing time rather than admitted afterwards: the sentence's second
+            # absence first read *"builds an ij.gui.MultiLineLabel for"* and now reads *"builds
+            # a multi-line message label for"*, because `ij.gui.MultiLineLabel` is a declared
+            # entry of `command_survey.MECHANISM_NAMES` and a sentence matching two entries
+            # makes the row's queue position depend on the order of that tuple —
+            # `ij1/compiler.py:423-426`'s rule. So the drop was forced by the *disjointness*
+            # assertion rather than chosen for this set, and it happens to keep a name out of
+            # it. Worth recording because the two pressures point the same way here and will
+            # not always.
+
+            # **#430's two, and the docstring's paragraph on them is mostly about the third
+            # that is absent.** `Roi` + `Writer.saveRoi` is `AVI_` + `Writer.run`'s entry a
+            # third time, on the same mechanism and doing the same work; `Roi` + `Encoder` is
+            # #392's sixth shape reached from the other side — a name given as the thing
+            # PyFiji *has*, so a reader can tell a row one statement from working from a row
+            # short of a file format.
+
+            # **#373's two, one props line on, and the second is a name PyFiji has because
+            # of this very landing.** `Measurements` + `Writer.save` is `Roi` +
+            # `Writer.saveRoi`'s entry a fourth time: the refusing class's own method, cited
+            # at the statement the row stops at.
+            #
+            # `Results` + `Table.save` is #392's sixth shape again — the thing PyFiji *has*,
+            # named so a reader can tell a row one statement from working from a row short of
+            # a writer — and it is the sharpest instance of that shape so far, because the
+            # method **did not exist when the sentence was drafted**. `ResultsTable.saveAs`
+            # has been here since #327; `save` and `saveAndRename` sat in that module's
+            # *no caller here* list until this row became their caller. So the residue names
+            # something the ticket built, and the row still refuses — which is exactly the
+            # distinction this set exists to keep visible, and one a sentence naming only the
+            # chooser would have flattened.
+            #
+            # `Text` + `Panel` and `Text` + `Window` are named at length in the module's
+            # docstring and are **not** here, because the audit reads the refusal sentence
+            # and the sentence does not name them. That is forced rather than chosen:
+            # *non-image top-level window* is a declared `command_survey.MECHANISM_NAMES`
+            # entry, and a sentence matching two entries makes the row's queue position
+            # depend on the order of that tuple — `ij1/compiler.py:423-426`'s rule, and the
+            # same pressure the `MultiLineLabel` paragraph above records.
+
+            # **#367's one, and it is `AVI_` + `Writer.run`'s entry a fifth time with the
+            # citation doing a different job.** `Grid.` + `drawGrid` is the refusing class's
+            # own method, named because this row's gap is not at its door: the cited
+            # statement is the *shape* arm of a method whose other arm runs end to end, and
+            # it is reached from `showDialog:182`, one statement above the dialog. A sentence
+            # naming only `ij.gui.ShapeRoi` would leave a reader unable to tell that ij1 has
+            # already replaced the overlay by then, or that `Grid type: None` never reaches
+            # the refusal at all.
+            #
+            # **The `def` `transcribes` answers on is not the overload the sentence cites.**
+            # ij1 has two `drawGrid` methods and Python can have one name; `ij1/grid.py`'s
+            # `draw_grid` is the no-argument dispatch and `draw_grid_shape` is the one that
+            # raises. So the name joins on a method the sentence is not about, which is
+            # `Text` + `Writer.saveText`'s blindness arriving from a third direction: a
+            # predicate over `def`s cannot see which of two Java overloads a name means.
+            #
+            # `Generic` + `Dialog` and `Over` + `lay` are named at length in that module's
+            # docstring and neither joins on its account — both have been members from
+            # elsewhere for many tickets, which is why an arrival here is a statement about
+            # one sentence and never about one module.
+            "Grid." + "drawGrid",
+            # **#389's one, and it is the first entry here whose cited method is the class's
+            # *whole* row rather than one arm of it.** `Stack` + `Plotter.run` is named
+            # because the sentence's second clause is about *where in `run` the refusal
+            # sits* — `:65` is the second statement of the loop and `:58-63` is the first —
+            # and neither half means anything without the method. `Grid.` + `drawGrid` above
+            # is the near shape and the difference is instructive: that citation narrows a
+            # method that also runs, and this one locates a statement inside a method that
+            # never completes at all.
+            #
+            # **And unlike `Grid.` + `drawGrid`, the `def` `transcribes` joins on is the one
+            # the sentence is about.** ij1 has a single `run` here, so the overload blindness
+            # that entry records has nothing to hide behind. Worth saying because it is the
+            # *absence* of a known defect rather than a new property: one Java method, one
+            # Python `def`, and the join is exact for once.
+            "Stack" + "Plotter.run",
+            # **#445's two, and they are both from one sentence — the first time a single
+            # refusal has put two names in here.** `Stack` + `Labeler.dialogItemChanged` is
+            # the ordinary half: the sentence's whole argument is about *which statement* of
+            # that method stops, `:158`'s `getStringWidth`, ninety-one lines above the
+            # `drawString` at `drawLabel:249` a reader would expect — so the method is
+            # load-bearing exactly as `Stack` + `Plotter.run` above is, and again ij1 has one
+            # `dialogItemChanged`, so the overload blindness two entries up has nothing to
+            # hide behind.
+            #
+            # **`LUT` is the other half and it is not a class at all.** The sentence ends by
+            # attributing the mechanism — *"which is java.awt.Graphics2D's own rasterisation
+            # -- the mechanism #335 named for Image > Color > Show LUT"* — and the last-dot
+            # split reads the final token of that **menu path** as a type. That is a defect
+            # in the predicate and not in the sentence, and it is pinned here rather than
+            # worked around: a clause that says where a mechanism came from is the kind this
+            # repo wants more of, and the tool should not tax it. The third blindness this
+            # set has found in its own predicate — after `Text` + `Writer.saveText`'s
+            # overload split and `Grid.` + `drawGrid`'s two-methods-one-name — and the first
+            # that mistakes a *menu label* for a class.
+            "Stack" + "Labeler.dialogItemChanged", "LUT"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

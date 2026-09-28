@@ -186,21 +186,58 @@ def test_neither_mechanism_is_new_vocabulary():
     by_mechanism = {}
     for row, sentence in cs.live_refusals().items():
         by_mechanism.setdefault(cs.mechanism_named(sentence), []).append(row)
+    # **A fifth arrived, and this assertion is written as a whole set so that it would.**
+    # [#389](https://github.com/aseeber/PyFiji/issues/389)'s `Image ▸ Stacks ▸ Tools  ▸ Plot
+    # XY Profile` stops at `StackPlotter.run:65`, which is `new ProfilePlot(imp)` **inside a
+    # loop** — the first of the five to ask for `length` profiles rather than one, and the
+    # only one whose refusal is one statement below a write to the user's image.
+    #
+    # So the mechanism's five rows are three classes and five sentences, and paying it
+    # reaches all five: four go green and `Label Peaks` does not, because its own sentence
+    # says it wants *the mechanism and then a mouse*.
+    # `docs/wayfinder/stack-plotter-rows.md` §9 is that row's account.
     assert set(by_mechanism["ij.gui.ProfilePlot"]) == {
-        "Plot Lanes", "Re-plot Lanes", "Label Peaks", "Plot Profile"}
+        "Plot Lanes", "Re-plot Lanes", "Label Peaks", "Plot Profile", "Plot XY Profile"}
     # **Three since [#301](https://github.com/aseeber/PyFiji/issues/301)**, and the third
     # is the largest class in this queue: `Analyze ▸ Analyze Particles...` reaches
     # `ParticleAnalyzer.showDialog:360` with its nine labels and nine states computed and
     # stops on the same call these two do. Asserted as the whole set rather than as a
     # count, so a fourth arrival names itself here.
-    # **Those same three rows now share `GridBagLayout's column-growth pass`**, measured
-    # rather than assumed: with the widget built, each one's dialog was laid out and each
-    # still overflows its columns — `Set Measurements...` at 272px against 190,
-    # `Analyze Particles...` at 240 against 196, `Plots...` under all three measurers. The
-    # retired name is asserted absent so this test fails if it ever comes back without a row.
+    #
+    # **And a fourth arrived, which is this assertion doing the job it was written for**:
+    # [#354](https://github.com/aseeber/PyFiji/issues/354)'s `Analyze ▸ Tools ▸ Calibration
+    # Bar...` stopped at `CalibrationBar.showDialog:196`. Its grid was the smallest of the
+    # four — `addCheckboxGroup(2, 2, ...)` over **three** labels, so the last cell is empty,
+    # which `ij1/particle_analyzer.py` had already recorded as the widget's behaviour from
+    # the nine-in-ten side. Four rows, four classes, and no two of them asked the widget for
+    # the same shape.
+    #
+    # **Then [#378](https://github.com/aseeber/PyFiji/issues/378) paid it, and the four went
+    # four different ways** — which is the sharpest thing this assertion has recorded,
+    # because a reader would expect a paid widget to turn its rows green together.
+    # `ij.plugin.ScaleBar` needed the same widget and built it, so the name retired; what
+    # each of the four does next was **measured** by laying its dialog out with the widget
+    # present, and no two answers agree:
+    #
+    #   `Set Measurements...`    still blocked — 272px of spanning cell against 190 of column
+    #   `Analyze Particles...`   still blocked — 240 against 196
+    #   `Plots...`               still blocked — and it had said so in its own second clause
+    #   `Calibration Bar...`     **fits**, so it moved to what was behind the widget
+    #
+    # The first three share `GridBagLayout's column-growth pass`, which is the thing the
+    # widget needs and does not have. The fourth laid out under both live measurers and is
+    # filed at `CalibrationBar.run:132` on `ImagePlus.flatten` instead — the statement
+    # `docs/wayfinder/command-effects.tsv:372` actually reached, because `run:106-107` forces
+    # `flatten` true under `IJ.isMacro()`. So paying a mechanism is not one event per row: it
+    # moved three rows sideways onto a layout pass and one row **down its own class** by
+    # thirty statements, and the only way to tell which was to build the dialog and measure.
+    #
+    # The retired name is asserted absent so this test fails if it ever comes back without a
+    # row.
     assert "GenericDialog.addCheckboxGroup" not in by_mechanism
     assert {"Set Measurements...", "Plots...", "Analyze Particles..."} <= set(
         by_mechanism["GridBagLayout's column-growth pass"])
+    assert "Calibration Bar..." in by_mechanism["ImagePlus.flatten"]
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
 

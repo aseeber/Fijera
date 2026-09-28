@@ -465,7 +465,55 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: #331's evidence, unchanged — whatever moved sits *above* the mechanisms, and identifying
 #: which 2 of the 422 rows it was is a `--witness` per row rather than a reading of this
 #: table.
-DIGEST = "e420e9198152ffb1f56b13a61a88497b3f4349bf057936aa95c6b28a6cbed757"
+#: **Re-derived by [#445](https://github.com/aseeber/PyFiji/issues/445), and this one is a
+#: *widening* where both entries above were a shift.** `git diff --numstat` on the asset reads
+#: `66 66`: **0 added, 0 removed**, so the shape is still 38 x 6 and no mechanism joined or
+#: left; 66 of the 228 rows changed, and **every one of the 66 moves `reaches` up and
+#: `ruled_out` down by the same amount**, which is the conservation this table owes
+#: (`reaches + ruled_out == of_rows`) holding through the change.
+#:
+#: Two causes, and the second is the larger.
+#:
+#: **One site set gained two members**, so `java.awt.Graphics2D's own rasterisation` moved on
+#: all five of its non-trivial readings at once — `method` 1 -> 422, `guarded` 1 -> 421,
+#: `partial` 1 -> 397, `sealed` 1 -> 340, `name` 5 -> 280. That is what naming a method of
+#: `ij.process.ImageProcessor` costs: every row that touches a processor reaches it, which is
+#: `SITES`' own note saying the site had been *narrower* than the mechanism and is now wider
+#: than the rows it blocks. The reading is the one `GenericDialog.addPanel` carries — a site
+#: reached without being the whole mechanism — and it is why that member left `NARROW`.
+#:
+#: **And `Tree._method_spans` stopped losing nodes**, which moved 61 rows across 33 other
+#: mechanisms: `partial` +30 on 22 of them and `sealed` +6 on 27, with a tail of ones. Both are
+#: the same fact — `ij/process/ImageProcessor.java` went from 84 method nodes to 180, because a
+#: `{` inside a `//` comment had been running `drawDot`'s span to the end of the file — and the
+#: direction is the safe one: a walk that could not see two thirds of the most-called class in
+#: ij1 was **under**-reporting reach, and under-reporting is the direction that hides a gate.
+#: `_NOISE`'s note has the measurement and says why the fix is here rather than in
+#: `macro_fork`.
+#:
+#: The uniformity is worth the same reading #426's entry gave its own: +30 on 22 mechanisms and
+#: +6 on 27 is one change sitting *above* the mechanisms, not thirty-three separate ones, and
+#: identifying which rows moved is a `--witness` per row rather than a reading of this table.
+#: **Re-derived by [#378](https://github.com/aseeber/PyFiji/issues/378), and it is the first
+#: entry here that is purely a *narrowing*.** `git diff --numstat` on the asset reads `0 12`:
+#: **0 added, 12 removed**, so the shape goes 46 x 6 to **44 x 6** and not one of the 264
+#: surviving rows changed by a digit. The twelve that left are two mechanisms' six readings
+#: each — `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel`, both built
+#: for `Analyze ▸ Tools ▸ Scale Bar...` and retired from `command_survey.MECHANISM_NAMES`.
+#:
+#: Every entry above moved *numbers*: a site set gained a member, or the walk stopped losing
+#: nodes, and rows shifted between `reaches` and `ruled_out`. This one moves no number at all,
+#: which is what paying a mechanism looks like in this table as opposed to reading one better.
+#: The distinction is worth the line because the two are indistinguishable from the digest
+#: alone, and a table that only ever grew would have made the difference invisible.
+#:
+#: `Analyze ▸ Tools ▸ Calibration Bar...` changing hands in the same commit — from the retired
+#: widget to `ImagePlus.flatten` — costs this asset **nothing**, and that is the right answer
+#: rather than a missed update: what these rows count is which rows *reach* a mechanism's sites
+#: in the 1.54p tree, and `CalibrationBar.run:132` reached `ImagePlus.flatten` before anybody
+#: filed it there. Where a row is filed is `command_survey`'s reading; what a row reaches is
+#: this one's, and the commit that separates them is the commit that proves they are two.
+DIGEST = "1df7a516cc3fe47e3bd0f4a0dd6ddaaec71480cb80879f7b8c3e95101345b071"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -498,8 +546,66 @@ ENTRY_FALLBACK = ("run", "setup")
 #: The keys are checked against `MECHANISM_NAMES` in both directions, which is that table's own
 #: retirement rule one tool over: a mechanism paid and a mechanism created both go red here.
 SITES: dict[str, frozenset[tuple[str, str]]] = {
-    "ij.io.SaveDialog": frozenset({
-        ("ij.io.SaveDialog", "<init>"),                       # SaveDialog.java:25,45
+    # `ij.io.SaveDialog` was the first entry of this table and stood here until
+    # [#482](https://github.com/aseeber/PyFiji/issues/482) built the class; its node was
+    # `("ij.io.SaveDialog", "<init>")`, both constructors. Retired with its
+    # `MECHANISM_NAMES` entry, which is the `vocabulary` clause's second direction and only
+    # the **second** subtraction this asset has recorded — #406's was the first, and that one
+    # was a rename where this is a payment.
+    #
+    # The nine below are where the ten `File ▸ Save As` rows stop instead, and **seven of the
+    # nine need a substitute node for one reason: ij1 reaches those classes by *name*.**
+    # `FileSaver.saveAsGif:361` is `IJ.runPlugIn("ij.plugin.GifWriter", path)`, and five more
+    # are the same statement with a different string. A call graph built from source cannot
+    # follow a string to a class, so the honest node is the **dispatching statement's own
+    # method** — `("ij.io.FileSaver", "saveAsGif")` — which is one-to-one with the mechanism
+    # because each `saveAs*` dispatches to exactly one writer and to nothing else.
+    #
+    # That was found by running it rather than by reasoning: the first spelling here used
+    # `("ij.plugin.BMP_Writer", "run")` and the walk answered *"no path on this arm"* for six
+    # of the nine, **unsealed**, so the `second-reading` clause fired at a reading that was
+    # blind rather than at a port that was wrong. `GridBagLayout's column-growth pass` is the
+    # precedent for a substitute and this is the same trade one degree less severe: there the
+    # substitute over-reports, here it reports the reachable end of an edge whose far side the
+    # tool cannot see.
+    #
+    # `ij.io.TextEncoder` joins them for a second reason: `saveAsText:592` constructs it
+    # directly and then calls `write` on the **local**, which the resolver cannot type — so
+    # the constructor is the reachable node and the write is not. `ij.io.ImageWriter` needs
+    # none of this, which is why it is the one name of the nine with a node inside its own
+    # class and two rows behind it.
+    "ij.plugin.GifWriter": frozenset({
+        ("ij.io.FileSaver", "saveAsGif"),                     # dispatch, FileSaver.java:361
+    }),
+    "ij.plugin.JpegWriter": frozenset({
+        ("ij.io.FileSaver", "saveAsJpeg"),                    # dispatch, FileSaver.java:391
+    }),
+    "ij.plugin.BMP_Writer": frozenset({
+        ("ij.io.FileSaver", "saveAsBmp"),                     # dispatch, FileSaver.java:408
+    }),
+    "ij.plugin.PNG_Writer": frozenset({
+        ("ij.io.FileSaver", "saveAsPng"),                     # dispatch, FileSaver.java:448
+    }),
+    "ij.plugin.PNM_Writer": frozenset({
+        ("ij.io.FileSaver", "saveAsPgm"),                     # dispatch, FileSaver.java:431
+    }),
+    "ij.plugin.FITS_Writer": frozenset({
+        ("ij.io.FileSaver", "saveAsFits"),                    # dispatch, FileSaver.java:466
+    }),
+    "ij.io.TextEncoder": frozenset({
+        ("ij.io.TextEncoder", "<init>"),                      # TextEncoder.java:16, from :592
+    }),
+    "ij.io.ImageWriter": frozenset({
+        ("ij.io.ImageWriter", "write"),                       # ImageWriter.java:272
+    }),
+    # **A substitute node**, and the second entry of this table to need one. The mechanism is
+    # `java.util.zip.ZipOutputStream`, which is the JDK's and has no node in ij1's class
+    # graph; `GridBagLayout's column-growth pass` is the precedent and its comment carries
+    # the argument. The site is the ij1 method that does the wrapping, so the walk reaches the
+    # mechanism exactly when it reaches the one statement that needs it — which is a *closer*
+    # substitute than that entry's, because `saveAsZip` has no other purpose.
+    "FileSaver.saveAsZip's ZipOutputStream wrap": frozenset({
+        ("ij.io.FileSaver", "saveAsZip"),                     # FileSaver.java:286,295
     }),
     "a modal message box": frozenset({
         ("ij.IJ", "showMessageWithCancel"),                   # IJ.java:876
@@ -565,8 +671,31 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # reached by *fewer* things than the mechanism would block — anything drawing a string into
     # an image is equally stuck and reaches no node here. `command_survey.MECHANISM_NAMES`' own
     # entry says both halves; this comment is the half a reader of the reach numbers needs.
+    #
+    # **[#445](https://github.com/aseeber/PyFiji/issues/445) is the row that sentence
+    # predicted, and it arrived with two nodes.** `Image ▸ Stacks ▸ Label...` is *"anything
+    # drawing a string into an image"*, and the reason the paragraph above gave for not naming
+    # one — *"none of those is an ij1 method, so none of them can be a node"* — is true of
+    # `drawColorBar`'s path and **false of this one**. `ImageProcessor.getStringWidth` and
+    # `ImageProcessor.drawString` are ij1's own, they are what `StackLabeler` calls
+    # (`dialogItemChanged:158`, `drawLabel:201`, `drawLabel:249`), and they reach the
+    # rasteriser through `getStringBounds` (`:1615-1620`) and `drawString2` (`:1439-1467`)
+    # respectively — both of which allocate the `BufferedImage` and take the `Graphics2D` that
+    # `setupFontMetrics:1402-1414` builds. The walk said so first: with the set at one node it
+    # answered `second-reading: 1 row(s) the port says are waiting on a mechanism, which the
+    # sealed walk rules out`, which is the disagreement this tool exists to make loud.
+    #
+    # **`getStringWidth` is here and it is the one a reader would leave out.** It is a
+    # *measurement* — the obvious reading is that it costs a font table — and
+    # `docs/wayfinder/stack-labeler-rows.md` §2 is the 208-cell count that says otherwise:
+    # `:1609-1610` takes the larger of an advance sum and a rasterised glyph's pixel bounds,
+    # and the second term wins 10 times, all of them at the default click's font and depth.
+    # A site set that named only `drawString` would price that row at the statement it does
+    # not reach.
     "java.awt.Graphics2D's own rasterisation": frozenset({
         ("ij.LookUpTable", "drawColorBar"),                   # LookUpTable.java:82
+        ("ij.process.ImageProcessor", "getStringWidth"),      # ImageProcessor.java:1602
+        ("ij.process.ImageProcessor", "drawString"),          # ImageProcessor.java:1425
     }),
     # `Process ▸ Batch`'s two new names, [#340](https://github.com/aseeber/PyFiji/issues/340).
     # Both are ij1 methods with a node in the graph, so neither has the growth pass's problem.
@@ -971,6 +1100,21 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.gui.TextRoi", "updateBounds"),                   # TextRoi.java:489
         ("ij.gui.TextRoi", "stringWidth"),                    # TextRoi.java:544
     }),
+    # [#367](https://github.com/aseeber/PyFiji/issues/367)'s one, and it is the constructor
+    # rather than the class's other 1,100 lines: `Grid.drawGrid:127` is
+    # `new ShapeRoi(shape)`, the `Shape` overload, and the row stops on the object rather
+    # than on anything it would then be asked. An ij1 node, so this entry needs none of the
+    # apologies `GridBagLayout's column-growth pass` and `java.awt.print.PrinterJob` carry.
+    #
+    # **Both constructors are here**, because `ShapeRoi(Shape)` and `ShapeRoi(Roi)` are the
+    # two doors ij1's own tree uses and `ij.plugin.Duplicator.cropRoi:684-687` reaches the
+    # second — a second reader of this absence, on an *arm* of a built row rather than on a
+    # row of its own (`ij1/duplicator.py:695`). A site set that saw only the `Shape` door
+    # would rule that arm out and say this mechanism gates one row where it gates the arm
+    # too.
+    "ij.gui.ShapeRoi": frozenset({
+        ("ij.gui.ShapeRoi", "<init>"),                        # ShapeRoi.java:91,100
+    }),
 }
 
 #: The mechanisms the **graph itself** pins to a single row, so that no boundary and no
@@ -1032,7 +1176,24 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # not a new low. It arrives as a member rather than as a finding because the pin
           # fires in both directions, which is the guard working: the commit that adds a
           # narrow mechanism is the commit that has to say so.
-          "java.awt.Graphics2D's own rasterisation",
+          #
+          # **[#445](https://github.com/aseeber/PyFiji/issues/445) took it back out, and it is
+          # the second member this set has lost — to #315's argument, repeated.** That entry
+          # said the removal *"is the tuple recording that a mechanism named for an effect had
+          # been calibrated against one of the two ij1 methods that produce it, and that the
+          # narrowness belonged to the site rather than to the name"*. The same sentence holds
+          # here word for word, with two methods instead of one: `Image ▸ Stacks ▸ Label...`
+          # reaches this rasteriser through `ImageProcessor.getStringWidth` and
+          # `ImageProcessor.drawString`, neither of which `drawColorBar`'s grep could see —
+          # and the grep was right about `drawColorBar` and wrong about the mechanism, exactly
+          # as `Menus.installPlugin`'s was. `SITES`' own entry already predicted this row in as
+          # many words: *"anything drawing a string into an image is equally stuck and reaches
+          # no node here."*
+          #
+          # **The pin fired on the same run that `Tree._method_spans` stopped losing the
+          # nodes**, which is worth separating from the removal: without that fix the walk had
+          # no `ImageProcessor` text method at all and this membership would have survived by
+          # blindness. A narrowness that depends on the walk's own gap is not a narrowness.
           # [#301](https://github.com/aseeber/PyFiji/issues/301)'s, and the sixth. **The first
           # member here that arrived as a finding on the commit that created the mechanism**,
           # which is what the paragraph two entries up said the pin was for: `ij.gui.Histogram
@@ -1064,7 +1225,39 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # `captureImage` — with three menu rows hung off them. `Hotkeys`' two labels on one
           # branch is the same distinction seen at the other end, and the reading it produces
           # is the same: `partial == guarded` exactly, so the completions buy nothing here.
-          "java.awt.Robot")
+          "java.awt.Robot",
+          # [#482](https://github.com/aseeber/PyFiji/issues/482)'s **eight**, and they are the
+          # first arrivals here that say more about this tuple than about themselves.
+          #
+          # One ticket paid `ij.io.SaveDialog` — eighteen labels, the second-largest name the
+          # queue had — and the ten `File ▸ Save As` rows that were behind it came out the
+          # other side on nine names, eight of which reach exactly one row. So the largest
+          # single movement in this table's history was also the largest addition this set has
+          # had, and the two facts are one fact: **a broad mechanism is often a narrow one
+          # wearing the name of the thing in front of it.** Eighteen rows looked like one wide
+          # gap and were one chooser and nine private encoders.
+          #
+          # `ij.io.ImageWriter` is the exception and the control: two rows (`Raw Data...` and
+          # `LUT...`, a header-less write and a 768-byte palette), so it stays broad, and it is
+          # also the one of the nine whose `SITES` node is inside its own class rather than a
+          # substitute. Narrowness and reachability turned out to travel together here, which
+          # is not a rule and is worth one line in case it happens again.
+          #
+          # Each is narrow by the same grep `Menus.uninstallPlugin` and `drawColorBar` were:
+          # `IJ.runPlugIn("ij.plugin.GifWriter"` and its five siblings have one call site each
+          # in the whole tree, `new TextEncoder(` has one, and `saveAsZip`'s stream wrap has
+          # nowhere else to be. Unlike `drawColorBar`'s, these greps are over a **string**
+          # rather than a symbol — which is the same blindness that made the substitute nodes
+          # necessary, read from the other side, and the reason to expect these memberships to
+          # be durable: a string nothing else spells cannot gain a second caller by accident.
+          "FileSaver.saveAsZip's ZipOutputStream wrap",
+          "ij.io.TextEncoder",
+          "ij.plugin.BMP_Writer",
+          "ij.plugin.FITS_Writer",
+          "ij.plugin.GifWriter",
+          "ij.plugin.JpegWriter",
+          "ij.plugin.PNG_Writer",
+          "ij.plugin.PNM_Writer")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
 #: the row**, and this constant is where the difference shows: it was `1` from
@@ -1129,7 +1322,13 @@ GROUND_TRUTH: dict[str, tuple[int, int]] = {
 #: Four of #150's five hand-written citations, re-derived. `--check` asserts the *hop*, not the
 #: whole path, because BFS may legitimately route round a tie and the hop is what the citation is.
 DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
-    "Tiff...": ("ij.io.SaveDialog", ("ij.io.FileSaver", "getPath")),
+    # **`Tiff...`/`ij.io.SaveDialog` stood here from #150 to
+    # [#482](https://github.com/aseeber/PyFiji/issues/482)**, deriving through
+    # `("ij.io.FileSaver", "getPath")`. The mechanism is built and the row runs, so the
+    # citation has nothing left to derive; `Gif...` inherits the slot because it is the same
+    # hop one method over — `FileSaver.saveAsGif` is where the eleven-armed `Writer` chain
+    # sends it, and what lies past it is the encoder rather than the chooser.
+    "Gif...": ("ij.plugin.GifWriter", ("ij.io.FileSaver", "saveAsGif")),
     "Reset... ": ("a modal message box", ("ij.plugin.Options", "reset")),
     "Remove Shortcut...": ("a modal message box", ("ij.plugin.Hotkeys", "removeHotkey")),
     "Stack to Images": ("a modal message box", ("ij.plugin.StackEditor", "convertStackToImages")),
@@ -1146,7 +1345,24 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: PyFiji's own call graph instead, so the witness survives, and what was pinned as a known defect
 #: is now pinned as the thing that must keep working. Same pair, opposite sense; a stale exemption
 #: outliving its reason is `check_clauses`' own `RED_ON_PURPOSE` caution one tool over.
-SEALED_KEEPS = ("Tiff...", "ij.io.SaveDialog")
+#: **And the clause below predicted its own successor.** It ended *"either `port_barrier` now
+#: calls `FileSaver.saveAsTiff` a barrier, or the port has built `ij.io.SaveDialog` and this
+#: pin retires with `SEALED_KEEPS`"* — and
+#: [#482](https://github.com/aseeber/PyFiji/issues/482) built it. The pair moves rather than
+#: the pin being deleted, because the *shape* #193 pinned is still here and is still the only
+#: thing that tells the two boundaries apart: a row whose witness passes **through** a
+#: `FileSaver` method the port transcribes and refuses one call below. `saveAsTiff` was that
+#: method until its refusal was paid; `saveAsRaw` is it now.
+#:
+#: **`Gif...` was tried first and does not work, which is a reading of the substitute nodes.**
+#: `ij.plugin.GifWriter`'s site *is* `("ij.io.FileSaver", "saveAsGif")` — the dispatcher, because
+#: ij1 reaches that class by string — so the witness is two hops and its last hop is the
+#: barrier itself. A walk may **enter** a barrier node; what it may not do is pass through one.
+#: So sealing the method cannot delete a witness that ends there, and the pin would have been
+#: green under exactly the defect it exists to catch. `ij.io.ImageWriter` is the one of #482's
+#: nine names whose node is inside its own class, so its witness has a hop *past* `FileSaver`
+#: and the clause has something to lose.
+SEALED_KEEPS = ("Raw Data...", "ij.io.ImageWriter")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob
@@ -1314,6 +1530,63 @@ class Tree:
                     break
         return out
 
+    #: A `//` comment, a `"..."` and a `'...'`, removed before a brace is counted.
+    #:
+    #: **The third extension to `macro_fork._method_spans`, and the one with a measured
+    #: price.** That function counts `line.count("{") - line.count("}")` on raw text
+    #: (`macro_fork.py:1392`), so **one `{` inside a `//` comment makes a method's span run to
+    #: the end of the file** and every signature after it is skipped — `_method_spans` advances
+    #: `i = j + 1`, past them all.
+    #:
+    #: `ij/process/ImageProcessor.java:1373` is that line:
+    #:
+    #:     //if (xcenter<clipXMin || ycenter<clipYMin || xcenter>clipXMax || ycenter>clipYMax ) {
+    #:
+    #: so `drawDot` (`:1369`) spanned `1369-2980` and `ImageProcessor` had **84** of its methods
+    #: as nodes instead of ~300. `setFont`, `drawString`, `getStringBounds` and `getStringWidth`
+    #: were all inside the runaway, which is how
+    #: [#445](https://github.com/aseeber/PyFiji/issues/445) found it: the `second-reading:`
+    #: clause said the sealed walk ruled out a row that names `java.awt.Graphics2D's own
+    #: rasterisation` and reaches it through two `ImageProcessor` methods, and the walk was
+    #: right that it had no node to reach.
+    #:
+    #: **Fixed here and not in `macro_fork`**, for the reason the two extensions below give and
+    #: one more: that function is the unit sixteen of `macro_fork`'s own figures are pinned on,
+    #: and widening it is that instrument's ticket rather than this one's. What is fixed here is
+    #: this walk's *node set*, and narrowing a node set is the direction that hides a gate —
+    #: `_ONE_LINE`'s note, applied to a larger loss.
+    #:
+    #: **It is a lexer and not a parser, and the limits are worth stating.** A `//` inside a
+    #: string literal is handled (literals go first); a `/* ... */` spanning lines is not, and
+    #: neither is an escaped quote. Neither appears with an unbalanced brace in the pinned tree,
+    #: which is a fact about 1.54p and not a property of the regex.
+    _NOISE = re.compile(r'"(?:[^"\\]|\\.)*"' r"|'(?:[^'\\]|\\.)*'" r"|//.*$")
+
+    @classmethod
+    def _method_spans(cls, lines: list[str]) -> list[tuple[str, str, int, int]]:
+        """`macro_fork._method_spans` with the brace counter reading code rather than text.
+
+        Same signature detection, same `(name, args, first, last)` shape, same one-entry-per-
+        occurrence rule — see `_NOISE` for what changed and what it cost.
+        """
+        stripped = [cls._NOISE.sub("", line) for line in lines]
+        out: list[tuple[str, str, int, int]] = []
+        i = 0
+        while i < len(lines):
+            m = mf._signature(lines[i])
+            if not m or m.group("name") in mf._NOT_A_METHOD:
+                i += 1
+                continue
+            depth, j = 0, i
+            while j < len(lines):
+                depth += stripped[j].count("{") - stripped[j].count("}")
+                if depth == 0 and j > i:
+                    break
+                j += 1
+            out.append((m.group("name"), m.group("args"), i + 1, j + 1))
+            i = j + 1
+        return out
+
     def _spans(self, klass: str, lines: list[str]
                ) -> list[tuple[str, str, int, int, str | None]]:
         """`(name, params, first line, last line, inline body)` per method occurrence.
@@ -1334,7 +1607,7 @@ class Tree:
         # package-private ones (`Foo() {`), which have no modifier for that regex to mistake.
         out: list[tuple[str, str, int, int, str | None]] = [
             ("<init>" if name == simple else name, args, lo, hi, None)
-            for name, args, lo, hi in mf._method_spans(lines)]
+            for name, args, lo, hi in self._method_spans(lines)]
         taken = {lo for _n, _a, lo, _h, _b in out}
         for i, line in enumerate(lines, start=1):
             if i in taken or ";" in line.split("{")[0]:

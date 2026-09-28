@@ -727,40 +727,107 @@ DECLINES = (
 #: today's tree. That figure is worth what the two above it said it was: the mean is set by how
 #: wide each remaining class has to be measured, this band splits eight to one on exactly that,
 #: and nothing here predicts which of the 65 are which.
-#: **5 landings** later (2026-09-24) the staged index is 39_675_305, so **+2_089_059 (+5.6%)**
-#: against the recorded figure. Four are committed and were summed with
-#: `git ls-tree -r -l <rev>`; the fifth is this landing, read off the index because it has not
-#: been committed yet. Largest first:
+#: **8 landings** later (2026-09-25, all of them within three days) the staged index is
+#: 39_546_611, so **+1_960_365 (+5.2%)** against the recorded figure. Seven are committed and
+#: were summed with `git ls-tree -r -l <rev>`; the eighth is this landing, read off the index
+#: because it has not been committed yet. Largest first:
 #:
-#:   +622_507  (staged) #378, `ij.plugin.ScaleBar`: one row, 4,985 reference cells **and an asset**
 #:   +477_302  85eeb13  #374, `ij.plugin.MontageMaker`: one row, and a MODE histogram
-#:   +456_096  58e64ca  #376, `ij.plugin.Projector`: one row, 2,124 reference cells
-#:   +349_082  1897838  #386, `ij.plugin.Slicer`: one row, three new `image_processor` functions
-#:   +179_152  a482e5c  #409, `ij.plugin.ZAxisProfiler`: one row, answered by a refusal
+#:   +456_096  58e64ca  #376, `ij.plugin.Projector`: one row, three axis arms
+#:   +349_082  1897838  #386, `ij.plugin.Slicer`: one row, 764 lines, an unparenthesised mix
+#:   +179_152  a482e5c  #409, `ij.plugin.ZAxisProfiler`: one row, a named refusal
+#:   +167_881  (staged) #410, `ij.plugin.filter.AVI_Writer`: one row, 34 files written back
+#:   +148_897  8ce325e  #387, `ij.plugin.StackCombiner`: one row, 844 reference cells
+#:   +104_509  3af3186  #354, `ij.plugin.CalibrationBar`: one row, refused at a widget
+#:    +72_526  8421263  #452, `ij.plugin.frame.ThresholdAdjuster`: one row, refused at a window
 #:
-#: (The five deltas sum to 2_084_139 rather than to 2_089_059, and the **4_920** between them is
-#: the band above's own offset arriving at its full size: that band read its last entry off a
-#: staged index and this one measures from the *committed* tree at `213fc39`, which is 4,920
-#: bytes larger. The band above paid 11 bytes for the same carry and said the reader is owed the
-#: offset; this is what the offset looks like when the staged landing was a large one. **Fourth
-#: band running with a stated offset, and the first where it is four figures.**)
+#: (The eight deltas sum to 1_955_445 rather than to 1_960_365, and the **4_920** between them
+#: is the gap between the recorded figure and `213fc39`'s committed tree — the band above read
+#: its last entry off a staged index, as this one does. Stated rather than quietly reconciled,
+#: for the fourth band running: a figure re-measured from two different snapshots owes the
+#: reader the offset.)
 #:
-#: **Five of five are row landings, the harness is +0 for a sixth consecutive band, and the
-#: per-landing figure is 417 KB** against 240 in the band above. That is not a rate either, and
-#: this band names the reason the last two could not: **#378 is the first landing in this
-#: project whose bytes are not all evidence.** 287 KB of it is a reference table like every
-#: entry above, and 85 KB is `src/pyfiji/ij1/glyph_ink.txt` — a **run-time asset**, the second
-#: after `font_advances.txt`, which `src/` imports and which no reader of a wayfinder document
-#: will ever open. The band above split its entries into *committed a reference* and *committed
-#: none*; this one adds a third population of one, and the question it raises for the queue is
-#: not how wide a class has to be measured but whether the measurement has to **ship**.
+#: **Eight of eight are row landings, the harness is +0 for a sixth consecutive band, and the
+#: per-landing figure is 245 KB** against 240 in the band above — the first band whose mean has
+#: not moved. What has moved is the spread: eight to one there, **six and a half to one** here,
+#: and the reason is that the two populations that band named have stopped being two. #452 and
+#: #354 commit no purpose-built reference and are still 73 and 105 KB, because a refused row
+#: now arrives with a findings document and a hundred tests rather than with a ruling and a
+#: paragraph; #387 commits 844 measured cells and is 149 KB. So *measurement or ruling* has
+#: become a weaker predictor than it was one band ago, and the band's largest entries are now
+#: decided by **how many lines of ij1 the module transcribes** — #374's 400, #376's 900,
+#: #386's 764 — rather than by whether a table came with them.
+#:
+#: **#410 is the entry that says so most cleanly, and it is the median of the band.** Its
+#: reference is 34 calls of a file writer, which is the *smallest* row count in the band, and
+#: the table is 96 KB because three of its columns are run-length hex of a 4 KiB file. Its
+#: module is 631 lines of ij1 transcribed byte for byte. Two terms pulling opposite ways land
+#: it in the middle, which is what a mean of one population would not have produced.
 #:
 #: The queue holds **61** tickets — read it off `tests/test_menus.py`'s `TICKETS`, which
-#: `command_survey` derives — and at this band's mean that is roughly 25.4 MB and **+64%** on
-#: today's tree. Worth less than the three figures above it, for a reason this band supplies
-#: itself: one of its five entries is 3.5x the smallest and carries an asset, and nothing here
-#: predicts how many of the 61 do.
-TRACKED_BYTES = 39_675_305
+#: `command_survey` derives — and at this band's mean that is roughly 14.9 MB and **+38%** on
+#: today's tree. That figure is worth what the three above it said it was, with one term added:
+#: the mean is set by how wide each remaining class has to be measured *and* by how much of it
+#: has to be transcribed, and nothing here predicts either for the 61.
+#: **10 landings** later (2026-09-26, all of them within two days) the staged index is
+#: 41_679_781, so **+2_133_170 (+5.4%)** against the recorded figure — the band that finally
+#: crossed the tolerance, and [#367](https://github.com/aseeber/PyFiji/issues/367) predicted
+#: the crossing in as many words: *green today and one table from red, whoever adds that
+#: table*. Nine are committed and were summed with `git ls-tree -r -l <rev>`; the tenth is
+#: this landing, read off the index because it has not been committed yet. Largest first:
+#:
+#:   +573_608  756657c  #367, `ij.plugin.Grid`: one row, 5,097 reference cells
+#:   +230_660  11448a1  #355, `ij.plugin.CircularRoiMaker`: one row, 1,261 cells
+#:   +186_033  35cb695  #357, `ij.plugin.CompositeConverter`: one row that runs
+#:   +186_022  (staged) #389, `ij.plugin.StackPlotter`: one row, 671 cells, a batch-mode drive
+#:   +176_455  564d06a  #408, `ij.plugin.XYCoordinates`: one row, two entirely different files
+#:   +168_154  86f1859  #430, `ij.plugin.filter.RoiWriter`: one row, refused at a chooser
+#:   +156_497  ca242fd  #390, `ij.plugin.StackReducer`: one row that runs, two axes
+#:   +153_271  ca4fed7  #450, `ij.plugin.filter.XYWriter`: one row, refused at a chooser
+#:   +150_520  e009729  #429, `ij.plugin.filter.LineGraphAnalyzer`: one row, 315 cells
+#:   +146_975  26dd00c  #373, `ij.plugin.MeasurementsWriter`: one row, three arms, one chooser
+#:
+#: (The ten deltas sum to 2_128_195 rather than to 2_133_170, and the **4_975** between them is
+#: the gap between the recorded figure and `0e51986`'s committed tree — the band above read its
+#: last entry off a staged index, as this one does. Stated rather than quietly reconciled, for
+#: the fifth band running.)
+#:
+#: **And this band's own reading was taken before two more files were staged**, which is the
+#: same error one step smaller and is worth writing down because five bands have now made it:
+#: the figure above is the index with eighteen of #389's twenty files in it, and the committed
+#: tree is **41_684_510 + this paragraph**. The last entry is therefore a **lower bound** on its
+#: own delta and so is every *(staged)* line in the four bands above. A band that wants the
+#: exact number has to be written after the commit it describes, which no band can be.
+#:
+#: **Ten of ten are one-row landings, the harness is +0 for a seventh consecutive band, and the
+#: per-landing figure is 208 KB** against 245 in the band above. What is worth reading is not
+#: the mean but what has happened to the **spread**: eight to one two bands ago, six and a half
+#: to one in the band above, and **3.9 to one** here — *and 1.6 to one with #367 removed*, which
+#: is by a long way the tightest this figure has ever been.
+#:
+#: The cause is that the population the two bands above kept splitting on has stopped being two.
+#: Those bands separated *measurement from ruling* and then *how many lines of ij1 the module
+#: transcribes*; every one of these ten is a **single-row class ticket that commits a
+#: purpose-built reference**, because that is now the only shape left in the queue. Nine of them
+#: land between 147 and 231 KB whatever their row does — two chooser refusals, two rows that
+#: run, a two-file fork, a batch-mode whole-row drive — so neither earlier term separates them
+#: any more. The 173 KB floor is what a row ticket costs when the module, the oracle, the
+#: survey, the findings document and the test file all arrive together, and none of the ten
+#: came in under it.
+#:
+#: #367 is the outlier and it is a *cell count* and nothing else: 5,097 cells against a band
+#: median of about 700. Set beside #368's entry two bands above — *the largest reference table
+#: in the band by cells and the third largest by bytes* — the pair says the same thing from both
+#: ends. Cells are the term; bytes are a proxy for them only when the columns are the same
+#: width, and #367's are.
+#:
+#: The queue holds **58** tickets — read it off `tests/test_menus.py`'s `TICKETS`, which
+#: `command_survey` derives — and at this band's mean that is roughly 12.4 MB and **+30%** on
+#: today's tree. That figure is worth more than the three above it were, for the first time: the
+#: spread that made those means meaningless has closed, and if the remaining 58 are the shape
+#: these ten were, 173 KB is a floor and 231 KB is the ordinary ceiling. What it still does not
+#: predict is how many more #367s are in there, and one of those is worth three ordinary rows.
+TRACKED_BYTES = 41_679_781
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

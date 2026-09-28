@@ -491,8 +491,14 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # `ij.plugin.frame.PlugInDialog` -- the first arrivals since #406 that name a window
     # class this ticket *measured* rather than one it discovered, and the largest single
     # arrival the entry has had. Each names one window class, so the partition holds again.
-    assert per_name[MECHANISM] == 31
-    assert per_name[MECHANISM] - 7 == 24, "what #406 left the entry holding"
+    # **31 -> 32 with [#452](https://github.com/aseeber/PyFiji/issues/452)**, whose
+    # `Image > Adjust > Threshold...` is the entry's sixth `ij.plugin.frame.PlugInDialog` and
+    # its fourth class of that superclass. It names one window class, so the partition holds a
+    # third consecutive time -- and the group is now six labels over four classes, which is the
+    # first time this entry has held a *superclass* whose labels outnumber its classes by more
+    # than one.
+    assert per_name[MECHANISM] == 32
+    assert per_name[MECHANISM] - 8 == 24, "what #406 left the entry holding"
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -541,7 +547,15 @@ WINDOW_CLASSES = (
     # `PlugInDialog` would give PyFiji. The prediction's own test still holds: the fall is
     # the group's size, and a fall of a different size still means a sentence pointed at the
     # wrong class.
-    ("ij.plugin.frame." + "PlugInDialog", 5),
+    #
+    # 5 -> 6 with [#452](https://github.com/aseeber/PyFiji/issues/452), whose
+    # `Image > Adjust > Threshold...` is `ij.plugin.frame.ThresholdAdjuster` — so the group is
+    # 6 labels over **4** classes and the ratio the entry above found for the first time is now
+    # the group's ordinary shape rather than one ticket's. What this arrival adds is a second
+    # kind of member: `ContrastAdjuster` is still the only one of the four that overrides
+    # `run(String)`, and `ThresholdAdjuster` is the only one of the other three with a method
+    # named `run` at all — `:873`'s is `Runnable`'s worker body.
+    ("ij.plugin.frame." + "PlugInDialog", 6),
     ("Control" + "Panel", 2),
     # 4 -> 5 with [#338](https://github.com/aseeber/PyFiji/issues/338): `List Shortcuts`
     # constructs one at `CommandLister.java:83`, which is `Show Info...`' shape and not
@@ -596,7 +610,10 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # fifth time running, which is now the thing this assertion measures: five landings
     # have grown the entry by six labels and none of them has moved the group the built
     # frame answers. The queue's largest entry grows where the built class is not.
-    assert len(still) == 31
+    # 31 -> 32 with #452, a sixth `PlugInDialog` -- and the six are unmoved for the sixth
+    # time running. Six landings have now grown the entry by seven labels and none has moved
+    # the group the built frame answers.
+    assert len(still) == 32
     assert "ROI Manager..." in still
     assert "Record..." in still
     # #356's arrival, and it is `Editor`'s ninth. Named here rather than left to the
@@ -623,10 +640,10 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
             grouped.setdefault(klass, []).append(label)
     assert doubled == [TWO_WINDOWS], doubled
     assert {klass: len(labels) for klass, labels in grouped.items()} == dict(WINDOW_CLASSES)
-    # 31 labels, 32 memberships -- the one-label difference is still `TWO_WINDOWS` and
-    # nothing else, which is what #451's three arrivals leave standing: each of their
-    # sentences names one class, and they name the same one.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 32
+    # 32 labels, 33 memberships -- the one-label difference is still `TWO_WINDOWS` and
+    # nothing else, which is what #451's three arrivals and #452's one leave standing: each
+    # of their sentences names one class, and all four name the same one.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 33
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
         "the frame this ticket built answers six of the entry -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 10, (

@@ -943,27 +943,77 @@ POPULATION_FLOOR = 350
 #: `docs/wayfinder/projector-reference.tsv` measures both arms and both directions: the 8-bit
 #: interpolate case walks past the first raise and the single-channel hyperstack past the
 #: second.
-#: **127 -> 128 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row —
-#: `Analyze ▸ Tools ▸ Scale Bar...`. A ninth entry of the same shape, and **the first whose
-#: absence does fire on the row's measured cell**. `ij1/scale_bar.py` names one absence
-#: reachable from `run`: `draw_overlay_on_processor`, the `useOverlay` **off** arm
-#: (`ScaleBar.java:614-655`), refused because it rasterizes the label through
-#: `ImageProcessor.drawString`. The default configuration has `useOverlay` true, so a click
-#: builds `Roi`s and never reaches it — which is what the module and
-#: `docs/wayfinder/scale-bar-rows.md` §5 measure. But `askUserConfiguration:230-233` replaces
-#: the configuration under `IJ.isMacro()` and forces `useOverlay` false, and `IJ.isMacro()`
-#: is `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-441`), which
-#: `IJ.run(command, options)` sets for the call (`IJ.java:324`). `tools/command_effects.js`
-#: drives every row through that door (`:2334`), so `command-effects.tsv:371`'s cell was
-#: recorded **on the refused arm**: `img.px` changes on both specimens (`d3ad2131>ef356318`
-#: on 8-bit, `95e1f19c>eb06a0c0` on 16-bit), which the overlay arm cannot do.
+#: **127 -> 128 with [#429](https://github.com/aseeber/PyFiji/issues/429)**, one row —
+#: `Analyze ▸ Tools ▸ Analyze Line Graph`. A ninth consecutive entry of the same shape, and the
+#: first whose absence is reachable on **every** input rather than on a condition: every entry
+#: above it named a pixel type, a checkbox, a selection or a window list that decides whether
+#: the raise fires, and `ij1/line_graph_analyzer.py`'s single raise fires on any image with a
+#: foreground pixel in it. So this one is not an upper bound at all — it is the exposure being
+#: exactly what it says.
 #:
-#: So every entry above could say *neither can fire on this row's measured cell*, and this
-#: one cannot. The row is `runs` in the partition because the click is transcribed; the
-#: harness's cell is the macro's, and the pixels it burned are the rasterizer this port does
-#: not have. That is the blind spot this bound exists to count, arriving for the first time
-#: as a row whose reference and whose click took different arms of one `if`.
-ROW_EXPOSURE = 128
+#: **And it fires on this row's measured cell**, which no entry above it does.
+#: `command-effects.tsv:368` is `OK` on both specimens with a plot window up, and PyFiji
+#: raises on both. That is stated in `docs/wayfinder/line-graph-rows.md` §1a as the price of
+#: the ticket's decision rather than left for this pin to be the only place it appears: the
+#: alternative was a `MENU_GAPS` door, which does not reproduce those two cells either and
+#: additionally puts 315 graded cells of tracing out of a click's reach.
+#:
+#: The one arm that is **not** exposed is the row's quiet ending: `:144-145` returns before the
+#: plot is named when no foreground pixel is found, so an image with nothing in it finishes
+#: normally. `empty` is that specimen and it reads `outcome=NONE` on both sides.
+#: **128 -> 129 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, one row —
+#: `Image ▸ Color ▸ Make Composite`. A tenth consecutive entry of the same shape, and the
+#: first whose absence is decided by **neither the image nor the dialog** but by whether the
+#: image has a window at all. `ij1/composite_converter.py`'s two raises are the same
+#: sentence (`NEXT_LOCATION_ABSENT`, `ij.gui.ImageWindow.setNextLocation`) at `:33` and
+#: `:72-73`, each under ij1's own `loc != None` guard, and both are reachable from `run` with
+#: nothing in between that this tool reads as a gate.
+#:
+#: **It cannot fire on this row's measured cell and it fires on every click in the
+#: application**, which is the opposite way round from every entry above. Those name a pixel
+#: type, a checkbox, a selection or a window list that has to be *arranged* for the raise to
+#: happen; here the raise happens whenever the image is on screen and is skipped exactly
+#: where a measurement can be taken — `command-effects.tsv:172` is `OK` on both specimens
+#: because a driven Fiji's `getWindow()` answers non-null and `IJ.run` never reaches this
+#: port, and `docs/wayfinder/composite-converter-reference.tsv` is `OK` on all 26 drives
+#: because a `jjs` JVM has no windows. So this pin is measuring a row whose exposure is a
+#: property of *the session* and not of the input, which is the fourth kind of thing to
+#: decide this bound and the first that no reference can vary.
+#:
+#: `docs/wayfinder/composite-converter-rows.md` §6 states it as the price of the ticket's
+#: decision rather than leaving this pin to be the only place it appears — the alternative
+#: was a `MENU_GAPS` door, which would have refused the two arms that touch no window at all
+#: (`:16-23`'s already-a-composite return and `:77-78`'s error) and put 967 graded cells out
+#: of a click's reach.
+#: **129 -> 130 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row —
+#: `Analyze ▸ Tools ▸ Scale Bar...`. An eleventh consecutive entry of the same shape, and the
+#: **second** whose absence fires on the row's measured cell: #429's entry above is the first,
+#: and the two get there by opposite routes, which is what this one is worth.
+#:
+#: `ij1/scale_bar.py` names one absence reachable from `run`: `draw_overlay_on_processor`, the
+#: `useOverlay` **off** arm (`ScaleBar.java:614-655`), refused because it rasterizes the label
+#: through `ImageProcessor.drawString`. The default configuration has `useOverlay` true
+#: (`:785`), so a click builds `Roi`s and never reaches it — which is what the module and
+#: `docs/wayfinder/scale-bar-rows.md` §5 measure. But `askUserConfiguration:230-233` replaces
+#: the configuration wholesale under `IJ.isMacro()` and forces `useOverlay` false, and
+#: `IJ.isMacro()` is `macroRunning || Interpreter.getInstance()!=null`, which
+#: `IJ.run(command, options)` sets for the call (`IJ.java:324`). `tools/command_effects.js`
+#: drives every row through that door, so `docs/wayfinder/command-effects.tsv:371`'s cell was
+#: recorded **on the refused arm**: `img.px` changes on both specimens
+#: (`d3ad2131>ef356318` on 8-bit, `95e1f19c>eb06a0c0` on 16-bit), which the overlay arm
+#: cannot do.
+#:
+#: So #429's fires on its measured cell because it fires on *everything* — its raise has no
+#: condition at all — and this one fires on its measured cell because the harness and the user
+#: take **different arms of one `if`**. The first is an absence with no gate; the second is an
+#: absence whose gate the instrument itself flips. Every entry above #429 could say *neither
+#: absence can fire on this row's measured cell*, and the reason was always a pixel type, a
+#: checkbox, a selection, a window list or a session — something *in front of* the row. This is
+#: the first time the reason is the **measuring apparatus**, and it is the blind spot this
+#: bound exists to count arriving in the one form no reference table can correct for: the row
+#: is `runs` in the partition because the click is transcribed, and the cell beside it in
+#: `command-effects.tsv` is not a cell about that arm.
+ROW_EXPOSURE = 130
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

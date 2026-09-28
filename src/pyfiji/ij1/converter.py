@@ -248,7 +248,10 @@ class Converter:
             # transcribed rather than refused, and what it reaches is that module's own
             # composite refusal (`rgb_stack_converter.BLEND_ABSENT`) one call further in.
             # The boundary `convert_to_rgb_hyperstack` hits at `ij.plugin.
-            # CompositeConverter` (#357) is the same shape and is still a row away.
+            # CompositeConverter` (#357) was the same shape and was *"still a row away"*
+            # until that row landed; it is a call now too, for the same reason and in the
+            # same commit. Two rows, one rule: #388's *building a class retires every
+            # sentence that named it*.
             #
             # **`stack.isHSB32()` is missing from `:19`'s test and that is ij1's**, not a
             # transcription slip: the other three are all there, so a composite HSB-32

@@ -244,11 +244,16 @@ def wrap(imp, mode=COLOR, channels=None,
       `"RGB stacks not supported"` for a stack of them, which a two-channel merge of an RGB
       source reaches: measured, one reference row. It stayed absent for three tickets
       because #43's three call sites all exclude 24-bit by channel count.
-    * **`:62-63`, `channels = stackSize` for a single-channel stack.** Guarded on
-      `!imp.dimensionsSet`, a field PyFiji does not have because ADR 0007's shape cannot
-      contradict its data. All three call sites require more than one channel, so the arm
-      has no case — and inventing `dimensionsSet` to express one would be inventing the
-      field the ADR removed.
+    * ~~**`:62-63`, `channels = stackSize` for a single-channel stack.**~~ **BUILT BY
+      [#357](https://github.com/aseeber/PyFiji/issues/357)**, which is what made it
+      reachable. This entry used to say the arm had no case, because all three of #43's
+      call sites require more than one channel, and that inventing `dimensionsSet` would be
+      inventing the field ADR 0007 removed. Both halves were wrong by one row:
+      `CompositeConverter.run:47` hands the constructor a **single-channel** stack whenever
+      `IJ.macroRunning()` is true, and `dimensionsSet` is not a dimension — it is a record
+      of whether anyone declared the axes, which is a fact about history that the shape
+      cannot supply. `image_plus.ImagePlus.dimensions_set` carries it; one writer
+      (`ImagePlus.java:1290`), one reader (this line).
     * **`:86-90`, the `active[]` flags.** Which channels are *shown* in a composite blend:
       all of them in COMPOSITE, channel 1 alone otherwise. Read only by `updateImage`'s
       blend, which PyFiji has no renderer for — see the module docstring.
@@ -257,6 +262,13 @@ def wrap(imp, mode=COLOR, channels=None,
       constructor is re-copying them off the old object, and there is no old object here.
     * **`:93-94`, `setRoi`/`setOverlay`.** Same: the wrap is carrying them across to a new
       object, and PyFiji mutates the one it has.
+
+    **Those last two are `wrap`'s and not the constructor's**, and
+    [#357](https://github.com/aseeber/PyFiji/issues/357) is where the difference started to
+    matter: *there is no old object here* is true of this function and false of
+    `new_composite` below, which builds a sibling and therefore carries all four of
+    `:83-86` and `:93-94` across. Read the four bullets as *unreachable through this door*
+    rather than as *untranscribed in this file*.
     """
     if mode < COMPOSITE or mode > GRAYSCALE:            # :45-46
         mode = COLOR
@@ -269,6 +281,8 @@ def wrap(imp, mode=COLOR, channels=None,
         if channels == 1:                               # :60-61
             channels = 3
     stack_size = imp.stack_size()                       # :59
+    if channels == 1 and stack_size <= MAX_CHANNELS and not imp.dimensions_set:
+        channels = stack_size                           # :62-63
     if channels < 1 or stack_size % channels:           # :64-65
         raise ValueError(f"stacksize not multiple of channels: {stack_size} % "
                          f"{channels}")
@@ -298,6 +312,109 @@ def wrap(imp, mode=COLOR, channels=None,
     if channels != stack_size:                          # :95-96
         imp.open_as_hyperstack = True
     return imp
+
+
+def new_composite(imp, mode=COLOR, channels=None,
+                  channel_luts=(), display_ranges=()):
+    """`new CompositeImage(imp, mode)` **as a second object**, `:44-97` — and #357 is the
+    ticket `wrap`'s docstring said would own this.
+
+    `wrap` above returns the image it was handed, on ADR 0007's grounds that nothing
+    observable read an image's identity. `Image ▸ Color ▸ Make Composite` reads it: `run`
+    hides the argument and shows the result (`CompositeConverter.java:71`, `:76`), so a table
+    that records *which object is in front and what happened to the other one* can tell one
+    object from two. `docs/wayfinder/composite-converter-reference.tsv`'s `cur.same` column
+    is that reading, and it is `false` on all fourteen cases that reach the constructor —
+    beside a `src.composite` of `false`, which says the source ij1 left behind is **still a
+    plain image**.
+
+    So this is `wrap` over a sibling rather than a third transcription of `:44-97`: the body
+    is one call, and what is here is the seven statements of the constructor that only make
+    sense once there are two objects to carry something between.
+
+        stack2 = imp.getImageStack();                    // :58, the SAME stack
+        setStack(imp.getTitle(), stack2);                // :75
+        setCalibration(imp.getCalibration());            // :76
+        setFileInfo(imp.getOriginalFileInfo());          // :77-82
+        setProperty("Info", imp.getProperty("Info"));    // :83-85
+        setProperties(imp.getPropertiesAsArray());       // :86
+        setRoi(imp.getRoi());                            // :93
+        setOverlay(imp.getOverlay());                    // :94
+
+    **The stack is shared and not copied**, which is the half a reader is most likely to get
+    wrong: `stack2` is the argument's own `ImageStack` for everything but the 24-bit arm, so
+    the two images draw the same pixels and a write through either is seen by both. The
+    sibling is therefore built over `imp.planes` — the same `PlaneSource` object — and
+    `set_dimensions` rebinds the *field* rather than the source (`image_plus.py:1155`), which
+    is what lets the composite be `2,1,1` while the image it came from is still `1,2,1`.
+    `g8z2` is the case that says so.
+
+    **Slice labels are copied and ij1 shares them.** `ImagePlus.set_slice_label` replaces the
+    list rather than writing into it (`image_plus.py:1602-1603`), so sharing the object here
+    would not reproduce ij1's sharing anyway; what is reproduced is the state at the moment
+    of the call, which is all this row can observe — `:49-53`'s three labels are written
+    before `:64` and nothing writes one afterwards.
+
+    `luts` are **not** carried across: `setupLuts` inside `wrap` builds the channel palettes
+    from scratch, which is `:87-91`'s own order, and `copy_luts` is the separate method for a
+    caller that wants the source's.
+    """
+    from pyfiji.ij1.image_plus import ImagePlus
+
+    out = ImagePlus(imp.title, imp.planes, imp.image_type,          # :75
+                    calibration=imp.calibration)                     # :76
+    out.slice_labels = (list(imp.slice_labels)
+                        if imp.slice_labels is not None else None)
+    # `:77-82` is `setFileInfo(imp.getOriginalFileInfo())`, and the two lines inside the
+    # `fi!=null` guard read `fi.displayRanges` and `fi.channelLuts` into the fields
+    # `setup_luts` takes as parameters here — which is `wrap`'s own docstring's reason for
+    # having them as parameters, so they stay the caller's to pass.
+    out.file_info = imp.file_info
+    info = imp.get_property("Info")                                  # :83
+    if info is not None:                                             # :84-85
+        out.set_property("Info", info)
+    out.props = dict(imp.props)                                      # :86
+    out.roi = imp.roi                                                # :93
+    out.overlay = imp.overlay                                        # :94
+    # **`:62`'s `imp.dimensionsSet` is the ARGUMENT's flag**, read off the image handed to
+    # the constructor rather than off the object being built — and `wrap` below reads it off
+    # the object it is wrapping, which here is the sibling. Carrying it across is what makes
+    # those two the same question. `g8t3` is the case that says so: three planes declared as
+    # three frames come back `1,1,3` with `openAsHyperStack` true, and the same three planes
+    # with the flag unset come back `2,1,1`-style channels-first.
+    out.dimensions_set = imp.dimensions_set
+    if channels is None:
+        channels = imp.n_channels                                    # :48
+    return wrap(out, mode, channels, channel_luts, display_ranges)
+
+
+def reset(imp):
+    """CompositeImage.reset, `:630-635` — a clamp and a rebuild.
+
+        int nChannels = getNChannels();
+        if (nChannels>MAX_CHANNELS && getMode()==COMPOSITE)
+            setMode(COLOR);
+        setup(nChannels, getImageStack());
+
+    `setup` (`:130-145`) is `setupLuts(channels)` plus the `cip[]` cache ADR 0007's plane
+    source replaces, so the rebuild is `setup_luts` — **the same eager form
+    `complete_reset` above is**, and for its stated reason.
+
+    **`setup`'s first arm is unreachable from this method's one caller.** `:131-135` returns
+    early, dropping the LUTs, when slice 1 is a `ColorProcessor`; the caller is
+    `CompositeConverter.run:66`, guarded by `imp.getBitDepth()!=8`, and the only bit depth
+    that arm can see is 16 or 32 — a 24-bit image took the branch nine lines above it
+    (`:28`). Named rather than written, because a transcription of it here would be a branch
+    with no case, and `complete_reset`'s docstring already carries what `lut = null` means.
+
+    The clamp is not the constructor's. `:66-67` turns a nine-channel COMPOSITE into COLOR
+    **on the way in**; this one does it to an image whose channel count a later
+    `setDimensions` widened, which is why both exist.
+    """
+    channels = imp.n_channels                                       # :631
+    if channels > MAX_CHANNELS and imp.display_mode == COMPOSITE:   # :632-633
+        set_mode(imp, COLOR)
+    setup_luts(imp, channels)                                       # :634, `setup`
 
 
 def rgb_stack_of(imp):
@@ -332,6 +449,13 @@ def rgb_stack_of(imp):
     volume = np.stack([r, g, b])
     out = ImagePlus(imp.title, volume.reshape(1, 1, 3, imp.height, imp.width), GRAY8)
     out.calibration = imp.calibration
+    # `stack.addSlice("Red", r)`, `"Green"`, `"Blue"` (`:465-467`) — **three labels, and
+    # they were missing until [#357](https://github.com/aseeber/PyFiji/issues/357)**. The
+    # quoted Java above has carried them since #90 and the transcription dropped them,
+    # which nothing could see: #90's reference reads a merged stack's labels off
+    # `RGBStackMerge`, and this arm's output only becomes a *named* stack once a row shows
+    # it. `cur.labels` on `rgb1` is the cell that found it, on all four of its cases.
+    out.slice_labels = ["Red", "Green", "Blue"]
     return out
 
 

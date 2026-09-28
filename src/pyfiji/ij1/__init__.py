@@ -140,14 +140,19 @@ exactly one module here:
                                             IFD chain. Its constructor computes everything
                                             and **edits its caller's FileInfo** — #89)
     file_saver.py        ij/io/FileSaver.java  (**PyFiji's first writer.** The two TIFF
-                                            path arms and `getDescriptionString`; the
-                                            no-argument arm refuses at `ij.io.SaveDialog`,
-                                            an ROI or overlay at `ij.io.RoiEncoder`, and
-                                            the other ten formats by name — #89)
+                                            path arms, `getDescriptionString` and — since
+                                            #482 — `getPath`; the other ten formats refuse
+                                            by their own encoder's name and `save()` whole
+                                            — #89, #482)
+    save_dialog.py       ij/io/SaveDialog.java  (`OpenDialog`'s writing sibling: both
+                                            constructors, `isMacro`, `setExtension` and the
+                                            AWT arm over `ui/save_dialog`. The class
+                                            eighteen menu labels stopped at — #482)
     writer.py            ij/plugin/filter/Writer.java  (eleven `File ▸ Save As` rows in one
                                             `arg.equals` chain, one arm built. #106 built
-                                            the runner, so the row now waits on
-                                            `ij.io.SaveDialog` alone — #89, #106)
+                                            the runner and #482 the chooser, so `Tiff...`
+                                            runs and the other ten name their encoders
+                                            — #89, #106, #482)
     lut.py               ij/process/LUT.java
     calibration.py       ij/measure/Calibration.java
     prefs.py             ij/Prefs.java  (reads IJ_Prefs.txt; ADR 0011)

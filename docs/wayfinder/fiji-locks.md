@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 55 |
+| neither | nothing shared | 68 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -716,6 +716,307 @@ entry adds to the family: every oracle before it had only the second.
 `finally` between them, so the flag is one of the things every case reads afterwards;
 `useInvertingLut.unloaded` records what an unloaded JVM answered before any case ran. Findings
 in `docs/wayfinder/projector-rows.md`.
+
+*53 → 54 with [#387](https://github.com/aseeber/PyFiji/issues/387)*, a **twenty-fifth**
+consecutive **neither**, and the first whose oracle **writes** into a static rather than reading
+one. `tools/stack_combiner_reference.js` drives `StackCombiner.combineHorizontally` and
+`combineVertically` — not `run`, because `showDialog:140` opens on
+`WindowManager.getIDList()` and that list is fed by `addWindow(Window)`, which takes a peer, so
+the click is the one member of this family that a headless JVM genuinely cannot reach. What it
+does instead is plant `Toolbar.backgroundColor` by reflection for half its cases: the bare JVM's
+background is black, the fill under test writes index 0 on a grey ramp, and
+`ip.createProcessor` has already written zeros there — so on the default the statement and its
+absence are the same pixels.
+
+**That makes the plant part of the measurement rather than part of the setup**, which is the
+`prefs.loaded` family's third form after #374's colours and #409's option word and is why the
+env table carries *two* cells for it: `toolbar.background.unloaded` says what the machine would
+have answered and `toolbar.background.restored` says the oracle put it back, and `--measure`
+refuses when the two disagree. The setter is avoided on purpose —
+`Toolbar.setBackgroundColor:964-968` also calls `repaintTool` and `ColorPicker.update`, two more
+chances for a headless JVM to reach for a peer — so the field is written directly and this
+entry's whole claim to *neither* rests on that. Findings in
+`docs/wayfinder/stack-combiner-rows.md`.
+
+*54 → 55 with [#410](https://github.com/aseeber/PyFiji/issues/410)*, a **twenty-sixth**
+consecutive **neither**, and the first in this bucket whose oracle **writes 34 files to disk**.
+`tools/avi_writer_reference.js` calls `AVI_Writer.writeImage(imp, path, compression, quality)`
+once per specimen per compression and reads every byte back. It touches no window — the chooser
+and the compression dialog are both in `run`, which it never calls — but it is the first entry
+here for which *"nothing shared"* has to be a claim about the **filesystem** rather than about
+the screen or the preference table. The answer is `build/avi-writer-out/`, which is gitignored,
+outside the `build/` path the `fiji-session` lock protects, and named per specimen so two runs
+of the same oracle overwrite each other rather than interleaving.
+
+**And the classification would be wrong for two of its three arms if they ran anywhere else.**
+The PNG and JPEG cases go through `javax.imageio`, which loads the JDK's image-writer service
+providers — a scan of `META-INF/services` on the classpath. Under this launcher that classpath
+is one jar, so the providers are the JDK's own and the bytes are reproducible from the JDK
+version alone; inside a Fiji they would be whatever the plugin jars register. That is not a lock
+question and it is on this list anyway, because it is the same shape as one: *an oracle's answer
+depends on what else is loaded.* Findings in `docs/wayfinder/avi-writer-rows.md`.
+
+*55 → 56 with [#429](https://github.com/aseeber/PyFiji/issues/429)*, a **twenty-seventh**
+consecutive **neither**, and the first in this bucket that calls a method whose own last
+statement **shows a window**. `tools/line_graph_reference.js` drives
+`LineGraphAnalyzer.analyze(imp)` end to end, and `:180` is `plot.show()` — there is no
+`getPlot()` seam the way `ij.plugin.ZAxisProfiler` has one (#409, the twenty-second entry
+above), so every previous answer this bucket has given to *"what about the window"* is
+unavailable. It does not suppress the dialog, because there is no dialog; it does not decline
+to call the method, because the method is the row.
+
+**What it does instead is take the class's own no-window arm, and then make being wrong about
+that arm safe.** `Plot.show():1641` returns without a `PlotWindow` when
+`IJ.macroRunning() && IJ.getInstance()==null`, and `IJ.macroRunning()` is a private static that
+only `IJ.run`, `IJ.open` and `IJ.newImage` write — so `Macro.setOptions` on a renamed thread,
+the fork sixteen entries here use, does **not** move it (`IJ.java:434-436`). The oracle sets the
+field by reflection, which is #447's move one class over. And it additionally sets
+`java.awt.headless` before any AWT class loads, so that a reading of `:1641` that turned out to
+be wrong would throw `HeadlessException` out of the constructor instead of opening a window on
+somebody's desktop. `frames.up` and `windows.open` are recorded in the env table and
+`--measure` refuses a run where either is non-zero.
+
+That pair — *take the arm, and make the other arm harmless* — is the shape this entry adds to
+the list, and it is the honest one for a subject with no seam: every entry above it could
+choose not to reach the window, and this one could only choose what happens if it did.
+Findings in `docs/wayfinder/line-graph-rows.md`.
+
+*56 → 57 with [#408](https://github.com/aseeber/PyFiji/issues/408)*, a **twenty-eighth**
+consecutive **neither**, and it is the entry above with its second guard **taken away**.
+`tools/xy_coordinates_reference.js` drives `XYCoordinates.run("")` end to end, and the row
+builds a `ij.gui.GenericDialog` at `:57` — which `extends java.awt.Dialog`, whose
+`Window.init` opens with `GraphicsEnvironment.checkHeadless()`. So `java.awt.headless`, the
+belt #429 wore under its braces, is **unavailable here**: setting it throws out of the
+constructor and the row is never measured at all. Every earlier entry in this bucket that set
+it could; this is the first subject that forbids it.
+
+**What replaces a guard that cannot be set is a bound on being wrong.** Each of the 26 cases
+runs on its own `Run$_…` thread and the driver `join`s it with a twenty-second timeout; a
+thread still alive when that expires is a thread sitting inside a modal `setVisible(true)`, so
+the driver records `TIMEOUT`, flushes what it has and calls `Runtime.halt(1)`, which takes the
+window with it. The thread also refuses to start the row unless `Macro.getOptions()` is
+non-null **and** contains `path=` — the reading `ij.io.SaveDialog:57-79` turns on, stated as a
+precondition rather than assumed. Being wrong therefore costs twenty seconds of a dialog
+nobody is looking at instead of a session somebody has to come and close.
+
+**And the census cell it writes is a different cell from every entry above.**
+`java.awt.Window.getWindows()` counts **17** here, because a `GenericDialog` is a `Window` and
+each full-image case builds one and `dispose()`s it inside `showDialog` — a disposed window
+stays in that list until it is collected. So the raw count is the number of dialogs the run
+built and says nothing about the screen. `env.windows.open` is `isShowing()` over the same
+list and is **0**; `env.windows.constructed` carries the 17 beside it, and `--measure` refuses
+on the first and reports the second. A guard that had counted the wrong one would have been
+red on a run where nothing was ever shown, which is the failure this pair is written against.
+Findings in `docs/wayfinder/xy-coordinates-rows.md`.
+
+*57 → 58 with [#390](https://github.com/aseeber/PyFiji/issues/390)*, a **twenty-ninth**
+consecutive **neither**, and it is the entry above run twice — which is the whole of what it
+adds. `tools/stack_reducer_reference.js` drives `StackReducer.run("")` under macro options on
+the same terms: no `java.awt.headless`, because `showDialog:44` builds a `GenericDialog` too;
+the same per-case `Run$_…` thread with a twenty-second `join` and a `Runtime.halt(1)` on a
+survivor; the same `isShowing()` count for `env.windows.open`, and the same 0.
+
+**The second run is what settles the cell the first one guessed at.** #408 recorded
+`env.windows.constructed` at **17** and read it as *the number of dialogs the run built*. That
+reading is wrong in a way one run could not show: this oracle builds twelve dialogs on every
+run, and four runs of it — one of them byte-identical in every other cell — answered **12, 9,
+11 and 6**. `java.awt.Window.getWindows()` returns what has not been collected yet, so the
+number is the garbage collector's and not the instrument's. There is therefore **no
+`windows.constructed` cell here**, only the comment at the count saying what was measured and
+why it is not a column, and `--measure` reads two guard rows where #408's reads three. A cell
+that changes without the subject changing is not evidence that a window stayed shut; it is a
+cell that will one day be the only thing standing between a green `--measure` and a dialog on
+somebody's screen. Findings in `docs/wayfinder/stack-reducer-rows.md`.
+
+*58 → 59 with [#450](https://github.com/aseeber/PyFiji/issues/450)*, a **thirtieth**
+consecutive **neither**, and it is the first of the three above whose subject builds no
+`java.awt.Window` at all. `tools/xy_writer_reference.js` drives
+`XYWriter.saveXYCoordinates(imp)` under macro options on the same per-case `Run$_…` thread
+with the same twenty-second `join` and the same `Runtime.halt(1)` on a survivor — but
+`ij.plugin.filter.XYWriter` has no `GenericDialog` in it, and `ij.io.SaveDialog`'s constructor
+returns at `:28-29` before it makes anything, so the run's `Window.getWindows()` is **empty**
+rather than a number the collector decides.
+
+**So the three entries together are the argument for keeping the thread guard where the window
+count cannot be relied on.** #408 read the count as a measurement, #390 showed it was the
+collector's, and this one has nothing to count and keeps the `join` anyway: the bound that
+says no dialog reached the screen is the thread that could not survive one, not the list of
+windows that have not been collected. `env.windows.open` and `env.frames.up` are both 0 here
+and `--measure` still refuses on `threads.timed.out` first. Findings in
+`docs/wayfinder/xy-writer-rows.md`.
+
+*59 → 60 with [#430](https://github.com/aseeber/PyFiji/issues/430)*, a **thirty-first**
+consecutive **neither**, and the first entry in this bucket that starts a `Run$_…` thread
+**twice per case**. `tools/roi_writer_reference.js` drives `RoiWriter.saveRoi(imp)` and then
+drives it again over the same file, because the whole finding of that row is that the second
+save is not the first — so the run takes 48 threads over 24 cases where every entry above it
+takes one apiece, with the same twenty-second `join` and the same `Runtime.halt(1)` on a
+survivor.
+
+**That doubling is the reason to say the bucket is about what an instrument *can* touch and
+not about how much it does.** Nothing changes: `ij.plugin.filter.RoiWriter` has no
+`GenericDialog`, `ij.io.SaveDialog`'s constructor returns at `:28-29`, and the only thing
+either drive opens is a `FileOutputStream` under `build/`. A census keyed on *counts* would
+have had to think about this entry; one keyed on *resources* does not, and this is the first
+arrival that puts the difference on the table. `env.windows.open` and `env.frames.up` are both
+0 and `--measure` refuses on `threads.timed.out` first, unchanged.
+
+There is one more thread per run beyond the 48, and it is worth naming because it was the
+first place in this bucket where an instrument builds the refused mechanism on purpose — #355
+is the second, and calls this one *"the only"* no longer:
+`saveDialogName` constructs a real `ij.io.SaveDialog` under macro options, five times, to
+record what `getFileName()` answers for each basename the cases drive. It takes the macro arm
+like every other `SaveDialog` in this table and returns before it makes a window — which is
+exactly the claim `env.sdname.*` exists to hold down. Findings in
+`docs/wayfinder/roi-writer-rows.md`.
+
+*60 → 61 with [#373](https://github.com/aseeber/PyFiji/issues/373)*, a **thirty-second**
+consecutive **neither**, and the first entry in this bucket that reaches its subject with
+`Field.setAccessible(true)`. `tools/measurements_writer_reference.js` opens six private fields
+of `ij.measure.ResultsTable` — `title`, `delimiter`, `quoteCommas`, `saveColumnHeaders`,
+`precision` and `renameWhenSaving` — because the row's headline finding is about a table
+called something other than `"Results"`, and `title` has no setter at all: `show(String)`
+writes it at `:1070` and needs an `ij.text.TextWindow`.
+
+**That is the reason this entry belongs in the census and not merely in the tally.** The
+public route to the same specimen is `rt.show("My Data")`, which puts a window on the screen
+— an instrument that took it would hold `desktop`, and would be the first `neither` ever to
+have drifted there by accident. Reflection is what keeps the classification true: it reaches a
+window-gated behaviour with no window, and `env.reflect.<field>` records every field it
+opened, so the reach is declared rather than assumed. #338 reached a package-private *method*
+this way and #432 a package-private *field*; this is the same axis on a private one, and it is
+the first time that axis has been what separates the two buckets rather than what made an
+oracle possible at all.
+
+Thirty-five threads over thirty-five cases, one apiece, the same twenty-second `join` and the
+same `Runtime.halt(1)` on a survivor. Nothing here constructs a `java.awt.Window`: every case
+hands a writer a path, so `ij.io.SaveDialog` is never reached, and `IJ.error` with
+`IJ.getInstance()` null prints and returns rather than building a `MessageDialog`.
+`env.windows.open` and `env.frames.up` are both 0 and `--measure` refuses on
+`threads.timed.out` first, unchanged. Findings in
+`docs/wayfinder/measurements-writer-rows.md`.
+
+**61 → 62 with [#355](https://github.com/aseeber/PyFiji/issues/355)**,
+`tools/circular_roi_maker_reference.js`, a **thirty-third** consecutive **neither** — and the
+first
+in the bucket that **constructs ten `java.awt.Dialog`s and still belongs in it.** `ij1`'s
+`GenericDialog` extends `Dialog`, so the `slider` group builds a real one per case to reach
+`addSlider`'s four-argument overload, and the `run` group reaches a second one through
+`CircularRoiMaker.showDialog:37`. None of them is *shown*: nothing calls `showDialog()`
+outside a thread that has `Macro.setOptions` set, and under options `GenericDialog.showDialog`
+disposes at `:1509-1512` instead of going modal.
+
+**A window that exists is not a window that took the screen, and the census cannot tell them
+apart by reading the source.** So this instrument's `--measure` refuses on
+`env.windows.open != 0` as well as on `prefs.loaded` and `ij.instance` — three post-conditions
+where the bucket's other entries carry two, because this is the first one where a peer could
+have been realised by a single missing `if`. Findings in
+`docs/wayfinder/circular-roi-maker-rows.md`.
+
+**62 → 63 with [#357](https://github.com/aseeber/PyFiji/issues/357)**,
+`tools/composite_converter_reference.js`, a **thirty-fourth** consecutive **neither** — and
+the first in the bucket whose membership was **bought by one assignment rather than
+inherited**. `Image ▸ Color ▸ Make Composite` ends three of its four arms in
+`ImagePlus.show()`, and `ImagePlus.java:496` sends that to the headless arm only under
+`(IJ.isMacro() && ij==null) || Interpreter.isBatchMode()`. One of the oracle's two doors sets
+`macroRunning` **false** on purpose — it is the fork the row dispatches on — so without the
+second disjunct thirteen of its twenty-six drives would each have built a real
+`ij.gui.ImageWindow` on this desktop. `Interpreter.batchMode = true` is the statement that
+makes the bucket true, and the paragraph above is why that is worth a sentence: a window that
+exists is not a window that took the screen, and here a window would have been *shown*.
+
+So `env.batchMode` is read back beside `env.windows.open` and `--measure` refuses on both —
+the flag as well as its effect, because a reference taken with the flag false would be a
+reference taken on a screen and the window count alone cannot say it was not merely closed.
+Findings in `docs/wayfinder/composite-converter-rows.md`.
+
+**63 → 64 with [#367](https://github.com/aseeber/PyFiji/issues/367)**,
+`tools/grid_reference.js`, a **thirty-fifth** consecutive **neither** — and the first in the
+bucket that **writes a preference on purpose**. `Grid.saveSettings` is `Prefs.set("grid.options",
+…)` and driving it is one of the seven groups, so the `prefs.loaded` post-condition every other
+entry here reads at *exit* would have called this oracle's own write *"this machine's
+IJ_Prefs.txt arriving"* — #89's check firing on the thing it exists to distinguish from.
+
+So this one reads `prefs.keysBefore` instead, which is the question that check was always
+asking, and adds `prefs.foreign` as the second half: each case removes the key it wrote in its
+own `finally`, and a run that left one is refused. Two post-conditions where the entry above
+carries three and the rest carry two, and they are not weaker — they are the same question
+asked of the moment it can still be answered. Findings in `docs/wayfinder/grid-rows.md`.
+
+**64 → 65 with [#389](https://github.com/aseeber/PyFiji/issues/389)**,
+`tools/stack_plotter_reference.js`, a **thirty-sixth** consecutive **neither** — and the first in
+the bucket that **shows an image on purpose**. `StackPlotter.run:85` is `output.show()` and the
+oracle drives the whole row, so the default path through `ImagePlus.show()` is `:511`'s
+`new StackWindow(this)`: a window, on somebody's desktop, from an instrument in the *neither*
+bucket.
+
+What keeps it here is one reflected call. `Interpreter.setBatchMode(true)` — package-private at
+`Interpreter.java:2182`, so `getDeclaredMethod` plus `setAccessible` — sends `show()` down
+`ImagePlus.java:496-503` into the batch image table instead, and the oracle turns it off again
+before it writes the env row. So this entry carries **four** post-conditions where the rest carry
+two: `windows.open`, `ij.instance`, `prefs.loaded` and `batch.mode`, and the fourth is the one
+that is new. A run that left batch mode *on* would pass the window check and then make the next
+instrument in a shared JVM silently stop showing windows — a hazard whose only symptom is
+success, which is the shape `docs/agents/measuring.md` §1 says to read back rather than assume.
+Findings in `docs/wayfinder/stack-plotter-rows.md`.
+
+**65 → 66 with [#445](https://github.com/aseeber/PyFiji/issues/445)**,
+`tools/stack_labeler_reference.js`, a **thirty-seventh** consecutive **neither** — and it is in
+the bucket for a reason the entry above had to *engineer*. `StackLabeler` is an
+`ExtendedPlugInFilter`, so nothing in the row it measures calls `show()` at all: the class
+draws into an `ImageProcessor` the filter runner already owns, and the oracle constructs its own
+processors and reads pixels back off them. Where #389 needed a reflected
+`Interpreter.setBatchMode(true)` to keep a `show()` off the screen, this one needs nothing,
+because there is no window in the row to suppress.
+
+That makes it the plainer of the two and worth recording as the contrast rather than as another
+tally mark: the *neither* bucket now holds instruments for two different reasons — the row never
+had a window, and the row's window was diverted — and only the second kind owes a post-condition
+about the diversion.
+
+This entry still carries **four**, and they are not #389's four. `stack_labeler_survey.measure`
+reads `windows.open` and `ij.instance` as everything here does, and then `prefs.loaded` and
+`prefs.foreign`, which is #367's pair rather than #389's `batch.mode`. It owes that pair for the
+reason #367 did and one this row makes sharper: `dialogItemChanged:164` **writes** a preference
+key as part of the row under measurement, so a `prefs.loaded` taken from the table's size at exit
+would fire on the oracle's own write. It is therefore read off `keysBefore`, and `prefs.foreign`
+is the half that still asks the question `keysAfter` would have — each case removes what it wrote
+in its own `finally`, and a run that left a key behind is refused. Two instruments in this bucket
+can hold four post-conditions and share only two of them; the count is not the reading, the
+question each one asks is.
+
+One thing it does share with #389 is that the measurement reaches AWT: `getStringWidth` rasterises
+glyphs onto a `BufferedImage`'s `Graphics2D` (`ImageProcessor.java:1615-1620`). That is headless
+Java2D and not a desktop — no window is realised and no pointer is taken — which is why a row
+whose whole finding is *this measurement is a rasterisation* still books neither lock.
+Findings in `docs/wayfinder/stack-labeler-rows.md`.
+
+**66 → 68 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, and it is the **first
+entry here to move this cell by two**. Thirty-seven consecutive landings added one instrument
+each; this one adds `tools/scale_bar_reference.js` and `tools/glyph_ink_reference.js`, a
+thirty-eighth and a thirty-ninth consecutive **neither**, and the second is why the number is
+not one.
+
+`scale_bar_reference.js` is the row's oracle and belongs to the bucket for the plain reason:
+`ScaleBar` builds `Roi`s and rectangles, the oracle constructs its own processors and reads
+geometry back off them, and no arm of the row it measures calls `show()`. It is #445's shape
+rather than #389's — nothing to divert, so nothing to post-condition about a diversion.
+
+`glyph_ink_reference.js` is the new thing, and it is **not an oracle for a row at all**. It
+measures `ImageProcessor.getStringWidth`, which is `max(advance sum, rasterized ink box)`, and
+what it writes is not a reference table but a **shipped asset**:
+`src/pyfiji/ij1/glyph_ink.txt`, the second run-time font table in this package after
+`font_advances.txt`. Every entry above this one classifies an instrument that answers *what did
+ij1 do to this image*; this one answers *what shape is this glyph*, and the census cannot tell
+the two apart because it classifies by what an instrument **takes**, not by what it produces.
+Both take neither lock and both are right to.
+
+That is the distinction worth recording rather than the tally. A bucket that has counted
+thirty-seven oracles in a row now holds something that is not one, and the thing that kept the
+classification correct is that `needs_session()` reads the header's own command line rather than
+guessing from the filename or the output path. Had it inferred from *writes a reference table*,
+the second of these two would have come back UNMARKED — which is #328's failure, one bucket over
+and from the other direction.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

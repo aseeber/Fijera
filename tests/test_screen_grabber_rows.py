@@ -720,15 +720,30 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # with a screen grab — which is the point: the pin is on the *vocabulary*, not on this
     # row's half of it, and the assertion directly above it is what makes this row's half
     # checkable at all.
-    # **37 -> 35 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, the **first
-    # time this line has gone down** and the edit its own comment did not predict. That ticket
-    # built `ij.plugin.ScaleBar`, whose dialog is a 3x2 checkbox grid and a `Remove Scale Bar`
-    # button, so `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel` stopped
-    # being gaps and `test_no_declared_mechanism_is_dead_vocabulary` caught both. The comment
-    # above says the pin is on the *vocabulary* rather than on this row's half of it; a
-    # vocabulary that can only grow would have made that claim untestable in one direction, and
-    # this is the landing that exercised the other.
-    assert len(cs.MECHANISM_NAMES) == 35
+    # **37 -> 38 with [#367](https://github.com/aseeber/PyFiji/issues/367)**, which declared
+    # `ij.gui.ShapeRoi` for `Analyze > Tools > Grid...` — the third edit this line's own
+    # comment predicted, and the first from a ticket whose mechanism is a **selection class**
+    # rather than a window or a widget. Same reading as #318's entry above: the pin is on the
+    # vocabulary and the line above it is what keeps this row's half of it checkable.
+    # **38 -> 46 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, the fourth edit
+    # this line's own comment predicted and the only one so far that is a *net* of two
+    # movements: one name retired and nine declared, because `ij.io.SaveDialog` was built and
+    # the ten `File ▸ Save As` rows behind it came out on nine encoder names. Same reading as
+    # #318's and #367's entries above — the pin is on the vocabulary and the line above it
+    # keeps this row's half checkable — with one addition this commit makes visible for the
+    # first time: **the vocabulary can shrink**, so a pin that only ever went up was recording
+    # a habit rather than a rule.
+    # **46 -> 44 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, the **first
+    # time this line has gone down on its own** and the edit its own comment did not predict.
+    # The entry above is the nearest and it is not the same: #482 retired a name and declared
+    # nine, so the shrink was arithmetic inside a net gain. This one retires two and declares
+    # nothing. `ij.plugin.ScaleBar`'s dialog is a 3x2 checkbox grid and a `Remove Scale Bar`
+    # button, so building that row built `GenericDialog.addCheckboxGroup` and
+    # `GenericDialog.enableYesNoCancel` and `test_no_declared_mechanism_is_dead_vocabulary`
+    # retired both. The comment above says the pin is on the *vocabulary* rather than on this
+    # row's half of it; a vocabulary that could only ever go up would have made that claim
+    # untestable in one direction, and this is the landing that exercised the other.
+    assert len(cs.MECHANISM_NAMES) == 44
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

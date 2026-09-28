@@ -665,9 +665,16 @@ class Roi:
     #: question for two of the three families and silently says "no" for the third, which
     #: is how a spline-fitted polygon would have been re-encoded 32 bytes short.
     #:
-    #: `Line` sets it in its own constructor, so every line reports `True` and no byte
-    #: depends on it: `RoiEncoder.java:162`'s gate is `subPixelResolution() && (type==rect
-    #: || type==oval)`, and a line fails the second half.
+    #: Every line reports `True` and no byte depends on it: `RoiEncoder.java:162`'s gate is
+    #: `subPixelResolution() && (type==rect || type==oval)`, and a line fails the second half.
+    #:
+    #: **But not because `Line` sets this field**, which is what this comment said until
+    #: [#450](https://github.com/aseeber/PyFiji/issues/450) and is the opposite of the
+    #: mechanism: `Line`'s constructors reach the *integer* `Roi` one (`Line.java:33-42`) and
+    #: never touch `subPixel`, so the field is `False` on every line ij1 builds and
+    #: `Line.java:654-657` overrides the **reader** with a literal `return true`.
+    #: `PointRoi.java:614-617` is the second such override. Read them through
+    #: `sub_pixel_resolution` below and this field only where ij1 reads the field.
     sub_pixel: bool = False
     #: `RoiDecoder`'s subtype (`:93-98`), kept because two subtypes decode to an
     #: **inherited** runtime type and are otherwise indistinguishable from plain
@@ -768,6 +775,33 @@ class Roi:
         if width > 0.0:                                       # :2076-2078
             self.scale_stroke_width = True
         self.stroke_width = width
+
+    def set_fill_color(self, colour):
+        """`Roi.setFillColor(Color)`, Roi.java:1984-1988 — **and it clears the other one.**
+
+            fillColor = color;
+            if (fillColor!=null && (isArea()&&!(this instanceof TextRoi)))
+                strokeColor = null;
+
+        Two fields, not one, and the second assignment is the whole reason this is a method:
+        **an area selection cannot carry a fill colour and an outline colour at the same
+        time.** A line can — `isArea()` is false for it — so the same two setters in the same
+        order leave two different objects behind depending on what was drawn.
+
+        That is a byte and not a display detail. `RoiEncoder.java:296-301` writes
+        `STROKE_COLOR` and `FILL_COLOR` as two independent `putInt`s, so a `Roi` carrying both
+        produces a blob ij1 can make for a line and **cannot** make for a rectangle — which is
+        what a plain `roi.fill_color = …` assignment was quietly able to build here until
+        [#430](https://github.com/aseeber/PyFiji/issues/430) measured the pair.
+        `fill` and `linefill` in `docs/wayfinder/roi-writer-reference.tsv` are the two cases.
+
+        NOT TRANSCRIBED: the `instanceof TextRoi` exemption, for `text_roi.py`'s reason —
+        PyFiji's one `Roi` has no text subclass to be an instance of, and `roi_decoder`
+        refuses the subtype on the way in.
+        """
+        self.fill_color = colour                                  # :1985
+        if colour is not None and self.is_area():                 # :1986
+            self.stroke_color = None                              # :1987
 
     def color(self):
         """Roi.getStrokeColor falling back to Roi.getColor — the per-Roi colour
@@ -920,6 +954,124 @@ class Roi:
         return (float(self.x), float(self.y),                     # :503
                 float(self.width), float(self.height))
 
+    def sub_pixel_resolution(self):
+        """`Roi.subPixelResolution()`, Roi.java:2367-2369 — **and the two classes that
+        answer it with a literal instead of the field.**
+
+            Roi.java:2367-2369       return subPixel;
+            Line.java:654-657        return true;      // "Always returns true."
+            PointRoi.java:614-617    return true;      // "Always returns true."
+
+        So this is not `sub_pixel` under another name, and a caller that reads the field
+        where ij1 calls the method gets the wrong answer for two of the eleven selection
+        types. It is not a distinction with no consequence: `Line`'s own constructors never
+        touch the field — `Line(int,int,int,int)` delegates to the double form, which opens
+        `super((int)(ox1+0.5), (int)(oy1+0.5), 0, 0)`, the **integer** `Roi` constructor
+        (`Line.java:27-42`) — so every line in the tree carries `subPixel == false` and
+        reports `true`, and `PointRoi` reaches the field-setting float constructor but would
+        report `true` either way.
+
+        [#450](https://github.com/aseeber/PyFiji/issues/450) is the ticket that needed it.
+        `XYWriter.saveXYCoordinates:48` forks the whole row on this one call, so a line drawn
+        at whole pixels on an uncalibrated image writes `1.0000\\t1.0000` where a rectangle at
+        the same coordinates writes `1\\t1` — measured as `line` against `rect` in
+        `docs/wayfinder/xy-writer-reference.tsv`, and `env.roi.line` is `true` beside
+        `env.roi.rect`'s `false`.
+
+        **`roi_encoder.py:279` reads the field and is right to**, which is worth stating
+        because it looks like the drift this method exists to stop. `RoiEncoder.java:162`'s
+        gate is `subPixelResolution() && (type==rect || type==oval)`, and neither class that
+        lies about the predicate can pass the second half — `POINT` is refused by name at
+        `roi_encoder.py:294-299` and `LINE` is not in the pair — so the two spellings cannot
+        disagree about a byte. The field is also what `:82-83`'s overflow promotion writes,
+        and that is a field and not a method.
+
+        The `sub_pixel` field's own comment used to say *"`Line` sets it in its own
+        constructor"*. The outcome it drew from that was right and the mechanism was not, and
+        the difference is this method: nothing sets it, and `Line` overrides the reader.
+        """
+        if self.type in (LINE, POINT):                            # Line:655, PointRoi:616
+            return True
+        return self.sub_pixel                                     # :2368
+
+    def enable_sub_pixel_resolution(self):
+        """`Roi.enableSubPixelResolution()`, Roi.java:2638-2641 — two assignments.
+
+            bounds = new Rectangle2D.Double(getXBase(), getYBase(),
+                                            getFloatWidth(), getFloatHeight());
+            subPixel = true;
+
+        The four getters are `getFloatBounds`' four fields read one at a time
+        (`:2611-2623`, `:2596-2606`), so `float_bounds` above answers all of them and the
+        first statement is a promotion of the integer box **only when there is no float box
+        already** — on a selection that has one it rewrites `bounds` with itself.
+
+        **Its one caller in the tree is a writer, and that is the whole reason this method is
+        worth having as a method.** `RoiEncoder.java:82-83` calls it on any selection whose
+        box reaches past 60000, where the format's signed shorts would wrap — so *saving a
+        ROI changes the ROI*, and a port that promoted into a local would write ij1's bytes
+        and leave a different selection behind. `roi_encoder._write` calls this, and the
+        `huge` case of `docs/wayfinder/roi-writer-reference.tsv` is the measurement: it grades
+        the selection after the save as well as the file
+        ([#430](https://github.com/aseeber/PyFiji/issues/430)).
+        """
+        self.bounds = self.float_bounds()                         # :2639
+        self.sub_pixel = True                                     # :2640
+
+    def polygon(self):
+        """`Roi.getPolygon()`, Roi.java:558-570 — **the outline as ints**, and its three
+        overrides.
+
+            Roi.java:558-570          the four corners of the *integer* box
+            OvalRoi.java:317-334      the mask, traced by a Wand
+            PolygonRoi.java:1549-1571 its own vertices, rounded if they are floats
+            Line.java:498-501         toIntR of getFloatPolygon
+
+        `float_polygon` below is the other half and the two are **not** one outline at two
+        precisions. `Roi.getPolygon` on a sub-pixel rectangle answers the corners of the
+        enclosing int box, so `new Roi(3.25,2.5,7.5,5.25)` gives `3,2;11,2;11,8;3,8` where
+        its float polygon gives `3.25,2.5;10.75,2.5;…`; an oval's int outline is a staircase
+        of mask corners and its float one is an ellipse through `ShapeRoi`. Both readings are
+        `env.poly.<kind>` and `env.fpoly.<kind>` in `docs/wayfinder/xy-writer-env.tsv`, eleven
+        selections apiece, and `tools/xy_writer_survey.py --compare` grades every one.
+
+        **The polygon family's two arms differ by more than a rounding**, which is the arm
+        that would have been guessed wrong: ij1 keeps `xpf` *relative to `getXBase()`* and
+        `getPolygon` rounds the relative value and then adds the **integer** `x`, so the two
+        offsets are not the same number. PyFiji keeps `xs`/`ys` absolute (see the class
+        docstring), so the relative value has to be reconstructed before it is rounded —
+        `toIntR(abs - base) + x` and never `toIntR(abs)`. `polyf` is the case that tells them
+        apart: `2.5, 11.25, 6.75` off a base of `2.5` and an `x` of `2` answers `2, 11, 6`,
+        where rounding the absolute values answers `3, 11, 7`.
+        """
+        if self.type == OVAL:                                     # OvalRoi:317-334
+            return oval_polygon(self.x, self.y, self.width, self.height)
+        if self.type == LINE:                                     # Line:498-501
+            xs, ys = line_polygon(self)
+            return to_int_r(xs), to_int_r(ys)
+        if self.xs:                                               # PolygonRoi:1549-1571
+            if self.sub_pixel:                                    # `xpf!=null`, :1556-1558
+                base_x, base_y = self._float_base()
+                return ([v + self.x for v in to_int_r([v - base_x for v in self.xs])],
+                        [v + self.y for v in to_int_r([v - base_y for v in self.ys])])
+            return [int(v) for v in self.xs], [int(v) for v in self.ys]   # :1560-1562
+        x, y, w, h = self.x, self.y, self.width, self.height       # :560-568
+        return [x, x + w, x + w, x], [y, y, y + h, y + h]
+
+    def _float_base(self):
+        """`(getXBase(), getYBase())`, Roi.java:2611-2623 — `bounds` if there is one, else
+        the integer origin.
+
+        Two readers, both of them the polygon family's: `polygon` above subtracts it to get
+        back the relative `xpf` ij1 stores, and `float_polygon` below adds it back. A private
+        rather than a pair of methods because `float_bounds` above already answers the same
+        question for every other caller and this is the one place the *origin* alone is
+        wanted.
+        """
+        if self.bounds is not None:
+            return float(self.bounds[0]), float(self.bounds[1])
+        return float(self.x), float(self.y)
+
     def float_polygon(self):
         """`Roi.getFloatPolygon()`, Roi.java:572-593 — **the outline, as `(xs, ys)` floats.**
 
@@ -933,17 +1085,39 @@ class Roi:
           * `Roi.getPolygon()` (`:558-570`) is the four corners of the box — the arm a
             rectangle takes, and the one `RoiScaler` scales for `Overlay.scale`;
           * `PolygonRoi.getFloatPolygon()` (`:1575-1596`) returns its own vertices, which
-            are `xs`/`ys` here;
-          * `OvalRoi.getPolygon()` **traces the mask** (`OvalRoi.java:333-372`), so an oval's
-            outline is a staircase of up to `4*(w+h)` points and not an ellipse — refused
-            below rather than approximated by a box, because a scaled oval that came back as
-            a rectangle would be a wrong picture and not a missing one;
-          * `Line.getFloatPolygon()` is the two endpoints, and `RoiScaler` builds its own
-            two-point polygon for a line anyway (`RoiScaler.java:64-73`).
+            are `xs`/`ys` here — absolute on this side and `xpf + getXBase()` on ij1's, which
+            is the same number by two routes (`polygon` above is where the two routes part);
+          * `OvalRoi.getFloatPolygon()` (`OvalRoi.java:337-339`) is **not** the mask trace its
+            `getPolygon` is: it builds a `ShapeRoi` from an `Ellipse2D.Double` grown by
+            `0.0008` on each axis and flattens that, so ij1 answers a 24-point ellipse where
+            the int accessor answers a 20-point staircase. Refused, and refused by the right
+            name — `env.fpoly.oval` is the measurement of what is missing, and the oval is the
+            one selection whose two accessors disagree about the *shape* and not the
+            precision;
+          * `Line.getFloatPolygon()` (`Line.java:509-539`) is the two endpoints, or the four
+            corners of the band when the stroke is wider than one — `line_polygon` below, and
+            the arm this method reaches first because a decoded line carries `xs` as well.
 
-        The `cornerDiameter>0` arm needs `ShapeRoi`, which ADR 0007 declines; PyFiji's
+        The `cornerDiameter>0` arm needs `ShapeRoi` too, which ADR 0007 declines; PyFiji's
         `corner_diameter` is only ever written by `roi_encoder`'s round trip.
+
+        **The class dispatch runs before the base's three arms**, which is what ij1's virtual
+        call does and what this method got wrong until
+        [#450](https://github.com/aseeber/PyFiji/issues/450): a `LINE` reached the `xs` arm
+        whenever `roi_decoder` had given it vertices, and answered its *vertices* where ij1
+        answers `x1d,y1d,x2d,y2d` off `bounds`. `RoiScaler` could not see it — `roi_scaler.py:169`
+        refuses `LINE` and `POINT` three statements above its call — so the defect had no
+        reader until `XYWriter.saveXYCoordinates:49` became one.
         """
+        if self.type == OVAL:                                     # OvalRoi:337-339
+            raise NotTranscribed(
+                "OvalRoi.getFloatPolygon:337-339 flattens a java.awt.geom.Ellipse2D through "
+                "ij.gui.ShapeRoi, which ADR 0007 declines -- PyFiji has no shape ROI and no "
+                "Area arithmetic. It is not the mask trace roi.polygon answers: ij1 gives 24 "
+                "ellipse points where that gives 20 staircase corners, measured as "
+                "env.fpoly.oval against env.poly.oval in docs/wayfinder/xy-writer-env.tsv")
+        if self.type == LINE:                                     # Line:509-539
+            return line_polygon(self)
         if self.corner_diameter > 0:                              # :574-576
             raise NotTranscribed(
                 "Roi.getFloatPolygon:574-576 sends a rounded rectangle through "
@@ -954,9 +1128,9 @@ class Roi:
         if self.type != RECTANGLE:
             raise NotTranscribed(
                 f"Roi.getFloatPolygon on a type-{self.type} selection reaches an override "
-                f"PyFiji has not built: OvalRoi.getPolygon:333-372 traces the oval's mask "
-                f"into up to 4*(w+h) points and Line.getFloatPolygon returns its two "
-                f"endpoints. Only the rectangle arm and the polygon family are here")
+                f"PyFiji has not built: the polygon family keeps its own vertices and this "
+                f"selection carries none. Only the rectangle arm, the oval and line "
+                f"overrides above and the polygon family are here")
         if self.sub_pixel and self.bounds is not None:            # :577-588
             bx, by, bw, bh = (float(v) for v in self.bounds)
             return ([bx, bx + bw, bx + bw, bx], [by, by, by + bh, by + bh])

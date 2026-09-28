@@ -438,11 +438,21 @@ def test_the_new_mechanism_has_a_site_in_ij1_and_it_is_the_only_call_in_the_tree
     writes and that takes a `java.awt.Graphics`. The `drawString`s and `drawLine`s are
     Java2D's and have no ij1 node at all, which is why the site under-reports the mechanism
     — said in both tools rather than hidden.
+
+    **[#445](https://github.com/aseeber/PyFiji/issues/445) added the second and third sites
+    and the name left `NARROW` with them**, which is why that assertion is now the other way
+    round. Nothing about *this* row moved: `drawColorBar` is still its one door and still has
+    one call in the tree. What moved is the mechanism — `Image ▸ Stacks ▸ Label...` reaches
+    the same rasteriser through `ImageProcessor.getStringWidth` and `drawString`, which are
+    ij1's own methods and therefore nodes the walk can point at, where the two paragraphs
+    above say `Show LUT`'s are not. The narrowness belonged to the site and not to the name,
+    and `mechanism_reach.NARROW`'s own entry is where that is argued.
     """
     name = "java.awt.Graphics2D's own rasterisation"
     assert dict(cs.MECHANISM_NAMES)[name]
-    assert mr.SITES[name] == frozenset({("ij.LookUpTable", "drawColorBar")})
-    assert name in mr.NARROW
+    assert ("ij.LookUpTable", "drawColorBar") in mr.SITES[name]
+    assert len(mr.SITES[name]) == 3
+    assert name not in mr.NARROW
 
 
 def test_the_two_window_rows_are_plug_in_dialogs_and_say_so():

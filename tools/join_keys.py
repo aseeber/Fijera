@@ -733,16 +733,144 @@ POPULATION = {
     # three-argument `IJ.run` and `HyperStackConverter.toHyperStack`, 36 cells each. #368's
     # entry called a prose key a one-off and #374's called it a convention at two; this is the
     # first time the prose key has had to tell two refusals apart rather than count one.
-    # **#378 moves all five by two, which no ticket before it has done**, and the reason is
-    # that it brings two env tables rather than one: `scale-bar-env.tsv` is this row's, and
-    # `glyph-ink-env.tsv` belongs to `src/pyfiji/ij1/glyph_ink.txt` -- a **run-time asset**,
-    # the second in this package after `font_advances.txt`, whose env table says whether the
-    # per-character rows it ships can still rebuild a string. Two readers in one new file, so
-    # `files` moves by one and everything else by two. Read off `python tools/join_keys.py`.
-    "sites": 121,
-    "groups": 96,
-    "files": 56,
-    "accumulators": 25,
+    # [#387](https://github.com/aseeber/PyFiji/issues/387), the **twenty-sixth** consecutive
+    # `read_env` and the thirteenth in a row of the plainest shape: one new survey, one new env
+    # table, one site, one group, one file. It is the **first since #368 not to move
+    # `accumulators`**, and the reason is worth the line rather than the exception: every gated
+    # survey since then has keyed a per-group counter and a per-*reason* one, and this
+    # comparison has no gate to count — the table is one row per call and one column per
+    # answer, so `compare` keeps a single `by_column` tally and nothing keyed on a refusal
+    # sentence. A row whose port refuses nothing is a row with no prose key.
+    # [#410](https://github.com/aseeber/PyFiji/issues/410), the **twenty-seventh**
+    # consecutive `read_env` and the fourteenth in a row of the plainest shape: one new
+    # survey, one new env table, one site, one group, one file. It holds `accumulators` at
+    # 25 for #387's reason from the other side — `avi_writer_survey.compare` *does* have a
+    # gate, twenty-three calls of it, and still keeps no counter keyed on the refusal,
+    # because the gate there is an **assertion** rather than an excused cell: a gated row
+    # either refuses as recorded or it is a failure, so there is nothing to tally per
+    # reason. Every gated survey since #368 has kept a prose key; this is the first whose
+    # gate makes one unnecessary.
+    #
+    # **#429 moves three of the four by one and holds `accumulators` at 25 for a third
+    # reason**, which is worth the line because the first two were about gates: that survey
+    # has **no** gate at all — the row's only absence is `ij.gui.Plot` and every number
+    # below it is returned — so there is neither a per-group counter nor a per-reason one to
+    # keep. #387 held it with a gate that was an assertion; #410 held it the same way; this
+    # holds it by having nothing to excuse.
+    #
+    # **#408 moves the same three by one and holds `accumulators` at 25 for a fourth
+    # reason**, and the fourth is not the third: that survey *does* have an excused
+    # population — the three `env.float.*` bit patterns Java 8's `Float.toString` spells
+    # differently from the shortest round-trip — but it is not an **accumulator**, because
+    # nothing counts up as the comparison runs. `xy_coordinates_survey.FLOAT_RESIDUE` is a
+    # dict written down in full, keyed by the bit pattern and carrying the reason, and
+    # `float_check` fails on any disagreement *outside* it. So the excused set is a closed
+    # literal rather than a running total, which is the shape this pin is for: a counter can
+    # drift and a named table cannot.
+    #
+    # **#390 moves the same three by one and holds `accumulators` at 25 for a fifth reason**,
+    # and the fifth is the plainest of the five: `stack_reducer_survey.compare` counts
+    # disagreements by column into `per_column` and nothing else counts up, because nothing
+    # in that table is excused. There is no residue dict to keep and no gated cell to tally
+    # -- 572 of 572 agree -- so the counter a prose pin would have to watch does not exist.
+    #
+    # **#450 moves the same three by one and holds `accumulators` at 25 for a sixth reason**,
+    # and this one is #408's fourth reason with a gate added rather than a new shape:
+    # `xy_writer_survey` has *both* an excused population and a gated row — `D2S_RESIDUE`, one
+    # value of eighteen, and `GATED`/`POLY_GATED`, one reference row and two env cells — and
+    # all three are **closed literals with their reason beside them**, so `compare` counts
+    # `gated` by arithmetic off `len(GATED)` and never accumulates one. The five reasons above
+    # are *no gate*, *a gate that is an assertion*, *nothing to excuse*, *a residue that is a
+    # literal* and *nothing counting up*; this is the first survey to hold the pin while
+    # carrying two kinds of excuse at once, and it holds it because neither kind is a counter.
+    #
+    # **#430 moves the same three by one and holds `accumulators` at 25 for a seventh
+    # reason**, and this one is the plainest of the seven: `roi_writer_survey` has a `GATED`
+    # dict of two rows, and `compare` reports `gated` as `len(GATED) * len(GRADED)` —
+    # arithmetic over two closed literals, computed once, incremented never. The six reasons
+    # above are *no gate*, *a gate that is an assertion*, *nothing to excuse*, *a residue that
+    # is a literal*, *nothing counting up* and *two kinds of excuse, neither a counter*; this
+    # is the first where the excused figure is a **product** rather than a length, which is
+    # worth one line because a product is the shape a reader is likeliest to mistake for a
+    # tally.
+    #
+    # **#373 moves the same three by one and holds `accumulators` at 25 for an eighth
+    # reason**, and it is the first of the eight where the excuse is **empty**:
+    # `measurements_writer_survey.GATED` is `{}`, `compare` reports `len(GATED) * len(GRADED)`
+    # as zero, and not one of the 35 cases is waiting on a mechanism. The seven reasons above
+    # are *no gate*, *a gate that is an assertion*, *nothing to excuse*, *a residue that is a
+    # literal*, *nothing counting up*, *two kinds of excuse neither a counter* and *a product
+    # rather than a length*; this is the first where the dict exists, is read, is printed and
+    # is empty — which is worth a line because an empty table is not evidence it will stay
+    # empty, and a survey that had deleted the dict rather than emptying it would have put a
+    # future gate outside the arithmetic instead of inside it. `live_refusals`' own paragraph
+    # makes the same argument about `OPEN_SAMPLES_GAPS`.
+    #
+    # **#355 moves the same three by one and is the first landing since #409 to move
+    # `accumulators`** — 25 -> 27, and by two rather than one. `compare` keys a per-group
+    # counter *and* a per-group gated counter, and both are visible here where
+    # `measurements_writer_survey`'s equivalent pair contributed one: the difference is that
+    # this survey reads `row["group"]` in both, so the walk sees two sites keyed on the same
+    # column rather than one keyed on a column and one keyed on a local. The eight reasons
+    # above were all reasons the number **held**; this is the first entry that says out loud
+    # what moves it, which is a shape and not a gate: *two counters keyed on a reference
+    # column*. #409's +2 was a gate with three reasons and this one's `GATED` is empty, so
+    # the two landings that moved this figure moved it for opposite causes.
+    #
+    # **#357 moves the same three by one and holds `accumulators` at 27**, which is the
+    # first hold since #355 moved it — and the reason is the one #355's entry named from the
+    # other side. That survey keys *two* counters on `row["group"]`, so the walk sees two
+    # sites on one column; `composite_converter_survey.compare` keys **one**, `per_field` on
+    # `row["field"]`, and reports `gated` off a bare `gated += 1` over a local, which is not
+    # an accumulator. So a survey with a gate can move this figure by two or not at all, and
+    # what decides it is whether the gate is tallied per key or counted in a local.
+    #
+    # **#367 moves the three by one and `accumulators` by two**, which is #355's shape
+    # exactly and the first repeat of it: `grid_survey.compare` keys `counts` and `gated`
+    # both on `row["group"]`, so the walk sees two sites on one column, and `reasons` is
+    # keyed on a local sentence and is not one of them. Two landings have now moved this
+    # figure and both moved it for the same cause, which is what the entry above said would
+    # decide it — *whether the gate is tallied per key or counted in a local* — arriving as
+    # a prediction that held rather than as a reading taken once.
+    #
+    # **#389 moves the three by one and `accumulators` by two a third time**, and it is the
+    # first of the three whose `GATED` is *not* empty: `stack_plotter_survey.compare` gates
+    # two whole groups, and it still keys `counts` and `gated` on `row["group"]` and tallies
+    # `reasons` on a local sentence. So all three landings that moved this figure moved it
+    # by the same two sites, and the presence or absence of a gate has now been shown, from
+    # both sides, to decide nothing here — which retires the question #355's entry opened
+    # and #357's answered halfway.
+    #
+    # **#445 moves the three by one and `accumulators` by two a fourth time, and its gate is
+    # the first that is not keyed by group at all.** `stack_labeler_survey.compare` keys
+    # `counts` and `gated` both on `row["group"]` — the two sites, the shape #355 named and
+    # #367 and #389 repeated — and `reasons` is keyed on a local sentence and is not one of
+    # them. What is new is *what the gate is made of*: 1,305 cells over four reasons, three
+    # of which withhold **single fields** rather than whole groups, where #389 gated two
+    # whole groups and #367 gated nothing. The figure moved by exactly the same two. So the
+    # question #355's entry opened has now been answered from all three sides — empty,
+    # whole-group and per-field — and the answer is unchanged: what decides this figure is
+    # *whether the gate is tallied per key or counted in a local*, and nothing whatever about
+    # how much is gated or at what granularity.
+    # **#378 moves four of these five and leaves `accumulators` where it found it**, which
+    # no entry above has managed, and the reason is that it brings **two** env tables in one
+    # file: `scale-bar-env.tsv` is this row's, and `glyph-ink-env.tsv` belongs to
+    # `src/pyfiji/ij1/glyph_ink.txt` — a **run-time asset**, the second in this package after
+    # `font_advances.txt`, whose env table says whether the per-character rows it ships can
+    # still rebuild a string. Both readers live in `tools/scale_bar_survey.py`, so `files`
+    # moves by one where `sites` and `groups` move by two.
+    #
+    # `accumulators` not moving is the finding and it is the answer #355's question has been
+    # collecting from a fourth side. `scale_bar_survey.compare` tallies its gate in a local
+    # `dict` that no key reaches — the same shape `stack_labeler_survey` was read for above —
+    # so a ticket can add two whole reference tables, 4,985 graded cells and a second run-time
+    # asset and still move this figure by nothing at all. What decides it remains *whether the
+    # gate is tallied per key*, and it is now known to be independent of how many tables a
+    # landing brings as well as of how much those tables gate.
+    "sites": 134,
+    "groups": 109,
+    "files": 69,
+    "accumulators": 33,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -792,11 +920,53 @@ POPULATION = {
     # **#376 moves them by one**, the twenty-fifth: `projector-env.tsv` is new and
     # `projector_survey.read_reference` keys on nothing, the same shape a fifteenth time
     # running.
-    # **#378 moves them by two**, the twenty-sixth and twenty-seventh: both `scale-bar-env.tsv`
-    # and `glyph-ink-env.tsv` are new to the tree, which is the first time one ticket has
-    # brought two -- see the note above `sites`.
-    "measured": 91,
-    "tables": 91,
+    # **#387 moves them by one**, the twenty-sixth: `stack-combiner-env.tsv` is new and
+    # `stack_combiner_survey.read_reference` keys on nothing, the same shape a sixteenth time
+    # running.
+    # **#410 moves them by one**, the twenty-seventh: `avi-writer-env.tsv` is new and
+    # `avi_writer_survey.read_reference` keys on nothing, the same shape a seventeenth time
+    # running.
+    # **#429 moves them by one**, the twenty-eighth: `line-graph-env.tsv` is new and
+    # `line_graph_survey.read_reference` keys on nothing, the same shape an eighteenth time
+    # running.
+    # **#408 moves them by one**, the twenty-ninth: `xy-coordinates-env.tsv` is new and
+    # `xy_coordinates_survey.read_reference` keys on nothing, the same shape a nineteenth
+    # time running.
+    # **#390 moves them by one**, the thirtieth: `stack-reducer-env.tsv` is new and
+    # `stack_reducer_survey.read_reference` keys on nothing, the same shape a twentieth time
+    # running.
+    # **#450 moves them by one**, the thirty-first: `xy-writer-env.tsv` is new and
+    # `xy_writer_survey.read_reference` keys on nothing, the same shape a twenty-first time
+    # running.
+    # **#430 moves them by one**, the thirty-second: `roi-writer-env.tsv` is new and
+    # `roi_writer_survey.read_reference` keys on nothing, the same shape a twenty-second time
+    # running.
+    # **#373 moves them by one**, the thirty-third: `measurements-writer-env.tsv` is new and
+    # `measurements_writer_survey.read_reference` keys on nothing, the same shape a
+    # twenty-third time running.
+    # **#355 moves them by one**, the thirty-fourth: `circular-roi-maker-env.tsv` is new and
+    # `circular_roi_maker_survey.read_reference` keys on nothing, the same shape a
+    # twenty-fourth time running.
+    # **#357 moves them by one**, the thirty-fifth: `composite-converter-env.tsv` is new and
+    # `composite_converter_survey.read_reference` keys on nothing, the same shape a
+    # twenty-fifth time running.
+    # **#367 moves them by one**, the thirty-sixth: `grid-env.tsv` is new and
+    # `grid_survey.read_reference` keys on nothing, the same shape a twenty-sixth time
+    # running.
+    # **#389 moves them by one**, the thirty-seventh: `stack-plotter-env.tsv` is new and
+    # `stack_plotter_survey.read_reference` keys on nothing, the same shape a twenty-seventh
+    # time running.
+    # **#445 moves them by one**, the thirty-eighth: `stack-labeler-env.tsv` is new and
+    # `stack_labeler_survey.read_reference` keys on nothing, the same shape a twenty-eighth
+    # time running.
+    # **#378 moves them by two**, the thirty-ninth and fortieth, and it is the first landing
+    # to move this pair by anything but one: `scale-bar-env.tsv` and `glyph-ink-env.tsv` are
+    # both new to the tree and `scale_bar_survey` reads both, so one survey answers for two
+    # tables. Each still keys on nothing, the same shape a twenty-ninth time running — the
+    # shape is what has been constant here, not the increment, and this is the landing that
+    # separates the two.
+    "measured": 104,
+    "tables": 104,
     "colliding": 1,
 }
 
@@ -1188,10 +1358,204 @@ KEYED = (
     # on. A table that had only the second would have had to call the first a broken run.
     Keyed('projector_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:projector-env.tsv'),
+    # [#387](https://github.com/aseeber/PyFiji/issues/387)'s, the **twenty-sixth** consecutive
+    # `read_env`, and the first whose table carries a *colour* as a key — twice, and the pair is
+    # the point. `toolbar.background.unloaded` and `toolbar.background.restored` bracket a
+    # reflection plant: the oracle writes white into `Toolbar.backgroundColor` for half its
+    # cases, because on the JVM's own black the fill under test writes what
+    # `createProcessor` has already written. Every other env table here records the machine
+    # it refused to read; this one records a value it deliberately changed and put back, and
+    # `measure()` refuses when the two cells disagree.
+    Keyed('stack_combiner_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-combiner-env.tsv'),
+    # [#410](https://github.com/aseeber/PyFiji/issues/410)'s, the **twenty-seventh**
+    # consecutive `read_env`, and the first whose table carries the *before* and *after* of a
+    # static the subject writes on every call. `jpegQuality.before` and `jpegQuality.after`
+    # bracket `AVI_Writer.writeImage:146`, which clamps its argument into
+    # `private static int jpegQuality` — so a second call inherits the first's quality, and a
+    # table that recorded only the end state could not have said which call put it there.
+    # Every other env table here brackets something the oracle deliberately changed and put
+    # back (#387's `Toolbar.backgroundColor`); this one brackets something the **subject**
+    # changes and does not.
+    Keyed('avi_writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:avi-writer-env.tsv'),
+    # [#429](https://github.com/aseeber/PyFiji/issues/429)'s, the **twenty-eighth**
+    # consecutive `read_env`, and the first whose table is read by two different assertions
+    # about two different things. `measure()` asks it the usual question -- did this run
+    # measure ij1 rather than this machine -- and adds `frames.up`, which no other env table
+    # here carries because no other oracle *shows* its subject's output: `analyze` calls
+    # `plot.show()` with no seam above it, so a zero there is the whole of the claim that
+    # this instrument is in the *neither* bucket. `mirror_check()` then reads the same table
+    # for its twenty `pixels.<name>` rows, which are a digest of the specimen each side
+    # built -- an assertion about the **instrument** and not about the row.
+    Keyed('line_graph_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:line-graph-env.tsv'),
+    # [#408](https://github.com/aseeber/PyFiji/issues/408)'s, the **twenty-ninth**
+    # consecutive `read_env`, and the first whose table is read by *three* assertions about
+    # three different things. `measure()` asks the usual question; `mirror_check()` reads the
+    # eight `pixels.<name>` rows, the same mirror check #429 added a ticket earlier; and
+    # `float_check()` reads the twenty-four `float.<bits>` rows, which is a question about
+    # neither the run nor the specimens but about a **printer** — `Float.toString`, the
+    # conversion `XYCoordinates.java:118` makes on every pixel of a 32-bit image.
+    #
+    # That third group is the one worth the line. Its rows are not a property of any case:
+    # they are ij1's own answer for bit patterns chosen to straddle the two boundaries Java's
+    # format turns on and the two ends of the type, so that `image_plus.java_float_string` is
+    # graded where it is *hardest* rather than only where the specimens happen to land. Three
+    # of the twenty-four disagree and `xy_coordinates_survey.FLOAT_RESIDUE` names each; the
+    # 260 graded cells of the reference itself have none, because no value any specimen
+    # writes reaches the divergence. An env table has carried a guard and a mirror before;
+    # this is the first to carry a **calibration of a function**.
+    Keyed('xy_coordinates_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:xy-coordinates-env.tsv'),
+    # [#390](https://github.com/aseeber/PyFiji/issues/390)'s, the **thirtieth** consecutive
+    # `read_env`, and the first whose table is narrower than the one before it **on purpose**.
+    # #408's carries `windows.constructed` beside `windows.open`; this one does not, and the
+    # absence is the reading: `java.awt.Window.getWindows()` holds a disposed dialog until it
+    # is collected, so four runs of one unchanged script answered 12, 9, 11 and 6 over the
+    # same twelve `GenericDialog`s. `windows.open` is the `isShowing()` count and is 0 on all
+    # four. A key whose value is the garbage collector's belongs in a comment, so that is
+    # where it went — and `measure()` therefore reads two guard rows here where #408's reads
+    # three.
+    #
+    # The rest of the table is the usual shape: `measure()` asks whether this run measured
+    # ij1 rather than this machine, `mirror_check()` reads the thirteen `pixels.<name>` rows,
+    # and one row is neither — `factor.static.initial`, the field initialiser of
+    # `StackReducer.java:11`'s `private static int factor`, which `tests/test_stack_reducer.py`
+    # pins against `stack_reducer._factor` so the two sides start a pass from the same memory.
+    Keyed('stack_reducer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-reducer-env.tsv'),
+    # [#450](https://github.com/aseeber/PyFiji/issues/450)'s, the **thirty-first** consecutive
+    # `read_env`, and the first whose table has **no `pixels.<name>` group at all** —
+    # `XYWriter.saveXYCoordinates` reads a selection, a title and a calibration off the image
+    # and never a pixel, so the mirror this key has carried since #429 has nothing to digest.
+    # What stands in its place is two groups of recipes, `cal.<name>` and `roi.<kind>`, and
+    # `mirror_check()` reads both: a calibration and a selection are what a specimen *is* for
+    # this row.
+    #
+    # It also carries a **second** calibration-of-a-function group beside #408's, which is the
+    # line worth having. `d2s.<value>` is `IJ.d2s(n,4)` at eighteen doubles, sampled where
+    # `DecimalFormat` and Python's `format` can part company rather than where the four
+    # calibrations happen to land — and one of the eighteen does, which
+    # `xy_writer_survey.D2S_RESIDUE` names. #408's group calibrates a *printer* that every
+    # 32-bit pixel reaches; this one calibrates a *rounder* that every coordinate in every
+    # file reaches, and neither is a property of any case in its own reference.
+    #
+    # And a third group that is neither guard, mirror nor calibration: `poly.<kind>` and
+    # `fpoly.<kind>`, the two outlines of all eleven selections, read by `polygon_check()`.
+    # They are not this row's subject at all — they are `ij.gui.Roi`'s two accessors, recorded
+    # here because `:49` and `:53` reach four overrides between them and no twenty-four files
+    # can grade more than the arms they happen to take.
+    Keyed('xy_writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:xy-writer-env.tsv'),
+    # [#430](https://github.com/aseeber/PyFiji/issues/430)'s, the **thirty-second**
+    # consecutive `read_env`, and the second in a row with no `pixels.<name>` group —
+    # `RoiWriter.saveRoi` reads a selection and a title off the image and never a pixel. Where
+    # #450 replaced the mirror with two groups, this one replaces it with two *halves of one*:
+    # `roi.<kind>` is the geometry and `attrs.<kind>` is the thirteen fields `RoiEncoder` reads
+    # that are not the outline. The split is not tidiness — everything below this row's chooser
+    # is the encoder, so a specimen differing only in its `scaleStrokeWidth` produces a blob
+    # differing only in bit 8192 of one word, and a mirror that carried geometry alone would
+    # wave it through.
+    #
+    # Its third group is one no table here has had: `sdname.<fname>`, read by `name_check()`,
+    # which is `ij.io.SaveDialog.getFileName()` measured for five basenames. That is a group
+    # about **the mechanism the row refuses at** — the one thing every `ij.io.SaveDialog` entry
+    # in the queue has in common and none of them has ever recorded — and what it grades on the
+    # PyFiji side is one expression, `pathlib.PurePath(f).name`. A key whose joined side is a
+    # standard-library call is still a key, and saying so here is cheaper than discovering it
+    # the day the chooser lands.
+    Keyed('roi_writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:roi-writer-env.tsv'),
+    # [#373](https://github.com/aseeber/PyFiji/issues/373)'s, the **thirty-third** consecutive
+    # `read_env`, and the third in a row with no `pixels.<name>` group — `MeasurementsWriter`
+    # never opens an image at all, so this one's specimens are `ResultsTable`s and its mirror
+    # is `table.<recipe>`, eleven cells of ten facts each read by `mirror_check()`.
+    #
+    # Ten facts and not two, and the reason is the same one #430 gave for splitting geometry
+    # from attributes, arrived at from the other end: **six of the ten are private fields with
+    # no getter**, so a mirror built from the public API would have been size, headings and
+    # rows — and a specimen whose `precision` or `saveColumnHeaders` had moved writes a
+    # different file while agreeing on all three. The oracle opens them with
+    # `Field.setAccessible(true)` and records that it did in `reflect.<field>`, which is the
+    # first group in this table that is **about the instrument's own reach** rather than about
+    # a specimen or a mechanism.
+    #
+    # Its other novel group is `front.window`/`is.results.window`/`frame.results`, read by
+    # `window_check()`. Where #430's `sdname.<fname>` recorded what the mechanism the row
+    # refuses at *answers*, these three record what the three tests the transcription **walks
+    # past** answered on the JVM the reference ran on — a negative fact, joined against two
+    # `WindowManager` reads and one literal `True`. `--measure` refuses the run outright if
+    # any of the three came back otherwise, so the key is checked twice by two tools with
+    # different verdicts.
+    Keyed('measurements_writer_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:measurements-writer-env.tsv'),
+    # [#355](https://github.com/aseeber/PyFiji/issues/355)'s, the **twenty-fourth**
+    # consecutive `read_env` — and the first env table in this population whose keys are
+    # checked by `--measure` for a hazard that is neither a preference nor a lock.
+    #
+    # `windows.open` is the key, and it is there because this oracle constructs ten
+    # `java.awt.Dialog`s on purpose: `GenericDialog` extends `Dialog`, and the `slider` group
+    # has to build one per case to reach `addSlider`'s four-argument overload. A peer is
+    # realised only by `setVisible`, which nothing here calls, and the distance between *a
+    # dialog exists* and *a dialog is on somebody's screen* is one statement. Every other
+    # entry in this table can assert `ij.instance` and `prefs.loaded` and be done; this one
+    # asserts a third key, and `docs/wayfinder/fiji-locks.md` is where the same fact is
+    # recorded from the census's side.
+    Keyed('circular_roi_maker_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:circular-roi-maker-env.tsv'),
+    # [#357](https://github.com/aseeber/PyFiji/issues/357)'s, the **twenty-fifth**
+    # consecutive `read_env`, and the entry above is its nearest relative rather than its
+    # shape: #355's third asserted key is `windows.open`, a hazard, and this one asserts
+    # `batchMode` as well — the **flag that produced** the zero beside it.
+    #
+    # `Image ▸ Color ▸ Make Composite` ends three of its four arms in `ImagePlus.show()`,
+    # and one of the oracle's two doors sets `IJ.macroRunning` false on purpose because that
+    # is the fork the row dispatches on. `ImagePlus.java:496` would then have built a real
+    # `ij.gui.ImageWindow` for thirteen of the twenty-six drives, so
+    # `Interpreter.batchMode = true` is a statement the measurement depends on and not a
+    # convenience. A `windows.open` of 0 with the flag false would mean the windows were
+    # closed again; with the flag true it means none was built. Two keys, because one of
+    # them cannot distinguish those.
+    Keyed('composite_converter_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:composite-converter-env.tsv'),
+    # [#367](https://github.com/aseeber/PyFiji/issues/367)'s, the **twenty-sixth**
+    # consecutive `read_env`, and the first of the twenty-six whose oracle reads its
+    # preference witness at **entry** rather than at exit.
+    #
+    # Every other env table here answers `prefs.loaded` off the key set the JVM holds when
+    # the run finishes, which is #89's check: a non-empty table means this machine's
+    # `IJ_Prefs.txt` arrived and the reference measured the machine. `Grid.saveSettings` is
+    # `Prefs.set("grid.options", …)` and driving it is one of the seven groups, so an
+    # exit-time reading would have fired on the oracle's own write. `prefs.keysBefore` is
+    # the question that check was always asking, and `prefs.foreign` is the second half —
+    # each case removes the key it wrote in its own `finally`, and a run that left one is
+    # refused. Two keys, because one of them cannot distinguish those.
+    Keyed('grid_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:grid-env.tsv'),
+    # [#389](https://github.com/aseeber/PyFiji/issues/389)'s, and the **seventeenth**
+    # consecutive `read_env` — which by now is a shape rather than a coincidence and is said
+    # here as one. What this table is asked afterwards is new, though: `measure` reads
+    # `batch.mode` back, because this is the first oracle in the tree that turns batch mode
+    # *on* (`Interpreter.setBatchMode`, so `ImagePlus.show()` takes `ImagePlus.java:496-503`
+    # instead of building a `StackWindow`). A run that left it on would make the next
+    # instrument in a shared JVM silently stop showing windows, which is a hazard whose
+    # symptom is success.
+    Keyed('stack_plotter_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-plotter-env.tsv'),
     # [#449](https://github.com/aseeber/PyFiji/issues/449)'s two, and the **sixteenth**
     # consecutive `read_env` is the less interesting of them.
     Keyed('writer_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:writer-env.tsv'),
+    # [#445](https://github.com/aseeber/PyFiji/issues/445)'s one, the **seventeenth**
+    # consecutive `read_env` — and the second in a row whose oracle has a `Prefs.set` in the
+    # class it drives, which is what decides the two keys this table cares about.
+    # `StackLabeler.java:14` *reads* `.label.format` at class load and
+    # `dialogItemChanged:164` *writes* it, so `prefs.loaded` is read off `prefs.keysBefore`
+    # and `prefs.foreign` is the second half. `grid_survey` above is the precedent and the
+    # note there is the argument.
+    Keyed('stack_labeler_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-labeler-env.tsv'),
     # The other is the first join in this table whose key is **three** columns of a
     # reference and whose reader is not a `read_*`. `asked_by_case` builds
     # `(group, case, specimen) -> the asked cell` so that `agrees` can ask, of a cell

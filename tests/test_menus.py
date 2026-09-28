@@ -77,12 +77,15 @@ import zipfile
 
 import pytest
 
-from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
+from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
+                        background_subtracter,
                         batch_converter, batch_measure,
                         batch_processor, benchmark, binary, binner, browser_launcher,
-                        calibrator, canvas_resizer, channel_arranger, channel_splitter,
-                        channels,
-                        clipboard, color_picker, color_thresholder, coordinates,
+                        calibration_bar, calibrator, canvas_resizer, channel_arranger,
+                        channel_splitter,
+                        channels, circular_roi_maker,
+                        clipboard, color_picker, color_thresholder,
+                        composite_converter, coordinates,
                         command_finder, command_lister, commands, compiler,
                         contrast_adjuster, contrast_enhancer,
                         control_panel, convolver, edm,
@@ -95,28 +98,36 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, background_subtracter,
                         stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
                         fractal_box_counter, frame_commands, gaussian_blur_3d, gel_analyzer,
-                        grouped_z_projector,
+                        grid, grouped_z_projector,
                         hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
                         hotkeys, image_math, imagej, imagej_updater, java_properties,
                         list_virtual_stack,
                         lut_applier,
+                        line_graph_analyzer,
                         line_width_adjuster,
-                        lut_loader, macro_installer, macro_runner, memory_monitor, menus,
+                        lut_loader, macro_installer, macro_runner, measurements_writer,
+                        memory_monitor, menus,
                         montage_maker,
                         new_plugin, options, paste_controller, plugin_installer, recorder,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, projector, rank_filters, raw, resizer,
                         roi_defaults_dialog,
-                        roi_enlarger, roi_scaler, rotator, salt_and_pepper,
+                        roi_enlarger, roi_scaler, roi_writer, rotator, salt_and_pepper,
                         scale_bar, scale_dialog, scaler, slicer, specify_roi, straightener,
-                        simple_commands, stack_editor, stack_reverser, stack_statistics,
+                        simple_commands, stack_combiner, stack_editor, stack_labeler,
+                        stack_plotter,
+                        stack_reducer,
+                        stack_reverser,
+                        stack_statistics,
                         substack_maker,
                         text_file_reader, text_reader,
-                        thread_lister, thresholder, transformer, translator, unsharp_mask,
+                        thread_lister, threshold_adjuster, thresholder, transformer,
+                        translator, unsharp_mask,
                         window_organizer,
-                        writer, xy_reader, z_axis_profiler, zoom)
+                        writer, xy_coordinates, xy_reader, xy_writer, z_axis_profiler,
+                        zoom)
 
 WAYFINDER = pathlib.Path(__file__).resolve().parent.parent / "docs" / "wayfinder"
 FIJI_APP = pathlib.Path(r"C:\Utility\Fiji.app")
@@ -2877,7 +2888,15 @@ RUNNING_ROWS = 51
 #: specimens — the same after-side ten times over, which is why all five are `invariant`. So a
 #: row can leave this bucket by reproducing a refusal, and `RUNNING_ROWS` below is untouched
 #: because none of the seven is a *new* registration: the asymmetry `- UNBUILT_ARMS` exists for.
-UNBUILT_ARMS = 6
+#:
+#: **6 -> 7 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, and it is the first
+#: arrival in this bucket that came from `NeedsMechanism` rather than from `NotBuilt`.
+#: `File ▸ Save As ▸ AVI... ` had a sentence claiming the chooser was the whole of its gap;
+#: the chooser landed, `run` ran, and `write_image` refused at the arm a showing overlay
+#: takes. So the row is registered, reached, and refusing inside the method it reached —
+#: which is what this bucket is for, and it got here by a mechanism being **paid** rather
+#: than by a class being transcribed.
+UNBUILT_ARMS = 7
 
 #: Every row `ij.plugin.SimpleCommands` backs — the whole of
 #: [#147](https://github.com/aseeber/PyFiji/issues/147), and the largest number of rows any one
@@ -5183,7 +5202,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # It does not move `- UNBUILT_ARMS`: the module declares
                                   # no `MENU_ROWS` at all, so no arm of it is built and
                                   # none is an unbuilt arm of a built class.
-                                  - (len(writer.MENU_GAPS) - 1)
+                                  #
+                                  # **The `- 1` moved to the other side at
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**:
+                                  # `Tiff...` is in `writer.MENU_ROWS` now, not in
+                                  # `MENU_GAPS`, so the row that *went first* is the one the
+                                  # second term counts. The value is the same eleven-minus-one
+                                  # it always was and it is still derived; what changed is
+                                  # which table holds the eleventh. That is the plainest
+                                  # statement this arithmetic has of what #449 and #482 did
+                                  # between them — one ticket moved ten rows onto the
+                                  # chooser and the next moved all eleven off it, four of
+                                  # them all the way to `runs`.
+                                  - (len(writer.MENU_GAPS) + len(writer.MENU_ROWS) - 1)
                                   # **`- len(overlay_labels.MENU_GAPS)` as of
                                   # [#318](https://github.com/aseeber/PyFiji/issues/318)**,
                                   # one row off `NotBuilt` and none onto `runs` — the tenth
@@ -5444,6 +5475,419 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # registers a bare class name, so there is no argument to
                                   # have an unbuilt arm of.
                                   - len(projector.MENU_ROWS)
+                                  # **`- len(threshold_adjuster.MENU_GAPS)` as of
+                                  # [#452](https://github.com/aseeber/PyFiji/issues/452)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — and it
+                                  # is `- len(contrast_adjuster.MENU_GAPS)`'s shape two hundred
+                                  # lines up at a third of the size, on the same superclass and
+                                  # for the same reason: `ij.plugin.frame.ThresholdAdjuster`
+                                  # extends `PlugInDialog`, so `super("Threshold")` has built
+                                  # the `java.awt.Dialog` before the constructor's first test.
+                                  #
+                                  # The difference from that term is the one this row's module
+                                  # is about: `ContrastAdjuster` overrides `run(String)` and
+                                  # this class overrides **no** `PlugIn` entry at all, so
+                                  # `:873`'s `public void run()` — which is `Runnable`'s worker
+                                  # body — is the only method of that name in 1,037 lines.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #451's reasons one term up: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`.
+                                  - len(threshold_adjuster.MENU_GAPS)
+                                  # **`- len(calibration_bar.MENU_GAPS)` as of
+                                  # [#354](https://github.com/aseeber/PyFiji/issues/354)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **ninth** `MENU_GAPS` term here, and the first whose class
+                                  # is refused by a *widget* rather than by a window, a
+                                  # ResultsTable or a plot. `- len(profiler.MENU_GAPS)` is the
+                                  # nearest shape and this is its other half: `Plots...` and
+                                  # `Calibration Bar...` stop at the same `addCheckboxGroup`
+                                  # in two different classes, so the mechanism that has the
+                                  # most rows in the queue now has two of its four terms in
+                                  # this expression.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #452's reasons one term up: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`. It does not move `TICKETS`
+                                  # either, for the same reason and worth saying because a
+                                  # ticket **was** discharged: `NeedsMechanism` is in the
+                                  # backlog, so the queue keeps emitting this row under a
+                                  # different bucket and the ticket unit cannot see the
+                                  # difference. What moved is the count of rows still
+                                  # somebody's to *build*, which no pin here holds —
+                                  # `.claude/ralph/destination_check.py` is the oracle for
+                                  # that and it reads 57 → 56.
+                                  - len(calibration_bar.MENU_GAPS)
+                                  # **`- len(stack_combiner.MENU_ROWS)` as of
+                                  # [#387](https://github.com/aseeber/PyFiji/issues/387)**,
+                                  # one row off `NotBuilt` and onto `runs`, and the **first
+                                  # of the recent terms whose finding is a guard that is
+                                  # simply absent**. `StackCombiner.java:14` promises the
+                                  # background in every unused area and `:86`/`:121` guard
+                                  # the fill on the dimension perpendicular to the join, so
+                                  # a pair that differs only in **depth** keeps
+                                  # `createProcessor`'s zeros. Nothing here is refused:
+                                  # 844 reference cells over 68 calls agree and the class's
+                                  # five methods are all transcribed.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: `IJ_Props.txt`'s
+                                  # `tools_01` registers a bare class name, so there is no
+                                  # argument to have an unbuilt arm of. It **does** move
+                                  # `BACKLOG_ROWS` and, unlike the three `MENU_GAPS` terms
+                                  # above it, `TICKETS` as well — a row that runs leaves the
+                                  # backlog where a row that names a mechanism stays in it.
+                                  - len(stack_combiner.MENU_ROWS)
+                                  # **`- len(stack_reducer.MENU_ROWS)` as of
+                                  # [#390](https://github.com/aseeber/PyFiji/issues/390)**,
+                                  # one row off `NotBuilt` and onto `runs`, and the **second
+                                  # term here whose finding is a guard that is absent rather
+                                  # than wrong** — `- len(stack_combiner.MENU_ROWS)` six
+                                  # lines up is the first. `StackReducer` reduces along two
+                                  # axes and rescales exactly one: `:100`'s
+                                  # `cal.pixelDepth *= zfactor` is the only calibration
+                                  # statement in the class, so a reduction in T moves
+                                  # nothing, and `Calibration.scaled()` cannot see
+                                  # `frameInterval` at all. Nothing here is refused: 572
+                                  # reference cells over 44 calls agree and the class's four
+                                  # methods are all transcribed.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: `IJ_Props.txt`'s
+                                  # `tools_09` registers a bare class name, so there is no
+                                  # argument to have an unbuilt arm of. It **does** move
+                                  # `BACKLOG_ROWS` and `TICKETS`, #387's shape exactly, and
+                                  # not `BACKLOG_GROUPS` — `Image ▸ Stacks ▸ Tools ` keeps
+                                  # one row behind `ij.plugin.StackPlotter`.
+                                  - len(stack_reducer.MENU_ROWS)
+                                  # **`- len(avi_writer.MENU_GAPS)` as of
+                                  # [#410](https://github.com/aseeber/PyFiji/issues/410)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **tenth** `MENU_GAPS` term here, and the first whose
+                                  # class is transcribed byte for byte and still refuses.
+                                  # `- len(z_axis_profiler.MENU_GAPS)` is the nearest shape
+                                  # and this is its opposite: that class stops *inside* the
+                                  # method a click calls, so a `MENU_ROWS` entry would have
+                                  # claimed a row that raises before it returns. This one
+                                  # stops one statement into `run` at `ij.io.SaveDialog` and
+                                  # everything under the chooser — `writeImage`, 300 lines of
+                                  # RIFF — agrees with ij1 on every byte of 11 files.
+                                  #
+                                  # So the term is the arithmetic's clearest case of the
+                                  # distinction the buckets are for: the *row* moved one step
+                                  # and the *class* moved all the way, and no pin here can
+                                  # tell those apart. It joins the eleven
+                                  # `ij.plugin.filter.Writer` rows already waiting on that
+                                  # chooser, which makes `File ▸ Save As` twelve rows behind
+                                  # one mechanism and the largest such group in the queue.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #452's and #354's reasons: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`. `destination_check.py` reads
+                                  # 55 → 54 still somebody's to build.
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+                                  # which built the chooser and found the row still short:
+                                  # `writeImage:337-351` renders a showing overlay through
+                                  # `setPositionWithoutUpdate`, and the reference's specimen
+                                  # has one. So the row is `an unbuilt arm` rather than a
+                                  # mechanism gap, the term is the same 1, and the attribute
+                                  # it is read off is the only thing that moved. It **does**
+                                  # move `- UNBUILT_ARMS`, which the entry below records.
+                                  - len(avi_writer.MENU_ROWS)
+                                  # **`- len(line_graph_analyzer.MENU_ROWS)` as of
+                                  # [#429](https://github.com/aseeber/PyFiji/issues/429)**,
+                                  # one row off `NotBuilt` and onto `runs` — and it is the
+                                  # first term here for a row whose *whole observable* is a
+                                  # window PyFiji has not got and which is still built. The
+                                  # tracer under `Analyze Line Graph` is 120 lines of curve
+                                  # following and none of it needs `ij.gui.Plot`; only
+                                  # `:164`'s constructor does. So the click runs, 315
+                                  # reference cells grade what it computed, and the refusal
+                                  # is raised from inside `analyze` rather than from the
+                                  # registry — `ij1/fractal_box_counter.py:190-193`'s ruling,
+                                  # applied for the second time.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`: `IJ_Props.txt:360`
+                                  # registers a bare class name, so there is no argument to
+                                  # have an unbuilt arm of. It **does** move `BACKLOG_ROWS`
+                                  # 185 → 184 and `TICKETS` 61 → 60, for
+                                  # `stack_combiner.MENU_ROWS`' reason one term above.
+                                  - len(line_graph_analyzer.MENU_ROWS)
+                                  # **`- len(xy_coordinates.MENU_GAPS)` as of
+                                  # [#408](https://github.com/aseeber/PyFiji/issues/408)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **eleventh** `MENU_GAPS` term here, and the first whose
+                                  # class reaches `ij.io.SaveDialog` **twice**. The row has
+                                  # two doors: an area selection goes to
+                                  # `saveSelectionCoordinates:144` and everything else to
+                                  # `run:86`, and both are the same chooser, so one sentence
+                                  # covers a fork rather than a statement.
+                                  #
+                                  # `- len(avi_writer.MENU_GAPS)` is the nearest shape and
+                                  # this differs from it in one way worth the line: that
+                                  # class's chooser is the **whole** of what its row waits
+                                  # on, and this one's is not. `addMessage:59` passes a
+                                  # seven-line string, which `GenericDialog.java:794-795`
+                                  # builds an `ij.gui.MultiLineLabel` for, and
+                                  # `ij1/generic_dialog.py:1879-1886` refuses that at layout
+                                  # — so on the full-image door a click stops one statement
+                                  # *earlier* than the chooser. The mechanism named is still
+                                  # the chooser, because it is the gap neither door avoids
+                                  # and because `command_survey.MECHANISM_NAMES` must match
+                                  # exactly one entry per live refusal.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's reasons unchanged: no
+                                  # `MENU_ROWS`, so no built class for an arm to be unbuilt
+                                  # against, and `NeedsMechanism` is inside
+                                  # `command_survey.BACKLOG`. `destination_check.py` reads
+                                  # 53 → 52 still somebody's to build, and `File ▸ Save As`
+                                  # keeps its twelve while the chooser's whole queue reaches
+                                  # **fifteen labels across four submenus** — `File ▸ Save`
+                                  # and `Plugins ▸ Install...` were already on it, and this
+                                  # is the first from `Analyze`.
+                                  - len(xy_coordinates.MENU_GAPS)
+                                  # **`- len(xy_writer.MENU_GAPS)` as of
+                                  # [#450](https://github.com/aseeber/PyFiji/issues/450)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **twelfth** `MENU_GAPS` term here and the third in a row
+                                  # naming `ij.io.SaveDialog`. The term above it is the one
+                                  # to read it against: that row's chooser is not the whole
+                                  # of what it waits on, and this one's **is** — sixty-five
+                                  # lines, one fork, no `GenericDialog` anywhere in the
+                                  # class. So the three consecutive terms are the same
+                                  # mechanism at three different depths: `AVI_Writer`'s with
+                                  # 631 transcribed lines behind it, `XYCoordinates`' with a
+                                  # second absence in front of it on one of two doors, and
+                                  # this one with nothing on either side of the statement.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's and #408's reasons
+                                  # unchanged. `destination_check.py` reads 51 → 50 still
+                                  # somebody's to build, `File ▸ Save As` goes from twelve
+                                  # rows on this chooser to **thirteen**, and the chooser's
+                                  # whole queue reaches **sixteen labels across four
+                                  # submenus** — two of them now labelled `XY Coordinates`,
+                                  # one with a trailing space in `File ▸ Import` that is
+                                  # **built** and is not on this list at all.
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+                                  # which built the chooser this row's sentence named and
+                                  # found the sentence right: the row **runs**. It leaves
+                                  # `NotBuilt` by the same one row it left it by before, so
+                                  # the term is unchanged and only the attribute moved.
+                                  - len(xy_writer.MENU_ROWS)
+                                  # **`- len(roi_writer.MENU_GAPS)` as of
+                                  # [#430](https://github.com/aseeber/PyFiji/issues/430)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **thirteenth** `MENU_GAPS` term here, the fourth in a row
+                                  # naming `ij.io.SaveDialog`, and the props line directly
+                                  # *above* the term before it: `save14` against `save15`.
+                                  #
+                                  # The four consecutive terms are now the same mechanism at
+                                  # four depths, and this one is the shallowest by a distance
+                                  # the others cannot show: the 479-line class under its
+                                  # chooser was transcribed at #123 and graded byte for byte
+                                  # then, so what this landing built below `:42` is a door
+                                  # and four statements. A term here costs the same whether
+                                  # the row brought its own writer or found one already in
+                                  # the tree, which is worth one sentence in the place the
+                                  # cost is counted.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's, #408's and #450's reasons
+                                  # unchanged. `destination_check.py` reads 50 → 49 still
+                                  # somebody's to build, `File ▸ Save As` goes from thirteen
+                                  # rows on this chooser to **fourteen**, and the chooser's
+                                  # whole queue reaches **seventeen labels across four
+                                  # submenus**.
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+                                  # which built the chooser this row's sentence named and
+                                  # found the sentence right: the row **runs**. It leaves
+                                  # `NotBuilt` by the same one row it left it by before, so
+                                  # the term is unchanged and only the attribute moved.
+                                  - len(roi_writer.MENU_ROWS)
+                                  # **`- len(measurements_writer.MENU_GAPS)` as of
+                                  # [#373](https://github.com/aseeber/PyFiji/issues/373)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **fourteenth** `MENU_GAPS` term here, the fifth in a row
+                                  # naming `ij.io.SaveDialog`, and the props line directly
+                                  # *below* the one before that: `save14`, `save15`, `save16`
+                                  # in three landings.
+                                  #
+                                  # The fifth consecutive term is the first that had a second
+                                  # mechanism to choose from and did not take it.
+                                  # `MeasurementsWriter.save` asks for an `ij.text.TextWindow`
+                                  # at `:18` and an `ij.text.TextPanel` at `:21` before it
+                                  # asks for a chooser at `:39`, so this row could have been a
+                                  # term under *a non-image top-level window* — which is what
+                                  # `text_writer`, one props line further down at `save17`,
+                                  # is. It is here because the window arms end at
+                                  # `TextPanel.java:1022` and `:1041`, two more `SaveDialog`s:
+                                  # the window picks which chooser and never whether.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's, #408's and #450's reasons
+                                  # unchanged. `destination_check.py` reads 49 → 48 still
+                                  # somebody's to build, `File ▸ Save As` goes from fourteen
+                                  # rows on this chooser to **fifteen**, and the chooser's
+                                  # whole queue reaches **eighteen labels across four
+                                  # submenus**.
+                                  #
+                                  # **`MENU_GAPS` -> `MENU_ROWS` as of
+                                  # [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+                                  # which built the chooser this row's sentence named and
+                                  # found the sentence right: the row **runs**. It leaves
+                                  # `NotBuilt` by the same one row it left it by before, so
+                                  # the term is unchanged and only the attribute moved.
+                                  - len(measurements_writer.MENU_ROWS)
+                                  # **`- len(circular_roi_maker.MENU_GAPS)` as of
+                                  # [#355](https://github.com/aseeber/PyFiji/issues/355)**,
+                                  # one row off `NotBuilt` and onto `NeedsMechanism` — the
+                                  # **fifteenth** `MENU_GAPS` term here, and the first since
+                                  # #447 to name `GenericDialog.addSlider` rather than
+                                  # `ij.io.SaveDialog`. It is the **third** label on
+                                  # `SLIDER_ABSENT` by identity, so a `Scrollbar` peer now
+                                  # moves three of these terms in one commit where #447's
+                                  # comment above could only promise two.
+                                  #
+                                  # **And it is the first `MENU_GAPS` term in this sum whose
+                                  # row, in ij1, has already changed the image by the time it
+                                  # reaches the statement PyFiji cannot build.**
+                                  # `CircularRoiMaker.showDialog:36` is an unguarded
+                                  # `drawRoi()` one line above `:38`'s `addSlider`, so the
+                                  # refusal here is a *smaller* effect than ij1's at the same
+                                  # point rather than the same effect stopped earlier. Every
+                                  # other term in this sum refuses before anything the user
+                                  # could see, and `docs/wayfinder/circular-roi-maker-rows.md`
+                                  # §1 is the argument that this is the right answer anyway.
+                                  #
+                                  # It does not move `- UNBUILT_ARMS`, `BACKLOG_ROWS` or
+                                  # `BACKLOG_GROUPS`, for #410's, #408's and #450's reasons
+                                  # unchanged — `NeedsMechanism` is in `command_survey.BACKLOG`
+                                  # and the class stays in `_BY_CLASS`.
+                                  # `destination_check.py` reads 48 → 47 still somebody's to
+                                  # build, and `Process ▸ FFT` keeps the last ticket its
+                                  # submenu key has.
+                                  - len(circular_roi_maker.MENU_GAPS)
+                                  # **`- len(composite_converter.MENU_ROWS)` as of
+                                  # [#357](https://github.com/aseeber/PyFiji/issues/357)**,
+                                  # one row off `NotBuilt` and one onto `runs` — and the
+                                  # first term in this expression whose **module was already
+                                  # here**. `ij1/composite_converter.py` landed with
+                                  # [#90](https://github.com/aseeber/PyFiji/issues/90),
+                                  # carrying `makeComposite` and the private behind it, and
+                                  # its header opened with the words *"Not the row."* until
+                                  # now. Every other `MENU_ROWS` term above arrived with a
+                                  # new file; this one is a class added to a file, which is
+                                  # why `port_barrier.MODULES` does not move for it.
+                                  #
+                                  # It **empties a ticket key and not a backlog group**:
+                                  # `ij.plugin.CompositeConverter @ all tiers` had this one
+                                  # row, so `TICKETS` and `TICKETS_BY_CLASS` fall together
+                                  # while `Image ▸ Color` keeps rows of its own and
+                                  # `BACKLOG_GROUPS` and `TICKETS_BY_SUBMENU` hold — the
+                                  # mirror of #432's term above, which emptied a submenu key
+                                  # and left the class one standing.
+                                  #
+                                  # `destination_check.py` reads 47 → 46 still somebody's to
+                                  # build.
+                                  - len(composite_converter.MENU_ROWS)
+                                  # **`- len(grid.MENU_GAPS)` as of
+                                  # [#367](https://github.com/aseeber/PyFiji/issues/367)**,
+                                  # one row off `NotBuilt` and **none** onto `runs`, so
+                                  # there is no matching addition below — the fifth
+                                  # `MENU_GAPS` term here after #294's, #305's, #325's and
+                                  # #302's.
+                                  #
+                                  # What separates it from those four is the *reason* the
+                                  # class stops. Each of them refuses at a window, a widget
+                                  # or a table PyFiji has not built; this one refuses at a
+                                  # **selection class** — `ij.gui.ShapeRoi`, the first new
+                                  # name `MECHANISM_NAMES` has taken from `ij.gui` since
+                                  # `ImageRoi`, and the first whose absence ADR 0007 §6 did
+                                  # not decide. The overlay is a list of `Roi` by that
+                                  # section's ruling; a `ShapeRoi` is a `Roi` with a
+                                  # `java.awt.Shape` in it, and `ij1/roi.py` carries its
+                                  # `COMPOSITE` type as a number with nothing behind it.
+                                  #
+                                  # **And it is the first term in this expression that
+                                  # moves no other pin in this file at all.** `BACKLOG_ROWS`,
+                                  # `BACKLOG_GROUPS`, `TICKETS`, `TICKETS_BY_CLASS` and
+                                  # `TICKETS_BY_SUBMENU` every one of them hold, because
+                                  # `NeedsMechanism` is a **backlog bucket**: the row
+                                  # changed promise without leaving, so the ticket key
+                                  # `ij.plugin.Grid @ all tiers` is still raised and the
+                                  # group `Analyze ▸ Tools @ specimen-dependent` still has
+                                  # it alongside `LineGraphAnalyzer`, `XYCoordinates`,
+                                  # `ScaleBar` and `CalibrationBar`.
+                                  #
+                                  # What did move is `.claude/ralph/destination_check.py`,
+                                  # whose `DISCHARGED_IN_PLACE` counts `NeedsMechanism` as
+                                  # answered — so this landing is the cleanest instance in
+                                  # the tree of the thing #367's own body warns about:
+                                  # *do not read the backlog count as the oracle.* Two
+                                  # counts here move by one and every other count in this
+                                  # file by none.
+                                  - len(grid.MENU_GAPS)
+                                  # **`- len(stack_plotter.MENU_GAPS)` as of
+                                  # [#389](https://github.com/aseeber/PyFiji/issues/389)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # sixth `MENU_GAPS` term here, and the second in a row to
+                                  # move no other pin in this file. #367's entry above said
+                                  # that shape out loud for the first time and this one is
+                                  # its repeat, which is what turns it from an observation
+                                  # into the rule: a `NeedsMechanism` landing moves two
+                                  # counts here and every other count by none.
+                                  #
+                                  # What separates it from #367's is that the mechanism is
+                                  # **not new**. `ij.gui.ProfilePlot` has been a
+                                  # `MECHANISM_NAMES` entry since #290 and `gel_analyzer`
+                                  # and `profiler` name it already, so this row costs the
+                                  # vocabulary nothing at all — where #367 had to add
+                                  # `ij.gui.ShapeRoi`. A row can therefore be discharged by
+                                  # a mechanism entirely on credit, and this is the first
+                                  # `MENU_GAPS` term in this expression that is.
+                                  #
+                                  # `destination_check.py` reads 45 → 44 still somebody's
+                                  # to build.
+                                  - len(stack_plotter.MENU_GAPS)
+                                  # **`- len(stack_labeler.MENU_GAPS)` as of
+                                  # [#445](https://github.com/aseeber/PyFiji/issues/445)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # seventh `MENU_GAPS` term here, and the third in a row to
+                                  # move no other pin in this file. Two entries running had
+                                  # already turned that into the rule; a third is what makes
+                                  # it unremarkable, which is the point of writing the first
+                                  # two down.
+                                  #
+                                  # It is #389's shape and not #367's — the mechanism is
+                                  # **not new**. `java.awt.Graphics2D's own rasterisation`
+                                  # has been a `MECHANISM_NAMES` entry since #335, where
+                                  # `lut_viewer` named it for `Image ▸ Color ▸ Show LUT`, so
+                                  # this row costs the vocabulary nothing and is the second
+                                  # term here discharged entirely on credit.
+                                  #
+                                  # **What is new is that arriving on credit still moved
+                                  # something**: #335's name had exactly one label and one
+                                  # site, and `mechanism_reach.NARROW` held it for that
+                                  # reason. A second label reaching it through two
+                                  # `ImageProcessor` methods is what took it back out — so a
+                                  # term that costs the vocabulary nothing can still cost a
+                                  # *narrowness*, which neither entry above had to say.
+                                  #
+                                  # `destination_check.py` reads 44 → 43 still somebody's
+                                  # to build.
+                                  - len(stack_labeler.MENU_GAPS)
                                   # **`- len(scale_bar.MENU_ROWS)` as of
                                   # [#378](https://github.com/aseeber/PyFiji/issues/378)**,
                                   # one row off `NotBuilt` and onto `runs`, and the **first
@@ -6153,6 +6597,113 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # thing — a landing can be the first caller to put seven
                                # existing modules on one path and find nothing to repair.
                                + len(projector.MENU_ROWS)
+                               # **`+ len(stack_combiner.MENU_ROWS)` as of
+                               # [#387](https://github.com/aseeber/PyFiji/issues/387)**, one
+                               # row — and the **third** in a row to arrive here having
+                               # discharged nothing of anybody else's. It is the quieter
+                               # entry above again with one difference: this class needed
+                               # `ImageStack.addSlice`, `ImageProcessor.createProcessor`,
+                               # `insert`, `color_value`, `fill` and
+                               # `duplicator.create_image_plus`, every one of them built by a
+                               # row in another submenu, and the only thing it had to add to
+                               # the tree was `LUT.LutsDiffer` — a four-line predicate whose
+                               # single caller in the whole 1.54p tree is `run:30`. So the
+                               # three entries together read: a row can pay for an arm
+                               # another row gains, a row can add a gather nobody asked for,
+                               # and a row can arrive needing one predicate that exists for
+                               # it alone.
+                               + len(stack_combiner.MENU_ROWS)
+                               # **`+ len(line_graph_analyzer.MENU_ROWS)` as of
+                               # [#429](https://github.com/aseeber/PyFiji/issues/429)**, one
+                               # row — and it is the **fourth** in a row to arrive having
+                               # discharged nothing of anybody else's, and the first whose
+                               # additions are two `ij.util` members rather than a method of
+                               # a class this tree builds. `Tools.rank(double[])` and
+                               # `ij.util.FloatArray` had no port at all; both are hosted at
+                               # their one reader, the first as ten lines and the second as
+                               # a Python `list`, which is `file_saver.py:117`'s rule and
+                               # `folder_opener.rank`'s precedent for the same method's
+                               # other overload. So the four entries together now read: a
+                               # row can pay for an arm another row gains, a row can add a
+                               # gather nobody asked for, a row can add a predicate exactly
+                               # one row will ever call, and a row can add a utility that
+                               # was never a class here to begin with.
+                               + len(line_graph_analyzer.MENU_ROWS)
+                               # **`+ len(stack_reducer.MENU_ROWS)` as of
+                               # [#390](https://github.com/aseeber/PyFiji/issues/390)**, one
+                               # row — and the **fifth** in a row to arrive having discharged
+                               # nothing of anybody else's, which makes the run long enough
+                               # to be the ordinary case rather than a streak. What it adds
+                               # to the tree is not a class, a predicate or a utility but a
+                               # **move**: `image_plus.java_int_cast` is
+                               # `xy_coordinates.java_int_cast`'s body relocated to the
+                               # module that already holds `java_round`, `java_round_to_int`
+                               # and `java_double_string`, because `StackReducer.java:50`
+                               # needed the same JLS §5.1.3 cast and importing it out of a
+                               # row's module would have made `xy_coordinates` a utility
+                               # provider. So the five entries now read: a row can pay for an
+                               # arm another row gains, a row can add a gather nobody asked
+                               # for, a row can add a predicate exactly one row will ever
+                               # call, a row can add a utility that was never a class here,
+                               # and a row can add **nothing at all** and instead give an
+                               # existing function the home a second caller proves it needed.
+                               + len(stack_reducer.MENU_ROWS)
+                               # **`+ len(composite_converter.MENU_ROWS)` as of
+                               # [#357](https://github.com/aseeber/PyFiji/issues/357)**, one
+                               # row — and the **sixth** in a row to arrive having
+                               # discharged nothing of anybody else's, except that this one
+                               # did: `stack_converter.convert_to_rgb_hyperstack` stopped
+                               # refusing on the same commit, because its whole refusal was a
+                               # sentence naming this very ticket as the thing it stood
+                               # behind. (Spelled that way round on purpose:
+                               # `claim_audit`'s `waits on #N` census is a substring rule and
+                               # a comment *about* a retired deferral must not read as one.)
+                               # That is not a row and does not show
+                               # here — it is an arm of a class whose rows already run — so
+                               # the sixth entry reads differently from the five above
+                               # without moving this number.
+                               #
+                               # What it adds to the tree is neither a class, a predicate, a
+                               # utility nor a move but a **field**:
+                               # `image_plus.ImagePlus.dimensions_set` is
+                               # `ImagePlus.java:68`, one writer and one reader, and
+                               # `composite_image.wrap` had called that reader an arm with no
+                               # case. So the six entries now read: a row can pay for an arm
+                               # another row gains, a row can add a gather nobody asked for,
+                               # a row can add a predicate exactly one row will ever call, a
+                               # row can add a utility that was never a class here, a row can
+                               # give an existing function a home — and a row can make a
+                               # branch somebody had ruled unreachable fire.
+                               + len(composite_converter.MENU_ROWS)
+                               # **[#482](https://github.com/aseeber/PyFiji/issues/482)'s
+                               # four, and they are the first rows to reach this side from
+                               # `NeedsMechanism` rather than from `NotBuilt`.** One
+                               # mechanism was paid — `ij.io.SaveDialog`, eighteen labels —
+                               # and four of the eighteen ran: `Tiff...`, `Selection...`,
+                               # `XY Coordinates...` and `Results...`, one per module, each
+                               # the whole of its own `MENU_ROWS` and its own
+                               # `BUILT_LABELS`.
+                               #
+                               # A fifth left the queue and is **not** here:
+                               # `avi_writer`'s `AVI... ` is in `MENU_ROWS` with an empty
+                               # `BUILT_LABELS`, so it counts under `- UNBUILT_ARMS` below,
+                               # which is why that pin went 6 -> 7 on the same commit. One
+                               # ticket, one mechanism, and the two sides of this arithmetic
+                               # moving in opposite directions for rows that were in the
+                               # same bucket an hour earlier — which is what the
+                               # `runs`/`an unbuilt arm` split is for.
+                               + len(writer.BUILT_LABELS)
+                               + len(roi_writer.BUILT_LABELS)
+                               + len(xy_writer.BUILT_LABELS)
+                               + len(measurements_writer.BUILT_LABELS)
+                               # And `AVI... ` is added here **so that `- UNBUILT_ARMS` can
+                               # take it away again**, which is the shape that pin's own note
+                               # describes: a row is subtracted there only if it was counted
+                               # as a registration here. Leaving it out of both would have
+                               # been arithmetically identical and would have made the
+                               # subtraction's population stop meaning *registered rows whose
+                               # arm is unbuilt*.
+                               + len(avi_writer.MENU_ROWS)
                                # **`+ len(scale_bar.MENU_ROWS)` as of
                                # [#378](https://github.com/aseeber/PyFiji/issues/378)**, one
                                # row — and the **inverse** of the two entries above, which is
@@ -6198,12 +6749,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
     # `converter.LABELS` now, so `options` is the only key left and the paragraph above has
     # gone from naming two classes to naming one. That is the second module to leave this
     # bucket the way #303's did, and it is the larger of the two: seven rows rather than four.
-    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 6
+    assert counted[command_survey.UNBUILT_ARM] == UNBUILT_ARMS == 7
+    # **The filter was `> 1` until [#482](https://github.com/aseeber/PyFiji/issues/482)**,
+    # and it made this sum blind to exactly one shape: a module with a **single** row whose
+    # arm is unbuilt. `executer` only requires `BUILT_LABELS` of a module registering more
+    # than one label, so the derivation borrowed that threshold — and `avi_writer` is the
+    # first module to register one row and declare `BUILT_LABELS = ()` on purpose, which
+    # made the sum read 6 against a bucket of 7.
+    #
+    # The gate is the **declaration** now rather than the row count: a module that says which
+    # of its labels are built is asked, however many it has. That is the rule `is_built`
+    # actually follows, and borrowing a threshold from a different rule is what went wrong.
     per_module = {m.__name__.rsplit(".", 1)[-1]:
                   len(m.MENU_ROWS) - len(m.BUILT_LABELS)
                   for m in executer.command_modules()
-                  if len(getattr(m, "MENU_ROWS", None) or {}) > 1}
-    assert {k: v for k, v in per_module.items() if v} == {"options": 6}
+                  if (getattr(m, "MENU_ROWS", None)
+                      and getattr(m, "BUILT_LABELS", None) is not None)}
+    assert {k: v for k, v in per_module.items() if v} == {"options": 6, "avi_writer": 1}
     assert sum(per_module.values()) == UNBUILT_ARMS
     # **And the mechanism bucket, which nothing asserted until #89.** It was covered only
     # by the sum, which is the shape `measuring.md` warns about: an asymmetric check
@@ -7134,17 +7696,80 @@ BACKLOG_GROUPS = 52
 #: `NewImage`, `CompositeImage` and `ImageProcessor.resize` — and found nothing in any of them
 #: to narrow or repair. #386 added three functions because what it wanted did not exist; this
 #: one added none, because everything it wanted did.
-#: **186 → 185 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row, and a
-#: third ratio after the two entries above: `ij.plugin.ScaleBar` needed **five** mechanisms
-#: that did not exist and none of them is a refusal anybody had narrowed.
+#: **186 → 185 with [#387](https://github.com/aseeber/PyFiji/issues/387)**, one row, and it is
+#: the entry above's ratio a second time with one thing added rather than none — but the thing
+#: is a *predicate nobody else can call*. `LUT.LutsDiffer` (`LUT.java:112-136`) is four lines
+#: whose only caller in the whole 1.54p tree is `StackCombiner.run:30`, so it arrived with this
+#: row and can be reached by no other. Set beside #386's three interpolation functions, which
+#: `resize` and `rotate` had wanted privately for years, the pair brackets what "the landing
+#: added something" can mean: a gather several rows will use, and a predicate exactly one row
+#: ever will. Neither is an absence anybody else was waiting on, which is why this figure moves
+#: by one in both cases and no other row's bucket moves at all.
+#: **185 → 184 with [#429](https://github.com/aseeber/PyFiji/issues/429)**, one row, and the
+#: ratio is a third shape beside #386's three-functions and #376's none: the landing added
+#: **two** functions nobody else can call and one nobody else will. `Tools.rank(double[])`
+#: and `ij.util.FloatArray` had no port and were hosted at their one reader rather than given
+#: a `tools.py` (`file_saver.py:117`'s rule), and `Extrapolator` is `LineGraphAnalyzer`'s own
+#: inner class. So nothing of anybody else's absence was bought and nothing of anybody else's
+#: was needed — the row was held up by a class it does not reach until `:164`.
+#: **184 → 183 with [#390](https://github.com/aseeber/PyFiji/issues/390)**, one row, and the
+#: ratio is a **fourth** shape: the landing added nothing and *moved* something. #386's three
+#: interpolation functions were a gather several rows will use, #387's `LUT.LutsDiffer` a
+#: predicate exactly one row can call, #429's two a utility that had never been a class here,
+#: and #376's none at all because everything it wanted existed. `ij.plugin.StackReducer` is
+#: #376's case with one exception: it wanted `image_stack.stack_of`, `set_stack`,
+#: `set_stack_dimensions`, `Stack.add_slice_processor`, `GenericDialog` and
+#: `IJ.show_progress_index`, every one already built, and the one thing it needed twice was a
+#: JLS §5.1.3 `(int)` cast that existed **three times already** under three private names.
+#: So `image_plus.java_int_cast` is `xy_coordinates.java_int_cast`'s body relocated rather
+#: than a fourth copy, and the figure this entry is really about is the one it did not move:
+#: `MODULES` went 234 → 235 and `REFUSING_DEFS` stayed at 282.
+#: **183 → 182 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, one row, and the
+#: ratio is a **fifth** shape: the landing added nothing, moved nothing, and *un-ruled*
+#: something. The four above are a gather several rows will use, a predicate exactly one row
+#: can call, a utility that had never been a class here, and a relocation. This one wanted
+#: `composite_image.wrap`, `set_mode`, `reset_display_ranges`, `GenericDialog.add_choice` and
+#: `IJ.error`, every one already built — #376's case — with one exception that is not a new
+#: function but a **retracted ruling**: `wrap`'s docstring had `CompositeImage.java:62-63`
+#: down as an arm with no case, *"and inventing `dimensionsSet` to express one would be
+#: inventing the field the ADR removed"*. `IJ.macroRunning()` hands that constructor a
+#: single-channel stack and the arm fires, so the field is now
+#: `image_plus.ImagePlus.dimensions_set`, one writer and one reader.
+#:
+#: The figure this entry is really about is again one it did not move: `MODULES`,
+#: `REFUSING_DEFS` and `WHOLE_BODY_REFUSALS` all hold, the first because the class went into
+#: a module #90 had already put here and the second because a new refusal and a retired one
+#: cancelled. `tools/port_barrier.py`'s pin block is where that arithmetic is written out.
+#: **182 -> 178 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, four rows, and
+#: it is the largest single fall this pin has recorded. Every entry above moves it by one,
+#: because a row ticket builds a row; this one built a **mechanism** — `ij.io.SaveDialog`,
+#: eighteen labels — and four of the eighteen ran on the same commit. The other fourteen
+#: stayed in the backlog: ten moved to encoder names, three to mechanisms the queue already
+#: had, and one became `an unbuilt arm`, which is inside `BACKLOG` too.
+#:
+#: So the ratio this block has been tracking reads a sixth shape: a landing that moved
+#: eighteen rows and discharged four. `port_barrier` is the figure that makes the
+#: difference visible from the other side — 288 -> 286 refusing defs while `MODULES` went
+#: 242 -> 244, the first commit here to add modules and subtract refusals at once.
+#: **178 → 177 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, one row, and a
+#: **seventh** shape for the ratio this block tracks: `ij.plugin.ScaleBar` needed five
+#: mechanisms that did not exist and not one of them was a refusal anybody had narrowed.
 #: `ImageProcessor.getStringWidth` and the glyph-ink table under it,
-#: `GenericDialog.addCheckboxGroup`, `enableYesNoCancel`, `GridLayout` inside `arrange_grid`
-#: and `ImageProcessor.reset` — so #386 added three functions to an existing module, #376
-#: added none because everything it wanted existed, and this one adds a **shipped asset**.
-#: What that buys the rows after it is named rather than claimed: `Calibration Bar...` and
-#: `Stacks ▸ Label...` both measure strings through the same method, and neither has to
-#: measure the table again.
-BACKLOG_ROWS = 185
+#: `GenericDialog.addCheckboxGroup`, `GenericDialog.enableYesNoCancel`, `GridLayout` inside
+#: `arrange_grid` and `ImageProcessor.reset` — so #386 added three functions to an existing
+#: module, #376 added none because everything it wanted existed, and this one adds a
+#: **shipped asset**, `src/pyfiji/ij1/glyph_ink.txt`.
+#:
+#: **And it is the first entry here whose landing paid a mechanism five other rows were
+#: filed under, and still moved this figure by exactly one.** Four of the five went sideways
+#: onto `GridBagLayout's column-growth pass` and the fifth, `Calibration Bar...`, moved down
+#: its own class to `ImagePlus.flatten` — all five are still in the backlog, so a landing that
+#: retired two names from `MECHANISM_NAMES` discharged nothing but its own row. #482's entry
+#: above is the counter-case and the pair is the reading: there, paying `ij.io.SaveDialog`
+#: moved eighteen rows and discharged four. What separates them is not the size of the
+#: mechanism but whether the rows behind it were waiting on *only* that — and nothing short
+#: of building it can tell you which kind you have.
+BACKLOG_ROWS = 177
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8013,16 +8638,68 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: five here. If three landings in a row out of one submenu cannot move the submenu unit,
 #: nothing the campaign is doing will, and the entry above's *"as close as this pin can come"*
 #: has now been said three times by three different tickets.
-#: **62 → 61 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, `_BY_CLASS` 41 → 40
-#: and `_BY_SUBMENU` unmoved at 21 a **fourteenth** consecutive time. `Analyze ▸ Tools
+#: **62 → 61 with [#387](https://github.com/aseeber/PyFiji/issues/387)**, `_BY_CLASS` 41 → 40
+#: and `_BY_SUBMENU` unmoved at 21 a **fourteenth** consecutive time — and this one is *not*
+#: another draw on `Image ▸ Stacks`. `Image ▸ Stacks ▸ Tools  @ specimen-dependent` loses
+#: `StackCombiner` and keeps two rows behind two classes, `StackPlotter` and `StackReducer`.
+#: The three entries above were three consecutive landings out of one submenu and said that if
+#: *that* could not move the submenu unit nothing would; this is the control for it — a
+#: different submenu, a group going from three rows to two rather than from six to five, and
+#: the same two figures moving by one and none. So the reading is no longer about how often one
+#: key is drawn down: `_BY_SUBMENU` counts tickets whose rows span a submenu and nothing else,
+#: and fourteen landings have now failed to produce one.
+#: **61 → 60 with [#429](https://github.com/aseeber/PyFiji/issues/429)**, `_BY_CLASS` 40 → 39
+#: and `_BY_SUBMENU` unmoved at 21 a **fifteenth** consecutive time. `ticket_key` gives this
+#: row a key of its own — the class holds a specimen-dependent row, so it is `measuring` and
+#: keyed by class rather than by submenu — and a class-keyed ticket leaving the backlog can
+#: only move `_BY_CLASS`. The entry above called fourteen failures to move `_BY_SUBMENU` a
+#: settled reading; the fifteenth adds nothing to it and is recorded so the count is never
+#: inferred from the streak.
+#: **60 → 59 with [#390](https://github.com/aseeber/PyFiji/issues/390)**, `_BY_CLASS` 39 → 38
+#: and `_BY_SUBMENU` unmoved at 21 a **sixteenth** consecutive time — and it is #387's control
+#: drawn down one further. `Image ▸ Stacks ▸ Tools  @ specimen-dependent` loses `StackReducer`
+#: and keeps **one** row behind **one** class, `StackPlotter`. #387's entry said the reading
+#: was no longer about how often one key is drawn down; this is the same group going three →
+#: two → one, which is the closest a submenu group can come to emptying without doing it, and
+#: `BACKLOG_GROUPS` therefore holds at 52 as well. Two figures moving by one and two by none.
+#: **59 → 58 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, `_BY_CLASS` 38 → 37
+#: and `_BY_SUBMENU` unmoved at 21 a **seventeenth** consecutive time — and this one is the
+#: first of the seventeen whose group is **not** drawn down at all. `ij.plugin.CompositeConverter`
+#: is `measuring` and holds one row, so the ticket is keyed by class and leaving costs
+#: `_BY_CLASS` one; `Image ▸ Color @ specimen-dependent` keeps rows behind other classes, so
+#: `BACKLOG_GROUPS` holds at 52 for a reason opposite to #390's. There the group went three →
+#: two → one and held because one row was left; here the group was never this class's alone.
+#: Two figures moving by one and two by none, a second landing running, and the two hold for
+#: opposite causes — which is the argument for keeping four pins rather than deriving three
+#: of them from the fourth.
+#: **58 -> 55 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, `_BY_CLASS`
+#: 37 -> 34 and `_BY_SUBMENU` unmoved at 21 a **seventeenth** consecutive time. Three
+#: class-keyed tickets left at once — `ij.plugin.filter.XYWriter`, `ij.plugin.filter.RoiWriter`
+#: and `ij.plugin.MeasurementsWriter`, each a one-row class whose row now runs — while
+#: `ij.plugin.filter.Writer` keeps its ticket for the ten arms that do not.
+#:
+#: The seventeenth unmoved `_BY_SUBMENU` is the sharpest of the seventeen: this landing
+#: emptied four rows out of `File ▸ Save As`, which is the largest submenu group in the
+#: backlog, and the count still did not move — because every one of those rows was keyed by
+#: **class**. A submenu-keyed ticket needs rows whose classes are each too small to key on,
+#: and a submenu full of one-class rows never produces one however many of them land.
+#: **55 → 54 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, `_BY_CLASS` 34 → 33
+#: and `_BY_SUBMENU` unmoved at 21 an **eighteenth** consecutive time. `Analyze ▸ Tools
 #: @ specimen-dependent` loses `ScaleBar` and keeps its other classes, so the submenu unit
-#: does not move — which is the entry above's third-consecutive-draw observation holding for a
-#: fourth landing out of a *different* submenu. Fourteen consecutive is long past the point
-#: where the pin is evidence about the campaign rather than about the tree: a class ticket
-#: empties, a submenu ticket does not, and the only thing that would move `_BY_SUBMENU` is a
-#: submenu whose every remaining unbuilt row shares one ticket.
-TICKETS = 61
-TICKETS_BY_CLASS = 40
+#: does not move — the entry above's reading holding for a landing out of a *different*
+#: submenu, and the class-keyed half behaving exactly as it says.
+#:
+#: What this one adds is the case the seventeenth entry could not supply. That one emptied
+#: four rows out of the backlog's largest submenu group and moved nothing, and the reason
+#: given was that all four were keyed by class. This landing retires **two** entries of
+#: `MECHANISM_NAMES` and leaves all five rows that named them in the backlog — four re-filed
+#: under `GridBagLayout's column-growth pass` and one under `ImagePlus.flatten` — so the
+#: ticket unit does not notice a paid mechanism either, for a different reason again: a
+#: re-filed row is still a row, and `ticket_key` reads the row's class and tier and never the
+#: sentence. Eighteen consecutive is now evidence about `ticket_key` rather than about the
+#: campaign, and this is the entry that says which.
+TICKETS = 54
+TICKETS_BY_CLASS = 33
 TICKETS_BY_SUBMENU = 21
 
 
@@ -8383,16 +9060,64 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # row out of one submenu key, three falls of exactly 1, and `span_only` never once — the
     # ninth entry said the repeat was not evidence either, and the tenth is the one that had the
     # chance to contradict it.
-    # **16 -> 15 with [#378](https://github.com/aseeber/PyFiji/issues/378), an eleventh
-    # instance**, and the first in four landings to draw on a key that is **not**
-    # `Image > Stacks @ specimen-dependent`. `ij.plugin.ScaleBar` leaves
-    # `Analyze > Tools @ specimen-dependent`, which keeps `CalibrationBar`, `Grid`,
-    # `XYCoordinates` and `filter.LineGraphAnalyzer`, and `span_only` is unmoved at 46
-    # for the eleventh time running. The eighth entry said the range had stopped being
-    # evidence and the ninth said the repeat had not restored it; the eleventh is the
-    # first that could have been evidence either way — a different submenu, four
-    # classes left — and it falls by exactly 1 like the ten before it.
-    assert TICKETS - len(span_only) == 15, "computed, because writing it down went stale twice"
+    # **16 -> 15 with [#387](https://github.com/aseeber/PyFiji/issues/387), an eleventh
+    # instance**, and it breaks the run of three: `ij.plugin.StackCombiner` is one of *three*
+    # classes under `Image > Stacks > Tools  @ specimen-dependent` — the key the seventh
+    # instance drew on and nobody has touched since — leaving `StackPlotter` and `StackReducer`,
+    # and `span_only` is unmoved at 46 for the eleventh time running. So the eleven now cover a
+    # key emptied, keys left with one, three, five and seven, three consecutive draws on one key
+    # and a return to a key three landings old. Every one of them fell by exactly 1 and none of
+    # them moved `span_only`, which is what a gap whose terms are tickets looks like.
+    # **15 -> 14 with [#429](https://github.com/aseeber/PyFiji/issues/429), a twelfth
+    # instance**, and it is the plainest of the twelve: `ij.plugin.filter.LineGraphAnalyzer`
+    # holds one row and is keyed by class, so the ticket that leaves is a key nothing else
+    # was under, and `span_only` is unmoved at 46 for the twelfth time running. Twelve
+    # instances, twelve falls of exactly 1, `span_only` never once — and the eleventh entry's
+    # list of shapes gains nothing from this one, which is the point of recording it rather
+    # than of reading it.
+    # **14 -> 13 with [#390](https://github.com/aseeber/PyFiji/issues/390), a thirteenth
+    # instance**, and it is the eleventh's key drawn down again: `ij.plugin.StackReducer` is
+    # the second of the three classes `Image > Stacks > Tools  @ specimen-dependent` held,
+    # leaving `StackPlotter` alone, and `span_only` is unmoved at 46 for the thirteenth time
+    # running. The eleventh entry called a return to a three-landings-old key one of the
+    # shapes the eleven covered; this is a return to the *eleventh's own* key three landings
+    # later, which adds a fourteenth way of being the same fall of exactly 1.
+    # **13 -> 12 with [#357](https://github.com/aseeber/PyFiji/issues/357), a fourteenth
+    # instance**, and `span_only` is unmoved at 46 for the fourteenth time running. It is the
+    # twelfth's shape — `ij.plugin.CompositeConverter` holds one row and is keyed by class, so
+    # the ticket that leaves is a key nothing else was under — with the one difference the
+    # entries above have not had: the *submenu* key this row also sits in,
+    # `Image > Color @ specimen-dependent`, is held by other classes and was never drawn down
+    # at all. Thirteen of the fourteen took a row out of a group somebody was counting down;
+    # this took one out of a group nobody is.
+    # **12 -> 9 with [#482](https://github.com/aseeber/PyFiji/issues/482), a fifteenth
+    # instance and the first that is not a fall of exactly 1.** Three class-keyed tickets
+    # left together — one mechanism paid, four rows run, three of them the whole of a
+    # one-row class — and `span_only` is unmoved at 46 for the fifteenth time running.
+    #
+    # Fourteen falls of one and then a fall of three, with `span_only` never once moving,
+    # is the clearest reading this gap has produced: the number it measures is *tickets
+    # keyed by something other than a submenu*, and a mechanism ticket discharges those in
+    # batches where a row ticket discharges them one at a time. The shape the fourteen
+    # entries above were each finding a new way to describe was never about the size of the
+    # fall.
+    # **9 -> 8 with [#378](https://github.com/aseeber/PyFiji/issues/378), a sixteenth
+    # instance**, and it is the entry above read from the other side. That one fell by three
+    # because a paid mechanism discharged three class-keyed tickets at once; this one pays
+    # **two** mechanisms — `GenericDialog.addCheckboxGroup` and
+    # `GenericDialog.enableYesNoCancel`, the first two names `MECHANISM_NAMES` has retired for
+    # being built — and falls by exactly 1, because the five rows filed under them were
+    # waiting on something else as well and every one is still in the backlog.
+    # `ij.plugin.ScaleBar` leaves `Analyze > Tools @ specimen-dependent`, which keeps
+    # `CalibrationBar`, `Grid`, `XYCoordinates` and `filter.LineGraphAnalyzer`, and
+    # `span_only` is unmoved at 46 for the sixteenth time running.
+    #
+    # So the fifteenth entry's reading — *a mechanism ticket discharges these in batches where
+    # a row ticket discharges them one at a time* — is the half-truth this one corrects. What
+    # discharges a batch is a mechanism that was the **whole** of what its rows waited on, and
+    # nothing but building it distinguishes that from a mechanism that was merely the first
+    # thing they hit.
+    assert TICKETS - len(span_only) == 8, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -8501,7 +9226,36 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # Two consecutive landings reducing a two-class key to one, and the pair is the first
     # evidence in this comment that *which* class survives is the fact worth recording rather
     # than the count.
-    assert sum(1 for v in owed.values() if len(v) > 1) == 7
+    #
+    # **7 -> 6 with [#390](https://github.com/aseeber/PyFiji/issues/390)**, and it is the
+    # third consecutive landing of the narrower shape and the first whose survivor is neither
+    # blocked nor already ticketed *in this comment's terms*.
+    # `('submenu', 'Image > Stacks > Tools ', 'specimen-dependent')` held exactly two classes
+    # under the `spans`-only rule -- `ij.plugin.StackPlotter` and `ij.plugin.StackReducer` --
+    # and building the second leaves the key owing a single reference. `len(span_only)` is
+    # unmoved again: the key survives, only its plurality is gone.
+    #
+    # What the third instance adds is a survivor of #414's kind rather than #448's, and the
+    # pair therefore stops being evidence about *which* kind gets left. `Plot XY Profile`
+    # (`IJ_Props.txt:178`, `ij.plugin.StackPlotter`) is plain `NotBuilt` with
+    # [#389](https://github.com/aseeber/PyFiji/issues/389) open on it — buildable, like #414's
+    # survivor and unlike #448's. So of the three landings that have reduced a two-class key
+    # to one, two left a ticket somebody can take and one left a row nobody can, and the count
+    # is the only thing the three have in common.
+    # **6 -> 5 with [#357](https://github.com/aseeber/PyFiji/issues/357)**, a **fourth**
+    # consecutive landing of the narrower shape.
+    # `('submenu', 'Image > Color', 'specimen-dependent')` held exactly two classes under the
+    # `spans`-only rule -- `ij.plugin.CompositeConverter` and `ij.plugin.LUT_Editor` -- and
+    # building the first leaves the key owing a single reference. `len(span_only)` is unmoved
+    # again at 46: the key survives, only its plurality is gone.
+    #
+    # The survivor is #414's kind a second time — `LUT...` (`IJ_Props.txt` `color11`,
+    # `ij.plugin.LUT_Editor`) is plain `NotBuilt` with
+    # [#371](https://github.com/aseeber/PyFiji/issues/371) open on it. So of the four
+    # landings that have reduced a two-class key to one, three left a ticket somebody can
+    # take and one left a row nobody can; the third entry called the count *"the only thing
+    # the three have in common"* and the fourth does not change that.
+    assert sum(1 for v in owed.values() if len(v) > 1) == 5
     # **8 -> 7 with [#392](https://github.com/aseeber/PyFiji/issues/392)**, and this is the
     # same event the gap above records, seen from a third side. The widest key is still
     # `Image > Stacks @ specimen-dependent`; what left it is one *class*, not the key. Under
@@ -8522,8 +9276,22 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # `ZAxisProfiler`, `filter.StackLabeler` and `SimpleCommands`. `span_only` held at 46 for
     # the third time in a row, and the entry above's reading is now a measurement rather than a
     # pair: three consecutive landings, one key, 1 off this number and 0 off that one each time.
-    assert max(len(v) for v in owed.values()) == 5, (
-        "`Image > Stacks @ specimen-dependent` is 7 rows and five references")
+    # **5 -> 4 with [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the first
+    # time the key holding the maximum has *changed*.** The three entries above are one key
+    # drawn down three landings running; this one drew a **different** key down by three and
+    # the maximum moved to whatever was underneath.
+    #
+    # `File ▸ Save As @ specimen-dependent` held five classes — `Writer`, `AVI_Writer`,
+    # `XYWriter`, `RoiWriter` and `MeasurementsWriter` — and one mechanism ticket discharged
+    # the last three at once, leaving two. The maximum is now `Image ▸ Stacks @
+    # specimen-dependent` **and** `Analyze ▸ Tools @ specimen-dependent`, tied at four, and
+    # the message below no longer names a single key because there is not one.
+    #
+    # `span_only` held at 46 for the fourth time in a row, which is what says the fall was
+    # class-keyed tickets leaving rather than a submenu group emptying.
+    assert max(len(v) for v in owed.values()) == 4, (
+        "two keys tie at four references: Image > Stacks and Analyze > Tools, both "
+        "specimen-dependent — File > Save As held five until #482 discharged three")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
     # submenus each. Named, so a rule change that quietly re-covered them is still visible.

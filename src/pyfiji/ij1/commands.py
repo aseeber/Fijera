@@ -121,10 +121,15 @@ NOT_TRANSCRIBED = {
                   "row that clears imp.changes first (Commands.java:124-125), so this one "
                   "needs the teardown and never the save prompt. The GenericDialog that "
                   "asks once for the whole set (:104-118) is built"),
-    "save": ("ij.io.SaveDialog, which File > Save reaches whenever the image's title no "
-             "longer names its original FileInfo or that file is gone — FileSaver.java:68's "
-             "else, one line below the in-place resave the effect reference measured. "
-             "ij1/file_saver.save already declines the pair by name"),
+    "save": ("ij.gui.MultiLineLabel, which File > Save reaches at FileSaver.java:55 — "
+             "gd.addMessage(\"\\\"\"+ofi.fileName+\"\\\" already exists.\\nDo you want to "
+             "replace it?\"), a two-line string, on the in-place resave arm the effect "
+             "reference measured. #482 built the chooser this row used to name and the arm "
+             "under it reads differently for it: FileSaver.java:68's else is saveAsTiff() "
+             "and runs, :65's single-image resave is saveAsTiff(path) and runs, and what is "
+             "left is the overwrite prompt at :53-59 and the IJ.saveAs(imp, \"tif\", path) "
+             "at :63 that every stack takes instead — a dispatcher this port has no line of. "
+             "ij1/file_saver.save declines the three by name"),
     "revert": ("ij.io.FileOpener, which File > Revert constructs over the image's original "
                "FileInfo and hands the image to (ImagePlus.java:2317). ij1 has no other "
                "caller of revertToSaved, and behind it is ImagePlus.setImage(ImagePlus) — "

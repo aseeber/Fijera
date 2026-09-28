@@ -26,10 +26,13 @@ dispatch rows and two gap rows, each carrying **the whole file** as hex.
 `PlugInFilterRunner` — the same wall
 [#85](https://github.com/aseeber/PyFiji/issues/85)'s `Find Maxima...` stopped at, and
 [ADR 0014](../adr/0014-evidence-tiers.md)'s largest unbuilt mechanism at 105 rows.
-So `File ▸ Save As ▸ Tiff...` is `executer.MECHANISM_GAPS`' **second** entry and the first
-whose gap is **two mechanisms deep**: behind the runner, the no-argument `saveAsTiff()`
-needs `ij.io.SaveDialog`, `OpenDialog`'s sibling and
+So `File ▸ Save As ▸ Tiff...` was `executer.MECHANISM_GAPS`' **second** entry and the first
+whose gap was **two mechanisms deep**: behind the runner, the no-argument `saveAsTiff()`
+needed `ij.io.SaveDialog`, `OpenDialog`'s sibling and
 [#61](https://github.com/aseeber/PyFiji/issues/61)'s shape exactly.
+[#482](https://github.com/aseeber/PyFiji/issues/482) built the second of the two and the row
+runs; `docs/wayfinder/save-dialog.md` is where it went and what the other seventeen labels on
+that name did.
 
 The ticket said so in advance — *"the port needs the path arm without the dialog. Building
 the row gives the port what it needs plus a dialog it must bypass"* — and what is built is

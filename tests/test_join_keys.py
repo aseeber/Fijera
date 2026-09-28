@@ -448,21 +448,127 @@ def test_the_population_is_four_times_the_tickets_figure():
     # where the two sentences belong to two *different* arms of the same class, each behind two
     # conditions. So the convention now has a table with two reasons, three reasons, and one
     # that counts zero -- every shape a `compare` can take.
-    # **#378 is the first ticket here to move these by two, and the first whose second
-    # `read_env` is not about a row at all.** `scale_bar_survey` declares `read_env` over
-    # `scale-bar-env.tsv` and `read_ink_env` over `glyph-ink-env.tsv`, and the second belongs
-    # to `src/pyfiji/ij1/glyph_ink.txt` -- a **run-time asset**, the second shipped font table
-    # in this package -- whose `decompose.failed` cell says whether the per-character rows it
-    # ships can still rebuild a string. Two readers rather than one with a `path` argument,
-    # because a join keyed over `read_tsv(path)` names no table and arrives unclassifiable:
-    # this tool reported exactly that before the split, which is the check working on its
-    # author. `accumulators` does **not** move -- `compare` here keeps one counter per outcome
-    # and no prose key, the first `compare` in twenty-six entries with nothing to gate and
-    # nothing to name.
-    assert len(found) == 121
-    assert len({s.tool for s in found}) == 56
-    assert len(jk.groups(found)) == 96
-    assert len(jk.accumulators()) == 25
+    # **#387 is the twenty-sixth consecutive `read_env` and the first since #368 **not** to
+    # move `accumulators`.** The five entries above trace a convention — three counters, the
+    # third keyed on a refusal sentence — and this one shows what the convention is made of:
+    # `stack_combiner_survey.compare` keeps a single `by_column` tally and no gated counter at
+    # all, because the row it measures reaches no absence and the table is one row per call
+    # with one column per answer rather than one row per cell. #386's entry said the term
+    # counts the *shape* of a `compare` rather than what a run of it holds; this is that
+    # reading's other half, a `compare` whose shape has no room for the prose key. What its env
+    # table adds to the vocabulary is `toolbar.background.unloaded`/`.restored`, the first pair
+    # here that brackets a value the oracle **wrote** — `Toolbar.backgroundColor` is planted
+    # white by reflection for half the cases, and `measure()` refuses a table whose two cells
+    # disagree.
+    # **#390's entry is the plainest of the five that hold `accumulators` while moving the
+    # other three**: `stack_reducer_survey.compare` tallies disagreements by column and
+    # nothing else counts up, because nothing in that table is excused -- 572 of 572 agree,
+    # so there is no residue dict and no gated cell for a prose key to name. Its env table's
+    # contribution to the vocabulary is an **absence**: no `windows.constructed` beside
+    # `windows.open`, because `Window.getWindows()` answers the garbage collector and four
+    # runs of one script gave 12, 9, 11 and 6.
+    # **#450's entry holds `accumulators` for a sixth reason, and it is the first that holds
+    # it while carrying *two* kinds of excuse.** `xy_writer_survey` has a residue dict
+    # (`D2S_RESIDUE`, one value of eighteen) **and** a gated set (`GATED` for a reference row,
+    # `POLY_GATED` for two env cells) -- and all three are closed literals with the reason
+    # beside them, so `compare` reports `gated` as arithmetic off `len(GATED)` and accumulates
+    # nothing. #408 held the pin with a residue that was a literal and #410 with a gate that
+    # was an assertion; this one is both at once, which is the case that says the pin is about
+    # the **shape of the excuse** and not about how many there are.
+    #
+    # Its env table's contribution to the vocabulary is two groups no table here has had:
+    # `cal.<name>`/`roi.<kind>` in place of the `pixels.<name>` mirror -- this row reads no
+    # pixel, so a specimen *is* a calibration and a selection -- and `poly.<kind>`/
+    # `fpoly.<kind>`, which are not about this row at all but about `ij.gui.Roi`'s two
+    # accessors, recorded because one statement of the subject has eight implementations
+    # behind it and twenty-four files reach seven.
+    # **#430's entry holds `accumulators` for a seventh reason, and it is the first where the
+    # excused figure is a *product*.** `roi_writer_survey.compare` reports `gated` as
+    # `len(GATED) * len(GRADED)` — two rows times fourteen columns, computed once off two
+    # closed literals — where the six before it reported a length or a constant. A product
+    # looks more like a tally than a length does, which is exactly why it is worth the line:
+    # what the pin is about is whether anything **increments**, and nothing here does.
+    #
+    # Its env table's contribution to the vocabulary is a group no table here has had:
+    # `sdname.<fname>`, which records `ij.io.SaveDialog.getFileName()` for five basenames.
+    # That is the first cell in this tree measuring **the mechanism a row refuses at** rather
+    # than the row — every `ij.io.SaveDialog` entry in the queue has that chooser in common
+    # and none of them had ever asked it anything.
+    # **#373's entry holds `accumulators` for an eighth reason, and it is the first where the
+    # excuse is *empty*.** `measurements_writer_survey.GATED` is `{}`, so `compare` reports
+    # `gated` as zero — a product of an empty literal, which is the seventh reason's shape at
+    # its limit. The line is worth having because the dict is still read, still printed and
+    # still counted: a survey that had deleted it rather than emptying it would have put a
+    # future gate *outside* the arithmetic, and `command_survey.live_refusals` makes the same
+    # argument about an `OPEN_SAMPLES_GAPS` that is empty today.
+    #
+    # Its env table's contribution to the vocabulary is two groups no table here has had.
+    # `reflect.<field>` records which six private fields the oracle opened with
+    # `Field.setAccessible(true)` — the first cell in this tree about **the instrument's own
+    # reach** rather than about a specimen or a mechanism. And `front.window`,
+    # `is.results.window` and `frame.results` record three tests the transcription **walks
+    # past**, which is a negative fact: the claim they join is that two arms of
+    # `MeasurementsWriter.save` are unreachable here *and were not taken in ij1 either*.
+    # **#355 moves the first three by one and `accumulators` by two**, which is the first
+    # landing since #409 to move the fourth at all and the first ever to move it with an
+    # **empty** `GATED`. `circular_roi_maker_survey.compare` keys a per-group counter and a
+    # per-group *gated* counter, both on `row["group"]`, so the walk sees two sites where
+    # #373's equivalent pair contributed one — the difference is the column, not the gate.
+    # #409's +2 was three gate reasons; this one's gate reasons are none. Two landings, one
+    # figure, opposite causes: read this number off `python tools/join_keys.py` and never off
+    # the shape of the survey that moved it.
+    # **#357 moves the first three by one and holds `accumulators` at 27**, which is the
+    # first hold since #355 moved it and is that entry's own difference read from the other
+    # side: `composite_converter_survey.compare` keys **one** counter on a reference column,
+    # `per_field` on `row["field"]`, and reports its gated cells off a bare `gated += 1` over
+    # a local. So a survey with a gate moves this figure by two or not at all, and what
+    # decides it is whether the gate is tallied per key or counted in a local — not whether
+    # there is a gate. #355's `GATED` was empty and moved it; this one's is not and does not.
+    # **#367 moves the first three by one and `accumulators` by two, which is #355's shape
+    # repeating for the first time and the prediction the entry above made holding.**
+    # `grid_survey.compare` keys `counts` and `gated` both on `row["group"]`, so the walk sees
+    # two sites on one column; its third tally, `reasons`, is keyed on a local sentence and is
+    # not one. Two of the three landings that have moved this figure moved it for the same
+    # cause and the third did not move it at all, which is the entry above's *what decides it
+    # is whether the gate is tallied per key or counted in a local* arriving as a reading that
+    # held rather than one taken once.
+    # **#389 moves the first three by one and `accumulators` by two a third time, and it is
+    # the reading that retires the question.** `stack_plotter_survey.compare` keys `counts`
+    # and `gated` both on `row["group"]` and tallies `reasons` on a local sentence — and its
+    # `GATED` is *not* empty, where #355's was. So the figure has now moved by two with a
+    # gate and by two without one, and held at a survey that had a gate counted in a local:
+    # the cause is the pair of column-keyed counters and the gate decides nothing.
+    # **#445 moves the first three by one and `accumulators` by two a fourth time, and its
+    # gate is the first that is not keyed by group at all.** `stack_labeler_survey.compare`
+    # keys `counts` and `gated` both on `row["group"]` — the same two sites — and tallies
+    # `reasons` on a local sentence. What is new is the gate's *granularity*: `GATED` is keyed
+    # on `"group"` and `GATED_FIELDS` on `"group.field"`, so three of its four reasons withhold
+    # single fields rather than whole groups, where #389 withheld two whole groups and #367
+    # withheld nothing. The figure moved by the same two. Empty, whole-group and per-field have
+    # now all been measured against it, and the reading is unchanged: the pair of column-keyed
+    # counters is the cause, and neither the presence of a gate nor its granularity is.
+    # **#378 is the first ticket here to move the first two by two and one, and the first
+    # whose second `read_env` is not about a row at all.** `scale_bar_survey` declares
+    # `read_env` over `scale-bar-env.tsv` and `read_ink_env` over `glyph-ink-env.tsv`, and the
+    # second belongs to `src/pyfiji/ij1/glyph_ink.txt` — a **run-time asset**, the second
+    # shipped font table in this package — whose `decompose.failed` cell says whether the
+    # per-character rows it ships can still rebuild a string. Two readers rather than one with
+    # a `path` argument, because a join keyed over `read_tsv(path)` names no table and arrives
+    # unclassifiable: this tool reported exactly that before the split, which is the check
+    # working on its author. Both readers are in one file, so `sites` and `groups` move by two
+    # where `files` moves by one.
+    #
+    # `accumulators` does **not** move, and set against the four entries above that is what
+    # this landing is worth here. Each of those moved it by two and each had a gate;
+    # #445's read the gate's granularity and #389's its scope, and the figure did the same
+    # thing every time. `scale_bar_survey.compare` keeps one counter per outcome and no prose
+    # key at all, so a landing carrying two reference tables and 4,985 graded cells moves this
+    # figure by nothing — which is the cleanest statement yet that what it counts is the
+    # *shape of the tally* and not the size of the measurement behind it.
+    assert len(found) == 134
+    assert len({s.tool for s in found}) == 69
+    assert len(jk.groups(found)) == 109
+    assert len(jk.accumulators()) == 33
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -1041,7 +1147,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "121 sites in 56 file(s), 96 groups" in out
+    assert "134 sites in 69 file(s), 109 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -1055,7 +1161,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "25 counter(s) excluded" in out
+    assert "33 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed

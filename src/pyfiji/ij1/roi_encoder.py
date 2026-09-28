@@ -261,6 +261,31 @@ def save_as_byte_array(roi) -> bytes | None:
     return _write(roi)
 
 
+def write(roi, path) -> bytes:
+    """`RoiEncoder.write(Roi)`, `:54-62` — the door that takes a **path**.
+
+        f = new FileOutputStream(path);
+        write(roi, f);
+        f.close();
+
+    `save_as_byte_array` above is `:65-78`, the same `write(roi, f)` into a
+    `ByteArrayOutputStream`, and until [#430](https://github.com/aseeber/PyFiji/issues/430)
+    it was the only door here — because its only caller was `file_saver`, which puts the
+    blob inside a TIFF tag. `ij.plugin.filter.RoiWriter:47-48` is the other caller ij1 has
+    (`new RoiEncoder(dir+name); re.write(roi)`) and it wants a file, so this is that door and
+    not a convenience: a row that reached for `save_as_byte_array` would be transcribing a
+    different two statements from the two it is on.
+
+    The bytes are returned as well as written, which ij1's `void` does not do. That is the
+    same latitude `xy_writer.write_xy_coordinates` takes and for the same reason: a test can
+    then assert what was written without re-reading the file it just wrote.
+    """
+    data = _write(roi)                                                        # :59
+    with open(path, "wb") as fh:                                              # :58
+        fh.write(data)                                                        # :60
+    return data
+
+
 def _write(roi) -> bytes:
     """`RoiEncoder.write(Roi, OutputStream)`, `:80-290`, in its own order.
 
@@ -273,14 +298,20 @@ def _write(roi) -> bytes:
 
     # `:82-83` — a ROI too big for the signed shorts is promoted to sub-pixel, which
     # rewrites `bounds` from the int box (`Roi.enableSubPixelResolution`, `:2638-2641`).
-    # Transcribed and unreachable from a decoded Roi: `roi_decoder` builds nothing this
-    # large, because `_get_short`'s re-read tops out at 65535. Kept because it is the
-    # writer's own answer to the overflow its `putShort` would otherwise make silently.
+    # Unreachable from a *decoded* Roi — `roi_decoder` builds nothing this large, because
+    # `_get_short`'s re-read tops out at 65535 — and reachable from a drawn one, which is
+    # what `File > Save As > Selection...` hands it.
+    #
+    # **It mutates the selection, and this port promoted into two locals until
+    # [#430](https://github.com/aseeber/PyFiji/issues/430).** The bytes were right either
+    # way; what was wrong was everything after the write, because ij1 leaves a sub-pixel
+    # ROI behind on the image and this left the integer one. Nothing could see it while the
+    # only reference here was a table of blobs — `roi-writer-reference.tsv`'s `huge` case
+    # grades the selection after the save, and it is the cell that found this.
+    if width > 60000 or height > 60000 or x > 60000 or y > 60000:
+        roi.enable_sub_pixel_resolution()
     sub_pixel = roi.sub_pixel
     float_box = roi.bounds
-    if width > 60000 or height > 60000 or x > 60000 or y > 60000:
-        sub_pixel = True
-        float_box = (float(x), float(y), float(width), float(height))
 
     if roi.subtype in _REFUSED_SUBTYPE:
         what, why = _REFUSED_SUBTYPE[roi.subtype]

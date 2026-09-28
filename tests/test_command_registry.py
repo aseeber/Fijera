@@ -606,21 +606,29 @@ def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch
 
     The planted row is counted **against the live total** rather than against a literal, since
     [#305](https://github.com/aseeber/PyFiji/issues/305): `ij.io.SaveDialog` had held exactly
-    one real row since this queue existed and now holds two — `File ▸ Save As ▸ Tiff...` and
-    `File ▸ Save`. A pinned `2` here was therefore measuring the queue's shape rather than the
-    plant, which is not what this test is about; `+ 1` is.
+    one real row since this queue existed and then held two. A pinned `2` here was therefore
+    measuring the queue's shape rather than the plant, which is not what this test is about;
+    `+ 1` is.
+
+    **The mechanism the plant reuses moved at
+    [#482](https://github.com/aseeber/PyFiji/issues/482)**, which built `ij.io.SaveDialog` and
+    retired the name — so a plant naming it would have been a plant on a name nothing
+    declares, and the `before` guard below is exactly the assertion that catches that. It
+    caught it. The plant now reuses `ij.gui.MultiLineLabel`, which two real rows name, and the
+    guard is what makes that substitution safe to make rather than a thing to hope about.
     """
     from pyfiji.ij1 import executer as ex
 
+    reused = "ij.gui." + "MultiLineLabel"
     assert ex.OPEN_SAMPLES_GAPS == {}, "no longer empty; this test's premise needs re-reading"
     before = sum(1 for s in cs.live_refusals().values()
-                 if cs.mechanism_named(s) == "ij.io.SaveDialog")
+                 if cs.mechanism_named(s) == reused)
     assert before, "nothing names the mechanism this plant reuses, so it would prove nothing"
-    monkeypatch.setattr(ex, "OPEN_SAMPLES_GAPS", {"Blobs (25K)": "ij.io.SaveDialog"})
+    monkeypatch.setattr(ex, "OPEN_SAMPLES_GAPS", {"Blobs (25K)": reused})
     live = cs.live_refusals()
-    assert live.get("Blobs (25K)") == "ij.io.SaveDialog"
+    assert live.get("Blobs (25K)") == reused
     assert sum(1 for s in live.values()
-               if cs.mechanism_named(s) == "ij.io.SaveDialog") == before + 1
+               if cs.mechanism_named(s) == reused) == before + 1
 
 
 def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
@@ -1247,7 +1255,172 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # and the queue was ranking without it. `docs/wayfinder/z-axis-profile-rows.md` §1 has the
     # account; the sentence cites `Analyzer.java` rather than `ZAxisProfiler.java` for the
     # reason the paragraph below gives.
-    assert sum(counts) == len(live) == 126, (
+    # **126 -> 127 with [#452](https://github.com/aseeber/PyFiji/issues/452)**, one label on
+    # the entry that was already the largest. The cited file is `ThresholdAdjuster.java`, the
+    # refusing class's own, so the paragraph below is unaffected — this arrival is the plain
+    # case, and it is worth saying which ones are: a row whose refusal stops in its own class
+    # adds to the queue's size and nothing to the spread of files the queue names.
+    # **127 -> 128 with [#354](https://github.com/aseeber/PyFiji/issues/354)**, one label on
+    # `GenericDialog.addCheckboxGroup`, which goes from three rows to **four** — and the
+    # cited file is `CalibrationBar.java`, the refusing class's own, so this is #452's plain
+    # case a second time. What is not plain is the widget: four rows now stop at one
+    # `GenericDialog` call and no two of them ask it for the same grid — `addCheckboxGroup(5,
+    # 2, ...)` for `Analyze Particles...`, `(2, 2, ...)` for `Plots...` with four labels and
+    # `(2, 2, ...)` here with **three**, so the smallest of the four is the one whose grid has
+    # an empty cell. An entry that is ranked by row count is not ranked by how much of the
+    # widget its rows need.
+    # **128 -> 129 with [#410](https://github.com/aseeber/PyFiji/issues/410)**, one label on
+    # `ij.io.SaveDialog`, which goes from eleven rows to **twelve** and is now the largest
+    # entry in the queue by five. The cited file is `AVI_Writer.java`, the refusing class's
+    # own, so this is #452's plain case a third time — and it is the case that shows what the
+    # plainness costs a reader. The other eleven are `ij.plugin.filter.Writer` at eleven
+    # arguments, so the entry looked like one class's row count; this twelfth is a different
+    # class, and the number it moves does not say that the eleven are one `arg.equals` chain
+    # and this one is 631 lines whose every byte already agrees with ij1. A queue ranked by
+    # row count ranks what a mechanism *unblocks*, not what is behind each row.
+    # **129 -> 130 with [#408](https://github.com/aseeber/PyFiji/issues/408)**, one label on
+    # `ij.io.SaveDialog`, which goes from twelve rows to **thirteen** and stretches its lead
+    # to six. The cited file is `XYCoordinates.java`, the refusing class's own, so this is
+    # #452's plain case a fourth time — and it is the first arrival on this entry from
+    # **`Analyze`**. The twelve are `ij.plugin.filter.Writer`'s eleven and `AVI_Writer`'s
+    # one, all of them `File ▸ Save As`; the entry also holds `File ▸ Save` and
+    # `Plugins ▸ Install...`, so it was never one submenu's, and this row is the third place
+    # in the tree to reach it and the first outside `File` and `Plugins`. Twelve rows of one
+    # submenu read as a submenu waiting on a chooser;
+    # `Analyze ▸ Tools ▸ Save XY Coordinates...` says it is the *verb* and not the location.
+    #
+    # It is also the first row on this entry whose class opens the chooser **twice**, at
+    # `:86` and at `:144`, one per door — so the row count still moves by one where the
+    # statements behind it moved by two. #410's paragraph above says a queue ranked by row
+    # count ranks what a mechanism unblocks rather than what is behind each row; this row is
+    # that sentence read the other way, because landing the chooser unblocks **one** of its
+    # two doors and `ij1/xy_coordinates.py`'s `NOT_TRANSCRIBED_SENTENCE` says which.
+    # **130 -> 131 with [#450](https://github.com/aseeber/PyFiji/issues/450)**, one label on
+    # `ij.io.SaveDialog`, which goes from fifteen labels to **sixteen**, thirteen of them
+    # `File ▸ Save As`. Those two figures are read off `cs.live_refusals()` by
+    # `tests/test_xy_writer.py` and are deliberately not an ordinal continuing the paragraphs
+    # above: #410's *"eleven rows to twelve"* counts this submenu and #339's *"twelve labels
+    # to thirteen"* counts the entry, so the sequence of numbers in this comment is two
+    # series interleaved and a new one added by eye would join whichever the reader guessed.
+    # The cited file is `XYWriter.java`, the refusing class's own, so this is #452's
+    # plain case a fifth time, and it is the first arrival that is plain twice over: the
+    # chooser is the row's *only* gap. #410's row had 631 lines of agreement behind it and
+    # #408's had a second mechanism standing in front of the chooser on one of its two doors,
+    # and both paragraphs above are about the queue's number saying nothing of either. This
+    # one is the control for them — `File ▸ Save As ▸ XY Coordinates...` is sixty-five lines
+    # with one fork and nothing else missing, so its `+1` is the whole truth about it, and the
+    # two `+1`s above it are the same increment meaning something else.
+    #
+    # The fourteen are `ij.plugin.filter.Writer`'s eleven, `AVI_Writer`'s one, this one — all
+    # `File ▸ Save As` — and `XYCoordinates`' one in `Analyze ▸ Tools`, plus `File ▸ Save` and
+    # `Plugins ▸ Install...` on the same entry. Two rows of this queue are now labelled
+    # *XY Coordinates* in two different submenus, backed by two unrelated classes, waiting on
+    # the same chooser and writing files that share neither a format nor a delimiter.
+    # **131 -> 132 with [#430](https://github.com/aseeber/PyFiji/issues/430)**, one label on
+    # `ij.io.SaveDialog`, which goes from sixteen labels to **seventeen**, fourteen of them
+    # `File ▸ Save As`. Both figures are read off `cs.live_refusals()` by
+    # `tests/test_roi_writer.py` and are, again, not an ordinal continuing the paragraphs
+    # above — the warning #450 wrote there holds unchanged and is the reason this arrival
+    # states two derived numbers instead of one position in a sequence.
+    #
+    # What this row adds to the four paragraphs above is a reading about the queue's **unit**
+    # rather than its size. #410's row had 631 transcribed lines behind its chooser, #408's had
+    # a second mechanism in front of it, #450's had sixty-five lines and one fork. This one has
+    # 479 lines behind it that were transcribed, measured and green **three hundred tickets
+    # ago** — `ij1/roi_encoder.py` is #123 — so the whole of what stood between the label and
+    # the file was `:42` and a door. A queue ranked by rows says nothing about that either,
+    # and the honest form of the claim is the one #410's paragraph already gives: the number
+    # counts what a mechanism would unblock, and never what is behind any one of them.
+    #
+    # The cited file is `RoiWriter.java`, the refusing class's own, so #452's plain case a
+    # sixth time — and the second consecutive one, which is the first time that has happened.
+    # **132 -> 133 with [#373](https://github.com/aseeber/PyFiji/issues/373)**, one label on
+    # `ij.io.SaveDialog`, which goes from seventeen labels to **eighteen**, fifteen of them
+    # `File ▸ Save As`. Both figures are read off `cs.live_refusals()` by
+    # `tests/test_measurements_writer.py`, two derived numbers and not a position in a
+    # sequence — #450's warning, held for a third arrival running.
+    #
+    # What this one adds is a reading about **which entry** a row joins, which none of the
+    # five paragraphs above had to think about. `MeasurementsWriter.save` reaches
+    # `ij.text.TextWindow` at `:18` and `ij.text.TextPanel` at `:21` before it reaches a
+    # chooser at `:39`, so the label could have gone to *a non-image top-level window* — the
+    # entry with 32 labels that `text_writer`, one props line down, is on. It is here because
+    # `TextPanel.saveAs` opens a `SaveDialog` at `TextPanel.java:1022` and another at `:1041`:
+    # all three arms end at this mechanism and the window only picks which one. A queue whose
+    # unit is *the mechanism a row waits on* has to answer that question per row, and this is
+    # the first row in it where two entries were both true and one was nearer.
+    #
+    # The cited file is `MeasurementsWriter.java`, the refusing class's own, so #452's plain
+    # case a seventh time and the third consecutive one.
+    #
+    # **133 -> 134 with [#355](https://github.com/aseeber/PyFiji/issues/355)**, one label on
+    # `GenericDialog.addSlider`, which goes from four labels to **five** over **three**
+    # sentences. Both figures are read off `cs.live_refusals()` and
+    # `executer.MECHANISM_GAPS` by `tests/test_circular_roi_maker.py`; the sentence/mechanism
+    # pair is the one #431 got wrong by treating the smaller as the larger, and the comment in
+    # `generic_dialog.py` that named it *"four labels over two sentences"* was itself wrong
+    # about the smaller number when #355 measured it.
+    #
+    # **The cited file is `GenericDialog.java` and the refusing class is
+    # `ij.plugin.CircularRoiMaker`**, so this is *not* #452's plain case — it is the borrowed
+    # sentence, `rotator`'s and `translator`'s shape, where the refusal object belongs to the
+    # widget's class and three rows share it by identity. Three consecutive plain cases end
+    # here, and the reason is worth one line: a row that refuses at somebody else's statement
+    # cannot cite its own file without saying something false.
+    #
+    # **134 -> 135 with [#367](https://github.com/aseeber/PyFiji/issues/367)**, one label on a
+    # **new** entry: `ij.gui.ShapeRoi`, the first name this vocabulary has taken from `ij.gui`
+    # since `ImageRoi` and the first whose absence ADR 0007 §6 did not decide. So this is not
+    # the entry above's borrowed sentence and not #452's plain case either -- it is the
+    # arrival of a name, which the five paragraphs above have between them seen twice.
+    #
+    # **The cited file is `Grid.java` and the refusing class is `ij.plugin.Grid`**, which is
+    # #452's plain case after all -- the sentence names `Grid.drawGrid:127` and the object it
+    # cannot build in the same clause, and the class whose file that is, is the class whose
+    # row refuses. What is unusual is one statement earlier: the refusal is reached from
+    # `showDialog:182`, above the dialog, so the file a reader is sent to holds both the
+    # statement that stops and the statement that already changed the image.
+    #
+    # **135 -> 136 with [#389](https://github.com/aseeber/PyFiji/issues/389)**, one label on
+    # `ij.gui.ProfilePlot`, which goes from three labels to **four** — and it is the cheapest
+    # shape this queue has: no entry added, no sentence borrowed, a name #290 paid for and
+    # #325 reused. Set beside the paragraph above, the pair is the two ends of what a
+    # `NeedsMechanism` landing can cost the vocabulary: #367 had to name `ij.gui.ShapeRoi`
+    # and this one names nothing at all.
+    #
+    # **The cited file is `StackPlotter.java` and the refusing class is
+    # `ij.plugin.StackPlotter`**, so #452's plain case an eighth time. What the sentence adds
+    # is a *second* line of the same file: `run:65` is the statement that stops and `:58-63`
+    # is the `imp.setPosition` one statement above it, so a reader sent to that file finds
+    # the refusal and the write the row has already made, in the same loop body. #367's entry
+    # above records the same shape one statement apart and across two methods; this is the
+    # tightest instance of it in the queue.
+    #
+    # **136 -> 137 with [#445](https://github.com/aseeber/PyFiji/issues/445)**, one label on
+    # `java.awt.Graphics2D's own rasterisation`, which goes from one label to **two** — the
+    # second time running that a landing costs the vocabulary nothing, and the first that
+    # takes a name *out* of `mechanism_reach.NARROW` by arriving. The paragraph above calls
+    # the #389 shape the cheapest this queue has; this one is the same price with a
+    # consequence, because a mechanism reached by exactly one label was narrow by
+    # construction and a second label is what ends that.
+    #
+    # **The cited file is `ImageProcessor.java` and the refusing class is
+    # `ij.plugin.filter.StackLabeler`**, which is *not* #452's plain case and is the third
+    # departure from it. The sentence has to cite the file the arm stops in, and the arm
+    # stops in a method of a different class: `dialogItemChanged:158` calls
+    # `ip.getStringWidth(...)` and the statement that cannot be transcribed is
+    # `ImageProcessor.java:1602-1610`'s `max`. So a reader sent to the cited file finds the
+    # rasteriser and not the row — the inverse of the two entries above, where the cited file
+    # held both the refusal and the write.
+    #
+    # **137 -> 132 with [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the
+    # first fall this total has recorded that is larger than one.** Every entry above is an
+    # arrival. `ij.io.SaveDialog` was built, and the eighteen labels behind it left the queue
+    # together: four run, one became `an unbuilt arm`, and thirteen re-entered under other
+    # names — ten on nine new encoder entries and three on names this table already had. So a
+    # ticket that paid one mechanism moved this number by five, not by eighteen, and the
+    # difference between those two figures is the whole of what the queue counts.
+    assert sum(counts) == len(live) == 132, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1653,7 +1826,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # great deal of (#290's rule); one citing only the callee would have
                        # lost that the row reaches it once per slice with `showResults` false
                        # and the table discarded.
-                       "ZAxisProfiler.java"}, sources
+                       "ZAxisProfiler.java",
+                       # **Forty-eight as of
+                       # [#452](https://github.com/aseeber/PyFiji/issues/452)**, whose one row
+                       # adds one, the refusing class's own — the `ThreadLister` convention, and
+                       # the file is spelled rather than bare because the sentence's first
+                       # citation is the `extends` at `:18` and a bare number there would point
+                       # a reader at a declaration with no statement in it.
+                       #
+                       # **`PlugInDialog.java` still does not join**, and the sentences that
+                       # name it without a number now come from four ij1 classes over six
+                       # labels (`Channels`, `ColorPicker`, `ContrastAdjuster`'s three, and
+                       # this one). #451's paragraph above gives the rule — there is no line of
+                       # `PlugInDialog` in this port to send anyone to — and what this arrival
+                       # adds is that the rule has now survived a row whose sentence names the
+                       # superclass **twice**, once for the `extends` and once for the
+                       # `super("Threshold")` its constructor calls.
+                       "ThresholdAdjuster.java"}, sources
 
 
 # ---------------------------------------------------------------------------

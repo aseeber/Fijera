@@ -248,6 +248,13 @@ def get_directory(title):
         "transcribed: 'imagej' (issue #46), 'plugins' and 'macros' (#75), 'luts' (#70).")
 
 
+#: `java.lang.Float.MAX_VALUE` widened to a double, which is what `IJ.java:1003`'s
+#: `n==Float.MAX_VALUE` compares against. Spelled as `concatenator.FLOAT_MAX` is —
+#: `float(np.finfo(np.float32).max)` would be the same 64 bits and would make this module
+#: import numpy for one constant.
+FLOAT_MAX = 3.4028234663852886e38
+
+
 def d2s(n, decimal_places=2):
     """IJ.d2s — ij1's number formatting, via `DecimalFormat`.
 
@@ -278,15 +285,51 @@ def d2s(n, decimal_places=2):
     caller here reaches. The distinction that survives is between `df[0]` and its
     nine siblings.
 
-    Two limits, both stated rather than papered over. Only the ordinary branch is
-    here — ij1 also returns `"NaN"`, `"3.4e38"` and `"-3.4e38"` for the float
-    sentinels and switches to scientific notation for `decimal_places < 0`. And for
-    a value the double cannot hold exactly (2.345 is not 2.345), Java's and
-    Python's formatters can differ in the last digit; that is **unmeasured**, and
-    it reaches status text only, never a pixel.
+    **The sentinel arms are here since
+    [#355](https://github.com/aseeber/PyFiji/issues/355), and one of them used to be
+    half a statement.** `IJ.java:1001-1002` is a single `if` over *both* of
+    `Double.isNaN` and `Double.isInfinite`, returning `""+n` — `Double.toString`,
+    which spells them `NaN`, `Infinity` and `-Infinity`. This function returned
+    `"NaN"` and let an infinity fall through to `f"{n:.2f}"`, which Python spells
+    `inf`. Nothing in the tree had ever handed it one, and what did was
+    `docs/wayfinder/circular-roi-maker-reference.tsv`'s `status` group: `showRadius`
+    computes `width/radius` at a radius of zero on the term the arm above it
+    discards, so the cell exists and the row does not read it. **A term a reference
+    measures beside the arm it belongs to is how a half-transcribed statement gets
+    found.** `:1003-1004`'s `Float.MAX_VALUE` sentinel came with it, positive only,
+    as ij1 writes it.
+
+    Scientific notation for `decimal_places < 0` is here as a Python format rather
+    than as ij1's nine `DecimalFormat`s, and that is the remaining divergence.
+
+    And for a value the double cannot hold exactly (2.345 is not 2.345), Java's and
+    Python's formatters can differ in the last digit. **That was called unmeasured
+    here until [#450](https://github.com/aseeber/PyFiji/issues/450), and both halves
+    of the sentence were wrong.** It is measured now —
+    `docs/wayfinder/xy-writer-env.tsv`'s `d2s.*` group, eighteen doubles through
+    `IJ.d2s(n,4)` itself, of which **seventeen** agree — and the rule behind the one
+    that does not is exact rather than vague: Java's `DecimalFormat` rounds the
+    double's **shortest decimal spelling** and Python's `format` rounds its exact
+    binary value, so they can only part at a value whose shortest spelling is an
+    exact tie. `5.0E-5` is one: `HALF_EVEN` keeps the `0` and ij1 writes `0.0000`,
+    where `5.0000000000000002e-05` is above the tie and this writes `0.0001`.
+    `2.00005` and `2.00015` are ties in their shortest spelling too and agree on
+    both sides, for opposite reasons; `tools/xy_writer_survey.D2S_RESIDUE` names the
+    one that does not and `docs/wayfinder/xy-writer-rows.md` §8 is the reading.
+
+    It also no longer *"reaches status text only, never a pixel"*.
+    `XYWriter.saveXYCoordinates:51` and `:57` put this function's output into a file
+    a user saves, and `ij1/xy_writer.py` is the caller — so the divergence is a byte
+    now, and the reason it is a residue rather than a fix is that implementing
+    Java's rule would move every `d2s` caller in the tree.
     """
-    if math.isnan(n):
-        return "NaN"
+    if math.isnan(n) or math.isinf(n):                       # :1001
+        # `return ""+n` — `Double.toString`, which is `NaN`/`Infinity`/`-Infinity`.
+        return "NaN" if math.isnan(n) else ("Infinity" if n > 0 else "-Infinity")
+    if n == FLOAT_MAX:                                       # :1003-1004
+        # ij1's comment: *"divide by 0 in FloatProcessor"*. Positive only — the
+        # negative sentinel is `d2s(double,int,int)`'s and not this overload's.
+        return "3.4e38"
     if decimal_places < 0:
         return f"{n:.{-decimal_places}E}"
     if decimal_places == 0:

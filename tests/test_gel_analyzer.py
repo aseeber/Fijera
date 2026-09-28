@@ -667,6 +667,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     this census reads it**, so the row would produce this same cell with the statement deleted.
     An unanswerable cell is not an unevidenced row; an *answerable* one is not a complete one
     either.
+
+    **Fifty-five to fifty-six with [#387](https://github.com/aseeber/PyFiji/issues/387), and
+    the twentieth reading is the entry above's inverse: the same three keys, and *not* blind.**
+    `Combine...` carries `wins`, `log` and `threw` — the three `cs.PRODUCED` has no channel for
+    — beside **fifteen** it does have, because pass a is a real combination and the census read
+    its pixels, its labels, its title, its window and its undo state. #428's row was
+    unanswerable in all three keys it had; this one is unanswerable in three of eighteen.
+
+    So the list now spans the whole range of *how much* of a cell an unanswerable key spoils,
+    and the reading the two entries make together is that the two questions are independent: a
+    row can be blind because its cell is thin (`Paste Control...`), blind because its cell is a
+    refusal (`Fractal Box Count...`), or merely unanswerable because three of eighteen keys
+    are windows and text. The `log` here is `error()`'s own sentence and the `threw` beside it
+    on pass b is `Macro canceled` — the bit-depth refusal at `StackCombiner.java:24-27`, which
+    means this row's two passes are a combination and a rejection and the instrument can read
+    fifteen keys of the first and none of the second.
     """
     unanswerable, blind = [], []
     for row in cs.effects():
@@ -686,7 +702,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                     blind.append(label)
             break
 
-    assert len(unanswerable) == 55, "built rows with an unanswerable key in their cell"
+    # **56 -> 60 with [#482](https://github.com/aseeber/PyFiji/issues/482)**, and the four are
+    # the rows that ticket turned green: `Tiff...`, `Selection...`, `XY Coordinates...` and
+    # `Results...`. Every one of their cells carries `files=`, which is one of the thirteen
+    # keys `cs.PRODUCED` refuses — so this list grows by exactly the size of that landing, and
+    # none of the four is *blind*, because each cell also carries keys the serialiser answers.
+    #
+    # Worth reading as the shape of the debt rather than as four more rows: a ticket that
+    # builds a **writer** adds to this list by construction, because what a writer moves is
+    # the directory and that is the key nothing here produces. `tests/test_save_dialog.py`
+    # derives `Tiff...`'s `files=` term by hand for exactly that reason.
+    assert len(unanswerable) == 60, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -739,6 +765,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Paste Control...",
                              "Redisplay Power Spectrum",
                              "Remove NaNs...",
+                             # **#482's three of four, and the fourth is the reading.** That
+                             # ticket built `ij.io.SaveDialog` and turned four rows green;
+                             # three of them land here because their whole observable is a
+                             # file on disk and `files=` is one of the thirteen keys
+                             # `cs.PRODUCED` refuses. The fourth, `Tiff...`, does **not**:
+                             # saving a TIFF renames the window, so its cell carries
+                             # `titles`, `front`, `img.title`, `img.chg` and `img.fi` beside
+                             # the `files=` — five answerable keys — and
+                             # `tests/test_save_dialog.py` compares them whole and derives
+                             # the sixth by hand.
+                             #
+                             # So a writer's row is blind here **unless the write is also
+                             # visible in the image**, which is the sharpest statement this
+                             # list has of what it is measuring: not whether a row works, but
+                             # whether anything it did reaches the serialiser.
+                             "Results...",
+                             "Selection...",
                              # **#433's one of nine, and the eight that are missing is the
                              # reading.** `ij.plugin.filter.Shadows` discharged nine rows and
                              # only `Shadows Demo` lands here — the eight directional rows'
@@ -760,8 +803,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Statistics",
                              "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
-                             "XY Coordinates... "], (
-        "and forty-two with nothing answerable beside it")
+                             "XY Coordinates...", "XY Coordinates... "], (
+        "and forty-six with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.

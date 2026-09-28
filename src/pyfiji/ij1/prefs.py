@@ -1335,6 +1335,31 @@ IMPORT_SEQUENCE_DIR = Key(
          "and why that reading is an assertion rather than a precaution.",
 )
 
+RESULTS_EXTENSION = Key(
+    ".options.ext", ".csv",
+    load="Prefs.java:722-724, Prefs.defaultResultsExtension — the whole method is the read",
+    save="Prefs.java:674-680, savePluginPrefs — every dotted key round-trips",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="The extension `File ▸ Save As ▸ Results...` offers, and **the only key in this "
+         "registry whose ij1 reader is a one-line public method rather than a field "
+         "initialiser or a dialog**: `defaultResultsExtension()` is `return "
+         "get(\"options.ext\", \".csv\")` and nothing else, so its two call sites read the "
+         "file at the moment of the click. `MeasurementsWriter.java:39` is one — the "
+         "chooser's third argument — and `Analyzer.java` the other.\n"
+         "\n"
+         "Here since [#482](https://github.com/aseeber/PyFiji/issues/482), which built "
+         "`ij1/save_dialog.py` and so reached the statement that needs it. It sits on the "
+         "arm `:38`'s `path.equals(\"\")` guards, which is the arm a **click** takes and a "
+         "macro with `path=` does not — so the key is read by the row and not by the "
+         "reference cell, and `docs/wayfinder/save-dialog.md` §4 says which of the two the "
+         "committed cell graded.\n"
+         "\n"
+         "`.csv` and not `.txt` is ij1's own default, and it is the one that decides "
+         "`ResultsTable.saveAs`'s delimiter (`ResultsTable.java:1346`) — so a hand-edited "
+         "`options.ext` moves the *bytes* of the saved table and not only its name.",
+)
+
 #: `PlotWindow.PREFS_WIDTH` / `PREFS_HEIGHT`, `PlotWindow.java:27-28` — the plot frame's
 #: default size, and the two of `Edit ▸ Options ▸ Plots...`' nine settings that round-trip.
 #:
@@ -1428,6 +1453,45 @@ PLOT_OPTIONS = Key(
          "`Prefs.savePreferences`, so the one bit ij1 commits at quit is one PyFiji leaves "
          "alone. That divergence costs nothing measurable here, because the bit ij1 writes "
          "is one ij1 never reads.",
+)
+
+#: `Grid.OPTIONS`, `Grid.java:13` — `Analyze ▸ Tools ▸ Grid...`'s type, colour and three
+#: flags, packed into one comma-separated string.
+#:
+#: **Three of the dialog's four settings and not four.** `getSettings` (`Grid.java:261-277`)
+#: reads `type`, `color` and a flag field out of this key and takes `areaPerPoint` from
+#: `Grid.saveAreaPerPoint`, a `private static double` that starts at `0.0` and never reaches a
+#: file — so the one number in the dialog is the one setting that does not survive a JVM, and
+#: `showDialog:167`'s `areaPerPoint==0.0` is the test that notices.
+#:
+#: **The flag field is read by `contains` and written with trailing spaces** (`:271-273`,
+#: `:281`), and `"-"` stands in for no flags at all — which is load-bearing rather than
+#: cosmetic: `Tools.split` is a `StringTokenizer` and drops empty tokens, so without the dash
+#: the string would end in `","`, split to **two** fields, and fail `:265`'s `length>=3` guard.
+#: The colour and type of a no-flag session would then be silently dropped.
+#:
+#: **`CALL_SITE`, and `Prefs.get` is reached once per click** — `getSettings` is called from
+#: `showDialog:151` and only when `Macro.getOptions()` is null, so a scripted click reads
+#: neither this key nor the static beside it. That is the `.zproject.method` timing and not
+#: `.gel.options`' static-initialiser one.
+#:
+#: DECLARED DIVERGENCE, and it is `GEL_OPTIONS`': `set` below is session-scoped by ADR 0011,
+#: so PyFiji never commits this over the team's file where Fiji does on quit. The row that
+#: would write it refuses at `ij.gui.ShapeRoi` before `saveSettings` can run
+#: ([#367](https://github.com/aseeber/PyFiji/issues/367)), so today nothing in PyFiji reaches
+#: either end of the key through a click; `tools/grid_survey.py` drives both directly.
+GRID_OPTIONS = Key(
+    ".grid.options", "Lines,Cyan,-",
+    load="Grid.java:262, inside getSettings",
+    save="Grid.java:284, inside saveSettings",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="The default `\"Lines,Cyan,-\"` is passed at the read site, so an install with no "
+         "file gets a Lines grid in cyan with no flags — which is also what a fresh instance's "
+         "own field initialisers say (`Grid.java:29,32-35`), so the two cannot be told apart "
+         "by a first click. Measured whole in `docs/wayfinder/grid-reference.tsv`'s "
+         "`settings` group, which drives `getSettings` over eight stored strings and "
+         "`saveSettings` over four field states.",
 )
 
 #: `GelAnalyzer.OPTIONS`, `GelAnalyzer.java:17` — the three `Analyze ▸ Gels` flags packed
@@ -1571,6 +1635,43 @@ RESIZER_ZERO = Key(
          "Out of `REGISTRY` for `ENLARGER_DISTANCE`'s reason: that tuple is the audited "
          "set `tests/test_prefs.py` names key by key, and a dotted per-click plugin "
          "preference joins it only when a ticket audits it there.",
+)
+
+LABEL_FORMAT = Key(
+    ".label.format", 0.0,            # NUMBER, StackLabeler.java:13
+    load="StackLabeler.java:14, a static field initialiser",
+    save="Prefs.java:674-680, savePluginPrefs — and StackLabeler.java:164 writes it from "
+         "inside dialogItemChanged",
+    timing=CLASS_LOAD,
+    parse=parse_double,
+    note="Which of `Image ▸ Stacks ▸ Label...`'s six formats the dialog opens on — `0`, "
+         "`0000`, `00:00`, `00:00:00`, `Text` or `Label` (`StackLabeler.java:12`).\n"
+         "\n"
+         "**A `double` key holding an index**, which is why the default here is `0.0` and "
+         "`stack_labeler.label_format` casts: `Prefs.get(String,double)` is the accessor "
+         "(`Prefs.java:753-760`) and `:14` writes `(int)` round it, so a file holding "
+         "`.label.format=2.9` selects `00:00` and not `00:00:00`. The `parse_double` here "
+         "is that accessor and the cast lives at the call site, as ij1 has it.\n"
+         "\n"
+         "**Written from a dialog *listener*, which is rare and is load-bearing for this "
+         "row.** `dialogItemChanged:164` is the method's last statement, so under a click "
+         "the key is rewritten on every keystroke the dialog receives, and under macro "
+         "options `finalizeRecording` calls the listener once and writes it once. It is "
+         "also **below** `:158`, the statement `stack_labeler.MENU_GAPS` refuses at — so a "
+         "PyFiji click leaves this key exactly where it found it where ij1's moves it, "
+         "which is the one difference in `command-effects.tsv:191`'s prefs cell that this "
+         "port can state rather than reproduce.\n"
+         "\n"
+         "`docs/wayfinder/command-effects.tsv:191` is the measurement: 96 keys before the "
+         "click and 97 after, the new one `+.label.format=0`, identical on both specimens. "
+         "So the team's file carried none before the reference ran and this default is the "
+         "value in force on that desktop — and it is also what "
+         "`docs/wayfinder/stack-labeler-env.tsv`'s `format.initial` reads under `jjs`, "
+         "where `prefs.keysBefore` is 0 and the file is never loaded at all.\n"
+         "\n"
+         "Out of `REGISTRY` for `ENLARGER_DISTANCE`'s reason: that tuple is the audited set "
+         "`tests/test_prefs.py` names key by key, and a dotted per-click plugin preference "
+         "joins it only when a ticket audits it there.",
 )
 
 ENLARGER_DISTANCE = Key(

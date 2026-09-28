@@ -270,14 +270,57 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # three, and at `ij.plugin.frame.PlugInDialog` rather than at `PlugInFrame` -- so the
     # largest entry grew by a subclass for the first time since #406 and still not by this
     # ticket's superclass. The derivation above is what says so rather than this comment.
-    assert ranked[MECHANISM] == 31
-    # **37 -> 35 with [#378](https://github.com/aseeber/PyFiji/issues/378)**, the first time
-    # this alphabet has shrunk. That ticket built `Analyze > Tools > Scale Bar...`, whose own
-    # dialog is a 3x2 checkbox grid and a `Remove Scale Bar` button, so
-    # `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel` stopped being gaps
-    # and both names retired. Every comment above this line records the alphabet *not* moving
-    # while the queue grew; this is the one landing where it moved, and it moved the other way.
-    assert len(cs.MECHANISM_NAMES) == 35
+    #
+    # **31 -> 32 and `MECHANISM_NAMES` unmoved at 37 with
+    # [#452](https://github.com/aseeber/PyFiji/issues/452)**, which is #451's shape at one
+    # label and the same subclass a second time: `Image > Adjust > Threshold...` is
+    # `ij.plugin.frame.ThresholdAdjuster`, a fourth `ij.plugin.frame.PlugInDialog` class, so
+    # the group behind the entry goes 5 -> 6 over 4 classes and the alphabet still does not
+    # move. These three rows are unaffected a sixth time, and the reason has stopped being
+    # interesting: every arrival since #406 has been a `PlugInDialog`, and the frame these
+    # three wait on is built.
+    #
+    # **32 unmoved and `MECHANISM_NAMES` 37 -> 38 with
+    # [#367](https://github.com/aseeber/PyFiji/issues/367)**, which ends the run of two the
+    # entry above began -- and it is the first arrival since #406 that is **not** a window at
+    # all. `Analyze > Tools > Grid...` is this submenu's own row, the first to arrive from
+    # inside it since these three landed, and it waits on `ij.gui.ShapeRoi`: a selection class,
+    # so the largest entry cannot grow by it however many `Analyze > Tools` rows are left. The
+    # alphabet grows and the entry does not, which is #318's signature rather than #451's --
+    # and the pair of them is what this assertion is for, because *a row in this submenu* is
+    # the one case where a reader would expect both numbers to move.
+    #
+    # **32 unmoved and `MECHANISM_NAMES` 38 -> 46 with
+    # [#482](https://github.com/aseeber/PyFiji/issues/482)**, and it is by a distance the
+    # largest move either half of this pair has made. `ij.io.SaveDialog` was **paid** — the
+    # first entry of that table retired for being built rather than renamed since #352's
+    # `ij.process.FHT`, and unlike that one it took eighteen labels with it — so the alphabet
+    # loses one name and gains nine, and the queue's second-largest entry disappears while its
+    # largest does not hear about it at all.
+    #
+    # Which is the sharpest instance yet of what these two lines are for. A reader watching
+    # the vocabulary grow by eight would reasonably expect the queue to have grown too; it
+    # shrank by five, because four of the eighteen rows **run** and a fifth became an unbuilt
+    # arm. Nothing about `a non-image top-level window` moved either way, and these three rows
+    # are unaffected a seventh time.
+    #
+    # **32 unmoved and `MECHANISM_NAMES` 46 -> 44 with
+    # [#378](https://github.com/aseeber/PyFiji/issues/378)**, and it is the first time this
+    # alphabet has **shrunk on its own row's account**. #482's entry above is the nearest and
+    # it is not the same thing: that one retired a name *and* declared nine, so the net was a
+    # gain and the shrink was arithmetic. This one retires two and declares none.
+    # `Analyze > Tools > Scale Bar...` is this submenu's own row a second time after #367's
+    # `Grid...`, and its dialog is a 3x2 checkbox grid with a `Remove Scale Bar` button, so
+    # building it built `GenericDialog.addCheckboxGroup` and `GenericDialog.enableYesNoCancel`
+    # and `test_no_declared_mechanism_is_dead_vocabulary` retired both.
+    #
+    # And the entry does not move, an eighth time, for #367's reason rather than #451's: what
+    # these three rows wait on is a window, and a widget is not one. So a reader watching two
+    # widgets get paid out of this very submenu would reasonably expect the largest entry to
+    # notice, and it does not — which is the same asymmetry the entry above records from the
+    # growing side.
+    assert ranked[MECHANISM] == 32
+    assert len(cs.MECHANISM_NAMES) == 44
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -208,3 +208,23 @@ scripted click leaves that Fiji session unable to show a `FFT of...` window at a
   when it lands, and it is #288's.
 * **`GUI.showCompositeAdvisory`**, unchanged since #29 and still the only absence on the `fft`
   arm that a composite image alone can reach.
+
+## 8. The submenu's last `NotBuilt` row, and it is not this doc's
+
+`fft10="Make Circular Selection...",ij.plugin.CircularRoiMaker` is the tenth props line of
+this submenu and was the last one PyFiji showed without an answer.
+[#355](https://github.com/aseeber/PyFiji/issues/355) answered it, and the answer is §4's
+shape one row over rather than §1's: another `NeedsMechanism`, this time on
+`GenericDialog.addSlider` — `java.awt.Scrollbar`, which
+`docs/wayfinder/awt-peer-metrics.tsv` has no row for and `Rotate... ` and `Translate...`
+already wait on.
+
+**So `Process ▸ FFT` has nine rows, seven running and two in the mechanism queue**, and the
+two are `FFT Options...` from §4 and this one. Neither is anybody's to build.
+
+What makes the new row worth a pointer here rather than a line is that its refusal is the
+**second** statement of its dialog and the first one is an unguarded `drawRoi()`: ij1 has
+already replaced the user's selection when it reaches the widget PyFiji lacks. Every other
+row in this tree that refuses at `addSlider` refuses before anything visible happens.
+`docs/wayfinder/circular-roi-maker-rows.md` §1 is the ruling and this paragraph is the
+pointer to it.

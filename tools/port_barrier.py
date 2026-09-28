@@ -133,10 +133,18 @@ BUCKETS = ("name:local", "name:imported", "self:method", "attr:imported",
 
 VERDICTS = ("built", "refuses", "unresolved", "absent")
 
-#: The witness this whole ticket is about: `FileSaver.saveAsTiff` must **not** be a barrier, and it
-#: must not be one for the *refusal* reason rather than for want of resolution. Pinned as a pair so
-#: that a port which later builds `SaveDialog` turns this red instead of silently sealing again.
-WITNESS = ("FileSaver", "saveAsTiff", "refuses")
+#: The witness this whole ticket is about: the named method must be a barrier for the *refusal*
+#: reason rather than for want of resolution. Pinned as a pair so that a port which later builds
+#: the mechanism behind it turns this red instead of silently sealing again.
+#:
+#: **And that is exactly what happened.** It was `FileSaver.saveAsTiff` from #193 until
+#: [#482](https://github.com/aseeber/PyFiji/issues/482) built `ij.io.SaveDialog`, which is the
+#: outcome the sentence above anticipated — the method still reads `refuses`, because a dozen
+#: things below it do, but the refusal it was pinned *for* is paid and the verdict had stopped
+#: meaning what the pin says. `saveAsRaw` is the same shape one argument over: transcribed by
+#: `claim_audit`, refusing one call below at `_refuse_format`, and the method
+#: `mechanism_reach.SEALED_KEEPS` now seals to delete its witness. Nine more stand behind it.
+WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 
 #: Where the package's own numbers sit today. Pins, so that a port landing a module moves them
 #: visibly; each is asserted in `--check` and printed by `--census`.
@@ -1545,19 +1553,332 @@ WITNESS = ("FileSaver", "saveAsTiff", "refuses")
 #: and both of its absences are in the two arms that hand the volume to somebody else —
 #: `Duplicator` plus a hyperstack relabel, and a menu command run against an image. A class
 #: that does its own arithmetic refuses where it delegates.
-#: **#378 adds one module and four raises, and three of the four are in `ij.process` rather
-#: than in the row's own class.** `ij1/scale_bar.py` refuses once, on the `Overlay`-unticked
-#: arm that goes through `ImageProcessor.drawString` — the fourth module to name that wall
-#: after `hyper_stack_maker`, `montage_maker` and `filler`. The other three are the *new*
+#: **228 -> 229, 277 -> 278 and 88 -> 89 with
+#: [#452](https://github.com/aseeber/PyFiji/issues/452)** — all three by one, which is the
+#: smallest a landing module can move them and is what a `MENU_GAPS` row costs:
+#:
+#:     new         ij1/threshold_adjuster.py              -- one row, and it refuses
+#:     new raise   ThresholdAdjuster.ThresholdAdjuster.run
+#:                                                        -- the whole body, so all three move
+#:
+#: Read against #288's line above, which is where this pin's arithmetic is explained: eight
+#: `MENU_GAPS` refusals cost **zero** whole-body refusals there because a gap is a sentence in
+#: a dict and needs no function. This one row costs one, and the reason is the opposite of
+#: cheapness — the class is declared *anyway*, with a `run` that raises, so that a citation
+#: into `ij.plugin.frame.ThresholdAdjuster` lands somewhere true and so that the day the
+#: window is built there is a door to hang it on. `color_thresholder.ColorThresholder` is the
+#: same shape one row below and is not counted here, because its `run` returns on the arm the
+#: reference measured. **So the third number went up for a row nothing can click**, which is
+#: the one way this pin can move that no reading of the rows would predict.
+#:
+#: The four transcribed functions this module also brings — `is_threshold`, `scale_down`,
+#: `scale_up` and `d2s` — move **none** of the three, which is the right answer and worth
+#: saying: they are built, they raise nothing, and the second number counts refusals rather
+#: than absences. A ticket whose only new refusal is one `run` can still be four functions of
+#: arithmetic wide.
+#: **229 -> 230, 278 -> 279 and 89 -> 90 with
+#: [#354](https://github.com/aseeber/PyFiji/issues/354)** — all three by one again, and it is
+#: #452's arithmetic with the raiser in a different place:
+#:
+#:     new         ij1/calibration_bar.py                 -- one row, and it refuses
+#:     new raise   calibration_bar._refuse                -- the whole body, so all three move
+#:
+#: **The raiser is a module-level function here where #452's was a `run`**, and the difference
+#: is worth the line because it is the one this pin can see. `CalibrationBar.run` and
+#: `CalibrationBar.show_dialog` both *reach* the refusal and neither raises in its own body —
+#: `show_dialog` calls `_refuse()` after eleven `gd.` calls, which is `profiler`'s shape and
+#: its reason — so a class of thirteen methods costs this walk exactly one whole-body refusal,
+#: the same as #452's class of five. What a module costs here is its number of *addresses*,
+#: not its size.
+#:
+#: The eleven transcribed module functions it also brings — `get_color`, `max_text_width`,
+#: `bottom_inset`, `box_height`, `stats_is_dead`, `live_dialog_refresh`, `add_named`,
+#: `remove_named`, `current_color_model`, `statistics_of`, `string_width`, plus two Java
+#: operators — move **none** of the three, which is #452's last paragraph reached again from a
+#: row whose arithmetic is wider than its refusal.
+#: **230 -> 231 with [#387](https://github.com/aseeber/PyFiji/issues/387), and the other two do
+#: not move at all** — the first landing module in this sequence that adds no refusal of any
+#: kind:
+#:
+#:     new         ij1/stack_combiner.py                  -- one row, and it runs
+#:     new raise   none
+#:
+#: Read against the two entries above, which each cost exactly one whole-body refusal, this is
+#: the third answer a landing can give: `ij.plugin.StackCombiner` is transcribed end to end,
+#: its five methods all have bodies, and the only thing in `run` that can refuse belongs to
+#: somebody else — `rgb_stack_converter.convert_to_rgb`'s `ImageWindow.setNextLocation` raise,
+#: which is already counted and is unreachable from a headless click. So a module can be a
+#: whole menu row wide and move this pin by one and the other two by nought.
+#:
+#: The six transcribed functions it brings — `reset`, `_set_display_mode`, `_background_color`,
+#: `_fill`, and `lut.luts_differ` in a module that already existed — move none of the three
+#: either, for #354's last paragraph's reason: this walk counts refusals, not arithmetic.
+#: **231 -> 232 with [#410](https://github.com/aseeber/PyFiji/issues/410)**, and all three move
+#: by one, which had last happened at #338:
+#:
+#:     new         ij1/avi_writer.py                      -- one row, and it refuses
+#:     new raise   avi_writer._refuse                     -- whole-body
+#:
+#: The one raise is `_refuse`, whole-body by construction and authored once, which is the
+#: convention since #306. **Three callers reach it and none of them is counted**: `run` (the
+#: row's door, at `ij.io.SaveDialog`), `_write_compressed_frame` (the `javax.imageio` arm) and
+#: `write_image`'s composite/hyperstack/overlay guard. That is the shape this pin is for —
+#: `REFUSING_DEFS` counts where a refusal is *authored*, and a module whose 631-line subject is
+#: otherwise transcribed byte for byte still costs exactly one.
+#: **232 -> 233 with [#429](https://github.com/aseeber/PyFiji/issues/429)** and all three
+#: moved by one, on `ij1/line_graph_analyzer.py` and its whole-body `_refuse`. That landing
+#: wrote no entry here, which is recorded rather than reconstructed: the pins moved and the
+#: paragraph beside them did not, and the shape of #429's refusal is read off the module
+#: (`line_graph_analyzer.py:143-145`) rather than off a sentence anybody wrote at the time.
+#: A pin whose narrative skips a ticket is the failure mode this block exists to make visible.
+#: **233 -> 234 with [#408](https://github.com/aseeber/PyFiji/issues/408)**, and all three
+#: move by one again — #410's shape exactly, one submenu over:
+#:
+#:     new         ij1/xy_coordinates.py                  -- one row, and it refuses
+#:     new raise   xy_coordinates._refuse                 -- whole-body
+#:
+#: The one raise is `_refuse`, whole-body and authored once, the convention since #306.
+#: **Two callers reach it and neither is counted** — `XYCoordinates.run` at the chooser
+#: `:86` opens, and `XYCoordinates.save_selection_coordinates` at the *second* chooser
+#: `:144` opens. That is the first time this pin has seen a module whose single authored
+#: refusal answers **two statements of ij1's own source**, and it is why #410's closing
+#: sentence generalises rather than repeats: `REFUSING_DEFS` counts where a refusal is
+#: authored, so a class that is stopped twice by one absence costs exactly one, just as a
+#: 631-line class stopped once did.
+#:
+#: The four transcribed module-level functions it brings — `write_coordinates`,
+#: `write_selection_coordinates`, `pixel_values`, `read_dialog` — and
+#: `image_plus.java_float_string` in a module that already existed move none of the three,
+#: for #354's reason: this walk counts refusals, not arithmetic.
+#: **234 -> 235 with [#390](https://github.com/aseeber/PyFiji/issues/390), and the other two
+#: do not move at all** — #387's answer a second time, and the second is worth a line because
+#: the class it transcribes has a branch PyFiji cannot execute:
+#:
+#:     new         ij1/stack_reducer.py                   -- one row, and it runs
+#:     new raise   none
+#:
+#: `StackReducer.run:24-29` is `stack instanceof VirtualStack` and
+#: `((VirtualStack)stack).reduce(factor)` under it, and there is no `VirtualStack` in this
+#: package at all (ADR 0007 §5). That is exactly the shape a whole-body `_refuse` is usually
+#: authored for, and it costs nothing here because the branch is **unreachable rather than
+#: unwritten**: `image_stack.Stack.is_virtual` is ij1's own base-class `false`, so no click
+#: can arrive, and a `NotTranscribed` behind a constant-false guard would be a refusal this
+#: walk counted and no user could ever meet. It is a comment at the statement it replaces,
+#: which is the third thing a landing can do with a gap and the first time this block has had
+#: to say so.
+#:
+#: The one transcribed module function it brings — `reset` — moves none of the three, and
+#: neither does `image_plus.java_int_cast`, which is not new arithmetic but
+#: `xy_coordinates.java_int_cast`'s body **moved** to the module where `java_round`,
+#: `java_round_to_int` and `java_double_string` already live.
+#: **235 -> 236 with [#450](https://github.com/aseeber/PyFiji/issues/450)**, and all three
+#: move by one — #410's and #408's shape a third time, in the submenu the first of them was
+#: in:
+#:
+#:     new         ij1/xy_writer.py                       -- one row, and it refuses
+#:     new raise   xy_writer._refuse                      -- whole-body
+#:
+#: `REFUSING_DEFS` counts where a refusal is *authored*, and the three paragraphs above have
+#: now said that three ways — a 631-line class stopped once, a class stopped **twice** by one
+#: absence, and this one, which is the simplest case the pin can see: sixty-five lines, one
+#: statement a click cannot do, one caller.
+#:
+#: **The two raises this landing added to `ij1/roi.py` move none of the three**, and that is
+#: the reading worth keeping rather than the increment. `Roi.float_polygon` gained an
+#: `OvalRoi.getFloatPolygon` arm and lost nothing; both new raises are *inside a def that was
+#: already refusing*, so the def is counted once and was counted before. A pin on authored
+#: refusals cannot see a refusal growing an arm, which is the same blindness stated from the
+#: other side by #410's paragraph — and `docs/wayfinder/xy-writer-rows.md` §6 is where the new
+#: arm is measured, because the pin will not say it.
+#:
+#: The two transcribed methods it brings — `Roi.polygon` and `Roi.sub_pixel_resolution`, both
+#: in a module that already existed — move none of the three either, for #354's reason: this
+#: walk counts refusals, not arithmetic.
+#: **236 -> 237 with [#430](https://github.com/aseeber/PyFiji/issues/430)**, all three by one
+#: again, and from the props line directly *above* the one before it:
+#:
+#:     new         ij1/roi_writer.py                      -- one row, and it refuses
+#:     new raise   roi_writer._refuse                     -- whole-body
+#:
+#: What this arrival adds to the paragraph above is a **fourth** shape for the same +1, and it
+#: is the one that argues hardest for reading the pin as a count of *authored refusals* rather
+#: than of unbuilt work. Fifty-four lines, one statement a click cannot do — and the 479-line
+#: class under that statement was already transcribed, graded byte for byte, and in the tree
+#: since [#123](https://github.com/aseeber/PyFiji/issues/123). So the increment is identical to
+#: #450's and the amount of new machinery behind it is not comparable: that row brought its own
+#: writer, this one brought a door.
+#:
+#: **The two methods this landing added to `ij1/roi.py` and the door it added to
+#: `ij1/roi_encoder.py` move none of the three.** `Roi.enable_sub_pixel_resolution`,
+#: `Roi.set_fill_color` and `roi_encoder.write` are transcriptions that refuse nothing, which
+#: is #354's reason a third time: this walk counts refusals, not arithmetic and not doors. The
+#: two `roi.py` methods are also the shape #450's paragraph named from the other side — that
+#: landing's new raises were invisible because they were *inside* a refusing def, and these are
+#: invisible because they raise nothing at all. A pin on authored refusals is blind in both
+#: directions, and `docs/wayfinder/roi-writer-rows.md` §3 and §4 are where the two are
+#: measured, because the pin will not say it.
+#: **237 -> 238 with [#373](https://github.com/aseeber/PyFiji/issues/373)**, all three by one
+#: for a *fourth* consecutive landing, from the props line directly below #450's and above
+#: `text_writer`'s:
+#:
+#:     new         ij1/measurements_writer.py             -- one row, and it refuses
+#:     new raise   measurements_writer._refuse            -- whole-body
+#:
+#: And a **fifth** shape for the same +1, which is the one that settles what the paragraph
+#: above was circling. #430 brought a door to a class already in the tree and #450 brought its
+#: own writer; this brought *two methods of a class this port has built eleven hundred lines
+#: of* — `ResultsTable.save` and `ResultsTable.save_and_rename`, which the module header had
+#: listed under *no caller here* since #327 and which this row is the caller for. Neither
+#: raises, so neither is visible to any of the three numbers below, and both are where the
+#: row's findings live: `docs/wayfinder/measurements-writer-rows.md` §2 and §3 measure them
+#: because the pin will not.
+#:
+#: `results_table.rename_when_saving` is a *field* arriving with them and is the same
+#: blindness a third way — #354's reason restated for state rather than for arithmetic.
+#:
+#: **238 -> 239 with [#355](https://github.com/aseeber/PyFiji/issues/355), and the other two
+#: hold** — the first landing in five that moves `MODULES` alone:
+#:
+#:     new         ij1/circular_roi_maker.py              -- one row, and it refuses
+#:
+#: The row refuses at `generic_dialog.add_slider`, which is **another module's** whole-body
+#: raise and was already counted by `REFUSING_DEFS` when #307 declared it. So a fifth label
+#: on a mechanism costs this walk nothing, and the landing's five transcribed methods
+#: (`run`, `show_dialog`, `dialog_item_changed`, `draw_roi`, `show_radius`) raise nothing of
+#: their own and are all `built` barriers. That is the cleanest statement yet of what these
+#: three numbers count: **a row that refuses through a borrowed sentence is invisible to
+#: every one of them**, and `docs/wayfinder/circular-roi-maker-rows.md` is where the row's
+#: findings have to live instead.
+#: **[#357](https://github.com/aseeber/PyFiji/issues/357) moves none of the three, and it is
+#: the first landing here where all three hold for *three different reasons at once*.** #355
+#: above moved `MODULES` alone; this one moved nothing, and reading the unchanged lines as
+#: stillness would be wrong three times over:
+#:
+#:     +1 raise    composite_converter.CompositeConverter.run    -- two raises, one def
+#:     -1 raise    stack_converter.convert_to_rgb_hyperstack     -- retired into a call
+#:     no module   ij1/composite_converter.py has been here since #90
+#:
+#: `MODULES` holds because the row's class went into a module the tree already had — #90
+#: built its two statics and the header said *"Not the row."* until now. `REFUSING_DEFS`
+#: holds because the +1 and the -1 land on the same total: `run` refuses at `:33` and again
+#: at `:72-73` on one absent static (`ImageWindow.setNextLocation`), which is **one def and
+#: one increment**, and `convert_to_rgb_hyperstack`'s whole refusal was a sentence naming
+#: this very ticket as the thing it stood behind, which #388's rule retires into a call.
+#: (Spelled that way round on purpose: `claim_audit`'s `waits on #N` census is a substring
+#: rule, and a comment *about* a retired deferral must not be counted as one.)
+#: `WHOLE_BODY_REFUSALS` holds because neither of
+#: `run`'s raises is whole-body — both are guarded by `win is not None`, ij1's own — and the
+#: retired one was not either, being behind a type guard.
+#:
+#: **A pin of totals cannot tell "nothing happened" from "two things cancelled"**, and this
+#: is the first landing where it had to. That is the argument for the paragraphs rather than
+#: against the numbers: the findings are in `docs/wayfinder/composite-converter-rows.md`
+#: §4 and §6, because these three will not say them.
+#: **239 -> 240 with [#367](https://github.com/aseeber/PyFiji/issues/367), and all three by
+#: one**, which is #373's signature and the fifth landing to post it:
+#:
+#:     new         ij1/grid.py                            -- one row, and it refuses
+#:     new raise   grid._refuse                           -- whole-body
+#:
+#: What separates it from the four is **where the refusal sits in the module**, and the
+#: per-method census is the only place that shows. Those four put `_refuse` at the door, so
+#: the walk found one refusing def and little else to say. Here the raise is `drawGrid`'s
+#: shape arm, and the ten transcribed methods of the class split **six to four**:
+#:
+#:     refuses   run, drawGrid, showDialog, dialogItemChanged
+#:     built     drawLines, drawHorizontalLines, drawCrosses, drawCircles,
+#:               getSettings, saveSettings
+#:
+#: The four path builders are `built` because each returns a `Path` and calls nothing that
+#: raises, and the two preference halves are `built` because the refusal is downstream of
+#: neither. **A module is not one verdict**, and this is the first entry here where the
+#: reading worth recording is the split rather than the totals — which move by one each and
+#: say nothing about it. `docs/wayfinder/grid-rows.md` §1 is where the position of the raise
+#: is argued.
+#: **240 -> 241 with [#389](https://github.com/aseeber/PyFiji/issues/389), and all three by
+#: one again** — the sixth landing to post that signature:
+#:
+#:     new         ij1/stack_plotter.py                   -- one row, and it refuses
+#:     new raise   stack_plotter._refuse                  -- whole-body
+#:
+#: And the split #367 asked for is **one to one**: `run` refuses, `plot_extent` is `built`.
+#: That is the smallest a split can be and it is still the reading worth recording, because
+#: `plot_extent` is not an ij1 method — it is `run:29-50` given a name so that a reference
+#: can grade it, and a walk that found the module entirely `refuses` would be saying this
+#: row's dispatch is unreachable when 80 of the reference's cells reach it. `MODULES` and
+#: `REFUSING_DEFS` cannot see that; `--method StackPlotter.run` and the rows doc §5 can.
+#:
+#: `image_plus.image_stack_size` landed in the same commit and moves **none** of the three:
+#: it is a transcription with no raise in it, in a module that has been here since #43.
+#:
+#: **241 -> 242 with [#445](https://github.com/aseeber/PyFiji/issues/445), which moves two of
+#: the three and holds the third — the first time a new refusing module has done that**, and
+#: it breaks the all-three-by-one signature six landings running had posted.
+#: `ij1/stack_labeler.py` has one raiser, `_refuse`, and its body is `tail = ...` and then the
+#: raise — so it is a refusing def and **not** a whole-body one, where `grid._refuse` and
+#: `z_axis_profiler._refuse` both were. One line of housekeeping above a raise is the whole
+#: difference between the two populations, and it is worth recording because
+#: `WHOLE_BODY_REFUSALS` is the figure `claim_audit.refusing_functions` shares: a landing that
+#: adds a refusal and does not move it has not lost one, it has written the raise a line
+#: lower.
+#:
+#: The per-method reading is `grid`'s shape again and it is **four answers over twelve
+#: methods**, read off `--method` and not off the totals:
+#:
+#:     refuses      showDialog, dialogItemChanged, run, drawLabel
+#:     built        addRange, getRange, updateIndex, pad, zeroFill
+#:     unresolved   setup, getString
+#:     absent       setNPasses
+#:
+#: Three of those four need a sentence. **`setNPasses` reads `absent` and the method is
+#: there** — so do `EDM.setNPasses` and `RankFilters.setNPasses`, checked, so it is this
+#: tool's reading of the name and not this module's spelling; the memory of #367's rename is
+#: what made it worth checking rather than assuming. **`setup` and `getString` are
+#: `unresolved` because the walk meets a dispatch it cannot follow** —
+#: `image_stack.stack_of(imp)` in both — and neither reaches a raise. And **`showDialog`
+#: reads `refuses` with 270 refusals behind it**, none of them this module's: the walk
+#: reaches them through `GenericDialog`, and the one that actually fires is caught.
+#: `generic_dialog.finalize_recording:1581-1586` beeps and logs whatever a `DialogListener`
+#: throws — ij1's own arrangement, transcribed — so the `:158` raise does not leave
+#: `showDialog` at all, and a click stops two methods later at `drawLabel:201`. A static
+#: reachability walk cannot see a `try/except`, which is why that verdict is right about the
+#: barrier and says nothing about where the row stops.
+#: `docs/wayfinder/stack-labeler-rows.md` §3 is the argument.
+#: **[#482](https://github.com/aseeber/PyFiji/issues/482) moved all three at once, and it is
+#: the first commit that moved `REFUSING_DEFS` *down* while adding modules.** Two `.py` files
+#: arrived — `ij1/save_dialog.py` and `ui/save_dialog.py` — and eleven refusals left: the five
+#: `_refuse` helpers `roi_writer`, `xy_writer`, `measurements_writer`, `xy_coordinates` and
+#: `avi_writer` kept beside a `MENU_GAPS` sentence each, `file_saver.get_path`'s, and the arms
+#: those five guarded. The two new modules put three back — `save_dialog.j_save`,
+#: `save_dialog._replace_file_dialog` and `SaveDialog._save`'s no-listener guard — so the net
+#: is 288 → 286 across a ticket whose whole subject was building something.
+#:
+#: That is the shape worth naming: **a chooser is not one refusal, it is the reason eleven
+#: other functions had one.** A tool that counted only the module it landed would have
+#: predicted 291.
+#: **[#378](https://github.com/aseeber/PyFiji/issues/378) adds one module and moves the other
+#: two by more than it, and three of its raises are in `ij.process` rather than in the row's
+#: own class.** `ij1/scale_bar.py` refuses once, on the `Overlay`-unticked arm that goes
+#: through `ImageProcessor.drawString` — the fourth module to name that wall after
+#: `hyper_stack_maker`, `montage_maker` and `filler`. The other three are the *new*
 #: text-measuring functions beside it: `image_processor.get_string_bounds` and
 #: `get_string_width` each refuse an unmeasured `(style, size)`, and `scale_bar.string_width`
-#: refuses a `Serif` request. That is the ratio the two entries above read in the other
-#: direction, once more: the arithmetic of six rectangles needed nothing new, and every raise
-#: this ticket added is about a *table* — what has been measured — rather than about a
-#: statement nobody transcribed.
-MODULES = 229               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 281         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 89    # of those, the ones `claim_audit.refusing_functions` also sees
+#: refuses a `Serif` request.
+#:
+#: Read against #482's entry above, which moved `REFUSING_DEFS` **down** while adding modules,
+#: this is the same lesson from the other side: every raise this ticket added is about a
+#: *table* — what has been measured — rather than about a statement nobody transcribed. The
+#: arithmetic of the row's six rectangles needed nothing new at all.
+#:
+#: **And the same commit moves `ij1/calibration_bar.py` without adding a module**, which is
+#: why the second and third numbers do not move together with the first. That row was filed at
+#: `GenericDialog.addCheckboxGroup`; this ticket built the widget, so `showDialog` was
+#: transcribed to its end and `run`'s raise moved thirty statements down to `:132`'s
+#: `ImagePlus.flatten`. One raiser before and one after — `_refuse` is shared by the method
+#: door and the row door, which is what keeps that move off both counts.
+MODULES = 245               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 290         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 96    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
