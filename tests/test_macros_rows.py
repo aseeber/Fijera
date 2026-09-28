@@ -887,7 +887,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # joined names it in order to say it is not there. A pair that counts modules cannot
     # separate *records* from *declines to record*, any more than it could separate *does not
     # record* from *is recorded for*.
-    assert (recorder_hits, total) == (49, 244)
+    # **#369 moves both halves by one, and the numerator moves for the *third* distinct
+    # reason this pin has recorded.** `ij1/histogram.py` names `Recorder` in the sentence
+    # that declines to transcribe `setupDialog:175-180`'s two `recordOption` calls — the only
+    # two writes in that method, and what makes a click's answer reproducible from a recorded
+    # macro afterwards. So the tally now holds three different relationships under one count:
+    # a module that *records* (#319's `image_properties`), one that *declines to record*
+    # (#482's `save_dialog`), and this one, which names the class to say that **the row's
+    # only recording happens in a branch PyFiji cannot reach at all** — `:175` and `:179` are
+    # both below the `YesNoCancelDialog` at `:170`.
+    #
+    # Which is the blind spot the twelve entries above found from twelve directions, seen
+    # from the thirteenth. Both pins move by one, so the ratio held (50 against 35).
+    assert (recorder_hits, total) == (50, 245)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -944,7 +956,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # note**. All five say the one thing: read both pins as **modules that mention the
     # class**, never as modules that use it — the sixth restatement, and the first where the
     # mention is about how this project measured rather than about what ij1 does.
-    assert interpreter_hits == 34
+    # **34 -> 35 with [#369](https://github.com/aseeber/PyFiji/issues/369)**, and it is #408's
+    # third way — *inside a quoted predicate* — for a third time, with the quotation doing the
+    # same job #357's did and pointing at #357. `ij1/histogram.py` quotes `IJ.isMacro()` whole,
+    # `macroRunning || Interpreter.getInstance()!=null`, because `Histogram.java:34`'s third
+    # disjunct asks it and `CompositeConverter` one class over asks the **bare field** at the
+    # same fork — so the module names `Interpreter` in order to say which of two predicates
+    # this row uses. Two modules now name the class for the same contrast, from the two sides
+    # of it, and neither reaches a statement of `ij.macro.Interpreter`.
+    #
+    # Read both pins as **modules that mention the class**, never as modules that use it: the
+    # seventh restatement, and the first where one module's mention exists because *another
+    # module's row answered differently*.
+    assert interpreter_hits == 35
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1023,7 +1047,11 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `before` is the tree minus a list last edited at #330, and every ticket that lands a
     # module naming `Recorder` raises it. Whoever next needs *the tree before this ticket*
     # should derive it rather than read it here.
-    assert (before, before_interp) == (39, 29)
+    # 39 -> 40 with [#369](https://github.com/aseeber/PyFiji/issues/369), and `before_interp`
+    # moves too, 29 -> 30 — the **first** landing to raise both halves of this pair, which is
+    # the paragraph above arriving as a demonstration rather than as a sixth restatement. The
+    # gap holds at 10.
+    assert (before, before_interp) == (40, 30)
     assert recorder_hits > interpreter_hits
 
 

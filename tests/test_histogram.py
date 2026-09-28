@@ -282,10 +282,11 @@ def test_the_sentences_name_one_mechanism_each_or_none():
     reached it, and a second `MENU_GAPS` entry for it would be one door counted twice.
 
     The other three name **nothing this table declares**, and that is the right answer
-    rather than an omission. `record` waits on `ij.plugin.frame.Recorder`, whose own module
-    refuses at `a non-image top-level window` — a name about the *frame*, which these two
-    `recordOption` calls never build. `alt` is a method and `range16` is a static; neither is
-    a class, and neither is a row, so neither needs a mechanism to wait on.
+    rather than an omission. `record`'s two `recordOption` calls reach a class
+    `ij1/recorder.py` transcribes, and that module's own refusal is at `a non-image
+    top-level window` — a name about the *frame*, which a `recordOption` call never builds.
+    `alt` is a method and `range16` is a static; neither is a class, and neither is a row,
+    so neither needs a mechanism.
     """
     import command_survey as cs
 

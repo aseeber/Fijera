@@ -547,9 +547,23 @@ def test_the_population_is_four_times_the_tickets_figure():
     # withheld nothing. The figure moved by the same two. Empty, whole-group and per-field have
     # now all been measured against it, and the reading is unchanged: the pair of column-keyed
     # counters is the cause, and neither the presence of a gate nor its granularity is.
-    assert len(found) == 132
-    assert len({s.tool for s in found}) == 68
-    assert len(jk.groups(found)) == 107
+    # **#369 moves the first three by one and holds `accumulators` at 33, and the hold has a
+    # cause neither of the two the entries above have been arguing between.**
+    # `histogram_survey.compare` has a gate — 975 of 4,093 cells over six reasons, of all
+    # three widths: two whole groups, three whole *cases* picked out by a state string, and
+    # one single field. It tallies that gate in `gated[reason] = gated.get(reason, 0) + 1`,
+    # keyed on a **local sentence**, and reports `compared` and `differ` off bare integers.
+    # So the walk sees no column-keyed counter at all.
+    #
+    # Which is a third possibility, and the reading above did not have it: a gate can be
+    # tallied per key (#355, #367, #389, #445, which each moved this figure by two), counted
+    # in a local (#357, which held it), **or keyed on something that is not a column of the
+    # table** — which also holds it, and for a different reason. The cause is unchanged and
+    # is now stated in the form that survives all three: this figure counts *sites that key
+    # on a reference column*, and a tally is only one of those if its key came out of a row.
+    assert len(found) == 133
+    assert len({s.tool for s in found}) == 69
+    assert len(jk.groups(found)) == 108
     assert len(jk.accumulators()) == 33
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1129,7 +1143,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "132 sites in 68 file(s), 107 groups" in out
+    assert "133 sites in 69 file(s), 108 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

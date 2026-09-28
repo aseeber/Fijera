@@ -98,7 +98,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         stack_inserter, stack_maker,
                         stack_writer, sync_windows, text_writer,
                         fractal_box_counter, frame_commands, gaussian_blur_3d, gel_analyzer,
-                        grid, grouped_z_projector,
+                        grid, grouped_z_projector, histogram,
                         hyper_stack_maker, lut_viewer,
                         hyper_stack_converter, hyper_stack_reducer,
                         rgb_stack_converter,
@@ -5888,6 +5888,31 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 44 → 43 still somebody's
                                   # to build.
                                   - len(stack_labeler.MENU_GAPS)
+                                  # **`- len(histogram.MENU_GAPS)` as of
+                                  # [#369](https://github.com/aseeber/PyFiji/issues/369)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # eighth `MENU_GAPS` term here, and the fourth in a row to
+                                  # move no other pin in this file.
+                                  #
+                                  # It is #445's shape and not #367's: the mechanism is not
+                                  # new. `ij.gui.HistogramWindow` has been a
+                                  # `MECHANISM_NAMES` entry since #301, where `distribution`
+                                  # named it for `Analyze ▸ Distribution...`. **What is new
+                                  # is that the entry named this row in advance** — its
+                                  # comment reads *"`Analyze > Histogram` (#369) is the
+                                  # second row on the same name and is not #301's to
+                                  # build"* — so this is the first term in this chain
+                                  # discharged against a queue position written down by
+                                  # number before the row was taken.
+                                  #
+                                  # And `mechanism_reach.NARROW` does **not** move, which
+                                  # separates it from #445 one entry up: that name's site
+                                  # set is the `HistogramWindow` constructor, and a second
+                                  # label reaching the same constructor widens nothing.
+                                  #
+                                  # `destination_check.py` reads 44 → 43 still somebody's
+                                  # to build.
+                                  - len(histogram.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
