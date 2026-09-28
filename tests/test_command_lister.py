@@ -27,9 +27,12 @@ Three shapes:
 
 WHAT IS NOT TESTED HERE, AND WHY
 ================================
-`showList`'s window. It is the row's mechanism, so there is nothing to assert against — what
-is asserted instead is that everything above it works, because that is the content of the
-ruling: what is missing is the window and not the text.
+`showList`'s window, which was this row's mechanism until
+[#483](https://github.com/aseeber/PyFiji/issues/483) built `ij.text.TextWindow`. The window
+is now `tests/test_text_window.py`'s subject — including this row's committed cell, which is
+the one #150's landing rule asks that ticket for — and what this file keeps is the half it
+always had: everything above the window, graded line by line against ij1's own.
+§4 below is the registration, and it is the only part of this file #483 moved.
 
 And `command_lister.shortcut_lines()` is **not** compared with the reference's `window` group.
 That function reads `menus.shortcuts()`, which is PyFiji's own bar; the reference's lines come
@@ -49,11 +52,9 @@ import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_lister_survey as cls                                # noqa: E402
-import command_survey as cs                                        # noqa: E402
 
 from pyfiji import fiji_menubar                                    # noqa: E402
 from pyfiji.ij1 import command_lister, executer, hotkeys, menus    # noqa: E402
-from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
@@ -286,7 +287,13 @@ def test_the_else_arm_is_dead_from_every_row_in_the_bar(qapp_menu_bar):
     assert mine[LABEL] == 'ij.plugin.CommandLister("shortcuts")'
     assert "List Commands" in table
     assert "Hotkeys" in table["List Commands"]
-    assert hotkeys.MENU_GAPS["List Commands"] != command_lister.NOT_TRANSCRIBED_SENTENCE
+    # `List Commands` still refuses and this row no longer does, which is the sharpest form
+    # of *"two classes, one window title, different widgets"*: the two rows diverged the day
+    # [#483](https://github.com/aseeber/PyFiji/issues/483) built one of the two windows.
+    # `hotkeys`' sentence says `a displayed ResultsTable` and this module has no sentence at
+    # all any more.
+    assert "ResultsTable" in hotkeys.MENU_GAPS["List Commands"]
+    assert not hasattr(command_lister, "NOT_TRANSCRIBED_SENTENCE")
 
 
 # ---------------------------------------------------------------------------
@@ -382,48 +389,59 @@ def qapp_menu_bar():
     return menus.menu_bar()
 
 
-def test_the_gap_label_is_the_command_tables_own(qapp_menu_bar):
+def test_the_row_label_is_the_command_tables_own(qapp_menu_bar):
     """Measured off `menus.get_commands()` rather than copied out of `IJ_Props.txt`.
 
     `hotkeys`' four gap labels needed this because two of them end in a space; this one does
     not, and the test is the same either way — a label the table does not draw registers a
-    row nothing can click.
+    row nothing can click. It was `MENU_GAPS` here until #483 and is `MENU_ROWS` now; the
+    question the test asks is unchanged by that, which is why it survived the move.
     """
-    assert set(command_lister.MENU_GAPS) <= set(menus.get_commands())
+    assert set(command_lister.MENU_ROWS) <= set(menus.get_commands())
 
 
-def test_the_click_and_the_class_door_say_one_sentence(qapp_menu_bar):
-    """`MENU_GAPS`' value is what `NeedsMechanism` prints, and `_refuse` raises the same.
+def test_the_row_registers_its_class_and_declares_no_mechanism(qapp_menu_bar):
+    """**The shape of the landing**: a click runs the class, and nothing names a mechanism.
 
-    So a click, a macro and a Python call reach the same words — `thread_lister`'s contract,
-    and the reason the sentence is a module constant rather than a literal in two places.
+    Before [#483](https://github.com/aseeber/PyFiji/issues/483) this label was in
+    `executer.MECHANISM_GAPS` and both the click and a direct Python call raised
+    `NotTranscribed` with one sentence. After it, the label is in the registry with its
+    class and its argument, and `MECHANISM_GAPS` does not mention it at all — which is what
+    `command_survey`'s queue reads, and is the whole of *"the entry's count falls by exactly
+    the labels turned green"*.
+
+    The argument is asserted because `run:14` branches on it: a registry entry passing `""`
+    would take the `else` and open the *Commands* window under the *Keyboard Shortcuts* row.
     """
     executer.register_menu_rows()
-    assert executer.MECHANISM_GAPS[LABEL] == command_lister.NOT_TRANSCRIBED_SENTENCE
-    with pytest.raises(NotTranscribed) as raised:
-        command_lister.CommandLister().run("shortcuts")
-    assert command_lister.NOT_TRANSCRIBED_SENTENCE in str(raised.value)
+    assert LABEL not in executer.MECHANISM_GAPS
+    assert command_lister.MENU_ROWS == {LABEL: "shortcuts"}
+    assert command_lister.MENU_COMMAND is command_lister.CommandLister
 
 
-def test_the_sentence_names_exactly_one_declared_mechanism():
-    """`test_command_registry`'s disjointness rule, asked of this sentence directly.
+def test_no_refusal_is_reachable_from_either_arm_of_run():
+    """`showList` was the only raiser in the module and both arms went through it.
 
-    A refusal matching two `MECHANISM_NAMES` entries is a row the queue counts twice, and a
-    refusal matching none is a row it cannot see at all.
+    Asserted as an absence over the module's own source rather than by calling `run`, which
+    needs a window: a `NotTranscribed` left anywhere in this file would be a row that refuses
+    on a path no test happens to drive.
     """
-    matched = [name for name, pattern in cs.MECHANISM_NAMES
-               if re.search(pattern, command_lister.NOT_TRANSCRIBED_SENTENCE)]
-    assert matched == ["a non-image top-level window"]
+    text = (ROOT / "src" / "pyfiji" / "ij1" / "command_lister.py").read_text(
+        encoding="utf-8")
+    assert "NotTranscribed" not in text
+    assert not hasattr(command_lister, "MENU_GAPS")
 
 
-def test_the_module_declares_gaps_and_no_command():
-    """`MENU_GAPS` alone — the shape `executer._register_module` reads as *every label here
-    refuses*. A `MENU_COMMAND` beside it would be inert, and a `MENU_ROWS` would claim the
-    label twice and raise `MisdeclaredRows` naming this module in both halves.
+def test_the_module_declares_rows_and_a_command_and_no_gaps():
+    """`MENU_ROWS` + `MENU_COMMAND` — the shape `executer._register_module` reads as *these
+    labels run this class*. A `MENU_GAPS` beside them would claim the label twice and raise
+    `MisdeclaredRows` naming this module in both halves, which is exactly what the old
+    declaration would have become if #483 had added rather than replaced.
     """
+    expected = {"MENU_ROWS", "MENU_COMMAND"}
     for name in executer.ROW_DECLARATIONS:
         declared = getattr(command_lister, name, None)
-        assert (declared is not None) == (name == "MENU_GAPS")
+        assert (declared is not None) == (name in expected), name
 
 
 # ---------------------------------------------------------------------------

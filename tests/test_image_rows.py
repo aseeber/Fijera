@@ -445,7 +445,17 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # at `:74`, built before `:76` has asked what kind of image is open. It differs from them in
     # one way this row's own reading cares about — the class overrides no `run(String)` at all,
     # so unlike `ContrastAdjuster` there is no second method for the refusal to be above.
-    assert len(on_the_window) == 32
+    # **32 -> 31 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, and it is the
+    # entry's **first fall**: that ticket built `ij.text.TextWindow` — the class *this* row's
+    # sentence names — and freed `Plugins ▸ Shortcuts ▸ List Shortcuts`, one of the five
+    # labels on it. **This row is not one of them**, and its own refusal is why: it said, and
+    # still says, that paying the window would not make it faithful, because the 360 lines
+    # above the window reach eight collaborators this package has not got. What changed in the
+    # sentence is only the noun `PyFiji has no ...` governs — the text, not the window — and
+    # it still names both the class and the mechanism, which is what keeps this row here.
+    # `tests/test_text_window.py` §6 is the derivation and
+    # `docs/wayfinder/text-window.md` §1 is the corrected prediction.
+    assert len(on_the_window) == 31
     # The predicate is the survey's own and not a substring test, because some of the
     # twenty-seven reach this name through the pattern's other two alternatives —
     # `Script Editor` and `ControlPanel` — rather than through the phrase itself.

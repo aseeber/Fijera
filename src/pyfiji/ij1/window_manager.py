@@ -535,14 +535,20 @@ class WindowManagerState:
         **The `Frame` overload (`:443-451`) is a different method and its extra arm is a named
         absence.** It keeps `frontTable` pointing at the last `TextWindow` that was neither an
         `Editor` nor the Log, which is how `Analyze ▸ Summarize` finds a results table to
-        append to. PyFiji has no `ij.text.TextWindow` — it is the other half of the
-        *non-image top-level window* mechanism, and `ij1/text_file_reader.py` and the nine
-        `New` rows of #294 all still wait on it — so there is no window here that could ever
-        satisfy that test. When there is, the overload is a second method rather than a branch
-        in this one, exactly as ij1 has them.
+        append to. `ij.text.TextWindow` arrived with
+        [#483](https://github.com/aseeber/PyFiji/issues/483) — `ui/text_window.py` — so a
+        window that **could** satisfy that test now exists, and the arm is still not built:
+        `frontTable` has no reader here, because `Analyze ▸ Summarize` is not a row this port
+        answers and `ij1/results_table.py:1179` still refuses the window that would hold the
+        table. The overload stays a second method rather than a branch in this one, exactly as
+        ij1 has them, and it is the method that ticket writes.
 
-        Called from a `PlugInFrame`'s activation and focus-gained paths
-        (`PlugInFrame.java:45-51`), which is the only writer this port has.
+        Two writers as of #483, where there was one: a `PlugInFrame`'s activation and
+        focus-gained paths (`PlugInFrame.java:45-51`), and
+        `ui/text_window.TextWindow.changeEvent`, which is `TextWindow.java:292-293` and
+        carries a guard `PlugInFrame` has not got — **a window titled `Log` never becomes the
+        front window**. Nothing in this port builds one, so the guard is dormant and is
+        transcribed because `TextWriter.saveText:18` is the reader that would see it.
         """
         self._front_window = win                              # :437-440
 

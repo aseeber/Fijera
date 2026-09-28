@@ -304,6 +304,33 @@ def _no_leaked_finder_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_text_window_door():
+    """Shut `ij.text.TextWindow`'s door after every test
+    ([#483](https://github.com/aseeber/PyFiji/issues/483)).
+
+    `_no_leaked_finder_door`'s first hazard exactly, one seam over and **worse in reach**:
+    `text_window.show_listener` is the door five menu labels and `ResultsTable.show` come
+    through, so any module that builds a `MainWindow` leaves it installed for every test after
+    it, and the first one to run `Plugins ▸ Shortcuts ▸ List Shortcuts` would open a real Qt
+    window on somebody's desktop off a command thread.
+
+    #482's own note is why this is written in the same commit as the window rather than after
+    the first suite-wide failure: *"if you build anything modal, add its door there in the same
+    commit"*. This one is not modal, which makes it quieter and not safer — a leaked chooser
+    hangs the suite where a leaked window merely paints.
+
+    There is no static to clear beside it. `TextWindow` has no `instance` field: ij1 builds a
+    new one per call and `CommandLister.showList:83` drops the local on the next line, so the
+    only process-wide state this seam has is the listener itself and the `WindowManager`
+    registration, which `WindowManager.reset()` owns.
+    """
+    from pyfiji.ij1 import text_window
+
+    yield
+    text_window.show_listener = None
+
+
+@pytest.fixture(autouse=True)
 def _no_launch_off_this_suite():
     """Nothing in this suite opens an Explorer window or a browser tab.
 

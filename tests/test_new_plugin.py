@@ -238,7 +238,13 @@ def test_the_table_arm_is_not_this_class_s_row_and_needs_a_text_window():
 
     Reached only by calling this class directly. `IJ.is_macro()` is false with no interpreter,
     so the `TABLE` else-arm is what a PyFiji gesture would get, and it shows the `New Table`
-    dialog before refusing on `ij.text.TextWindow`.
+    dialog before refusing at the window `ResultsTable.show` would build.
+
+    **The class landed with [#483](https://github.com/aseeber/PyFiji/issues/483) and this
+    arm still refuses**, which is why the assertion below reads the sentence rather than
+    restating it: what the row needs is `ResultsTable.show`'s non-Results arm
+    (`ResultsTable.java:1097-1139`), and the window is one statement inside that arm.
+    `tests/test_text_window.py` §7 accounts for this label and its six siblings.
     """
     plugin = new_plugin.NewPlugin()
     macro.set_options("pyfiji-suppresses-the-dialog")

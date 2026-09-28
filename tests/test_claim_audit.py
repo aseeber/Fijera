@@ -1520,7 +1520,35 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # **Its own class contributes nothing else**, although eight of the module's nine
             # functions are transcription: the sentence names `showList` and no other method,
             # because that is the one statement the row does not get past.
-            "Command" + "Lister.showList",
+            #
+            # **`Command` + `Lister.showList` LEFT this set with
+            # [#483](https://github.com/aseeber/PyFiji/issues/483)**, and it is the second
+            # departure the set has recorded after `ImageStatistics.getStatistics`' — with the
+            # cleanest cause either has had. The entry was here because the method was *one
+            # transcribed statement and a refusal*; #483 built `ij.text.TextWindow`, `:83`
+            # became a call, the sentence went, and the entry went with it. A member whose
+            # whole argument was the thinness of its `def` leaves the moment the `def` stops
+            # refusing, which is the departure direction of the reading above.
+            #
+            # **Four names arrived in the same commit and three of them are one row's.**
+            # `Text` + `Panel`, `Text` + `Window` and `ij.text.` + `TextWindow` are the class
+            # #483 built, now named by the four sentences that still refuse on it —
+            # the paragraph above the `MeasurementsWriter.save` entry predicted the first two
+            # would stay out *"because naming it would have put the row in the wrong queue"*,
+            # and what changed is not that argument: the four sentences each name the class
+            # **and** the declared mechanism phrase, so `mechanism_named` still matches one
+            # entry and `transcribes` now answers yes. So this is the sixth shape once more —
+            # a name a ruling gives as the thing PyFiji already has — arriving three times
+            # over from one landing.
+            #
+            # `ij.io.` + `OpenDialog` is the fourth and is the **granularity** shape:
+            # `ij1/text_file_reader.py`'s sentence now says the fourth `TextWindow`
+            # constructor *"opens the file through ij.io.OpenDialog"*, naming a class this
+            # port has had since #61 in order to say which of the class's four constructors
+            # the row is waiting on. Dropping it would leave the sentence claiming a class is
+            # absent that is not.
+            "Text" + "Panel", "Text" + "Window", "ij.text." + "TextWindow",
+            "ij.io." + "OpenDialog",
             # **#449's eleven, and it is the largest arrival this set has ever had — more
             # than twice #301's five.** Ten of them are one shape and one method apiece:
             # `File ▸ Save As`' ten remaining `ij.plugin.filter.Writer` rows each name the

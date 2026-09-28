@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
 from pyfiji.ij1 import (command_finder, executer, gui, image_canvas, image_plus,
                         imagej, line_width_adjuster, macro_installer, menus,
-                        paste_controller)
+                        paste_controller, text_window)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -323,6 +323,17 @@ class MainWindow(QWidget):
         line_width_adjuster.show_listener = self._open_line_width_adjuster
         paste_controller.show_listener = self._open_paste_controller
         self.marshal.plug_in_frame.connect(self._build_plug_in_frame)
+        # The ninth seam, and the **second window class** under the same mechanism name:
+        # `ij.text.TextWindow` ([#483](https://github.com/aseeber/PyFiji/issues/483)), which
+        # `extends Frame` directly and is therefore not a `PlugInFrame` subclass —
+        # `ui/text_window.py`'s module docstring lists the three statements that say so.
+        # It shares `Marshal.plug_in_frame` all the same, because that slot's payload is a
+        # factory and not a class: `_open_text_window` closes the constructor's five
+        # arguments into one, so a window with arguments costs the same here as one without.
+        # **One listener for five labels and a sixth to come**, unlike the two above: this is
+        # not a row's window, it is a window five rows build and `ResultsTable.show` will be
+        # the next caller.
+        text_window.show_listener = self._open_text_window
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1021,6 +1032,27 @@ class MainWindow(QWidget):
         from pyfiji.ui.paste_controller import PasteControllerWindow
 
         return self._open_plug_in_frame(PasteControllerWindow)
+
+    # -- ij.text.TextWindow's far end, for #483 -----------------------------
+    def _open_text_window(self, title, headings, lines, width, height):
+        """`text_window.show_listener` — the seam every `ij.text.TextWindow` comes through.
+
+        `new TextWindow(title, headings, ArrayList, width, height)`
+        (`TextWindow.java:73-80`), built on the GUI thread through the slot `_open_plug_in_frame`
+        already owns. **The payload of `Marshal.plug_in_frame` is a factory**, which is the
+        whole reason a window with five constructor arguments needs no second signal: the
+        arguments are closed over here and the far end still calls `factory(self)`.
+
+        A `TextWindow` is **not** a `ui/plug_in_frame.PlugInFrame` — it is a `java.awt.Frame`
+        subclass in ij1 too — so the slot's name is now wider than its one class. Named here
+        rather than renamed: the signal is `ui/command_thread.Marshal`'s published surface and
+        the shape it carries is *"build a top-level window on the GUI thread and hand it
+        back"*, which is what both classes want.
+        """
+        from pyfiji.ui.text_window import TextWindow
+
+        return self._open_plug_in_frame(
+            lambda parent: TextWindow(title, headings, lines, width, height, parent))
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):
