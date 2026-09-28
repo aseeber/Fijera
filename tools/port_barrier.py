@@ -1856,6 +1856,7 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: That is the shape worth naming: **a chooser is not one refusal, it is the reason eleven
 #: other functions had one.** A tool that counted only the module it landed would have
 #: predicted 291.
+#:
 #: **[#483](https://github.com/aseeber/PyFiji/issues/483) is the same shape again and it is
 #: smaller, which is the point.** Three modules arrive — `ij1/text_panel.py`,
 #: `ij1/text_window.py`, `ui/text_window.py` — and not one of them raises: a window class has
@@ -1897,8 +1898,19 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: 665/**683**/4 — `refuses` and `unresolved` unmoved and `built` up by exactly the 24 methods
 #: the new class contributes — and `mechanism-reach.tsv` is byte-identical to its pre-#483
 #: self. `tests/test_text_window.py` §8 pins that census and the near miss.
-MODULES = 247               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 285         # defs with a reachable-in-body `raise NotTranscribed`
+#:
+#: **[#369](https://github.com/aseeber/PyFiji/issues/369) moved both the ordinary way, and
+#: the interesting half is the one that did not move.** `ij1/histogram.py` is one module and
+#: two refusals — `Histogram.run:375` at `ij.gui.HistogramWindow` and
+#: `Histogram.setup_dialog:496` at `ij.gui.YesNoCancelDialog` — so 247 → 248 and 285 → 287
+#: with `WHOLE_BODY_REFUSALS` unmoved at 94, because neither raise is the whole of its body:
+#: `run` transcribes 38 statements above its raise and `setup_dialog`'s sits under two `if`s.
+#: That is the arithmetic #482's note above predicted from the other direction — *a landing
+#: that adds a refusal and does not move it has written the raise a line lower* — arriving
+#: as its complement, a landing that adds two refusals and moves `WHOLE_BODY_REFUSALS` by
+#: neither.
+MODULES = 248               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 287         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
