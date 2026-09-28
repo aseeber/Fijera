@@ -205,8 +205,10 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
                 if cs.mechanism_named(sentence) == WINDOW}
     # **25 -> 26 with [#319](https://github.com/aseeber/PyFiji/issues/319)** and `at_super`
     # unmoved at 8, which is the pair's third reading and the same shape as the last:
-    # `Image ▸ Show Info...` waits on a `TextWindow` that `ImageInfo.showInfo` *constructs*
-    # (`:526`) rather than extends, so the wider number moves alone again. Two labels have now
+    # `Image ▸ Show Info...` stopped at a `TextWindow` that `ImageInfo.showInfo` *constructs*
+    # (`:526`) rather than extends, so the wider number moves alone again. (Past tense as of
+    # [#483](https://github.com/aseeber/PyFiji/issues/483), which built the class; that row
+    # still refuses and its sentence now names the text above the window instead.) Two labels have now
     # joined this entry through a constructor call and none through a subclass since #406.
     # **26 -> 27 with [#333](https://github.com/aseeber/PyFiji/issues/333)** and `at_super`
     # unmoved at 8, the pair's fourth reading and the third running in the same direction:
@@ -232,7 +234,16 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # (`ThresholdAdjuster.java:74`), and both halves move by one in step. Two landings in a row
     # moving together is the first time this pair has repeated itself, and it says the campaign
     # is now working through one superclass rather than meeting window classes at random.
-    assert len(on_entry) == 32
+    # **32 -> 31 and `at_super` unmoved at 12 with
+    # [#483](https://github.com/aseeber/PyFiji/issues/483)**, the pair's eighth reading and
+    # the **first in which the wider number falls**. `Plugins ▸ Shortcuts ▸ List Shortcuts`
+    # is one of the four labels that joined this entry through a constructor call rather than
+    # a `super(`, and it is the first of those four to leave — so the signature reads the same
+    # backwards as forwards: a label that arrived without a `super(` departs without one, and
+    # the narrower count is unmoved because `ij.text.TextWindow` is a class nothing in this
+    # port extends. The four that stay in the entry name it through a constructor call too;
+    # `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` is why they stayed.
+    assert len(on_entry) == 31
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     assert len(at_super) == 12
     assert "Edit..." in on_entry and "Edit..." not in at_super
@@ -887,19 +898,30 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # joined names it in order to say it is not there. A pair that counts modules cannot
     # separate *records* from *declines to record*, any more than it could separate *does not
     # record* from *is recorded for*.
-    # **#369 moves both halves by one, and the numerator moves for the *third* distinct
-    # reason this pin has recorded.** `ij1/histogram.py` names `Recorder` in the sentence
+    # **#483 moves both halves a second consecutive time**, 49 -> 50 and 244 -> 247, and it
+    # is the same shape as #482's read one level sharper: three modules arrive
+    # (`ij1/text_panel.py`, `ij1/text_window.py`, `ui/text_window.py`) and exactly one names
+    # `Recorder` — `ui/text_window.py`, whose `closeEvent` records that
+    # `ui/plug_in_frame.PlugInFrame.closeEvent` names `Recorder.record("run", "Close")` as an
+    # absence **and that this class does not owe it**, because `TextWindow.processWindowEvent`
+    # has no `Recorder` line at all. So the numerator gains a module whose only sentence about
+    # `Recorder` is that ij1 does not call it here, which is a third thing the pair cannot
+    # separate from the two it already could not: *records*, *declines to record*, and *is the
+    # one place in the tree that says ij1 itself does not record*.
+    # **#369 moves both halves by one a third consecutive time, and the numerator moves for a
+    # *fourth* distinct reason.** `ij1/histogram.py` names `Recorder` in the sentence
     # that declines to transcribe `setupDialog:175-180`'s two `recordOption` calls — the only
     # two writes in that method, and what makes a click's answer reproducible from a recorded
-    # macro afterwards. So the tally now holds three different relationships under one count:
+    # macro afterwards. So the tally now holds four different relationships under one count:
     # a module that *records* (#319's `image_properties`), one that *declines to record*
-    # (#482's `save_dialog`), and this one, which names the class to say that **the row's
-    # only recording happens in a branch PyFiji cannot reach at all** — `:175` and `:179` are
-    # both below the `YesNoCancelDialog` at `:170`.
+    # (#482's `save_dialog`), one that says **ij1 itself does not record here** (#483's
+    # `ui/text_window`), and this one, which names the class to say that **the row's only
+    # recording happens in a branch PyFiji cannot reach at all** — `:175` and `:179` are both
+    # below the `YesNoCancelDialog` at `:170`.
     #
-    # Which is the blind spot the twelve entries above found from twelve directions, seen
-    # from the thirteenth. Both pins move by one, so the ratio held (50 against 35).
-    assert (recorder_hits, total) == (50, 245)
+    # Which is the blind spot the thirteen entries above found from thirteen directions, seen
+    # from the fourteenth. Both pins move by one, so the ratio held (51 against 35).
+    assert (recorder_hits, total) == (51, 248)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1047,11 +1069,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `before` is the tree minus a list last edited at #330, and every ticket that lands a
     # module naming `Recorder` raises it. Whoever next needs *the tree before this ticket*
     # should derive it rather than read it here.
-    # 39 -> 40 with [#369](https://github.com/aseeber/PyFiji/issues/369), and `before_interp`
-    # moves too, 29 -> 30 — the **first** landing to raise both halves of this pair, which is
-    # the paragraph above arriving as a demonstration rather than as a sixth restatement. The
-    # gap holds at 10.
-    assert (before, before_interp) == (40, 30)
+    # 39 -> 40 with [#483](https://github.com/aseeber/PyFiji/issues/483), `before_interp`
+    # holding at 29 — a **sixth** consecutive landing, from one of the three modules that did
+    # not exist an hour before this pin moved. The gap narrows to 11, and the sentence above
+    # is the reading: derive it rather than read it here.
+    # 40 -> 41 with [#369](https://github.com/aseeber/PyFiji/issues/369), and `before_interp`
+    # moves too, 29 -> 30 — a **seventh** consecutive landing on `before`, and the **first**
+    # ever to raise both halves of this pair, which is the paragraph above arriving as a
+    # demonstration rather than as a seventh restatement. The gap holds at 11.
+    assert (before, before_interp) == (41, 30)
     assert recorder_hits > interpreter_hits
 
 

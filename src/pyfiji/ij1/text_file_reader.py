@@ -54,10 +54,12 @@ WINDOW_HEIGHT = 450
 #: with `Table... `'s gap is in this module's docstring and never inside the refusal, which
 #: is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule.
 NOT_TRANSCRIBED_SENTENCE = (
-    "a non-image top-level window for ij.text.TextWindow, which is the whole of "
-    "TextFileReader.run:15 -- new TextWindow(arg, 400, 450), whose constructor builds the "
-    "frame and its TextPanel before it reads anything (TextWindow.java:141-154) and "
-    "disposes it if TextWindow.openFile answers false; the file is read there and not here")
+    "file constructor for the non-image top-level window ij.text.TextWindow, which is the "
+    "whole of TextFileReader.run:15 -- new TextWindow(arg, 400, 450) is the FOURTH of that "
+    "class's four constructors (TextWindow.java:141-154) and the one #483 did not build: it "
+    "builds the frame and its TextPanel before it reads anything, opens the file through "
+    "ij.io.OpenDialog and disposes the window if TextWindow.openFile answers false; the "
+    "file is read there and not here")
 
 
 def _refuse():

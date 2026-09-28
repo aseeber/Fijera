@@ -400,11 +400,19 @@ class Executer:
             imp = WindowManager.current_image               # :77
             if imp is not None:
                 imp.unlock()                                # :78
-            # :85-117 opens a TextWindow("Exception", ..., 500, 340). PyFiji has no
-            # text window, so the trace goes to IJ.log, which the UI sinks. Not
-            # swallowed and not re-raised: re-raising from a worker thread prints to
-            # stderr and dies where nobody looks, which is the failure this handler
-            # exists to prevent.
+            # :85-117 opens a TextWindow("Exception", ..., 500, 340), and **PyFiji has
+            # had one since [#483](https://github.com/aseeber/PyFiji/issues/483)** —
+            # `ui/text_window.py`. The trace still goes to IJ.log, and the reason is no
+            # longer the missing class: this handler runs on whatever thread `Executer`
+            # started, `text_window.open_window` reaches Qt through
+            # `ui/main_window._open_text_window`, and a *second* failure inside the
+            # recovery path for a first one is the worst place in the tree to add a
+            # thread hop. `ui/main_window` sinks the log and the user sees the trace
+            # either way. The one observable difference is that ij1's exception report is
+            # a window in `WindowManager.getNonImageTitles()` and this one is not, which
+            # is the shape of the ticket that would move it. Not swallowed and not
+            # re-raised: re-raising from a worker thread prints to stderr and dies where
+            # nobody looks, which is the failure this handler exists to prevent.
             IJ.log("Exception\n \n" + traceback.format_exc())
             return plugin
         finally:

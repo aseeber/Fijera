@@ -198,12 +198,13 @@ ABSENT_ABOVE_THE_WINDOW = (
 #: constraint and `scale_dialog.NOT_TRANSCRIBED_SENTENCE`'s before it. Naming any of the eight
 #: here would file this row under somebody else's mechanism.
 NOT_TRANSCRIBED_SENTENCE = (
-    "a non-image top-level window for ij.text.TextWindow, which ImageInfo.showInfo "
-    "constructs at :526 as TextWindow(\"Info for \"+title, info, w, h) after run picks one "
-    "of three sizes off the finished text (:26-31) -- and paying it will not make this row "
-    "faithful, because the 360 lines that build that text reach eight collaborators this "
-    "package has not got, five of them made permanent by a named ruling rather than merely "
-    "unwritten. image_info.ABSENT_ABOVE_THE_WINDOW is the census and tests/test_image_rows.py "
+    "text to put in the non-image top-level window ij.text.TextWindow, which "
+    "ImageInfo.showInfo constructs at :526 as TextWindow(\"Info for \"+title, info, w, h) "
+    "after run picks one of three sizes off the finished text (:26-31) -- #483 built that "
+    "window and this sentence had already said paying it would not make the row faithful, "
+    "because the 360 lines that build the text reach eight collaborators this package has "
+    "not got, five of them made permanent by a named ruling rather than merely unwritten. "
+    "image_info.ABSENT_ABOVE_THE_WINDOW is the census and tests/test_image_rows.py "
     "grades it from both ends")
 
 

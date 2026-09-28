@@ -1421,10 +1421,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # ticket that paid one mechanism moved this number by five, not by eighteen, and the
     # difference between those two figures is the whole of what the queue counts.
     #
-    # **132 -> 133 with [#369](https://github.com/aseeber/PyFiji/issues/369)**, one label on
-    # `ij.gui.HistogramWindow`, which goes from one label to **two** — the third time running
-    # that a landing costs the vocabulary nothing, and the second whose name had exactly one
-    # label before it. It is #445's shape with the consequence removed: that entry took a
+    # **132 -> 131 with [#483](https://github.com/aseeber/PyFiji/issues/483)**, one label off
+    # `a non-image top-level window` — `Plugins ▸ Shortcuts ▸ List Shortcuts`. A mechanism
+    # ticket whose entry holds five labels naming the class it built and which frees one of
+    # them, for the reason `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` derives: the other
+    # four each say in their own sentence that the class is not all they wait on.
+    #
+    # **131 -> 132 with [#369](https://github.com/aseeber/PyFiji/issues/369)**, one label on
+    # `ij.gui.HistogramWindow`, which goes from one label to **two** — the third *arrival*
+    # running that a landing costs the vocabulary nothing, and the second whose name had
+    # exactly one label before it. The two entries between it and #445 are both falls and
+    # neither interrupts that run: #482 added nine names while freeing eighteen labels, and
+    # #483 above freed one label and added none. It is #445's shape with the consequence removed: that entry took a
     # name *out* of `mechanism_reach.NARROW` by arriving, and this one does not, because the
     # narrowness there is about the **sites** a name is reached through and both labels reach
     # `ij.gui.HistogramWindow` at the same constructor. So a second label ends a
@@ -1443,7 +1451,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # unrelated statements and only the third is a window. A reader sent to the cited file
     # finds the refusal, and above it the read and the write of a public static belonging to
     # the class that is missing.
-    assert sum(counts) == len(live) == 133, (
+    assert sum(counts) == len(live) == 132, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
