@@ -1311,23 +1311,34 @@ def test_every_props_row_answers_a_click_and_names_a_class_when_it_cannot_run():
     not a distance**, and the rule the docstring above states survives it unchanged: pick for
     distance, but read the class to the first refusal rather than to the deepest one.
 
-    `Orthogonal Views` is the row now — the label with `[H]` taken off, which is what
-    `props_commands` hands a click. `ij.plugin.Orthogonal_Views` is 1,033 lines and the
-    only one of the four left (`Slicer`, `Orthogonal_Views`, `Projector`,
-    `filter.StackLabeler`) whose **product is windows rather than pixels**: `:21` implements
-    four AWT listener interfaces, `:216-233` reaches into two more images' `ImageWindow` and
-    `ImageCanvas` to install itself on them, and `:168-169` is the registration. There is no
-    arm of it that answers without the screen, so it does not turn on any mechanism the queue
-    is already holding — where `Slicer` and `Projector` are transcription and `StackLabeler`
-    reaches `ip.getStringWidth` at `:158` and `ip.drawString` at `:249`, which
-    `Make Montage...` already names.
+    ~~*`Orthogonal Views` is the row now*~~ until
+    [#375](https://github.com/aseeber/PyFiji/issues/375), **and it is the last one: this
+    submenu has no `NotBuilt` row left.** That is the outcome the paragraphs above kept
+    predicting — *"the day the last one goes this assertion has no specimen left"* — so the
+    specimen assertion is gone rather than re-pointed, and what stands in its place is the
+    claim it was a proxy for.
 
-    The loop above it is the half that does not move: **every** row of the submenu answers a
-    click, whichever of the four outcomes it answers with.
+    `Image ▸ Stacks` is where `executer.NotBuilt` was invented (#39, for 26 of 27 rows), so
+    it is the submenu whose emptying means the most: every row of it now runs or names a
+    mechanism, and **no row of it names a class**. The five that still refuse are five
+    different mechanisms, which is a backlog and not a silence.
+
+    The loop above is the half that never moved: **every** row of the submenu answers a
+    click, whichever outcome it answers with.
     """
     for label in menus.props_commands("Stacks"):
         assert label in executer.COMMANDS, label
-    with pytest.raises(NotTranscribed, match=r"ij\.plugin\.Orthogonal_Views"):
+    # The replacement for the specimen, and it is the stronger claim in both directions: a
+    # row that fell back to `NotBuilt` would fail here, and so would a row that stopped being
+    # registered at all (the loop above).
+    not_built = sorted(label for label in menus.props_commands("Stacks")
+                       if executer.COMMANDS[label][0].__name__ == "NotBuilt")
+    assert not_built == [], not_built
+    # `Orthogonal Views` is where the last one went — the label with `[H]` taken off, which is
+    # what `props_commands` hands a click. `ij.plugin.Orthogonal_Views` is 1,033 lines whose
+    # product is windows rather than pixels: `:21-22` implements ten listener interfaces and
+    # `run:110` is the one statement that registers the object with all of them.
+    with pytest.raises(NotTranscribed, match=r"a listener registry"):
         executer.Executer("Orthogonal Views").run()
     # And the row that stopped being the specimen, so the substitution is asserted rather
     # than only narrated: it answers a click too, with a mechanism and not with its class.

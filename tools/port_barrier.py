@@ -1957,9 +1957,23 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: no menu row, in the shape `ij.process.MedianCut` and `ij.process.ColorSpaceConverter` are
 #: already in — so a landing's module count is not a count of rows and is not a count of
 #: refusals either. Read the three together or none of them says what happened.
-MODULES = 252               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#375](https://github.com/aseeber/PyFiji/issues/375) adds one module, two refusing defs
+#: and one whole-body refusal — 252/295/97 → 253/297/98 — and the second raise is the one
+#: worth reading.** `ij1/orthogonal_views.py`'s `_refuse` is the shared raiser, whole-body,
+#: for the row door and for `run`'s last statement. The other raise is **inside** `run` and
+#: names a *different* mechanism: `:91-92`'s COMPOSITE arm is
+#: `new ColorProcessor(imp.getImage())`, the drawn image, which is `ImagePlus.flatten` by
+#: another door — so a module whose row refuses on `a listener registry` contributes a
+#: refusal on a name that is nothing to do with it.
+#:
+#: That is the shape #407's entry above found from the other side and it is worth stating as
+#: a rule: a module's refusal count is a count of the mechanisms its *statements* reach, and
+#: the row's own mechanism is only one of them. `run` transcribes twenty statements above
+#: its own raise, so it is not whole-body, which is #369's and #371's arithmetic a third
+#: time.
+MODULES = 253               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 297         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

@@ -1469,7 +1469,29 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # was off and no `drawString` was reached — and PyFiji reproduces that cell's 530x585
     # pixels byte for byte on both ADR 0014 specimens while refusing the click. Every
     # other entry in this block refuses a row whose reference it also cannot reproduce.
-    assert sum(counts) == len(live) == 133, (
+    #
+    # **133 -> 134 with [#375](https://github.com/aseeber/PyFiji/issues/375)**, one label on
+    # `a listener registry`, which goes from **one** label to two. That entry is the last in
+    # `MECHANISM_NAMES` still holding a single row, so this is the first arrival in the block
+    # to end a name's solitude rather than to lengthen a queue that already had one — and
+    # `ij1/event_listener.py`'s sentence, written for `Plugins > Utilities > Monitor Events`,
+    # turns out to have described a second row exactly: *four* registries there, **seven**
+    # here, and neither row can be built until something publishes an ij1 event.
+    #
+    # **The cited file is `Orthogonal_Views.java` and the refusing class is
+    # `ij.plugin.Orthogonal_Views`**, so #452's plain case a tenth time — and the plainest of
+    # the ten, because the arm is not a method of another class at all: `addListeners:168-177`
+    # is eight statements of the refusing class's own file, reached unconditionally at
+    # `run:110`.
+    #
+    # **What is new is that the sentence says in as many words that paying it is not enough.**
+    # `setOverlay:777` is `new ShapeRoi(path)`, reached three times per redraw, so this label
+    # will move to `ij.gui.ShapeRoi` rather than leave the queue the day the registries land.
+    # `docs/wayfinder/text-window.md`'s corrected rule is what that is an instance of — a
+    # group's size is an upper bound and a fall is the number of its sentences that name the
+    # class **and nothing else** — and this is the first sentence written to be counted that
+    # way on the day it arrived rather than re-read as one four tickets later.
+    assert sum(counts) == len(live) == 134, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
