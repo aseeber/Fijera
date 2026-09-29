@@ -582,10 +582,17 @@ def test_the_population_is_four_times_the_tickets_figure():
     # key at all, so a landing carrying two reference tables and 4,985 graded cells moves this
     # figure by nothing — which is the cleanest statement yet that what it counts is the
     # *shape of the tally* and not the size of the measurement behind it.
-    assert len(found) == 135
-    assert len({s.tool for s in found}) == 70
-    assert len(jk.groups(found)) == 110
-    assert len(jk.accumulators()) == 33
+    #
+    # **#407 moves three by one and `accumulators` by two**, from a survey with a gate that
+    # is three whole cases and two single fields. Set against the entry above, the two
+    # halves of this pin separate cleanly: that landing brought two reference tables and
+    # moved `accumulators` by nothing, this one brings one and moves it by two -- because
+    # its `compare` prints a per-group census with the gate counted in it, so `gated` has
+    # to be keyed the way `counts` is. What the figure watches is the shape of the tally.
+    assert len(found) == 136
+    assert len({s.tool for s in found}) == 71
+    assert len(jk.groups(found)) == 111
+    assert len(jk.accumulators()) == 35
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
 
@@ -1164,7 +1171,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "135 sites in 70 file(s), 110 groups" in out
+    assert "136 sites in 71 file(s), 111 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
@@ -1178,7 +1185,7 @@ def test_the_tree_is_green(capsys):
     assert "<-- collides" in out                       # the one that stays, printed as such
     # every counter named, including the two in tools that hold no lossy build -- the whole-tree
     # report read "3 counter(s)" until this line, because it was narrowing by the tools present
-    assert "33 counter(s) excluded" in out
+    assert "35 counter(s) excluded" in out
     for site in jk.accumulators():
         assert "%s.%s:%d" % (site.tool, site.func, site.line) in out
     # and the four that resolve to no committed table, each with its reason printed

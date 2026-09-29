@@ -575,15 +575,32 @@ def test_the_two_modes_image_calculator_never_asks_for_are_refused_by_name():
     Refused rather than guessed, because the reference has no row for either and picking
     one of the four behaviours would be an unevidenced answer wearing a transcription's
     clothes.
+
+    **Seven of the eight, since [#407](https://github.com/aseeber/PyFiji/issues/407).**
+    `SurfacePlotter.makeSurfacePlot:221` is a caller of `ByteBlitter`'s
+    `COPY_TRANSPARENT` arm, so that one cell is measured and built and
+    `blitter.BYTE_REFUSED` is `COPY_INVERTED` alone. `MODES_NOT_REACHED` did not move,
+    because it is a claim about `Image ▸ Calculator...` and not about this module — which
+    is what the per-blitter tuples now make visible, and what the loop below reads instead
+    of assuming the two are the same set.
     """
     assert blitter.MODES_NOT_REACHED == (blitter.COPY_INVERTED, blitter.COPY_TRANSPARENT)
     assert set(image_calculator.BLITTER_MODES).isdisjoint(blitter.MODES_NOT_REACHED)
     assert len(set(image_calculator.BLITTER_MODES)) == 13
-    for blit, zeros in ((blitter.byte_blit, np.uint8), (blitter.short_blit, np.uint16),
-                        (blitter.float_blit, np.float32), (blitter.color_blit, np.uint32)):
+    refused = ((blitter.byte_blit, np.uint8, blitter.BYTE_REFUSED),
+               (blitter.short_blit, np.uint16, blitter.SHORT_REFUSED),
+               (blitter.float_blit, np.float32, blitter.FLOAT_REFUSED),
+               (blitter.color_blit, np.uint32, blitter.COLOR_REFUSED))
+    for blit, zeros, modes in refused:
         for mode in blitter.MODES_NOT_REACHED:
+            if mode not in modes:
+                # The one built cell, and it must not raise.
+                blit(np.zeros((1, 1), zeros), np.zeros((1, 1), zeros), 0, 0, mode)
+                continue
             with pytest.raises(NotTranscribed, match="Blitter.COPY_"):
                 blit(np.zeros((1, 1), zeros), np.zeros((1, 1), zeros), 0, 0, mode)
+    # Seven refusals out of eight, counted rather than described.
+    assert sum(len(modes) for _b, _z, modes in refused) == 7
 
 
 def test_the_rgb_blitter_re_imposes_the_alpha_byte_on_every_arithmetic_mode():

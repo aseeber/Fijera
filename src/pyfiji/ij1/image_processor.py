@@ -146,7 +146,14 @@ class Plane:
         one is a conditional that a reader would otherwise assume matched its siblings.
 
         `setInterpolationMethod` is the fourth line of each and PyFiji has no
-        interpolation, so it is absent rather than stubbed.
+        interpolation *field*, so it is absent rather than stubbed — and **that line is
+        the one a reader of `resize` gets wrong**
+        ([#407](https://github.com/aseeber/PyFiji/issues/407)). It carries the flag from
+        the source processor into the resized copy, so a caller who set
+        `setInterpolate(true)` before a `resize` is still interpolating after it. ADR 0007
+        puts that fact on the *caller* rather than on the plane: `get_line` takes it as a
+        parameter, and `surface_plotter.make_surface_plot` is the first caller that has
+        to know.
         """
         zeros = np.zeros((height, width), dtype=image_plus.DTYPE[self.image_type])
         if self.image_type == COLOR_RGB:                    # ColorProcessor.java:99
@@ -967,6 +974,110 @@ def _pixel_value(plane: Plane, xs, ys) -> np.ndarray:
     if plane.c_table is None:
         return raw.astype(np.float64)
     return np.asarray(plane.c_table, dtype=np.float64)[raw.astype(np.int64)]
+
+
+def get_line(plane: Plane, x1: float, y1: float, x2: float, y2: float,
+             interpolate: bool = False) -> np.ndarray:
+    """`getLine(double,double,double,double)`, ImageProcessor.java:1116-1139.
+
+        int n = (int)Math.round(Math.sqrt(dx*dx + dy*dy));
+        double xinc = n>0?dx/n:0;
+        double yinc = n>0?dy/n:0;
+        double[] data = new double[n+1];
+
+    **`n+1` samples, not `n`**, so a line from `(0,row)` to `(width-1,row)` returns
+    `width` values and `xinc` is exactly 1.0 — the whole row, once, with no resampling.
+    That is `SurfacePlotter.makeSurfacePlot:216`'s call and it is why the plot's silhouette
+    is the resized selection's own pixels rather than an interpolation of them.
+
+    **`interpolate` is a processor field and it DOES survive a resize**, which is the one
+    thing about this method a reading gets wrong. `ByteProcessor.createProcessor:141` is
+    `ip2.setInterpolationMethod(interpolationMethod)` and `setInterpolationMethod:1004`
+    sets `interpolate` with it, so `SurfacePlotter:144`'s `setInterpolate(!oneToOne)`
+    reaches the processor `:145` returns and `:216` takes the **interpolated** arm at
+    `:1126-1130` on the shipped default. Measured rather than read:
+    `docs/wayfinder/surface-plotter-reference.tsv`'s `line` group records both arms on one
+    processor, and `resize_flag` records `true` on both sides of a resize.
+
+    **And the two arms agree on every axis-aligned line**, which is why the mistake is
+    invisible in the pixels: `(0,row)` to `(width-1,row)` makes `xinc` exactly 1.0 and
+    `yinc` exactly 0, so every sample lands on an integer coordinate where the bilinear
+    gather is the pixel itself. The reference's `row0`, `row3` and `point` cases are
+    identical cell for cell and its `diag` case is not.
+
+    ADR 0007's `Plane` has no such field, so this is a parameter and the caller supplies
+    what `setInterpolate` last put on the processor.
+
+    Returns a `float64` array, which is ij1's `double[]`.
+    """
+    dx = float(x2) - float(x1)                                   # :1117
+    dy = float(y2) - float(y1)                                   # :1118
+    n = image_plus.java_round_to_int(math.sqrt(dx * dx + dy * dy))   # :1119
+    x_inc = dx / n if n > 0 else 0.0                             # :1120
+    y_inc = dy / n if n > 0 else 0.0                             # :1121
+    # **`rx += xinc` is a running sum and not `x1 + i*xinc`** (`:1128-1129`,
+    # `:1134-1135`), and the two part company in the last bits: the reference's `diag`
+    # case is `128.24489795918385` accumulated and `128.2448979591838` multiplied, and its
+    # last sample is `45.99999999999994` rather than `46.0`. `np.cumsum` over
+    # `[x1, xinc, xinc, …]` is the same sequence of additions in the same order.
+    rx = np.cumsum(np.concatenate(([float(x1)],                  # :1123, :1128
+                                   np.full(n, x_inc, dtype=np.float64))))
+    ry = np.cumsum(np.concatenate(([float(y1)],                  # :1124, :1129
+                                   np.full(n, y_inc, dtype=np.float64))))
+    if interpolate:                                              # :1125-1130
+        return np.asarray(get_interpolated_value(plane, rx, ry), dtype=np.float64)
+    # `getPixelValue((int)Math.round(rx), (int)Math.round(ry))`, :1133 — `Math.round` of a
+    # double is a floor of `x+0.5`, which `image_plus.java_round_to_int` is.
+    xs = image_plus.java_round_to_int_array(rx).astype(np.int64)
+    ys = image_plus.java_round_to_int_array(ry).astype(np.int64)
+    # **`getPixelValue` answers 0 outside the image** — the `else return 0f` all four
+    # overrides carry (`ByteProcessor.java:313-321` and its three twins) — where
+    # `_pixel_value` below leaves the bounds test to its caller. Unreachable from
+    # `SurfacePlotter:216`, whose endpoints are the processor's own corners; transcribed
+    # because a diagonal `getLine` from any other caller would round off the edge.
+    inside = (xs >= 0) & (xs < plane.width) & (ys >= 0) & (ys < plane.height)
+    values = np.zeros(xs.shape, dtype=np.float64)
+    if inside.any():
+        values[inside] = np.asarray(_pixel_value(plane, xs[inside], ys[inside]),
+                                    dtype=np.float64)
+    return values
+
+
+def put_column(plane: Plane, x: int, y: int, data, length: int) -> Plane:
+    """`putColumn(int,int,int[],int)`, ImageProcessor.java:1187-1190 — `putPixel` down a
+    column, `length` times.
+
+        for (int i=0; i<length; i++)
+            putPixel(x, y++, data[i]);
+
+    So the **guard and the clamp are `putPixel`'s**, per type, and neither is in this
+    method: `ByteProcessor.putPixel:375-381` drops a write outside the image and clamps the
+    value to 0..255, `ShortProcessor.putPixel:360-366` to 0..65535. A column that starts
+    above the top or runs past the bottom is therefore silently trimmed rather than
+    throwing, which `SurfacePlotter.makeSurfacePlot:193` relies on for neither end — its
+    `base-(int)(yinc2*col+0.5)` is 1..91 on a 346-row strip — but which is the reason this
+    is `putPixel` in a loop and not a slice assignment.
+
+    The `float[]` overload (`:1194-1197`) goes through `setf` instead and is not here: no
+    caller passes floats.
+
+    Mutates in place and returns the plane, which is `copy_bits`' contract.
+    """
+    values = np.asarray(data)
+    rows = int(length)
+    top = max(0, -int(y))                                        # the dropped prefix
+    bottom = min(rows, plane.height - int(y))                    # and the dropped suffix
+    if bottom <= top:
+        return plane
+    column = values[top:bottom]
+    if plane.image_type in (GRAY8, COLOR_256):                   # ByteProcessor.java:378
+        column = np.clip(column, 0, 255)
+    elif plane.image_type == GRAY16:                             # ShortProcessor.java:363
+        column = np.clip(column, 0, 65535)
+    if 0 <= int(x) < plane.width:                                # `putPixel`'s x guard
+        plane.pixels[int(y) + top:int(y) + bottom, int(x)] = column.astype(
+            plane.pixels.dtype)
+    return plane
 
 
 def resize(plane: Plane, dst_width: int, dst_height: int, rect=None,

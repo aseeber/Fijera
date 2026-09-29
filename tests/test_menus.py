@@ -122,6 +122,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         stack_reverser,
                         stack_statistics,
                         substack_maker,
+                        surface_plotter,
                         text_file_reader, text_reader,
                         thread_lister, threshold_adjuster, thresholder, transformer,
                         translator, unsharp_mask,
@@ -5950,6 +5951,30 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 43 → 42 still somebody's
                                   # to build.
                                   - len(scale_bar.MENU_ROWS)
+                                  # **`- len(surface_plotter.MENU_GAPS)` as of
+                                  # [#407](https://github.com/aseeber/PyFiji/issues/407)**,
+                                  # one row off `NotBuilt` and **none** onto `runs` — the
+                                  # ninth `MENU_GAPS` term here, and the fifth in a row to
+                                  # move no other pin in this file.
+                                  #
+                                  # It is #445's shape twice over: the mechanism is
+                                  # `java.awt.Graphics2D's own rasterisation` again, so the
+                                  # vocabulary costs nothing, and the name has been out of
+                                  # `mechanism_reach.NARROW` since #445 so the narrowness
+                                  # costs nothing either. **What is new is which arm the
+                                  # row's own reference describes.**
+                                  # `command-effects.tsv:358` drove this row with every
+                                  # checkbox clear, which is the arm where `Draw_Axis` is
+                                  # off and no `drawString` is reached — so the row refuses
+                                  # a click and reproduces its own committed cell, 530x585
+                                  # pixels and `img.px` byte for byte, on both ADR 0014
+                                  # specimens. `recorded-defaults.md` already filed it
+                                  # under `diverges`; this is the first term on this list
+                                  # where that filing is what makes the row answerable.
+                                  #
+                                  # `destination_check.py` reads 42 → 41 still somebody's
+                                  # to build.
+                                  - len(surface_plotter.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`

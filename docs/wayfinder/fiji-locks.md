@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 69 |
+| neither | nothing shared | 70 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1051,6 +1051,34 @@ classification correct is that `needs_session()` reads the header's own command 
 guessing from the filename or the output path. Had it inferred from *writes a reference table*,
 the second of these two would have come back UNMARKED — which is #328's failure, one bucket over
 and from the other direction.
+
+**69 -> 70 with [#407](https://github.com/aseeber/PyFiji/issues/407)**, a **forty-first**
+consecutive **neither**, and the first in this bucket whose oracle can be checked against a cell
+that was taken with **both** locks held.
+
+`tools/surface_plotter_reference.js` measures `ij.plugin.SurfacePlotter` through its one public
+method, `makeSurfacePlot`, with the ten statics and three instance fields set by reflection --
+the same package-private route #379 and #432 took, applied to a class whose whole product is
+pixels. `run` is never called: `:57` is `IJ.setupDialog`, which would show a
+`YesNoCancelDialog` on a stack, and `:85` is `new ImagePlus("Surface Plot", plot).show()`, which
+would put a window on this desktop. So what is left out is a **dialog and a window**, which is
+the ordinary claim in this bucket.
+
+What is new is the check on the other side. `docs/wayfinder/command-effects.tsv:358` recorded this
+row driven by a **running** Fiji, which cost both locks and a human, and the cell it wrote is a
+SHA-256 of the plot's pixels. This oracle rebuilds that row's two ADR 0014 specimens from
+`command_effects.js`' own arithmetic, drives the same arm, and writes the same eight hex
+characters -- so a rung-3 instrument reproduces a rung-1 cell exactly, and the classification
+above can be read as a measurement rather than as a promise. `docs/agents/measuring.md` section 3's
+*"any question about ij1 code that does not touch ij1's session"* has not had that kind of
+confirmation before: every entry above this one classifies an instrument nothing independent
+can grade.
+
+`prefs.loaded` is `false` and both key counts are **0**, and it is load-bearing here for the
+usual reason and one more: `SurfacePlotter.java` names `Prefs` zero times in 468 lines, so the
+witness is about the **JVM** and not about the class -- this script resolves `ij.ImagePlus`, which
+is one `new ImagePlus(String)` away from loading the file (#84). Findings in
+`docs/wayfinder/surface-plotter-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

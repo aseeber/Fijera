@@ -858,8 +858,25 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # `git archive main` copy of `src/` and `tools/` in a separate process and differenced
     # against this tree, which is why the four cross-class methods are named rather than
     # inferred from the arithmetic not closing.
-    assert census["refuses"] == 681, "668 at #369, plus `ij.plugin.ScaleBar`'s thirteen (#378)"
-    assert census["unresolved"] == 4, "unmoved by all three landings"
+    # **[#407](https://github.com/aseeber/PyFiji/issues/407) is the fourth landing after
+    # this one and the first to move exactly one row.** `ij1/surface_plotter.py` contributes
+    # **one** ij1 method — `SurfacePlotter.run`, refusing — so `refuses` goes 681 -> 682 with
+    # `built` and `unresolved` both unmoved. Derived the same way as #378's entry above:
+    # `port_barrier.transcribed_methods()` run against a `git archive main` copy of `src/`
+    # and `tools/` in a separate process and differenced, which reports `ADDED 1, REMOVED 0,
+    # MOVED 0`.
+    #
+    # **The one row is the finding, because that landing also transcribed two
+    # `ImageProcessor` methods and this census cannot see either.**
+    # `image_processor.get_line` is `ImageProcessor.getLine:1116-1139` and `put_column` is
+    # `putColumn:1187-1190`, both built, and `ImageProcessor` contributes **zero** rows to
+    # `transcribed_methods()` in this tree — measured, not inferred. So the column that
+    # #378's entry above found recording *a mechanism being paid as two methods of somebody
+    # else's class* has the opposite blindness on the same axis: a class with no rows at all
+    # absorbs any number of new methods without moving a figure. Neither direction is a
+    # defect in the landing; both are what a census keyed on a class has to be read against.
+    assert census["refuses"] == 682, "681 at #378, plus `ij.plugin.SurfacePlotter.run` (#407)"
+    assert census["unresolved"] == 4, "unmoved by all four landings"
     assert census["built"] == 704, "684, plus ScaleBar's 16 and four of two other classes (#378)"
     # The 24 this class contributes, every one of them built.
     mine = [(c, m, v) for c, m, v in pb.transcribed_methods()
