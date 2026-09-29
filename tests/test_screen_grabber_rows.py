@@ -743,7 +743,13 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # retired both. The comment above says the pin is on the *vocabulary* rather than on this
     # row's half of it; a vocabulary that could only ever go up would have made that claim
     # untestable in one direction, and this is the landing that exercised the other.
-    assert len(cs.MECHANISM_NAMES) == 44
+    #
+    # **44 -> 48 with [#493](https://github.com/aseeber/PyFiji/issues/493)**, which moved it in
+    # *both* directions on one commit: one name retired because it was built and five declared
+    # because the rows behind it turned out to be waiting on five different things. So the
+    # figure above is not a running total of arrivals and never was, and this is the first
+    # landing that makes that legible in a single delta.
+    assert len(cs.MECHANISM_NAMES) == 48
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

@@ -31,13 +31,21 @@ row reaches it.** `docs/wayfinder/command-inventory.tsv:735` is the one entry in
 command table naming this class and it is `ij.plugin.CommandLister("shortcuts")`, so the
 `else` is dead from every row in the bar.
 
-The row a reader would expect to find there — `Plugins ▸ Utilities ▸ List Commands` — belongs
+The row a reader would expect to find there — `Plugins ▸ Shortcuts ▸ List Commands` — belongs
 to `ij.plugin.Hotkeys("list")`, and `Hotkeys.listCommands` (`Hotkeys.java:127-137`) builds a
 `ResultsTable` and calls `rt.show("Commands")`. Two classes, two methods of the same name,
 one window title, **different widgets**, and the one with a row is the one whose class is not
-called `CommandLister`. `hotkeys.NOT_TRANSCRIBED["list"]` is that row's mechanism and it says
-*a displayed ResultsTable*; this module's says *a non-image top-level window*, and the two
-sentences differ because the two windows do.
+called `CommandLister`.
+
+**The two rows had two different mechanisms and now have none.** `hotkeys.NOT_TRANSCRIBED
+["list"]` used to say *a displayed* `ResultsTable` where this module's said *a non-image
+top-level window*, and the pair was the evidence that the two windows are not one window.
+[#483](https://github.com/aseeber/PyFiji/issues/483) paid the second and
+[#493](https://github.com/aseeber/PyFiji/issues/493) paid the first, so both rows run and
+neither module has a sentence left — and the claim survives them, because `Keyboard Shortcuts`
+and `Commands` are still two windows holding two tables nothing shares.
+`tests/test_command_lister.py` asserts the titles differ, which is what is left of a
+distinction that used to be visible in two refusals.
 
 WHY THE ORACLE NEVER CALLS THE TWO PUBLIC METHODS
 =================================================

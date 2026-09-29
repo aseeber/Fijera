@@ -20,7 +20,7 @@ to `tests/conftest.py`; the evidence is `tests/test_text_window.py`.
 | --- | --- | --- |
 | mechanism queue, labels | 132 | **131**; `a non-image top-level window` 32 → **31** |
 | `ij.text.TextWindow`'s group of the entry | 5 labels | **4** |
-| `a displayed ResultsTable` | 7 | **7, unmoved** |
+| `a displayed ResultsTable` | 7 | **7, unmoved** (retired entirely by #493 — see §7) |
 | new mechanism names | — | **0** |
 | purpose-built references taken | — | **0** |
 | committed cells asserted | — | **2** — one row × two specimens, agreeing first run |
@@ -191,6 +191,28 @@ width computation off the first row's length, the `(Results)` suffix §5 strips 
 `TextPanel.setResultsTable` with a `clone()`, a loop of `appendWithoutUpdate` over
 `getRowAsString`, and `scrollToTop`. **Two of the seven need only that**, which makes it the
 cheapest next ticket on this class and the one that wakes §3's three dormant arms.
+
+### What [#493](https://github.com/aseeber/PyFiji/issues/493) found when it built that arm
+
+**The table above is wrong in one row and the wrongness is the finding.** #493 built
+`ResultsTable.show` end to end and the prediction *"two of the seven need only that"* came out
+at one. `List Commands` runs. `List Elements` does not: `OverlayCommands.listRois`
+(`:425-474`) is sixteen columns of ROI introspection this port has no line of, and the row's
+refusal sentence could not see it because the sentence named the window the method *ends in*
+rather than the method it is.
+
+So this section made the same mistake §7 was written to correct, one level down. The corrected
+rule above — *a group's size is an upper bound and the fall is the number of its sentences that
+name the class and nothing else* — was applied to the sentences and not to the **methods**:
+`List Elements`' sentence named the window and nothing else, truthfully, and the row still
+needed a method nobody had written down. The rule wants a second clause: **a sentence that
+names only the mechanism is evidence about the sentence, not about the row**, and the only way
+to be sure is to read the caller.
+
+The entry did not shrink from seven to one either. It **dissolved**: the other six turned out
+to be waiting on six different things, four of which had no name, so `MECHANISM_NAMES` went
+44 → 48 on a ticket that *paid* a mechanism. `docs/wayfinder/results-table-window.md` is
+#493's own record and has the arithmetic.
 
 ## 8. A method name nearly dissolved a boundary, and only a positive control saw it
 

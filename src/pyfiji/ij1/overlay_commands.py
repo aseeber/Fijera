@@ -25,8 +25,8 @@ older than this ticket.
   flatten  Flatten                   ImagePlus.flatten
   from     From ROI Manager          ij.plugin.frame.RoiManager
   to       To ROI Manager            ij.plugin.frame.RoiManager
-  list     List Elements             a displayed ResultsTable
-  measure  Measure Overlay           a displayed ResultsTable
+  list     List Elements             OverlayCommands.listRois
+  measure  Measure Overlay           Analyze > Measure
   options  Overlay Options...        ij.gui.RoiProperties
 
 THE FINDING: `setOverlay` UN-HIDES, AND `image_plus` SAID IN PROSE THAT IT DOES NOT
@@ -125,12 +125,18 @@ answers this row with ij.plugin.OverlayCommands"* would be a lie about all eight
   `overlay.drawBackgrounds(true)` (`RoiProperties.java:245-246`). The first is
   `image_census.LEAK_TERM` -- a process-wide static this row sets and `reset()` cannot
   restore, poisoning every row after it in the census walk.
-* **`a displayed ResultsTable`** (`List Elements`, `Measure Overlay`). `results_table.py`
-  builds the format and declines the window by name in its own header; `listRois`
-  (`:425-474`) ends in `rt.show("Overlay Elements"+title)` and `measure` (`:55-97`) is a
-  loop of `IJ.run(imp, "Measure", "")`, which wants `ij.plugin.filter.Analyzer`'s
-  process-wide accumulator on top of the window. Both rows' recorded cells are window
-  cells: `wins=Results>Results|Overlay Elements of s.tif` for the first
+* **`OverlayCommands.listRois`** (`List Elements`) and **`Analyze ▸ Measure`**
+  (`Measure Overlay`). These were one mechanism -- `a displayed ResultsTable` -- until
+  [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`, and
+  **paying it split them rather than freeing them**, which is worth a sentence because the
+  two rows had read as one gap since #327. `listRois` (`:425-474`) ends in
+  `rt.show("Overlay Elements"+title)` and that statement runs now; what is above it is
+  sixteen columns of ROI introspection this module has none of. `measure` (`:55-97`) is a
+  loop of `IJ.run(imp, "Measure", "")` and wants `ij.plugin.filter.Analyzer`'s accumulator,
+  which #327 built, in a window, which #493 built -- so all that is left of it is the
+  `Analyze ▸ Measure` row itself, refusing on `ResultsTable.setDefaultHeadings`.
+  Both rows' recorded cells are window cells:
+  `wins=Results>Results|Overlay Elements of s.tif` for the first
   (`command-effects.tsv:243`) and `-` for the second, whose only element fails
   `measure`'s own centroid-containment guard at `:83` (`empty_cells.py:1077`).
 
@@ -667,16 +673,27 @@ NOT_TRANSCRIBED = {
              "is closed, which is what command-effects.tsv:239 recorded as THREW"),
     "to": ("ij.plugin.frame.RoiManager, which Image > Overlay > To ROI Manager creates if "
            "absent and hands the whole overlay to (OverlayCommands.java:377-383)"),
-    "list": ("a displayed ResultsTable for the Overlay Elements window, which "
-             "Image > Overlay > List Elements fills with sixteen columns per overlay ROI "
-             "and shows (OverlayCommands.java:445-473). ij1/results_table.py builds the "
-             "format and declines the TextWindow side by name"),
-    "measure": ("a displayed ResultsTable for the Results window, which "
-                "Image > Overlay > Measure Overlay drives once per overlay element through "
-                "IJ.run(imp, \"Measure\", \"\") (OverlayCommands.java:75, :86). The "
-                "process-wide accumulator arrived with #327 and is ij1/analyzer.py; the "
-                "window it has to be in did not, and Analyze > Measure itself refuses "
-                "one method above the statistics"),
+    # Both said *a displayed ResultsTable* until
+    # [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`, and the
+    # two rows did **not** fall together: the window was the whole of what `measure` was
+    # waiting on besides its own row, and `list` has sixteen columns of its own above it.
+    # **No class name appears in this sentence and that is deliberate**: three of the sixteen
+    # columns are read through classes PyFiji already builds, and `claim_audit`'s rule is that
+    # a refusal naming a built class is a claim the code has retired. `event_listener`'s
+    # precedent applies -- name the *method*, which is what the row waits on.
+    "list": ("OverlayCommands.listRois, the sixteen columns Image > Overlay > List Elements "
+             "reads off each overlay ROI -- its type as a string, its stroke and fill as "
+             "colour names, its group, its size and its four positions, with two selection "
+             "kinds answering X and Y differently from the bounding rectangle "
+             "(OverlayCommands.java:425-474). The window it shows them in is built: "
+             "rt.show(\"Overlay Elements\"+title) at :473 is ResultsTable.show's non-Results "
+             "arm, which #493 landed"),
+    "measure": ("Analyze > Measure, which Image > Overlay > Measure Overlay drives once per "
+                "overlay element through IJ.run(imp, \"Measure\", \"\") "
+                "(OverlayCommands.java:75, :86) and which refuses one method above the "
+                "statistics, on ResultsTable.setDefaultHeadings. The process-wide "
+                "accumulator arrived with #327 and is ij1/analyzer.py; the window it has to "
+                "be in arrived with #493 and is ij1/results_table.show"),
     "options": ("ij.gui.RoiProperties, the stroke, fill, group, name and position dialog "
                 "that Image > Overlay > Overlay Options... opens over this class's "
                 "defaultRoi (OverlayCommands.java:413). Its Overlay Options title adds four "

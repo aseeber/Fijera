@@ -7948,7 +7948,22 @@ BACKLOG_GROUPS = 51
 #: — is behind the dialog, and the arm `command-effects.tsv:175` recorded never opens it. The
 #: two modules the landing adds are the row's own class and `ij.measure.SplineFitter`, a
 #: collaborator with no menu row at all.
-BACKLOG_ROWS = 175
+#:
+#: **175 → 174 with [#493](https://github.com/aseeber/PyFiji/issues/493)**, one row
+#: (`Plugins ▸ Shortcuts ▸ List Commands`), and the ratio reads a **ninth** shape that is the
+#: sharpest one yet for what this pin does and does not say. That ticket built
+#: `ResultsTable.show` end to end — both arms, plus four `IJ` accessors, three repaints and a
+#: `clone` — and paid a mechanism **seven** rows were filed under. One row left. The other six
+#: turned out to be waiting on six different things that the one name had been standing in
+#: front of, four of which had to be declared, so the *vocabulary* moved 44 → 48 on the same
+#: commit this figure moved by one.
+#:
+#: That is the first landing where this pin and `MECHANISM_NAMES` moved in opposite directions
+#: at different magnitudes, and it is why the block above insists the ratio is not a
+#: productivity measure: a ticket can pay a large mechanism and free one row, because what a
+#: mechanism's label count measures is how many sentences named it and not how many rows it was
+#: the last thing standing in front of.
+BACKLOG_ROWS = 174
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

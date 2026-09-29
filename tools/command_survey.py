@@ -729,7 +729,26 @@ MECHANISM_NAMES = (
     # Read it as this table's own version of #290's ruling: a mechanism is named for what a
     # row waits on, and *the class the method lives in* is not that when PyFiji builds
     # eleven hundred lines of the class.
-    ("a displayed ResultsTable", r"displayed ResultsTable|system ResultsTable"),
+    #
+    # **`a displayed ResultsTable` was here and
+    # [#493](https://github.com/aseeber/PyFiji/issues/493) built it**, so the name is gone
+    # rather than shrunk: `ResultsTable.show`'s two arms are transcribed end to end and no row
+    # can honestly say it waits on one. `List Commands` runs; the other six turned out to be
+    # waiting on *six different things* underneath the one name, and the four below are the
+    # ones that had no entry of their own. That is the tightening of #327 happening again and
+    # further down: a name earned by six rows sharing a stopping point stops being earned the
+    # moment the stopping point is paid, and what is left is not one mechanism but the several
+    # it was standing in front of.
+    #
+    # The other two are entries that already existed: `Measure Overlay` joins `Analyze ▸
+    # Measure` on `ResultsTable.setDefaultHeadings` below -- the very row #327's tightening was
+    # made to keep separate, arriving at it from the other side -- and `List Elements` is
+    # `OverlayCommands.listRois`, its own sixteen columns.
+    ("ResultsTable.createTableFromImage", r"ResultsTable\.createTableFromImage"),
+    ("ResultsTable.getTableAsImage", r"ResultsTable\.getTableAsImage"),
+    ("Opener.openResultsTable", r"Opener\.openResultsTable"),
+    ("Opener.openTable", r"Opener\.openTable"),
+    ("OverlayCommands.listRois", r"OverlayCommands\.listRois"),
     # [#290](https://github.com/aseeber/PyFiji/issues/290), and **`ij.plugin.PlotsCanvas` was
     # very nearly a ninth entry beside it.** `Analyze ▸ Gels`' three plot rows want two things
     # — a line profile, and an `ImageCanvas` subclass whose `mousePressed` accumulates peak
@@ -777,8 +796,15 @@ MECHANISM_NAMES = (
     #
     # **The other two of the class's eight refusals need no entry here**, and that is worth
     # recording rather than looking like an omission: `List Elements` and `Measure Overlay`
-    # both name `a displayed ResultsTable`, which has been declared since the mechanism queue
+    # both named `a displayed ResultsTable`, which had been declared since the mechanism queue
     # existed, so eight refusals cost four names.
+    #
+    # [#493](https://github.com/aseeber/PyFiji/issues/493) **spent that saving** and the eight
+    # now cost five: paying `ResultsTable.show` did not free either row, it separated them --
+    # `List Elements` onto `OverlayCommands.listRois`, which is new above, and `Measure
+    # Overlay` onto `ResultsTable.setDefaultHeadings`, which was already declared. One entry
+    # for two rows is a bet that the two are waiting on the same thing, and this is the first
+    # time in this table that the bet has been settled by building it.
     ("ij.gui.ImageRoi", r"ij\.gui\.ImageRoi"),
     # Named for the method, which is `GenericDialog.addSlider`'s precedent and for the same
     # reason: `ij.ImagePlus` is a class PyFiji builds three thousand lines of, so naming it

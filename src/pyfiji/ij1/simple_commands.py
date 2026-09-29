@@ -164,9 +164,15 @@ search_arg = None
 NOT_TRANSCRIBED = {
     "search": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:Search') "
                "(SimpleCommands.java:116)"),
-    "import": ("Opener.openResultsTable and a displayed ResultsTable "
-               "(SimpleCommands.java:24)"),
-    "table": "Opener.openTable and a displayed ResultsTable (SimpleCommands.java:26)",
+    # Both of these said *"... and a displayed ResultsTable"* until
+    # [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`, which
+    # made the second conjunct of each a claim about a thing PyFiji has. What is left is one
+    # static apiece, and the two are not the same one: `openResultsTable` forces the title to
+    # `"Results"` and the row numbers on (`Opener.java:1260-1261`) while `openTable` takes the
+    # file's own name and folds only a leading `Results.` back to `Results`
+    # (`Opener.java:1278-1280`) -- so they land on the two different arms of `show`.
+    "import": "Opener.openResultsTable (SimpleCommands.java:24)",
+    "table": "Opener.openTable (SimpleCommands.java:26)",
     "about": "a modal message box for IJ.showMessage (SimpleCommands.java:131-134)",
     # **`install` was here and it was a false refusal**, removed by
     # [#289](https://github.com/aseeber/PyFiji/issues/289). Its sentence was
@@ -183,9 +189,15 @@ NOT_TRANSCRIBED = {
     # (`analyzer.get_results_table`), which made the first conjunct of each a claim
     # about a thing PyFiji has. What is still absent is a static apiece, and for `itor`
     # the window as well -- so the two rows, which read as one gap, are now two.
-    "itor": ("ResultsTable.createTableFromImage and then a displayed ResultsTable for "
-             "the show(\"Results\") it hands the table to "
-             "(SimpleCommands.java:172-174)"),
+    #
+    # **And the window went the same way**: `itor`'s second conjunct said *a displayed
+    # ResultsTable* until [#493](https://github.com/aseeber/PyFiji/issues/493) built
+    # `ResultsTable.show`. Its `show("Results")` now runs -- appending into the window
+    # `IJ.getTextPanel` opens -- so what is left is the one static above it, and the two rows
+    # are down to one named method each. `rtoi`'s sentence never named the window, because
+    # `SimpleCommands.resultsToImage:183-185` shows an *image* and never a table.
+    "itor": ("ResultsTable.createTableFromImage, the one static between an image and the "
+             "table this row hands to show(\"Results\") (SimpleCommands.java:172-174)"),
     "rtoi": ("ResultsTable.getTableAsImage, the one method between a system "
              "ResultsTable -- which analyzer.get_results_table() has been since #327 "
              "-- and the image this row shows (SimpleCommands.java:178-185)"),

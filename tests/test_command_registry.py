@@ -1491,7 +1491,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # group's size is an upper bound and a fall is the number of its sentences that name the
     # class **and nothing else** — and this is the first sentence written to be counted that
     # way on the day it arrived rather than re-read as one four tickets later.
-    assert sum(counts) == len(live) == 134, (
+    #
+    # **134 -> 133 with [#493](https://github.com/aseeber/PyFiji/issues/493)**, and it is the
+    # first entry in this block that is a *departure* rather than an arrival: every line above
+    # records a label joining the queue, and this one records `Plugins ▸ Shortcuts ▸ List
+    # Commands` leaving it because `ResultsTable.show` was built.
+    #
+    # **One label left and the queue's alphabet grew by four**, which is the arithmetic a
+    # reader of this block would not predict from any line above it. `a displayed ResultsTable`
+    # held seven labels; paying it freed one and separated the other six onto six names, four
+    # of them new. So a fall of one in this figure came with a rise of four in
+    # `len(MECHANISM_NAMES)` — the two numbers move independently and this is the sharpest
+    # case of it the queue has had. `tests/test_analyze_tools_rows.py` pins the other one.
+    assert sum(counts) == len(live) == 133, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

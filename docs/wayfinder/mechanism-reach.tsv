@@ -34,7 +34,7 @@ GridBagLayout's column-growth pass	class	422	0	422
 GridBagLayout's column-growth pass	method	422	0	422
 GridBagLayout's column-growth pass	guarded	421	1	422
 GridBagLayout's column-growth pass	partial	403	19	422
-GridBagLayout's column-growth pass	sealed	366	56	422
+GridBagLayout's column-growth pass	sealed	368	54	422
 IJ.getDirectory's unbuilt arms	name	405	17	422
 IJ.getDirectory's unbuilt arms	class	422	0	422
 IJ.getDirectory's unbuilt arms	method	422	0	422
@@ -65,18 +65,42 @@ Menus.uninstallPlugin	method	7	415	422
 Menus.uninstallPlugin	guarded	1	421	422
 Menus.uninstallPlugin	partial	1	421	422
 Menus.uninstallPlugin	sealed	1	421	422
+Opener.openResultsTable	name	80	342	422
+Opener.openResultsTable	class	422	0	422
+Opener.openResultsTable	method	24	398	422
+Opener.openResultsTable	guarded	1	421	422
+Opener.openResultsTable	partial	1	421	422
+Opener.openResultsTable	sealed	1	421	422
+Opener.openTable	name	80	342	422
+Opener.openTable	class	422	0	422
+Opener.openTable	method	422	0	422
+Opener.openTable	guarded	421	1	422
+Opener.openTable	partial	397	25	422
+Opener.openTable	sealed	337	85	422
+OverlayCommands.listRois	name	14	408	422
+OverlayCommands.listRois	class	422	0	422
+OverlayCommands.listRois	method	422	0	422
+OverlayCommands.listRois	guarded	421	1	422
+OverlayCommands.listRois	partial	397	25	422
+OverlayCommands.listRois	sealed	338	84	422
+ResultsTable.createTableFromImage	name	83	339	422
+ResultsTable.createTableFromImage	class	422	0	422
+ResultsTable.createTableFromImage	method	24	398	422
+ResultsTable.createTableFromImage	guarded	1	421	422
+ResultsTable.createTableFromImage	partial	1	421	422
+ResultsTable.createTableFromImage	sealed	1	421	422
+ResultsTable.getTableAsImage	name	83	339	422
+ResultsTable.getTableAsImage	class	422	0	422
+ResultsTable.getTableAsImage	method	24	398	422
+ResultsTable.getTableAsImage	guarded	1	421	422
+ResultsTable.getTableAsImage	partial	1	421	422
+ResultsTable.getTableAsImage	sealed	1	421	422
 ResultsTable.setDefaultHeadings	name	83	339	422
 ResultsTable.setDefaultHeadings	class	422	0	422
 ResultsTable.setDefaultHeadings	method	422	0	422
 ResultsTable.setDefaultHeadings	guarded	421	1	422
 ResultsTable.setDefaultHeadings	partial	397	25	422
 ResultsTable.setDefaultHeadings	sealed	337	85	422
-a displayed ResultsTable	name	274	148	422
-a displayed ResultsTable	class	422	0	422
-a displayed ResultsTable	method	422	0	422
-a displayed ResultsTable	guarded	421	1	422
-a displayed ResultsTable	partial	413	9	422
-a displayed ResultsTable	sealed	354	68	422
 a floating paste selection	name	160	262	422
 a floating paste selection	class	422	0	422
 a floating paste selection	method	422	0	422
@@ -106,7 +130,7 @@ a non-image top-level window	class	422	0	422
 a non-image top-level window	method	422	0	422
 a non-image top-level window	guarded	421	1	422
 a non-image top-level window	partial	413	9	422
-a non-image top-level window	sealed	360	62	422
+a non-image top-level window	sealed	362	60	422
 a processor-level threshold	name	278	144	422
 a processor-level threshold	class	422	0	422
 a processor-level threshold	method	422	0	422

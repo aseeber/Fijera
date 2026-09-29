@@ -153,9 +153,17 @@ to `ij.plugin.Hotkeys("list")`, and `Hotkeys.listCommands` (`Hotkeys.java:127-13
 
 Two classes, two methods of one name, one window title, different widgets, and the one with a
 row is the one whose class is not called `CommandLister`. It is why the two mechanism
-sentences differ — `hotkeys.NOT_TRANSCRIBED["list"]` says *a displayed ResultsTable* and this
-module says *a non-image top-level window* — and a reader pricing this row off the name
+sentences differed — `hotkeys.NOT_TRANSCRIBED["list"]` said *a displayed ResultsTable* and this
+module said *a non-image top-level window* — and a reader pricing this row off the name
 `List Commands` would have put the two under one mechanism and counted one gap twice.
+
+**Both sentences are gone.** #483 paid the second and
+[#493](https://github.com/aseeber/PyFiji/issues/493) paid the first, so `List Shortcuts` and
+`List Commands` both run and neither module has a `MENU_GAPS` entry. The distinction survives
+them and is now asserted on the titles instead: `Keyboard Shortcuts` and `Commands` are two
+windows of one Qt class holding two tables that share nothing, which
+`tests/test_command_lister.py` pins. Two refusals used to make that visible for free; one
+assertion has to make it visible now.
 
 `command_lines()` is transcribed anyway, because `run` reaches it for every argument that is
 not `"shortcuts"` and a Python caller can pass one. Its index column is worth one line: `:23`

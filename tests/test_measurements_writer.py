@@ -562,18 +562,25 @@ def test_title_has_no_setter_in_ij1_and_two_statements_that_write_it():
     assert source[1065].strip() == "if  (GraphicsEnvironment.isHeadless())"
 
 
-def test_is_results_window_reads_a_field_ij1_writes_and_this_port_still_does_not():
-    """`IJ.java:639-641`, and the field is written by `ij.text.TextWindow`.
+def test_is_results_window_is_built_and_the_two_window_arms_stop_one_method_lower():
+    """`IJ.java:639-641`, and **the basis this test rested on is gone**
+    ([#493](https://github.com/aseeber/PyFiji/issues/493)).
 
-    The transcription walks past `:21` on that basis, and the basis **narrowed** with
-    [#483](https://github.com/aseeber/PyFiji/issues/483): that ticket built
-    `ij.text.TextWindow` and its panel, so the two modules this test used to assert absent
-    now exist. What it rests on instead is the thing that has not moved — `IJ.textPanel`,
-    whose only writers in ij1 are `IJ.setTextPanel` and `TextWindow.close:318`, and which
-    this port has no field for at all.
+    It ran three times under three different arguments, which is worth keeping visible because
+    each narrowing was a ticket taking away a reason:
 
-    Derived rather than asserted as an absence, so the day `IJ.setTextPanel` lands this
-    fails at the module that built it.
+    * originally, `ij.text.TextWindow` was a class this port had no line of;
+    * [#483](https://github.com/aseeber/PyFiji/issues/483) built the class and its panel, so
+      what was left was `IJ.textPanel` — a field with no counterpart here — and this test
+      derived that absence by grepping the tree for `set_text_panel`;
+    * #493 built the field, and the derivation this test made was designed to fail *"at the
+      module that built it"*. It did, at `ij1/ij.py`.
+
+    So the assertion inverts: the two writers ij1 has are the two writers PyFiji has, in the
+    two modules ij1 has them in. **What makes `save`'s window arms not fire is now the state
+    and not the port**, and what they would need if the state were right is one method lower —
+    `TextPanel.saveAs`, which `ij1/text_panel.py` names among the eight it does not build.
+    That is derived here too, so the day *that* lands this fails again.
     """
     source = _java("ij/IJ.java")
     assert source[638].strip() == "public static boolean isResultsWindow() {"
@@ -581,10 +588,19 @@ def test_is_results_window_reads_a_field_ij1_writes_and_this_port_still_does_not
     # The two modules #483 built, named so a reader can see what changed and what did not.
     assert (REPO / "src" / "pyfiji" / "ij1" / "text_panel.py").exists()
     assert (REPO / "src" / "pyfiji" / "ij1" / "text_window.py").exists()
-    # And the field they do **not** give this port.
+    # The field they did not give this port and #493 did — in ij1's own two modules and no
+    # others: `IJ.setTextPanel` (`IJ.java:737-739`) and `TextWindow.close:318`.
     port = (REPO / "src" / "pyfiji").rglob("*.py")
-    assert [p.name for p in sorted(port)
-            if "set_text_panel" in p.read_text(encoding="utf-8")] == []
+    assert sorted(p.name for p in port
+                  if "set_text_panel" in p.read_text(encoding="utf-8")) == [
+        "ij.py", "text_window.py"]
+    # And the method both window arms end in, which is what they wait on instead.
+    writer = _java("ij/plugin/MeasurementsWriter.java")
+    assert writer[19].strip() == "return tw.getTextPanel().saveAs(path);"
+    assert writer[23].strip() == "if (!tp.saveAs(path))"
+    panel = (REPO / "src" / "pyfiji" / "ij1" / "text_panel.py").read_text(encoding="utf-8")
+    assert "def save_as" not in panel
+    assert "`saveAs`" in panel, "named among the eight, rather than silently absent"
 
 
 def test_both_window_arms_end_at_a_save_dialog_of_their_own():

@@ -232,6 +232,44 @@ DOUBLE_MAX_VALUE = 1.7976931348623157e308
 #: convenient one. Unmappable characters are replaced, as Java's encoder replaces them.
 PLATFORM_CHARSET = locale.getpreferredencoding(False)
 
+# `show`'s window geometry, `:1107-1115` — **eleven literals in nine lines**, and they are the
+# whole of how wide and how tall a table's own window is. Named rather than inlined for the
+# reason `ij1/command_lister.WINDOW_WIDTH` gives: the numbers are the row's committed
+# behaviour, and a reader checking a window's size against ij1 has to be able to find them.
+# [#493](https://github.com/aseeber/PyFiji/issues/493).
+#
+# **Nothing in `command-effects.tsv` grades any of them.** `wins=` is
+# `WindowManager.getNonImageTitles()` and never a geometry (`ui/text_window.py` §WHAT IS
+# DRAWN), so these are transcribed against the source and not against a measurement — which
+# is worth saying in as many words, because every other figure in this module was measured.
+
+#: `:1107`'s `size()>0?getRowAsString(0).length():15` — the width an **empty** table is sized
+#: for. A table with no rows still gets a window, and fifteen characters is what ij1 guesses.
+NO_ROWS_WIDTH_CHARS = 15
+
+#: `:1108`'s `100 + chars*10`. Ten pixels per character is ij1 assuming a monospaced 10-point
+#: face it does not draw with, which is why the clamps below matter more than the estimate.
+WINDOW_WIDTH_MARGIN = 100
+WINDOW_WIDTH_PER_CHAR = 10
+
+#: `:1109-1110`'s two clamps, applied in that order.
+MIN_WINDOW_WIDTH = 180
+MAX_WINDOW_WIDTH = 700
+
+#: `:1112`'s `width += 50`, **after** the clamp at `:1110` — so a row-numbered table whose
+#: content clamped to 700 comes out 750 wide and the maximum is not a maximum.
+ROW_NUMBER_COLUMN_WIDTH = 50
+
+#: `:1113-1115`'s three heights and the two row counts that choose between them. The third
+#: arm has a second conjunct on the width, so a narrow thousand-row table is 400 tall and not
+#: 500 — a shape ij1 wrote on purpose and the reason this is three constants and not a table.
+SHORT_WINDOW_HEIGHT = 300
+TALL_WINDOW_ROWS = 15
+TALL_WINDOW_HEIGHT = 400
+TALLEST_WINDOW_ROWS = 30
+TALLEST_WINDOW_MIN_WIDTH = 300
+TALLEST_WINDOW_HEIGHT = 500
+
 _OMITTED = object()
 
 
@@ -1128,12 +1166,14 @@ class ResultsTable:
         return self.title
 
     def show(self, window_title: str | None = None):
-        """`show(String)`, `:1065-1140` — **the model half of it**, to the window's edge.
+        """`show(String)`, `:1065-1140` — **the whole of it**, model and window.
 
-        The header declines *"the window, and everything that reaches it"*, and this method
-        is where that boundary actually falls rather than where the class does. Its first
-        thirteen lines are state, not display, and three of them are observable without a
-        `TextPanel` ever existing:
+        [#493](https://github.com/aseeber/PyFiji/issues/493) built the second half onto
+        [#483](https://github.com/aseeber/PyFiji/issues/483)'s `ij.text.TextWindow`. Before it
+        this method was a *silent partial*: the first thirteen lines ran, the rest was a pair
+        of comments, and seven menu labels refused on a mechanism named *a displayed
+        ResultsTable*. The three model writes that were observable with no panel at all are
+        still the first thing it does and are unchanged:
 
           * `title = windowTitle` (`:1070`), which `getTitle` above hands back.
           * `showRowNumbers(true)` **unless something has already set it** (`:1074-1075`),
@@ -1145,20 +1185,46 @@ class ResultsTable:
             The second is one of the six conjuncts of `Clear Results`' save prompt, so a
             table that was only ever *shown* still arms it.
 
-        **`IJ.getTextPanel()` is where it stops** (`:1083`), and that call *creates* the
-        Results window in ij1 rather than finding it (`IJ.java:539-546`). ij1's own
-        `tp==null` early return at `:1084` is not this absence: it fires when there is no
-        `ImageJ` instance at all, and taking it here would skip the three writes above,
-        which a running ij1 with a window never skips. So PyFiji does what ij1 does when
-        the panel exists and declines only the appending.
+        **THE TWO ARMS ARE NOT TWO WAYS TO OPEN A WINDOW.** `"Results"` (`:1082-1096`) never
+        names a window at all: it asks `IJ.getTextPanel()` for a *panel* and ij1's accessor
+        builds the window as a side effect if there is not one (`IJ.java:730-733`, through
+        `showResults` at `:548-552`). Everything else (`:1097-1122`) looks the title up on the
+        registry and builds a `TextWindow` itself. So the Results window is a singleton ij1
+        reaches by a static field and every other table window is reached by title.
 
-        The non-`"Results"` arm (`:1097-1139`) makes a `ij.text.TextWindow` outright and
-        has no model half to keep; `GraphicsEnvironment.isHeadless()` at `:1066` is not
-        transcribed, because PyFiji is never headless in the sense that tests — ADR 0001
-        pins a windowing target.
+        **`newWindow` is computed twice and means two different things.** In the Results arm
+        (`:1084`) it is read *before* `IJ.setColumnHeadings` clears the panel; in the other
+        (`:1122`) it is read *after* `setColumnHeadings` has, so it is `True` for every
+        freshly built window and for every reused one alike. Only `scrollToTop` reads it
+        (`:1138`), so what the asymmetry decides is whether a reader's scroll position
+        survives a redraw, and it survives exactly in the one case ij1 checked first.
+
+        **The one-row fast path (`:1085-1091`) is the append this class does 99 times in 100.**
+        A `Measure` that adds one row to the system table re-enters here, finds the panel
+        exactly one line behind, the headings unchanged and `getResultsTable()==this`, and
+        appends a single string — which is why a hundred measurements do not redraw a hundred
+        tables. Its four conjuncts are transcribed in ij1's order, and the third is an identity
+        test against the *static* accumulator and not against `Analyzer`'s copy.
+
+        **`cloneNeeded` is only ever true for a window this call built** (`:1120`), and
+        `:1124` is where it is spent. A window that was already open keeps the live table, so
+        later rows appended to it are the caller's rows; a new one gets a copy, so
+        `TextWindow.close`'s `textPanel.rt.reset()` (`:361`) falls on the copy.
+        `ui/text_window.save_contents` is the other end of that sentence.
+
+        `GraphicsEnvironment.isHeadless()` at `:1066` is not transcribed, because PyFiji is
+        never headless in the sense that tests — ADR 0001 pins a windowing target.
+
+        **The repaints are the window's here and the panel's in ij1.** `tp.updateDisplay()`
+        (`:1136`) and `tp.scrollToTop()` (`:1138`) are `TextCanvas` calls behind a `TextPanel`
+        method, and `ij1/text_panel.py`'s header puts the canvas in `ui/text_window.py`; so
+        this method holds the window as well as the panel and calls them there. That is the
+        one structural divergence in the method and `ui/text_window.update_display` states it
+        from the other side.
         """
-        from . import analyzer
+        from . import analyzer, text_window
         from .ij import IJ
+        from .window_manager import WindowManager
 
         if window_title is None:                             # :1068-1069
             window_title = "Results"
@@ -1170,13 +1236,113 @@ class ResultsTable:
             if not self._show_row_numbers_set:               # :1074-1075
                 self.show_row_numbers(True)
             self.is_results_table = True                     # :1076
-            # `:1078-1092` — `getColumnHeadings` into `IJ.setColumnHeadings`, and the
-            # one-row append when the panel is exactly one line behind. Both are the panel.
+        table_headings = self.get_column_headings()          # :1078
+        window = None                                        # :1079, TextPanel tp
+        new_window = False                                   # :1080
+        clone_needed = False                                 # :1081
+        if window_title == "Results":                        # :1082
+            tp = IJ.get_text_panel()                         # :1083
+            if tp is None:                                   # :1084
+                return
+            window = IJ.get_results_window()
+            new_window = tp.get_line_count() == 0            # :1085
+            if (not new_window                               # :1086-1087
+                    and tp.get_line_count() == self.size() - 1
+                    and analyzer.get_results_table() is self
+                    and tp.get_column_headings() == table_headings):
+                s = self.get_row_as_string(self.size() - 1)  # :1088
+                if window is not None:
+                    window.append(s)                         # :1089, tp.append(s)
+                else:
+                    tp.append(s)
+                return                                       # :1090
+            IJ.set_column_headings(table_headings)           # :1092
             if self is not analyzer.get_results_table():     # :1093-1094
                 analyzer.set_results_table(self)
             if self.size() > 0:                              # :1095-1096
                 analyzer.set_unsaved_measurements(True)
-        # `:1097-1139` — the `ij.text.TextWindow` arm. Named in the header.
+        else:
+            frame = WindowManager.get_frame(window_title)    # :1098
+            if frame is not None and text_window.is_text_window(frame):   # :1100
+                window = frame                               # :1101
+                window.to_front()                            # :1103
+                WindowManager.set_window(frame)              # :1104
+            else:
+                chars = max(len(self.get_row_as_string(0)) if self.size() > 0   # :1107
+                            else NO_ROWS_WIDTH_CHARS,
+                            len(self.get_column_headings()))
+                width = WINDOW_WIDTH_MARGIN + chars * WINDOW_WIDTH_PER_CHAR    # :1108
+                width = max(width, MIN_WINDOW_WIDTH)         # :1109
+                width = min(width, MAX_WINDOW_WIDTH)         # :1110
+                if self._show_row_numbers:                   # :1111-1112
+                    width += ROW_NUMBER_COLUMN_WIDTH
+                height = SHORT_WINDOW_HEIGHT                 # :1113
+                if self.size() > TALL_WINDOW_ROWS:           # :1114
+                    height = TALL_WINDOW_HEIGHT
+                if (self.size() > TALLEST_WINDOW_ROWS        # :1115
+                        and width > TALLEST_WINDOW_MIN_WIDTH):
+                    height = TALLEST_WINDOW_HEIGHT
+                wtitle = window_title + (                    # :1116
+                    text_window.RESULTS_SUFFIX
+                    if self.is_results_table and self._show_row_numbers else "")
+                window = text_window.open_window(             # :1117
+                    wtitle, "", [], width, height)
+                clone_needed = True                          # :1118
+            tp = window.get_text_panel()                      # :1120
+            window.set_column_headings(table_headings)        # :1121
+            new_window = tp.get_line_count() == 0             # :1122
+        tp.set_results_table(self.clone() if clone_needed else self)    # :1124
+        n = self.size()                                       # :1125
+        if n > 0:                                             # :1126
+            if tp.get_line_count() > 0:                       # :1127
+                tp.clear()
+            for i in range(n):                                # :1128-1129
+                tp.append_without_update(self.get_row_as_string(i))
+            if window is not None:
+                window.update_display()                       # :1130, tp.updateDisplay()
+        if new_window and window is not None:                 # :1132
+            window.scroll_to_top()                            # :1132, tp.scrollToTop()
+
+    def clone(self) -> "ResultsTable":
+        """`clone()`, `:1408-1439` — *"Duplicates this ResultsTable."*
+
+        `show:1124` is the caller this port has (`cloneNeeded`); `applyMacro:1643` is the other
+        one in ij1's tree and is not built.
+
+        **`super.clone()` is a shallow field copy and ij1 then deepens exactly four things** —
+        `headings`, `columns`, `rowLabels` and `stringColumns`. Everything else stays aliased,
+        and **`keep[]` and `decimalPlaces[]` are the two arrays that therefore remain shared
+        between the copy and the original**: `setDecimalPlaces` on either moves both. That is
+        an ij1 aliasing bug of the dormant kind — `show`'s clone is handed to a `TextPanel` and
+        nothing ever writes to it — and it is transcribed rather than fixed, because a port
+        that quietly deepened it would answer a later `Table ▸ Set Decimal Places` differently
+        from ij1 with nothing to say why.
+
+        The row loops are `j<counter` and the column loops `i<=lastColumn` against arrays
+        allocated at `maxRows` / `columns.length`, so the copy keeps the original's *capacity*
+        and copies only its *live* cells. This port's `_columns` is dense and exactly `counter`
+        long — `get_free_column` appends and `column_exists(int)` is a bounds test rather than
+        a null test — so a slice copy is the same observable and `:1417`'s `columns[i]!=null`
+        has no arm to take.
+
+        `isResultsTable` is copied by name at `:1411` **although `super.clone()` already
+        copied it**, which is ij1 restating a field it had just duplicated; recorded because a
+        reader checking the four-deepened list against the source will find a fifth assignment
+        and deserves to know it is redundant in both languages.
+        """
+        rt2 = ResultsTable.__new__(ResultsTable)             # :1410, super.clone()
+        rt2.__dict__.update(self.__dict__)
+        rt2.is_results_table = self.is_results_table         # :1411, and already copied
+        rt2._headings = list(self._headings)                 # :1412-1414
+        rt2._columns = [list(column) for column in self._columns]      # :1415-1423
+        if self._row_labels is not None:                     # :1424-1428
+            rt2._row_labels = list(self._row_labels)
+        if self._string_columns is not None:                 # :1429-1437
+            rt2._string_columns = {column: list(values)
+                                   for column, values in self._string_columns.items()}
+        # `keep` and `decimalPlaces` are **not** copied — see the docstring. `__dict__.update`
+        # above is `super.clone()` and leaves both aliased, which is ij1's state at `:1438`.
+        return rt2                                           # :1438
 
     # -------------------------------------------------------------- the file pair
 

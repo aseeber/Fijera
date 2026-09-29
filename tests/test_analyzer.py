@@ -297,15 +297,59 @@ def test_the_save_prompt_has_six_conjuncts_and_the_harness_falsified_one():
     assert ROWS["Clear Results"]["outcome_a"] == "OK"
 
 
-def test_showing_a_non_empty_table_is_what_arms_the_prompt():
+def test_showing_a_non_empty_table_is_what_arms_the_prompt(app):
     """`ResultsTable.show("Results")` calls `Analyzer.setUnsavedMeasurements(true)` for any
     non-empty table (`ResultsTable.java:1095-1096`), so the prompt is armed by *displaying*
     measurements and not only by taking them. The harness's own setup does it, which is why
-    the `!macro` term was the one that had to be false."""
+    the `!macro` term was the one that had to be false.
+
+    **It needs a window as of [#493](https://github.com/aseeber/PyFiji/issues/493)**, and that
+    is the point rather than a cost. `:1095-1096` sits *after* `:1084`'s
+    `if (tp==null) return`, so the arming is downstream of `IJ.getTextPanel()` answering — and
+    with no `text_window.show_listener` installed, PyFiji is in exactly the state ij1 is in
+    with no `ImageJ` instance and takes exactly that early return. Every other test in this
+    file still runs doorless, because `title`, `showRowNumbers` and `isResultsTable` are
+    written at `:1070-1076`, above the return.
+
+    So this is the one statement of `show`'s model half that *is* window-gated, and it was
+    invisible while nothing could open a window: the port made it unconditionally and agreed
+    with a running ij1 by not reproducing the arm that disagrees.
+    """
     assert "Analyzer.setUnsavedMeasurements(true)" in RT_JAVA
+    from pyfiji.ij1 import text_window
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    try:
+        analyzer.set_unsaved_measurements(False)
+        seed_system_table()
+        assert analyzer._unsaved_measurements is True
+    finally:
+        for win in built:
+            win.close()
+
+
+def test_the_arming_is_the_one_model_write_of_show_that_a_window_gates():
+    """The other half of the test above, and it is the half a reader would doubt.
+
+    With no door, `show("Results")` still makes `:1070`'s title, `:1074-1075`'s row numbers and
+    `:1076`'s `isResultsTable` — they are above `:1084`'s return — and does **not** arm the
+    prompt. Asserted rather than described, because the boundary between the two groups is a
+    single Java line and nothing else in this repository states where it falls.
+    """
     analyzer.set_unsaved_measurements(False)
-    seed_system_table()
-    assert analyzer._unsaved_measurements is True
+    rt = seed_system_table()
+    assert rt.get_title() == "Results"
+    assert rt.is_results_table is True
+    assert rt.get_column_headings().startswith(" \t")
+    assert analyzer._unsaved_measurements is False
 
 
 def test_clear_results_takes_the_no_prompt_arm_for_a_reason_of_pyfijis_own():

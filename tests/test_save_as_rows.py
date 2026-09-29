@@ -330,13 +330,20 @@ def test_where_each_instanceof_subject_lives_in_this_port(name):
     assert defined == CLASS_HOMES[name]
 
 
-def test_the_front_window_this_port_offers_starts_as_none_and_now_has_two_callers():
+def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_callers():
     """The other half of §3's ruling, re-read for the same reason as the test above.
 
     ij1 reached the `else` with a non-null front window of the wrong class. Before #483 this
     port would reach it because `:19`'s **first** conjunct fails — `set_window` had one caller
-    and no image window touches it. **It now has two**, and the second can put a real
-    `ij.text.TextWindow` there, so the premise is ij1's for the first time.
+    and no image window touches it. **It now has three**, and two of them can put a real
+    `ij.text.TextWindow` there, so the premise is ij1's.
+
+    **The third is the first caller outside `ui/`**
+    ([#493](https://github.com/aseeber/PyFiji/issues/493)), and that is worth more than the
+    count. `ResultsTable.show:1104` is `WindowManager.setWindow(frame)` on the arm that
+    *reuses* an existing window — ij1 fronts a table's window when it shows into one — so a
+    model-side statement writes this field, where the two before it were a widget reacting to
+    a Qt event. The field is not a view concern in ij1 and now is not one here either.
 
     A fresh state rather than the module's singleton, which any earlier test may have written
     to: the claim is about what this port *starts* with, and `set_window` is still the field's
@@ -348,10 +355,13 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_two_caller
     assert writers == ["ij1/window_manager.py"]
     # `ui/text_window.changeEvent` reaches it through `WindowManager.set_window`, the public
     # door — and it carries `TextWindow.java:292`'s guard that `PlugInFrame` has not: a window
-    # titled `Log` never becomes the front window.
+    # titled `Log` never becomes the front window. `ij1/results_table.show` reaches the same
+    # door with no guard at all, which is `ResultsTable.java:1104` exactly: ij1 fronts whatever
+    # `getFrame(title)` answered, `Log` included, and the guard lives on the *activation* path
+    # rather than on this one.
     callers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                if "WindowManager.set_window(" in io.open(p, encoding="utf-8").read()]
-    assert callers == ["ui/plug_in_frame.py", "ui/text_window.py"]
+    assert callers == ["ij1/results_table.py", "ui/plug_in_frame.py", "ui/text_window.py"]
 
 
 # ---------------------------------------------------------------- 8. the two committed cells
