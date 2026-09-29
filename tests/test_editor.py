@@ -1,0 +1,931 @@
+"""The oracle for `ij.plugin.frame.Editor` — the third of the seven, and the largest.
+
+[#495](https://github.com/aseeber/PyFiji/issues/495). `a non-image top-level window` is
+`command_survey`'s largest mechanism entry; #406 built `ij.plugin.frame.PlugInFrame`, #483
+built `ij.text.TextWindow`, and this ticket builds the class **ten** of the entry's labels
+named. Six of those ten are rows that now run, one is `Plugins ▸ Macros ▸ Edit...` which also
+runs, one was filed under the wrong window and is re-filed, and two stay.
+
+What is graded here is what the reference graded: `wins=`, which is
+`WindowManager.getNonImageTitles()` joined by `|`. Not pixels — the editor's font, its menu
+bar and its text area's metrics need the `desktop` lock and #201, and nothing in this file
+paints on anybody's desktop.
+
+Eight sections:
+
+    1. the transcription — the two bitmasks, the two menu tests, the templates, the cascade
+    2. the menu census, and the hand-maintained count ij1 asks a reader to keep
+    3. the window — registration, the rename, the title override, close, activation
+    4. the six committed cells, both specimens, derived from the cells and not retyped
+    5. `Plugins ▸ Macros ▸ Edit...` — the chooser arm its reference took and the arm it did not
+    6. the three that still refuse, and the one that changed which window it names
+    7. the entry's fall, derived off `live_refusals` rather than named
+    8. the census pins — `port_barrier`, `silent_arms`, `mechanism-reach.tsv`
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+import pytest
+from PySide6.QtGui import QTextCursor
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+import command_survey as cs                                        # noqa: E402
+import mechanism_reach                                             # noqa: E402
+import port_barrier                                                # noqa: E402
+import silent_arms                                                 # noqa: E402
+
+from pyfiji.ij1 import (commands, compiler, editor, executer,      # noqa: E402
+                        macro, new_plugin, open_dialog, text_window)
+from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
+from pyfiji.ui.editor import Editor                                # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+#: The mechanism's canonical name in `command_survey.MECHANISM_NAMES` and the two class names
+#: this entry's sentences are grouped by. **All three spelled in halves**, which is
+#: `tests/test_plug_in_frame.py`'s rule and `tools/redaction_sweep.py`'s reason applied to a
+#: different sweep: this file states what a live refusal says, and `tools/prose_pins.py`,
+#: `tools/claim_audit.py` and `tools/range_citations.py` all walk `git ls-files`. A fixture
+#: that spelled a live mechanism name or a declared class whole is indistinguishable from a
+#: module declaring one, so none of the three sits in this file whole.
+MECHANISM = "a non-image top-level " + "window"
+KLASS = "ij.plugin.frame." + "Editor"
+SCRIPT_EDITOR = "Script " + "Editor"
+FIJIS_SCRIPT_EDITOR = "Fiji's " + SCRIPT_EDITOR
+
+#: The six rows this ticket lands, and the window title each one's committed cell names. The
+#: titles are asserted against the cells in §4 rather than trusted from here; this table is
+#: what §3 drives.
+LANDED = {
+    "JavaScript": "Script.js",
+    "Plugin": "My_Plugin.java",
+    "Plugin Filter": "Filter_Plugin.java",
+    "Plugin Frame": "Plugin_Frame.java",
+    "Plugin Tool": "Prototype_Tool.java",
+    "Text Window...": "Untitled",
+}
+
+#: The three of `ij.plugin.NewPlugin`'s nine that ij1-patcher diverts, plus the fourth this
+#: ticket re-filed beside them. All four refuse on a window that is not ij1's.
+DIVERTED = ("Text Window", "Macro", "Macro Tool", "Startup Macros...")
+
+EFFECTS = {r["label"]: r for r in cs.effects()}
+
+
+@pytest.fixture(autouse=True)
+def _empty_registry():
+    """`WindowManager.reset()` around every test here.
+
+    `tests/test_text_window.py`'s fixture and its reason, with this class's own addition: an
+    `Editor` registers in its **constructor** (`Editor.java:135`) and sets itself front in
+    `create` (`:353`), so a leaked one poisons the front-window field as well as the list —
+    and `front_window` is what `TextWriter.saveText:18` reads.
+
+    The statics are `tests/conftest.py`'s `_no_leaked_editor_door`, which runs after this and
+    calls `editor.reset()`; the registry is reset either side because a *failed* test leaving a
+    window in the list is what makes the next one's `wins=` unreadable.
+    """
+    WindowManager.reset()
+    yield
+    WindowManager.reset()
+
+
+@pytest.fixture
+def opened(app):
+    """A live `editor.show_listener` and every window it made, closed on the way out.
+
+    `ui/main_window._open_editor` with the `show()` taken out, which is what
+    `_build_plug_in_frame` does for the suite's reason. Yields the list, so a test can assert
+    the window as well as the registry.
+    """
+    built = []
+
+    def listener(rows, columns, font_size, options):
+        window = Editor(rows, columns, font_size, options)
+        built.append(window)
+        return window
+
+    editor.show_listener = listener
+    try:
+        yield built
+    finally:
+        for window in built:
+            window.close()
+        editor.show_listener = None
+
+
+# ===========================================================================
+# 1. The transcription: two bitmasks that disagree, two menu tests that are not
+#    each other's negation, four resources and a cascade
+# ===========================================================================
+
+def test_the_two_bitmasks_are_two_functions_and_they_disagree_three_ways():
+    """`Editor.getOptions:177-186` against `NewPlugin.createMacro:82-86`.
+
+    `new_plugin.editor_options`' docstring has named the disagreement since #221 and could
+    only point at it in prose, because the other half was not written. Both are here now, so
+    the three ways are assertions:
+
+      * `getOptions` always sets `MENU_BAR`; `createMacro` sets it on its `menuBar` argument;
+      * `getOptions` never sets `MONOSPACED`; `createMacro` sets it on its argument;
+      * `getOptions` gives `RUN_BAR` to `.bsh` and `.py`; `createMacro` does not.
+
+    The third is the one no row can press — none of the nine produces a `.bsh` or a `.py`
+    name — and it is the one this file can now measure rather than assert from a comment.
+    """
+    # Always MENU_BAR, whatever the caller wanted.
+    assert editor.get_options("Macro.ijm") & editor.MENU_BAR
+    assert editor.get_options(None) == editor.MENU_BAR
+    assert new_plugin.editor_options("Macro.ijm", menu_bar=False) & editor.MENU_BAR == 0
+    # Never MONOSPACED.
+    assert editor.get_options("Macro.ijm") & editor.MONOSPACED == 0
+    assert new_plugin.editor_options("Macro.ijm", monospaced=True) & editor.MONOSPACED
+    # RUN_BAR for four extensions here, two there.
+    for name in ("Script.bsh", "Script.py"):
+        assert editor.get_options(name) & editor.RUN_BAR
+        assert new_plugin.editor_options(name) & editor.RUN_BAR == 0
+    # And the two agree on the pair that matters to the rows.
+    for name in ("Macro.ijm", "Script.js"):
+        assert editor.get_options(name) == new_plugin.editor_options(name)
+
+
+def test_the_two_menu_tests_are_not_each_others_negation_and_the_dotless_name_is_why():
+    """`create:288-289` and `:311`, which decide what `Untitled` gets and what `Script.js` does not.
+
+    `wants_macros_menu` is five extensions **or a name with no dot at all**, which is how the
+    `New Text Window` dialog's default name gets a Macros menu. `wants_debug_menu` is asked
+    only inside that arm and excludes exactly the three scripting extensions — so the dotless
+    name gets both and `.js` gets one, and `.java` gets neither and takes `Compile and Run`
+    on the File menu instead.
+    """
+    assert editor.wants_macros_menu("Untitled") is True            # no dot at all
+    assert editor.wants_macros_menu("Script.js") is True
+    assert editor.wants_macros_menu("My_Plugin.java") is False
+    assert editor.wants_debug_menu("Untitled") is True
+    assert editor.wants_debug_menu("Script.js") is False
+    assert editor.wants_debug_menu("Macro.ijm") is True
+    # The second test read alone says yes to a name the first says no to, which is why it is
+    # read *inside* the first arm and not beside it.
+    assert editor.wants_debug_menu("My_Plugin.java") is True
+    assert editor.wants_macros_menu("My_Plugin.java") is False
+
+
+def test_the_run_bars_choice_follows_the_extension_and_stops_at_the_first_match():
+    """`create:329-337` — the `break` is why this is the first match and not the last."""
+    assert editor.language_for("Macro.ijm") == "Macro"
+    assert editor.language_for("Script.js") == "JavaScript"
+    assert editor.language_for("x.bsh") == "BeanShell"
+    assert editor.language_for("x.py") == "Python"
+    assert editor.language_for("My_Plugin.java") is None
+    assert editor.language_for("Untitled") is None
+    assert editor.LANGUAGES == ("Macro", "JavaScript", "BeanShell", "Python")
+    assert editor.EXTENSIONS == (".ijm", ".js", ".bsh", ".py")
+
+
+def test_the_four_templates_are_shipped_byte_for_byte_and_nothing_else_is():
+    """`Tools.openFromIJJarAsString` — four names answer and every other one is `None`.
+
+    The bytes are compared against the pinned 1.54p tree under `build/ij1src/` when it is
+    present, which is what makes this a transcription rather than four files somebody typed.
+    That tree is untracked, so the comparison is skipped where it is absent and the shape of
+    the answer is asserted either way.
+    """
+    for name in editor.MACRO_RESOURCES:
+        text = editor.template(name)
+        assert text is not None and text.strip()
+        # ij1's own `\n`-per-line read: no CR survives `BufferedReader.readLine`.
+        assert "\r" not in text
+    assert editor.template("Circle_Tool.txt") is None              # not shipped, and why
+    assert editor.template("StartupMacros.txt") is None
+    assert editor.template("no such resource") is None
+
+    tree = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "macros"
+    if not tree.is_dir():
+        pytest.skip("build/ij1src is untracked; the shipped bytes cannot be re-derived here")
+    for name in editor.MACRO_RESOURCES:
+        shipped = (pathlib.Path(editor.__file__).with_name(name)).read_bytes()
+        assert shipped == (tree / name).read_bytes(), name
+
+
+def test_the_cascade_walks_three_statics_and_a_close_gives_its_place_back():
+    """positionWindow, Editor.java:262-277 — and `close:1308`'s `nWindows--` is half of it.
+
+    `nWindows<=0` is a `<=` over a counter `close` decrements, so the *second* window of a
+    session is offset and a second window opened after the first was closed is not. That is
+    the only observable the cascade has, and it is the reason `window_closed` exists as a
+    named call rather than as a field the window writes.
+    """
+    editor.reset()
+    screen, window = (1920, 1080), (600, 400)
+    first = editor.position_window(screen, window)
+    second = editor.position_window(screen, window)
+    assert second == (first[0] + editor.XINC, first[1] + editor.YINC)
+    # `:267` — screen.height/6 on Windows, which ADR 0001 pins the target at.
+    assert first == (1920 // 2 - 600 // 2, 1080 // 6)
+
+    editor.reset()
+    editor.position_window(screen, window)
+    editor.window_closed()                                          # :1308
+    assert editor.position_window(screen, window) == first
+
+    # `:264-265` — a window with no size returns before moving anything, and the statics with it.
+    editor.reset()
+    assert editor.position_window(screen, (0, 400)) is None
+    assert editor.position_window(screen, window) == first
+
+
+def test_the_ninth_offset_resets_the_cascade():
+    """`:272`'s second disjunct, `xoffset>8*XINC` — the cascade wraps after nine windows."""
+    editor.reset()
+    screen, window = (1920, 1080), (600, 400)
+    seen = [editor.position_window(screen, window) for _ in range(10)]
+    assert seen[9] == seen[0], "the tenth call is back at the origin"
+    assert len({point for point in seen[:9]}) == 9
+
+
+# ===========================================================================
+# 2. The menu census, and a count ij1 asks a reader to keep by hand
+# ===========================================================================
+
+def test_the_macros_menu_constant_is_the_census_and_ij1_keeps_it_by_hand():
+    """`MACROS_MENU_ITEMS = 15` (`:63`) against the menu `create:290-307` builds.
+
+    ij1's own comment above that menu is *"MACROS_MENU_ITEMS must be updated if items are
+    added to this menu"* (`:305`) — a hand-maintained count of a list one screen away, which
+    is the shape this repo writes `--check` tools for. Here the two are one assertion apart,
+    which is the cheapest form of the same ratchet.
+
+    **The count is 15 and the census holds 13**, and the difference is the two
+    `addSeparator()` calls at `:299` and `:305`: `java.awt.Menu.getItemCount` counts a
+    separator as an item and `MENU_CENSUS` is a census of *things a click could reach*. Said
+    as arithmetic rather than left as a discrepancy a reader would file as a bug.
+    """
+    assert editor.MACROS_MENU_ITEMS == 15
+    assert len(editor.MENU_CENSUS["Macros"]) == 13
+    assert len(editor.MENU_CENSUS["Macros"]) + 2 == editor.MACROS_MENU_ITEMS
+
+
+def test_every_census_entry_says_what_it_would_need():
+    """`ui/text_window.MENU_CENSUS`' contract, applied to seven menus rather than four.
+
+    A census is only worth having if each row names the thing a click would reach, which is
+    what makes the block readable as a work list rather than as a screenshot in prose.
+    """
+    assert set(editor.MENU_CENSUS) == {"File", "Edit", "Font", "Examples", "Macros", "Debug"}
+    for menu, items in editor.MENU_CENSUS.items():
+        assert items, menu
+        for label, needs in items:
+            assert label and needs, (menu, label)
+            assert needs != label
+    # Forty-five items over six menus, which is what `ui/editor._add_menu_bar`'s docstring
+    # calls "a bar of forty-five dead items".
+    assert sum(len(items) for items in editor.MENU_CENSUS.values()) == 45
+
+
+# ===========================================================================
+# 3. The window
+# ===========================================================================
+
+def test_the_constructor_registers_before_any_text_arrives(app):
+    """`Editor.java:134-135` — `super("Editor")` and then `WindowManager.addWindow(this)`.
+
+    An editor built and never given text is in the registry under the name `Editor`, which is
+    the state `NewPlugin.createMacro` leaves behind when its template read comes back null.
+    Asserted because it is ij1's order and because the constructor is where the only line that
+    feeds `wins=` lives.
+    """
+    window = Editor()
+    try:
+        assert WindowManager.get_non_image_titles() == ("Editor",)
+        assert window.get_title() == "Editor"
+        assert window.get_text() == ""
+        # The ij1 field `PlugInFrame.java:15` assigns, which `setTitle` never moves.
+        assert window.title == "Editor"
+    finally:
+        window.close()
+    assert WindowManager.get_non_image_titles() == ()
+
+
+def test_get_title_reads_the_peer_and_not_the_field_which_is_the_whole_committed_cell(app):
+    """**The one thing inheritance got wrong, and the six cells that depend on it.**
+
+    `ui/plug_in_frame.PlugInFrame.get_title` returns the `:15` field and its docstring said
+    *"No subclass here renames."* This one renames on every `create`. In ij1 `getTitle()` is
+    `java.awt.Frame`'s and follows `setTitle`, where `PlugInFrame.title` is a plain field
+    nothing rewrites — so after `create` the two disagree, and `wins=` asks for the first.
+
+    Both halves are asserted, because the divergence is deliberate: the field stays `Editor`
+    exactly as ij1 leaves it, and a later reader finding it stale should find this test rather
+    than conclude it is a bug.
+    """
+    window = Editor()
+    try:
+        window.create("Script.js", "")
+        assert window.get_title() == "Script.js"
+        assert window.windowTitle() == "Script.js"
+        assert window.title == "Editor", "ij1's PlugInFrame field, which setTitle never moves"
+        assert WindowManager.get_non_image_titles() == ("Script.js",)
+    finally:
+        window.close()
+
+
+def test_create_decides_the_menus_and_three_rows_get_three_different_sets(app):
+    """`create:288-321` and `:353-354`, through the window rather than beside it.
+
+    `Editor.menus` is not ij1's field — it is the observable `_add_menu_bar`'s docstring
+    argues for: the bar itself is declared rather than drawn, and *which menus a name earns*
+    is a real outcome of `create` that a census alone cannot carry.
+    """
+    cases = {
+        "Untitled": ["File", "Edit", "Font", "Examples", "Macros", "Debug"],
+        "Script.js": ["File", "Edit", "Font", "Examples", "Macros"],
+        "My_Plugin.java": ["File", "Edit", "Font", "Examples", "File/Compile and Run"],
+    }
+    for name, expected in cases.items():
+        window = Editor()
+        try:
+            window.create(name, "")
+            assert window.menus == expected, name
+        finally:
+            window.close()
+
+
+def test_open_reads_the_file_the_way_readline_does(tmp_path, app):
+    """`open:389-419` — line by line with a `"\\n"` appended to each.
+
+    Two consequences and both are ij1's: a file with no final newline **gains** one, and a
+    CRLF file loses every CR, because `BufferedReader.readLine` strips both terminators. A
+    read-whole transcription would have preserved both and looked more faithful.
+    """
+    path = tmp_path / "Sample.ijm"
+    path.write_bytes(b"one\r\ntwo")                                # no final newline, CRLF
+    window = Editor()
+    try:
+        window.open(str(tmp_path) + "\\", "Sample.ijm")
+        assert window.get_text() == "one\ntwo\n"
+        assert window.get_title() == "Sample.ijm"
+        assert window.path == str(tmp_path) + "\\" + "Sample.ijm"
+        assert window.changes is False                              # :413
+    finally:
+        window.close()
+
+
+def test_open_on_a_missing_file_is_a_message_and_a_return(tmp_path, app):
+    """`:391-394` — `IJ.error` and `return`, not a raise. The editor is left as it was."""
+    from pyfiji.ij1.ij import IJ
+
+    window = Editor()
+    try:
+        window.create("Script.js", "x")
+        IJ.get_error_message()                                      # clear whatever was there
+        window.open(str(tmp_path) + "\\", "nothing-here.ijm")
+        assert window.get_text() == "x", "the text area is untouched"
+        assert window.get_title() == "Script.js"
+        # `IJ.java:844`'s `lastErrorMessage`, which `getErrorMessage` clears as it reads.
+        assert "nothing-here.ijm" in IJ.get_error_message()
+    finally:
+        window.close()
+
+
+def test_activation_writes_the_static_and_close_clears_it(app):
+    """`windowActivated:1285-1290` and `close:1292-1313`, the two statics side by side.
+
+    `instance` is ij1's most-recently-activated editor and `getInstance:1777` is what reads
+    it; `nWindows` is the cascade's counter. Both move here and both are cleared by `close`,
+    which is why `tests/conftest.py`'s door calls `editor.reset()` rather than only nulling
+    the listener.
+    """
+    editor.reset()
+    first, second = Editor(), Editor()
+    try:
+        assert editor.get_instance() is None
+        first.window_activated()
+        assert editor.get_instance() is first
+        assert WindowManager.front_window is first
+        second.window_activated()
+        assert editor.get_instance() is second
+    finally:
+        second.close()
+        assert editor.get_instance() is None                        # :1309
+        first.close()
+
+
+def test_close_takes_ij1s_own_no_prompt_arm_because_changes_is_false(app):
+    """`close:1295`'s five conjuncts, and the one that decides is not the missing dialog.
+
+    ij1 prompts before closing a dirty editor with a `YesNoCancelDialog` this port has no form
+    for — the same absence #493 recorded at `TextWindow.saveContents:350`. It is unreachable
+    here for a **different** reason: `changes` is the second conjunct and it is false on every
+    editor this port opens, because the `TextListener` that would set it
+    (`textValueChanged:1061-1085`) is not built. So the arm is skipped by ij1's own condition
+    rather than by a port decision, which is ADR 0018 §1's distinction.
+    """
+    window = Editor()
+    window.create("Script.js", "some text")
+    assert window.file_changed() is False                           # :1805
+    assert window.changes is False
+    window.close()
+    assert WindowManager.get_non_image_titles() == ()
+    assert window.isVisible() is False
+
+
+def test_append_and_insert_text_do_not_add_a_paragraph_the_way_qt_would(app):
+    """`append:1691-1693` and `insertText:1246-1250`, and the second has two surprises.
+
+    `QPlainTextEdit.appendPlainText` inserts a paragraph separator before the text when the
+    document is not empty and `java.awt.TextArea.append` does not, so both are written as
+    cursor inserts.
+
+    **`insertText` adds two spaces and a newline to whatever it is given** (`:1249`'s
+    `ta.replaceRange("  "+text+"\n", start, start)`) and inserts at the *selection start* with
+    a zero-length range, so a live selection is pushed right rather than replaced. Both are
+    ij1's and both are the kind a plausible transcription loses: `insert(text, start)` would
+    read correctly and produce different text. Asserted for that reason.
+    """
+    window = Editor()
+    try:
+        window.append("a")
+        window.append("b")
+        assert window.get_text() == "ab", "no paragraph separator between the two"
+        window.ta.setPlainText("xy")
+        cursor = window.ta.textCursor()
+        cursor.setPosition(1)
+        cursor.setPosition(2, QTextCursor.KeepAnchor)     # a live selection over "y"
+        window.ta.setTextCursor(cursor)
+        window.insert_text("QQ")
+        assert window.get_text() == "x  QQ\ny", "two spaces, a newline, and `y` survives"
+    finally:
+        window.close()
+
+
+def test_the_two_arms_of_create_that_refuse_name_mechanisms_and_not_this_method(app):
+    """`create:342-347` and `:349-352`, the two arms `ij1/editor.NOT_TRANSCRIBED` answers.
+
+    Both are unreachable from every row of `ij.plugin.NewPlugin` — measured, not assumed:
+    none of the four shipped templates starts `//@AutoInstall` and no label of this install
+    produces the name `Interactive Interpreter`. Asserted anyway, because a silent skip would
+    make the window claim an outcome it did not produce.
+    """
+    for text in (editor.template(name) for name in editor.MACRO_RESOURCES):
+        assert not text.startswith("//@AutoInstall")
+    window = Editor()
+    try:
+        with pytest.raises(NotTranscribed) as raised:
+            window.create("Auto.ijm", "//@AutoInstall\nprint(1);\n")
+        assert "MacroInstaller" in str(raised.value)
+    finally:
+        window.close()
+    window = Editor()
+    try:
+        with pytest.raises(NotTranscribed) as raised:
+            window.create(editor.INTERACTIVE_NAME, "")
+        assert "Interpreter" in str(raised.value)
+    finally:
+        window.close()
+
+
+def test_a_caller_with_no_door_says_so_rather_than_refusing(app):
+    """`editor.open_editor`'s `RuntimeError`, and it is **not** a `NotTranscribed`.
+
+    `text_window.open_window`'s ruling quoted rather than re-argued: a caller that reached a
+    window with no way to open one is a wiring fault in the application, not a shortfall in
+    the port. The autouse `_no_leaked_editor_door` fixture is what makes this the state a test
+    starts in.
+    """
+    assert editor.show_listener is None
+    with pytest.raises(RuntimeError) as raised:
+        editor.open_editor()
+    assert "show_listener is unset" in str(raised.value)
+    with pytest.raises(RuntimeError):
+        new_plugin.NewPlugin().run("javascript")
+
+
+# ===========================================================================
+# 4. The six committed cells, both specimens
+# ===========================================================================
+
+@pytest.mark.parametrize("label", sorted(LANDED))
+def test_the_committed_cell_is_one_window_and_both_specimens_agree(label):
+    """`docs/wayfinder/command-effects.tsv:404-409`, read rather than retyped.
+
+    Both specimens are read, because the two agreeing is what makes these invariant-tier cells
+    rather than measurements. The `Results` half of `wins=` is a window no row of this ticket
+    opens, so the **delta** is derived from the reference's own `obs` term and that is what
+    §4's driving test grades against — `tests/test_plug_in_frame.py`'s arrangement.
+    """
+    row = EFFECTS[label]
+    assert row["klass"] == "ij.plugin.NewPlugin"
+    assert row["outcome"] == "OK"
+    assert row["after_a"] == row["after_b"] == "wins=Results|" + LANDED[label]
+    before, after = row["obs_a"][len("wins="):].split(">")
+    gained = [title for title in after.split("|") if title not in before.split("|")]
+    assert gained == [LANDED[label]]
+    assert row["obs_a"] == row["obs_b"]
+
+
+def test_the_five_rows_that_need_no_dialog_run_and_leave_the_window_recorded(opened):
+    """**#150's landing rule**, five times over: rows that refused now run, cells asserted.
+
+    The sixth, `Text Window...`, shows a `GenericDialog` first and is driven below. What is
+    exercised here is `Executer.run` → `NewPlugin.run` → `createMacro` → the constructor and
+    `create`, every statement of which is the transcription.
+    """
+    for label, title in sorted(LANDED.items()):
+        if label == "Text Window...":
+            continue
+        while opened:
+            opened.pop().close()
+        WindowManager.reset()
+        editor.reset()
+        assert WindowManager.get_non_image_titles() == ()
+        executer.run(label)
+        gained = EFFECTS[label]["after_a"][len("wins=Results|"):]
+        assert list(WindowManager.get_non_image_titles()) == [gained] == [title]
+        assert len(opened) == 1
+
+
+def test_the_dialog_row_runs_under_macro_options_and_opens_the_window_its_cell_names(opened):
+    """`Text Window...`, the one of the six with a dialog above the window.
+
+    `getNextBoolean` under macro options answers presence rather than value
+    ([#144](https://github.com/aseeber/PyFiji/issues/144)), and the two checkboxes are absent
+    from the options string, so `menuBar` and `monospaced` both come back false — which is
+    what the harness's own invariant arm means and is the arm this row's committed cell was
+    taken on.
+    """
+    macro.set_options("name=Untitled width=80 height=24")
+    try:
+        executer.run("Text Window...")
+    finally:
+        macro.set_options(None)
+    assert list(WindowManager.get_non_image_titles()) == ["Untitled"]
+    assert len(opened) == 1
+    assert opened[0].menus == ["File", "Edit", "Font", "Examples", "Macros", "Debug"]
+
+
+def test_the_four_template_rows_carry_the_resource_and_not_only_the_title(opened):
+    """The half `wins=` cannot see, asserted against the shipped bytes.
+
+    A row whose window opens with the right name and an empty buffer would satisfy every
+    committed cell of this ticket, which is exactly the shape the no-placeholder rule is
+    about. So the text is compared with `ij1/editor.template`'s own answer, and §1 compares
+    that with the pinned 1.54p tree.
+    """
+    for label, resource in (("Plugin", "My_Plugin.src"),
+                            ("Plugin Filter", "Filter_Plugin.src"),
+                            ("Plugin Frame", "Plugin_Frame.src"),
+                            ("Plugin Tool", "Prototype_Tool.src")):
+        while opened:
+            opened.pop().close()
+        WindowManager.reset()
+        editor.reset()
+        executer.run(label)
+        assert opened[0].get_text() == editor.template(resource), label
+
+
+def test_the_template_read_happens_below_the_constructor_and_a_null_leaves_a_window(opened):
+    """`createMacro:88-100` in ij1's order, and the observable that made the order matter.
+
+    The module used to compute first and refuse last, over a paragraph saying the inversion
+    *"changes nothing observable"*. With a window, `:88` is above the resource read and
+    `:99`'s null test only skips `ed.create` — so a name whose resource is missing leaves a
+    registered window titled `Editor` behind. That is a `wins=` term, and it is the term the
+    old order would have hidden.
+    """
+    plugin = new_plugin.NewPlugin()
+    plugin.type = new_plugin.TEMPLATE
+    plugin.create_macro("Not_Shipped.src")
+    assert editor.template("Not_Shipped.src") is None
+    assert list(WindowManager.get_non_image_titles()) == ["Editor"]
+    assert opened[0].get_text() == ""
+
+
+def test_create_plugin_titles_the_window_with_the_name_before_the_rename(opened):
+    """`createPlugin:129` hands `pluginName`, not `name` — the one site where the two part.
+
+    Unreachable from all nine rows (`new_plugin.py`'s module docstring derives that off the
+    dispatch) and reachable from `IJ.runPlugIn`, which is why it is transcribed at all. The
+    generated source is asserted character for character by `tests/test_new_plugin.py`; what
+    is new here is which of the two names reached the title bar.
+    """
+    plugin = new_plugin.NewPlugin()
+    plugin.create_plugin("Widget", new_plugin.PLUGIN, "        IJ.log(1);\n")
+    assert list(WindowManager.get_non_image_titles()) == ["Widget"]
+    assert plugin.name == "Widget.java", "the renamed value, which the title did not get"
+    assert opened[0].get_text() == plugin.source
+
+
+def test_create_table_reaches_the_window_483_built_a_ticket_before_anyone_pressed_it(app):
+    """`createTable:103-105` — `new TextWindow(name, "", w, h)`, and it refused until today.
+
+    #483 built `ij.text.TextWindow` and this one-line arm went on refusing for a ticket,
+    because no row of this class reaches it and nothing re-read the file. Worth an assertion
+    rather than a quiet fix: a refusal outliving its mechanism is exactly what
+    `tools/port_barrier.py`'s census is for, and this one it did not catch.
+    """
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        window = TextWindow(title, headings, lines, width, height)
+        built.append(window)
+        return window
+
+    text_window.show_listener = listener
+    try:
+        plugin = new_plugin.NewPlugin()
+        plugin.name = "Table"
+        plugin.create_table()
+        assert list(WindowManager.get_non_image_titles()) == ["Table"]
+        assert (built[0].width(), built[0].height()) == (350, 250)   # :17-18's statics
+    finally:
+        for window in built:
+            window.close()
+        text_window.show_listener = None
+
+
+# ===========================================================================
+# 5. `Plugins ▸ Macros ▸ Edit...` — the arm its reference took, and the arm it did not
+# ===========================================================================
+
+def test_the_edit_rows_committed_cell_is_a_cancelled_chooser_on_both_specimens():
+    """`docs/wayfinder/command-effects.tsv:377`, and it never reached the editor.
+
+    `OpenDialog`'s three-argument constructor at `Compiler.java:219` is title-keyed with no
+    `path=` fallback, so the sweep's dismisser cancelled a real dialog and the row threw
+    `Macro canceled`. So this label leaves the mechanism queue on the strength of an arm its
+    own reference never entered — which is why the arm is driven separately below.
+    """
+    row = EFFECTS["Edit..."]
+    assert row["klass"] == "ij.plugin.Compiler"
+    assert row["arg"] == "edit"
+    assert row["outcome"] == "THREW"
+    for side in ("a", "b"):
+        assert row[f"outcome_{side}"] == "THREW"
+        # The `after` column of a THREW row carries the throw and no state term at all — no
+        # `wins=`, so the chooser opened and nothing behind it ran.
+        assert row[f"after_{side}"] == ("threw=java.lang.RuntimeException: Macro canceled")
+        assert "wins=" not in row[f"after_{side}"]
+
+
+def test_a_cancelled_chooser_still_needs_no_editor(app):
+    """`edit:45`'s `if` — the arm every committed cell of this row took."""
+    compiler.reset()
+    editor.reset()
+    open_dialog.show_listener = lambda title, path, name: None      # getFile() was null
+    try:
+        assert compiler.Compiler().edit() is None
+        assert WindowManager.get_non_image_titles() == ()
+    finally:
+        open_dialog.show_listener = None
+
+
+def test_a_successful_pick_opens_the_editor_on_the_file(tmp_path, opened):
+    """`edit:46-47` — the two statements that were this row's whole refusal until #495.
+
+    Driven through a substituted `open_dialog.show_listener` rather than a real chooser, which
+    is `ij1/open_dialog.py`'s own instruction: *"a test wanting no window should substitute
+    the listener rather than reach this"*.
+
+    `Editor.setDefaultDirectory` (`:251`) is asserted here too, because `Compiler.open` calls
+    it on **every** successful pick and it was the one line of that method nothing transcribed.
+    """
+    path = tmp_path / "Sample.ijm"
+    path.write_text("run(\"Invert\");\n", encoding="utf-8")
+    directory = str(tmp_path) + "\\"
+    compiler.reset()
+    editor.reset()
+    open_dialog.show_listener = lambda title, p, name: (directory, "Sample.ijm")
+    try:
+        window = compiler.Compiler().edit()
+        assert window is not None
+        assert list(WindowManager.get_non_image_titles()) == ["Sample.ijm"]
+        assert window.get_text() == "run(\"Invert\");\n"
+        assert editor.default_directory() == directory              # Compiler.java:251
+    finally:
+        open_dialog.show_listener = None
+        if window is not None:
+            window.close()
+
+
+def test_set_default_directory_adds_the_separator_ij1_adds(app):
+    """setDefaultDirectory, Editor.java:1699-1702 — `IJ.addSeparator(dir)` and then the field."""
+    editor.reset()
+    assert editor.default_directory() is None
+    editor.set_default_directory("C:\\macros")
+    assert editor.default_directory() == "C:\\macros\\"
+    editor.set_default_directory("C:\\macros\\")
+    assert editor.default_directory() == "C:\\macros\\"
+
+
+# ===========================================================================
+# 6. The labels that stayed, and the one that changed which window it names
+# ===========================================================================
+
+def test_the_three_the_patcher_diverts_still_refuse_and_name_the_other_window():
+    """`new_plugin.MENU_GAPS` after the landing — three entries, all Fiji's Script Editor.
+
+    The nine rows of `ij.plugin.NewPlugin` split by the **install** and not by the port:
+    ij1-patcher replaces `createMacro`'s body and returns above `:88` for a name ending `.txt`
+    or `.ijm`, with `.txt` rewritten on the way in. `Untitled` has no extension at all, which
+    is why `Text Window...` is on the ij1 side of a predicate about `.ijm`.
+    """
+    assert set(new_plugin.MENU_GAPS) == {"Text Window", "Macro", "Macro Tool"}
+    for label, sentence in new_plugin.MENU_GAPS.items():
+        assert FIJIS_SCRIPT_EDITOR in sentence, label
+        assert KLASS not in sentence, label
+    assert set(new_plugin.MENU_ROWS) == set(LANDED)
+    assert new_plugin.BUILT_LABELS == tuple(sorted(LANDED))
+
+
+def test_startup_macros_is_re_filed_because_its_own_cell_says_which_window_opened():
+    """**The one of the eight that moved rather than landed, and the cell is the evidence.**
+
+    `Startup Macros...` named `ij.plugin.frame.Editor`. Its committed cell is `OK` with
+    `after = -` — no `wins=` term at all — and `docs/wayfinder/empty-cells.tsv` discharges it
+    as a *title change* on a window `WindowManager` never held. So building ij1's `Editor`
+    would have made this row **worse**: PyFiji would gain a term the reference does not have.
+
+    It is now the fourth label under Fiji's Script Editor, by the same ij1-patcher hook at a
+    different call site — `IJ.open` rather than `NewPlugin.createMacro`, which is why it was
+    filed apart from the other three in the first place.
+    """
+    row = EFFECTS["Startup Macros..."]
+    assert row["outcome"] == "OK"
+    assert row["after_a"] == row["after_b"] == "-", "no window in the registry moved"
+    sentence = commands.MENU_GAPS["Startup Macros..."]
+    assert FIJIS_SCRIPT_EDITOR in sentence
+    assert KLASS not in sentence
+    assert cs.mechanism_named(sentence) == MECHANISM, "the entry, not the class"
+
+
+def test_one_label_stays_under_this_class_and_it_is_the_one_that_names_two():
+    """`Text...` alone, derived off the live table, and the other nine are three different
+    kinds of departure.
+
+    The rule is #483's correction — *a group's size is an upper bound on the fall, and the
+    fall is the number of its sentences that name the class and nothing else.* The group was
+    ten and nine of the ten leave, by three routes:
+
+      * **seven run**: six rows of `ij.plugin.NewPlugin` and `Plugins ▸ Macros ▸ Edit...`;
+      * **one is re-filed inside the entry**: `Startup Macros...` onto Fiji's Script Editor,
+        because its committed cell says the window it opens is not ij1's (§6);
+      * **one leaves the entry altogether**: `Interactive Interpreter...` onto
+        `ij.macro.Interpreter`, because `SimpleCommands.openInteractiveModeEditor:214-218` is
+        three statements that all now run and `create:346-347` routes `INTERACTIVE_NAME` into
+        the interpreter. Its old sentence named a class this port now transcribes, which is
+        `tests/test_simple_commands.py`'s own ratchet and is what said so.
+
+    The one that stays is `File ▸ Save As ▸ Text...` — `ij.plugin.TextWriter`, whose
+    `saveText:19-24` is one three-armed question over `ij.text.TextWindow` and this class.
+    #483 built the first, #495 the second, and the row still refuses because what each arm
+    then calls is `TextPanel.saveAs` and `Editor.saveAs`, and neither writer is here. **The
+    label that made this entry's groups stop being a partition (#333) is the one label two
+    consecutive window landings could not move**, which is the sharpest case #483's rule has.
+    """
+    live = cs.live_refusals()
+    still = sorted(label for label, sentence in live.items() if KLASS in sentence)
+    assert still == ["Text..."]
+    assert "ij.text." + "TextWindow" in live["Text..."]
+    assert cs.mechanism_named(live["Text..."]) == MECHANISM
+    # The one that left the entry, asserted by where it went rather than by absence.
+    assert cs.mechanism_named(live["Interactive Interpreter..."]) == "ij.macro.Interpreter"
+    assert KLASS not in live["Interactive Interpreter..."]
+
+
+# ===========================================================================
+# 7. The entry's fall, derived rather than named
+# ===========================================================================
+
+def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
+    """31 → 23 labels for the entry, 10 → 1 for the class, and the two differ by one.
+
+    #406 derived the entry as one vocabulary name over **seven** window classes and predicted
+    *"the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1 as each window class lands, and
+    a fall of a different size means a sentence was pointing at the wrong class"*.
+    `ij.plugin.frame.Editor`'s group was the 8 of that list and had grown to **10** by the
+    time it landed — #356 added `Edit...` and #333 added `Text...`. So the prediction is
+    graded here for the third time and comes out **qualified** for the second:
+
+      * the class's group falls by **nine** of ten, and the one that stays is the one whose
+        sentence names a second class — #483's corrected rule applied without amendment, and
+        the first time that rule has been tested against a group in double figures;
+      * the **entry** falls by **eight**, one less, because the nine departures are of three
+        different kinds and only two of them take a label out of the entry: seven rows run,
+        `Interactive Interpreter...` moves to `ij.macro.Interpreter`, and `Startup Macros...`
+        is re-filed onto Fiji's Script Editor — which `MECHANISM_NAMES`' pattern for *this*
+        entry matches too, so it leaves the group and stays in the queue. Two of those three
+        routes are new: neither #483 nor #406 described a re-filing at all;
+      * and a sentence **was** pointing at the wrong class, which is what #406's prediction
+        said a mismatched fall would mean. What said so was the label's own committed cell —
+        `after = -`, no `wins=` term — and not a reading of ij1.
+
+    So the prediction's test fires and the diagnosis it prescribes is right, one ticket after
+    #483 concluded from five labels that no sentence was wrong. Two consecutive landings, two
+    opposite answers, and the difference is that this one had a cell to check the sentence
+    against.
+    """
+    live = cs.live_refusals()
+    ranked = {}
+    for sentence in live.values():
+        name = cs.mechanism_named(sentence)
+        ranked[name] = ranked.get(name, 0) + 1
+    assert ranked[MECHANISM] == 23
+    assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
+    assert 31 - ranked[MECHANISM] == 8, "the entry"
+    group = [label for label, sentence in live.items() if KLASS in sentence]
+    assert 10 - len(group) == 9, "the class's group"
+    # The one that left the group without leaving the queue at all.
+    assert ranked["ij.macro.Interpreter"] == 7
+
+
+def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
+    """The landing's arithmetic, stated so the two numbers cannot be confused.
+
+    **Seven labels leave the queue and two more move inside it**, which is why the queue
+    falls by seven, the entry by eight and the class's group by nine:
+
+      * `Startup Macros...` is re-filed *within* the entry — it stops naming
+        `ij.plugin.frame.Editor` and starts naming Fiji's Script Editor, which
+        `command_survey.MECHANISM_NAMES`' pattern for this entry matches too (the alternation
+        is `non-image top-level window|Script Editor|ControlPanel`);
+      * `Interactive Interpreter...` is re-filed onto **another entry**, `ij.macro.Interpreter`,
+        so it leaves the entry and stays in the queue.
+
+    Three numbers, three different populations, and a landing that moved all three by different
+    amounts is the first this queue has had.
+    """
+    live = cs.live_refusals()
+    for label in LANDED:
+        assert label not in live, label
+    assert "Edit..." not in live
+    assert "Startup Macros..." in live
+    assert "Interactive Interpreter..." in live
+    assert len(live) == 126
+
+
+def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
+    """The two vocabulary invariants, asked of this landing specifically.
+
+    This ticket declares **no** new mechanism name and retires none: everything the class was
+    standing in front of was either already an entry (`ij.macro.Interpreter`) or is below no
+    row at all. `tests/test_command_registry.py` asserts both directions over the whole tree;
+    what is asserted here is that this ticket is the case where they are trivially true, which
+    is worth pinning because the ticket *could* have moved the alphabet and did not.
+    """
+    live = cs.live_refusals()
+    for label, sentence in live.items():
+        assert cs.mechanism_named(sentence) is not None, label
+    declared = {name for name, _ in cs.MECHANISM_NAMES}
+    used = {cs.mechanism_named(sentence) for sentence in live.values()}
+    assert used <= declared
+    assert len(declared) == 48, "unmoved by this ticket"
+
+
+# ===========================================================================
+# 8. The census pins
+# ===========================================================================
+
+def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
+    """`tools/port_barrier.py`'s three constants, and the ledger above each says which way.
+
+    Two modules arrive (`ij1/editor.py`, `ui/editor.py`) and three refusing definitions leave:
+    `NewPlugin.create_table`, `NewPlugin.create_plugin` and `Compiler.edit`.
+    `ij1/editor.refuse` is the one arriving raiser, so `REFUSING_DEFS` moves by **two**.
+
+    **`WHOLE_BODY_REFUSALS` does not move at all, and the cancellation is exact**: the one
+    departing whole-body refusal is `NewPlugin.create_table` — a docstring and a raise — and
+    the one arriving is `editor.refuse`, which is the same shape. `create_plugin` and
+    `Compiler.edit` both compute above their raise and were never in that subset. A pin that
+    does not move is not evidence that nothing moved, which is #493's finding read here as a
+    reason to name both sides rather than to leave the constant alone.
+    """
+    assert port_barrier.MODULES == 255
+    assert port_barrier.REFUSING_DEFS == 295
+    assert port_barrier.WHOLE_BODY_REFUSALS == 98
+
+
+def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
+    """`tools/silent_arms.py`'s `ROW_EXPOSURE` — an upper bound on rows that run past a
+    named absence, which is what a landing of seven rows over a class with seven named
+    absences moves."""
+    assert silent_arms.ROW_EXPOSURE == 134
+
+
+def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
+    """`docs/wayfinder/mechanism-reach.tsv`'s digest, and the `NARROW` tuple beside it.
+
+    This ticket declares no mechanism name and retires none, so `mechanism_reach.SITES` has
+    nothing to gain or lose; what moves is the `sealed` reading, which stops where PyFiji has
+    built the method *and everything it needs* — and this ticket built a window three classes
+    of row reach through.
+    """
+    asset = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
+    assert asset.is_file()
+    assert mechanism_reach.digest(asset.read_text(encoding="utf-8")) == mechanism_reach.DIGEST
+    assert MECHANISM not in mechanism_reach.NARROW, (
+        "the entry this ticket paid is the broadest there is, not a narrow one")

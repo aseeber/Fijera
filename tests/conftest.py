@@ -340,6 +340,35 @@ def _no_leaked_text_window_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_editor_door():
+    """Shut `ij.plugin.frame.Editor`'s door after every test
+    ([#495](https://github.com/aseeber/PyFiji/issues/495)).
+
+    `_no_leaked_text_window_door`'s hazard one seam over, and with a **wider** reach than that
+    one had when it was written: `editor.show_listener` is the door seven menu labels come
+    through — six rows of `ij.plugin.NewPlugin` and `Plugins ▸ Macros ▸ Edit...` — so any
+    module that builds a `MainWindow` leaves it installed for every test after it, and the
+    first one to run `Plugins ▸ New ▸ JavaScript` would open a real Qt window on somebody's
+    desktop off a command thread.
+
+    **Nine statics go with it**, which is more than either earlier door had to clear.
+    `editor.reset()` is the one call: `_instance` is the most recently activated editor,
+    `_n_windows`/`_xoffset`/`_yoffset` are the cascade `positionWindow` walks and a test that
+    opens two editors leaves the next test's first one ten pixels along, and `_default_dir` is
+    what `ij1/compiler.open:251` writes on every successful pick — so a test that drives
+    `Edit...` would otherwise seed the *next* test's chooser.
+
+    The door first and the statics after, which is `_no_leaked_text_window_door`'s order and
+    its reason: nothing should be able to open a window between the two statements.
+    """
+    from pyfiji.ij1 import editor
+
+    yield
+    editor.show_listener = None
+    editor.reset()
+
+
+@pytest.fixture(autouse=True)
 def _no_launch_off_this_suite():
     """Nothing in this suite opens an Explorer window or a browser tab.
 

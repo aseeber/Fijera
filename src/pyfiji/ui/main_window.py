@@ -14,9 +14,9 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
-from pyfiji.ij1 import (command_finder, executer, gui, image_canvas, image_plus,
-                        imagej, line_width_adjuster, macro_installer, menus,
-                        paste_controller, text_window)
+from pyfiji.ij1 import (command_finder, editor, executer, gui, image_canvas,
+                        image_plus, imagej, line_width_adjuster, macro_installer,
+                        menus, paste_controller, text_window)
 from pyfiji.ij1 import toolbar as ij1_toolbar
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -334,6 +334,15 @@ class MainWindow(QWidget):
         # not a row's window, it is a window five rows build and `ResultsTable.show` will be
         # the next caller.
         text_window.show_listener = self._open_text_window
+        # The tenth seam, and the **third window class** under the same mechanism name:
+        # `ij.plugin.frame.Editor` ([#495](https://github.com/aseeber/PyFiji/issues/495)),
+        # which *is* a `PlugInFrame` subclass where `ij.text.TextWindow` is not. It shares
+        # `Marshal.plug_in_frame` for the reason the paragraph above gives — the payload is a
+        # factory — and the four constructor arguments are closed over in
+        # `_open_editor`. **Seven labels and a second caller outside the menu**: six rows of
+        # `ij.plugin.NewPlugin`, `Plugins ▸ Macros ▸ Edit...`, and `ij.io.Opener`'s text arm
+        # at `Opener.java:139-141`, which is not transcribed.
+        editor.show_listener = self._open_editor
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1053,6 +1062,25 @@ class MainWindow(QWidget):
 
         return self._open_plug_in_frame(
             lambda parent: TextWindow(title, headings, lines, width, height, parent))
+
+    # -- ij.plugin.frame.Editor's far end, for #495 -------------------------
+    def _open_editor(self, rows, columns, font_size, options):
+        """`editor.show_listener` — the seam every `ij.plugin.frame.Editor` comes through.
+
+        `new Editor(rows, columns, fontSize, options)` (`Editor.java:133-176`), built on the
+        GUI thread through the slot `_open_plug_in_frame` owns. `_open_text_window`'s shape
+        exactly, and the third class to take it: the payload is a factory, so a window with
+        four constructor arguments needs no second signal and no bookkeeping here.
+
+        Unlike `TextWindow`, this one **is** a `ui/plug_in_frame.PlugInFrame`, so the slot's
+        name fits it for the first time since #330 — the sentence one screen up that says the
+        name is now wider than its one class is still right and is now right about two of the
+        four users rather than one of three.
+        """
+        from pyfiji.ui.editor import Editor
+
+        return self._open_plug_in_frame(
+            lambda parent: Editor(rows, columns, font_size, options, parent))
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

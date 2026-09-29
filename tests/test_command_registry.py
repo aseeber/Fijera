@@ -552,9 +552,22 @@ def test_no_declared_mechanism_is_dead_vocabulary():
 def test_the_patterns_are_disjoint_over_every_live_refusal():
     """Exactly one pattern matches each refusal, so today's ranking cannot depend on order.
 
+    **And that label lands on `ij.macro.Interpreter` after all, as of
+    [#495](https://github.com/aseeber/PyFiji/issues/495)** — not because the tie-break changed
+    but because the *sentence* did. That ticket built `ij.plugin.frame.Editor`, so all three
+    statements of `SimpleCommands.java:214-218` run and the old sentence became ADR 0018's lie;
+    the new one names the interpreter `create` routes `INTERACTIVE_NAME` into, and it matches
+    one pattern exactly as the one it replaced did.
+
+    So the reading this test was written to correct turns out to have been right about the
+    *destination* and wrong about the *mechanism*: the label does belong on the interpreter,
+    and it got there by somebody building the window rather than by an ordering rule. The
+    assertion below is kept with the name flipped, because what it pins is that this label's
+    bucket is decided by one matching pattern and never by the tuple's order.
+
     Written because the first draft of `MECHANISM_NAMES`' comment claimed the opposite —
     that `Interactive Interpreter...` needed first-match-wins to land on the window rather
-    than on `ij.macro.Interpreter`. It does not: its sentence names *"the Script Editor —
+    than on `ij.macro.Interpreter`. It did not, for four hundred tickets: its sentence names *"the Script Editor —
     `ij.plugin.frame.Editor`'s `INTERACTIVE_NAME` window"* and never the interpreter, and
     this test is what said so. The tie-break is still declared and still tested, one test
     down, against a sentence that really does name two.
@@ -566,7 +579,7 @@ def test_the_patterns_are_disjoint_over_every_live_refusal():
     assert all(len(names) == 1 for names in ambiguous.values()), \
         {k: v for k, v in ambiguous.items() if len(v) != 1}
     assert cs.mechanism_named(live["Interactive Interpreter..."]) \
-        == "a non-image top-level window"
+        == "ij.macro.Interpreter"
 
 
 def test_first_match_wins_when_two_patterns_do_compete():
@@ -1503,7 +1516,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # of them new. So a fall of one in this figure came with a rise of four in
     # `len(MECHANISM_NAMES)` — the two numbers move independently and this is the sharpest
     # case of it the queue has had. `tests/test_analyze_tools_rows.py` pins the other one.
-    assert sum(counts) == len(live) == 133, (
+    # **133 -> 126 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, the largest
+    # single-ticket fall this figure has had and the second departure in this block. Seven
+    # labels leave: six rows of `ij.plugin.NewPlugin` and `Plugins ▸ Macros ▸ Edit...`, all of
+    # them behind `ij.plugin.frame.Editor`, which is the third of the seven window classes
+    # under `a non-image top-level window`.
+    #
+    # **Seven left the queue and the class's group fell by eight**, which is an arithmetic no
+    # line above this one produces. The eighth is `Startup Macros...`, which stopped naming
+    # ij1's `Editor` and started naming Fiji's Script Editor -- a *re-filing* inside one
+    # mechanism entry, because `MECHANISM_NAMES`' pattern for that entry is an alternation
+    # covering both. Its own committed cell is what said the sentence was wrong: `after = -`,
+    # no `wins=` term, so no window ever entered `WindowManager`. A label can therefore leave a
+    # class's group without leaving this figure, and nothing in this block had recorded that.
+    #
+    # `len(MECHANISM_NAMES)` is **unmoved at 48**, which is the opposite of #493's entry above
+    # and worth the contrast: that ticket fell by one and grew the alphabet by four, this one
+    # falls by seven and grows it by none. Everything `ij.plugin.frame.Editor` was standing in
+    # front of was either already an entry (`ij.macro.Interpreter`) or below no row at all.
+    assert sum(counts) == len(live) == 126, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1686,7 +1717,31 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # joined a mechanism without moving a file.
     sources = {name for sentence in live.values()
                for name in re.findall(r"\b(\w+\.java):", sentence)}
-    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Editor.java",
+    # **`Editor.java` leaves and `Opener.java` arrives with
+    # [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the swap is one label's.
+    # `Editor.java` had been here since #294, cited by every `NewPlugin` sentence for
+    # `:133-135` — the line that feeds `WindowManager` — and by `Compiler`'s `edit` and
+    # `errors`. All of those are gone: six rows run, `Edit...` runs, and `errors` is below a
+    # `javac` this install cannot reach. What is left citing this ticket's class is nothing,
+    # which is the first time a file has left this set by being **built** rather than by a
+    # sentence being reworded.
+    #
+    # `Opener.java:139-141` arrives in `Startup Macros...`' rewritten sentence, and it is the
+    # rule's ordinary case read at an unusual site: the arm stops in ij1's *caller* two classes
+    # away from the refusing one (`Commands.java:167` -> `IJ.open` -> `Opener`), which is
+    # #305's `Commands.java` shape, and the line is owed because a reader can open it and see
+    # the `new Editor(path)` the patcher jumps over. The sentence names Fiji's Script Editor
+    # with **no** file, for `ImageRoi.java`'s reason: the pinned tree has no line of it.
+    # **`Editor.java` returns and `TextPanel.java` arrives with #495**, both out of one
+    # sentence: `ij.plugin.TextWriter`'s, which is the only live refusal left naming this
+    # ticket's class. It cites `TextPanel.java:1010-1077` and `Editor.java:1315-1344` — the two
+    # `saveAs` methods `saveText`'s two arms reach — and both are lines a reader can now open
+    # beside a Python file that has the class and not the method, which is #327's
+    # `ResultsTable.java` rule exactly. So `Editor.java` leaves this set as a *window* citation
+    # and comes back on the same commit as a *writer* citation, which is the sharpest thing
+    # this set has said about what a citation is for.
+    assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Opener.java",
+                       "Editor.java", "TextPanel.java",
                        "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
                        "RoiProperties.java", "Commands.java", "ImageWindow.java",

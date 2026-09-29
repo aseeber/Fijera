@@ -243,10 +243,24 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # the narrower count is unmoved because `ij.text.TextWindow` is a class nothing in this
     # port extends. The four that stay in the entry name it through a constructor call too;
     # `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` is why they stayed.
-    assert len(on_entry) == 31
+    # **31 -> 23 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, which builds
+    # `ij.plugin.frame.Editor` and takes eight labels out of this entry -- six rows of
+    # `ij.plugin.NewPlugin`, this submenu's own `Edit...`, and `Interactive Interpreter...`,
+    # which is re-filed onto `ij.macro.Interpreter` rather than freed. The claim this assertion carries
+    # is unchanged: the entry holds more labels than it holds window constructors, and it does
+    # so more sharply now than before, because the class that left had ten labels over one
+    # constructor.
+    assert len(on_entry) == 23
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
     assert len(at_super) == 12
-    assert "Edit..." in on_entry and "Edit..." not in at_super
+    # `Edit...` was this submenu's own member of the entry and joined it through a constructor
+    # call rather than a `super(` — it is gone with
+    # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
+    # this entry and the second to leave it without a `super(`. Kept as the negative, because
+    # the claim the positive made is the one the arithmetic above now carries: the wider count
+    # falls and the narrower does not, twice running, because both departures named a class
+    # nothing in this port extends.
+    assert "Edit..." not in on_entry and "Edit..." not in at_super
     assert RECORD in at_super
     assert RUN not in on_entry
 
@@ -968,7 +982,12 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `Executer`. So the ratio falls for the plainest possible reason, and the sixth
     # relationship above keeps its count while a seventh kind of module arrives: one with
     # nothing to say about recording at all.
-    assert (recorder_hits, total) == (53, 253)
+    # `total` is `port_barrier.MODULES`, which #495 moves 253 -> 255 with `ij1/editor.py` and
+    # `ui/editor.py`. `recorder_hits` is unmoved at 53: neither new module names `Recorder`,
+    # because `Editor`'s two `IJ.recording()` sites are in `close` and `saveAs`, and the first
+    # is inherited from `ui/plug_in_frame.py` -- which already counts -- while the second is
+    # below `ij.io.SaveDialog`'s editor arm and is not transcribed.
+    assert (recorder_hits, total) == (53, 255)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1050,7 +1069,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # of the **tree**, and a widget module can name `ij.macro.Interpreter` for exactly the
     # reason a transcription module can. Read both pins as **modules that mention the class**:
     # the eighth restatement, and the first where the module is not a transcription at all.
-    assert interpreter_hits == 36
+    # **36 -> 38 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and both
+    # arrivals are one class split across two directories — `ij1/editor.py` and
+    # `ui/editor.py`. That is the eighth restatement read a step further: the pin is a census
+    # of the *tree*, and a class whose transcription is two modules contributes two mentions
+    # for one class. `ij.macro.Interpreter` is what the editor's Macros menu (thirteen items)
+    # and Debug menu (seven) stand on, so the mention is a named absence in the module half and
+    # a raise in the window half — two shapes, one class, and this pin counts modules.
+    assert interpreter_hits == 38
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1170,7 +1196,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # 12 for the first time in this block, and the reason is the reading the paragraph above
     # gives from the other side: the two counts are of *mentions*, and a mention is authored by
     # whatever a module has to explain.
-    assert (before, before_interp) == (43, 31)
+    # **31 -> 33 with [#495](https://github.com/aseeber/PyFiji/issues/495)** while `before`
+    # stays at 43, which is the same mirror the paragraph above describes, arriving twice in a
+    # row from the other direction: `ij1/editor.py` and `ui/editor.py` both name
+    # `ij.macro.Interpreter` and neither names `Recorder`. So the gap narrows to **10**, and it
+    # has now narrowed on two consecutive landings for one reason — the tree has started
+    # building the windows that scripts live in, and a window that hosts an interpreter has
+    # something to say about the interpreter and nothing to say about recording.
+    assert (before, before_interp) == (43, 33)
     assert recorder_hits > interpreter_hits
 
 

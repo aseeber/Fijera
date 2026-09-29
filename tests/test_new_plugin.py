@@ -1,19 +1,23 @@
 """`ij.plugin.NewPlugin`'s nine rows, against the recorded cells and against the source.
 
 The headline is `test_the_reference_cells`: each of the nine rows is run on both of the effect
-reference's specimens, and the window the row would have opened is compared to the one Fiji
-recorded in `docs/wayfinder/command-effects.tsv`. Eighteen comparisons, no display, no Fiji, and
-no `ij.plugin.frame.Editor` — because the whole of the comparison is the **name**, which is what
-the measured install's patched `createMacro` branches on and what ij1's `Editor` puts in its
-title bar.
+reference's specimens, and the window the row opens is compared to the one Fiji recorded in
+`docs/wayfinder/command-effects.tsv`. Eighteen comparisons, no display and no Fiji — because
+the whole of the comparison is the **name**, which is what the measured install's patched
+`createMacro` branches on and what ij1's `Editor` puts in its title bar.
 
-That is the strongest assertion available to a class where no row runs. PyFiji cannot open the
-window, so it cannot reproduce the cell; what it can do is compute the one value the cell's
-content is a function of, and be checked against six recorded titles and three recorded
-silences. The three silences are the assertion that matters, because a transcription of ij1
-alone would predict a window for all nine — see `new_plugin`'s module docstring for
-`ij1-patcher`'s rewrite and [#172](https://github.com/aseeber/PyFiji/issues/172) for the
-measurement.
+**Six of the nine now open that window** ([#495](https://github.com/aseeber/PyFiji/issues/495)),
+so this file's evidence changed shape without changing what it grades: it used to compute the
+name and catch a refusal, and it now reads the name `create` was handed. The three that still
+refuse are the three `ij1-patcher` diverts into Fiji's Script Editor, and they remain the
+assertion that matters — a transcription of ij1 alone would predict a window for all nine. See
+`new_plugin`'s module docstring for the rewrite and
+[#172](https://github.com/aseeber/PyFiji/issues/172) for the measurement.
+
+**The window is a double here and a `ui/editor.Editor` in `tests/test_editor.py`.** This file
+asserts what `createMacro` *computes and hands over*; that one asserts what the window does
+with it. Keeping the double means this file needs no `QApplication`, which is the same split
+`tests/test_command_lister.py` and `tests/test_text_window.py` already make.
 """
 from __future__ import annotations
 
@@ -24,7 +28,7 @@ import sys
 
 import pytest
 
-from pyfiji.ij1 import executer, macro, new_plugin
+from pyfiji.ij1 import editor, executer, macro, new_plugin, text_window
 from pyfiji.ij1.shortfall import NotTranscribed
 
 EFFECTS = pathlib.Path(__file__).resolve().parents[1] / "docs" / "wayfinder" / \
@@ -52,13 +56,53 @@ ROWS = (
 DIVERTED_SUFFIXES = (".txt", ".ijm")
 
 
+class FakeEditor:
+    """A stand-in for `ui/editor.Editor`, recording the four constructor arguments and
+    whatever `create` is handed.
+
+    `editor.show_listener`'s contract is *return an object*, not *return that class* — the
+    same protocol-rather-than-class shape `ij1/text_window.is_text_window` argues for — so a
+    double is admissible and is what keeps this file free of Qt. What it must **not** do is
+    reimplement anything: it records and nothing else, and every claim about what the window
+    does with these values is `tests/test_editor.py`'s.
+    """
+
+    def __init__(self, rows, columns, font_size, options):
+        self.rows, self.columns = rows, columns
+        self.font_size, self.options = font_size, options
+        self.created = None
+
+    def create(self, name, text):                                  # Editor.java:284
+        self.created = (name, text)
+
+
 @pytest.fixture(autouse=True)
 def statics():
-    """`showDialog` writes four module statics, so every test starts from ij1's initial four."""
+    """`showDialog` writes four module statics, so every test starts from ij1's initial four.
+
+    **And the editor's door is opened here**, because six of the nine rows walk through it as
+    of #495 and `tests/conftest.py`'s `_no_leaked_editor_door` shuts it again after every test.
+    `opened` below is the list of doubles this file's tests read.
+    """
     new_plugin.reset()
+    editor.reset()
+    del opened[:]
+    editor.show_listener = _listener
     yield
     macro.set_options(None)
+    editor.show_listener = None
     new_plugin.reset()
+    editor.reset()
+
+
+#: Every `FakeEditor` the door made during one test, in order.
+opened = []
+
+
+def _listener(rows, columns, font_size, options):
+    window = FakeEditor(rows, columns, font_size, options)
+    opened.append(window)
+    return window
 
 
 def reference_rows():
@@ -87,18 +131,28 @@ def windows_added(row, which):
 def name_for(arg):
     """The name `createMacro` finally hands `:99-100`, for one argument.
 
-    The refusal is what carries it out: `create_macro` computes the name, writes it to
-    `self.name` and then raises, so a caller that catches the raise reads the same value ij1's
-    `ed.create` would have been passed.
+    **Two ways out and the argument decides which**, which is this class's whole split: six
+    arguments reach `:100` and the double records the name, and three are diverted above `:88`
+    and raise, leaving the name in `self.name` — where, for those three, `:91-98` would have
+    changed nothing anyway (`Untitled.txt` is `TEXT_FILE`, `Macro.ijm` already ends `.ijm`,
+    `Circle_Tool.txt` is `TEMPLATE` and matches neither rename arm).
+
+    It used to be one way out, because all nine raised. The helper now reads the value ij1's
+    `ed.create` was *actually* passed rather than the value it would have been passed, which is
+    a stronger reading of the same claim.
     """
+    del opened[:]
     plugin = new_plugin.NewPlugin()
     macro.set_options("pyfiji-suppresses-the-dialog")
     try:
-        with pytest.raises(NotTranscribed):
+        try:
             plugin.run(arg)
+        except NotTranscribed:
+            return plugin.name
     finally:
         macro.set_options(None)
-    return plugin.name
+    assert opened, arg
+    return opened[-1].created[0]
 
 
 # ---------------------------------------------------------------------------
@@ -198,10 +252,10 @@ def test_the_text_arm_catches_text_plus_dialog_because_it_is_a_startswith():
     """
     plugin = new_plugin.NewPlugin()
     macro.set_options("pyfiji-suppresses-the-dialog")
-    with pytest.raises(NotTranscribed):
-        plugin.run("text+dialog")
+    plugin.run("text+dialog")
     assert plugin.type == new_plugin.TEXT_FILE
     assert plugin.name == "Untitled", "the dialog's own default, not `Untitled.txt`"
+    assert opened[-1].created[0] == "Untitled", "and it is what the window was named"
 
 
 def test_the_alt_key_arm_is_transcribed_and_unreachable():
@@ -246,13 +300,18 @@ def test_the_table_arm_is_not_this_class_s_row_and_needs_a_text_window():
     (`ResultsTable.java:1097-1139`), and the window is one statement inside that arm.
     `tests/test_text_window.py` §7 accounts for this label and its six siblings.
     """
+    made = []
     plugin = new_plugin.NewPlugin()
     macro.set_options("pyfiji-suppresses-the-dialog")
-    with pytest.raises(NotTranscribed) as raised:
+    text_window.show_listener = lambda *a: made.append(a) or object()
+    try:
         plugin.run("table")
+    finally:
+        text_window.show_listener = None
     assert plugin.type == new_plugin.TABLE
-    assert "ij.text.TextWindow" in str(raised.value)
     assert "Table" in plugin.name
+    # `:104` — `new TextWindow(name, "", tableWidth, tableHeight)`, and the two statics.
+    assert made == [("Table", "", None, 350, 250)]
 
 
 def test_an_unrecognised_argument_reaches_createPlugin_and_is_not_a_silent_no_op():
@@ -264,12 +323,14 @@ def test_an_unrecognised_argument_reaches_createPlugin_and_is_not_a_silent_no_op
     **visible** rather than swallowed.
     """
     plugin = new_plugin.NewPlugin()
-    with pytest.raises(NotTranscribed) as raised:
-        plugin.run("no-such-argument")
+    plugin.run("no-such-argument")
     assert plugin.name == "Converted_Macro.java"
-    assert "IJ.runPlugIn" in str(raised.value)
     assert "public class Converted_Macro implements PlugIn {" in plugin.source
     assert "no-such-argument" in plugin.source
+    # `:129` hands `pluginName`, the value before `:111-112`'s rename — identical here because
+    # the argument already ends `.java`, and `tests/test_editor.py` §4 drives the case where
+    # the two differ.
+    assert opened[-1].created == ("Converted_Macro.java", plugin.source)
 
 
 def test_createPlugin_is_unreachable_from_every_one_of_the_nine_rows():
@@ -288,8 +349,10 @@ def test_createPlugin_is_unreachable_from_every_one_of_the_nine_rows():
             new_plugin.NewPlugin.create_plugin = (
                 lambda self, n, t, m: entered.append((n, t, m)))
             macro.set_options("pyfiji-suppresses-the-dialog")
-            with pytest.raises(NotTranscribed):
+            try:
                 plugin.run(arg)
+            except NotTranscribed:
+                pass                      # the three the patcher diverts, above `:88`
         finally:
             new_plugin.NewPlugin.create_plugin = original
             macro.set_options(None)
@@ -327,11 +390,12 @@ def test_the_bitmask_is_computed_before_the_rename_and_the_four_templates_prove_
     """
     for arg in ("plugin", "frame", "plugin-tool", "filter"):
         plugin = new_plugin.NewPlugin()
-        with pytest.raises(NotTranscribed):
-            plugin.run(arg)
+        plugin.run(arg)
         assert plugin.name.endswith(".java"), "renamed by :91-92"
         assert plugin.editor_options == new_plugin.MENU_BAR
         assert new_plugin.editor_options(plugin.name) == new_plugin.MENU_BAR
+        # And `:88` really was handed that value, not the post-rename one.
+        assert opened[-1].options == new_plugin.MENU_BAR
 
 
 def test_monospaced_and_the_menu_bar_are_the_two_bits_the_dialog_can_move():
@@ -431,34 +495,61 @@ def test_the_tab_substitution_runs_over_the_methods_argument_too():
     assert "    IJ.log(\"hi\");\n" in generated
 
 
-def test_the_template_resource_is_absent_and_says_so_as_a_value():
-    """`:90` reads out of `ij.jar` and PyFiji has none, so `:99`'s null test stays live.
+def test_the_four_template_rows_carry_the_resource_into_create():
+    """`:90` reads out of `ij.jar`; [#495](https://github.com/aseeber/PyFiji/issues/495) ships
+    the four files this class can ask for and `:99`'s null test stays live for the rest.
 
-    Returning ij1's own not-found value rather than raising is what keeps the five rows that
-    need it able to name **both** the resource and the window; a raise here would have stopped
-    at the first and hidden the second.
+    This test used to assert the opposite — that every name came back `None` and that five rows
+    named the resource in their refusal. The decision was priced as costless in
+    `new_plugin._template`'s own docstring and stopped being costless the moment a window
+    existed: `:99` skips `ed.create` on a null, so a missing resource is four rows opening no
+    window at all rather than four rows opening an empty one.
+    """
+    for arg, resource in (("plugin", "My_Plugin.src"), ("frame", "Plugin_Frame.src"),
+                          ("plugin-tool", "Prototype_Tool.src"),
+                          ("filter", "Filter_Plugin.src")):
+        del opened[:]
+        plugin = new_plugin.NewPlugin()
+        plugin.run(arg)
+        text = new_plugin._template(resource)
+        assert text is not None and text
+        assert opened[-1].created[1] == text, arg
+
+
+def test_the_resource_macro_tool_needs_is_the_one_that_is_not_shipped():
+    """`Circle_Tool.txt` — the fifth name `:90` can be asked for, and the only one still absent.
+
+    Its row is diverted by the patcher, so the resource sits below a window this port does not
+    owe; the refusal names both, which is what the split this file measures is for. The null is
+    also what keeps `:99`'s test a live test against a value rather than a dead branch.
     """
     assert new_plugin._template("Circle_Tool.txt") is None
-    for arg in ("macro-tool", "plugin", "frame", "plugin-tool", "filter"):
+    plugin = new_plugin.NewPlugin()
+    with pytest.raises(NotTranscribed) as raised:
+        plugin.run("macro-tool")
+    assert "openFromIJJarAsString" in str(raised.value)
+    assert "Script Editor" in str(raised.value)
+
+
+def test_the_rows_that_need_no_resource_do_not_claim_one():
+    """The other side of the same split: a sentence naming a gap a row has not got is a lie
+    about the row, and `text`, `macro` and `text+dialog` are `TEXT_FILE` or `MACRO` rather than
+    TEMPLATE.
+
+    Only the two diverted ones still have a sentence to read; `text+dialog` runs, so what is
+    asserted for it is that `create_macro` never reached `_template` at all.
+    """
+    for arg in ("text", "macro"):
         plugin = new_plugin.NewPlugin()
         with pytest.raises(NotTranscribed) as raised:
             plugin.run(arg)
-        assert "openFromIJJarAsString" in str(raised.value)
-
-
-def test_the_four_rows_that_need_no_resource_do_not_claim_one():
-    """The other side of the same split: a sentence naming a gap a row has not got is a lie
-    about the row, and these four are `TEXT_FILE`, `MACRO` or `JAVASCRIPT` rather than TEMPLATE.
-    """
-    for arg in ("text", "macro", "javascript", "text+dialog"):
-        plugin = new_plugin.NewPlugin()
-        macro.set_options("pyfiji-suppresses-the-dialog")
-        try:
-            with pytest.raises(NotTranscribed) as raised:
-                plugin.run(arg)
-        finally:
-            macro.set_options(None)
         assert "openFromIJJarAsString" not in str(raised.value)
+    del opened[:]
+    plugin = new_plugin.NewPlugin()
+    macro.set_options("pyfiji-suppresses-the-dialog")
+    plugin.run("text+dialog")
+    assert plugin.type == new_plugin.TEXT_FILE
+    assert opened[-1].created == ("Untitled", ""), "`:87`'s empty string, never a resource"
 
 
 # ---------------------------------------------------------------------------
@@ -602,25 +693,40 @@ def test_get_editor_is_none_and_that_is_a_shape_ij1_produces():
 # ---------------------------------------------------------------------------
 # 5. the registration, and the promise each row makes
 # ---------------------------------------------------------------------------
-def test_all_nine_labels_are_registered_as_mechanism_gaps():
-    """`executer.MECHANISM_GAPS` is filled by the walk out of this module's `MENU_GAPS`."""
-    executer.register_menu_rows()
-    for _arg, label in ROWS:
-        assert label in new_plugin.MENU_GAPS
-        assert executer.MECHANISM_GAPS[label] == new_plugin.MENU_GAPS[label]
-    assert len(new_plugin.MENU_GAPS) == 9
+def test_the_nine_labels_are_three_gaps_and_six_rows_and_nothing_else():
+    """`executer.MECHANISM_GAPS` and `executer`'s row registry, filled by the walk.
 
-
-def test_this_module_declares_no_rows_that_run():
-    """The first module in the package with `MENU_GAPS` and no `MENU_ROWS`.
-
-    Asserted rather than left implicit because `executer._register_module` returns early when
-    both `MENU_ROWS` and `MENU_ANY_ARGUMENT` are absent, and a `MENU_ROWS` added here without a
-    `MENU_COMMAND` would be silently registered as nothing at all.
+    This module was **the first in the package to declare `MENU_GAPS` and no `MENU_ROWS`**, and
+    its own docstring made a section of it — *"a class where no row runs is what
+    `MECHANISM_GAPS`' rule looks like at its limit"*. It declares both from
+    [#495](https://github.com/aseeber/PyFiji/issues/495), and the line between them is drawn by
+    the **install** rather than by the port: the three that stay are the three ij1-patcher
+    diverts.
     """
-    assert not hasattr(new_plugin, "MENU_ROWS")
-    assert not hasattr(new_plugin, "MENU_COMMAND")
+    executer.register_menu_rows()
+    labels = {label for _arg, label in ROWS}
+    assert set(new_plugin.MENU_GAPS) | set(new_plugin.MENU_ROWS) == labels
+    assert not set(new_plugin.MENU_GAPS) & set(new_plugin.MENU_ROWS)
+    assert len(new_plugin.MENU_GAPS) == 3 and len(new_plugin.MENU_ROWS) == 6
+    for label in new_plugin.MENU_GAPS:
+        assert executer.MECHANISM_GAPS[label] == new_plugin.MENU_GAPS[label]
+    for label in new_plugin.MENU_ROWS:
+        assert label not in executer.MECHANISM_GAPS
+
+
+def test_this_module_declares_a_command_for_the_rows_it_now_runs():
+    """`executer._register_module` returns early when both `MENU_ROWS` and `MENU_ANY_ARGUMENT`
+    are absent, and a `MENU_ROWS` without a `MENU_COMMAND` is `MisdeclaredRows`.
+
+    Asserted rather than left implicit for the reason the assertion it replaced gave: the
+    failure mode of getting this wrong is a row registered as nothing at all.
+    """
+    assert new_plugin.MENU_COMMAND is new_plugin.NewPlugin
     assert not hasattr(new_plugin, "MENU_ANY_ARGUMENT")
+    assert set(new_plugin.BUILT_LABELS) == set(new_plugin.MENU_ROWS)
+    # `IJ_Props.txt`'s own arguments, which is what `run` dispatches on.
+    expected = dict((label, arg) for arg, label in ROWS if label in new_plugin.MENU_ROWS)
+    assert new_plugin.MENU_ROWS == expected
 
 
 def test_every_sentence_names_a_mechanism_the_survey_has_vocabulary_for():
@@ -638,33 +744,45 @@ def test_every_sentence_names_a_mechanism_the_survey_has_vocabulary_for():
         assert command_survey.mechanism_named(sentence) is not None, arg
 
 
-def test_the_nine_sentences_split_three_and_six_by_the_window_they_name():
-    """Three name Fiji's Script Editor and six name ij1's `Editor`, and no row names both.
+def test_the_three_sentences_left_all_name_the_window_that_is_not_ij1_s():
+    """The split used to be three sentences against six; it is three sentences against six
+    **rows**, and every remaining sentence is on the Script Editor side.
 
-    The split is the module's finding, so it is asserted on the sentences as well as on the
+    The claim is the module's finding and it is asserted on the sentences as well as on the
     cells: a row moved to the wrong side would still pass `test_the_reference_cells` if its
-    *name* were right and its sentence wrong.
+    *name* were right and its sentence wrong. What changed with
+    [#495](https://github.com/aseeber/PyFiji/issues/495) is that the six no longer have
+    sentences to be wrong in.
     """
-    script_editor = {label for label, s in new_plugin.MENU_GAPS.items()
-                     if "Script Editor" in s}
-    ij1_editor = {label for label, s in new_plugin.MENU_GAPS.items()
-                  if "ij.plugin.frame.Editor" in s}
+    script_editor = set(label for label, s in new_plugin.MENU_GAPS.items()
+                        if "Script Editor" in s)
+    ij1_editor = set(label for label, s in new_plugin.MENU_GAPS.items()
+                     if "ij.plugin.frame.Editor" in s)
     assert script_editor == {"Text Window", "Macro", "Macro Tool"}
-    assert len(ij1_editor) == 6
-    assert not script_editor & ij1_editor
-    assert script_editor | ij1_editor == set(new_plugin.MENU_GAPS)
+    assert ij1_editor == set(), "the six that named it are rows now"
+    assert script_editor == set(new_plugin.MENU_GAPS)
 
 
-def test_the_name_table_covers_every_name_the_chain_can_produce_and_nothing_else():
-    """`_ARGUMENT_BY_NAME`, in both directions.
+def test_the_name_table_covers_every_diverted_name_and_nothing_else():
+    """`_ARGUMENT_BY_NAME`, in both directions, over the four names that still reach it.
 
-    A name `run` can produce and this table has not got is a `KeyError` at the refusal — the
-    row would crash instead of refusing. An entry no name reaches is a sentence nothing says,
-    which is `NO_FAITHFUL_FORM`'s rule applied to a smaller table.
+    A name `create_macro` can route here and this table has not got is a `KeyError` at the
+    refusal — the row would crash instead of refusing. An entry no name reaches is a sentence
+    nothing says, which is `NO_FAITHFUL_FORM`'s rule applied to a smaller table.
+
+    **The table fell from ten entries to four with
+    [#495](https://github.com/aseeber/PyFiji/issues/495)**, because `_refuse` moved to `:88`,
+    above the rename, and the six names below it open a window instead. So the membership test
+    is now the patcher's own predicate, asserted as such: every key ends `.txt` or `.ijm`, and
+    every name the chain produces that does **not** end in one of those is a row that runs.
     """
-    produced = {name_for(arg) for arg, _label in ROWS} | {"Untitled.ijm"}
-    assert produced == set(new_plugin._ARGUMENT_BY_NAME)
+    produced = set(name_for(arg) for arg, _label in ROWS) | {"Untitled.ijm"}
+    diverted = set(name for name in produced if name.endswith(DIVERTED_SUFFIXES))
+    assert diverted == set(new_plugin._ARGUMENT_BY_NAME)
+    assert len(new_plugin._ARGUMENT_BY_NAME) == 4
     assert set(new_plugin._ARGUMENT_BY_NAME.values()) <= set(new_plugin.NOT_TRANSCRIBED)
+    assert produced - diverted == {"Script.js", "My_Plugin.java", "Filter_Plugin.java",
+                                   "Plugin_Frame.java", "Prototype_Tool.java", "Untitled"}
 
 
 def test_the_nine_labels_are_labels_fiji_has():

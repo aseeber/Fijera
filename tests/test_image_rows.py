@@ -455,12 +455,32 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # it still names both the class and the mechanism, which is what keeps this row here.
     # `tests/test_text_window.py` §6 is the derivation and
     # `docs/wayfinder/text-window.md` §1 is the corrected prediction.
-    assert len(on_the_window) == 31
-    # The predicate is the survey's own and not a substring test, because some of the
-    # twenty-seven reach this name through the pattern's other two alternatives —
-    # `Script Editor` and `ControlPanel` — rather than through the phrase itself.
+    # **31 -> 23 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, the entry's
+    # second fall and by far its largest: `ij.plugin.frame.Editor` is the third of the seven
+    # window classes and the group with ten of the entry's labels. Seven rows run, one is
+    # re-filed inside the entry onto Fiji's Script Editor, and one -- `Interactive
+    # Interpreter...` -- leaves the entry altogether for `ij.macro.Interpreter`.
+    #
+    # **This row is not one of the nine**, for the reason the paragraph above gives about #483:
+    # its sentence says paying the window would not make it faithful. Two consecutive window
+    # classes have now been built and this row has been freed by neither, which is the claim
+    # the number beside it is worth keeping for.
+    assert len(on_the_window) == 23
+    # The predicate is the survey's own and not a substring test, because a label can reach
+    # this name through the pattern's other two alternatives — `Script Editor` and
+    # `ControlPanel` — rather than through the phrase itself.
+    #
+    # **1 -> 0 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one that
+    # left is `Interactive Interpreter...`: its sentence read *"the Script Editor —
+    # ij.plugin.frame.Editor's INTERACTIVE_NAME window"*, which reached this entry through the
+    # alternation alone, and the ticket re-pointed it at `ij.macro.Interpreter` because the
+    # window is built and the interpreter inside it is not. So every live member of this entry
+    # now spells the phrase, and the alternation is carried by nothing — which is a finding
+    # about the *vocabulary* rather than about any row, and the reason this is asserted as a
+    # count rather than as a set: a sentence added tomorrow that reaches the entry only
+    # through `Script Editor` moves this back to 1 and says so here.
     assert sum(1 for label in on_the_window
-               if "non-image top-level window" not in MECHANISM_GAPS[label]) == 1
+               if "non-image top-level window" not in MECHANISM_GAPS[label]) == 0
 
 
 # ------------------------------------------------- Properties...: where the click stops

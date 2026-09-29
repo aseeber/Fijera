@@ -118,13 +118,16 @@ NOT TRANSCRIBED, and every item is below one of the two rows or below no row at 
 ===================================================================================
 The block `tools/silent_arms.py` counts as this class's exposure.
 
-* **`ij.plugin.frame.Editor`** — `edit:46-47` and `showErrors:201-208`. The first is
-  `Edit...`'s whole refusal and is in `MENU_GAPS`; the second is `compile`'s error window and
-  is below the compiler.
-* **`Editor.setDefaultDirectory(dir)`** (`:251`), a static on that same absent class, which
-  `open` calls on **every** successful pick. `Edit...`'s measured cell cancels, so no committed
-  cell reaches it; named here because it is the one line of `open` that is not transcribed and
-  it is not reached from the refusal either.
+* ~~**`ij.plugin.frame.Editor`**~~ — `edit:46-47` and `showErrors:201-208`, and **both are
+  built as of [#495](https://github.com/aseeber/PyFiji/issues/495)**. `Edit...` was this
+  entry's whole `MENU_GAPS` claim and it leaves the mechanism queue with the window; the error
+  window is still unreachable, because `compile` above it refuses on `javac` and that is the
+  sentence it now answers with. The item is struck rather than deleted so that a reader of
+  #356, which put `Edit...` here, finds what happened to it.
+* ~~**`Editor.setDefaultDirectory(dir)`**~~ (`:251`), likewise: the static is
+  `ij1/editor.set_default_directory` and `open` calls it on **every** successful pick, exactly
+  where ij1 does. It was the one line of `open` that was not transcribed and there is no longer
+  one.
 * **`javac`, in all three of its shapes** — `CompilerTool.getDefault` (`:432-440`) and its two
   subclasses, `javax.tools.JavaCompiler` and `com.sun.tools.javac.Main`. `isJavac` (`:106-110`)
   is the predicate `compileAndRun:58` branches on and PyFiji's answer is *no compiler at all* rather
@@ -176,7 +179,7 @@ from __future__ import annotations
 
 import os
 
-from pyfiji.ij1 import generic_dialog, prefs
+from pyfiji.ij1 import editor, generic_dialog, prefs
 from pyfiji.ij1.ij import FONT10, URL2, IJ, add_separator, get_directory
 from pyfiji.ij1.open_dialog import OpenDialog
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -438,19 +441,13 @@ NOT_TRANSCRIBED = {
                 "at :273 spans two columns and wants 262px where the Target: label and its "
                 "field give 101 (generic_dialog.py:702-711), so landing this mechanism alone "
                 "does not turn the row green"),
-    # `:46-47`. The same window `commands.NOT_TRANSCRIBED["startup"]` and `new_plugin`'s six
-    # template rows name, reached here after a file chooser rather than after a path probe.
-    "edit": ("a non-image top-level window for ij.plugin.frame.Editor, which Compiler.edit:46 "
-             "asks IJ.runPlugIn for and :47 hands the chosen directory and file name to "
-             "(Compiler.java:44-49). The chooser above it is built, and its measured cell "
-             "never got past it: OpenDialog's three-argument constructor at :219 is "
-             "title-keyed with no path= fallback, so the dialog showed and the sweep's "
-             "dismisser cancelled it"),
-    # `:199-211`, below `compile`. No row on this install reaches it, so it names no
-    # mechanism the queue has to rank.
-    "errors": ("a non-image top-level window for ij.plugin.frame.Editor, which "
-               "Compiler.showErrors:201 opens in a monospaced font to print javac's "
-               "diagnostics (Compiler.java:199-211)"),
+    # **`edit` and `errors` are gone with
+    # [#495](https://github.com/aseeber/PyFiji/issues/495)**, which built
+    # `ij.plugin.frame.Editor`. `edit` was this module's `MENU_GAPS` entry for
+    # `Plugins ▸ Macros ▸ Edit...` and the row runs now; `errors` named the window
+    # `showErrors:201` opens for javac's diagnostics, and what stops that arm is `javac`
+    # below it, which is the sentence it would have had to become. Two entries out of one
+    # table on one landing, and only one of them was a row.
     # `:58`, `:106-110`, `:372-453`. The class's own name, and the arm the menu cannot reach.
     "javac": ("a Java compiler: CompilerTool.getDefault (Compiler.java:432-440) tries "
               "javax.tools.JavaCompiler and then com.sun.tools.javac.Main, and PyFiji has "
@@ -499,18 +496,31 @@ class Compiler:
         """edit, Compiler.java:44-49 — the chooser, then the window that is not here.
 
         `open` runs for real: `Edit...`'s whole difference from `Install...` is which of the
-        two three-argument `OpenDialog` sites it is. What it cannot do is `:46`.
+        two three-argument `OpenDialog` sites it is. `:46` was this row's whole refusal until
+        [#495](https://github.com/aseeber/PyFiji/issues/495) built
+        `ij.plugin.frame.Editor`, and it is two statements now.
 
         **A cancelled chooser returns without needing an editor at all** (`:45`'s `if`), and
-        that is the arm every committed cell of this row took — so the refusal below is
+        that is the arm every committed cell of this row took — so the two statements below are
         reached by a *successful* pick, which no reference in this repo has ever made on this
-        row. Transcribed in ij1's order rather than raising first, because the order is what
-        says the chooser is built: `macro_runner.run`'s note is the opposite case, where
-        refusing before the dialog was the honest place because nothing under it was.
+        row. The committed cell therefore grades the chooser and not the window, which is worth
+        saying out loud beside a landing: this label leaves the mechanism queue on the strength
+        of an arm its own reference never entered, and the arm is asserted by
+        `tests/test_editor.py` §5 driving `open` with a path instead.
+
+        **`ed.open` is handed the two statics and not two locals** (`:47`), because `open`
+        writes them at `:249-250` and ij1 reads them back here. A version that threaded the
+        pair through would agree today and would stop agreeing the first time `open`'s `else`
+        branch — the one that parses a path by hand — disagreed with `OpenDialog`'s split.
+
+        Returns the editor, which ij1 does not: its `edit` is `void` and drops the local. Kept
+        so that a test can assert the window's title without going through `WindowManager`,
+        which is `new_plugin.get_editor`'s reason one class over.
         """
         if self.open("", "Open macro or plugin"):               # :45
-            # `:46-47` — `IJ.runPlugIn("ij.plugin.frame.Editor", "")` and then `ed.open(dir, name)`.
-            raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED['edit']} yet")
+            ed = editor.open_editor()                           # :46
+            ed.open(_dir, _name)                                # :47
+            return ed
 
     def compile_and_run(self, path):
         """compileAndRun, Compiler.java:51-74 — down to the compiler, which is not here.
@@ -569,8 +579,11 @@ class Compiler:
            and it requires the index to be `> 0` — so a path beginning `/foo.java` is filed as
            directory `""` and name `/foo.java`. Transcribed as written.
 
-        `:251`'s `Editor.setDefaultDirectory(dir)` is the one line missing, and the module
-        docstring says why.
+        `:251`'s `Editor.setDefaultDirectory(dir)` was the one line missing and is here from
+        [#495](https://github.com/aseeber/PyFiji/issues/495). It is fired on every successful
+        pick including the `else` branch's, which is ij1's placement and not the obvious one:
+        a caller that passed a path never saw a chooser and still moves the editor's memory of
+        where files come from.
         """
         global _dir, _name
         if path == "":                                          # :217
@@ -604,7 +617,7 @@ class Compiler:
         if okay:                                                # :248
             _name = file_name                                   # :249
             _dir = directory                                    # :250
-            # `:251` — `Editor.setDefaultDirectory(dir)`, a static on the absent window class.
+            editor.set_default_directory(directory)             # :251
         return okay                                             # :253
 
     def show_dialog(self):
@@ -678,9 +691,28 @@ class Compiler:
 #: `sc.fiji.compat.Compile_and_Run` instead.
 #:
 #: **Two rows, two entries, two different mechanisms** — `ij.gui.MultiLineLabel` and
-#: `a non-image top-level window` — so this class costs the queue one new name and joins one
-#: it already had. The second is the queue's largest entry, at 24 labels before this row.
+#: `a non-image top-level window` — so this class cost the queue one new name and joined one
+#: it already had. The second was the queue's largest entry, at 24 labels when this row
+#: arrived and at 31 when [#495](https://github.com/aseeber/PyFiji/issues/495) built the
+#: window this row was waiting on. So the class is one row each way now: `Compiler...` refuses
+#: on a label widget and `Edit...` runs.
 MENU_GAPS = {
     "Compiler...": NOT_TRANSCRIBED["options"],           # IJ_Props.txt options04
-    "Edit...": NOT_TRANSCRIBED["edit"],                  # IJ_Props.txt macros03
 }
+
+#: The one row a click **runs**, `label -> argument`. `IJ_Props.txt`'s `macros03` is
+#: `"Edit...",ij.plugin.Compiler("edit")`.
+#:
+#: **A module that declared `MENU_GAPS` alone now declares both**, which is `writer.py`'s and
+#: `simple_commands.py`'s shape and is new here: the two rows of this class were behind two
+#: different mechanisms from the day #356 filed the second, and one of the two has landed.
+MENU_ROWS = {
+    "Edit...": "edit",                                   # IJ_Props.txt macros03
+}
+
+MENU_COMMAND = Compiler
+
+#: One label, so `executer.ROW_DECLARATIONS`' *"more than one label"* clause does not bite —
+#: declared anyway, because `command_survey.is_built` reads it per label and a single-row
+#: module that omits it is relying on a default rather than saying what it means.
+BUILT_LABELS = ("Edit...",)

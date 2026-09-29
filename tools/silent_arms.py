@@ -1067,7 +1067,25 @@ POPULATION_FLOOR = 350
 #: is a no-op in ij1 too whenever `IJ.getInstance()` is null. So the row joined the blind spot
 #: carrying nothing into it -- the bound is an upper bound and this is the arithmetic that
 #: makes it one.
-ROW_EXPOSURE = 133
+#: **133 -> 134 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, **seven** rows
+#: started running and the bound moved by **one** — which is the first landing in this ledger
+#: where the two numbers disagree by more than the rounding the entry above describes, and the
+#: disagreement is the finding rather than the arithmetic.
+#:
+#: `ij.plugin.frame.Editor` frees six rows of `ij.plugin.NewPlugin` and one of
+#: `ij.plugin.Compiler`. Six of the seven land on `ij1/new_plugin.py`, a module that was
+#: *already* exposed — `Text Window`, `Macro` and `Macro Tool` still refuse there, so the file
+#: has been inside this bound throughout and six more rows on it add nothing this count can
+#: see. The seventh is `Edit...` on `ij1/compiler.py`, whose other row `Compiler...` also still
+#: refuses; same shape, same nothing. What actually moves the number is the module `ij1/
+#: editor.py` itself, which names seven absences and carries no `MENU_GAPS` entry at all.
+#:
+#: So: **a bound that counts rows per exposed module is insensitive to a landing that frees
+#: rows inside modules it was already counting**, and the informative case the entry above
+#: wanted — a rise bigger than the labels freed — has an opposite it did not name. Both are
+#: uninformative and for opposite reasons, which is worth having written down before a later
+#: ticket reads a +1 against a seven-row landing as evidence the landing was small.
+ROW_EXPOSURE = 134
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
