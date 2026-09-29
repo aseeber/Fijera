@@ -1929,8 +1929,22 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: transcribed to its end and `run`'s raise moved thirty statements down to `:132`'s
 #: `ImagePlus.flatten`. One raiser before and one after — `_refuse` is shared by the method
 #: door and the row door, which is what keeps that move off both counts.
-MODULES = 249               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 291         # defs with a reachable-in-body `raise NotTranscribed`
+#: **[#407](https://github.com/aseeber/PyFiji/issues/407) adds one module and one refusing
+#: def — 249/291/95 → 250/292/95 — and the interesting half is again the one that did not
+#: move.** `ij1/surface_plotter.py` has a single raiser, `_refuse`, shared by the row door
+#: and the three method doors the way `stack_labeler`'s is; `WHOLE_BODY_REFUSALS` holds at
+#: 95 because `_refuse`'s body is a `raise` and one `f`-string and `claim_audit` counts it
+#: either way, so the figure moves with the *raiser* and not with the sites.
+#:
+#: **And `image_processor.get_line` lost a raise in the same commit**, which is why
+#: `REFUSING_DEFS` moves by one rather than by two. That function was written refusing its
+#: interpolated arm on the reading that `SurfacePlotter:144`'s `setInterpolate` could not
+#: survive `:145`'s `resize`; the reference measured the opposite — `ByteProcessor.
+#: createProcessor:141` carries the flag — so the arm is transcribed and the raise is gone.
+#: A landing that adds a module and a refusal while *retiring* one somewhere else is what
+#: keeps this pin from reading as a count of tickets.
+MODULES = 250               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 292         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

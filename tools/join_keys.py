@@ -878,10 +878,26 @@ POPULATION = {
     # asset and still move this figure by nothing at all. What decides it remains *whether the
     # gate is tallied per key*, and it is now known to be independent of how many tables a
     # landing brings as well as of how much those tables gate.
-    "sites": 135,
-    "groups": 110,
-    "files": 70,
-    "accumulators": 33,
+    # **#407 moves three of these four by one and `accumulators` by two**, which is the
+    # shape #355 first asked about and #389 retired as a rule — and this one lands on the
+    # side those entries said it would. `surface_plotter_survey.compare` keys `counts` and
+    # `gated` on `row["group"]` and `reasons` on a local sentence; the first two are
+    # `+= 1` tallies, so `_accumulates` claims them and the walk counts neither as a site.
+    # The one site is `read_env` over `surface-plotter-env.tsv`, the **twenty-ninth**
+    # consecutive `read_env` and the plainest shape there is: one new survey, one new env
+    # table, one site, one group, one file.
+    #
+    # What is new is the *reason* the two accumulators exist rather than one, and it is
+    # this row's own arithmetic: the gate is three whole cases out of fifteen and two
+    # single fields, so `gated` has to be keyed the same way `counts` is or the per-group
+    # line would report a group's cells without its exclusions. #445's entry above gated
+    # three single fields and a whole group and moved this figure by the same two, so the
+    # pair is now known to move together whenever a survey prints a per-group census with
+    # a gate in it — whatever the gate is made of.
+    "sites": 136,
+    "groups": 111,
+    "files": 71,
+    "accumulators": 35,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -979,8 +995,13 @@ POPULATION = {
     # tables. Each still keys on nothing, the same shape a thirtieth time running — the
     # shape is what has been constant here, not the increment, and this is the landing that
     # separates the two.
-    "measured": 105,
-    "tables": 105,
+    # **#407 moves them by one**, the forty-second, and the reference it brings keys on
+    # nothing the same way a thirty-first time running: `surface_plotter_survey.
+    # read_reference` is a bare `list(csv.DictReader(...))`, because the join back to a
+    # case is `(group, specimen, roi, case, field)` and the comparison walks the rows in
+    # file order rather than looking any of them up.
+    "measured": 106,
+    "tables": 106,
     "colliding": 1,
 }
 
@@ -1570,6 +1591,14 @@ KEYED = (
     # note there is the argument.
     Keyed('stack_labeler_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:stack-labeler-env.tsv'),
+    # [#407](https://github.com/aseeber/PyFiji/issues/407)'s one, the **twenty-ninth**
+    # consecutive `read_env` — and the first whose oracle drives a class with **no**
+    # `Prefs` reference anywhere in it. `SurfacePlotter.java` names neither `Prefs` nor
+    # `IJ_Prefs`, so `prefs.loaded` here is a witness about the *JVM* rather than about the
+    # class: `--measure` refuses the table when it is true, because a script that names
+    # `ij.ImagePlus` is one `new ImagePlus(String)` away from loading the file (#84).
+    Keyed('surface_plotter_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:surface-plotter-env.tsv'),
     # The other is the first join in this table whose key is **three** columns of a
     # reference and whose reader is not a `read_*`. `asked_by_case` builds
     # `(group, case, specimen) -> the asked cell` so that `agrees` can ask, of a cell
