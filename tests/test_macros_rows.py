@@ -959,7 +959,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # names the class to say the call is a **no-op in this port**. The ratio moved for the
     # first time in four landings (52/250 -> 53/252), and it moved because of the module that
     # is not the row's.
-    assert (recorder_hits, total) == (53, 252)
+    # **#375 moves the denominator by one and the numerator by nothing** (53/252 -> 53/253),
+    # which is the commonest shape on this list and is worth one line because of *why* it is
+    # common here. `ij1/orthogonal_views.py` never names `Recorder`, and the class it
+    # transcribes never names it either: `Orthogonal_Views.java` has no `Recorder` in its
+    # 1,033 lines, because nothing it does is a macro-recordable command — the row installs a
+    # live view and every subsequent change arrives through a listener, not through an
+    # `Executer`. So the ratio falls for the plainest possible reason, and the sixth
+    # relationship above keeps its count while a seventh kind of module arrives: one with
+    # nothing to say about recording at all.
+    assert (recorder_hits, total) == (53, 253)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

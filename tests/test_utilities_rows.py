@@ -66,6 +66,20 @@ def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two()
     The tally is the finding. Four of the seven rows stop at **the same** absence — a window
     that is not an image — which is why a submenu of eight unrelated classes costs the
     mechanism vocabulary a single name.
+
+    **~~*And the one that is new here is the one nothing else in the tree names*~~** until
+    [#375](https://github.com/aseeber/PyFiji/issues/375), which put
+    `Image ▸ Stacks ▸ Orthogonal Views` on `a listener registry` as well. That was this
+    entry's first sharing since #321 invented it, and a bare *"nothing else names it"* would
+    have to be deleted rather than corrected — so it is replaced by the **set**, which is
+    `tests/test_roi_defaults.py`'s discipline for the two labels that sit at two paths: pin
+    who the sharers are, so a third makes somebody decide rather than quietly widening a
+    name written for one row.
+
+    The two are not near neighbours and that is the point of recording them together:
+    `EventListener.run` subscribes to **four** registries before it logs a line, and
+    `Orthogonal_Views.addListeners:168-177` subscribes to **seven** before it reads a pixel.
+    Neither can be built until something in this port publishes an ij1 event.
     """
     import tools.command_survey as survey
 
@@ -81,11 +95,10 @@ def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two()
         "Benchmark": "a floating paste selection",
         "Monitor Events...": "a listener registry",
     }
-    # And the one that is new here is the one nothing else in the tree names.
-    others = {label: sentence for label, sentence in executer.MECHANISM_GAPS.items()
-              if label not in ROWS}
-    assert not [label for label, sentence in others.items()
-                if survey.mechanism_named(sentence) == "a listener registry"]
+    # And who else names it — the set rather than its emptiness, for the reason above.
+    sharers = sorted(label for label, sentence in executer.MECHANISM_GAPS.items()
+                     if survey.mechanism_named(sentence) == "a listener registry")
+    assert sharers == ["Monitor Events...", "Orthogonal Views"], sharers
 
 
 # ---------------------------------------------------------------------------

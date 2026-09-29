@@ -597,9 +597,20 @@ def test_the_population_is_four_times_the_tickets_figure():
     # answered — there is no gate for a second key to be keyed on. So the rule this pin has
     # been tracking is unchanged and yields an odd increment for the first time, and the
     # missing half is an absence of gate rather than a different tally shape.
-    assert len(found) == 137
-    assert len({s.tool for s in found}) == 72
-    assert len(jk.groups(found)) == 112
+    #
+    # **#375 moves three by one and `accumulators` by NOTHING, from a survey that does have a
+    # gate and does print a per-group census** — which is the one combination #407's entry
+    # above ruled out in as many words. `orthogonal_views_survey.compare` keys **one** dict on
+    # `row["group"]` whose value is a three-slot list and tallies `bucket[0] += 1`, so three
+    # counters live under one key and `_accumulates` — which reads `d[k] = d.get(k, 0) + 1` —
+    # sees none of them. The rule the pin tracks is intact and one word sharper: the tally has
+    # to be keyed per key **and recognisably**, because a counter reached through an indexed
+    # list is keyed just as firmly and is invisible to this reading. That is a limit of the
+    # instrument rather than of the rule, and widening `_accumulates` would move a figure whose
+    # whole value is that every past increment was explained — so it is written down instead.
+    assert len(found) == 138
+    assert len({s.tool for s in found}) == 73
+    assert len(jk.groups(found)) == 113
     assert len(jk.accumulators()) == 36
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1179,7 +1190,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "137 sites in 72 file(s), 112 groups" in out
+    assert "138 sites in 73 file(s), 113 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first
