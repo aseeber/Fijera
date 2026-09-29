@@ -129,17 +129,29 @@ class MeasurementsWriter:
 
         * `:17-20` — a front window that is an `ij.text.TextWindow` not called `"Log"`.
           `window_manager.front_window` is built and answers None unless a `PlugInFrame` has
-          been activated; `ij.text.TextWindow` is a class this port has no line of, so the
-          conjunction is false however the first half answers. **The `"Log"` guard is this
-          class's own and `TextWriter.saveText:19` has no equivalent**: the row two lines
-          below in the props table will happily write the Log window to a file and this one
-          refuses to call it results.
-        * `:21-26` — `IJ.isResultsWindow()`, which is `textPanel!=null` at `IJ.java:639-641`
-          against a field only `ij.text.TextWindow` writes. Statically false here, and false
-          in ij1 too until something displays a table. Note what the arm does **not** do:
-          unlike `:20` and `:35` it discards `saveAs`'s answer unless it is false, so a
-          cancelled chooser on this arm returns `false` and a successful one falls out of the
-          `if` to `:46`'s `return true`.
+          been activated. **The `"Log"` guard is this class's own and `TextWriter.saveText:19`
+          has no equivalent**: the row two lines below in the props table will happily write
+          the Log window to a file and this one refuses to call it results.
+        * `:21-26` — `IJ.isResultsWindow()`, which is `textPanel!=null` at `IJ.java:639-641`.
+          Note what the arm does **not** do: unlike `:20` and `:35` it discards `saveAs`'s
+          answer unless it is false, so a cancelled chooser on this arm returns `false` and a
+          successful one falls out of the `if` to `:46`'s `return true`.
+
+        **BOTH WINDOW ARMS WERE STATICALLY FALSE UNTIL
+        [#493](https://github.com/aseeber/PyFiji/issues/493) AND ARE NOW MERELY NOT TAKEN.**
+        This docstring said they could not fire because `ij.text.TextWindow` was *"a class this
+        port has no line of"* and `IJ.textPanel` was a field it had no counterpart for; #483
+        built the class and #493 built the field, so what makes the arms false today is the
+        **state** — no Results window is up when this row is clicked — and not the port.
+
+        Three lines away, and they are the same line twice: both arms end in
+        `TextPanel.saveAs(path)` (`:20`, `:24`), which is one of the eight `TextPanel` methods
+        `ij1/text_panel.py`'s header names and does not build. So paying the window did not pay
+        this row's window arms, and what they wait on now has a name it did not have before.
+        Recorded here rather than raised, because raising would refuse a row that runs: a click
+        with no Results window still reaches `:27-45` and saves the accumulator, which is
+        `command-effects.tsv`'s cell for it. The divergence this leaves is stated in full under
+        the `:17-26` comment in the body.
         * `:27-45` — the accumulator. `ResultsTable.getResultsTable()` is
           `analyzer.get_results_table` (`ResultsTable.java:98-100` is a one-line delegate),
           the `"Results"` frame lookup under it is `window_manager`'s, and the tail is
@@ -153,14 +165,17 @@ class MeasurementsWriter:
         from pyfiji.ij1 import analyzer
         from pyfiji.ij1.window_manager import WindowManager
 
-        # `:17-26` — the two window arms, not taken and not written as `if`s with no
-        # reachable body. `:18`'s `frame instanceof ij.text.TextWindow` and `:21`'s
-        # `IJ.isResultsWindow()` (`IJ.java:639-641`, `textPanel!=null`) both ask for
-        # `ij.text` classes this port has no line of, so no value `:17`'s
-        # `WindowManager.front_window` can hold makes either true and the read cannot change
-        # an answer. `results_table.show`'s `:1097-1139` comment is the same convention:
-        # a span walked past is declared, not deleted in silence. The module docstring has
-        # why this is a ruling and not an omission.
+        # `:17-26` — the two window arms, walked past. A **named absence**
+        # ([#493](https://github.com/aseeber/PyFiji/issues/493)) and no longer a dead branch:
+        # `:18`'s `frame instanceof TextWindow` and `:21`'s `IJ.isResultsWindow()` can both
+        # answer true in this port now, and each arm's body is `TextPanel.saveAs(path)`, which
+        # `ij1/text_panel.py` names among the eight methods it does not build. So with a
+        # Results window up, ij1 saves the *panel's* lines through `:24` and PyFiji falls
+        # through to `:28` and saves the *table* — the same file for a table nothing has
+        # edited in the window, and a different one for a table something has. That is the
+        # whole of the divergence; it is stated rather than guarded because guarding it would
+        # refuse a row whose committed cell runs. A span walked past is declared, not deleted
+        # in silence, and `docs/map/decisions.md` carries it as follow-up work.
         rt = analyzer.get_results_table()                      # :28
         if rt.size() == 0:                                     # :29 (`rt==null`: see above)
             # `:30` looks the frame up by title and `:31` asks whether it is a `TextWindow`.

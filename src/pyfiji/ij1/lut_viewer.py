@@ -50,8 +50,10 @@ WHAT THE SOURCE SAYS THAT ONLY READING IT SAYS
    this row's window is *not* the absence `ij1/channels.py` and `ij1/color_picker.py` name,
    and folding the three rows under one mechanism would be wrong about two of them. Its
    `List...` button builds a four-column `ResultsTable` and calls `rt.show("LUT")`
-   (`:158-175`), which is `a displayed ResultsTable` — a mechanism already in the queue,
-   reached only by a click on a window this row cannot open.
+   (`:158-175`) — which was `a displayed ResultsTable`, a mechanism the queue held, and is
+   **built** as of [#493](https://github.com/aseeber/PyFiji/issues/493). It was reached only by
+   a click on a window this row cannot open and still is, so what changed is the reason: the
+   button is unreachable because the window is, and not because the table has nowhere to go.
 
 WHY THE MECHANISM IS NOT `pyfiji.painter.Painter`
 =================================================

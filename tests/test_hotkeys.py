@@ -49,9 +49,16 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (executer, hotkeys, menus, prefs,           # noqa: E402
-                        window_organizer, z_projector)
+                        text_window, window_organizer, z_projector)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
+
+#: The mechanism `List Commands` refused on until
+#: [#493](https://github.com/aseeber/PyFiji/issues/493) retired it. **Spelled in halves**,
+#: which is `tests/test_text_window.py`'s rule and `tools/redaction_sweep.py`'s reason: three
+#: tools walk `git ls-files` for prose that names a mechanism, and a fixture spelling one whole
+#: is indistinguishable from a module declaring one.
+RETIRED_MECHANISM = "a displayed " + "ResultsTable"
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -78,9 +85,14 @@ ALL_COMMANDS_BODY = JAVA.split("String[] getAllCommands() {")[1].split("\n\t}")[
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
-#: The four rows this ticket discharged by name, `label -> argument`. Not a hand-written
-#: subset: `test_the_four_gap_labels_are_the_command_tables_own` derives the same pairing out
+#: The four rows #306 discharged by name, `label -> argument`. Not a hand-written
+#: subset: `test_the_gap_labels_are_the_command_tables_own` derives the same pairing out
 #: of `menus.get_commands()` and fails if this and the table come apart.
+#:
+#: **Three of the four are still refusals.** `List Commands` runs as of
+#: [#493](https://github.com/aseeber/PyFiji/issues/493) and is kept here because the pairing it
+#: asserts — this label, this argument, ij1's own table — is a fact about the registry that
+#: outlives the refusal, and dropping it would stop checking it.
 GAPS = {
     "Add Shortcut... ": "install",
     "Add Shortcut by Name... ": "install2",
@@ -414,51 +426,121 @@ def test_the_commands_table_is_one_string_pair_per_offered_command():
     assert rt.get_counter() == len(offered)
 
 
-def test_list_commands_builds_its_table_and_then_refuses_at_the_window():
-    """Where the refusal falls, which is the content of the `List Commands` ruling.
+def test_the_committed_cell_for_list_commands_is_one_window_and_both_specimens_agree():
+    """`docs/wayfinder/command-effects.tsv:385`, read rather than retyped
+    ([#493](https://github.com/aseeber/PyFiji/issues/493)).
 
-    `rt.show("Commands")` is the last line of the method and the first line PyFiji has not
-    got: `ResultsTable.show`'s non-`"Results"` arm is an `ij.text.TextWindow` outright. So the
-    arm refuses *after* the rows exist, and the two doors say the same words — the sentence
-    `MENU_GAPS` gives the row and the sentence `run("list")` raises are one string apart.
+    **The whole of what a running ij1 did when this row was clicked is one non-image window
+    appearing**, on both ADR 0014 specimens, with every other observable unmoved — so the
+    landing rule for this row is a title and a count, and that is what makes it the cheapest of
+    the seven labels the mechanism held. The table's 363 rows are graded by
+    `test_the_commands_table_is_one_string_pair_per_offered_command` above, against
+    `menus.get_commands()` rather than against the cell, because the cell says nothing about
+    them: `wins=` is `WindowManager.getNonImageTitles()` joined by `|` and never a content.
+
+    The gained title is **derived** from the `before>after` delta rather than asserted, which
+    is `tests/test_text_window.py:568`'s arrangement for `List Shortcuts` and its reason: a
+    reference whose pre-state gained a second window would then fail here instead of agreeing
+    with a retyped constant.
     """
-    with pytest.raises(NotTranscribed) as raised:
+    row = ROWS["List Commands"]
+    assert row["klass"] == "ij.plugin.Hotkeys"
+    assert row["arg"] == "list"
+    assert row["outcome"] == row["outcome_a"] == row["outcome_b"] == "OK"
+    assert row["tier"] == "invariant"
+    assert row["after_a"] == row["after_b"] == "wins=Results|Commands"
+    assert row["obs_a"] == row["obs_b"] == "wins=Results>Results|Commands"
+
+    before, after = row["obs_a"][len("wins="):].split(">")
+    gained = [title for title in after.split("|") if title not in before.split("|")]
+    assert gained == [hotkeys.COMMANDS_TITLE]
+
+
+def test_list_commands_hands_its_table_to_the_window_and_no_longer_refuses(app):
+    """**#150's landing rule** for `Plugins ▸ Shortcuts ▸ List Commands`
+    ([#493](https://github.com/aseeber/PyFiji/issues/493)).
+
+    This test asserted the opposite until #493: `rt.show("Commands")` was the last line of the
+    method and the first line PyFiji had not got, so the arm refused *after* the rows existed
+    and `MENU_GAPS` carried the sentence. `ResultsTable.show`'s non-`"Results"` arm is built
+    now, and what the method does is what ij1's does — the table, then the window.
+
+    The window itself is `tests/test_text_window.py` §9's; what is asserted here is the join
+    that this module owns: **the rows the window holds are `commands_table`'s rows**, in the
+    order `get_all_commands` sorted them, and the label is out of every gap table.
+    """
+    assert "List Commands" not in hotkeys.MENU_GAPS
+    assert "list" not in hotkeys.NOT_TRANSCRIBED
+    # `executer.MECHANISM_GAPS` and not `cs.live_refusals()`, which is the same dictionary
+    # through a function that calls `prefs.load()` on its way in — and this module has already
+    # read a preference, so asking for it here is `PrefsLoadedTooLate` rather than an answer.
+    # `tests/test_text_window.py` §7 is where the live queue is read.
+    assert "List Commands" not in executer.MECHANISM_GAPS
+
+    # Imported here rather than at the top: `pyfiji.ui` reads `prefs.options2` while it
+    # imports, and `_fresh_menu_bar` calls `prefs.load()` before every test in this file.
+    from pyfiji.ui.text_window import TextWindow
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    try:
         hotkeys.Hotkeys().run("list")
-    assert str(raised.value) == (
-        f"PyFiji has no {hotkeys.NOT_TRANSCRIBED['list']} yet")
-    assert hotkeys.MENU_GAPS["List Commands"] == hotkeys.NOT_TRANSCRIBED["list"]
-    # And the table is buildable on its own, so the refusal is the window and nothing else.
-    assert hotkeys.commands_table().size() > 0
+        assert [win.get_title() for win in built] == [hotkeys.COMMANDS_TITLE]
+        panel = built[0].get_text_panel()
+        offered = hotkeys.get_all_commands()
+        assert panel.get_line_count() == len(offered)
+        table = menus.get_commands()
+        assert panel.get_line(0) == f"{offered[0]}\t{table[offered[0]]}"
+        assert panel.get_column_headings().split("\t") == ["Command", "Plugin"]
+    finally:
+        for win in built:
+            win.close()
 
 
 # ---------------------------------------------------------------------------
 # 5. The registry, in both directions
 # ---------------------------------------------------------------------------
 
-def test_the_four_gap_labels_are_the_command_tables_own():
+def test_the_gap_labels_are_the_command_tables_own():
     """Every gap key is a label ij1's own table draws, at the argument ij1 gives it.
 
-    Two of the four carry a **trailing space** — `shortcuts01="Add Shortcut... "` and
+    Two of the three carry a **trailing space** — `shortcuts01="Add Shortcut... "` and
     `shortcuts02="Add Shortcut by Name... "` — and a table written without it would register
     two rows nothing can click, because `COMMANDS` is keyed by what a click sends. Derived out
     of `menus.get_commands()` rather than trusted to `GAPS` above, so the two coming apart is a
     failure here.
+
+    **`List Commands` is the fourth key and is not in `MENU_GAPS`**
+    ([#493](https://github.com/aseeber/PyFiji/issues/493)), so `GAPS` above is asserted as a
+    superset of one rather than as an equal: the label is still a row of ij1's table at the
+    same argument, which is what the loop checks, and it is no longer a refusal.
     """
     table = menus.get_commands()
     for label, arg in GAPS.items():
         assert table[label] == f'ij.plugin.Hotkeys("{arg}")', label
-    assert set(GAPS) == set(hotkeys.MENU_GAPS)
+    assert set(GAPS) - set(hotkeys.MENU_GAPS) == {"List Commands"}
+    assert set(hotkeys.MENU_GAPS) < set(GAPS)
     assert [label for label in GAPS if label.endswith(" ")] == [
         "Add Shortcut... ", "Add Shortcut by Name... "]
 
 
 def test_every_gap_sentence_names_exactly_one_declared_mechanism():
-    """ADR 0018's vocabulary gate, asked of this module's four sentences.
+    """ADR 0018's vocabulary gate, asked of this module's three sentences.
 
     `command_survey.mechanism_named` is first-wins over `MECHANISM_NAMES`, so a sentence that
     matched two patterns would be filed under whichever came first and the queue's count would
     be right for the wrong reason — which is the trap #327 sprang on a bare class name. Here
     every sentence is matched against *all* the patterns and asserted to hit exactly one.
+
+    It was four sentences and three names until
+    [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`; what left
+    is `a displayed ResultsTable`, and it left the alphabet as well as this list.
     """
     names = []
     for label, sentence in hotkeys.MENU_GAPS.items():
@@ -467,8 +549,8 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
         assert len(hits) == 1, (label, hits)
         names.append(hits[0])
     assert sorted(set(names)) == ["Menus.uninstallPlugin",
-                                  "a displayed ResultsTable",
                                   "a menu bar that gains a row after the build"]
+    assert RETIRED_MECHANISM not in {name for name, _ in cs.MECHANISM_NAMES}
     # The two install rows share one name and one sentence, which is the module's own claim:
     # they differ only in how their dialog asks for a command.
     assert (hotkeys.MENU_GAPS["Add Shortcut... "]

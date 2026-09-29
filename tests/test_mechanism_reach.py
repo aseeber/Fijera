@@ -260,7 +260,22 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          "ij.plugin.GifWriter",
                          "ij.plugin.JpegWriter",
                          "ij.plugin.PNG_Writer",
-                         "ij.plugin.PNM_Writer"), (
+                         "ij.plugin.PNM_Writer",
+                         # **[#493](https://github.com/aseeber/PyFiji/issues/493)'s three**,
+                         # and they are the entry above happening a second time with a
+                         # different thing in front. There the broad name was a *dialog*;
+                         # here it was a *window* — `a displayed ResultsTable`, seven labels —
+                         # and paying it produced five names of which three reach exactly one
+                         # row. So *"a broad mechanism is often a narrow one wearing the name
+                         # of the thing in front of it"* is no longer one ticket's
+                         # observation.
+                         #
+                         # `Opener.openTable` (three callers) and `OverlayCommands.listRois`
+                         # (two) are the controls and stay broad, so one commit produced both
+                         # kinds out of one name.
+                         "Opener.openResultsTable",
+                         "ResultsTable.createTableFromImage",
+                         "ResultsTable.getTableAsImage"), (
         "this test's premise; re-read the pin before editing")
 
     monkeypatch.setattr(mr, "NARROW", mr.NARROW + ("ij.macro.Interpreter",))
@@ -869,7 +884,18 @@ def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
         "no mechanism gained a row, so the two boundaries are the same walk"
     gained_narrow = {row["mechanism"] for row in moved
                      if row["mechanism"] in mr.NARROW and row["gained"]}
-    assert gained_narrow == {"ij.io." + "TextEncoder"}, (
+    # **Two more joined the named set with
+    # [#493](https://github.com/aseeber/PyFiji/issues/493)**, and both are `ij.io.TextEncoder`'s
+    # shape rather than a new one: a mechanism that is pinned to one row at the *correct*
+    # boundary and to none at the loose one, so the delta between the two walks is the row
+    # itself. `ResultsTable.createTableFromImage` and `ResultsTable.getTableAsImage` are both
+    # reached only by `ij.plugin.SimpleCommands`, whose `itor` and `rtoi` arms refuse below a
+    # method `claim_audit.transcribes` calls built — which is exactly what `file_saver.
+    # save_as_text` does for the entry above. Three specimens for one shape where there was
+    # one, and the assertion is still an equality so a *fourth* is still a finding.
+    assert gained_narrow == {"ij.io." + "TextEncoder",
+                             "ResultsTable.createTableFromImage",
+                             "ResultsTable.getTableAsImage"}, (
         "a NARROW mechanism gained a row, so it is not pinned to a single one any more")
     assert all(row["lost"] == [] for row in moved), \
         "a row stopped reaching a mechanism, which a strict subset of the old boundary cannot do"

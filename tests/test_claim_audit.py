@@ -1284,7 +1284,25 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
         "Measure" + "ments", "Comm" + "ands",
-        "Menus." + "installPlugin", "Menus." + "getCommands",
+        "Menus." + "installPlugin",
+        # **`Menus.` + `getCommands` left with
+        # [#493](https://github.com/aseeber/PyFiji/issues/493)**, and it is the **first
+        # departure this set has recorded**: every entry above it is an arrival. `Plugins >
+        # Shortcuts > List Commands` was the only ruling that named the method, to deny it as
+        # the gap — *"Everything above that line is here: commands_table fills one Command and
+        # one Plugin cell per row out of Menus.getCommands()"* — and the row runs now, so the
+        # sentence is gone and nothing else in the tree owes the name.
+        #
+        # That is the sixth shape's own ending, and it is worth one line: a name admitted here
+        # because *the name is the sentence* leaves when the sentence does, which a name
+        # admitted for the fourth shape (a citation, a capitalised word) would not. The two
+        # kinds are distinguishable by how they arrive and now also by how they go.
+        #
+        # `ResultsTable.` + `show` stays and changes owner on the same commit. It was
+        # `List Commands`' — *"`show`'s `\"Results\"` half is built and its `TextWindow` half
+        # is not"* — and is now `List Elements`', which names the arm to say that the window
+        # is **built** and the sixteen columns above it are not. The same name, the same
+        # shape, opposite arguments.
         "ResultsTable." + "show",
         "Profiler." + "doOptions", "ij.gui." + "Profile" + "Plot",
         "Printer." + "pageSetup",

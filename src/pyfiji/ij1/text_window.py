@@ -179,7 +179,9 @@ RESULTS_SUFFIX = "(Results)"
 #:
 #: **One listener for every caller**, unlike the per-module listeners `line_width_adjuster`
 #: and `paste_controller` declare, because this window is not a row's window: five labels
-#: build one and `ResultsTable.show` will be the sixth. The signature is
+#: build one and [#493](https://github.com/aseeber/PyFiji/issues/493) made `ResultsTable.show`
+#: the sixth — twice, in fact, since its `"Results"` arm reaches here through
+#: `IJ._show_results` and its other arm reaches here directly. The signature is
 #: `(title, headings, lines, width, height) -> TextWindow`.
 show_listener = None
 
@@ -260,6 +262,30 @@ def remembered_geometry(title):
     # declared above. Nothing to read them with; see the docstring.
     del title
     return None                                                  # :108, loc stays null
+
+
+def is_text_window(frame):
+    """`frame instanceof TextWindow`, ResultsTable.java:1100 — as a protocol test.
+
+    [#493](https://github.com/aseeber/PyFiji/issues/493). `ResultsTable.show`'s non-Results arm
+    asks `WindowManager.getFrame(title)` for whatever is registered under a title and then asks
+    whether it is one of *these*, because the registry holds every non-image window there is —
+    a `PlugInFrame`, the command finder, a `TextWindow` — and only the third has a
+    `getTextPanel()` to append into.
+
+    **A bare `isinstance` would have to import `ui`**, and `ij1/` does not import `ui/`: that
+    is the direction ADR 0009 fixes and `text_window.show_listener` exists to keep. So the test
+    is the one this port already uses for a registered window — `window_manager.py` says the
+    protocol is `get_title()` and `to_front()`, and this adds the third member the arm needs.
+
+    **It is not a weaker test than ij1's.** `grep -rn "TextPanel getTextPanel" ij/` finds two
+    declarations and only one of them is on a window: `TextWindow.java:255` and `IJ.java:730`,
+    the second a static on a class no registry holds. So among *frames*, a `getTextPanel` is a
+    `TextWindow` in both languages. What it admits that `instanceof` would not is a test
+    double, which is the point: the suite builds `ui/text_window.TextWindow` directly and a
+    listener returns it.
+    """
+    return callable(getattr(frame, "get_text_panel", None))
 
 
 def open_window(title, headings, lines, width, height):

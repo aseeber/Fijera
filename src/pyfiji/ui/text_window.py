@@ -221,13 +221,12 @@ class TextWindow(QWidget):
         window's double click is `TextPanel.handleDoubleClick:344`, which selects a row's ROI
         in the front image and is not built.
 
-        The header row is hidden when there are no headings, which is ij1's
-        `TextPanel.headings` field (`:44`) read the only way the canvas reads it: a panel
-        whose `setColumnHeadings("")` gave it one nameless column draws no heading row, and
-        that is every single-column window this class makes.
+        The widget's own settings are made once here; the two that are re-read off the panel
+        whenever it changes — the columns and the cells — are `_sync_columns` and `_fill`, so
+        that `update_display` can make the same pair of statements without rebuilding the
+        table underneath a window that is already on screen.
         """
-        panel = self.text_panel
-        table = QTableWidget(0, max(1, panel.col_count))
+        table = QTableWidget(0, max(1, self.text_panel.col_count))
         table.setFont(ij_font(text_window.SIZES[
             text_window.DEFAULT_FONT_SIZE_INDEX]))
         table.verticalHeader().setVisible(False)
@@ -235,14 +234,37 @@ class TextWindow(QWidget):
         table.setSelectionMode(QAbstractItemView.ExtendedSelection)
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         header = table.horizontalHeader()
+        header.setSectionResizeMode(QHeaderView.Interactive)
+        header.setStretchLastSection(True)
+        self._sync_columns(table)
+        self._fill(table)
+        return table
+
+    def _sync_columns(self, table):
+        """The columns, re-read off the panel — `TextCanvas.paint`'s `iColCount`/`sColHead`.
+
+        Split out of `_build_table` by
+        [#493](https://github.com/aseeber/PyFiji/issues/493), because
+        `ResultsTable.show:1121` calls `setColumnHeadings` on a panel whose window already
+        exists: the non-Results arm builds the window with `""` headings (`:1117`) and gives it
+        the table's real ones two statements later. ij1 needs no equivalent — its canvas reads
+        `iColCount` and `sColHead` on **every** paint, so a repaint after `setColumnHeadings`
+        redraws the new columns by construction — and a `QTableWidget` holds its column count
+        as widget state, so the re-read has to be a statement.
+
+        The heading row is hidden when there are no headings, which is ij1's
+        `TextPanel.headings` field (`:44`) read the only way the canvas reads it: a panel whose
+        `setColumnHeadings("")` gave it one nameless column draws no heading row, and that is
+        every single-column window this class makes.
+        """
+        panel = self.text_panel
+        table.setColumnCount(max(1, panel.col_count))
+        header = table.horizontalHeader()
         if panel.get_column_headings() == "":
             header.setVisible(False)
         else:
+            header.setVisible(True)
             table.setHorizontalHeaderLabels(list(panel.col_head))
-        header.setSectionResizeMode(QHeaderView.Interactive)
-        header.setStretchLastSection(True)
-        self._fill(table)
-        return table
 
     def _fill(self, table):
         """`TextCanvas.paint`'s loop, as cells — `TextPanel.getCell(column, row)` per cell.
@@ -320,6 +342,77 @@ class TextWindow(QWidget):
         self.text_panel.append(text)                            # :215
         self._fill(self.table)
 
+    # -- the three repaints `ResultsTable.show` calls, TextPanel.java ------
+    def set_column_headings(self, headings):
+        """`TextPanel.setColumnHeadings`, `:124-148` — **the model call and its repaint.**
+
+        `append` above, one seam over and for its reason: ij1's panel *is* the widget, so
+        `:146-147`'s `adjustHScroll(); tc.repaint()` are the last two statements of the model
+        method. Here the model is `ij1/text_panel.py` and the widget is this class, and
+        `ij1/text_panel.py`'s header puts `tc` on this side of the line in as many words — so
+        the repaint is this method's second statement.
+
+        **It is a `_sync_columns` and not a `_fill`**, because this is the one panel method
+        that changes how many columns there are: it clears the rows (`:138-139`, ij1's own
+        javadoc says *"Clears this TextPanel"*), so filling is `_sync_columns`' own
+        `setColumnCount` truncating the table to nothing and the empty model agreeing.
+
+        `ResultsTable.show:1121` is the caller that needed this
+        ([#493](https://github.com/aseeber/PyFiji/issues/493)); `TextWindow`'s own three
+        constructors reach `set_column_headings` on a panel whose widget does not exist yet
+        and are therefore **not** this method's callers.
+        """
+        self.text_panel.set_column_headings(headings)           # :124-145
+        self._sync_columns(self.table)                          # :146-147
+        self._fill(self.table)
+
+    def update_display(self):
+        """`TextPanel.updateDisplay`, `:234-241` — the repaint, with nothing model-side in it.
+
+            iY = iRowHeight*(iRowCount+1);
+            adjustVScroll();
+            if (iColCount>1 && iRowCount<=10 && !columnsManuallyAdjusted) iColWidth[0] = 0;
+            tc.repaint();
+
+        **All four statements are the widget's**: a scroll offset, the vertical scrollbar, the
+        column-width cache and the repaint. `ij1/text_panel.py` has none of the four fields —
+        its header lists `iY` and `iColWidth` among the eight it does not keep — so the method
+        has no model half at all and lives here rather than there.
+
+        `ResultsTable.show:1130` is the caller: `appendWithoutUpdate` (`:226-232`) is the one
+        append that does **not** repaint, so a table redrawn row by row is one `updateDisplay`
+        at the end rather than `size()` of them.
+        """
+        self._fill(self.table)                                  # :240, tc.repaint()
+
+    def scroll_to_top(self):
+        """`TextPanel.scrollToTop`, `:1192-1199` — five statements, and **all five are pixels.**
+
+            sbVert.setValue(0);
+            iY = 0;
+            for (int i=0; i<iColCount; i++) tc.calcAutoWidth(i);
+            adjustHScroll();
+            tc.repaint();
+
+        The vertical scrollbar, the scroll offset, the per-column auto-width pass, the
+        horizontal scrollbar and the repaint. `QTableWidget` owns every one of those, so what
+        survives is the *observable* half — the view is scrolled back to the first row — and
+        `scrollToItem` on row 0 is how Qt is asked for it.
+
+        `ResultsTable.show:1132` calls it **only for a window whose panel was empty when the
+        table arrived** (`newWindow`), which is ij1's way of saying that a table appended into
+        an existing window keeps the reader's scroll position and a fresh one does not.
+
+        **The selection is not touched**, which is worth stating because `scrollToItem` and
+        `setCurrentCell` would both have moved it and neither is what `sbVert.setValue(0)`
+        does. Nothing is drawn by the suite (`_create` says why `show()` is elsewhere), so the
+        assertion available to a test is the scrollbar's value.
+        """
+        self.table.verticalScrollBar().setValue(0)              # :1193
+        # `:1194-1197` iY, calcAutoWidth per column, adjustHScroll — the three the
+        # `QTableWidget` owns; `:1198`'s tc.repaint() has nothing new to draw, because this
+        # method changes no cell. `update_display` is the one that does.
+
     def sync_selection_from_model(self):
         """`TextPanel.setSelection`'s repaint (`:953`), as a `QTableWidget` selection.
 
@@ -348,12 +441,23 @@ class TextWindow(QWidget):
         unread.
 
         `ij1/text_window.py` §CLOSE IS A TITLE SWITCH is the reading: four arms chosen on
-        `getTitle()`, of which **this port can reach one** — the `else` at `:333`, with
-        `textPanel.rt` null, so `saveContents` is not called and nothing can refuse the
-        close. The other three are transcribed as the statements they would make and are
-        dormant because nothing here constructs a window titled `Results`, `Log` or `Debug`:
-        `ij1/results_table.py:1179` still refuses the first, `IJ.log` does not use this class
-        for the second, and there is no `IJ.setDebugMode` for the third.
+        `getTitle()`. **#483 could reach exactly one of them** — the `else` at `:333`, with
+        `textPanel.rt` null, so `saveContents` was not called and nothing could refuse the
+        close — and [#493](https://github.com/aseeber/PyFiji/issues/493) woke the other two
+        that are ij1's to wake, because `ResultsTable.show` is what puts a table on a panel
+        (`:1124`) and a window titled `Results` on the registry (`IJ.java:549`):
+
+        * `:315`'s **`Results`** arm is live for a table shown under that title. Its
+          `Analyzer.resetCounter()` can still return false in ij1 and cannot here
+          (`ij1/analyzer.reset_counter` has the six-conjunct reading), and `IJ.setTextPanel
+          (null)` at `:318` is now a real statement — it is what makes the *next*
+          `IJ.getTextPanel()` build a new window instead of appending into a closed one.
+        * `:333`'s **`else`** arm now reaches `saveContents` on every window `show` built,
+          because every one of them has `tp.setResultsTable(...)` behind it. `save_contents`
+          below is that method.
+
+        `Log` and `Debug` stay dormant: `IJ.log` does not use this class and there is no
+        `IJ.setDebugMode`.
 
         The three unconditional statements at the bottom run on every path.
         **`textPanel.flush()` (`:339`) is the one with an observable afterlife**: it nulls
@@ -365,12 +469,16 @@ class TextWindow(QWidget):
         arrangement and carries its hazard: the hide is done directly rather than through
         `QWidget.close()`, which would re-enter `closeEvent` and back into here.
         """
+        from pyfiji.ij1 import analyzer
+        from pyfiji.ij1.ij import IJ
+
         title = self.get_title()
         if title == text_window.RESULTS_TITLE:                  # :315
-            # `:316` Analyzer.resetCounter(), which can return false and abort the close;
-            # `:318` IJ.setTextPanel(null); `:319-322` the three Prefs writes. Dormant —
-            # nothing here builds a window with this title. See the docstring.
-            del show_dialog                                     # :316's other conjunct
+            if show_dialog and not analyzer.reset_counter():    # :316
+                return                                          # :317
+            IJ.set_text_panel(None)                             # :318
+            # `:319-322` saveLocation and the two Prefs.set. PyFiji writes no preferences;
+            # `ij1/text_window.remembered_geometry` is the other end of the same absence.
         elif title == text_window.LOG_TITLE:                    # :323
             # `:324-327` two Prefs writes; `:328` IJ.setDebugMode(false); `:329`
             # IJ.log("\\Closed"); `:330` IJ.notifyEventListeners(LOG_WINDOW_CLOSED). Dormant.
@@ -379,12 +487,56 @@ class TextWindow(QWidget):
             # `:332` Prefs.saveLocation(DEBUG_LOC_KEY, getLocation()). Dormant.
             pass
         elif self.text_panel is not None and self.text_panel.rt is not None:   # :333
-            # `:334` if (!saveContents()) return — the one arm that can refuse a close, and
-            # it needs a ResultsTable on the panel. Nothing here puts one there.
-            return
+            if not self.save_contents():                        # :334
+                return
         self.hide()                                             # :337, dispose()
         WindowManager.remove_window(self)                       # :338
         self.text_panel.flush()                                 # :339
+
+    def save_contents(self):
+        """saveContents, TextWindow.java:346-363 — **the prompt, and the reset underneath it.**
+
+            int lineCount = textPanel.getLineCount();
+            if (!textPanel.unsavedLines) lineCount = 0;
+            ...
+            if (lineCount>0 && !macro && ij!=null && !ij.quitting() && isResults) { ... }
+            textPanel.rt.reset();
+            return true;
+
+        **Five conjuncts guard the dialog and this port falsifies three of them**, which is
+        `ij1/analyzer.reset_counter`'s arrangement one class over and the same reading:
+        `IJ.getInstance()` is null here for the reason `ij1/commands.py` gives about
+        `File ▸ Quit`, so `ij!=null` and `!ij.quitting()` are both dead, and `isResults` is
+        `getTitle().contains("Results")` on the **folded** title — which
+        `ij1/text_window.is_results_title` has already stripped a `(Results)` suffix off, so
+        the only title that can satisfy it is `Results` itself and that title never reaches
+        this arm (`close:315` took it four lines earlier). The arm is therefore unreachable
+        rather than unbuilt, and `ij.gui.YesNoCancelDialog` and `TextPanel.saveAs` are named
+        here instead of stubbed.
+
+        **`unsavedLines` decides the first conjunct and `ResultsTable.show` never sets it.**
+        `appendWithoutUpdate` (`TextPanel.java:226-232`) is the one append that leaves the flag
+        alone, and it is the only one `show`'s tail uses (`:1134`) — so a window this port
+        built by showing a table reports zero unsaved lines however many rows it holds, and
+        `lineCount` is zeroed at `:348` before any conjunct is evaluated. That is ij1's
+        behaviour and not a shortfall: ij1 offers to save a *typed-into* Results window, not a
+        redrawn one.
+
+        **`textPanel.rt.reset()` at `:361` is the statement with the effect**, and it is
+        outside the `if`: closing a window that `show` built empties the table the panel is
+        holding. For the non-Results arm that table is a `clone()` (`ResultsTable.java:1124`),
+        so the reset falls on the copy and the caller's table is untouched — which is the whole
+        reason `cloneNeeded` exists.
+        """
+        line_count = self.text_panel.get_line_count()           # :347
+        if not self.text_panel.unsaved_lines:                   # :348
+            line_count = 0                                      # :348
+        # `:349-351` the ImageJ instance, IJ.macroRunning()/Interpreter.isBatchMode(), and
+        # the title test; `:352-360` the YesNoCancelDialog and TextPanel.saveAs behind them.
+        # See the docstring for which conjuncts this port falsifies.
+        del line_count                                          # :352
+        self.text_panel.rt.reset()                              # :361
+        return True                                             # :362
 
     def closeEvent(self, event):
         """`processWindowEvent`'s `WINDOW_CLOSING` arm, TextWindow.java:290-291 — the title-bar X.

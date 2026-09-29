@@ -1054,7 +1054,20 @@ POPULATION_FLOOR = 350
 #: bound counts it exactly as it counts an absence nobody has re-read. That is the bound
 #: behaving correctly and being uninformative in the way the entry above predicts — the
 #: informative landing is still one where it rises by more than the number of labels freed.
-ROW_EXPOSURE = 132
+#:
+#: **132 -> 133 with [#493](https://github.com/aseeber/PyFiji/issues/493)**, one row --
+#: `Plugins > Shortcuts > List Commands` -- and it is a **fourth** consecutive landing of the
+#: same rule: a row that starts working joins this bound however it started. This one started
+#: from `NeedsMechanism`, which is the third of the three doors, so all three are now attested.
+#:
+#: And it rose by exactly the number of labels freed, which the entry above calls the
+#: uninformative case and is worth one line of why it is uninformative *here*. `ij1/hotkeys.py`
+#: names three absences and the freed row can reach none of them: `installHotkey` and
+#: `removeHotkey` are the other two rows' methods, and `IJ.register(Hotkeys.class)` at `:28`
+#: is a no-op in ij1 too whenever `IJ.getInstance()` is null. So the row joined the blind spot
+#: carrying nothing into it -- the bound is an upper bound and this is the arithmetic that
+#: makes it one.
+ROW_EXPOSURE = 133
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

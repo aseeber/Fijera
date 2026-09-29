@@ -159,10 +159,18 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
 
     Identity rather than string equality, so the registry and the module cannot hold two
     spellings of one sentence; `cs.mechanism_named` for the other half, which is the
-    assertion `--pane mechanism` fails on and the one this ticket had to move four entries
-    for. Four names over eight rows, because two rows share `ij.gui.ImageRoi`, two share
-    `ij.plugin.frame.RoiManager`, and the two that name a `ResultsTable` needed no new entry
-    at all.
+    assertion `--pane mechanism` fails on and the one #288 had to move four entries for.
+
+    **It was four names over eight rows and is six over eight**
+    ([#493](https://github.com/aseeber/PyFiji/issues/493)). Two rows still share
+    `ij.gui.ImageRoi` and two still share `ij.plugin.frame.RoiManager`; the pair that shared
+    `a displayed ResultsTable` does not share anything any more, because #493 built the thing
+    they had in common and what was left underneath was two different methods.
+
+    That is the sharpest thing this test now says, and it is a claim about *sharing* rather
+    than about either row: an entry serving two rows is a bet that they are waiting on one
+    thing, and this class held two such bets. One of them — the ROI Manager's — is still
+    standing. The other was settled by paying it, and lost.
     """
     named = {}
     for label, sentence in overlay_commands.MENU_GAPS.items():
@@ -176,18 +184,21 @@ def test_every_refusal_names_a_mechanism_the_survey_declares_and_is_the_registry
         "Flatten": "ImagePlus.flatten",
         "From ROI Manager": "ij.plugin.frame.RoiManager",
         "To ROI Manager": "ij.plugin.frame.RoiManager",
-        "List Elements": "a displayed ResultsTable",
-        "Measure Overlay": "a displayed ResultsTable",
+        "List Elements": "OverlayCommands.listRois",
+        "Measure Overlay": "ResultsTable.setDefaultHeadings",
         "Overlay Options...": "ij.gui.RoiProperties",
     }
-    # **Five distinct names over eight rows, and four of the five are this ticket's.** `a
-    # displayed ResultsTable` has been declared since the mechanism queue existed, so two of
-    # the eight cost nothing; the split is asserted rather than the total, because a future
-    # ticket that retired one of the four would leave the total right and the roster wrong.
-    assert len(set(named.values())) == 5
-    assert set(named.values()) - {"a displayed ResultsTable"} == {
-        "ij.gui.ImageRoi", "ImagePlus.flatten", "ij.plugin.frame.RoiManager",
-        "ij.gui.RoiProperties"}
+    # Six distinct names over eight rows, and exactly two names serve two rows each — asserted
+    # as the shape rather than as the total, because a ticket that retired one name and
+    # declared another would leave the total right and the roster wrong.
+    assert len(set(named.values())) == 6
+    shared = {name for name in named.values()
+              if list(named.values()).count(name) > 1}
+    assert shared == {"ij.gui.ImageRoi", "ij.plugin.frame.RoiManager"}
+    # And `Measure Overlay`'s name is one `Analyze ▸ Measure` already carried, so the split
+    # cost the alphabet one entry and not two.
+    assert named["Measure Overlay"] == cs.mechanism_named(
+        executer.MECHANISM_GAPS["Measure"])
 
 
 # ---------------------------------------------------------------------------

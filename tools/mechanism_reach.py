@@ -513,7 +513,15 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: in the 1.54p tree, and `CalibrationBar.run:132` reached `ImagePlus.flatten` before anybody
 #: filed it there. Where a row is filed is `command_survey`'s reading; what a row reaches is
 #: this one's, and the commit that separates them is the commit that proves they are two.
-DIGEST = "1df7a516cc3fe47e3bd0f4a0dd6ddaaec71480cb80879f7b8c3e95101345b071"
+#: **[#493](https://github.com/aseeber/PyFiji/issues/493) is the largest single re-derivation
+#: this asset has had**: 44 mechanisms x 6 readings became 48 x 6, one entry retired and five
+#: declared, so 30 rows came out and 6 went in. `a displayed ResultsTable` was built, and the
+#: five that replaced it are the five stopping points it had been standing in front of. Worth
+#: separating from the two shapes above: #451 renamed a mechanism and the rows were identical,
+#: #378 retired two and every survivor was byte-identical, and this one **adds** — the first
+#: time the asset has grown on a ticket that built something rather than one that found
+#: something.
+DIGEST = "b434c99320c46c3139937ae3a7ca1535090eaf24b8bcb0199d16dbd8568633fa"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -616,9 +624,31 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.macro.Interpreter", "<init>"),
         ("ij.macro.Interpreter", "run"),                      # Interpreter.java:80,145,167
     }),
-    "a displayed ResultsTable": frozenset({
-        ("ij.measure.ResultsTable", "show"),                  # ResultsTable.java:1065
-        ("ij.text.TextWindow", "<init>"),                     # TextWindow.java:44,56
+    # **`a displayed ResultsTable` was here until
+    # [#493](https://github.com/aseeber/PyFiji/issues/493)**, with `ResultsTable.show` and
+    # `TextWindow.<init>` as its two sites. Both are built now, so the name is gone from
+    # `command_survey.MECHANISM_NAMES` and gone from here — `check`'s first clause is that the
+    # two tables have the same keys, so this deletion is not optional once that one is made.
+    #
+    # The five that replaced it are the five stopping points the one name was standing in
+    # front of, and **every one is a single method** where the retired entry needed two sites
+    # to say *"the window, however you get there"*. That shape is the evidence the split was
+    # real: a mechanism whose site set is one method is one thing to build, and a mechanism
+    # whose site set is a constructor plus the method that calls it was a *path*.
+    "ResultsTable.createTableFromImage": frozenset({
+        ("ij.measure.ResultsTable", "createTableFromImage"),  # ResultsTable.java:386,409
+    }),
+    "ResultsTable.getTableAsImage": frozenset({
+        ("ij.measure.ResultsTable", "getTableAsImage"),       # ResultsTable.java:364
+    }),
+    "Opener.openResultsTable": frozenset({
+        ("ij.io.Opener", "openResultsTable"),                 # Opener.java:1256
+    }),
+    "Opener.openTable": frozenset({
+        ("ij.io.Opener", "openTable"),                        # Opener.java:1269
+    }),
+    "OverlayCommands.listRois": frozenset({
+        ("ij.plugin.OverlayCommands", "listRois"),            # OverlayCommands.java:425
     }),
     "IJ.getDirectory's unbuilt arms": frozenset({
         ("ij.IJ", "getDirectory"),                            # IJ.java:1865
@@ -628,12 +658,19 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.plugin.tool.PlugInTool", "<init>"),
     }),
     # **`ij.text.TextWindow` is the fourth site as of
-    # [#321](https://github.com/aseeber/PyFiji/issues/321)**, and it is the only node in this
-    # table that two mechanisms share. `TextWindow extends Frame` (`TextWindow.java:17`), so it
-    # is a non-image top-level window by construction — and it is also
-    # `a displayed ResultsTable`'s second site, because `ResultsTable.show` is how most rows
-    # reach one. Both readings are right and the sharing is ij1's: one class serves a table and
-    # a text dump, and a row is filed by which of the two it asked for.
+    # [#321](https://github.com/aseeber/PyFiji/issues/321)**, and it was the only node in this
+    # table that two mechanisms shared: `TextWindow extends Frame` (`TextWindow.java:17`), so
+    # it is a non-image top-level window by construction, and it was also
+    # `a displayed ResultsTable`'s second site because `ResultsTable.show` is how most rows
+    # reach one. Both readings were right and the sharing was ij1's: one class served a table
+    # and a text dump, and a row was filed by which of the two it asked for.
+    #
+    # **The sharing ended with [#493](https://github.com/aseeber/PyFiji/issues/493)**, which
+    # built `ResultsTable.show` and retired the other name — so this node is one mechanism's
+    # again, and the table has no shared node at all. Worth recording rather than quietly
+    # true: the sharing was declared here as a property of ij1's class graph, and what removed
+    # it was a port decision and not a reading of ij1, which are the two ways a line in this
+    # table can stop being accurate and only one of them means it was wrong.
     #
     # What needed it is `Plugins ▸ Utilities ▸ Threads`, whose whole window is
     # `new TextWindow("Threads", text, 420, 420)` (`ThreadLister.java:22`) and which named this
@@ -1257,7 +1294,38 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           "ij.plugin.GifWriter",
           "ij.plugin.JpegWriter",
           "ij.plugin.PNG_Writer",
-          "ij.plugin.PNM_Writer")
+          "ij.plugin.PNM_Writer",
+          # [#493](https://github.com/aseeber/PyFiji/issues/493)'s three, and they arrived the
+          # way the entry above says a member should: the pin fired in the direction it exists
+          # to fire in, on the commit that declared the mechanisms, and nobody typed them in
+          # first.
+          #
+          # **This is the entry above's sentence happening a second time and in the other
+          # direction.** There, one broad name (`ij.io.SaveDialog`, eighteen labels) turned out
+          # to be a chooser in front of nine narrow ones. Here one broad name (`a displayed
+          # ResultsTable`, seven labels) turned out to be a *window* in front of five, three of
+          # which reach exactly one row — so *"a broad mechanism is often a narrow one wearing
+          # the name of the thing in front of it"* is no longer one ticket's observation. Two
+          # tickets, two different things in front (a dialog and a window), the same shape
+          # underneath.
+          #
+          # Each is narrow by the same grep, and these are over a **symbol** rather than a
+          # string, which is `drawColorBar`'s kind and the more durable of the two:
+          # `createTableFromImage` has one caller outside its own class
+          # (`SimpleCommands.java:172`; `:392` is the overload calling itself),
+          # `getTableAsImage` has one (`SimpleCommands.java:183`), and `openResultsTable` has
+          # one (`SimpleCommands.java:24`).
+          #
+          # **`Opener.openTable` and `OverlayCommands.listRois` are the controls** and they are
+          # the reason this is three and not five. `openTable` has three callers —
+          # `SimpleCommands.java:26`, `Opener.java:149`'s drag-and-drop arm and
+          # `Functions.java:7261`'s macro function — and `listRois` has two, its own class's
+          # `list()` and `RoiManager.java:1036`. Both stay broad, so the split that retired
+          # `a displayed ResultsTable` produced narrow and broad mechanisms in one commit, and
+          # the tuple says which by measurement rather than by family resemblance.
+          "Opener.openResultsTable",
+          "ResultsTable.createTableFromImage",
+          "ResultsTable.getTableAsImage")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
 #: the row**, and this constant is where the difference shows: it was `1` from
