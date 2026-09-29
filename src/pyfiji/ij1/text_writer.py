@@ -122,12 +122,13 @@ ERROR_MESSAGE = ('This command requires a TextWindow, such\n'
 #: `ij.io.SaveDialog` behind both arms stays in this module's docstring and never inside the
 #: refusal, which is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule.
 NOT_TRANSCRIBED_SENTENCE = (
-    "non-image top-level window to save the text of -- TextWriter.saveText:19 asks whether "
-    "the front window is an ij.text.TextWindow and :22 whether it is an "
-    "ij.plugin.frame.Editor, and #483 built the first of those two while the second is a "
-    "class this port has no line of, so one of the arms that write a file still sits behind "
-    "a window nothing here can open and the other sits behind TextPanel.saveAs, which is "
-    "not built either")
+    "non-image top-level window whose text is written to a file -- TextWriter.saveText:19 "
+    "asks whether the front window is an ij.text.TextWindow and :22 whether it is an "
+    "ij.plugin.frame.Editor, #483 built the first and #495 the second, and neither arm "
+    "writes anything: :20 is TextPanel.saveAs (TextPanel.java:1010-1077) and :24 is "
+    "Editor.saveAs (Editor.java:1315-1344), which is the same file writing reached from the "
+    "other class. So both instanceof tests are answerable for the first time and the row is "
+    "stopped one statement past each of them")
 
 
 def _refuse():

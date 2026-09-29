@@ -1456,13 +1456,42 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # because the row got past it. `transcribes` cannot tell the two apart and no rule
             # over English could -- which is this set's whole subject, arrived at from the one
             # direction it had not been approached from.
-            "Compiler." + "edit", "GenericDialog." + "addMessage", "Open" + "Dialog",
+            #
+            # **Two of the three left with [#495](https://github.com/aseeber/PyFiji/issues/495)**,
+            # and it is the **second and third departures this set has recorded** -- #493's
+            # `Menus.` + `getCommands` was the first. `Compiler.edit` and `Open` + `Dialog`
+            # both reached this set through one sentence, `ij1/compiler.NOT_TRANSCRIBED["edit"]`,
+            # and that sentence is gone because the row runs: `ij.plugin.frame.Editor` is built,
+            # so `:46-47` is two statements rather than a refusal.
+            #
+            # **Both were members of the *"named because it WORKS"* shape this entry opened**,
+            # and both leaving on one commit is the shape's own argument arriving in reverse.
+            # A name that is here because the row got past it is a name that leaves the moment
+            # the row stops needing a sentence at all -- where a name that is here because
+            # something is absent survives its row. `GenericDialog.addMessage` is the one of
+            # the three that stays, and it is the one of the three whose subject is absent.
+            "GenericDialog." + "addMessage",
             # **#380's two, and they are one class's two refusing methods** -- `captureScreen`
             # for `Capture Screen` and `Capture Delayed...`, `captureImage` for `Capture Image`.
             # Spelled in halves like every name above, for the reason this whole literal is:
             # this file is inside `claim_audit`'s own corpus, so a name written whole here is
             # indistinguishable from a refusal sentence naming the same class.
             "Screen" + "Grabber.captureScreen", "Screen" + "Grabber.captureImage",
+            # **#495's two, and they are one class arriving under both of its spellings.**
+            # `ij.plugin.frame.Editor` is built, and `ij.plugin.TextWriter`'s refusal names it
+            # twice: the dotted form for `saveText:22`'s `instanceof` and `Editor.saveAs` for
+            # the writer one statement past it. So the sentence is `IJ.` + `getDirectory`'s
+            # class/arm shape and `Text` + `Roi`'s *named because it works* shape at once --
+            # the class is here and the method is not, and the sentence has to say both to be
+            # about the right statement.
+            #
+            # **This is the first pair in this set where the two names are the same class**,
+            # and the reason is that `transcribes` reads the last dot: `ij.plugin.frame.Editor`
+            # resolves through the dotted spelling and `Editor.saveAs` through the bare one, so
+            # one class in one sentence contributes two members. `ij.text.` + `TextWindow` did
+            # not do this at #483, because that sentence named the class alone; what makes the
+            # difference is naming a *method* of a built class beside its dotted name.
+            "ij.plugin.frame." + "Editor", "Edi" + "tor",
             # **#315's one, from a two-row ticket, and it is the shape #356 opened three
             # entries up: a class named in a refusal sentence because it WORKS.**
             # `Help ▸ About ImageJ...` names `Text` + `Roi` to say where it stops --

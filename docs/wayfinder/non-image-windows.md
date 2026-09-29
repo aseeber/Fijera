@@ -381,3 +381,54 @@ literal, where `LineWidthAdjuster.java:56` seeds its text field from `Line.getWi
   `ij1/line_width_adjuster.py` has to make for an empty `prefs=` cell is one this row does not
   need. `Monitor Memory...`'s cell is still where that absence would show.
 * **The frame still has no icon**, because the application has none. §2, unchanged.
+
+## Addendum, #495: the prediction fires, and the wrong sentence was a cell away all along
+
+§1's reading to carry forward is *"the entry will fall in groups of 8, 6, 3, 2, 2, 2 and 1 as
+each window class lands, and a fall of a different size means a sentence was pointing at the
+wrong class"*. [#495](https://github.com/aseeber/PyFiji/issues/495) builds
+`ij.plugin.frame.Editor`, the **8** at the head of that list and the largest group there has
+ever been under this entry — 8 when §1 was written, 9 after #356, **10** after #333.
+
+The class's group falls **10 → 1**, the entry falls **31 → 23** and the queue falls
+**133 → 126**. Three populations, three numbers, and no landing under this entry has moved them
+by three different amounts before:
+
+* **The fall of nine is what #483's corrected rule predicts, exactly.** That rule is *a
+  group's size is an upper bound on the fall, and the fall is the number of its sentences that
+  name the class and nothing else*, and the one that stays is the only one whose sentence names
+  a second **class** — `Text...`, which also names `ij.text.TextWindow` and needs
+  `TextPanel.saveAs` and `Editor.saveAs` behind both. This is the rule's first test on a group
+  in double figures and it needed no amendment.
+* **Two of the nine did not run, and the second of the two is §1's own prediction firing.**
+  `Startup Macros...` named `ij.plugin.frame.Editor` and its committed cell
+  (`command-effects.tsv:378`) is `OK` with `after = -`: **no window entered the registry at
+  all**, because ij1-patcher's `openInEditor` hook diverts `IJ.open` above
+  `Opener.java:139-141`. It is re-filed onto Fiji's Script Editor, which this entry's own
+  pattern matches, so it leaves the group and stays in the entry.
+  `Interactive Interpreter...` named the class too and leaves the **entry**, onto
+  `ij.macro.Interpreter`: `SimpleCommands.openInteractiveModeEditor` is three statements and
+  all three now run, so what stops the row is `create:346-347` routing `INTERACTIVE_NAME` into
+  the interpreter.
+
+So §1's prediction and #483's correction are not competitors: the correction says *which of a
+group's members a landing can free*, and the prediction says *what a residual discrepancy
+means*. Both were right here and they explain different halves of one landing.
+
+**The operational lesson is cheaper than either, and it comes in two halves because the two
+wrong sentences were wrong in two different ways.**
+
+A refusal sentence says what a row is waiting for, and there are two independent things it can
+be wrong about. It can name a window the row never opens — nothing in this repo compares a
+sentence with its row's cell, and `docs/wayfinder/empty-cells.tsv` is already a list of every
+row whose cell moved nothing, which is where that comparison is cheapest. Or it can name
+something the port already has — `claim_audit.names_pyfiji_transcribes` asks exactly that, and
+`tests/test_simple_commands.py` is the only module in the tree that asks it over its *whole*
+table rather than over its row-keyed half.
+
+**Neither instrument could have found the other's case.** `Interactive Interpreter...`' window
+really does open, so no cell would have disagreed; `Startup Macros...`' sentence named a class
+PyFiji did not have, so no transcription ratchet would have. Whoever builds the fourth of the
+seven should run both over their own group before they build, not after.
+
+`docs/wayfinder/editor-window.md` is the write-up.

@@ -218,8 +218,23 @@ NOT_TRANSCRIBED = {
                "(SimpleCommands.java:191)"),
     "magic": ("MacroInstaller.installFromIJJar and the toolbar's macro-tool slots "
               "(SimpleCommands.java:203-211)"),
-    "interactive": ("the Script Editor — ij.plugin.frame.Editor's INTERACTIVE_NAME window "
-                    "(SimpleCommands.java:215-217)"),
+    # **Re-pointed by [#495](https://github.com/aseeber/PyFiji/issues/495)**, which built
+    # `ij.plugin.frame.Editor`, and it is the only row of this class to change mechanism on
+    # that landing. `openInteractiveModeEditor:214-218` is three statements and all three now
+    # run — `new Editor()`, `setSize(600,500)`, `create(INTERACTIVE_NAME, "")`. What stops the
+    # row is inside the third: `create:346-347` tests the name against `INTERACTIVE_NAME` and
+    # calls `enterInteractiveMode:1227`, which builds an `ij.macro.Interpreter`.
+    #
+    # So this label **leaves `a non-image top-level window` altogether** rather than moving
+    # inside it, which is the third of the three ways a label can leave a mechanism entry and
+    # the only one of the three that shrinks the entry without a row starting to run. The old
+    # sentence named a class this port now transcribes, and
+    # `test_no_sentence_this_module_raises_names_something_pyfiji_transcribes` is what said so.
+    "interactive": ("ij.macro.Interpreter, which enterInteractiveMode (Editor.java:1227-1245) "
+                    "builds for the window SimpleCommands.java:214-218 opens under the name "
+                    "Interactive Interpreter. All three of that method's statements run -- the "
+                    "frame, its 600x500 size and its create() call -- and Editor.java:346-347 "
+                    "is what routes that name into the interpreter"),
     "measure": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:MeasureStack') "
                 "(SimpleCommands.java:272)"),
     "invert": ("ij.macro.Interpreter, for IJ.runMacroFile('ij.jar:InvertAllLuts') "

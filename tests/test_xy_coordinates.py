@@ -766,7 +766,13 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # distance -- which is the property this assertion is about, and the reason the number
     # beside it is worth keeping: a fall of one where the group is five is the finding, and
     # `tests/test_plug_in_frame.py`'s `WINDOW_CLASSES` is where the corrected prediction is.
-    assert by_mechanism["a non-image top-level window"] == 31
+    # **31 -> 23 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, which built
+    # `ij.plugin.frame.Editor` -- the largest of the entry's seven window classes, ten labels
+    # of which nine leave. It is the entry's second fall and the first that moves it by more
+    # than one, and it is **still** the largest entry by a distance, which is the property this
+    # assertion is about: two window classes paid, twenty-three labels left, and the
+    # second-place name holds seven.
+    assert by_mechanism["a non-image top-level window"] == 23
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
