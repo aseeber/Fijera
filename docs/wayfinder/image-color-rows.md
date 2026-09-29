@@ -217,8 +217,16 @@ strings in code.
   still absent is the renderer that blends it — `docs/wayfinder/composite-converter-rows.md`
   §7 says the same thing from the row's side.
 * **`GenericDialog.addPanel`**, which `Arrange Channels...` wants for a `Canvas` that paints
-  one 100-pixel icon per channel and reorders them under the pointer. Nothing else in the
-  backlog asks for it today.
+  one 100-pixel icon per channel and reorders them under the pointer. ~~Nothing else in the
+  backlog asks for it today.~~ **Corrected by
+  [#371](https://github.com/aseeber/PyFiji/issues/371)**, which built this submenu's one
+  specimen-dependent row: `Edit LUT...` asks for it **twice** — once at `LUT_Editor.java:59`
+  for its 192×192 swatch grid, and once at `ColorChooser.java:45`, because
+  `ij.gui.ColorChooser.getColor` reaches the same call and is what a click on a swatch opens.
+  `docs/wayfinder/lut-editor-rows.md` §4. The sentence was true of the backlog *as this ticket
+  computed it* and stopped being true the first time a row below the invariant tier was read,
+  which is the general hazard: **a claim about what nothing else needs is a claim about every
+  row nobody has opened yet.**
 * **`ij.gui.ImageWindow.setNextLocation`**, named by `rgb_stack_converter.convert_to_rgb`'s
   `win!=null` half. `ij1/image_window.py` has `next_location`, which is the cascade this
   would override. **A third call site as of #357**, and the first that is a menu row:

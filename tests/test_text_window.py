@@ -875,9 +875,34 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # else's class* has the opposite blindness on the same axis: a class with no rows at all
     # absorbs any number of new methods without moving a figure. Neither direction is a
     # defect in the landing; both are what a census keyed on a class has to be read against.
-    assert census["refuses"] == 682, "681 at #378, plus `ij.plugin.SurfacePlotter.run` (#407)"
-    assert census["unresolved"] == 4, "unmoved by all four landings"
-    assert census["built"] == 704, "684, plus ScaleBar's 16 and four of two other classes (#378)"
+    # **[#371](https://github.com/aseeber/PyFiji/issues/371) is the fifth landing after this
+    # one and the first to move both halves by two — from a ticket that added **two** modules
+    # and eleven transcribed methods.** `ADDED 4, REMOVED 0, MOVED 0`, derived the same way as
+    # the two entries above: `('LUT_Editor', 'run', 'refuses')`, `('LUT_Editor',
+    # 'action_performed', 'refuses')`, `('SplineFitter', '<init>', 'built')` and
+    # `('SplineFitter', 'eval_spline', 'built')`.
+    #
+    # **The row's own class contributes two rows and its collaborator contributes two, and the
+    # nine methods in between are invisible.** `ij/plugin/LUT_Editor.java` holds *two* classes
+    # — `LUT_Editor` and the package-private `ColorPanel` — and `claim_audit.
+    # transcribed_classes()` keys a class by its **module's file name**, one class per module.
+    # So `ColorPanel.apply_lut`, `color_ramp`, `invert`, `cancel_lut`, `get_index`,
+    # `update_lut`, `get_map_size`, `__init__` and `_read_palette` are all transcribed, all
+    # built, and none of them is a row here. #378's entry above found this column recording *a
+    # mechanism being paid as two methods of somebody else's class* and #407's found *a class
+    # with no rows absorbing any number of new methods*; this is the third form on the same
+    # axis — **a second ij1 class in one file has no row at all**, and the census cannot tell
+    # that from a class nobody transcribed.
+    #
+    # The other half is worth one line because it reads backwards: both `LUT_Editor` rows are
+    # `refuses`, on a row the partition calls **runs**. `run` raises on the shown-dialog arm
+    # and completes on the macro one, and this census answers per *method* and not per arm —
+    # so a built row's entry point is a refusal here, correctly, and the two questions are not
+    # the same question.
+    assert census["refuses"] == 684, "682 at #407, plus LUT_Editor's run and action_performed"
+    assert census["unresolved"] == 4, "unmoved by all five landings"
+    assert census["built"] == 706, "704 at #378, plus SplineFitter's two — and none of "\
+                                   "ColorPanel's nine, which have no row here at all"
     # The 24 this class contributes, every one of them built.
     mine = [(c, m, v) for c, m, v in pb.transcribed_methods()
             if c in ("TextPanel", "TextWindow")]

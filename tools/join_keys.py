@@ -894,10 +894,19 @@ POPULATION = {
     # three single fields and a whole group and moved this figure by the same two, so the
     # pair is now known to move together whenever a survey prints a per-group census with
     # a gate in it — whatever the gate is made of.
-    "sites": 136,
-    "groups": 111,
-    "files": 71,
-    "accumulators": 35,
+    # **#371 moves three of these four by one and `accumulators` by one**, which is a shape
+    # none of the entries above has: every landing since #355 that moved that figure moved it
+    # by **two**, because `compare` keyed a per-group counter *and* a per-group gated counter
+    # on `row["group"]`. `lut_editor_survey.compare` keys **one** — `counts` — and has no
+    # gate at all to key the second on, because the row is built and every one of its 427
+    # cells is answered. So the rule #389 retired and #445 confirmed from three sides holds
+    # here too and yields an odd increment for the first time: what decides this figure is
+    # whether a gate is tallied per key, and a survey with **no** gate contributes the one
+    # counter it does have.
+    "sites": 137,
+    "groups": 112,
+    "files": 72,
+    "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
     # `rank-filters-env.tsv` is new to the tree. #358's `contrast-enhancer-env.tsv` is new
@@ -1000,8 +1009,12 @@ POPULATION = {
     # read_reference` is a bare `list(csv.DictReader(...))`, because the join back to a
     # case is `(group, specimen, roi, case, field)` and the comparison walks the rows in
     # file order rather than looking any of them up.
-    "measured": 106,
-    "tables": 106,
+    # **#371 moves them by one**, the forty-third, and the reference it brings keys on
+    # nothing the same way a thirty-second time running: `lut_editor_survey.read_reference`
+    # is a bare `list(csv.DictReader(...))`, because `port_answer` dispatches on
+    # `(group, case, field)` as it walks and looks nothing up.
+    "measured": 107,
+    "tables": 107,
     "colliding": 1,
 }
 
@@ -1599,6 +1612,16 @@ KEYED = (
     # `ij.ImagePlus` is one `new ImagePlus(String)` away from loading the file (#84).
     Keyed('surface_plotter_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:surface-plotter-env.tsv'),
+    # [#371](https://github.com/aseeber/PyFiji/issues/371)'s one, the **thirtieth**
+    # consecutive `read_env` — and the first whose `prefs` witness is a **key set** rather
+    # than a size. `lut-editor-env.tsv` carries `prefs.keysBefore`, `prefs.keysAfter` and
+    # `prefs.gained`, which is #426's correction to #89's test: `ij.gui.PointRoi`'s static
+    # initialiser writes two defaults back into an empty `ijPrefs` without reading anything,
+    # so a non-zero size is not the same claim as *this run loaded the file*, and a run that
+    # can name every key it gained can tell the two apart. `--measure` refuses the table when
+    # `prefs.loaded` is true, for `surface_plotter_survey`'s reason one entry up.
+    Keyed('lut_editor_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:lut-editor-env.tsv'),
     # The other is the first join in this table whose key is **three** columns of a
     # reference and whose reader is not a `read_*`. `asked_by_case` builds
     # `(group, case, specimen) -> the asked cell` so that `agrees` can ask, of a cell

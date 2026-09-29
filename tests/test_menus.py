@@ -104,7 +104,7 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         rgb_stack_converter,
                         hotkeys, image_math, imagej, imagej_updater, java_properties,
                         list_virtual_stack,
-                        lut_applier,
+                        lut_applier, lut_editor,
                         line_graph_analyzer,
                         line_width_adjuster,
                         lut_loader, macro_installer, macro_runner, measurements_writer,
@@ -5975,6 +5975,26 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `destination_check.py` reads 42 → 41 still somebody's
                                   # to build.
                                   - len(surface_plotter.MENU_GAPS)
+                                  # **`- len(lut_editor.MENU_ROWS)` as of
+                                  # [#371](https://github.com/aseeber/PyFiji/issues/371)**,
+                                  # one row, and it is the term directly above read the
+                                  # other way up. That one is `MENU_GAPS` — the row left
+                                  # `NotBuilt` for `NeedsMechanism` and stayed in the
+                                  # backlog; this one is `MENU_ROWS` and the row leaves
+                                  # both. Two consecutive one-row tickets on this list,
+                                  # adjacent terms, opposite declarations, and the same
+                                  # subtraction of one here: whichever bucket a row lands
+                                  # in, it is not `NotBuilt` any more, which is the only
+                                  # thing this expression is about.
+                                  #
+                                  # `Image ▸ Color ▸ Edit LUT...` runs because the click
+                                  # `command-effects.tsv:175` recorded is the macro arm,
+                                  # where `GenericDialog.showDialog` disposes the dialog
+                                  # unpainted (`:1509-1512`) and `applyLUT` runs — so the
+                                  # 192x192 swatch grid PyFiji cannot draw is on an arm
+                                  # the reference never took. `destination_check.py` reads
+                                  # 41 → 40 still somebody's to build.
+                                  - len(lut_editor.MENU_ROWS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
@@ -6803,6 +6823,27 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # first thing on this list that had to exist before the
                                # transcription could start rather than after it.
                                + len(scale_bar.MENU_ROWS)
+                               # **`+ len(lut_editor.MENU_ROWS)` as of
+                               # [#371](https://github.com/aseeber/PyFiji/issues/371)**, one
+                               # row — and the **fourth** shape in the set the three entries
+                               # above make, which is the one where nothing new had to be
+                               # measured at all. #386 added a gather, #376 found seven
+                               # modules already in place, #378 could not compute a
+                               # coordinate until a font asset existed; this row needed
+                               # `image_processor.set_color_model`, which has been here since
+                               # #372, and `ij.measure.SplineFitter`, which is arithmetic
+                               # with no measurement behind it. What it *did* need was a
+                               # ruling: the arm `command-effects.tsv:175` recorded is the
+                               # macro one, where the dialog is disposed unpainted, so the
+                               # mechanism this row waits on is on an arm the reference never
+                               # took.
+                               #
+                               # No `BUILT_LABELS`, because the module's `MENU_ROWS` holds one
+                               # label; and no movement in `- UNBUILT_ARMS`, for
+                               # `command_lister`'s reason two entries up — the row has no
+                               # second arm to be unbuilt, it has a second *door*, and a door
+                               # that raises is not an arm this expression counts.
+                               + len(lut_editor.MENU_ROWS)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7131,7 +7172,15 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #: own. So the key empties and `TICKETS_BY_SUBMENU` does not move, which is `Image
 #: @ specimen-dependent`'s shape from #379 one menu over. Three landings of this shape have
 #: now moved the pin and two have not.
-BACKLOG_GROUPS = 52
+#:
+#: **52 -> 51 with [#371](https://github.com/aseeber/PyFiji/issues/371)**, the narrower rule's
+#: fifth instance and the fourth time it has predicted the answer rather than recorded it.
+#: `Image > Color @ specimen-dependent` held `Edit LUT...` and nothing else — #335 built or
+#: ruled every invariant row of that submenu and #357 took `Make Composite` out of this key,
+#: so the last landing left one row behind and this one takes it. Four landings of this shape
+#: have now moved the pin and two have not, and which it is has still never depended on the
+#: class: it depends on whether the *previous* ticket on that submenu emptied it to one.
+BACKLOG_GROUPS = 51
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -7861,7 +7910,22 @@ BACKLOG_GROUPS = 52
 #: moved eighteen rows and discharged four. What separates them is not the size of the
 #: mechanism but whether the rows behind it were waiting on *only* that — and nothing short
 #: of building it can tell you which kind you have.
-BACKLOG_ROWS = 176
+#: **176 → 175 with [#371](https://github.com/aseeber/PyFiji/issues/371)**, one row, and it is
+#: the first entry here to record a landing that moved this figure while the one before it
+#: moved nothing. [#407](https://github.com/aseeber/PyFiji/issues/407) built
+#: `ij.plugin.SurfacePlotter` end to end and left this number where it found it, because that
+#: row's answer is `NeedsMechanism` and `BACKLOG` holds those; `ij.plugin.LUT_Editor`'s answer
+#: is **runs**, so it leaves. Two consecutive one-row tickets, the same amount of work, and
+#: one digit between them — which is the clearest statement this pin can make that it counts
+#: *rows that do not work* and says nothing about what a ticket cost.
+#:
+#: The ratio this block tracks reads an eighth shape, and it is the plainest: `Edit LUT...`
+#: needed **no** mechanism that did not exist. Every absence `ij1/lut_editor.py` names —
+#: `GenericDialog.addPanel`, `ij.gui.ColorChooser`, the Graphics2D grid, the modal message box
+#: — is behind the dialog, and the arm `command-effects.tsv:175` recorded never opens it. The
+#: two modules the landing adds are the row's own class and `ij.measure.SplineFitter`, a
+#: collaborator with no menu row at all.
+BACKLOG_ROWS = 175
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8790,8 +8854,23 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: re-filed row is still a row, and `ticket_key` reads the row's class and tier and never the
 #: sentence. Eighteen consecutive is now evidence about `ticket_key` rather than about the
 #: campaign, and this is the entry that says which.
-TICKETS = 54
-TICKETS_BY_CLASS = 33
+#: **54 → 53 with [#371](https://github.com/aseeber/PyFiji/issues/371)**, `_BY_CLASS` 33 → 32
+#: and `_BY_SUBMENU` unmoved at 21 a **nineteenth** consecutive time — and this one is the
+#: first of the nineteen where the submenu key *also* emptied and still did not move the
+#: figure. `Image ▸ Color @ specimen-dependent` loses its last row here, which takes
+#: `BACKLOG_GROUPS` 52 → 51; the ticket unit does not notice, because that group was never a
+#: ticket. `ticket_key` sends a class with a `spans` reading to the class unit, and
+#: `ij.plugin.LUT_Editor` had one, so the row has been keyed by class for as long as it has
+#: been in the backlog.
+#:
+#: Read against the entry above, that closes the question the seventeenth and eighteenth were
+#: circling. Those two asked why a large submenu emptying moved nothing and answered *because
+#: every row in it was keyed by class*; this is the same answer with the submenu emptied to
+#: **zero** rather than merely drained, which is the strongest form the case comes in. The
+#: two counts are not two views of one number — a submenu group can vanish without a ticket
+#: vanishing, and a ticket can vanish without its submenu group noticing.
+TICKETS = 53
+TICKETS_BY_CLASS = 32
 TICKETS_BY_SUBMENU = 21
 
 
@@ -9266,7 +9345,15 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # against the other, which is what the sentence *"a one-row class cannot move it
     # whatever else it does"* was reaching for and getting wrong: it cannot move the **gap**,
     # and whether it moves this pin is a fact about its submenu.
-    assert len(span_only) == 46
+    #
+    # **46 -> 45 with [#371](https://github.com/aseeber/PyFiji/issues/371), gap held at 24**,
+    # and it is #411's case a second time with the submenu key emptied to **zero** rather than
+    # drained: `ij.plugin.LUT_Editor` backs one row, so `spans` is idle and `measures` raises
+    # the ticket, and `Image > Color @ specimen-dependent` had nothing else in it because #357
+    # took `Make Composite` out of that key a landing earlier. Both counts fall together, the
+    # gap does not move, and the rule #392's note repaired is unchanged: a one-row class cannot
+    # move the gap, and whether it moves this pin is a fact about its submenu.
+    assert len(span_only) == 45
     owed = collections.defaultdict(set)
     for row in backlog:
         if row["tier"] == command_survey.SPECIMEN_DEPENDENT:
@@ -9747,7 +9834,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # one row, nothing left behind. What separates this instance from #392's, where the pin
     # did not move at all, is not the class and not the rule -- it is whether the submenu had
     # a second unbuilt row in it, which no rule under test can see.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (52, 107)
+    #
+    # **(52, 107) -> (51, 107) with [#371](https://github.com/aseeber/PyFiji/issues/371)**, the
+    # key count alone and the rival's best case a **fourth** time, four landings running. The
+    # key is `Image > Color @ specimen-dependent` and `ij.plugin.LUT_Editor` is the one class
+    # in it — so this is the same shape as the three above and adds one thing to the boundary
+    # the third made readable: the submenu was emptied to one row by a *different* ticket
+    # (#357's `Make Composite`, a landing earlier), not by this class shrinking. So *"whether
+    # the submenu had a second unbuilt row in it"* is not a property of the ticket at all, it
+    # is a property of the ticket **before** it, which is why no rule under test can see it
+    # and why four consecutive best cases say nothing about the next one.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (51, 107)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
@@ -9893,8 +9990,17 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # count every time and the right reason none of them -- and the third is what turns
     # *"could not be stated from one instance"* into a settled reading: this rival's count is
     # correct on exactly the tickets whose reason it cannot see.
+    # **[#371](https://github.com/aseeber/PyFiji/issues/371) is that signature a fourth time
+    # -- 58/13 -> 57/13**, and the fourth adds the one variable the other three held fixed.
+    # `ij.plugin.LUT_Editor` is not in `spanning` either, so this rival keys the row by
+    # `Image > Color @ specimen-dependent`, which that row is the last of; the chosen rule
+    # keys it by the class on the `measures` clause. What is different is *why* it was the
+    # last: #432's, #379's and #411's keys each held one row because that class was the only
+    # thing ever in them, and this one held one row because a **different ticket** emptied it
+    # a landing earlier. The rival gets the count right there too — so the reading above is
+    # unchanged and is now known to survive a key whose history it also cannot see.
     assert score(lambda r: (r["klass"], r["tier"]) if r["klass"] in spanning
-                 else (r["submenu"], r["tier"])) == (58, 13)
+                 else (r["submenu"], r["tier"])) == (57, 13)
     assert score(lambda r: command_survey.ticket_key(r, spanning, measuring)) == (TICKETS, 0)
 
 
