@@ -1039,7 +1039,22 @@ POPULATION_FLOOR = 350
 #: bound exists to count arriving in the one form no reference table can correct for: the row
 #: is `runs` in the partition because the click is transcribed, and the cell beside it in
 #: `command-effects.tsv` is not a cell about that arm.
-ROW_EXPOSURE = 131
+#: **131 -> 132 with [#371](https://github.com/aseeber/PyFiji/issues/371)**, one row —
+#: `Image ▸ Color ▸ Edit LUT...` — and it is the rule the entry above wrote down arriving for
+#: a third consecutive landing: a row that starts working joins this bound however it started.
+#: This one started from `NotBuilt`, the same door #378 came through.
+#:
+#: What is this one's own is that **its absences cannot fire on the arm the row is graded by,
+#: and one of them cannot fire on any arm a click takes either**. `ij1/lut_editor.py` names
+#: three: `ColorPanel.paint`'s Graphics2D grid, `ColorChooser`, and the modal message box
+#: behind `:22`/`:27`/`:37`. The first two sit behind `run`'s `gd.macro` test, so they are
+#: refusals the row *does* raise on a click — visible, not silent. The third is the one worth
+#: the line: all three guards are passed by both ADR 0014 specimens, so the sentence naming
+#: `IJ.showMessage` is an absence whose arm nothing in the reference set reaches, and this
+#: bound counts it exactly as it counts an absence nobody has re-read. That is the bound
+#: behaving correctly and being uninformative in the way the entry above predicts — the
+#: informative landing is still one where it rises by more than the number of labels freed.
+ROW_EXPOSURE = 132
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

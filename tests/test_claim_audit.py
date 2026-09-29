@@ -177,10 +177,20 @@ def test_the_corrected_text_passes_where_the_false_one_failed(tmp_path):
 #: control that had quietly stopped controlling. It is refilled from the backlog's own
 #: `NotBuilt` classes — nine of them, each of which the campaign will eventually build, so the
 #: refill is a queue and not a fix. Take them in order and add more when this note reappears.
-_ABSENT_CANDIDATES = ("Sub" + "stackMaker", "Mon" + "tageMaker", "Pro" + "jector",
-                      "Sur" + "facePlotter", "Sca" + "leBar", "Cal" + "ibrationBar",
-                      "Sta" + "ckCombiner", "Sta" + "ckReducer", "Lin" + "eGraphAnalyzer",
-                      "XYC" + "oordinates", "LUT" + "_Editor", "Cir" + "cularRoiMaker")
+#:
+#: **And it reappeared at [#371](https://github.com/aseeber/PyFiji/issues/371)**, which built
+#: `LUT_Editor` — the eleventh of twelve — and found the twelfth already transcribed, so the
+#: refill lasted seven tickets rather than nine. Refilled a second time the same way, and the
+#: derivation is written down rather than the result: the ten below are every `klass` of
+#: `command_survey.backlog_rows(*pyfiji_rows())` in the `NotBuilt` bucket whose simple name
+#: `claim_audit.transcribed_classes()` does not hold, in the order that query returns them.
+#: Re-run it when this note appears a third time. Two of the ten are the two tickets the
+#: frontier offered that iteration, which is the queue being a queue: `Orthogonal_Views` will
+#: be spent by whoever takes #375.
+_ABSENT_CANDIDATES = ("Sel" + "ection", "App" + "earanceOptions", "Arr" + "owToolOptions",
+                      "Col" + "ors", "Poi" + "ntToolOptions", "Pro" + "xySettings",
+                      "Rec" + "tToolOptions", "Sta" + "rtup", "Wan" + "dToolOptions",
+                      "Ort" + "hogonal_Views")
 
 
 def _an_absent_class():

@@ -1,0 +1,428 @@
+group	case	field	value	note
+literal	entryWidth	:93	12	static final
+literal	entryHeight	:93	12	static final
+literal	rows	:94	16	-
+literal	columns	:95	16	-
+literal	preferredSize	:136-138	192x192	columns*entryWidth by rows*entryHeight
+literal	minimumSize	:140-142	192x192	the same pair
+literal	choices[0]	:105	Replication	-
+literal	choices[1]	:105	Interpolation	-
+literal	choices[2]	:105	Spline Fitting	-
+literal	scaleMethod	:106	Interpolation	the class default, choices[1] -- a static, so a Set... survives the dialog
+literal	title	:42	LUT Editor	the GenericDialog's title, and all three messages'
+literal	buttons	:44-53	Open...\tSave...\tSet...\tInvert...	the four Buttons, in the order buttonPanel adds them
+literal	buttonGrid	:43	4x1 gap 0,5	new GridLayout(4, 1, 0, 5)
+literal	panelInsets	:59	10,0,0,0	gd.addPanel(panel, GridBagConstraints.CENTER, new Insets(10, 0, 0, 0))
+literal	msg.noImage	:22	No images are open	IJ.showMessage, never driven here
+literal	msg.rgb	:27	RGB images do not use LUTs	IJ.showMessage
+literal	msg.mapSize	:37	LUT must have 256 entries	IJ.showMessage
+literal	editedSuffix	:68-69	 (edited)	appended to the LUT.nameKey property, leading space included
+literal	nameKey	LUT.java	CurrentLUT	the property LUT_Editor:67 reads and :69 writes
+literal	resize.numeric	:306	Number of Colors:	the Set... dialog's numeric field
+literal	resize.choice	:307	Scale Using:	the Set... dialog's choice
+row	a	pre.bitDepth	8	-
+row	a	pre.dmin	0	-
+row	a	pre.dmax	255	-
+row	a	pre.thr	51-199	-
+row	a	pre.lut	256:f3a25aa9	-
+row	a	reset.dmin	0	no resetMinAndMax on this arm
+row	a	reset.dmax	255	-
+row	a	reset.thr	51-199	still set: :31 is not reached
+row	a	mapSize	256	:36's test is !=256
+row	a	verdict	applied	:66's applyLUT
+row	a	post.dmin	0	-
+row	a	post.dmax	255	-
+row	a	post.thr	none	setColorModel:196 is minThreshold = NO_THRESHOLD
+row	a	post.lut	256:f3a25aa9	the SAME bytes in a NEW IndexColorModel -- command-effects.tsv's img.lut cannot see it
+row	a	post.prop	null	null unless the image carried a LUT name
+row	b	pre.bitDepth	16	-
+row	b	pre.dmin	60000	-
+row	b	pre.dmax	65535	-
+row	b	pre.thr	61259-62009	-
+row	b	pre.lut	256:f3a25aa9	-
+row	b	reset.dmin	61000	:31
+row	b	reset.dmax	62294	-
+row	b	reset.thr	none	ShortProcessor.resetMinAndMax:282-286 ends resetThreshold()
+row	b	mapSize	256	:36's test is !=256
+row	b	verdict	applied	:66's applyLUT
+row	b	post.dmin	61000	-
+row	b	post.dmax	62294	-
+row	b	post.thr	none	setColorModel:196 is minThreshold = NO_THRESHOLD
+row	b	post.lut	256:f3a25aa9	the SAME bytes in a NEW IndexColorModel -- command-effects.tsv's img.lut cannot see it
+row	b	post.prop	null	null unless the image carried a LUT name
+row	fire	pre.bitDepth	8	-
+row	fire	pre.dmin	0	-
+row	fire	pre.dmax	255	-
+row	fire	pre.thr	10-20	-
+row	fire	pre.lut	256:a3fedd47	-
+row	fire	reset.dmin	0	no resetMinAndMax on this arm
+row	fire	reset.dmax	255	-
+row	fire	reset.thr	10-20	still set: :31 is not reached
+row	fire	mapSize	256	:36's test is !=256
+row	fire	verdict	applied	:66's applyLUT
+row	fire	post.dmin	0	-
+row	fire	post.dmax	255	-
+row	fire	post.thr	none	setColorModel:196 is minThreshold = NO_THRESHOLD
+row	fire	post.lut	256:a3fedd47	the SAME bytes in a NEW IndexColorModel -- command-effects.tsv's img.lut cannot see it
+row	fire	post.prop	null	null unless the image carried a LUT name
+row	cal	pre.bitDepth	16	-
+row	cal	pre.dmin	1000	-
+row	cal	pre.dmax	3999	-
+row	cal	pre.thr	none	-
+row	cal	pre.lut	256:f3a25aa9	-
+row	cal	reset.dmin	1000	:31
+row	cal	reset.dmax	1742	-
+row	cal	reset.thr	none	ShortProcessor.resetMinAndMax:282-286 ends resetThreshold()
+row	cal	mapSize	256	:36's test is !=256
+row	cal	verdict	applied	:66's applyLUT
+row	cal	post.dmin	1000	-
+row	cal	post.dmax	1742	-
+row	cal	post.thr	none	setColorModel:196 is minThreshold = NO_THRESHOLD
+row	cal	post.lut	256:f3a25aa9	the SAME bytes in a NEW IndexColorModel -- command-effects.tsv's img.lut cannot see it
+row	cal	post.prop	null	null unless the image carried a LUT name
+row	short	pre.bitDepth	8	-
+row	short	pre.dmin	0	-
+row	short	pre.dmax	255	-
+row	short	pre.thr	none	-
+row	short	pre.lut	40:f788fc66	-
+row	short	reset.dmin	0	no resetMinAndMax on this arm
+row	short	reset.dmax	255	-
+row	short	reset.thr	none	still set: :31 is not reached
+row	short	mapSize	40	:36's test is !=256
+row	short	verdict	refused	IJ.showMessage(:37) and return
+row	short	post.lut	40:f788fc66	unchanged by the row
+zone	0,0	index	0	the first entry
+zone	11,11	index	0	still entry 0: the last pixel of a 12x12 cell
+zone	12,0	index	1	one cell right
+zone	0,12	index	16	one cell down: +columns
+zone	191,191	index	255	the last drawn cell
+zone	192,192	index	272	one cell past the grid on both axes -- 272, outside the map
+zone	5,400	index	528	far below: vertical 33, index 528
+zone	400,5	index	33	far right: horizontal 33, no wrap
+ramp	up	digest	256:33517cdb	the whole 256-entry map
+ramp	up	ends	0:0,0,0 255:254,254,254	-
+ramp	up	middle	63:62,62,62 127:126,126,126	-
+ramp	up	initialC	0	after the :152-156 swap
+ramp	up	finalC	255	-
+ramp	down	digest	256:33517cdb	the whole 256-entry map
+ramp	down	ends	0:0,0,0 255:254,254,254	-
+ramp	down	middle	63:62,62,62 127:126,126,126	-
+ramp	down	initialC	0	after the :152-156 swap
+ramp	down	finalC	255	-
+ramp	single	digest	256:9957d01f	the whole 256-entry map
+ramp	single	ends	77:10,200,30 77:10,200,30	-
+ramp	single	middle	77:10,200,30 77:10,200,30	-
+ramp	single	initialC	77	after the :152-156 swap
+ramp	single	finalC	77	-
+ramp	short	digest	256:77ad9f33	the whole 256-entry map
+ramp	short	ends	10:0,0,0 13:191,96,48	-
+ramp	short	middle	10:0,0,0 11:63,32,16	-
+ramp	short	initialC	10	after the :152-156 swap
+ramp	short	finalC	13	-
+ramp	adjacent	digest	256:29572839	the whole 256-entry map
+ramp	adjacent	ends	10:255,0,0 11:127,0,127	-
+ramp	adjacent	middle	10:255,0,0 10:255,0,0	-
+ramp	adjacent	initialC	10	after the :152-156 swap
+ramp	adjacent	finalC	11	-
+ramp	truncating	digest	256:88125e26	the whole 256-entry map
+ramp	truncating	ends	0:0,0,0 2:0,0,0	-
+ramp	truncating	middle	0:0,0,0 1:0,0,0	-
+ramp	truncating	initialC	0	after the :152-156 swap
+ramp	truncating	finalC	2	-
+ramp	descending	digest	256:f56a8845	the whole 256-entry map
+ramp	descending	ends	64:200,200,200 128:10,10,10	-
+ramp	descending	middle	80:152,152,152 96:105,105,105	-
+ramp	descending	initialC	64	after the :152-156 swap
+ramp	descending	finalC	128	-
+invert	full	digest	256:d95937d0	-
+invert	full	head	0:255,127,0 1:254,127,1	-
+invert	full	tail	254:1,0,254 255:0,0,255	-
+invert	full	image	256:d95937d0	invert:300 calls applyLUT, so the image moved before the repaint
+invert	short	digest	40:98fa1756	-
+invert	short	head	0:39,19,216 1:38,19,217	-
+invert	short	tail	38:1,0,254 39:0,0,255	-
+invert	short	image	256:332f147b	invert:300 calls applyLUT, so the image moved before the repaint
+invert	two	digest	2:f8694872	-
+invert	two	head	0:1,0,254 1:0,0,255	-
+invert	two	tail	0:1,0,254 1:0,0,255	-
+invert	two	image	256:0187de41	invert:300 calls applyLUT, so the image moved before the repaint
+scale	Replication/256->128	outcome	OK	the method called directly
+scale	Replication/256->128	digest	128:95217830	-
+scale	Replication/256->128	head	0:0,255,0 1:14,249,4 2:28,243,16	-
+scale	Replication/256->128	mid	64:128,127,69	-
+scale	Replication/256->128	tail	126:228,11,1 127:242,5,9	-
+scale	Replication/256->128	dispatch.outcome	OK	scale(), not the method by name
+scale	Replication/256->128	dispatch.digest	128:95217830	equal to digest above only where :326-333 picks this method
+scale	Interpolation/256->128	outcome	OK	the method called directly
+scale	Interpolation/256->128	digest	128:72ea013d	-
+scale	Interpolation/256->128	head	0:0,255,0 1:14,248,4 2:28,242,16	-
+scale	Interpolation/256->128	mid	64:131,125,72	-
+scale	Interpolation/256->128	tail	126:234,8,3 127:249,2,16	-
+scale	Interpolation/256->128	dispatch.outcome	OK	scale(), not the method by name
+scale	Interpolation/256->128	dispatch.digest	128:95217830	equal to digest above only where :326-333 picks this method
+scale	SplineFitting/256->128	outcome	OK	the method called directly
+scale	SplineFitting/256->128	digest	128:a1a4f572	-
+scale	SplineFitting/256->128	head	0:0,0,0 1:0,0,0 2:0,0,0	-
+scale	SplineFitting/256->128	mid	64:0,0,0	-
+scale	SplineFitting/256->128	tail	126:0,0,0 127:0,0,0	-
+scale	SplineFitting/256->128	dispatch.outcome	OK	scale(), not the method by name
+scale	SplineFitting/256->128	dispatch.digest	128:95217830	equal to digest above only where :326-333 picks this method
+scale	Replication/256->64	outcome	OK	the method called directly
+scale	Replication/256->64	digest	64:edda97c0	-
+scale	Replication/256->64	head	0:0,255,0 1:28,243,16 2:56,231,64	-
+scale	Replication/256->64	mid	32:128,127,69	-
+scale	Replication/256->64	tail	62:200,23,9 63:228,11,1	-
+scale	Replication/256->64	dispatch.outcome	OK	scale(), not the method by name
+scale	Replication/256->64	dispatch.digest	64:edda97c0	equal to digest above only where :326-333 picks this method
+scale	Interpolation/256->64	outcome	OK	the method called directly
+scale	Interpolation/256->64	digest	64:10e31ccc	-
+scale	Interpolation/256->64	head	0:0,255,0 1:28,242,16 2:56,230,65	-
+scale	Interpolation/256->64	mid	32:138,122,79	-
+scale	Interpolation/256->64	tail	62:220,14,0 63:249,2,16	-
+scale	Interpolation/256->64	dispatch.outcome	OK	scale(), not the method by name
+scale	Interpolation/256->64	dispatch.digest	64:edda97c0	equal to digest above only where :326-333 picks this method
+scale	SplineFitting/256->64	outcome	OK	the method called directly
+scale	SplineFitting/256->64	digest	64:5d89f056	-
+scale	SplineFitting/256->64	head	0:0,0,0 1:0,0,0 2:0,0,0	-
+scale	SplineFitting/256->64	mid	32:0,0,0	-
+scale	SplineFitting/256->64	tail	62:0,0,0 63:0,0,0	-
+scale	SplineFitting/256->64	dispatch.outcome	OK	scale(), not the method by name
+scale	SplineFitting/256->64	dispatch.digest	64:edda97c0	equal to digest above only where :326-333 picks this method
+scale	Replication/40->256	outcome	OK	the method called directly
+scale	Replication/40->256	digest	256:0c6af47d	-
+scale	Replication/40->256	head	0:0,255,0 1:0,255,0 2:0,255,0	-
+scale	Replication/40->256	mid	128:140,195,149	-
+scale	Replication/40->256	tail	254:17,138,15 255:17,138,15	-
+scale	Replication/40->256	dispatch.outcome	OK	scale(), not the method by name
+scale	Replication/40->256	dispatch.digest	256:0c6af47d	equal to digest above only where :326-333 picks this method
+scale	Interpolation/40->256	outcome	OK	the method called directly
+scale	Interpolation/40->256	digest	256:33966111	-
+scale	Interpolation/40->256	head	0:0,255,0 1:1,254,0 2:2,254,0	-
+scale	Interpolation/40->256	mid	128:137,196,132	-
+scale	Interpolation/40->256	tail	254:15,138,41 255:17,138,15	-
+scale	Interpolation/40->256	dispatch.outcome	OK	scale(), not the method by name
+scale	Interpolation/40->256	dispatch.digest	256:33966111	equal to digest above only where :326-333 picks this method
+scale	SplineFitting/40->256	outcome	OK	the method called directly
+scale	SplineFitting/40->256	digest	256:81257900	-
+scale	SplineFitting/40->256	head	0:0,255,0 1:1,254,0 2:2,254,0	-
+scale	SplineFitting/40->256	mid	128:137,196,135	-
+scale	SplineFitting/40->256	tail	254:23,139,80 255:20,138,48	-
+scale	SplineFitting/40->256	dispatch.outcome	OK	scale(), not the method by name
+scale	SplineFitting/40->256	dispatch.digest	256:81257900	equal to digest above only where :326-333 picks this method
+scale	Replication/40->128	outcome	OK	the method called directly
+scale	Replication/40->128	digest	128:57fc0b0b	-
+scale	Replication/40->128	head	0:0,255,0 1:0,255,0 2:0,255,0	-
+scale	Replication/40->128	mid	64:140,195,149	-
+scale	Replication/40->128	tail	126:17,138,15 127:17,138,15	-
+scale	Replication/40->128	dispatch.outcome	OK	scale(), not the method by name
+scale	Replication/40->128	dispatch.digest	128:57fc0b0b	equal to digest above only where :326-333 picks this method
+scale	Interpolation/40->128	outcome	OK	the method called directly
+scale	Interpolation/40->128	digest	128:8d2d6ea1	-
+scale	Interpolation/40->128	head	0:0,255,0 1:2,254,0 2:4,253,0	-
+scale	Interpolation/40->128	mid	64:137,196,135	-
+scale	Interpolation/40->128	tail	126:14,138,68 127:17,138,15	-
+scale	Interpolation/40->128	dispatch.outcome	OK	scale(), not the method by name
+scale	Interpolation/40->128	dispatch.digest	128:8d2d6ea1	equal to digest above only where :326-333 picks this method
+scale	SplineFitting/40->128	outcome	OK	the method called directly
+scale	SplineFitting/40->128	digest	128:7d694410	-
+scale	SplineFitting/40->128	head	0:0,255,0 1:2,254,0 2:5,253,1	-
+scale	SplineFitting/40->128	mid	64:138,196,138	-
+scale	SplineFitting/40->128	tail	126:26,139,131 127:23,139,76	-
+scale	SplineFitting/40->128	dispatch.outcome	OK	scale(), not the method by name
+scale	SplineFitting/40->128	dispatch.digest	128:7d694410	equal to digest above only where :326-333 picks this method
+scale	Replication/40->41	outcome	OK	the method called directly
+scale	Replication/40->41	digest	41:e64e33a8	-
+scale	Replication/40->41	head	0:0,255,0 1:0,255,0 2:7,252,1	-
+scale	Replication/40->41	mid	20:133,198,110	-
+scale	Replication/40->41	tail	39:10,141,189 40:17,138,15	-
+scale	Replication/40->41	dispatch.outcome	OK	scale(), not the method by name
+scale	Replication/40->41	dispatch.digest	41:e64e33a8	equal to digest above only where :326-333 picks this method
+scale	Interpolation/40->41	outcome	OK	the method called directly
+scale	Interpolation/40->41	digest	41:9a1b80cf	-
+scale	Interpolation/40->41	head	0:0,255,0 1:6,252,0 2:13,249,3	-
+scale	Interpolation/40->41	mid	20:136,196,129	-
+scale	Interpolation/40->41	tail	39:10,140,184 40:17,138,15	-
+scale	Interpolation/40->41	dispatch.outcome	OK	scale(), not the method by name
+scale	Interpolation/40->41	dispatch.digest	41:9a1b80cf	equal to digest above only where :326-333 picks this method
+scale	SplineFitting/40->41	outcome	OK	the method called directly
+scale	SplineFitting/40->41	digest	41:edebfd0f	-
+scale	SplineFitting/40->41	head	0:0,255,0 1:7,252,1 2:14,249,4	-
+scale	SplineFitting/40->41	mid	20:137,196,135	-
+scale	SplineFitting/40->41	tail	39:10,141,189 40:37,139,138	-
+scale	SplineFitting/40->41	dispatch.outcome	OK	scale(), not the method by name
+scale	SplineFitting/40->41	dispatch.digest	41:edebfd0f	equal to digest above only where :326-333 picks this method
+scale	Replication/2->256	outcome	OK	the method called directly
+scale	Replication/2->256	digest	256:63e22e2c	-
+scale	Replication/2->256	head	0:0,255,0 1:0,255,0 2:0,255,0	-
+scale	Replication/2->256	mid	128:7,252,1	-
+scale	Replication/2->256	tail	254:7,252,1 255:7,252,1	-
+scale	Replication/2->256	dispatch.outcome	OK	scale(), not the method by name
+scale	Replication/2->256	dispatch.digest	256:63e22e2c	equal to digest above only where :326-333 picks this method
+scale	Interpolation/2->256	outcome	OK	the method called directly
+scale	Interpolation/2->256	digest	256:12af8d41	-
+scale	Interpolation/2->256	head	0:0,255,0 1:0,254,0 2:0,254,0	-
+scale	Interpolation/2->256	mid	128:3,253,0	-
+scale	Interpolation/2->256	tail	254:6,252,0 255:7,252,1	-
+scale	Interpolation/2->256	dispatch.outcome	OK	scale(), not the method by name
+scale	Interpolation/2->256	dispatch.digest	256:12af8d41	equal to digest above only where :326-333 picks this method
+scale	SplineFitting/2->256	outcome	OK	the method called directly
+scale	SplineFitting/2->256	digest	256:73a121c0	-
+scale	SplineFitting/2->256	head	0:0,255,0 1:0,255,0 2:0,255,0	-
+scale	SplineFitting/2->256	mid	128:4,254,1	-
+scale	SplineFitting/2->256	tail	254:7,252,1 255:7,252,1	-
+scale	SplineFitting/2->256	dispatch.outcome	OK	scale(), not the method by name
+scale	SplineFitting/2->256	dispatch.digest	256:73a121c0	equal to digest above only where :326-333 picks this method
+scale	Replication/16->200	outcome	OK	the method called directly
+scale	Replication/16->200	digest	200:5cda6239	-
+scale	Replication/16->200	head	0:0,255,0 1:0,255,0 2:0,255,0	-
+scale	Replication/16->200	mid	100:56,231,64	-
+scale	Replication/16->200	tail	198:105,210,225 199:105,210,225	-
+scale	Replication/16->200	dispatch.outcome	OK	scale(), not the method by name
+scale	Replication/16->200	dispatch.digest	200:5cda6239	equal to digest above only where :326-333 picks this method
+scale	Interpolation/16->200	outcome	OK	the method called directly
+scale	Interpolation/16->200	digest	200:a36acb84	-
+scale	Interpolation/16->200	head	0:0,255,0 1:0,254,0 2:1,254,0	-
+scale	Interpolation/16->200	mid	100:52,232,57	-
+scale	Interpolation/16->200	tail	198:104,210,222 199:104,210,224	-
+scale	Interpolation/16->200	dispatch.outcome	OK	scale(), not the method by name
+scale	Interpolation/16->200	dispatch.digest	200:a36acb84	equal to digest above only where :326-333 picks this method
+scale	SplineFitting/16->200	outcome	OK	the method called directly
+scale	SplineFitting/16->200	digest	200:98440563	-
+scale	SplineFitting/16->200	head	0:0,255,0 1:1,255,0 2:1,255,0	-
+scale	SplineFitting/16->200	mid	100:53,232,57	-
+scale	SplineFitting/16->200	tail	198:104,210,221 199:105,210,223	-
+scale	SplineFitting/16->200	dispatch.outcome	OK	scale(), not the method by name
+scale	SplineFitting/16->200	dispatch.digest	200:98440563	equal to digest above only where :326-333 picks this method
+scale	Replication/200->16	outcome	OK	the method called directly
+scale	Replication/200->16	digest	16:815cd9c8	-
+scale	Replication/200->16	head	0:0,255,0 1:84,219,144 2:175,180,123	-
+scale	Replication/200->16	mid	8:188,211,211	-
+scale	Replication/200->16	tail	14:201,242,3 15:29,206,80	-
+scale	Replication/200->16	dispatch.outcome	OK	scale(), not the method by name
+scale	Replication/200->16	dispatch.digest	16:815cd9c8	equal to digest above only where :326-333 picks this method
+scale	Interpolation/200->16	outcome	OK	the method called directly
+scale	Interpolation/200->16	digest	16:da4d35fe	-
+scale	Interpolation/200->16	head	0:0,255,0 1:92,215,176 2:185,175,202	-
+scale	Interpolation/200->16	mid	8:230,192,186	-
+scale	Interpolation/200->16	tail	14:20,209,177 15:113,170,194	-
+scale	Interpolation/200->16	dispatch.outcome	OK	scale(), not the method by name
+scale	Interpolation/200->16	dispatch.digest	16:815cd9c8	equal to digest above only where :326-333 picks this method
+scale	SplineFitting/200->16	outcome	OK	the method called directly
+scale	SplineFitting/200->16	digest	16:17b0761f	-
+scale	SplineFitting/200->16	head	0:0,0,0 1:0,0,0 2:0,0,0	-
+scale	SplineFitting/200->16	mid	8:0,0,0	-
+scale	SplineFitting/200->16	tail	14:0,0,0 15:0,0,0	-
+scale	SplineFitting/200->16	dispatch.outcome	OK	scale(), not the method by name
+scale	SplineFitting/200->16	dispatch.digest	16:815cd9c8	equal to digest above only where :326-333 picks this method
+spline	0@0	value	0.0	a straight line through four knots
+spline	0@0.5	value	5.0	-
+spline	0@1	value	10.0	-
+spline	0@1.5	value	15.0	-
+spline	0@2.5	value	25.0	-
+spline	0@3	value	30.0	-
+spline	0@7	value	70.0	-
+spline	0@10	value	100.0	-
+spline	0@15	value	150.0	-
+spline	1@0	value	0.0	alternating, so the second derivative is large
+spline	1@0.5	value	40.625	-
+spline	1@1	value	75.0	-
+spline	1@1.5	value	96.875	-
+spline	1@2.5	value	81.25	-
+spline	1@3	value	50.0	-
+spline	1@7	value	175.0	-
+spline	1@10	value	-100.0	-
+spline	1@15	value	-5225.0	-
+spline	2@0	value	5.0	constant: every y2 is zero
+spline	2@0.5	value	5.0	-
+spline	2@1	value	5.0	-
+spline	2@1.5	value	5.0	-
+spline	2@2.5	value	5.0	-
+spline	2@3	value	5.0	-
+spline	2@7	value	5.0	-
+spline	2@10	value	5.0	-
+spline	2@15	value	5.0	-
+spline	3@0	value	0.0	three knots, a peak
+spline	3@0.5	value	19.1090625	-
+spline	3@1	value	38.1225	-
+spline	3@1.5	value	56.9446875	-
+spline	3@2.5	value	93.6328125	-
+spline	3@3	value	111.3075	-
+spline	3@7	value	224.0175	-
+spline	3@10	value	255.0	-
+spline	3@15	value	175.3125	-
+spline	4@0	value	0.0	two knots, which is the smallest the forward pass accepts
+spline	4@0.5	value	127.5	-
+spline	4@1	value	255.0	-
+spline	4@1.5	value	382.5	-
+spline	4@2.5	value	637.5	-
+spline	4@3	value	765.0	-
+spline	4@7	value	1785.0	-
+spline	4@10	value	2550.0	-
+spline	4@15	value	3825.0	-
+index	a@0	text	0	bitDepth 8
+index	a@1	text	1	-
+index	a@127	text	127	-
+index	a@128	text	128	-
+index	a@254	text	254	-
+index	a@255	text	255	-
+index	b@0	text	0 (61000)	bitDepth 16
+index	b@1	text	1 (61005)	-
+index	b@127	text	127 (61644)	-
+index	b@128	text	128 (61650)	-
+index	b@254	text	254 (62289)	-
+index	b@255	text	255 (62294)	-
+index	cal@0	text	0 (260)	bitDepth 16
+index	cal@1	text	1 (261)	-
+index	cal@127	text	127 (352)	-
+index	cal@128	text	128 (353)	-
+index	cal@254	text	254 (445)	-
+index	cal@255	text	255 (446)	-
+index	narrow@0	text	0 (1000.00)	max-min is 50, so :266 gives 2 digits
+index	narrow@1	text	1 (1000.20)	-
+index	narrow@127	text	127 (1024.90)	-
+index	narrow@128	text	128 (1025.10)	-
+index	narrow@254	text	254 (1049.80)	-
+index	narrow@255	text	255 (1050.00)	-
+apply	Replication@40	outcome	OK	-
+apply	Replication@40	lut	256:adb3ab96	what the image is drawn through afterwards
+apply	Replication@40	thr	none	cleared by setColorModel:196
+apply	Replication@40	dmin	0	a new colour model does not move the range
+apply	Interpolation@40	outcome	OK	-
+apply	Interpolation@40	lut	256:1c3cd059	what the image is drawn through afterwards
+apply	Interpolation@40	thr	none	cleared by setColorModel:196
+apply	Interpolation@40	dmin	0	a new colour model does not move the range
+apply	SplineFitting@40	outcome	OK	-
+apply	SplineFitting@40	lut	256:7a960353	what the image is drawn through afterwards
+apply	SplineFitting@40	thr	none	cleared by setColorModel:196
+apply	SplineFitting@40	dmin	0	a new colour model does not move the range
+apply	Interpolation@2	outcome	OK	-
+apply	Interpolation@2	lut	256:f79e7a1b	what the image is drawn through afterwards
+apply	Interpolation@2	thr	none	cleared by setColorModel:196
+apply	Interpolation@2	dmin	0	a new colour model does not move the range
+apply	Interpolation@255	outcome	OK	-
+apply	Interpolation@255	lut	256:bf499605	what the image is drawn through afterwards
+apply	Interpolation@255	thr	none	cleared by setColorModel:196
+apply	Interpolation@255	dmin	0	a new colour model does not move the range
+apply	Interpolation@256	outcome	OK	-
+apply	Interpolation@256	lut	256:a3fedd47	what the image is drawn through afterwards
+apply	Interpolation@256	thr	none	cleared by setColorModel:196
+apply	Interpolation@256	dmin	0	a new colour model does not move the range
+cancel	untouched	before	256:a3fedd47	-
+cancel	untouched	midway	256:a3fedd47	-
+cancel	untouched	after	256:a3fedd47	-
+cancel	untouched	mapSize	256	:411 sets 256
+cancel	untouched	restored	true	whether the origin came back
+cancel	afterInvert	before	256:a3fedd47	-
+cancel	afterInvert	midway	256:d95937d0	-
+cancel	afterInvert	after	256:a3fedd47	-
+cancel	afterInvert	mapSize	256	:411 sets 256
+cancel	afterInvert	restored	true	whether the origin came back
+cancel	shortMap	before	256:a3fedd47	-
+cancel	shortMap	midway	256:a3fedd47	-
+cancel	shortMap	after	256:a3fedd47	-
+cancel	shortMap	mapSize	256	:411 sets 256
+cancel	shortMap	restored	true	whether the origin came back
+updatelut	before	digest	256:a3fedd47	setup:127-129's read
+updatelut	stale	digest	256:a3fedd47	the panel has not looked again
+updatelut	after	digest	256:f3a25aa9	:281-283
+updatelut	after	image	256:f3a25aa9	equal to the panel's digest once both are 256 long

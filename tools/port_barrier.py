@@ -1943,9 +1943,23 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: createProcessor:141` carries the flag — so the arm is transcribed and the raise is gone.
 #: A landing that adds a module and a refusal while *retiring* one somewhere else is what
 #: keeps this pin from reading as a count of tickets.
-MODULES = 250               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 292         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **[#371](https://github.com/aseeber/PyFiji/issues/371) adds two modules, three refusing defs
+#: and two whole-body refusals — 250/292/95 → 252/295/97 — and it is the first landing in this
+#: list whose second module has **no refusal in it at all**.** `ij1/lut_editor.py` holds all
+#: three raises: `ColorPanel.resize` and `LutEditor.action_performed` are whole-body, and
+#: `LutEditor.run` is not — it transcribes fourteen statements and three guards above its own,
+#: which is #369's arithmetic exactly. `ij1/spline_fitter.py` is the second module and
+#: transcribes `ij.measure.SplineFitter`'s int-array door **whole**, so it contributes a module
+#: and nothing else.
+#:
+#: That asymmetry is the reading worth keeping. Every entry above moves the first figure with
+#: the row's own class; this one moves it with a **collaborator** the row needed — a class with
+#: no menu row, in the shape `ij.process.MedianCut` and `ij.process.ColorSpaceConverter` are
+#: already in — so a landing's module count is not a count of rows and is not a count of
+#: refusals either. Read the three together or none of them says what happened.
+MODULES = 252               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph
