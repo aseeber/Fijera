@@ -588,23 +588,13 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.plugin.JpegWriter": frozenset({
         ("ij.io.FileSaver", "saveAsJpeg"),                    # dispatch, FileSaver.java:391
     }),
-    "ij.plugin.BMP_Writer": frozenset({
-        ("ij.io.FileSaver", "saveAsBmp"),                     # dispatch, FileSaver.java:408
-    }),
+    # **Five nodes left together with [#494](https://github.com/aseeber/PyFiji/issues/494)** —
+    # `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer`, `ij.plugin.FITS_Writer`,
+    # `ij.io.TextEncoder` and `ij.io.ImageWriter` — because the six labels they gated now run.
+    # `command_survey.MECHANISM_NAMES` lost the same five in the same commit, which is what the
+    # `vocabulary` clause asks for in both directions, and its comment carries the reading.
     "ij.plugin.PNG_Writer": frozenset({
         ("ij.io.FileSaver", "saveAsPng"),                     # dispatch, FileSaver.java:448
-    }),
-    "ij.plugin.PNM_Writer": frozenset({
-        ("ij.io.FileSaver", "saveAsPgm"),                     # dispatch, FileSaver.java:431
-    }),
-    "ij.plugin.FITS_Writer": frozenset({
-        ("ij.io.FileSaver", "saveAsFits"),                    # dispatch, FileSaver.java:466
-    }),
-    "ij.io.TextEncoder": frozenset({
-        ("ij.io.TextEncoder", "<init>"),                      # TextEncoder.java:16, from :592
-    }),
-    "ij.io.ImageWriter": frozenset({
-        ("ij.io.ImageWriter", "write"),                       # ImageWriter.java:272
     }),
     # **A substitute node**, and the second entry of this table to need one. The mechanism is
     # `java.util.zip.ZipOutputStream`, which is the JDK's and has no node in ij1's class

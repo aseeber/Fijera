@@ -308,8 +308,24 @@ def d2s(n, decimal_places=2):
     found.** `:1003-1004`'s `Float.MAX_VALUE` sentinel came with it, positive only,
     as ij1 writes it.
 
-    Scientific notation for `decimal_places < 0` is here as a Python format rather
-    than as ij1's nine `DecimalFormat`s, and that is the remaining divergence.
+    **The negative arm said *"Scientific notation for `decimal_places < 0` is here as
+    a Python format rather than as ij1's nine `DecimalFormat`s, and that is the
+    remaining divergence"* until
+    [#494](https://github.com/aseeber/PyFiji/issues/494), and it was a divergence in
+    the exponent rather than in the rounding.** `sf[3]` is
+    `new DecimalFormat("0.000E0", dfs)` (`IJ.java:1016`), and `E0` is a
+    **one-digit-minimum, unsigned** exponent field: ij1 writes `5.000E-1` and
+    `1.000E0` where `f"{n:.3E}"` writes `5.000E-01` and `1.000E+00`. Three
+    characters, and the sentence above had carried them for as long as nothing had
+    put the arm in a file. `docs/wayfinder/plain-writers-reference.tsv`'s
+    `txtcsv_g32_sci` is what put it in one — `FileSaver.saveAsText:590-592` negates
+    the precision when `Analyzer`'s `SCIENTIFIC_NOTATION` bit is set and
+    `TextEncoder:43` hands every pixel to this function — so the row's whole file
+    was three characters wrong per sample. `:1008-1009`'s clamp to nine came with
+    it, which the old arm had no place for.
+
+    What survives is the rounding residue below, which this arm shares with the
+    `.f` one and for the same reason.
 
     And for a value the double cannot hold exactly (2.345 is not 2.345), Java's and
     Python's formatters can differ in the last digit. **That was called unmeasured
@@ -339,8 +355,13 @@ def d2s(n, decimal_places=2):
         # ij1's comment: *"divide by 0 in FloatProcessor"*. Positive only — the
         # negative sentinel is `d2s(double,int,int)`'s and not this overload's.
         return "3.4e38"
-    if decimal_places < 0:
-        return f"{n:.{-decimal_places}E}"
+    if decimal_places < 0:                                   # :1007
+        places = min(-decimal_places, 9)                     # :1008-1009
+        # `sf[places]`, `:1014-1022` — `0.<places zeros>E0`. Python's `E` conversion is the
+        # same mantissa and a C-style exponent field: at least two digits and always signed.
+        # `int()` is what turns `+04` back into ij1's `4` and `-01` into `-1`.
+        mantissa, _, exponent = f"{n:.{places}E}".partition("E")
+        return f"{mantissa}E{int(exponent)}"                 # :1024
     if decimal_places == 0:
         # `df[0].setRoundingMode(RoundingMode.HALF_UP)` (`IJ.java:124`). `Decimal(n)` is the
         # double's exact binary value, which is what `DecimalFormat` rounds too; a tie can

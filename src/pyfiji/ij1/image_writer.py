@@ -277,6 +277,20 @@ def write(out, fi) -> None:
     is_stack = fi.n_images > 1
     if is_stack and not isinstance(fi.pixels, (list, tuple)):     # :275-276
         raise OSError("ImageWriter: fi.pixels not a stack")
+    if not is_stack and isinstance(fi.pixels, (list, tuple)):
+        # **The cast, `:287`'s `(byte[])fi.pixels` and its three siblings.** There is no guard
+        # above it for this direction — `:275` only tests the *stack* case — so a `FileInfo`
+        # with `nImages == 1` over an `Object[]` reaches the cast and ij1 throws
+        # `ClassCastException`, which `FileSaver` does not catch (`:512` is `IOException`).
+        # `FileSaver.saveAsRaw:493` pins `fi.nImages = 1` as its first statement and is public,
+        # so a caller who hands it a stack reaches exactly this: the file is created and left
+        # **empty**, measured as `docs/wayfinder/plain-writers-reference.tsv`'s `raw_st8_le`
+        # ([#494](https://github.com/aseeber/PyFiji/issues/494)). Without this line numpy
+        # concatenates the planes instead and writes the first `width*height` bytes of a
+        # flattened stack — a plausible file where ij1 leaves a broken one, which is the one
+        # outcome worse than the throw.
+        raise TypeError("ImageWriter: fi.pixels is a stack and fi.nImages is 1 — "
+                        "ImageWriter.java:287's (byte[]) cast is a ClassCastException")
 
     prog = _Progress()
     if fi.width * fi.height * fi.bytes_per_pixel() < PROGRESS_BAR_THRESHOLD:

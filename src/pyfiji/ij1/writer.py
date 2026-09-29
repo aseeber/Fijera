@@ -168,17 +168,34 @@ DIALOG_ARMS = {
 #: name is written for the effect — the wrap `saveAsZip` puts around a whole TIFF — and the
 #: substitute node is `FileSaver.saveAsZip` itself. `GridBagLayout's column-growth pass` is
 #: the precedent and that entry's comment carries the argument.
+#: **Ten fell to four with [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the
+#: line it drew is a property of the *output* rather than of the class: `raw`, `lut`, `text`,
+#: `bmp`, `pgm` and `fits` all write plain bytes, which a transcription can predict from ij1's
+#: source and a reference can grade byte for byte
+#: (`docs/wayfinder/plain-writers-reference.tsv`, 62 cases). The four below each have a
+#: **compression codec** between the pixels and the file — `javax.imageio`, a GIF LZW
+#: encoder, a JPEG encoder and `java.util.zip` — and the bytes those produce are a separate
+#: question from what ij1's source says. So `raw` and `lut` no longer share a name here and
+#: the queue counts four rows against four names.
 PATH_ARMS = {
     "gif": ("ij.plugin.GifWriter", ":359-363"),
     "jpeg": ("ij.plugin.JpegWriter", ":388-393"),
-    "text": ("ij.io.TextEncoder", ":584-607"),
-    "lut": ("ij.io.ImageWriter", ":623-663"),
-    "raw": ("ij.io.ImageWriter", ":492-525"),
     "zip": ("FileSaver.saveAsZip's ZipOutputStream wrap", ":295-337"),
-    "bmp": ("ij.plugin.BMP_Writer", ":406-410"),
     "png": ("ij.plugin.PNG_Writer", ":446-450"),
-    "pgm": ("ij.plugin.PNM_Writer", ":429-433"),
-    "fits": ("ij.plugin.FITS_Writer", ":464-469"),
+}
+
+#: The six arguments [#494](https://github.com/aseeber/PyFiji/issues/494) built, with the
+#: module each one's write now lands in. Read by `MENU_ROWS` below and by
+#: `tests/test_writer.py`, which asserts that none of them is in `PATH_ARMS` and that each
+#: named module holds the class the arm calls — the same two-table pairing `PATH_ARMS` has
+#: with `file_saver._OTHER_FORMATS`, in the direction that now matters.
+BUILT_ARMS = {
+    "raw": "pyfiji.ij1.image_writer",
+    "lut": "pyfiji.ij1.image_writer",
+    "text": "pyfiji.ij1.text_encoder",
+    "bmp": "pyfiji.ij1.bmp_writer",
+    "pgm": "pyfiji.ij1.pnm_writer",
+    "fits": "pyfiji.ij1.fits_writer",
 }
 
 #: `argument -> the mechanism that arm stops on`, one sentence per arm, derived so that ten
@@ -268,7 +285,13 @@ class Writer:
 #: stop one statement further down. [#482](https://github.com/aseeber/PyFiji/issues/482)
 #: landed the chooser and that is exactly what happened, which is the most a table can do
 #: for the ticket after it.
-MENU_ROWS = {LABELS["tiff"]: "tiff"}
+#: **One row until [#494](https://github.com/aseeber/PyFiji/issues/494), seven after it.** The
+#: six it added are `BUILT_ARMS`', and they arrived together because what they had in common
+#: was never the class — `ij.io.ImageWriter` was already here for two of them, whole, since
+#: #89 — but the absence of anything that could say their bytes were right. A reference ij1
+#: wrote is what that took.
+MENU_ROWS = dict({LABELS["tiff"]: "tiff"},
+                 **{LABELS[arg]: arg for arg in BUILT_ARMS})
 
 MENU_COMMAND = Writer
 

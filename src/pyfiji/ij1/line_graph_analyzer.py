@@ -250,27 +250,20 @@ def pixel_values(plane) -> np.ndarray:
         ColorProcessor.java:402-413    the brightness, `r/3 + g/3 + b/3` by default
 
     `image_processor._pixel_value` is the same four overrides at a **gather**, written for
-    `getInterpolatedValue`'s two callers; this is the whole array, because `:59-77` visits
-    every pixel of the roi's bounds exactly once and a gather of `w*h` indices would be the
-    same work with an index array built first. `maximum_finder._pixel_values` is the third
-    spelling and the one this is closest to — it omits the `cTable` arm, which the `calfun`
-    specimen reaches and its own row never does.
+    `getInterpolatedValue`'s two callers; the whole-array form this row wants is
+    `image_processor.pixel_values`, which it moved to with
+    [#494](https://github.com/aseeber/PyFiji/issues/494) — `:59-77` visits every pixel of the
+    roi's bounds exactly once, so a gather of `w*h` indices would be the same work with an
+    index array built first. `maximum_finder._pixel_values` is still its own, and is the one
+    this was closest to: it omits the `cTable` arm, which the `calfun` specimen reaches and
+    its own row never does.
 
     The result is narrowed to float32 because ij1's is a `float`, and the comparison at `:65`
     widens it back. A `double` array would compare a value ij1 never held.
     """
     from pyfiji.ij1 import image_processor
 
-    if plane.image_type == COLOR_RGB:
-        return java_float(image_processor.color_pixel_value(
-            plane, *np.meshgrid(np.arange(plane.pixels.shape[1]),
-                                np.arange(plane.pixels.shape[0]))))
-    if plane.image_type == GRAY32:
-        return java_float(plane.pixels)
-    if plane.c_table is None:
-        return java_float(plane.pixels)
-    table = np.asarray(plane.c_table, dtype=np.float64)
-    return java_float(table[plane.pixels.astype(np.int64)])
+    return image_processor.pixel_values(plane)
 
 
 def thresholds(imp, plane) -> tuple[float, float]:
