@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 71 |
+| neither | nothing shared | 72 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1109,6 +1109,33 @@ a digest.
 rather than #89's: the table records the **key set** before and after, so a class that writes a
 default back into an empty `ijPrefs` without reading anything (`ij.gui.PointRoi` does) would be
 named rather than counted. Findings in `docs/wayfinder/lut-editor-rows.md`.
+
+**71 -> 72 with [#375](https://github.com/aseeber/PyFiji/issues/375)**, a **forty-third**
+consecutive **neither**, and the first in this bucket whose oracle has to *reach* a throw rather
+than avoid one.
+
+`tools/orthogonal_views_reference.js` measures `ij.plugin.Orthogonal_Views` by reflection --
+every field of that class is private and every method that builds a pixel is package-private --
+and it never calls `run`, because `run:109` is `canvas = win.getCanvas()` and there is no
+window, so it would throw one statement *before* the refusal the table is about. Each case sets
+the fields `run:82-119` would have set and invokes the methods by name.
+
+`updateViews` is the exception and is driven whole, into a `NullPointerException` at `:293`.
+`:291` is `yz_image.show()`, and `IJ.macroRunning` is set **true** by reflection for the length
+of the sweep so that `ImagePlus.show:496` takes ij1's own no-window arm
+(`IJ.isMacro() && ij==null`) and returns having opened nothing; the next statement then reads a
+canvas off the window it did not make. That is the cheapest honest boundary available: both
+`setProcessor` calls and `calibrate()` are above it, so the row's whole product is measured and
+its *display* is the one thing left out. 64 `RAISED` rows say where the table stops, and
+`--measure` refuses the reference on any `THREW`. The static is put back at the end and
+`--measure` asserts that it was, because a private static left set is a state the next
+measurement in that JVM would inherit.
+
+The three cells that make this a *neither* rather than a hope: `ij.instance` is `false`,
+`windows.open` is **0** -- asserted after the sweep, not assumed, because 64 `show()` calls are
+64 chances to put a window on somebody's desktop -- and `prefs.loaded` is `false` with
+`prefs.foreign` empty, #426's key-set form of the witness. Findings in
+`docs/wayfinder/orthogonal-views-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

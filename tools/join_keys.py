@@ -903,9 +903,26 @@ POPULATION = {
     # here too and yields an odd increment for the first time: what decides this figure is
     # whether a gate is tallied per key, and a survey with **no** gate contributes the one
     # counter it does have.
-    "sites": 137,
-    "groups": 112,
-    "files": 72,
+    # **#375 moves three of these four by one and `accumulators` by nothing**, which is a
+    # fifth side of the same question and the first where the survey *does* print a per-group
+    # census with a gate in it and still contributes no accumulator. `#407`'s entry above says
+    # the pair *"is now known to move together whenever a survey prints a per-group census
+    # with a gate in it -- whatever the gate is made of"*; that sentence is **corrected here,
+    # and the correction is about the spelling rather than about the census**.
+    # `orthogonal_views_survey.compare` keys one `per_group` dict on `row["group"]` whose
+    # value is a three-slot list and tallies `bucket[0] += 1`, so `_accumulates` -- which
+    # reads `d[k] = d.get(k, 0) + 1` -- does not claim it and the walk does not see a
+    # counter at all. Three counters, one key, zero accumulators.
+    #
+    # So the rule stands as #389 left it (*what decides it is whether a gate is tallied per
+    # key*) with one word sharpened: **per key and recognisably**, because a counter reached
+    # through an indexed list is keyed just as firmly and is invisible to this reading.
+    # That is a limit of the instrument rather than of the rule, and it is written down here
+    # rather than fixed, because widening `_accumulates` would move a figure whose whole
+    # value is that every past increment was explained.
+    "sites": 138,
+    "groups": 113,
+    "files": 73,
     "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -1013,8 +1030,15 @@ POPULATION = {
     # nothing the same way a thirty-second time running: `lut_editor_survey.read_reference`
     # is a bare `list(csv.DictReader(...))`, because `port_answer` dispatches on
     # `(group, case, field)` as it walks and looks nothing up.
-    "measured": 107,
-    "tables": 107,
+    # **#375 moves them by one**, the forty-fourth, and it is the first of the run whose
+    # reference reader is *not* the reason: `orthogonal_views_survey.read_reference` is a
+    # bare `list(csv.DictReader(...))` like its thirty-two predecessors, but `compare` then
+    # **does** key it — `keyed.setdefault((group, specimen, arm, point, slice), [])` — so
+    # that one call to PyFiji answers a whole case's worth of fields. The walk reads that as
+    # a grouping rather than as a lookup, which is the honest reading: nothing is ever
+    # fetched by key, the dict only decides how many times the port is driven.
+    "measured": 108,
+    "tables": 108,
     "colliding": 1,
 }
 
@@ -1204,6 +1228,20 @@ KEYED = (
     Keyed('outside_jvm', 'empty_rulings', ('label',), '_read_tsv(path)', '',
           'asset:empty-cells.tsv'),
     Keyed('outside_jvm', 'raise_trade', ('label',), 'rows', '', 'asset:command-effects.tsv'),
+    # [#375](https://github.com/aseeber/PyFiji/issues/375)'s, and the **first `read_env`
+    # whose table carries a cell the oracle deliberately *set* and had to put back**.
+    # `orthogonal-views-env.tsv` records `ij.macroRunning` before and after the sweep,
+    # because `tools/orthogonal_views_reference.js` sets that private static true for its
+    # length so `ImagePlus.show:496` takes ij1's own no-window arm rather than opening
+    # sixty-four windows on somebody's desktop. Every other entry in this table reports
+    # ambient state it only read; these two cells are the one place an oracle here reports a
+    # state it caused, and `--measure` refuses the reference when the pair disagrees.
+    #
+    # `windows.open` is the cell that makes the claim checkable from the other side, and it
+    # is why the pair is provenance rather than a note: a run that had opened a window would
+    # have a non-zero count there whatever it says about the static.
+    Keyed('orthogonal_views_survey', 'read_env', ('key',),
+          "csv.DictReader(fh, delimiter='\\t')", '', 'asset:orthogonal-views-env.tsv'),
     Keyed('pfr_survey', 'compare', ('group', 'case'), 'rows(REFERENCE)', '',
           'asset:pfr-reference.tsv'),
     Keyed('pfr_survey', 'measurer', ('case',), 'rows(REFERENCE)', "r['group'] == 'advance'",

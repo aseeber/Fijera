@@ -899,10 +899,36 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # and completes on the macro one, and this census answers per *method* and not per arm —
     # so a built row's entry point is a refusal here, correctly, and the two questions are not
     # the same question.
-    assert census["refuses"] == 684, "682 at #407, plus LUT_Editor's run and action_performed"
-    assert census["unresolved"] == 4, "unmoved by all five landings"
-    assert census["built"] == 706, "704 at #378, plus SplineFitter's two — and none of "\
-                                   "ColorPanel's nine, which have no row here at all"
+    # **[#375](https://github.com/aseeber/PyFiji/issues/375) is the sixth landing after this
+    # one and the largest: `ADDED 10, REMOVED 0, MOVED 0`, all ten `Orthogonal_Views`.**
+    # Seven `built` — `<init>`, `create_processors`, `draw_cross`, `update_crosses` and the
+    # three view builders — and three `refuses`: `run`, `calibrate` and `update_views`.
+    #
+    # **The first draft of that module credited TWO rows**, `<init>` and `run`, because the
+    # seven pixel methods were module-level functions taking explicit state. ij1 keeps every
+    # one of them on the instance and `ij1/grid.py` does too (13 rows); moving them onto the
+    # class made the transcription closer *and* visible. So the three blindnesses this block
+    # already records — a mechanism paid as another class's methods (#378), a class with no
+    # rows absorbing any number (#407), a second ij1 class in one file having no row (#371) —
+    # gain a fourth on the same axis: **a functional transcription of a class has no rows at
+    # all**, and this census cannot tell it from a class nobody wrote.
+    #
+    # **And two of the three `refuses` are the name fallback rather than a refusal anybody
+    # wrote.** Neither `calibrate` nor `update_views` raises, and neither calls anything that
+    # does: `calibrate` calls `Calibration.copy`, which is `built`, and `update_views` calls
+    # the module function `image_processor.resize`. The walk resolves `copy` by **name** to
+    # `Clipboard.copy` and `ImagePlus.copy`, and `resize` to `Scaler.resize` and
+    # `StackProcessor.resize` — all four refusing. That is #483's own finding above arriving
+    # a second time from the other side: there a name fallback flipped 130 methods to
+    # `refuses` and `mechanism_reach --check` went green on it; here it flips two, and the
+    # only thing that notices is a reader who opens the bodies. The fallback is kept — #483
+    # ruled on that and the positive control is what guards it — so this is recorded rather
+    # than repaired.
+    assert census["refuses"] == 687, ("684 at #371, plus Orthogonal_Views' run, calibrate "
+                                      "and update_views — two of them by name fallback")
+    assert census["unresolved"] == 4, "unmoved by all six landings"
+    assert census["built"] == 713, ("706 at #371, plus Orthogonal_Views' seven — which are "
+                                    "seven only because they are methods of the class")
     # The 24 this class contributes, every one of them built.
     mine = [(c, m, v) for c, m, v in pb.transcribed_methods()
             if c in ("TextPanel", "TextWindow")]

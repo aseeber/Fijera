@@ -110,7 +110,8 @@ from pyfiji.ij1 import (about_box, analyzer, avi_reader, avi_writer,
                         lut_loader, macro_installer, macro_runner, measurements_writer,
                         memory_monitor, menus,
                         montage_maker,
-                        new_plugin, options, paste_controller, plugin_installer, recorder,
+                        new_plugin, options, orthogonal_views, paste_controller,
+                        plugin_installer, recorder,
                         overlay_commands, overlay_labels, particle_analyzer, prefs,
                         printer, profiler, projector, rank_filters, raw, resizer,
                         roi_defaults_dialog,
@@ -5995,6 +5996,28 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # the reference never took. `destination_check.py` reads
                                   # 41 → 40 still somebody's to build.
                                   - len(lut_editor.MENU_ROWS)
+                                  # **`- len(orthogonal_views.MENU_GAPS)` as of
+                                  # [#375](https://github.com/aseeber/PyFiji/issues/375)**,
+                                  # one row off `NotBuilt` and none onto `runs` — the tenth
+                                  # `MENU_GAPS` term here, and the first whose mechanism
+                                  # had only **one** label before it. `a listener registry`
+                                  # was written for `Plugins ▸ Utilities ▸ Monitor Events`
+                                  # and has held a single row since; this makes it two, so
+                                  # the term costs the vocabulary nothing and the *queue* a
+                                  # name that had never been shared.
+                                  #
+                                  # `run:110` is `addListeners(canvas)` and
+                                  # `addListeners:168-177` is eight statements subscribing
+                                  # one object to seven registries. The row's javadoc opens
+                                  # *"projects **dynamically**"*, so the subscriptions are
+                                  # the feature rather than plumbing around it — and the
+                                  # sentence says in as many words that paying them is not
+                                  # enough, because `setOverlay:777` is
+                                  # `new ShapeRoi(path)` three times per redraw.
+                                  #
+                                  # `destination_check.py` reads 40 → 39 still somebody's
+                                  # to build.
+                                  - len(orthogonal_views.MENU_GAPS)
                                   - len(executer.NO_FAITHFUL_FORM))
     assert counted["NotIj1"] == 0, "no install, so no third-party class in the table"
     # The eleventh bucket, and its sibling arm is the assertion that matters: `Refresh Menus`
