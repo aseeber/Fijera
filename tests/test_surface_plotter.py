@@ -1,0 +1,721 @@
+"""`ij.plugin.SurfacePlotter` and `Analyze ▸ Surface Plot...`.
+
+THE EVIDENCE
+============
+Three tables, taken by three instruments, and the whole point of this file is that two of
+them were taken before it existed.
+
+`docs/wayfinder/command-effects.tsv:358` — the row driven by a **running** Fiji on ADR
+0014's two specimens, recorded long before this ticket. Both cells carry `img.px`, a
+SHA-256 of the plot's pixels, and `img.w=530`/`img.h=585`.
+
+`docs/wayfinder/surface-plotter-reference.tsv` — ij1 1.54p answering for itself under `jjs`
+with no Fiji running, built by `tools/surface_plotter_reference.js` and diffed by
+`tools/surface_plotter_survey.py --compare`.
+
+`src/pyfiji/ij1/surface_plotter.py` — this port, driven here.
+
+§1 is the three of them agreeing on the same eight hex characters.
+
+THE ONE DECISION THIS FILE IS ABOUT
+===================================
+`Surface Plot...` is a **`NeedsMechanism`** row on `java.awt.Graphics2D's own
+rasterisation`, and the statement it stops at is `drawAndLabelAxis:303`'s
+`ip2.drawString(s, …)` — reached because `Draw_Axis` is ticked in the shipped defaults.
+The committed cell above is the arm where it is **not**, which is why the row's own
+reference can be reproduced by a port that refuses the row.
+
+WHAT IS NOT TESTED HERE
+=======================
+The axis's own pixels, on any arm. `surface_plotter.NOT_TRANSCRIBED["label"]` is the
+refusal and `surface_plotter_survey.GATED` is the three cases it costs; §4 asserts that the
+reference **has** the digests PyFiji declines to produce, which is the only way a gate can
+be told from a gap.
+"""
+from __future__ import annotations
+
+import csv
+import hashlib
+import math
+import pathlib
+import re
+import sys
+
+import numpy as np
+import pytest
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+sys.path.insert(0, str(ROOT / "src"))
+
+import surface_plotter_survey as sv  # noqa: E402
+
+from pyfiji.ij1 import (  # noqa: E402
+    blitter, executer, image_plus, image_processor, paste_controller, shortfall,
+    surface_plotter,
+)
+from pyfiji.ij1.ij import IJ  # noqa: E402
+from pyfiji.ij1.image_processor import Plane  # noqa: E402
+
+IJ1 = ROOT / "build" / "ij1src" / "ImageJ-1.54p" / "ij"
+SP_JAVA = IJ1 / "plugin" / "SurfacePlotter.java"
+IP_JAVA = IJ1 / "process" / "ImageProcessor.java"
+BB_JAVA = IJ1 / "process" / "ByteBlitter.java"
+PROPS = ROOT / "src" / "pyfiji" / "ij1" / "IJ_Props.txt"
+MENUS = ROOT / "src" / "pyfiji" / "ij1" / "menus.py"
+EFFECTS = ROOT / "docs" / "wayfinder" / "command-effects.tsv"
+DEFAULTS = ROOT / "docs" / "wayfinder" / "recorded-defaults.md"
+
+#: `Menus.java:226`'s `addPlugInItem` — the ellipsis is part of the label, there is no
+#: trailing space, and this row has **no** `IJ_Props.txt` entry at all.
+LABEL = "Surface Plot..."
+
+#: `command_survey.MECHANISM_NAMES`' entry this row's sentence resolves to. #335 named it
+#: for `Image ▸ Color ▸ Show LUT`; this row reaches it through an **axis label**.
+MECHANISM = "java.awt.Graphics2D's own rasterisation"
+
+#: The reference's own size, so a table that silently lost a group fails here rather than
+#: passing every comparison it still has. Read off
+#: `docs/wayfinder/surface-plotter-env.tsv`, which the oracle writes.
+REFERENCE_ROWS = 2382
+
+#: The dialog arm `tools/command_effects.js` drove every row with: `polygon=` absent, so
+#: `getNextNumber` answered the widget's 100, and every checkbox false.
+HARNESS = ("harness", 100, False, False, False, False, False, False, False)
+
+
+def java(path, first, last):
+    """A 1-based inclusive line slice of an ij1 source file."""
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    return "\n".join(lines[first - 1:last])
+
+
+@pytest.fixture(scope="module")
+def reference():
+    return sv.read_reference()
+
+
+@pytest.fixture(scope="module")
+def env():
+    return sv.read_env()
+
+
+@pytest.fixture(scope="module")
+def effects_row():
+    """`command-effects.tsv`'s row for this label, as a dict."""
+    with EFFECTS.open(encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh, delimiter="\t"):
+            if row["label"] == LABEL:
+                return row
+    raise AssertionError(f"{LABEL} is not in {EFFECTS.name}")
+
+
+@pytest.fixture(autouse=True)
+def _clean():
+    """The ten statics, put back. `surface_plotter.reset_statics` is the module's own door
+    and is what the survey uses; a test that left `showAxis` false would make the next
+    one's refusal disappear."""
+    yield
+    surface_plotter.reset_statics()
+
+
+def cells(after: str) -> dict:
+    """`command-effects.tsv`'s `after_*` column, which is `k=v; k=v; …`."""
+    out = {}
+    for part in after.split(";"):
+        if "=" in part:
+            k, v = part.split("=", 1)
+            out[k.strip()] = v.strip()
+    return out
+
+
+def ref(reference, group, specimen, roi, case, field):
+    for row in reference:
+        if (row["group"] == group and row["specimen"] == specimen
+                and row["roi"] == roi and row["case"] == case and row["field"] == field):
+            return row["value"]
+    raise AssertionError(f"no {group}/{specimen}/{roi}/{case}/{field} in the reference")
+
+
+def plot_for(specimen: str, case: tuple, roi_name: str = "sel"):
+    """One plot, through the survey's own specimen builder and static setter."""
+    plane, kwargs = sv._source(specimen)
+    sv._apply(case)
+    return surface_plotter.make_surface_plot(plane, roi=sv._roi(roi_name, plane), **kwargs)
+
+
+# ---------------------------------------------------------------------------
+# §1 The three instruments agree
+# ---------------------------------------------------------------------------
+@pytest.mark.parametrize("specimen,column,stack", [("a", "after_a", 17),
+                                                   ("b", "after_b", 16)])
+def test_the_running_fijis_own_digest_comes_back_out_of_this_port(effects_row, reference,
+                                                                  specimen, column, stack):
+    """**The headline.** `command-effects.tsv:358` recorded `img.px` for this row on a
+    running Fiji; `tools/surface_plotter_reference.js` measured the same arm under `jjs`;
+    this port computes it from arithmetic. All three are the same eight characters.
+
+    Nothing about the first of those can be fitted to: it was taken months before this
+    module existed, on a machine driving a real menu, and the specimen it was taken on is
+    an arithmetic recipe (`command_effects.js:1922-1955`) that `sv.specimen_pixels`
+    rebuilds here.
+
+    The digest is `stackDigest` (`command_effects.js:1212-1218`) for a one-slice image:
+    SHA-256 over the pixel bytes, first four as hex.
+    """
+    driven = cells(effects_row[column])
+    plot = plot_for(specimen, HARNESS)
+    mine = hashlib.sha256(plot.pixels.tobytes()).hexdigest()[:8]
+    assert driven["img.px"] == mine
+    assert ref(reference, "plot", specimen, "sel", "harness", "px") == mine
+    assert (plot.width, plot.height) == (int(driven["img.w"]), int(driven["img.h"]))
+    assert plot.bit_depth == 8 and driven["img.bd"] == "8"
+    # The source really was a stack, so `:257`'s `getStackSize()==1` guard was false and
+    # nothing was trimmed — which is what makes 585 the untrimmed height.
+    assert sv.SPECIMENS[specimen][2] == stack
+
+
+def test_every_cell_the_port_can_answer_agrees(reference):
+    """`tools/surface_plotter_survey.py --compare`, the whole table.
+
+    The gate census is printed by `compare` itself; what this asserts is that nothing
+    outside it moved.
+    """
+    assert sv.compare() == 0
+
+
+def test_the_reference_was_taken_from_ij1_and_not_from_this_desktop(env):
+    """`docs/agents/measuring.md` §3's four witnesses, asserted rather than assumed.
+
+    `prefs.loaded` is #89's and `prefs.foreign` is #426's sharper form: the first says no
+    `IJ_Prefs.txt` reached the JVM, the second that the oracle wrote none of its own.
+    """
+    assert env["prefs.loaded"] == "false"
+    assert env["prefs.foreign"] == "-"
+    assert env["ij.instance"] == "false"
+    assert env["windows.open"] == "0"
+    assert env["jar"] == "ij-1.54p.jar"
+    assert env["rows.threw"] == "0"
+
+
+def test_the_tables_own_size_is_what_this_file_says(reference, env):
+    """A table that lost a group would still pass every comparison it kept."""
+    assert len(reference) == REFERENCE_ROWS == int(env["rows"])
+    assert int(env["specimens"]) == len(sv.SPECIMENS) == 5
+    assert int(env["cases"]) == len(sv.CASES) == 15
+    assert int(env["rois"]) == len(sv.ROIS) == 3
+
+
+# ---------------------------------------------------------------------------
+# §2 The row, and the mechanism it waits on
+# ---------------------------------------------------------------------------
+def test_the_row_is_a_mechanism_gap_and_the_props_file_keys_it():
+    import command_survey as cs
+
+    assert set(surface_plotter.MENU_GAPS) == {LABEL}
+    assert surface_plotter.MENU_GAPS[LABEL] is surface_plotter.NOT_TRANSCRIBED["label"]
+    assert not hasattr(surface_plotter, "MENU_ROWS")
+    assert not hasattr(surface_plotter, "MENU_COMMAND")
+    assert executer.MECHANISM_GAPS[LABEL] == surface_plotter.NOT_TRANSCRIBED["label"]
+    assert executer.COMMANDS[LABEL][0] is executer.NeedsMechanism
+    # **Not a props row.** `IJ_Props.txt` never names this label; `Menus.java:226` is a
+    # hard-coded `addPlugInItem`, which is why the argument is empty by the call rather
+    # than by a parse. Asserted in both directions so a later props entry is a finding
+    # rather than a silent second source.
+    assert "Surface Plot" not in PROPS.read_text(encoding="utf-8")
+    assert 'add_plug_in_item(analyze_menu, "Surface Plot...",' in \
+        MENUS.read_text(encoding="utf-8")
+    assert cs.mechanism_named(surface_plotter.NOT_TRANSCRIBED["label"]) == MECHANISM
+
+
+def test_the_sentence_names_exactly_one_mechanism():
+    """`command_survey.MECHANISM_NAMES` must match a live refusal exactly once, which is
+    `tests/test_command_registry.py`'s own rule; this is the same test at the source."""
+    import command_survey as cs
+
+    resolved = {}
+    for key, sentence in surface_plotter.NOT_TRANSCRIBED.items():
+        resolved[key] = [name for name, pattern in cs.MECHANISM_NAMES
+                         if re.search(pattern, sentence)]
+    # The two rasteriser sites name it, and each names it exactly once.
+    assert resolved["label"] == [MECHANISM]
+    assert resolved["text"] == [MECHANISM]
+    # `stacks` names **nothing** this table declares, and that is the right answer
+    # rather than an omission: the sentence points at `ij1/ij.py`'s own refusal
+    # (`a modal message box`) instead of restating it, and a site that is not a row needs
+    # no mechanism to wait on. `stack_labeler`'s `overlay` and `font` are the precedent.
+    assert resolved["stacks"] == []
+
+
+def test_a_click_refuses_before_the_class_is_built():
+    """The row door and the method door say the same sentence.
+
+    `MENU_GAPS` is what `executer.register_menu_rows` turns into a `NeedsMechanism`, so a
+    click never enters the class at all — and the sentence it gives is the same object
+    `draw_and_label_axis` raises, which is what `_refuse` is for.
+    """
+    with pytest.raises(shortfall.NotTranscribed) as caught:
+        plot_for("a", sv.CASE_BY_NAME["click"])
+    assert surface_plotter.NOT_TRANSCRIBED["label"] in str(caught.value)
+    assert str(caught.value).startswith("PyFiji has no ")
+
+
+def test_the_refusal_is_the_second_draw_string_and_the_first_one_is_answered():
+    """`:279` draws the z axis before `:303` labels it, and the z axis's caption is the
+    empty string on an uncalibrated image — which `ImageProcessor.java:1425` returns from
+    before `setupFontMetrics`.
+
+    So the class's **first** `drawString` costs nothing and the refusal is the second. The
+    assertion is on the message rather than on a counter, because what a reader needs is
+    which statement stopped.
+    """
+    assert 'if (s==null || s.equals("")) return;' in java(IP_JAVA, 1426, 1426)
+    with pytest.raises(shortfall.NotTranscribed) as caught:
+        plot_for("a", sv.CASE_BY_NAME["axis"])
+    assert "drawAndLabelAxis:303" in str(caught.value)
+    assert "255.0" in str(caught.value)
+    # The empty caption's own scratch processor, which `:349` builds and `:362` declines.
+    box = surface_plotter._label_box(Plane(np.zeros((8, 8), np.uint8), image_plus.GRAY8),
+                                     "", -90, antialiased=True)
+    assert box.height == 0
+
+
+def test_the_gate_is_three_cases_and_the_reference_has_what_they_would_have_drawn(reference):
+    """A gate is only honest if the thing behind it was measured.
+
+    All three gated cases are `Draw_Axis` arms, and each has a `px` digest in the
+    reference — so the day a rasteriser lands, the cells to diff against are already here.
+    """
+    assert set(sv.GATED) == {"plot/click", "plot/axis", "plot/axisblack"}
+    for case in ("click", "axis", "axisblack"):
+        assert sv.CASE_BY_NAME[case][4] is True
+        digest = ref(reference, "plot", "a", "sel", case, "px")
+        assert re.fullmatch(r"[0-9a-f]{8}", digest)
+    # And no arm with the box clear is gated.
+    for case in sv.CASES:
+        if not case[4]:
+            assert f"plot/{case[0]}" not in sv.GATED
+
+
+# ---------------------------------------------------------------------------
+# §3 The size of a plot is a fact about the dialog's defaults and nothing else
+# ---------------------------------------------------------------------------
+def test_the_window_is_the_same_size_on_every_arm_and_every_selection(reference):
+    """`windowWidth = plotWidth + polygons*|xinc| + 20` and `polygons*|xinc|` is
+    `0.8*plotWidth*|sin(angle)|` — `polygons` cancels.
+
+    So the multiplier, the selection and `One Polygon Per Line` all move `polygons` and
+    none of them moves the window, which is why ADR 0014's 64x64 and 96x64 specimens
+    produced the same `img.w` and `img.h` on a running Fiji. 45 measured cells, one value
+    each.
+    """
+    seen = {}
+    for row in reference:
+        if row["group"] == "geometry" and row["field"].split(".")[-1] in ("w", "h"):
+            seen.setdefault(row["field"], set()).add(row["value"])
+    assert seen == {"noAxis.w": {"530"}, "noAxis.h": {"585"},
+                    "axis.w": {"610"}, "axis.h": {"605"}}
+    assert sum(1 for r in reference
+               if r["group"] == "geometry" and r["field"] == "noAxis.w") == 45
+
+
+def test_the_axis_adds_eighty_by_twenty_and_the_four_constants_are_ij1s():
+    """`:169-172` — `xstart += 50+20`, `windowWidth += 60+20`, `windowHeight += 20`.
+
+    610-530 is 80 and 605-585 is 20, so the width gains `60+20` and the height `20`; the
+    `50+20` that moves `xstart` is inside the width it already added.
+    """
+    assert "windowWidth += 60+20;" in java(SP_JAVA, 171, 171)
+    assert "windowHeight += 20;" in java(SP_JAVA, 172, 172)
+    surface_plotter.show_axis = False
+    off = surface_plotter.geometry(16, 16)
+    surface_plotter.show_axis = True
+    on = surface_plotter.geometry(16, 16)
+    assert on["windowWidth"] - off["windowWidth"] == 80
+    assert on["windowHeight"] - off["windowHeight"] == 20
+    assert off["corners"] is None and on["corners"] is not None
+
+
+# ---------------------------------------------------------------------------
+# §4 The blitter arm this row is the first caller of
+# ---------------------------------------------------------------------------
+def test_copy_transparent_is_built_for_bytes_alone_and_the_other_three_still_refuse():
+    """`ByteBlitter.java:68-77` has a caller — `SurfacePlotter:221` — and the other three
+    blitters' arms do not.
+
+    `MODES_NOT_REACHED` is unchanged and is deliberately a claim about
+    `ImageCalculator.getBlitterMode` rather than about this module, which is what
+    `BYTE_REFUSED` makes visible.
+    """
+    assert blitter.MODES_NOT_REACHED == (blitter.COPY_INVERTED, blitter.COPY_TRANSPARENT)
+    assert blitter.BYTE_REFUSED == (blitter.COPY_INVERTED,)
+    for tup in (blitter.SHORT_REFUSED, blitter.FLOAT_REFUSED, blitter.COLOR_REFUSED):
+        assert tup == blitter.MODES_NOT_REACHED
+    zeros = np.zeros((1, 1), np.uint8)
+    blitter.byte_blit(zeros, zeros, 0, 0, blitter.COPY_TRANSPARENT)
+    with pytest.raises(shortfall.NotTranscribed, match="Blitter.COPY_INVERTED"):
+        blitter.byte_blit(zeros, zeros, 0, 0, blitter.COPY_INVERTED)
+    for blit, dtype in ((blitter.short_blit, np.uint16), (blitter.float_blit, np.float32),
+                        (blitter.color_blit, np.uint32)):
+        for mode in blitter.MODES_NOT_REACHED:
+            with pytest.raises(shortfall.NotTranscribed, match="Blitter.COPY_"):
+                blit(np.zeros((1, 1), dtype), np.zeros((1, 1), dtype), 0, 0, mode)
+
+
+def test_the_transparent_index_is_a_field_with_a_default_and_one_setter():
+    """`ByteBlitter.java:10` is `private int transparent = 255` and `:20-22` is the only
+    writer — `ip.getBestIndex(c)`.
+
+    `SurfacePlotter:221` takes the default because `ByteProcessor.copyBits` constructs a
+    fresh blitter per call; `drawAxis:359` is the site that does not, and it is below the
+    row's refusal.
+    """
+    assert blitter.DEFAULT_TRANSPARENT == 255
+    assert "private int transparent = 255;" in java(BB_JAVA, 10, 10)
+    assert "transparent = ip.getBestIndex(c);" in java(BB_JAVA, 21, 21)
+    dst = np.array([[7, 8, 9]], np.uint8)
+    src = np.array([[255, 1, 255]], np.uint8)
+    blitter.byte_blit(dst, src, 0, 0, blitter.COPY_TRANSPARENT)
+    assert dst.tolist() == [[7, 1, 9]]
+    dst = np.array([[7, 8, 9]], np.uint8)
+    blitter.byte_blit(dst, src, 0, 0, blitter.COPY_TRANSPARENT, 1)
+    assert dst.tolist() == [[255, 8, 255]]
+
+
+def test_paste_control_is_a_door_to_the_constant_and_not_a_caller_of_the_arm():
+    """`paste_controller.TRANSFER_MODES` item 3 selects `COPY_TRANSPARENT` into
+    `Roi.pasteMode` and the blit that would consume it refuses elsewhere.
+
+    So that row did not retire this refusal and `SurfacePlotter:221` does: the difference
+    is between a mode a row can **select** and an arm a row can **execute**.
+    """
+    offered = {constant for _item, constant in paste_controller.TRANSFER_MODES}
+    assert blitter.COPY_TRANSPARENT in offered
+    assert blitter.COPY_INVERTED not in offered
+    assert "Blitter.COPY_TRANSPARENT" in blitter.__doc__
+    assert "paste_controller.TRANSFER_MODES" in blitter.__doc__
+
+
+def test_the_strip_is_flat_254_on_an_unshaded_arm_and_255_would_copy_nothing():
+    """`:196-197`'s `setValue(254); fill()`, and 254 is the whole of why the arm works.
+
+    255 is `transparent`, so a flat-255 strip would blit nothing at all. The assertion is
+    that the plot has ink: a background-only plot is exactly what the one-off error
+    produces and it has a digest like any other.
+    """
+    assert "ipProfile.setValue(254);" in java(SP_JAVA, 196, 196)
+    plot = plot_for("a", HARNESS)
+    assert plot.pixels.min() < 255
+    assert (plot.pixels == 254).any()
+
+
+# ---------------------------------------------------------------------------
+# §5 `getLine` and the flag a resize does not carry
+# ---------------------------------------------------------------------------
+def test_get_line_returns_one_more_sample_than_its_length(reference):
+    """`int n = (int)Math.round(...)` and `new double[n+1]` (`:1119`, `:1122`).
+
+    `:216` asks for `(0,row)` to `(width-1,row)`, so `n` is `width-1` and the array is the
+    whole row — no resampling at all, which is what makes the plot's silhouette the
+    resized selection's own pixels.
+    """
+    assert int(ref(reference, "line", "-", "-", "row0", "n")) == 7
+    plane = Plane(np.arange(35, dtype=np.uint8).reshape(5, 7), image_plus.GRAY8)
+    values = image_processor.get_line(plane, 0, 0, 6, 0)
+    assert len(values) == 7
+    assert values.tolist() == list(range(7))
+    # A single point is `n==0` and still one sample, which is the `<=n` loop bound.
+    assert len(image_processor.get_line(plane, 2, 2, 2, 2)) == 1
+
+
+def test_the_interpolate_flag_survives_the_resize_and_the_two_arms_cannot_tell(reference):
+    """**The reading this file had to correct.**
+
+    `:144` calls `setInterpolate(!oneToOne)` on the processor `:145` then replaces, which
+    reads like the flag is lost — and it is not: `ByteProcessor.createProcessor:141` is
+    `ip2.setInterpolationMethod(interpolationMethod)` and `setInterpolationMethod:1004`
+    assigns `interpolate` with it. So `:216` takes the **interpolated** arm on the shipped
+    default, and the reference says so: `resize_flag` is `true` on both sides.
+
+    It cannot tell, and that is the second half. `(0,row)` to `(width-1,row)` makes `xinc`
+    exactly 1.0 and `yinc` exactly 0, so every sample is an integer coordinate where the
+    bilinear gather is the pixel itself — the three axis-aligned cases agree cell for cell
+    and the diagonal does not. `ADR 0007`'s `Plane` has no field to carry, so the caller
+    passes what `setInterpolate` last put on the processor; this is what stops that from
+    being a guess.
+    """
+    assert ref(reference, "line", "-", "-", "resize_flag", "source.interpolate") == "true"
+    assert ref(reference, "line", "-", "-", "resize_flag", "resized.interpolate") == "true"
+    assert "ip2.setInterpolationMethod(interpolationMethod);" in java(
+        IJ1 / "process" / "ByteProcessor.java", 141, 141)
+    for case in ("row0", "row3", "point"):
+        assert (ref(reference, "line", "-", "-", case, "plain")
+                == ref(reference, "line", "-", "-", case, "interpolated"))
+    assert (ref(reference, "line", "-", "-", "diag", "plain")
+            != ref(reference, "line", "-", "-", "diag", "interpolated"))
+    # And on the processor `:216` actually reads — the 350x87 resize of the harness arm's
+    # selection — the two arms are equal for every one of its 87 rows. That is the claim
+    # that keeps the plot's digest independent of the flag.
+    plane, _kwargs = sv._source("a")
+    resized = image_processor.resize(plane, 350, 87, (32, 32, 16, 16),
+                                     image_processor.BILINEAR)
+    for row in range(resized.height):
+        plain = image_processor.get_line(resized, 0, row, 349, row)
+        lerp = image_processor.get_line(resized, 0, row, 349, row, interpolate=True)
+        assert plain.tolist() == lerp.tolist()
+
+
+def test_put_column_drops_what_falls_outside_and_clamps_what_does_not():
+    """`putColumn` is `putPixel` in a loop (`:1187-1190`), so both the guard and the clamp
+    belong to `putPixel` and neither is in the method."""
+    plane = Plane(np.zeros((4, 3), np.uint8), image_plus.GRAY8)
+    image_processor.put_column(plane, 1, -1, np.array([10, 20, 30, 40, 50]), 5)
+    assert plane.pixels[:, 1].tolist() == [20, 30, 40, 50]
+    plane = Plane(np.zeros((4, 3), np.uint8), image_plus.GRAY8)
+    image_processor.put_column(plane, 0, 2, np.array([300, -4]), 2)
+    assert plane.pixels[:, 0].tolist() == [0, 0, 255, 0]
+    # A column outside the image writes nothing and does not throw.
+    image_processor.put_column(plane, 9, 0, np.array([1]), 1)
+    assert plane.pixels.max() == 255
+
+
+# ---------------------------------------------------------------------------
+# §6 The two font metrics, four lines apart
+# ---------------------------------------------------------------------------
+def test_the_maximum_label_is_measured_on_the_processor_it_is_not_drawn_in(reference):
+    """`:301` reads `ip.getFontMetrics()` — the resized selection — and `:305` reads
+    `ip2`'s, which is the only one `:264` called `setFont` on.
+
+    Measured: `255.0` is 30 px at `IJ.font12` and 35 px at the 14 px the axis is drawn in,
+    so the maximum and the minimum labels are left-aligned five pixels apart on a default
+    8-bit click. Recorded rather than repaired — `:302`'s height is read from the same
+    wrong processor and used for both labels.
+    """
+    assert "w =  ip.getFontMetrics().stringWidth(s);" in java(SP_JAVA, 301, 301)
+    assert "w =  ip2.getFontMetrics().stringWidth(s);" in java(SP_JAVA, 305, 305)
+    plot_w = int(ref(reference, "metrics", "-", "-", "255.0", "plot.stringWidth"))
+    source_w = int(ref(reference, "metrics", "-", "-", "255.0", "source.stringWidth"))
+    assert (plot_w, source_w) == (36, 31)
+    assert plot_w - source_w == 5
+    assert surface_plotter.FONT_SIZE == 14
+    assert surface_plotter.IJ_FONT12 == 12
+
+
+def test_the_empty_caption_is_the_one_the_class_draws_first(reference):
+    """`cal.getValueUnit()` is `Gray Value` on an uncalibrated image and `:276-277` makes
+    it `""`, whose width is zero in both fonts."""
+    for field in ("plot.stringWidth", "source.stringWidth", "plot.getStringWidth"):
+        assert int(ref(reference, "metrics", "-", "-", "empty", field)) == 0
+    assert 's = cal.getValueUnit();' in java(SP_JAVA, 275, 275)
+    assert 's = "";' in java(SP_JAVA, 277, 277)
+
+
+# ---------------------------------------------------------------------------
+# §7 `trimPlot`, and the crop it measures and declines
+# ---------------------------------------------------------------------------
+def test_a_trim_of_ten_rows_or_fewer_is_measured_and_thrown_away(reference):
+    """`if (trim>10)` (`:429`), not `if (trim>0)`.
+
+    So a plot can carry up to ten rows of blank band this method found. The `small` and
+    `tiny` cases are `maxTrim` 12 and 8, whose fall-through `trim` is 7 and 3 — both
+    declined — and `blank` at 91 is 86 and cropped.
+    """
+    assert "if (trim>10) {" in java(SP_JAVA, 429, 429)
+    assert int(ref(reference, "trim", "-", "-", "blank", "h")) == 120 - 86
+    assert int(ref(reference, "trim", "-", "-", "small", "h")) == 120
+    assert int(ref(reference, "trim", "-", "-", "tiny", "h")) == 120
+    pixels = np.full((120, 40), 255, np.uint8)
+    assert surface_plotter.trim_plot(Plane(pixels, image_plus.GRAY8), 91).height == 34
+    assert surface_plotter.trim_plot(Plane(pixels, image_plus.GRAY8), 12).height == 120
+
+
+def test_the_labelled_break_leaves_the_trim_five_rows_above_the_ink(reference):
+    """`{trim = y-5; break a;}` (`:428`) — five rows of margin, and `y-5` for ink in row 0
+    is -5, which fails `trim>10` and crops nothing."""
+    assert int(ref(reference, "trim", "-", "-", "ink0", "h")) == 120
+    assert int(ref(reference, "trim", "-", "-", "ink20", "h")) == 120 - 15
+    # Ink in row 12 gives `trim = 7`, which `:429` declines — so the method measured a
+    # seven-row band and threw the measurement away.
+    assert int(ref(reference, "trim", "-", "-", "ink12", "h")) == 120
+
+
+def test_neither_adr_0014_specimen_reaches_the_trim():
+    """`:257`'s guard is `img.getStackSize()==1` and both specimens are stacks, which is
+    why 585 is the untrimmed height and the two cells can be compared at all."""
+    assert "if (img.getStackSize()==1)" in java(SP_JAVA, 257, 257)
+    assert sv.SPECIMENS["a"][2] > 1 and sv.SPECIMENS["b"][2] > 1
+    plane, kwargs = sv._source("a")
+    sv._apply(HARNESS)
+    kwargs["stack_size"] = 1
+    trimmed = surface_plotter.make_surface_plot(plane, roi=(32, 32, 16, 16), **kwargs)
+    assert trimmed.height < 585
+
+
+# ---------------------------------------------------------------------------
+# §8 `fixLut`, and the two indices a non-grey palette does not get to claim
+# ---------------------------------------------------------------------------
+def test_fix_lut_is_a_no_op_on_a_grey_source_and_reserves_both_ends_otherwise():
+    """`:438`'s guard is `!lut.isGrayscale() && lut.getMapSize()==256`, read off the
+    **source** image's colour model and not off the plot's.
+
+    Black is the plot's ink and white is its background, so a pseudo-coloured source is
+    not allowed to put a colour on either index.
+    """
+    grey = sv._palette("grey")
+    fire = sv._palette("fire")
+    plane = Plane(np.array([[0, 1, 254, 255]], np.uint8), image_plus.GRAY8)
+    untouched = surface_plotter.fix_lut(plane, grey)
+    assert untouched.pixels.tolist() == [[0, 1, 254, 255]]
+    assert untouched.palette is None
+    fixed = surface_plotter.fix_lut(Plane(np.array([[0, 1, 254, 255]], np.uint8),
+                                          image_plus.GRAY8), fire)
+    assert fixed.pixels.tolist() == [[1, 1, 254, 254]]
+    assert fixed.palette[0].tolist() == [0, 0, 0]
+    assert fixed.palette[255].tolist() == [255, 255, 255]
+    # The source's own table is not written through, which ij1's `getReds()` does do.
+    assert fire.palette[0].tolist() == [0, 0, 255]
+
+
+# ---------------------------------------------------------------------------
+# §9 The dialog, and the two numbers that disagree
+# ---------------------------------------------------------------------------
+def test_the_label_promises_two_hundred_and_the_clamp_allows_four_hundred():
+    """`addNumericField("Polygon Multiplier (10-200%):"…)` at `:100` and
+    `if (polygonMultiplier>400) polygonMultiplier = 400;` at `:123`.
+
+    Both are ij1's and neither is repaired: a macro asking for `polygon=300` gets 300 and
+    a reader of the dialog is told it cannot.
+    """
+    assert "Polygon Multiplier (10-200%):" in java(SP_JAVA, 100, 100)
+    assert "if (polygonMultiplier>400) polygonMultiplier = 400;" in java(SP_JAVA, 123, 123)
+    assert "if (polygonMultiplier<10) polygonMultiplier = 10;" in java(SP_JAVA, 124, 124)
+    assert "Polygon Multiplier (10-200%):" in pathlib.Path(
+        surface_plotter.__file__).read_text(encoding="utf-8")
+
+
+def test_reset_statics_puts_all_ten_back():
+    """The ten declarations at `:17-27`, which ij1 keeps for the session."""
+    surface_plotter.show_axis = False
+    surface_plotter.polygon_multiplier = 400
+    surface_plotter.first_time = False
+    surface_plotter.reset_statics()
+    assert surface_plotter.show_axis is True
+    assert surface_plotter.show_grayscale is True
+    assert surface_plotter.smooth is True
+    assert surface_plotter.polygon_multiplier == 100
+    assert surface_plotter.plot_width == 350
+    assert surface_plotter.first_time is True
+    for name in ("one_to_one", "show_wireframe", "white_background", "black_fill"):
+        assert getattr(surface_plotter, name) is False
+
+
+def test_the_recorded_click_and_the_driven_arm_are_the_four_keys_apart():
+    """`docs/wayfinder/recorded-defaults.md:117` files this row under `diverges`, and the
+    tokens it names are exactly the three checkboxes the harness left clear.
+
+    `polygon=100` is in both — `getNextNumber` answers the widget's own default when the
+    key is absent — so the divergence is the three boxes and nothing else.
+    """
+    line = next(ln for ln in DEFAULTS.read_text(encoding="utf-8").splitlines()
+                if "`Surface Plot...`" in ln)
+    assert "polygon=100 shade draw_axis smooth" in line
+    click = sv.CASE_BY_NAME["click"]
+    assert click[1] == HARNESS[1] == 100
+    # shade, draw_axis and smooth ticked; the other four clear on both arms.
+    assert (click[3], click[4], click[8]) == (True, True, True)
+    assert (click[2], click[5], click[6], click[7]) == (False, False, False, False)
+    assert HARNESS[2:] == (False,) * 7
+
+
+# ---------------------------------------------------------------------------
+# §10 `clearAboveProfile`, the running sum that is not a product
+# ---------------------------------------------------------------------------
+def test_the_shear_is_a_running_sum_and_column_zero_is_already_offset():
+    """`ydelta += yinc2` happens **before** the read (`:412-414`), so column 0 is offset by
+    one `yinc2` and not by zero.
+
+    The difference is one pixel wherever the truncation on the next line crosses an
+    integer, and it is visible in the `clear` group's digests — which agree cell for cell
+    with ij1's.
+    """
+    body = java(SP_JAVA, 412, 415)
+    assert body.index("ydelta += yinc2") < body.index("int top = height")
+    strip = Plane(np.full((40, 4), 254, np.uint8), image_plus.GRAY8)
+    surface_plotter.clear_above_profile(strip, np.zeros(4), 4, 10.0)
+    # A zero profile with a 10-unit shear clears `40-10*(x+1)` rows of column x.
+    assert [int((strip.pixels[:, x] == 255).sum()) for x in range(4)] == [30, 20, 10, 0]
+
+
+def test_yinc2_is_the_sine_of_fifteen_degrees_and_is_computed_once():
+    """`:33-36` — `angle2InDegrees = 15.0` and `yinc2 = Math.sin(angle2)`, a field
+    initialiser read in four places."""
+    assert surface_plotter.ANGLE2_IN_DEGREES == 15.0
+    assert surface_plotter.YINC2 == math.sin((15.0 / 360.0) * 2.0 * math.pi)
+    assert abs(surface_plotter.YINC2 - sv.YINC2_LITERAL) < 1e-15
+
+
+# ---------------------------------------------------------------------------
+# §11 The registry
+# ---------------------------------------------------------------------------
+def test_the_three_guards_above_the_dialog_are_transcribed():
+    """`run:44-52` — no image, an RGB image, and the `firstTime` latch.
+
+    A click never enters this class (`MENU_GAPS` answers first), so `run` is reached only
+    from a direct call — and it is transcribed anyway for `circular_roi_maker.run`'s
+    reason: a reader who found it truncated would have to go to the Java to learn that the
+    latch writes a static before the dialog is built.
+    """
+    from pyfiji.ij1 import window_manager
+    from pyfiji.ij1.roi import Roi
+
+    plugin = surface_plotter.SurfacePlotter()
+    before = window_manager.WindowManager.current_image
+    try:
+        window_manager.WindowManager.set_temp_current_image(None)
+        # `:44-45` — `IJ.noImage()` and return, with no dialog and no static touched.
+        assert plugin.run("") is None
+        rgb = image_plus.ImagePlus.from_array(
+            "rgb", np.zeros((4, 4), np.uint32), image_type=image_plus.COLOR_RGB)
+        window_manager.WindowManager.set_temp_current_image(rgb)
+        assert plugin.run("") is None                                # :46-47
+        assert IJ.last_error_message is not None
+        # `:49-52`'s latch: an inverted LUT on the first click sets `whiteBackground`.
+        grey = image_plus.ImagePlus.from_array("grey", np.zeros((4, 4), np.uint8))
+        grey.color_model = sv._palette("inv")
+        window_manager.WindowManager.set_temp_current_image(grey)
+        surface_plotter.reset_statics()
+        assert surface_plotter.first_time is True
+        assert surface_plotter.white_background is False
+        # `:54`'s `showDialog()` has no listener installed here, so the latch is all that
+        # runs before the call raises — which is the statement order being asserted.
+        with pytest.raises(Exception):
+            plugin.run("")
+        assert surface_plotter.first_time is False
+        assert surface_plotter.white_background is True
+    finally:
+        window_manager.WindowManager.set_temp_current_image(before)
+        surface_plotter.reset_statics()
+
+
+def test_the_selection_comes_off_the_processor_and_not_off_the_image():
+    """`:130` is `img.getProcessor().getRoi()`, and `ImagePlus.getProcessor` is what puts
+    the image's ROI on it — so a `Plane` with no ROI field (ADR 0007) reads the same two
+    facts one layer up."""
+    from pyfiji.ij1.roi import Roi
+
+    imp = image_plus.ImagePlus.from_array("s", np.zeros((8, 6), np.uint8))
+    assert surface_plotter._selection(imp, imp.processor()) == (0, 0, 6, 8)
+    imp.roi = Roi(1, 2, 3, 4)
+    assert surface_plotter._selection(imp, imp.processor()) == (1, 2, 3, 4)
+
+
+def test_the_row_classifies_as_needs_mechanism():
+    """What `command_survey.classify_row` will answer, asked of the registry directly so
+    the assertion does not need a menu bar."""
+    factory, _entry = executer.COMMANDS[LABEL]
+    assert factory is executer.NeedsMechanism
+    assert executer.is_built(factory, LABEL) is False
+    command, arg = executer.COMMANDS[LABEL]
+    with pytest.raises(shortfall.NotTranscribed) as exc:
+        command().run(arg)
+    assert MECHANISM.split("'")[0] in str(exc.value) or "drawString" in str(exc.value)

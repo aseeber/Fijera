@@ -929,7 +929,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # (`askUserConfiguration:230`) *and* reads `Macro.getOptions()` twice
     # (`computeDefaultBarWidth:165`, `dialogItemChanged:726`) — three statements whose whole
     # subject is the macro fork, and the two counted class names appear in none of them.
-    assert (recorder_hits, total) == (51, 249)
+    # **#407 moves both halves by one, and the numerator moves for a *fifth* distinct
+    # reason — the first that is not about a statement at all.** `SurfacePlotter.java`
+    # contains `Recorder` **zero** times in 468 lines, exactly like #378's `ScaleBar.java`
+    # one entry up, and `ij1/surface_plotter.py` names the class anyway: its docstring
+    # cites `docs/wayfinder/recorded-defaults.md:117`, which is what ij1's own Recorder
+    # wrote down when a human clicked the row, and that document is how this landing knows
+    # the committed cell describes the other arm. So the tally now holds five
+    # relationships under one count: a module that *records*, one that *declines to
+    # record*, one that says **ij1 does not record here**, one whose only recording is
+    # below a refusal — and this one, which names the class to cite a **document the class
+    # produced**, on a row whose own source never mentions it.
+    #
+    # Which is the blind spot the fourteen entries above found from fourteen directions,
+    # seen from the fifteenth. Both pins move by one, so the ratio held (52 against 35).
+    assert (recorder_hits, total) == (52, 250)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1085,7 +1099,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # moves too, 29 -> 30 — a **seventh** consecutive landing on `before`, and the **first**
     # ever to raise both halves of this pair, which is the paragraph above arriving as a
     # demonstration rather than as a seventh restatement. The gap holds at 11.
-    assert (before, before_interp) == (41, 30)
+    # 41 -> 42 with [#407](https://github.com/aseeber/PyFiji/issues/407), `before_interp`
+    # holding at 30 — an **eighth** consecutive landing on `before`, from a module that did
+    # not exist an hour before this pin moved. The gap widens back to 12.
+    #
+    # And the eighth is the one that shows what the skip list cannot express at all:
+    # `ij1/surface_plotter.py` names `Recorder` in a sentence about a **document**
+    # (`recorded-defaults.md:117`) rather than about a statement, on a class whose own 468
+    # lines contain the string zero times. `before` cannot tell that from a module that
+    # calls `Recorder.record`, which is the same blind spot the pair above has, arriving
+    # here for the first time.
+    assert (before, before_interp) == (42, 30)
     assert recorder_hits > interpreter_hits
 
 

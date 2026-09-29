@@ -1804,7 +1804,23 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # set has found in its own predicate — after `Text` + `Writer.saveText`'s
             # overload split and `Grid.` + `drawGrid`'s two-methods-one-name — and the first
             # that mistakes a *menu label* for a class.
-            "Stack" + "Labeler.dialogItemChanged", "LUT"})
+            "Stack" + "Labeler.dialogItemChanged", "LUT",
+            # **#407's one, and it is `Stack` + `Plotter.run`'s shape on a refusal whose
+            # method is *not* the one a reader would go to.** `Surface` +
+            # `Plotter.drawAndLabelAxis` is in `surface_plotter.NOT_TRANSCRIBED["label"]`
+            # because the sentence has to say which of the class's eight methods stops,
+            # and `:303` is in the one that labels the axis rather than in the one that
+            # draws the plot. ij1 has a single `drawAndLabelAxis`, so the overload
+            # blindness the entries above record has nothing to hide behind here either.
+            #
+            # **`LUT` does not arrive twice.** This sentence attributes the same mechanism
+            # as #445's — *"the mechanism #335 named for Image > Color > Show LUT"* — and
+            # the set is a set, so a second sentence with the same last-dot token adds
+            # nothing. That is worth one line because it is the first time this set has
+            # been asked to hold a *second* instance of a known blindness and has answered
+            # by staying the same size: the predicate is still wrong and the residue is
+            # still one entry, so a count of entries is not a count of sentences.
+            "Surface" + "Plotter.drawAndLabelAxis"})
     assert "FileSaver." + "saveAsTiff" not in ca.owed_by_a_prose_ruling(), (
         "the paragraph above says `Tiff...` is out because its value is a bare class name "
         "rather than a sentence; if the name has arrived, that value has grown a tail and "

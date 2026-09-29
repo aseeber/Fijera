@@ -827,7 +827,32 @@ DECLINES = (
 #: spread that made those means meaningless has closed, and if the remaining 58 are the shape
 #: these ten were, 173 KB is a floor and 231 KB is the ordinary ceiling. What it still does not
 #: predict is how many more #367s are in there, and one of those is worth three ordinary rows.
-TRACKED_BYTES = 41_679_781
+#: **The band crossed at [#407](https://github.com/aseeber/PyFiji/issues/407), and the
+#: re-measurement is 41,679,781 -> 43,934,014 (+5.4%).** Seven landings sit between the two
+#: figures and the attribution is per commit rather than per band, because the crossing
+#: commit is not the one that caused it — `git ls-tree -r -l` on each, summed:
+#:
+#:     5ed57dbe  41,685,071  #389  StackPlotter          the tree the old figure describes
+#:     baa01341  42,145,412  #445  StackLabeler          +460,341
+#:     2dd00a2b  42,318,363  #482  SaveDialog            +172,951
+#:     8daf8372  42,505,312  #483  TextWindow            +186,949
+#:     c17dc81d  42,981,014  #369  Histogram             +475,702
+#:     962256f7  43,639,698  #378  ScaleBar              +658,684
+#:     (this)    43,934,014  #407  SurfacePlotter        +294,316   <- crosses
+#:
+#: So **six landings spent 96% of the band and the seventh tripped it**, which is what the
+#: note below means by *cumulative*. The 5% ceiling was 43,763,770 and #378 landed 124,072
+#: under it.
+#:
+#: **The per-landing figure is 315 KB against the band above's 208**, and the spread has
+#: re-opened: 173 KB at the bottom and 659 at the top, **3.8 to one**, where the previous
+#: band closed to 3.9 and read that as the queue having one shape left. It does not. The
+#: three largest here are #378 (a run-time font asset beside the row's own reference), #369
+#: (a 4,093-cell table) and #445 (a 3,061-cell one), and the term separating them from the
+#: other four is the same one #368's entry named two bands ago: **cells, not rows**. #407's
+#: own 2,382-cell reference is 99,723 bytes of the 294,316 and its transcription is 60,864 —
+#: a module larger than its table, which none of the six above it managed.
+TRACKED_BYTES = 43_934_014
 #: 5% — wide enough that an ordinary commit does not fail the suite, narrow enough that a
 #: change of the kind #58 made (+8%) does. A *ratio* rather than a byte count, because what
 #: the figure is used for is always a ratio.

@@ -55,10 +55,36 @@ and the four blitters disagree about them in a way worth recording rather than b
                     bare `break` (`:88-89`) — so the pixel is **re-packed with alpha
                     forced to 0xff** and otherwise unchanged
 
-Four behaviours for two constants, none of them reachable from this command and none of
-them in the reference. `blit` raises for both rather than guessing which of the four a
-future caller wants; `Edit ▸ Paste`, `ImageMath` and `Toolbar`'s brush are the callers
-that would settle it.
+Four behaviours for two constants, and the paragraph that used to follow said *"none of
+them reachable from this command and none of them in the reference"* and refused all
+eight cells: *"`blit` raises for both rather than guessing which of the four a future
+caller wants; `Edit ▸ Paste`, `ImageMath` and `Toolbar`'s brush are the callers that
+would settle it."*
+
+**One of the eight has a caller now, and it is none of the three that sentence named**
+([#407](https://github.com/aseeber/PyFiji/issues/407)).
+`SurfacePlotter.makeSurfacePlot:221` is
+
+    ip2.copyBits(ipProfile, ixstart, iystart-ybase, Blitter.COPY_TRANSPARENT);
+
+once per row of the resized selection — 87 times at the shipped `Polygon Multiplier` —
+and `ip2` is a `ByteProcessor` on every arm of that method, so the arm it settles is
+`ByteBlitter`'s and only `ByteBlitter`'s. `drawAxis:353-362` is the second site and picks
+its blitter off the type (`ByteBlitter` or `ColorBlitter`) after a
+`setTransparentColor`; it sits below the row's refusal and is named in
+`ij1/surface_plotter.py`'s `NOT_TRANSCRIBED` rather than built.
+
+So `BYTE_REFUSED` is `COPY_INVERTED` alone and the other three blitters still refuse
+both. The rule that produced the original refusal is unchanged and is what admits this
+one: **an arm is built when a row reaches it**, and what expired is the premise that
+nothing did. Four behaviours are still four; three of them are still unevidenced.
+
+**`Edit ▸ Paste Control...` was already a door to the *constant* and is not a caller of
+the *arm*.** `paste_controller.TRANSFER_MODES` item 3 selects `COPY_TRANSPARENT` into
+`Roi.pasteMode`, and the blit that would consume it is `ImagePlus.paste`, which refuses
+under `a floating paste selection`. A mode a row can select and no row can execute is
+not evidence about the arithmetic, which is why that row's comment did not retire this
+refusal and this one does.
 
 THE RECTANGLE IS ONE COPY OF FOUR IDENTICAL ONES
 ================================================
@@ -104,7 +130,34 @@ COPY_ZERO_TRANSPARENT = 14      # :50
 
 #: The two `ImageCalculator.getBlitterMode` never returns. See the module docstring
 #: for the four different things the four blitters do with them.
+#:
+#: **A claim about `Image ▸ Calculator...`, not about this module** — which is what
+#: `tests/test_paste_controller.py::test_this_window_is_the_only_menu_door_to_copy_transparent`
+#: has been asserting since #330 and what `BYTE_REFUSED` below now makes visible in the
+#: code: this tuple did not move when one of its two modes gained a transcription.
 MODES_NOT_REACHED = (COPY_INVERTED, COPY_TRANSPARENT)
+
+#: What **this module** refuses, per blitter. `MODES_NOT_REACHED` above is the pair one
+#: command never asks for; this is the pair each of these four functions will not answer,
+#: and since [#407](https://github.com/aseeber/PyFiji/issues/407) the two are not the same
+#: tuple for `byte_blit`.
+#:
+#: `SurfacePlotter.makeSurfacePlot:221` reaches `ByteBlitter`'s `COPY_TRANSPARENT` arm
+#: once per row of its resized selection, so that cell is measured and built; the other
+#: seven have no caller and stay refused. Written as one table rather than as a literal at
+#: each of the four call sites so that the next row to reach one moves a single tuple —
+#: `paste_controller.TRANSFER_MODES`' reason, applied to a refusal instead of to a widget.
+BYTE_REFUSED = (COPY_INVERTED,)
+SHORT_REFUSED = MODES_NOT_REACHED
+FLOAT_REFUSED = MODES_NOT_REACHED
+COLOR_REFUSED = MODES_NOT_REACHED
+
+#: `ByteBlitter.java:10` — `private int transparent = 255`, the field
+#: `setTransparentColor` (`:20-22`) writes `ip.getBestIndex(c)` into and the only
+#: `COPY_TRANSPARENT` arm reads. A **default**, not a constant: `SurfacePlotter:221` takes
+#: it as it stands because `ByteProcessor.copyBits` builds a fresh blitter per call and
+#: nothing sets it; `drawAxis:359` is the site that would not.
+DEFAULT_TRANSPARENT = 255
 
 #: `java.lang.Integer`'s range, which is what `ShortBlitter`'s MULTIPLY overflows.
 _INT32 = 1 << 32
@@ -172,9 +225,14 @@ def _region(dst_shape, src_shape, xloc, yloc):
     return dst_view, src_view
 
 
-def _check_mode(mode, java):
-    """Refuse the two modes `ImageCalculator` never asks for, by name."""
-    if mode in MODES_NOT_REACHED:
+def _check_mode(mode, java, refused=MODES_NOT_REACHED):
+    """Refuse the modes this blitter has no caller for, by name.
+
+    `refused` is the blitter's own tuple — `BYTE_REFUSED` and its three siblings — and
+    defaults to `MODES_NOT_REACHED` so that a fifth blitter added without a tuple refuses
+    both rather than silently answering either.
+    """
+    if mode in refused:
         name = "COPY_INVERTED" if mode == COPY_INVERTED else "COPY_TRANSPARENT"
         raise NotTranscribed(
             f"Blitter.{name} in {java}: ImageCalculator.getBlitterMode "
@@ -183,7 +241,7 @@ def _check_mode(mode, java):
             "ij1/blitter.py's docstring")
 
 
-def byte_blit(dst, src, xloc, yloc, mode):
+def byte_blit(dst, src, xloc, yloc, mode, transparent=DEFAULT_TRANSPARENT):
     """`ByteBlitter.copyBits`, ByteBlitter.java:25-168, on two uint8 planes.
 
     `dst` is mutated in place, which is `pixels` being the processor's own array
@@ -205,8 +263,15 @@ def byte_blit(dst, src, xloc, yloc, mode):
     low eight bits of the result are the same as the unsigned operation's, so `(byte)`
     puts back exactly what an unsigned spelling would. Transcribed as the unsigned form
     with this note rather than as two sign extensions and a mask that cannot matter.
+
+    **`COPY_TRANSPARENT` is the one arm here that reads a field rather than only the two
+    pixels** (`:68-77`, and `transparent` is `:10`). `SurfacePlotter:221` is its caller and
+    takes the 255 default, so the pixels a plot keeps are the destination's wherever the
+    profile strip is white — which is what `clearAboveProfile` writes above each row's
+    silhouette and is the whole of how the plot occludes itself. `drawAxis:359`'s
+    `setTransparentColor` is the other spelling and is why this is a parameter.
     """
-    _check_mode(mode, "ByteBlitter.java:59-166")
+    _check_mode(mode, "ByteBlitter.java:59-166", BYTE_REFUSED)
     region = _region(dst.shape, src.shape, xloc, yloc)
     if region is None:
         return
@@ -215,6 +280,8 @@ def byte_blit(dst, src, xloc, yloc, mode):
     b = dst[d].astype(np.int64)                    # `pixels[dstIndex]&255`
     if mode == COPY:                                                    # :60-63
         out = a
+    elif mode == COPY_TRANSPARENT:                                      # :68-77
+        out = np.where(a == transparent, b, a)
     elif mode == COPY_ZERO_TRANSPARENT:                                 # :78-87
         out = np.where(a == 0, b, a)
     elif mode == ADD:                                                   # :88-94
@@ -266,7 +333,7 @@ def short_blit(dst, src, xloc, yloc, mode):
     plain copy for all three. `blit`'s refusal covers the latter two, so the arm this
     reaches is `COPY` alone.
     """
-    _check_mode(mode, "ShortBlitter.java:45-142")
+    _check_mode(mode, "ShortBlitter.java:45-142", SHORT_REFUSED)
     region = _region(dst.shape, src.shape, xloc, yloc)
     if region is None:
         return
@@ -333,7 +400,7 @@ def float_blit(dst, src, xloc, yloc, mode, divide_by_zero_value=None):
     and `src`/`dst` are declared `float` (`:52`) — `(a+b)/2` in float64 and narrowed
     afterwards is a different number.
     """
-    _check_mode(mode, "FloatBlitter.java:56-138")
+    _check_mode(mode, "FloatBlitter.java:56-138", FLOAT_REFUSED)
     region = _region(dst.shape, src.shape, xloc, yloc)
     if region is None:
         return
@@ -411,7 +478,7 @@ def color_blit(dst, src, xloc, yloc, mode):
     The source must already be packed RGB — `ColorProcessor.copyBits` converts, and the
     `ByteProcessor` arm at `:38-47` is therefore unreachable (module docstring).
     """
-    _check_mode(mode, "ColorBlitter.java:87-134")
+    _check_mode(mode, "ColorBlitter.java:87-134", COLOR_REFUSED)
     region = _region(dst.shape, src.shape, xloc, yloc)
     if region is None:
         return

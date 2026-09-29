@@ -1451,7 +1451,25 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # unrelated statements and only the third is a window. A reader sent to the cited file
     # finds the refusal, and above it the read and the write of a public static belonging to
     # the class that is missing.
-    assert sum(counts) == len(live) == 132, (
+    #
+    # **132 -> 133 with [#407](https://github.com/aseeber/PyFiji/issues/407)**, one label on
+    # `java.awt.Graphics2D's own rasterisation`, which goes from two labels to **three**.
+    # #445 above was the arrival that took that name out of `mechanism_reach.NARROW`; this
+    # one costs the vocabulary and the narrowness both nothing, which is the cheapest
+    # arrival shape this queue has and the fourth running.
+    #
+    # **The cited file is `ImageProcessor.java` and the refusing class is
+    # `ij.plugin.SurfacePlotter`**, so #445's departure from #452's plain case a second
+    # time and for the same reason: the arm stops in a method of a different class.
+    # `drawAndLabelAxis:303` calls `ip2.drawString(s, …)` and the statement that cannot be
+    # transcribed is `ImageProcessor.java:1425-1435` into `drawString2` at `:1439-1467`.
+    #
+    # **What is new is the arm the row's own committed cell describes.**
+    # `command-effects.tsv:358` drove this row with every checkbox clear, so `Draw_Axis`
+    # was off and no `drawString` was reached — and PyFiji reproduces that cell's 530x585
+    # pixels byte for byte on both ADR 0014 specimens while refusing the click. Every
+    # other entry in this block refuses a row whose reference it also cannot reproduce.
+    assert sum(counts) == len(live) == 133, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
