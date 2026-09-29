@@ -287,13 +287,17 @@ def test_the_else_arm_is_dead_from_every_row_in_the_bar(qapp_menu_bar):
     assert mine[LABEL] == 'ij.plugin.CommandLister("shortcuts")'
     assert "List Commands" in table
     assert "Hotkeys" in table["List Commands"]
-    # `List Commands` still refuses and this row no longer does, which is the sharpest form
-    # of *"two classes, one window title, different widgets"*: the two rows diverged the day
-    # [#483](https://github.com/aseeber/PyFiji/issues/483) built one of the two windows.
-    # `hotkeys`' sentence says `a displayed ResultsTable` and this module has no sentence at
-    # all any more.
-    assert "ResultsTable" in hotkeys.MENU_GAPS["List Commands"]
+    # **The two rows diverged for one ticket and converged again.**
+    # [#483](https://github.com/aseeber/PyFiji/issues/483) built this class's window and left
+    # `List Commands` refusing on the other one; `hotkeys`' sentence said so, and this test
+    # asserted it. [#493](https://github.com/aseeber/PyFiji/issues/493) built that one too, so
+    # both rows run and neither module has a sentence — which is worth pinning rather than
+    # deleting, because *"two classes, one window title, different widgets"* is a claim about
+    # the classes and it survives both of them being built. `Keyboard Shortcuts` and `Commands`
+    # are two windows of the same Qt class holding two tables nothing shares.
+    assert "List Commands" not in hotkeys.MENU_GAPS
     assert not hasattr(command_lister, "NOT_TRANSCRIBED_SENTENCE")
+    assert command_lister.SHORTCUTS_TITLE != hotkeys.COMMANDS_TITLE
 
 
 # ---------------------------------------------------------------------------

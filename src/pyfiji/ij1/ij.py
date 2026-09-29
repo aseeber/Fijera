@@ -75,6 +75,15 @@ FONT10 = ("SansSerif", 10)
 #: historically, and 1.54p has them equal.
 URL2 = "http://imagej.net/ij"
 
+#: `showResults`' two literals, `IJ.java:549` — the size the Results window is built at when
+#: nothing remembers a better one. Named rather than inlined because they are the *only*
+#: statement of that window's geometry in ij1's tree and `TextWindow.create:110-113` overwrites
+#: them from `Prefs` on any install that has ever moved it; `ij1/text_window.
+#: remembered_geometry` is the method that would and answers `None` for every title here.
+#: [#493](https://github.com/aseeber/PyFiji/issues/493).
+RESULTS_WINDOW_WIDTH = 400
+RESULTS_WINDOW_HEIGHT = 250
+
 #: `File.separator` on the branch ADR 0001 pins. `ntpath.sep` rather than `os.sep`
 #: so the rule is the Windows one wherever this runs, which matters because the tests
 #: assert a path shape and a POSIX CI box would otherwise assert a different one.
@@ -598,6 +607,13 @@ class Ij:
         #: drains** (`:868-872`), which is why it is a field beside `logs` rather than
         #: something derived from them: the Log accumulates and this does not.
         self.last_error_message = None
+        #: `IJ.java:64` — `private static TextPanel textPanel`, the Results window's panel and
+        #: **the only handle ij1 keeps on that window**. Null until `showResults` builds one
+        #: and null again the moment `TextWindow.close:318` says so, which is why
+        #: `isResultsWindow()` (`:638-640`) is exactly `textPanel!=null` and not a registry
+        #: walk. [#493](https://github.com/aseeber/PyFiji/issues/493) filled it; before that
+        #: the field did not exist and `getTextPanel` was an absence four modules named.
+        self._text_panel = None
 
     # -- IJ.showStatus, IJ.java:519 ---------------------------------------
     def show_status(self, s):
@@ -909,6 +925,166 @@ class Ij:
         between two doors rather than between two spellings of one.
         """
         return sys.platform.startswith("linux")
+
+    # -- the Results window's panel, IJ.java:548-552, 629-640, 730-739 ----
+    def _has_application(self):
+        """`ij != null` as `getTextPanel:731` and `setColumnHeadings:630` mean it.
+
+        A method on the class rather than a module function so that a test can say what it
+        is asking: the two call sites above read it as *"is there somewhere to put a window"*,
+        and `get_text_panel`'s docstring is where that reading is argued against the other one
+        ij1 makes of the same expression.
+        """
+        from . import text_window
+
+        return text_window.show_listener is not None
+
+    def _show_results(self):
+        """showResults, IJ.java:548-552 — **three statements, and the first one is a window.**
+
+            TextWindow resultsWindow = new TextWindow("Results", "", 400, 250);
+            textPanel = resultsWindow.getTextPanel();
+            textPanel.setResultsTable(Analyzer.getResultsTable());
+
+        `private` in ij1 and private here: its three callers are `write` (`:540`),
+        `setColumnHeadings` (`:630`) and `getTextPanel` (`:731`), each of them guarded by the
+        same `textPanel==null && ij!=null`. So **the Results window is never opened
+        deliberately** — it appears as a side effect of somebody asking for the panel, which is
+        what `ResultsTable.show`'s `"Results"` arm does at `:1083` and is the sentence
+        `ij1/results_table.show` used to stop on.
+
+        `resultsWindow` is a **local**: ij1 keeps no field for the window and finds it again
+        through `WindowManager` when it needs it. That is transcribed — nothing is stored here
+        either — and it is why `TextWindow.close` has to call `setTextPanel(null)` by hand.
+
+        `400, 250` is the one place in ij1 where the Results window's size is written down, and
+        it is not the size a user sees: `TextWindow.create:110-113` overwrites it from
+        `Prefs.getLocation(LOC_KEY)` on any install that has ever moved the window.
+        `ij1/text_window.remembered_geometry` answers `None` for every title here, so this port
+        takes `create`'s `else` and 400x250 is the size.
+        """
+        from . import analyzer, text_window
+
+        results_window = text_window.open_window(               # :549
+            text_window.RESULTS_TITLE, "", [], RESULTS_WINDOW_WIDTH,
+            RESULTS_WINDOW_HEIGHT)
+        self._text_panel = results_window.get_text_panel()      # :550
+        self._text_panel.set_results_table(analyzer.get_results_table())   # :551
+
+    def get_text_panel(self):
+        """getTextPanel, IJ.java:730-733 — *"Opens the Results window if it is not open."*
+
+            if (textPanel==null && ij!=null) showResults();
+            return textPanel;
+
+        **`ij!=null` MEANS TWO DIFFERENT THINGS IN ij1'S OWN SOURCE, AND THIS PORT ANSWERS IT
+        TWO DIFFERENT WAYS** ([#493](https://github.com/aseeber/PyFiji/issues/493)). PyFiji has
+        no `ij.ImageJ`, so `IJ.getInstance()` is null (`ij1/commands.py` gives that reading, on
+        `File ▸ Quit`) — but *what the conjunct is asking* is not the same question at its two
+        kinds of site:
+
+        * **Here it asks whether there is an application to hang a window off.** Everything
+          else in `showResults` works without an `ImageJ`: `new TextWindow(...)` needs no
+          frame. PyFiji's answer to that question is `text_window.show_listener`, which
+          `ui/main_window` installs and `tests/conftest._no_leaked_text_window_door` takes back
+          out — so the guard below is that seam, and the port reproduces ij1's **behaviour**
+          under `ij==null` rather than its spelling: null out, and `ResultsTable.show:1084`
+          returns having made its model writes and no window.
+        * **In `Analyzer.resetCounter:945` and `TextWindow.saveContents:350` it is one
+          conjunct of a save prompt**, beside `ij.quitting()` and a `YesNoCancelDialog` this
+          port has no form for at all. There the literal null is the whole reading and the arm
+          is unreachable; `ij1/analyzer.reset_counter` and `ui/text_window.save_contents` say
+          so in those words.
+
+        Naming the difference is the point. A port that took the literal null here would never
+        open a Results window; one that took this reading there would claim a prompt it cannot
+        draw. The expression is the same and the two sites are not, which is why this is a
+        docstring and not a helper both of them call.
+        """
+        if self._text_panel is None and self._has_application():      # :731
+            self._show_results()                                # :732
+        return self._text_panel                                 # :733
+
+    def set_text_panel(self, tp):
+        """setTextPanel, IJ.java:737-739 — *"TextWindow calls this method with a null argument
+        when the Results window is closed."*
+
+        One assignment, and the javadoc is the whole contract: `ui/text_window.close:318` is
+        its only caller in ij1's tree and is its only caller here.
+        `tests/test_measurements_writer.py:572-587` derived this method's **absence** from the
+        tree before [#493](https://github.com/aseeber/PyFiji/issues/493) built it.
+        """
+        self._text_panel = tp                                   # :738
+
+    def set_column_headings(self, headings):
+        """setColumnHeadings, IJ.java:629-634 — *"Clears the Results window and sets the column
+        headings"*.
+
+            if (textPanel==null && ij!=null) showResults();
+            if (textPanel!=null) textPanel.setColumnHeadings(headings);
+            else System.out.println(headings);
+
+        `ij!=null` is `get_text_panel`'s conjunct and is read the same way here — the two
+        methods open the Results window by the same three lines and a reading that differed
+        between them would be two Results windows.
+
+        **The `else` is ij1's headless print and it has no caller.** `ResultsTable.show`'s
+        `"Results"` arm is the only site in this port's tree, and it has already returned at
+        `:1084` when the panel is null, so `textPanel!=null` is true whenever this is reached.
+        Named rather than built, because a `print` on a path nothing takes is a statement a
+        reader has to disprove.
+
+        The clear is `TextPanel.setColumnHeadings`' own (`TextPanel.java:138-145`) and is why
+        `ResultsTable.show`'s `"Results"` arm has to append every row afterwards rather than
+        only the new one — `:1086-1091`'s one-row fast path is the arm that avoids this call
+        precisely because it would throw the table away.
+
+        The repaint is `ui/text_window.TextWindow.set_column_headings`', not the panel's; the
+        window is found through the registry because ij1 keeps no field for it.
+        """
+        if self._text_panel is None and self._has_application():      # :630
+            self._show_results()                                # :631
+        if self._text_panel is None:                            # :632, and `:634`'s else
+            return                                              # `System.out.println` — see above
+        window = self.get_results_window()                      # the repaint's owner
+        if window is not None:
+            window.set_column_headings(headings)                # :633
+        else:
+            self._text_panel.set_column_headings(headings)      # :633
+
+    def is_results_window(self):
+        """isResultsWindow, IJ.java:638-640 — *"Returns true if the Results window is open."*
+
+        `textPanel!=null`, and nothing else: a window whose title is `Results` but which no
+        `showResults` built does not count, and neither does one still on the registry after
+        `close` nulled the field. `ij1/measurements_writer.py:139-142` names the method from
+        the other end.
+        """
+        return self._text_panel is not None                     # :639
+
+    def get_results_window(self):
+        """The `TextWindow` behind `textPanel`, found the way ij1 finds it.
+
+        **Not an ij1 method.** ij1 needs none, because its `TextPanel` *is* the widget and
+        `updateDisplay`/`scrollToTop`/`setColumnHeadings` repaint through `tc` (`TextPanel.
+        java:31`) without anyone naming the frame. `ij1/text_panel.py`'s header puts `tc` in
+        `ui/text_window.py`, so a caller holding only the panel has no way to ask for a
+        repaint — and this is that way, spelled as the registry walk ij1 itself uses whenever
+        it wants the Results *frame* (`IJ.renameResults:645`, `TextWindow.java:333`).
+
+        Answers `None` when there is no panel, and when the panel's window has been removed
+        from the registry without `setTextPanel(null)` — a state ij1 can also reach and which
+        `ResultsTable.show` treats as *"no repaint to make"* rather than as an error.
+        """
+        if self._text_panel is None:
+            return None
+        from .text_window import RESULTS_TITLE
+        from .window_manager import WindowManager
+
+        window = WindowManager.get_frame(RESULTS_TITLE)
+        if window is None or getattr(window, "text_panel", None) is not self._text_panel:
+            return None
+        return window
 
     # -- IJ.log, IJ.java:405 ----------------------------------------------
     def log(self, s):

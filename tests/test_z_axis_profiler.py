@@ -443,12 +443,18 @@ def test_each_decision_the_table_grades_moves_at_least_one_cell():
 def test_the_mechanism_sentence_names_exactly_one_declared_name():
     """The row door against `command_survey.MECHANISM_NAMES`, which is where it is ranked.
 
-    Two names in that tuple mention a results table — `a displayed ResultsTable` (the
+    Two names in that tuple mentioned a results table — `a displayed ResultsTable` (the
     window, #290) and `ResultsTable.setDefaultHeadings` (the sparse heading write, #327) —
-    and the first one is **earlier** in the tuple, so `mechanism_named` would pick it for a
-    sentence carrying either phrase. This row waits on the write, so its sentence must carry
+    and the first was **earlier** in the tuple, so `mechanism_named` would have picked it for a
+    sentence carrying either phrase. This row waits on the write, so its sentence had to carry
     neither of the first name's two phrases, and `test_command_registry`'s disjointness
-    assertion is the ratchet that keeps it that way.
+    assertion is the ratchet that kept it that way.
+
+    **[#493](https://github.com/aseeber/PyFiji/issues/493) retired the earlier name**, so
+    nothing precedes this one any more and the ordering constraint is discharged. The two
+    `not in` assertions below stay, and are worth more than they were: that commit added
+    **four** names to the tuple, so a sentence matching exactly one yesterday is not a sentence
+    matching exactly one today, and the `== [...]` above is what says which.
     """
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
     import command_survey as cs

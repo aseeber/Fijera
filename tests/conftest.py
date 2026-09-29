@@ -319,15 +319,24 @@ def _no_leaked_text_window_door():
     commit"*. This one is not modal, which makes it quieter and not safer — a leaked chooser
     hangs the suite where a leaked window merely paints.
 
-    There is no static to clear beside it. `TextWindow` has no `instance` field: ij1 builds a
-    new one per call and `CommandLister.showList:83` drops the local on the next line, so the
-    only process-wide state this seam has is the listener itself and the `WindowManager`
-    registration, which `WindowManager.reset()` owns.
+    **There is a static to clear beside it as of
+    [#493](https://github.com/aseeber/PyFiji/issues/493)**, and this paragraph used to say
+    there was not. `TextWindow` still has no `instance` field — ij1 builds a new one per call
+    and `CommandLister.showList:83` drops the local on the next line — but `IJ.textPanel`
+    (`IJ.java:64`) is a process-wide handle on the *Results* window's panel, written by
+    `IJ.showResults` and nulled by `TextWindow.close:318`. A test that shows a table and does
+    not close its window leaves `IJ.is_results_window()` true for every test after it, and the
+    next `show("Results")` would append into a panel whose window is gone from the registry.
+
+    So the door and the field are shut together, and in that order: the listener first, because
+    `IJ.get_text_panel` reads it to decide whether there is an application at all.
     """
     from pyfiji.ij1 import text_window
+    from pyfiji.ij1.ij import IJ
 
     yield
     text_window.show_listener = None
+    IJ.set_text_panel(None)
 
 
 @pytest.fixture(autouse=True)

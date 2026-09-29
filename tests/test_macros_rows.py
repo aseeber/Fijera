@@ -1037,7 +1037,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # Read both pins as **modules that mention the class**, never as modules that use it: the
     # seventh restatement, and the first where one module's mention exists because *another
     # module's row answered differently*.
-    assert interpreter_hits == 35
+    # **35 -> 36 with [#493](https://github.com/aseeber/PyFiji/issues/493)**, and it is #408's
+    # third way — *inside a quoted predicate* — a **fourth** time, in the first `ui/` module
+    # ever to join this population. `ui/text_window.save_contents` quotes
+    # `TextWindow.java:350`'s `IJ.macroRunning() || Interpreter.isBatchMode()` because that
+    # disjunction is one of the five conjuncts guarding the Results window's save prompt, and
+    # the method's whole content is which of the five this port falsifies. So the mention is a
+    # *reason a branch is unreachable*, which is the same job the three quotations above do.
+    #
+    # What is new is the directory. Every earlier member is `src/pyfiji/ij1/`, and a reader
+    # could have taken this pin for a census of the transcription; it is not — it is a census
+    # of the **tree**, and a widget module can name `ij.macro.Interpreter` for exactly the
+    # reason a transcription module can. Read both pins as **modules that mention the class**:
+    # the eighth restatement, and the first where the module is not a transcription at all.
+    assert interpreter_hits == 36
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1148,7 +1161,16 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # same, which is what the paragraph above says it cannot help — and the two together are
     # the range: a module can name the class because ij1 never does, or because ij1 does and
     # PyFiji cannot.
-    assert (before, before_interp) == (43, 30)
+    #
+    # 30 -> 31 with [#493](https://github.com/aseeber/PyFiji/issues/493), `before` holding at
+    # 43 — and it is the **mirror of every entry above it**, which have all moved `before` and
+    # left `before_interp` alone. `ui/text_window.save_contents` quotes
+    # `TextWindow.java:350`'s `IJ.macroRunning() || Interpreter.isBatchMode()` to say which of
+    # five conjuncts this port falsifies, and names no `Recorder` at all. So the gap narrows to
+    # 12 for the first time in this block, and the reason is the reading the paragraph above
+    # gives from the other side: the two counts are of *mentions*, and a mention is authored by
+    # whatever a module has to explain.
+    assert (before, before_interp) == (43, 31)
     assert recorder_hits > interpreter_hits
 
 

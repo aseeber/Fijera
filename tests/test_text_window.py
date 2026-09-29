@@ -685,14 +685,22 @@ def test_the_class_frees_one_of_the_five_labels_that_name_it():
     assert named == ["Show Info...", "Text File... ", "Text...", "Threads"]
     assert len(named) == 4
 
-    # **An eighth label names the class and is not in this group**, which is why the filter
-    # above is on the mechanism as well as on the class: `Plugins > Utilities > List Commands`
-    # reaches a window of this class through `ResultsTable.show` and its sentence therefore
-    # says `a displayed` + `ResultsTable`. §7 is where that one and its six siblings are
+    # **An eighth label named the class and was not in this group**, which is why the filter
+    # above is on the mechanism as well as on the class: `Plugins ▸ Shortcuts ▸ List Commands`
+    # reached a window of this class through `ResultsTable.show` and its sentence therefore
+    # said `a displayed` + `ResultsTable`. §7 is where that one and its six siblings are
     # accounted for, and the split is the reason a census by class name alone would have
     # over-counted this group by one from the day #333 landed.
+    #
+    # **[#493](https://github.com/aseeber/PyFiji/issues/493) spent it and the set is empty**,
+    # which is the same claim from the other side: the eighth label ran, and the class census
+    # and the mechanism census now agree because there is exactly one thing left that names
+    # this class and it is this entry. So the filter's second conjunct is, today, redundant —
+    # and it is kept, with this assertion pinning the fact, because the day another row reaches
+    # a `TextWindow` through something other than `ResultsTable.show` it is the only thing that
+    # would notice.
     by_class = {label for label, sentence in live.items() if KLASS in sentence}
-    assert by_class - set(named) == {"List Commands"}
+    assert by_class == set(named)
 
     # Each of the four says, in the sentence a click shows, what it waits on **besides** the
     # class — which is the property that made the prediction wrong and is the one to keep.
@@ -729,67 +737,103 @@ def test_the_freed_row_is_the_only_one_of_the_five_whose_content_had_a_reference
 # 7. The seven labels of the other entry, and what each still waits on
 # ===========================================================================
 
-#: The seven labels whose mechanism is `a displayed ResultsTable`, and the thing each still
-#: needs **besides** the window this ticket built. Spelled as a table because the ticket asks
-#: for each of the seven to be accounted for, and a prose paragraph cannot be checked.
+#: The seven labels whose mechanism **was** `a displayed ResultsTable`, and where each one
+#: went when [#493](https://github.com/aseeber/PyFiji/issues/493) built it. Spelled as a table
+#: because both tickets ask for each of the seven to be accounted for, and a prose paragraph
+#: cannot be checked.
 #:
-#: `ResultsTable.show`'s non-Results arm (`ResultsTable.java:1097-1139`) is what they share:
+#: `ResultsTable.show`'s non-Results arm (`ResultsTable.java:1097-1122`) is what they shared:
 #: `WindowManager.getFrame(title)` and an `instanceof` reuse test, a five-branch width
 #: computation off the first row's length, the `(Results)` suffix this class strips again at
 #: `TextWindow.java:99`, `TextPanel.setResultsTable` with a `clone()`, a loop of
-#: `appendWithoutUpdate` over `getRowAsString`, and `scrollToTop`. **None of it is built**, so
-#: the window is necessary for all seven and sufficient for none.
-STILL_OWED = {
+#: `appendWithoutUpdate` over `getRowAsString`, and `scrollToTop`.
+#:
+#: **#483 wrote this table saying the window was *"necessary for all seven and sufficient for
+#: none"*, and it was wrong by one.** `List Commands` needed nothing else and runs. The value
+#: is `None` for it and the new stopping point for the other six — four of which are
+#: `MECHANISM_NAMES` entries #493 had to declare, because the one name had been standing in
+#: front of six different things.
+WENT_TO = {
     "Image to Results": "ResultsTable.createTableFromImage",
-    "List Commands": "ResultsTable.show's non-Results arm, :1097-1139",
-    "List Elements": "ResultsTable.show's non-Results arm, :1097-1139",
-    "Measure Overlay": "Analyze > Measure, which refuses above the statistics",
+    "List Commands": None,
+    "List Elements": "OverlayCommands.listRois",
+    "Measure Overlay": "ResultsTable.setDefaultHeadings",
     "Results to Image": "ResultsTable.getTableAsImage",
     "Results... ": "Opener.openResultsTable",
     "Table... ": "Opener.openTable",
 }
 
 
-def test_the_other_entrys_seven_labels_are_unmoved_and_each_one_is_accounted_for():
-    """**The window frees none of the seven**, and the write-up says so with the reason.
+def test_the_other_entrys_seven_labels_each_went_where_this_table_says():
+    """**The window frees one of the seven and separates the rest**, which is #483's
+    prediction corrected by building the thing it was a prediction about.
 
-    All seven reach `ij.text.TextWindow` through `ResultsTable.show` (`ResultsTable.java:1117`
-    is the constructor call), so this ticket is on every one of their paths — and
-    `ij1/results_table.show` still stops at `:1092`, transcribing the model half and declining
-    the window arm by name. Two of the seven need **only** that arm; the other five need a
-    method of their own above it as well.
+    #483 predicted a fall of zero — *"the window is necessary for all seven and sufficient for
+    none"* — on the reading that `List Commands` and `List Elements` needed *only* the arm.
+    The first was right and the second was not: `OverlayCommands.listRois` is sixteen columns
+    of ROI introspection this port has no line of, and #483's table could not see it because
+    the refusal sentence named the window it ends in and not the method it is.
 
-    The entry's count is therefore unmoved, which is what `command_survey --check` reports and
-    what #483's acceptance criteria ask to be stated rather than assumed.
+    So the entry does not shrink, it **dissolves**: nothing names it, and
+    `test_no_declared_mechanism_is_dead_vocabulary` is what required it to be deleted rather
+    than left at zero.
     """
     live = cs.live_refusals()
-    on_table = sorted(label for label, sentence in live.items()
-                      if cs.mechanism_named(sentence) == TABLE_MECHANISM)
-    assert on_table == sorted(STILL_OWED), on_table
-    assert len(on_table) == 7
+    assert TABLE_MECHANISM not in {name for name, _ in cs.MECHANISM_NAMES}
+    assert [label for label, sentence in live.items()
+            if cs.mechanism_named(sentence) == TABLE_MECHANISM] == []
 
-    # Two of the seven name nothing above the window arm; the other five each name a method.
-    only_the_arm = {label for label, owed in STILL_OWED.items()
-                    if owed.startswith("ResultsTable.show")}
-    assert only_the_arm == {"List Commands", "List Elements"}
-    for label in on_table:
-        assert TABLE_MECHANISM.split(" ", 2)[-1] in live[label], label
+    # One of the seven runs; the other six each refuse on the name this table gives.
+    assert [label for label, went in WENT_TO.items() if went is None] == ["List Commands"]
+    for label, went in WENT_TO.items():
+        if went is None:
+            assert label not in live, label
+        else:
+            assert cs.mechanism_named(live[label]) == went, label
+
+    # Four of the six names are #493's own and two were already declared, which is the whole
+    # of why the alphabet grew while the queue shrank.
+    declared = {name for name, _ in cs.MECHANISM_NAMES}
+    assert set(WENT_TO.values()) - {None} <= declared
 
 
-def test_results_table_show_still_declines_the_window_arm_by_name():
-    """`ij1/results_table.show` is a **silent partial** and this is what keeps it visible.
+def test_results_table_show_no_longer_declines_the_window_arm(app):
+    """`ij1/results_table.show` was a **silent partial** and this used to be what kept it
+    visible: it made the model half of `show(String)` (`:1065-1092`) and stopped at
+    `IJ.getTextPanel()`, with the rest declined by a comment naming `:1097-1139`.
 
-    It makes the model half of `show(String)` (`:1065-1092`) and stops at `IJ.getTextPanel()`,
-    which in ij1 *creates* the Results window rather than finding it. That is not a
-    `NotTranscribed` — the method does real work and returns — so nothing but this assertion
-    and the comment it reads would say the second half is missing.
-
-    Asserted against the module's source, because the absence has no runtime shape.
+    [#493](https://github.com/aseeber/PyFiji/issues/493) built it, so the assertion inverts and
+    becomes a runtime one — which is the better shape and was not available before. What is
+    checked is the arm's own behaviour rather than its presence: **an existing window under the
+    title is reused and no second one is opened**, which is the `instanceof` test at `:1100`
+    and the half of the arm a source-text assertion could never have reached.
     """
-    source = (ROOT / "src" / "pyfiji" / "ij1" / "results_table.py").read_text(
-        encoding="utf-8")
-    assert ":1097-1139" in source, "the window arm, declined by line number"
-    assert "1097" in source and KLASS in source
+    from pyfiji.ij1.results_table import ResultsTable
+
+    built = []
+
+    def listener(title, headings, lines, width, height):
+        win = TextWindow(title, headings, lines, width, height)
+        built.append(win)
+        return win
+
+    text_window.show_listener = listener
+    try:
+        rt = ResultsTable()
+        rt.increment_counter()
+        rt.add_value("A", 1)
+        rt.show("Reused")
+        assert [win.get_title() for win in built] == ["Reused"]
+        assert WindowManager.get_frame("Reused") is built[0]
+
+        rt.increment_counter()
+        rt.add_value("A", 2)
+        rt.show("Reused")
+        assert len(built) == 1, "`:1100`'s reuse test, not a second window"
+        assert built[0].get_text_panel().get_line_count() == 2
+    finally:
+        for win in built:
+            win.close()
 
 
 # ===========================================================================
@@ -924,11 +968,34 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # only thing that notices is a reader who opens the bodies. The fallback is kept — #483
     # ruled on that and the positive control is what guards it — so this is recorded rather
     # than repaired.
-    assert census["refuses"] == 687, ("684 at #371, plus Orthogonal_Views' run, calibrate "
-                                      "and update_views — two of them by name fallback")
-    assert census["unresolved"] == 4, "unmoved by all six landings"
-    assert census["built"] == 713, ("706 at #371, plus Orthogonal_Views' seven — which are "
-                                    "seven only because they are methods of the class")
+    #
+    # **[#493](https://github.com/aseeber/PyFiji/issues/493) is the seventh landing and it
+    # moves the census by two methods, neither of which is a refusal anybody wrote.**
+    # `ResultsTable.clone` is new and `built`; `ResultsTable.show` was `built` and is now
+    # `refuses`. Nothing in `show` raises — it is a complete transcription of a method ij1
+    # completes — and what flipped it is that its second half calls `getRowAsString` once per
+    # row, and `ResultsTable.get_row_as_string` has read `refuses` since before this ticket,
+    # with **279 refusals behind it**, off a bare `split` the walk sends to
+    # `ChannelSplitter.split`.
+    #
+    # So the finding above arrives a **third** time and from a third direction: #483 watched a
+    # name fallback flip 130 methods at once, #375 watched it flip two inside one class, and
+    # here it flips a method that calls one of its own class's. The net on `built` is zero,
+    # which is the shape most likely to be read as *"nothing happened"* — 713 in and 713 out,
+    # with one method arriving and another leaving for a reason that is an artefact of the
+    # resolver. That is exactly what the pair of figures is pinned for.
+    assert census["refuses"] == 688, ("687 at #375, plus ResultsTable.show — which raises "
+                                      "nothing and calls get_row_as_string, refusing by name "
+                                      "fallback since before this ticket")
+    assert census["unresolved"] == 4, "unmoved by all seven landings"
+    assert census["built"] == 713, ("713 at #375 and 713 now, and the equality is two moves "
+                                    "and not none: ResultsTable.clone in, ResultsTable.show "
+                                    "out")
+    table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
+    assert table[("ResultsTable", "clone")] == "built"
+    assert table[("ResultsTable", "show")] == "refuses"
+    assert table[("ResultsTable", "get_row_as_string")] == "refuses", (
+        "the call that flipped `show`, and it refused before this ticket")
     # The 24 this class contributes, every one of them built.
     mine = [(c, m, v) for c, m, v in pb.transcribed_methods()
             if c in ("TextPanel", "TextWindow")]
@@ -947,6 +1014,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # assertion worth keeping distinct from the count, because it is the one the flattened
     # draft broke: a boundary that seals nothing makes `sealed` equal `guarded` everywhere, and
     # 13 of 44 is the measurement saying it does not.
+    # **[#493](https://github.com/aseeber/PyFiji/issues/493) moved all three figures and only
+    # one of them for the obvious reason.** The count is 44 → 48 because one entry was retired
+    # and five declared, which is arithmetic. `flat` is 13 → 16 because **three of the five new
+    # entries seal nothing**: `createTableFromImage`, `getTableAsImage` and `openResultsTable`
+    # each read `(1, 421)` under both readings — one row reaches them and 421 are ruled out
+    # either way — so there is no call graph between the row and the method for a boundary to
+    # cut. A mechanism that one row reaches is a mechanism `sealed` cannot discriminate on, and
+    # naming five of them at once is what made that visible.
+    #
+    # **And this entry's own `sealed` moved without its site set moving**, 360 → 362, which is
+    # the figure a reader would call a mistake. It is not: `sealed` is the reading that stops
+    # at PyFiji's *own* barrier, and #493 built `ResultsTable.show`, so two rows that used to
+    # be sealed behind it now reach past it to a window class this entry names. So a landing
+    # can move a mechanism's numbers here **without touching that mechanism at all**, and
+    # `docs/wayfinder/non-image-windows.md` §1's prediction is about the count of labels, which
+    # is a different question again and is still 31.
     asset = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
     with asset.open(encoding="utf-8", newline="") as handle:
         rows = list(csv.DictReader(handle, delimiter="\t"))
@@ -954,12 +1037,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     for row in rows:
         by.setdefault(row["mechanism"], {})[row["reading"]] = (
             int(row["reaches"]), int(row["ruled_out"]))
-    assert len(by) == 44, "46 at #483, less the two widgets #378 built"
+    assert len(by) == 48, "44 at #378, less one retired and plus five declared by #493"
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
-    assert len(flat) == 13, "sealed still discriminates on 31 of the 44"
-    assert by[MECHANISM]["sealed"] == (360, 62)
+    assert len(flat) == 16, "sealed still discriminates on 32 of the 48"
+    assert by[MECHANISM]["sealed"] == (362, 60)
     assert by[MECHANISM]["guarded"] == (421, 1)
-    assert by[TABLE_MECHANISM]["sealed"] == (354, 68)
+    assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"
+    # The three that seal nothing, named so the `flat` figure above has a witness.
+    for name in ("ResultsTable.createTableFromImage", "ResultsTable.getTableAsImage",
+                 "Opener.openResultsTable"):
+        assert by[name]["sealed"] == by[name]["guarded"] == (1, 421), name
 
 
 def test_java_split_drops_the_trailing_field_a_str_split_keeps():

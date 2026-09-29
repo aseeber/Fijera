@@ -190,11 +190,20 @@ cell, and `ImagePlus.java:1296-1297` is the reason it cannot.
 mechanisms is red whichever one `mechanism_named` picks — #324 and #325 both put the second
 absence in a module header for this reason, and `ij1/z_axis_profiler.py`'s header has these.
 
-The sentence also has to avoid the *other* results-table name. `a displayed ResultsTable`
-(`displayed ResultsTable|system ResultsTable`, #290) is **earlier** in the tuple than
+The sentence also had to avoid the *other* results-table name. `a displayed ResultsTable`
+(`displayed ResultsTable|system ResultsTable`, #290) was **earlier** in the tuple than
 `ResultsTable.setDefaultHeadings` (#327), and `mechanism_named` is first-match-wins, so a
-sentence carrying either of the first name's two phrases would be filed under the window rather
-than under the write. `tests/test_z_axis_profiler.py` asserts the sentence matches exactly one.
+sentence carrying either of the first name's two phrases would have been filed under the window
+rather than under the write. `tests/test_z_axis_profiler.py` asserts the sentence matches
+exactly one.
+
+**That hazard is gone and the assertion is worth more than it was.**
+[#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show` and retired the
+earlier entry, so nothing now precedes `ResultsTable.setDefaultHeadings` that could swallow this
+sentence — and the ordering constraint this paragraph was written to record is discharged rather
+than satisfied. The assertion stays because the disjointness rule is not about one pair: the
+tuple gained four names on the same commit, and a sentence that matched exactly one yesterday
+is not a sentence that matches exactly one today.
 
 No name is added to `MECHANISM_NAMES`. `ij.gui.Plot` is named in prose, which is `ij1/fft.py`'s
 arrangement for the same reason: a mechanism nothing declares is one the ranking cannot see, and

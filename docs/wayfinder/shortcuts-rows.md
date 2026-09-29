@@ -121,7 +121,14 @@ Four rows, on three mechanisms — `a menu bar that gains a row after the build`
 rows), `Menus.uninstallPlugin` (one) and `a displayed ResultsTable` (one, `List
 Commands`, which builds its whole table and stops at `rt.show("Commands")`).
 
-The third of those is a name the queue already had, so seven rows cost **two** new
+**Three rows now.** [#493](https://github.com/aseeber/PyFiji/issues/493) built
+`ResultsTable.show` and `List Commands` runs — `list_commands` is `commands_table().show
+("Commands")` and nothing else, which is what *"builds its whole table and stops at"* had
+predicted it would cost. It is the first of this ticket's four to leave, and it left on a
+mechanism this ticket did not name: the window was somebody else's class, which is the reason
+the third mechanism was free here and the reason the row was cheap there.
+
+The third of those was a name the queue already had, so seven rows cost **two** new
 mechanism names. The residue is a shape none of the six class tickets before this one
 had: not a collaborator class, a guard, a callee, this project's architecture or a
 widget, but a *moment* — nothing in `Hotkeys.java` or `Menus.java` is missing, and two

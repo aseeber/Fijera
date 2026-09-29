@@ -163,8 +163,12 @@ NOT_TRANSCRIBED = {
         "subclass, behind the ELLIPSE, SHAPE_DESCRIPTORS, CENTROID, CENTER_OF_MASS, "
         "SKEWNESS, KURTOSIS, MEDIAN and AREA_FRACTION bits. ij.plugin.ContrastEnhancer "
         "asks for MIN_MAX and nothing else (ContrastEnhancer.java:112, :119), and the "
-        "eight that are missing arrive with the displayed ResultsTable that reads them "
-        "-- analyzer.NOT_TRANSCRIBED['measure'] is the floor under that"),
+        "eight that are missing arrive with ResultsTable.setDefaultHeadings, which is the "
+        "method that writes their column names and the floor under Analyze > Measure "
+        "-- analyzer.NOT_TRANSCRIBED['measure'] is where that is argued. The window those "
+        "columns would be shown in is no longer part of the sentence: #493 built "
+        "ResultsTable.show, and what is left between these bits and a measured cell is "
+        "the headings"),
     "limit": (
         "a processor-level threshold, which the LIMIT bit reads through "
         "ip.getMinThreshold() to restrict every statistic to the thresholded band "

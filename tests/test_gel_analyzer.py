@@ -723,7 +723,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     #
     # Two landings, two mechanisms, one shape: the keys this serialiser cannot produce are the
     # keys that live *outside* the image, and both of the mechanisms paid so far move one.
-    assert len(unanswerable) == 61, "built rows with an unanswerable key in their cell"
+    #
+    # **61 -> 62 with [#493](https://github.com/aseeber/PyFiji/issues/493)**, and the one row is
+    # `Plugins ▸ Shortcuts ▸ List Commands`, whose whole cell is `wins=` — the same key and the
+    # same construction as #483's row one entry above. So the generalisation holds a second
+    # time with nothing new in it, which is the outcome a one-instance reading is supposed to
+    # be checked for and usually is not.
+    #
+    # The one thing it adds: #483 built the *window class* and #493 built the *method that
+    # shows a table in one*, two different mechanisms, and the row each freed lands here for
+    # the identical reason. A key outside the image does not care which mechanism moved it.
+    assert len(unanswerable) == 62, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -763,7 +773,16 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # now been built and each has put exactly one row on this list,
                              # which is the narrowest possible confirmation of the sentence
                              # above `unanswerable` and the reason it is worth having.
-                             "List Shortcuts",
+                             #
+                             # **#493's one is the label directly below, and it is the first
+                             # pair on this list from one *window* rather than one class.**
+                             # `List Commands` is `ij.text.TextWindow` again, reached through
+                             # `ResultsTable.show`'s non-Results arm instead of through
+                             # `CommandLister.showList` — so the sentence above needs
+                             # widening a second time: it is not *every built window class
+                             # adds a label*, it is **every built path to a window adds one**,
+                             # and one class can be the end of several.
+                             "List Commands", "List Shortcuts",
                              "Make Subset...", "Make Substack...",
                              "Median",
                              "Merge Channels...",
@@ -825,7 +844,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Straighten...", "Summarize",
                              "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates...", "XY Coordinates... "], (
-        "and forty-six with nothing answerable beside it")
+        # **Forty-eight, and this message said forty-six while the list held forty-seven** --
+        # found by [#493](https://github.com/aseeber/PyFiji/issues/493) while adding the
+        # forty-eighth. A number in an assertion *message* is the one number in a test nothing
+        # can check, which is CLAUDE.md's rule about a sentence never being the thing that
+        # produced a figure, arriving inside the ratchets rather than in prose around them.
+        "and forty-eight with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -872,9 +896,18 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # land here* — is confirmed across two, which is the difference between a rule about
     # `PlugInFrame` and a rule about **windows**. Five window classes remain; each will add a
     # label to this list on the day it lands.
+    #
+    # **[#493](https://github.com/aseeber/PyFiji/issues/493) added a fifth and it is the same
+    # class again**, which is the correction the prediction needed: `List Commands` reaches
+    # `ij.text.TextWindow` through `ResultsTable.show` where `List Shortcuts` reaches it
+    # through `CommandLister.showList`. So *five window classes remain; each will add a label*
+    # is an undercount in a direction nobody had considered — a class already built can add
+    # more labels whenever a **new path to it** lands, and this list counts paths.
     assert shapes["List Shortcuts"] == ("wins",), "and the first from a second window class"
+    assert shapes["List Commands"] == ("wins",), "and the first from a second path to one"
     assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
-        "Find Commands...", "Line Width... ", "List Shortcuts", "Paste Control..."]
+        "Find Commands...", "Line Width... ", "List Commands", "List Shortcuts",
+        "Paste Control..."]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.

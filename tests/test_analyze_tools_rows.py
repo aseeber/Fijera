@@ -328,8 +328,24 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # notice, and it does not — which is the same asymmetry the entry above records from the
     # growing side, and the previous entry is the one case where it did move: a *window* class
     # built, not a widget.
+    #
+    # **31 unmoved and `MECHANISM_NAMES` 44 -> 48 with
+    # [#493](https://github.com/aseeber/PyFiji/issues/493)**, and the arithmetic is a retirement
+    # and five declarations — the **largest single-ticket growth this alphabet has had**, out of
+    # a ticket that built something. #482's entry above is the shape it looks like and is not
+    # it: that one retired `ij.io.SaveDialog` because eighteen rows moved *past* it onto their
+    # own encoders, which is a queue draining one step. This one retired
+    # `a displayed ResultsTable` and only **one** of its seven rows ran; the other six turned
+    # out to be waiting on six different things that the one name had been standing in front
+    # of, two of which already had entries. So a name can be worth four new names, and the
+    # ticket that finds that out is the ticket that pays it.
+    #
+    # The entry does not move, a tenth time, and this is the clearest case of all: `ij.text.
+    # TextWindow` — one of this entry's seven window classes — is precisely what #493 spent, and
+    # #483 had already built it. A reader watching a *window* get paid would expect the window
+    # entry to fall; it does not, because the row that fell was filed under the table.
     assert ranked[MECHANISM] == 31
-    assert len(cs.MECHANISM_NAMES) == 44
+    assert len(cs.MECHANISM_NAMES) == 48
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

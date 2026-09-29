@@ -129,17 +129,32 @@ UPPERCASE = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 #: returns 0 for it — a row with no accelerator at all.
 FUNCTION_KEYS = 12
 
-#: What each unbuilt argument is waiting on, in `run`'s own order — the four menu rows
+#: `Hotkeys.java:136`'s `rt.show("Commands")` — the title of the window `List Commands`
+#: opens, and the whole of what `command-effects.tsv:385` records about the row: its two
+#: specimens both read `wins=Results>Results|Commands`.
+#:
+#: **It is not `"Commands"` by accident of the class's name.** The string decides which arm of
+#: `ResultsTable.show` the row takes — anything but `"Results"` builds a window of its own
+#: (`ResultsTable.java:1097`) — and it decides whether the window is folded by
+#: `text_window.is_results_title`, which it is not.
+#: [#493](https://github.com/aseeber/PyFiji/issues/493).
+COMMANDS_TITLE = "Commands"
+
+#: What each unbuilt argument is waiting on, in `run`'s own order — the menu rows
 #: [#306](https://github.com/aseeber/PyFiji/issues/306) discharged by name. Read by
-#: `MENU_GAPS` for all four and raised directly by `run` for a caller that arrives at the
-#: class rather than at the row, so a macro, a click and a Python call get the same words:
+#: `MENU_GAPS` and raised directly by `run` for a caller that arrives at the class rather
+#: than at the row, so a macro, a click and a Python call get the same words:
 #: `commands.NOT_TRANSCRIBED`'s contract and `gel_analyzer.NOT_TRANSCRIBED`'s before it.
 #:
-#: **Three sentences for four arguments**, because `install` and `install2` differ only in
+#: **Two sentences for three arguments**, because `install` and `install2` differ only in
 #: how the dialog asks for the command — a `Choice` over `getAllCommands()` or a
 #: `StringField` — and converge on the same `Menus.installPlugin` call at `:71`. That is
 #: the opposite of `Commands`' seven, where four mechanisms served seven rows because the
 #: arms scattered; here two rows share one because they are the same arm twice.
+#:
+#: It was three sentences for four until
+#: [#493](https://github.com/aseeber/PyFiji/issues/493) took `list` out: the window its
+#: sentence named is built, so the row runs and `list_commands` below is the caller.
 NOT_TRANSCRIBED = {
     "install": ("a menu bar that gains a row after the build, which is what "
                 "Menus.installPlugin's menu.add(item) is on a live java.awt.Menu. Every "
@@ -160,12 +175,6 @@ NOT_TRANSCRIBED = {
                "install row's other half: removeHotkey's own dialog says the shortcut is "
                "not removed until a restart (Hotkeys.java:98), and the menu it leaves "
                "alone is the one Add Shortcut... is waiting for"),
-    "list": ("a displayed ResultsTable for the Commands window, which listCommands hands "
-             "its table to at rt.show(\"Commands\") (Hotkeys.java:136) — the non-Results "
-             "arm of ResultsTable.show (ResultsTable.java:1097-1139), an ij.text.TextWindow "
-             "built outright with no model half to keep. Everything above that line is "
-             "here: commands_table below fills one Command and one Plugin cell per row out "
-             "of Menus.getCommands(), and results_table.add_value writes both as strings"),
 }
 NOT_TRANSCRIBED["install2"] = NOT_TRANSCRIBED["install"]
 
@@ -217,14 +226,19 @@ class Hotkeys:
     def list_commands(self):
         """Hotkeys.listCommands, Hotkeys.java:127-137 — the table, then the window.
 
-        Split in two: `commands_table` is `:128-135` and this is `:136-137`, which is
-        the split the refusal is on. ij1 has one method; giving the rows their own name
-        is what lets `tests/test_hotkeys.py` read the table this row would show without
-        the window that shows it, and `commands.open` set the precedent for naming a
-        span ij1 leaves inline.
+        Split in two: `commands_table` is `:128-135` and this is `:136-137`. ij1 has one
+        method; giving the rows their own name is what lets `tests/test_hotkeys.py` read the
+        table this row shows without the window that shows it, and `commands.open` set the
+        precedent for naming a span ij1 leaves inline. The split used to be where the refusal
+        fell; [#493](https://github.com/aseeber/PyFiji/issues/493) built `ResultsTable.show`
+        and it is now only a seam.
+
+        **`"Commands"` is the non-Results arm** (`ResultsTable.java:1097-1122`), so this row
+        builds an `ij.text.TextWindow` of its own rather than appending into the Results
+        window — which is what `command-effects.tsv:385` recorded as
+        `wins=Results>Results|Commands`, one window gained and the existing one untouched.
         """
-        commands_table()                                 # :128-135
-        _refuse("list")                                  # :136
+        commands_table().show(COMMANDS_TITLE)            # :128-136
 
 
 def commands_table() -> ResultsTable:
@@ -341,21 +355,26 @@ def get_shortcuts() -> list[str] | None:
 MENU_ANY_ARGUMENT = "ij.plugin.Hotkeys"
 MENU_COMMAND = Hotkeys
 
-#: The four rows that refuse, `label -> mechanism`
+#: The three rows that refuse, `label -> mechanism`
 #: ([#306](https://github.com/aseeber/PyFiji/issues/306)). Bare noun phrases, because
 #: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
 #: `NOT_TRANSCRIBED` so the click and the class door say the same words, which is
 #: `commands.MENU_GAPS`' arrangement.
+#:
+#: **It was four until [#493](https://github.com/aseeber/PyFiji/issues/493)**, which built
+#: `ResultsTable.show` and took `List Commands` out. Nothing replaced it: this class's rows are
+#: claimed by `MENU_ANY_ARGUMENT` above, which `executer.register_menu_rows` reads *after*
+#: this table — so a label removed from here is a label the class answers, and there is no
+#: `MENU_ROWS` entry to add.
 #:
 #: **The trailing spaces on two of these labels are load-bearing**, and they are
 #: `IJ_Props.txt`'s own: `shortcuts01="Add Shortcut... "` and
 #: `shortcuts02="Add Shortcut by Name... "` both end in one, so `COMMANDS` is keyed with
 #: it and a table written without it would register two rows nothing can click.
 #: `Remove Shortcut...` and `List Commands` have none. Measured off `menus.get_commands()`
-#: rather than assumed, in `test_the_four_gap_labels_are_the_command_tables_own`.
+#: rather than assumed, in `test_the_gap_labels_are_the_command_tables_own`.
 MENU_GAPS = {
     "Add Shortcut... ": NOT_TRANSCRIBED["install"],
     "Add Shortcut by Name... ": NOT_TRANSCRIBED["install2"],
     "Remove Shortcut...": NOT_TRANSCRIBED["remove"],
-    "List Commands": NOT_TRANSCRIBED["list"],
 }
