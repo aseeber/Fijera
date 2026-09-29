@@ -103,7 +103,7 @@ what is left is one window for nine rows.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import generic_dialog, macro, save_dialog
+from pyfiji.ij1 import editor, generic_dialog, macro, save_dialog, text_window
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
@@ -121,13 +121,17 @@ MACRO_TOOL = 7
 PLUGIN_TOOL = 8
 TEMPLATE = 9
 
-#: `Editor.java:62` — `MONOSPACED=1, MENU_BAR=2, RUN_BAR=4, INSTALL_BUTTON=8`. Here rather than
-#: in an `editor.py` because there is no `editor.py`: the window is the mechanism these nine
-#: rows wait on, and the four bits are the whole of what `createMacro` computes for it.
-MONOSPACED = 1
-MENU_BAR = 2
-RUN_BAR = 4
-INSTALL_BUTTON = 8
+#: `Editor.java:62` — `MONOSPACED=1, MENU_BAR=2, RUN_BAR=4, INSTALL_BUTTON=8`. **Re-exported
+#: from `ij1/editor.py` as of [#495](https://github.com/aseeber/PyFiji/issues/495)**, which is
+#: the correction this comment predicted: it used to read *"here rather than in an `editor.py`
+#: because there is no `editor.py`"*, and there is one now. Re-exported rather than deleted for
+#: `set_extension`'s reason one screen down — `editor_options` below is the arithmetic these
+#: four bits are the alphabet of, and a reader of it should not have to leave the file to find
+#: out what a 6 means.
+MONOSPACED = editor.MONOSPACED
+MENU_BAR = editor.MENU_BAR
+RUN_BAR = editor.RUN_BAR
+INSTALL_BUTTON = editor.INSTALL_BUTTON
 
 #: `rows`, `columns`, `:15-16` — **statics**, so the `New Text Window` dialog opens on whatever
 #: the last click left. Held at module scope for `simple_commands.choice_index`' reason: ij1's
@@ -239,16 +243,22 @@ def plugin_source(class_name, methods):
 
 
 def _template(name):
-    """`:90`'s `Tools.openFromIJJarAsString("/macros/"+name)` — always `None` here.
+    """`:90`'s `Tools.openFromIJJarAsString("/macros/"+name)` — `ij1/editor.template`.
 
-    `Tools` delegates to `MacroInstaller.openFromIJJar` (`Tools.java:353-355`), which reads the
-    resource out of `ij.jar`. PyFiji has no jar and ships none of these five files, so what this
-    returns is ij1's own not-found value — which is why `:99`'s null test is transcribed as a
-    live test against a value rather than as a raise, and why the five rows that reach it name
-    the resource in their sentence as well as the window. The module docstring prices shipping
-    them and says why this ticket did not.
+    **It used to return `None` for every name**, over a paragraph that priced shipping the
+    resources and closed *"Not taken here because it moves no row's outcome; the row would
+    still refuse."* [#495](https://github.com/aseeber/PyFiji/issues/495) built the window and
+    that sentence stopped being true in the same commit: `:99`'s `if (text!=null)` is what
+    skips `ed.create`, so a null template is the difference between four rows opening a window
+    and four rows opening nothing. The four `.src` files are shipped beside `IJ_Props.txt` and
+    `ij1/editor.MACRO_RESOURCES` is the set; `Circle_Tool.txt` is not among them because
+    `Macro Tool` is one of the three rows the patcher diverts.
+
+    Still a function here rather than a call site, because `:99`'s null test is transcribed as
+    a live test against a value: `editor.template` answers `None` for every name outside the
+    four, which is `openFromIJJar:426`'s own answer for a name the jar lacks.
     """
-    return None
+    return editor.template(name)
 
 
 #: What each argument is waiting on, in `run`'s own order. `MENU_GAPS` below reads these, so a
@@ -276,32 +286,14 @@ NOT_TRANSCRIBED = {
                    "(NewPlugin.java:89-90), and then a non-image top-level window — Fiji's "
                    "Script Editor, which ij1-patcher's createMacro reaches with the name "
                    "rewritten to .ijm"),
-    # The one row whose whole gap is ij1's own window: `Script.js` is not TEMPLATE, so it needs
-    # no resource, and it shows no dialog.
-    "javascript": ("a non-image top-level window for ij.plugin.frame.Editor, which registers "
-                   "itself at Editor.java:133-135 (NewPlugin.java:88,99-100)"),
-    # The four templates that reach ij1's Editor, because `.src` became `.java` at `:91-92`
-    # before the patcher's predicate saw it.
-    "plugin": ("Tools.openFromIJJarAsString for /macros/My_Plugin.src (NewPlugin.java:89-90), "
-               "and then a non-image top-level window for ij.plugin.frame.Editor"),
-    "filter": ("Tools.openFromIJJarAsString for /macros/Filter_Plugin.src "
-               "(NewPlugin.java:89-90), and then a non-image top-level window for "
-               "ij.plugin.frame.Editor"),
-    "frame": ("Tools.openFromIJJarAsString for /macros/Plugin_Frame.src "
-              "(NewPlugin.java:89-90), and then a non-image top-level window for "
-              "ij.plugin.frame.Editor"),
-    "plugin-tool": ("Tools.openFromIJJarAsString for /macros/Prototype_Tool.src "
-                    "(NewPlugin.java:89-90), and then a non-image top-level window for "
-                    "ij.plugin.frame.Editor"),
-    # The one row that shows its dialog first, and the only one whose name has no extension.
-    "text+dialog": ("a non-image top-level window for ij.plugin.frame.Editor, after the "
-                    "New Text Window dialog this class does show (NewPlugin.java:88,99-100)"),
-    # Two arms no row of this class carries. Kept in the same table so that a reader of
-    # `create_table` or `create_plugin` finds the sentence beside the eight that are rows.
-    "table": ("a non-image top-level window for ij.text.TextWindow, which createTable "
-              "constructs at NewPlugin.java:104"),
-    "converted": ("a non-image top-level window for ij.plugin.frame.Editor, which "
-                  "IJ.runPlugIn would reach at NewPlugin.java:108"),
+    # **The other six entries are gone with
+    # [#495](https://github.com/aseeber/PyFiji/issues/495)**, which built
+    # `ij.plugin.frame.Editor` and shipped the four `/macros/*.src` resources. `javascript`,
+    # `plugin`, `filter`, `frame`, `plugin-tool` and `text+dialog` are `MENU_ROWS` entries now,
+    # and `table` and `converted` are arms with no row that run. What is left is exactly the
+    # three the patcher diverts, which is the split the module docstring's table predicted and
+    # is the first time this class's two halves have had different *kinds* of answer rather
+    # than two sentences.
 }
 
 
@@ -310,24 +302,23 @@ NOT_TRANSCRIBED = {
 #: the measured install the *name* is what decides which of the two windows opens, so a refusal
 #: keyed on the argument would have had to restate the mapping in prose.
 #:
-#: Keyed on the **renamed** value for the four `.src` rows, because `_refuse` runs after
-#: `macro_file_name` — the rename is `:91-92` and it is what puts those four on the ij1-`Editor`
-#: side of the patcher's predicate in the first place.
+#: **Four entries and not ten, as of [#495](https://github.com/aseeber/PyFiji/issues/495)**,
+#: which is the same fall `MENU_GAPS` takes and for the same reason: the six that reached ij1's
+#: own `Editor` have a window to open instead of a sentence to raise. It used to be keyed on
+#: the **renamed** value for the four `.src` rows — that clause is gone with them, because
+#: `_refuse` is now called at `:88`, *above* the rename, and nothing renamed can reach it.
 #:
 #: `Untitled.ijm` and `Untitled.txt` both answer `text`: `:29-32` picks between them on the alt
 #: key, and both are diverted, so the sentence is the same one for a reason rather than by
 #: oversight.
+#:
+#: Every key ends `.txt` or `.ijm`, which is the patcher's predicate and is asserted rather than
+#: stated — a fifth entry that did not would be a name `create_macro` cannot route here.
 _ARGUMENT_BY_NAME = {
     "Untitled.txt": "text",
     "Untitled.ijm": "text",
     "Macro.ijm": "macro",
     "Circle_Tool.txt": "macro-tool",
-    "Script.js": "javascript",
-    "My_Plugin.java": "plugin",
-    "Filter_Plugin.java": "filter",
-    "Plugin_Frame.java": "frame",
-    "Prototype_Tool.java": "plugin-tool",
-    "Untitled": "text+dialog",
 }
 
 
@@ -423,62 +414,93 @@ class NewPlugin:
             self.create_plugin(self.name, self.type, arg)             # :78
 
     def create_macro(self, name):
-        """createMacro, NewPlugin.java:81-101 — computed in full, and refused at `:88`.
+        """createMacro, NewPlugin.java:81-101 — **in ij1's own order as of #495**.
 
-        ij1 constructs the `Editor` at `:88`, **before** it reads the template at `:89-90` and
-        before it renames at `:91-98`, so the window exists while the name is still
-        `My_Plugin.src`. PyFiji cannot construct it, so the order is inverted here and the
-        computation runs first — which changes nothing observable, because the only thing
-        between the two in ij1 is a resource read and three string tests, none of which touches
-        the editor. Said out loud rather than left as a difference a reader has to notice.
+        It used to compute first and refuse at the end, over a paragraph saying the inversion
+        *"changes nothing observable"*. That was true while there was no window and it stopped
+        being true when [#495](https://github.com/aseeber/PyFiji/issues/495) built one: `:88`
+        constructs the `Editor` **before** `:89-90` reads the template, so a name whose
+        resource comes back null leaves a registered window titled `Editor` behind — which is
+        a `wins=` term, and the one observable the inversion would have hidden. The order is
+        ij1's again and the paragraph is retired.
 
-        The refusal's sentence is the argument's, not this method's: `:89-90` is a second gap on
-        the five template names and the patcher diverts three of the nine, so *which* thing is
-        missing is a property of the row. `_refuse` looks it up.
+        **The patcher's arm comes first and it is a `return`, not a raise in ij1.**
+        `ij1-patcher` replaces this whole body and its `.ijm` arm is
+
+            if (name.endsWith(".ijm") && IJ._hooks.createInEditor(name, text)) return;
+
+        with `.txt` rewritten to `.ijm` on the way in. So three of the nine names never reach
+        `:88` on the measured install, and the test here is the patcher's — on the **incoming**
+        name, before `:91-92`'s `.src` rewrite, because that is where the patcher makes it.
+        The three are `Untitled.txt`/`Untitled.ijm`, `Macro.ijm` and `Circle_Tool.txt`;
+        `Untitled` has no extension at all, which is why `Text Window...` is on the ij1 side of
+        a predicate about `.ijm`.
+
+        The refusal's sentence is the *name's*, not this method's: `_refuse` looks it up, and
+        after this ticket the three it can still reach all name Fiji's Script Editor.
         """
         self.editor_options = editor_options(name, self.monospaced, self.menu_bar)  # :82-86
         text = ""                                                     # :87
-        # `:88` — `ed = new Editor(rows, columns, 0, options)`. The window, and the whole of
-        # what these nine rows wait on; `_rows` and `_columns` are what it would be given.
+        if name.endswith((".txt", ".ijm")):
+            # ij1-patcher's rewritten body, above `:88`. See the docstring.
+            self._refuse(name)
+        # `:88` — `ed = new Editor(rows, columns, 0, options)`, with the two statics the
+        # `New Text Window` dialog writes as its size.
+        self.ed = editor.open_editor(_rows, _columns, 0, self.editor_options)   # :88
         if self.type == TEMPLATE:                                     # :89
             text = _template(name)                                    # :90
-        self.name = macro_file_name(self.type, name)                  # :91-98
-        # `:99-100` — `if (text!=null) ed.create(name, text)`. On a TEMPLATE row both halves
-        # are missing: `text` is the unread resource and `ed` is the window. On the other four
-        # only the window is.
-        self._refuse()
+        name = macro_file_name(self.type, name)                       # :91-98
+        self.name = name
+        if text is not None:                                          # :99
+            self.ed.create(name, text)                                # :100
 
     def create_table(self):
         """createTable, NewPlugin.java:103-105 — `new TextWindow(name, "", w, h)`.
 
-        One line, and no row of this class reaches it (see `_table_width`). Transcribed as the
-        refusal it is, with the two statics it would size the window from kept above so that
-        `show_dialog`'s `TABLE` arm has something to read and write.
+        One line, and no row of this class reaches it (see `_table_width`). It refused until
+        [#495](https://github.com/aseeber/PyFiji/issues/495) and the thing it waited on was
+        built one ticket earlier, by [#483](https://github.com/aseeber/PyFiji/issues/483) —
+        which is worth saying rather than quietly fixing: a refusal outlived its mechanism by a
+        ticket because no row pressed it, and the only reason it is gone today is that this
+        ticket read the file for a different reason. `tools/port_barrier.py`'s census is what
+        would otherwise have kept counting it.
+
+        `""` is ij1's headings argument and `None` its text, so the window opens empty at the
+        `New Table` dialog's remembered size.
         """
-        raise NotTranscribed(NOT_TRANSCRIBED["table"])
+        return text_window.open_window(self.name, "", None,           # :104
+                                       _table_width, _table_height)
 
     def create_plugin(self, name, type, methods):
         """createPlugin, NewPlugin.java:107-130 — the source text in full, then the window.
 
-        `:108` asks `IJ.runPlugIn` for the editor and `:109` returns quietly when it is null,
-        so ij1's own answer to a missing `Editor` here is silence. PyFiji refuses instead, and
-        the difference is deliberate: ij1's null means the class would not load in a JVM that
-        has it, and PyFiji's means the class was never written — ADR 0018 §1's distinction, and
-        reproducing the silence would file a shortfall as an ij1 outcome.
+        `:108` asks `IJ.runPlugIn` for the editor and `:109` returns quietly when it is null.
+        That paragraph used to say PyFiji refuses instead and why; from
+        [#495](https://github.com/aseeber/PyFiji/issues/495) the editor is here and the arm
+        runs. **`:109` is kept as the dead branch it now is**: `editor.open_editor` raises when
+        the application has not installed its door and returns a window otherwise, so it never
+        answers `None` — ij1's null is a class that would not load in a JVM that has it, and
+        this port has no class loader to fail. Transcribed rather than dropped, which is
+        `macro.py`'s rule for a branch nothing here can currently press.
 
-        Everything between is computed first, because it is assertable and the window is not.
         `:113`'s `substring(0, length-5)` is taken from `pluginName` **before** `:111-112` can
         change it, so the five characters it drops are `.java`'s — on the one argument that
         reaches this arm from `run`, `Converted_Macro.java`, that is exactly right.
         """
+        self.ed = editor.open_editor(options=editor.MENU_BAR)         # :108
+        if self.ed is None:                                           # :109
+            return                                                    # :109
         plugin_name = name                                            # :110
         if not (name.endswith(".java") or name.endswith(".JAVA")):    # :111
             name = set_extension(name, ".java")                       # :112
         class_name = plugin_name[:len(plugin_name) - 5]               # :113
         self.name = name
         self.source = plugin_source(class_name, methods)              # :114-128
-        # `:129` — `ed.create(pluginName, text)`.
-        raise NotTranscribed(NOT_TRANSCRIBED["converted"])
+        # **`:129` hands `pluginName` and not `name`**, so the window is titled with the
+        # *pre*-rename string — `Converted_Macro.java` either way on the one argument `run`
+        # can send here, and `Foo` rather than `Foo.java` for a direct caller. ij1's, and the
+        # one place in this class where the two names part company at a call site.
+        self.ed.create(plugin_name, self.source)                      # :129
 
     def show_dialog(self):
         """showDialog, NewPlugin.java:132-184 — and this one **runs**.
@@ -560,15 +582,21 @@ class NewPlugin:
         """
         return self.ed                                                # :187
 
-    def _refuse(self):
-        """The sentence for the argument this instance was run with, keyed by the name.
+    def _refuse(self, name):
+        """The sentence for the name `createMacro` was handed, keyed by that name.
 
-        Not keyed by the argument, because `run` overwrites `arg` at `:59` and `self.name` is
+        Not keyed by the argument, because `run` overwrites `arg` at `:59` and the name is
         what actually decides which window the measured install opens — which is the module
         docstring's whole finding, applied so that the refusal cannot drift from the table
         above it.
+
+        **Takes the name as a parameter as of
+        [#495](https://github.com/aseeber/PyFiji/issues/495)**, where it used to read
+        `self.name`: the patcher's test is made at `:88`, above the rename, so the field is not
+        yet the value the table is keyed on. Three names can still reach this and all three
+        answer with Fiji's Script Editor.
         """
-        raise NotTranscribed(NOT_TRANSCRIBED[_ARGUMENT_BY_NAME[self.name]])
+        raise NotTranscribed(NOT_TRANSCRIBED[_ARGUMENT_BY_NAME[name]])
 
 
 #: The nine rows, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this class,
@@ -590,13 +618,35 @@ class NewPlugin:
 MENU_GAPS = {
     # `File ▸ New`. The only one of the nine outside `Plugins ▸ New `.
     "Text Window": NOT_TRANSCRIBED["text"],
-    # `Plugins ▸ New `, in `IJ_Props.txt`'s order: new_01, new_02, new_03, new_05-new_08, new_10.
+    # `Plugins ▸ New `, in `IJ_Props.txt`'s order: new_01, new_02.
     "Macro": NOT_TRANSCRIBED["macro"],
     "Macro Tool": NOT_TRANSCRIBED["macro-tool"],
-    "JavaScript": NOT_TRANSCRIBED["javascript"],
-    "Plugin": NOT_TRANSCRIBED["plugin"],
-    "Plugin Filter": NOT_TRANSCRIBED["filter"],
-    "Plugin Frame": NOT_TRANSCRIBED["frame"],
-    "Plugin Tool": NOT_TRANSCRIBED["plugin-tool"],
-    "Text Window...": NOT_TRANSCRIBED["text+dialog"],
 }
+
+#: The six rows a click **runs** as of [#495](https://github.com/aseeber/PyFiji/issues/495),
+#: `label -> argument`, in `IJ_Props.txt`'s order: `new_03`, `new_05`-`new_08`, `new_10`.
+#:
+#: **This module declared `MENU_GAPS` and no `MENU_ROWS` for its whole history**, and its own
+#: docstring made a section of it — *"a class where no row runs is what `MECHANISM_GAPS`' rule
+#: looks like at its limit"*. Six of the nine leave that limit here, and the three that stay
+#: are the three ij1-patcher diverts to a window that is not ij1's at all. So the class ends up
+#: split by the *install* rather than by the port, which is the outcome the module docstring's
+#: table has predicted since #294 without being able to say it in row colours.
+MENU_ROWS = {
+    "JavaScript": "javascript",               # IJ_Props.txt new_03
+    "Plugin": "plugin",                       # IJ_Props.txt new_05
+    "Plugin Filter": "filter",                # IJ_Props.txt new_06
+    "Plugin Frame": "frame",                  # IJ_Props.txt new_07
+    "Plugin Tool": "plugin-tool",             # IJ_Props.txt new_08
+    "Text Window...": "text+dialog",          # IJ_Props.txt new_10
+}
+
+MENU_COMMAND = NewPlugin
+
+#: All six of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a
+#: module registering more than one label must declare the subset a click actually runs.
+#:
+#: **Equal to `MENU_ROWS`, and the three that are not are `MENU_GAPS`** — the split is drawn at
+#: the registration, which is #141's shape and `simple_commands.BUILT_LABELS`' own note.
+BUILT_LABELS = ("JavaScript", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
+                "Text Window...")

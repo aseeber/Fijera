@@ -502,8 +502,18 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # every arrival in between grew it. It falls by **one** where the group it pays is five,
     # and `test_the_twenty_four_that_stay_name_seven_different_window_classes` below is where
     # that is read against #406's own prediction.
-    assert per_name[MECHANISM] == 31
-    assert per_name[MECHANISM] - 7 == 24, "what #406 left the entry holding"
+    # **31 -> 24 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, which builds
+    # `ij.plugin.frame.Editor` -- the entry's **largest** group and the second fall it has ever
+    # had. Seven labels leave the queue where the class's group falls by **nine**, and the
+    # difference is the one thing this ticket found that no ledger entry above describes: a
+    # label can leave a group without leaving the entry, and another can leave the entry
+    # without leaving the queue (`Interactive Interpreter...`, onto `ij.macro.Interpreter`). `Startup Macros...` is re-filed onto
+    # Fiji's Script Editor, which `MECHANISM_NAMES`' pattern for this entry matches too,
+    # because its own committed cell (`after = -`) says no window entered `WindowManager` at
+    # all. That is #406's *"a fall of a different size means a sentence was pointing at the
+    # wrong class"* firing for the first time -- see
+    # `tests/test_editor.py` §7 and `docs/wayfinder/editor-window.md` §1.
+    assert per_name[MECHANISM] == 23
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -538,9 +548,31 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
 #: and the exception is asserted by name, because a row wanting two windows is a different
 #: thing from a sentence that is vague about which one it wants.
 WINDOW_CLASSES = (
-    ("ij.plugin.frame." + "Editor", 10),
+    # **10 -> 2 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the
+    # largest fall any of the seven has had -- nine of ten, against #483's five-into-one.
+    # #406's §1 prediction gave this group as **8**; it was 8 when written, 9 after #356 and 10
+    # after #333, and the fall is nine. The one that stays is the one whose sentence names a
+    # second **class**, which is #483's corrected rule (*a group's size is an upper bound and
+    # the fall is the number of sentences naming the class and nothing else*) applied without
+    # amendment and tested for the first time on a group in double figures: `Text...` is
+    # `TWO_WINDOWS` and needs `TextPanel.saveAs` and `Editor.saveAs` behind both of its classes.
+    #
+    # And two of the nine left **without running**, by two different routes neither #483 nor
+    # #406 described. `Startup Macros...` is re-filed onto the group below, because its cell
+    # says the window it opens is Fiji's; `Interactive Interpreter...` is re-filed onto
+    # `ij.macro.Interpreter`, out of this entry altogether, because its sentence named a class
+    # this port now transcribes. So the group falls by nine, the entry by eight and the queue
+    # by seven -- three populations, three numbers, and this is the first landing to move them
+    # by three different amounts.
+    ("ij.plugin.frame." + "Editor", 1),
     ("ij.plugin.frame." + "PlugInFrame", 6),
-    ("Fiji's Script " + "Editor", 3),
+    # **3 -> 4 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it is the only
+    # group here that has ever grown by a label *arriving from another group in this same
+    # table*. `Startup Macros...` is a fourth label under ij1-patcher's editor hook, reached at
+    # a different call site from the other three -- `IJ.open` (`Commands.java:167` ->
+    # `Opener.java:139-141`) rather than `NewPlugin.createMacro` -- which is why it was filed
+    # apart from them and why the misfiling survived #406, #356 and #483.
+    ("Fiji's Script " + "Editor", 4),
     # 2 -> 5 with [#451](https://github.com/aseeber/PyFiji/issues/451), and it is the first
     # time a group has grown by more labels than it holds windows: `Brightness/Contrast...`,
     # `Window/Level...` and `Color Balance...` are three menu rows of **one**
@@ -635,6 +667,14 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     live = cs.live_refusals()
     still = sorted(label for label, sentence in live.items()
                    if cs.mechanism_named(sentence) == MECHANISM)
+    # #495's departures, named rather than left to the arithmetic: six rows of
+    # `ij.plugin.NewPlugin` and `Plugins > Macros > Edit...` run, and `Startup Macros...` moved
+    # from the `Editor` group to the Script Editor group without leaving this list.
+    assert not ({"JavaScript", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
+                 "Text Window...", "Edit..."} & set(still))
+    assert "Startup Macros..." in still
+    assert "Interactive Interpreter..." not in still, (
+        "re-filed onto ij.macro.Interpreter, out of this entry rather than inside it")
     # 27 -> 28 with #338, a fifth `ij.text.TextWindow` -- and the six `PlugInFrame` labels
     # this test is about are unmoved, which is the claim: an entry that grows by a window
     # class it already holds frees nothing and blocks nothing here.
@@ -650,7 +690,7 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # grew the entry by seven labels and a seventh shrank it by one; none of the seven has
     # moved the group the built frame answers. The claim the six pin is now two-sided: the
     # queue's largest entry grows where the built class is not, and it shrinks there too.
-    assert len(still) == 31
+    assert len(still) == 23
     assert "ROI Manager..." in still
     assert "Record..." in still
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
@@ -658,9 +698,10 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # see `WINDOW_CLASSES`.
     assert "List Shortcuts" not in still
     assert {"Threads", "Show Info...", "Text File... ", "Text..."} <= set(still)
-    # #356's arrival, and it is `Editor`'s ninth. Named here rather than left to the
-    # arithmetic, so the group that grew is readable beside the two that are pinned above.
-    assert "Edit..." in still
+    # #356's arrival was `Editor`'s ninth and #495 landed it, so the assertion inverts: the
+    # row runs and names no mechanism at all. Kept as the negative for the reason the positive
+    # was written -- a group's arrivals and departures should both be readable by name here.
+    assert "Edit..." not in still
     # #319's arrival, and it is `ij.text.TextWindow`'s third. Named here for the same reason.
     assert "Show Info..." in still
     # The row this ticket freed is the only member of #316's four, and it is gone from the
@@ -686,8 +727,13 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # nothing else, which #483 is the sharpest test of yet: the label it did **not** free out
     # of the `ij.text.TextWindow` group is the one that names two classes, so the exemption
     # survives the first fall the entry has had.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 32
+    # 23 labels, 24 memberships -- the one-label difference is still `TWO_WINDOWS` and nothing
+    # else, which #495 is the sharpest test of yet: the label it did **not** free out of the
+    # `Editor` group is the one that names two classes, exactly as #483's landing left the one
+    # it did not free out of the `TextWindow` group. The same label, both times.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 24
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
         "the frame this ticket built answers six of the entry -- #406's body said most")
-    assert max(n for _, n in WINDOW_CLASSES) == 10, (
-        "and it is not even the largest group: `Editor` is, at ten")
+    assert max(n for _, n in WINDOW_CLASSES) == 6, (
+        "and the largest group is now `PlugInFrame`'s own six and `PlugInDialog`'s -- `Editor` "
+        "was ten and is two")

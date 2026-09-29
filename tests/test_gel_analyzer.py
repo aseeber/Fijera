@@ -733,7 +733,20 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # The one thing it adds: #483 built the *window class* and #493 built the *method that
     # shows a table in one*, two different mechanisms, and the row each freed lands here for
     # the identical reason. A key outside the image does not care which mechanism moved it.
-    assert len(unanswerable) == 62, "built rows with an unanswerable key in their cell"
+    #
+    # **62 -> 69 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, seven rows at
+    # once, and it is the **largest single arrival this figure has had**. Every one of the
+    # seven is `wins=` and nothing else -- six `Plugins > New` rows and
+    # `Plugins > Macros > Edit...` -- so the generalisation this pin is about (*a key outside
+    # the image is a key the instrument cannot answer, whichever mechanism moved it*) holds a
+    # third time and holds over a whole class rather than over one row.
+    #
+    # What seven at once adds to #483's one and #493's one: the rows arrive from **two**
+    # classes on one mechanism, and `Edit...`'s cell is a `THREW` whose `after` column carries
+    # no state term at all. So the blind set now contains a row whose reference never reached
+    # the arm the port runs -- a shape neither earlier arrival had, and the reason
+    # `tests/test_editor.py` §5 drives that arm separately instead of grading it here.
+    assert len(unanswerable) == 69, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -752,7 +765,23 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # the direct inverse of #412's nine, which were all blind.
                              "Custom Filter...",
                              "Dilate",
-                             "Distance Map", "Erode", "Fill Holes",
+                             "Distance Map",
+                             # **#495's seven, and they are the largest single arrival this
+                             # list has had** -- six `Plugins > New ` rows and this one.
+                             # Every cell is `wins=` and nothing else, which is the shape the
+                             # `Line Width... ` / `List Shortcuts` / `List Commands` note
+                             # below calls *"every built path to a window adds one"*: here one
+                             # path adds **seven**, because `ij.plugin.frame.Editor` is a
+                             # window seven rows of two classes construct.
+                             #
+                             # `Edit...` is the odd one and is worth its own clause: its cell
+                             # is `THREW java.lang.RuntimeException: Macro canceled` with no
+                             # state term at all, so it is blind for a reason none of the
+                             # other six shares -- the reference cancelled a chooser and never
+                             # reached the window. A row whose reference took a different arm
+                             # from the one the port runs is a first on this list.
+                             "Edit...",
+                             "Erode", "Fill Holes",
                              "Find Commands...", "Gel Analyzer Options...",
                              "Image Sequence...",
                              # **#337's one, and it is the ticket's whole row.** Its cell is
@@ -761,7 +790,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # is a suffix the log line does **not** carry, and an absence has
                              # no key here at all.
                              "Images to Stack",
-                             "Install...", "Inverse FFT", "LUT... ",
+                             "Install...", "Inverse FFT", "JavaScript", "LUT... ",
                              # #406's one -- see the docstring's thirteenth reading.
                              "Line Width... ",
                              # **#483's one, and it is `Line Width... `'s twin one mechanism
@@ -803,6 +832,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # that mechanism are on this list and both for the same reason:
                              # what the click does is open a window.
                              "Paste Control...",
+                             "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
                              "Redisplay Power Spectrum",
                              "Remove NaNs...",
                              # **#482's three of four, and the fourth is the reading.** That
@@ -842,14 +872,19 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # seventeenth reading.
                              "Statistics",
                              "Straighten...", "Summarize",
-                             "Text Image... ", "Ultimate Points", "Voronoi", "Watershed",
+                             "Text Image... ", "Text Window...",
+                             "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates...", "XY Coordinates... "], (
         # **Forty-eight, and this message said forty-six while the list held forty-seven** --
         # found by [#493](https://github.com/aseeber/PyFiji/issues/493) while adding the
         # forty-eighth. A number in an assertion *message* is the one number in a test nothing
         # can check, which is CLAUDE.md's rule about a sentence never being the thing that
         # produced a figure, arriving inside the ratchets rather than in prose around them.
-        "and forty-eight with nothing answerable beside it")
+        # **Fifty-five as of [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the
+        # number is retyped here for the fourth time -- which is the point of the paragraph
+        # above. Nothing can check it, so it is written beside the list it is a count of and
+        # corrected by whoever moves the list.
+        "and fifty-five with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
@@ -905,9 +940,24 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # more labels whenever a **new path to it** lands, and this list counts paths.
     assert shapes["List Shortcuts"] == ("wins",), "and the first from a second window class"
     assert shapes["List Commands"] == ("wins",), "and the first from a second path to one"
+    #
+    # **Five become eleven with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the
+    # six arrivals are one path: `ij.plugin.frame.Editor`, the third of the seven classes,
+    # reached from `NewPlugin.createMacro` by six rows. So the corrected prediction -- *this
+    # list counts paths, and a class already built can add more labels whenever a new path to
+    # it lands* -- meets its opposite case: **one path can add six labels**, because a path is
+    # a call site and a call site can have many rows above it. Neither the original rule (one
+    # class, one label) nor #493's correction (one path, one label) survives; what does is the
+    # shape, which is that a window row's whole observable is `wins=` and `PRODUCED` has no
+    # window in it.
+    #
+    # `Edit...` is **not** here and it is the seventh row this ticket freed: its cell is a
+    # `THREW`, so its shape is not `("wins",)`. A row can be blind for two different reasons
+    # and only one of them is a window.
     assert sorted(label for label, shape in shapes.items() if shape == ("wins",)) == [
-        "Find Commands...", "Line Width... ", "List Commands", "List Shortcuts",
-        "Paste Control..."]
+        "Find Commands...", "JavaScript", "Line Width... ", "List Commands", "List Shortcuts",
+        "Paste Control...", "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
+        "Text Window..."]
     # #331's two `TextReader` rows join `LUT... ` in the same shape **without** the throw,
     # and the distinction is which `IJ.error` a row reaches: `Stack From List...`'s aborts the
     # macro and `Text Reader`'s does not, on cells recorded in the same sweep.

@@ -1971,8 +1971,37 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: the row's own mechanism is only one of them. `run` transcribes twenty statements above
 #: its own raise, so it is not whole-body, which is #369's and #371's arithmetic a third
 #: time.
-MODULES = 253               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 297         # defs with a reachable-in-body `raise NotTranscribed`
+#: **253 -> 255, 297 -> 295 and 98 unmoved with
+#: [#495](https://github.com/aseeber/PyFiji/issues/495)**, which is the first landing in this
+#: ledger where a class arriving as **two** modules takes *more* raises out than it puts in:
+#:
+#:     new         ij1/editor.py, ui/editor.py        -- one class, the ij1/ ▸ ui/ split
+#:     new raise   editor.refuse
+#:     gone        NewPlugin.create_table, NewPlugin.create_plugin, Compiler.edit
+#:
+#: `ij.plugin.frame.Editor` is the third of the seven window classes under
+#: `a non-image top-level window` and the largest — ten of that entry's thirty-one labels
+#: named it. The two-module shape is `ij.text.TextWindow`'s from #483 and the arithmetic is
+#: not: that ticket arrived at 244 -> 247 with **three** modules and took its raises out of
+#: seven other files by rewriting their sentences, where this one takes three raises out of
+#: *two* files by making the arms run.
+#:
+#: **`WHOLE_BODY_REFUSALS` does not move and the cancellation is exact, which is the entry
+#: worth reading twice.** The departing whole-body refusal is `NewPlugin.create_table` — a
+#: docstring and a `raise` — and the arriving one is `editor.refuse`, which is the same shape.
+#: `create_plugin` and `Compiler.edit` both compute above their raise and were never in the
+#: subset. So the third constant reads 98 on both sides of a commit that moved four functions
+#: through it, which is #493's finding (*a census figure that did not move is not evidence
+#: that nothing moved*) reaching this ledger for the first time — and the reason that entry
+#: gave for naming both sides is the reason this one does.
+#:
+#: The **twelfth** relation between a raise and a row, and it is the inverse of #432's: there,
+#: a new module with no raise in it; here, a new module whose raises are all *below* the rows,
+#: because everything the ten labels were waiting on was the window and the window is what
+#: arrived. `ij1/editor.NOT_TRANSCRIBED` holds seven sentences and **not one of them is a
+#: `MENU_GAPS` value** — a class of 1,817 lines whose absences are all one menu item deep.
+MODULES = 255               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
 
 

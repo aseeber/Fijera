@@ -109,19 +109,28 @@ def _clean(sample_row_state):
 # 1. The two rows, and the third one that is not this class's
 # ===========================================================================
 
-def test_both_rows_refuse_and_the_two_mechanisms_are_different():
-    """`MENU_GAPS` answers both labels, and the survey ranks them under two names.
+def test_one_row_refuses_and_one_runs_and_the_two_mechanisms_were_different():
+    """`MENU_GAPS` answers one label and `MENU_ROWS` the other, and the split is the ticket's.
 
-    The pair is what makes this class worth a ticket of its own rather than a submenu's:
-    one row stops inside a dialog PyFiji builds and the other stops at a window it has not
-    got, and no reading of the class would have predicted which was which from the arm's
-    size — `showDialog` is fifteen statements and `edit` is three.
+    The pair is what made this class worth a ticket of its own rather than a submenu's: one row
+    stops inside a dialog PyFiji builds and the other stopped at a window it had not got, and no
+    reading of the class would have predicted which was which from the arm's size —
+    `showDialog` is fifteen statements and `edit` is three.
+
+    **[#495](https://github.com/aseeber/PyFiji/issues/495) built the window and the three
+    statements run**, so the class is one row each way. That is the sharper form of the same
+    finding: the *shorter* arm was the one behind the bigger mechanism, and it is the one that
+    landed first — three statements over 1,817 lines of editor, against fifteen statements over
+    a label widget nobody has built.
     """
-    assert set(compiler.MENU_GAPS) == set(OURS)
+    assert set(compiler.MENU_GAPS) == {OPTIONS}
+    assert set(compiler.MENU_ROWS) == {EDIT}
     assert cs.mechanism_named(compiler.MENU_GAPS[OPTIONS]) == MULTI_LINE
-    assert cs.mechanism_named(compiler.MENU_GAPS[EDIT]) == WINDOW
-    assert not hasattr(compiler, "MENU_ROWS")
-    assert not hasattr(compiler, "MENU_COMMAND")
+    assert compiler.MENU_COMMAND is compiler.Compiler
+    assert compiler.BUILT_LABELS == (EDIT,)
+    # The window entry no longer has a sentence in this module at all.
+    assert not [s for s in compiler.NOT_TRANSCRIBED.values()
+                if cs.mechanism_named(s) == WINDOW]
 
 
 def test_each_sentence_names_exactly_one_declared_mechanism():
@@ -141,17 +150,26 @@ def test_each_sentence_names_exactly_one_declared_mechanism():
     assert cs.mechanism_named(compiler.NOT_TRANSCRIBED["options"]) == MULTI_LINE
 
 
-def test_the_two_rows_are_registered_as_needs_mechanism():
-    """A click reaches `executer.NeedsMechanism`, not `Compiler`, so the class's own `run` is
-    unreachable from the menu. The refusal's words are `MENU_GAPS`' own."""
-    for label in OURS:
-        factory, arg = executer.COMMANDS[label]
-        assert factory is executer.NeedsMechanism
-        assert arg == compiler.MENU_GAPS[label]
-        assert not cs.is_built(factory, label)
-        with pytest.raises(NotTranscribed) as caught:
-            factory().run(arg)
-        assert compiler.MENU_GAPS[label] in str(caught.value)
+def test_one_row_is_registered_as_needs_mechanism_and_the_other_as_the_class():
+    """`Compiler...` reaches `executer.NeedsMechanism` and `Edit...` reaches `Compiler` itself.
+
+    The first half is unchanged since #356: a click on the refusing row never reaches the
+    class, and the refusal's words are `MENU_GAPS`' own. The second is
+    [#495](https://github.com/aseeber/PyFiji/issues/495)'s, and it is asserted in the same test
+    so that the two registrations are read against each other rather than in two files.
+    """
+    factory, arg = executer.COMMANDS[OPTIONS]
+    assert factory is executer.NeedsMechanism
+    assert arg == compiler.MENU_GAPS[OPTIONS]
+    assert not cs.is_built(factory, OPTIONS)
+    with pytest.raises(NotTranscribed) as caught:
+        factory().run(arg)
+    assert compiler.MENU_GAPS[OPTIONS] in str(caught.value)
+
+    factory, arg = executer.COMMANDS[EDIT]
+    assert factory is compiler.Compiler
+    assert arg == "edit"
+    assert cs.is_built(factory, EDIT)
 
 
 def test_the_third_row_of_this_class_is_answered_by_a_class_that_is_not_ij1s():
@@ -625,15 +643,39 @@ def test_a_cancelled_chooser_leaves_the_statics_alone(monkeypatch):
     compiler.Compiler().edit()
 
 
-def test_edit_refuses_at_the_editor_once_a_file_has_been_picked(monkeypatch):
-    """`:46-47`. The chooser above it is built; what is not is the window under it."""
+def test_edit_opens_the_editor_once_a_file_has_been_picked(tmp_path, monkeypatch, app):
+    """`:46-47`. The chooser above it was built; the window under it is
+    [#495](https://github.com/aseeber/PyFiji/issues/495)'s.
+
+    This test used to assert the refusal `:46` raised, and the two statements it asserts now
+    are the ones that replaced it. `Editor.setDefaultDirectory` (`:251`) is the third — it was
+    the one line of `open` that nothing transcribed, and it fires on every successful pick.
+
+    The path is a real file in `tmp_path`, because `Editor.open` reads it: the chooser can be
+    substituted and the file cannot, which is the honest half of driving an arm the row's own
+    committed cell never entered (`docs/wayfinder/command-effects.tsv:377` is a cancel).
+    """
+    from pyfiji.ij1 import editor
+    from pyfiji.ui.editor import Editor
+
+    (tmp_path / "Foo.ijm").write_text("run(\"Invert\");\n", encoding="utf-8")
+    directory = str(tmp_path) + "\\"
     compiler.reset()
+    editor.reset()
     monkeypatch.setattr(compiler.OpenDialog, "with_default_dir",
-                        classmethod(lambda cls, title, d, n: _picked("C:\\x\\", "Foo.ijm")))
-    with pytest.raises(NotTranscribed) as caught:
-        compiler.Compiler().run("edit")
-    assert compiler.MENU_GAPS[EDIT] in str(caught.value)
-    assert (compiler._dir, compiler._name) == ("C:\\x\\", "Foo.ijm")
+                        classmethod(lambda cls, title, d, n: _picked(directory, "Foo.ijm")))
+    editor.show_listener = lambda r, c, f, o: Editor(r, c, f, o)
+    window = None
+    try:
+        window = compiler.Compiler().edit()
+        assert (compiler._dir, compiler._name) == (directory, "Foo.ijm")
+        assert window.get_title() == "Foo.ijm"                        # Editor.java:47, :287
+        assert window.get_text() == "run(\"Invert\");\n"
+        assert editor.default_directory() == directory                # Compiler.java:251
+    finally:
+        if window is not None:
+            window.close()
+        editor.show_listener = None
 
 
 def test_compile_and_run_refuses_at_the_compiler(monkeypatch):

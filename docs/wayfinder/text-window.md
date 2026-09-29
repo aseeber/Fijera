@@ -282,6 +282,14 @@ splits across `ij1/` and `ui/` will have.
   not the condition. Transcribing the `else` now would tell a user with a text window in front
   that the command *"requires a TextWindow"*, which is a worse lie than the one that ruling
   was written to avoid.
+
+  **[#495](https://github.com/aseeber/PyFiji/issues/495) answers `:22`'s `instanceof` too**,
+  by building `ij.plugin.frame.Editor`, and the row *still* refuses — so this label has now
+  outlived both of the window classes its sentence names and is stopped by two writers,
+  `TextPanel.saveAs` and `Editor.saveAs`, which are the same file-writing mechanism from two
+  directions. It is the sharpest confirmation §1's corrected rule has: a sentence that names
+  two classes frees on neither of them, and the one label that made this entry's groups stop
+  being a partition is the one label two landings could not move.
 * **`Executer.run`'s exception report is a `TextWindow` too** (`Executer.java:85-117`), and
   the comment saying PyFiji has no text window is corrected rather than acted on: the handler
   runs on a command's thread, reaching Qt from it needs `ui/main_window`, and a second failure
@@ -302,3 +310,32 @@ splits across `ij1/` and `ui/` will have.
   different reason: a window that could satisfy its `instanceof` test exists, and
   `frontTable` still has no reader because `Analyze ▸ Summarize` is not a row this port
   answers.
+
+### What [#495](https://github.com/aseeber/PyFiji/issues/495) added to §1's correction
+
+§1's corrected rule — *a group's size is an upper bound on the fall, and the fall is the
+number of its sentences that name the class and nothing else* — was derived from a group of
+five that fell by one. #495 built `ij.plugin.frame.Editor`, whose group was **ten**, and the
+fall was **nine**: the one that stayed is the only one whose sentence names a second *class*.
+So the rule survives its first double-figure test with no amendment, which is worth recording
+because #483's own body offered it as a correction made from a single case. The label that
+stayed is `Text...` — this document's §9 entry, the one `TWO_WINDOWS` names — so the one
+member of `ij.text.TextWindow`'s group that #483 could not free is also the one member of
+`ij.plugin.frame.Editor`'s that #495 could not.
+
+What #495 adds is **two more ways for a group to shrink**, neither of which this document nor
+`non-image-windows.md` §1 described, and both of which are a label being **re-filed**:
+
+* `Startup Macros...` is re-filed *inside* the entry. It named this port's `Editor` and its own
+  committed cell (`command-effects.tsv:378`) says `after = -` — no window entered
+  `WindowManager` at all, because ij1-patcher diverts `IJ.open` to Fiji's Script Editor. The
+  evidence was a **cell**.
+* `Interactive Interpreter...` is re-filed *out of* the entry, onto `ij.macro.Interpreter`. Its
+  sentence named this class too and became false the moment the class arrived; the evidence was
+  a **ratchet** — `tests/test_simple_commands.py`'s *"no sentence this module raises names
+  something PyFiji transcribes"*.
+
+So the group fell by nine, the entry by eight and the queue by seven, and the two gaps are the
+two re-filings. Neither instrument could have found the other's case, which is the reading
+`non-image-windows.md`'s #495 addendum ends on and the thing the fourth of the seven should
+carry over.

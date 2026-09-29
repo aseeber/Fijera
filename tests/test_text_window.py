@@ -984,13 +984,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # which is the shape most likely to be read as *"nothing happened"* — 713 in and 713 out,
     # with one method arriving and another leaving for a reason that is an artefact of the
     # resolver. That is exactly what the pair of figures is pinned for.
-    assert census["refuses"] == 688, ("687 at #375, plus ResultsTable.show — which raises "
-                                      "nothing and calls get_row_as_string, refusing by name "
-                                      "fallback since before this ticket")
+    # **688 -> 687 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
+    # method is `NewPlugin.createTable` — which is *this* class's constructor call, one line
+    # (`NewPlugin.java:104`), and which went on refusing for a whole ticket after #483 built
+    # the window it waited for because no row of `ij.plugin.NewPlugin` reaches it. So the
+    # figure this section pins moved on a landing that was about a different class, for a
+    # method that had been payable since the commit above it. A census of refusals cannot tell
+    # a live refusal from one whose mechanism arrived and nobody looked.
+    assert census["refuses"] == 687, ("687 at #375, 688 at #493 with ResultsTable.show, and "
+                                      "687 again at #495 when NewPlugin.createTable finally "
+                                      "reached the window this class built")
     assert census["unresolved"] == 4, "unmoved by all seven landings"
-    assert census["built"] == 713, ("713 at #375 and 713 now, and the equality is two moves "
-                                    "and not none: ResultsTable.clone in, ResultsTable.show "
-                                    "out")
+    # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
+    # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
+    # assertion above records leaving `refuses`. So this landing is the clean case the pair
+    # was pinned to make visible: one method, one move, both figures naming it, where #493 was
+    # two moves that cancelled and read as none.
+    assert census["built"] == 714, ("713 at #375, 713 at #493 (two moves that cancelled), and "
+                                    "714 now: NewPlugin.createTable, refuses -> built")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
