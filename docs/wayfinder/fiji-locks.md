@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 70 |
+| neither | nothing shared | 71 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1079,6 +1079,36 @@ usual reason and one more: `SurfacePlotter.java` names `Prefs` zero times in 468
 witness is about the **JVM** and not about the class -- this script resolves `ij.ImagePlus`, which
 is one `new ImagePlus(String)` away from loading the file (#84). Findings in
 `docs/wayfinder/surface-plotter-rows.md`.
+
+**70 -> 71 with [#371](https://github.com/aseeber/PyFiji/issues/371)**, a **forty-second**
+consecutive **neither**, and the first in this bucket whose subject class is package-private
+from top to bottom.
+
+`tools/lut_editor_reference.js` measures `ij.plugin.LUT_Editor` through `ColorPanel`
+(`LUT_Editor.java:92`), which has no modifier on the class, on its constructor or on six of the
+eight methods this table grades — so `Class.forName` plus `setAccessible(true)` reaches the
+whole of it, where #379 and #432 needed that route for one member each. What is left out is the
+ordinary claim in this bucket and one more: `run` is never called, because three of its
+statements would put a modal `ij.gui.MessageDialog` on this desktop (`:22`, `:27`, `:37`), one
+would open a `GenericDialog` this thread has no macro options for (`:60`), and
+`ColorPanel.setup`'s null arm is `IJ.noImage()` — which with no ImageJ instance is
+`System.exit(0)` and would end the run with status **zero** and a table that merely looked
+short. The `row` group reproduces `run`'s macro arm statement by statement out of its own
+pieces instead.
+
+What that buys is the check #407 introduced, a second time and on different evidence.
+`docs/wayfinder/command-effects.tsv:175` recorded this row driven by a **running** Fiji, which
+cost both locks and a human, and its after-side is `img.dmin`, `img.dmax` and `img.thr` on two
+specimens. This oracle rebuilds those two specimens from `command_effects.js`' own arithmetic,
+drives the same arm, and writes the same six values — `60000..65535 -> 61000..62294` on the
+16-bit one, `51-199 -> none` on the 8-bit one. So a rung-3 instrument reproduces a rung-1 cell
+exactly, for the second landing running, and this one does it on *numbers* where #407 did it on
+a digest.
+
+`prefs.loaded` is `false` and `prefs.gained` is empty, which is #426's form of the witness
+rather than #89's: the table records the **key set** before and after, so a class that writes a
+default back into an empty `ijPrefs` without reading anything (`ij.gui.PointRoi` does) would be
+named rather than counted. Findings in `docs/wayfinder/lut-editor-rows.md`.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

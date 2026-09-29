@@ -943,7 +943,23 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     #
     # Which is the blind spot the fourteen entries above found from fourteen directions,
     # seen from the fifteenth. Both pins move by one, so the ratio held (52 against 35).
-    assert (recorder_hits, total) == (52, 250)
+    # **#371 moves the denominator by TWO and the numerator by one**, which no entry above
+    # has: every landing here brings one module or none, and this one brings two —
+    # `ij1/lut_editor.py` and `ij1/spline_fitter.py`. The second names neither class, because
+    # `ij.measure.SplineFitter` is arithmetic with no session in it at all; the first names
+    # `Recorder` for a **sixth** distinct reason, and it is the plainest of the six: `:40` and
+    # `:61` are `Recorder.suspendRecording()` and `resumeRecording()`, a real pair of calls in
+    # the row's own source, and the module says there is **nothing to suspend** — the whole
+    # `Recorder` is a refusal shell, so the two statements have no observable here rather than
+    # an approximated one.
+    #
+    # So the tally holds six relationships under one count: a module that *records*, one that
+    # *declines to record*, one that says ij1 does not record here, one whose only recording
+    # is below a refusal, one that cites a document the class produced — and this one, which
+    # names the class to say the call is a **no-op in this port**. The ratio moved for the
+    # first time in four landings (52/250 -> 53/252), and it moved because of the module that
+    # is not the row's.
+    assert (recorder_hits, total) == (53, 252)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1109,7 +1125,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # lines contain the string zero times. `before` cannot tell that from a module that
     # calls `Recorder.record`, which is the same blind spot the pair above has, arriving
     # here for the first time.
-    assert (before, before_interp) == (42, 30)
+    # 42 -> 43 with [#371](https://github.com/aseeber/PyFiji/issues/371), `before_interp`
+    # holding at 30 — a **ninth** consecutive landing on `before`, and the first where the
+    # module that moves it is the one whose class the ticket is about *and* the source really
+    # does call the thing. `LUT_Editor.java:40` and `:61` are `Recorder.suspendRecording()`
+    # and `resumeRecording()`, two statements, and `ij1/lut_editor.py` names the class to say
+    # they have **no observable here** — the whole `Recorder` is a refusal shell, so there is
+    # nothing to suspend. The gap widens to 13.
+    #
+    # Read against the eighth one entry up, that closes the pair from the other side. That
+    # one named `Recorder` for a document on a class whose source contains the string zero
+    # times; this one names it for two real calls that do nothing. `before` counts both the
+    # same, which is what the paragraph above says it cannot help — and the two together are
+    # the range: a module can name the class because ij1 never does, or because ij1 does and
+    # PyFiji cannot.
+    assert (before, before_interp) == (43, 30)
     assert recorder_hits > interpreter_hits
 
 
