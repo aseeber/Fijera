@@ -304,7 +304,11 @@ def test_the_whole_of_text_writer_is_one_three_armed_question():
 CLASS_HOMES = {
     "TextWindow": ["ui/text_window.py"],
     "TextPanel": ["ij1/text_panel.py"],
-    "Editor": [],
+    # **`[]` -> `["ui/editor.py"]` with
+    # [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the docstring below predicted
+    # exactly this: *"so the day `Editor` lands this fails with the file that built it rather
+    # than with an empty list."* It did.
+    "Editor": ["ui/editor.py"],
 }
 
 
@@ -312,17 +316,20 @@ CLASS_HOMES = {
 def test_where_each_instanceof_subject_lives_in_this_port(name):
     """§3's ruling rested on **both** `instanceof` tests being statically false here.
     [#483](https://github.com/aseeber/PyFiji/issues/483) built `ij.text.TextWindow` and its
-    panel, so `:19`'s test is answerable for the first time and only `:22`'s is still
-    statically false.
+    panel and [#495](https://github.com/aseeber/PyFiji/issues/495) built
+    `ij.plugin.frame.Editor`, so **neither** test is statically false any more and §3's ruling
+    has no leg of that shape left.
 
-    **The row still refuses, and the reason moved one statement.** What stops it is
-    `TextPanel.saveAs` — 68 lines (`TextPanel.java:1010-1077`) ending in a `SaveDialog` and a
-    `ResultsTable.save` fork — and not the condition. `ij1/text_writer.py`'s docstring is the
-    re-read; `tests/test_text_window.py` §6 is where this label's membership of the mechanism
-    queue is derived.
+    **The row still refuses, and the reason is now one statement past each of the two.** `:20`
+    is `TextPanel.saveAs` — 68 lines (`TextPanel.java:1010-1077`) ending in a `SaveDialog` and
+    a `ResultsTable.save` fork — and `:24` is `Editor.saveAs` (`Editor.java:1315-1344`), which
+    is the same file writing reached from the other class. So the row that made this entry's
+    mechanism groups stop being a partition is the one label two consecutive window landings
+    could not move, and what it is waiting for turns out to be a *writer* rather than a window.
 
-    Derived from the tree rather than asserted as a bare absence, so the day `Editor` lands
-    this fails with the file that built it rather than with an empty list.
+    Derived from the tree rather than asserted as a bare absence, which is what made the
+    arrival visible: the predecessor of this comment said *"so the day `Editor` lands this
+    fails with the file that built it rather than with an empty list"*, and it did.
     """
     defined = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                if re.search(r"^class " + name + r"\b",
@@ -361,7 +368,15 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # rather than on this one.
     callers = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
                if "WindowManager.set_window(" in io.open(p, encoding="utf-8").read()]
-    assert callers == ["ij1/results_table.py", "ui/plug_in_frame.py", "ui/text_window.py"]
+    # **`ui/editor.py` is a fourth caller as of
+    # [#495](https://github.com/aseeber/PyFiji/issues/495)**, and it reaches the door twice --
+    # `create:351` and `display:439`, ij1's own two, both after the window has been given its
+    # text. It carries **no** guard: `Editor` has nothing like `TextWindow.java:292`'s `Log`
+    # test, so an editor always becomes the front window, which is `ij1/results_table.show`'s
+    # case rather than `ui/text_window`'s. Three callers, three different guard readings, and
+    # the list is sorted by path so a fifth arrives in place.
+    assert callers == ["ij1/results_table.py", "ui/editor.py", "ui/plug_in_frame.py",
+                       "ui/text_window.py"]
 
 
 # ---------------------------------------------------------------- 8. the two committed cells

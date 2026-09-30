@@ -147,12 +147,26 @@ NOT_TRANSCRIBED = {
             "and hands the result to IJ.selectWindow (:516), whose poll then waits for the "
             "manager to agree and falls to this call when it does not (IJ.java:1609-1611). "
             "ij1/window_manager holds that list's image half and no windows"),
-    "startup": ("a non-image top-level window for ij.plugin.frame.Editor, which is where "
-                "IJ.open leaves a .txt or a .ijm and is the whole of what "
-                "Plugins > Macros > Startup Macros... does (Commands.java:167). The three "
-                "names it probes in order — StartupMacros.txt, then .ijm, then .fiji.ijm "
-                "(:154-163) — resolve to the third on the target install, which is the file "
-                "docs/wayfinder/startup-macros.tsv reads"),
+    # **Re-filed by [#495](https://github.com/aseeber/PyFiji/issues/495), and it is the one
+    # label of that ticket's eight that moved rather than landed.** It named
+    # `ij.plugin.frame.Editor`; its own committed cell says the window it opens is not ij1's.
+    # `docs/wayfinder/command-effects.tsv:378` is `OK` in 115/116 ms with `after = -` — no
+    # `wins=` term at all — and `docs/wayfinder/empty-cells.tsv:64` discharges it with the
+    # measurement: `...DefaultLegacyEditor$1[New_.ijm]>...[StartupMacros.fiji.ijm]`, a *title
+    # change* on a window that was already open and that `WindowManager` never held. So the
+    # sentence that named ij1's `Editor` would have been falsified by building it: PyFiji
+    # would have gained a `wins=` term the reference does not have.
+    #
+    # The other three the patcher diverts are `new_plugin`'s `text`, `macro` and `macro-tool`,
+    # and this is a fourth by the same hook at a different call site — `IJ.open` rather than
+    # `NewPlugin.createMacro`, which is why it was filed apart from them in the first place.
+    "startup": ("a non-image top-level window — Fiji's Script Editor, which ij1-patcher's "
+                "openInEditor hook reaches for a .txt or a .ijm, inserted above "
+                "Opener.java:139-141's `new Editor(path); ed.open(...)`. That is the whole of "
+                "what Plugins > Macros > Startup Macros... does (Commands.java:167), and the "
+                "three names it probes in order — StartupMacros.txt, then .ijm, then "
+                ".fiji.ijm (:154-163) — resolve to the third on the target install, which is "
+                "the file docs/wayfinder/startup-macros.tsv reads"),
 }
 
 

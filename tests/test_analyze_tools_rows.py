@@ -344,7 +344,20 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # TextWindow` — one of this entry's seven window classes — is precisely what #493 spent, and
     # #483 had already built it. A reader watching a *window* get paid would expect the window
     # entry to fall; it does not, because the row that fell was filed under the table.
-    assert ranked[MECHANISM] == 31
+    #
+    # **31 -> 23 and `MECHANISM_NAMES` unmoved at 48 with
+    # [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the entry moves for the
+    # **second** time in this block after ten landings that left it flat. The pair is the exact
+    # inverse of #493's line above: that one fell by one and grew the alphabet by four, this one
+    # falls by eight and grows it by none. `ij.plugin.frame.Editor` is the third of the entry's
+    # seven window classes and its largest group; everything it stood in front of was either
+    # already a declared name (`ij.macro.Interpreter`) or below no row at all.
+    #
+    # This submenu's own three are unmoved for the eleventh time, which is the claim this
+    # assertion has been making throughout: `Curve Fitting...`, `ROI Manager...` and
+    # `Synchronize Windows` name `ij.plugin.frame.PlugInFrame`, and neither a widget nor another
+    # window class moves them.
+    assert ranked[MECHANISM] == 23
     assert len(cs.MECHANISM_NAMES) == 48
 
 

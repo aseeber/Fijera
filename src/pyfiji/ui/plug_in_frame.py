@@ -138,7 +138,22 @@ class PlugInFrame(QWidget):
         The field rather than `windowTitle()`, because `:15` is where ij1 keeps the answer
         and the two can differ: a subclass that renames its window with `setTitle` moves
         Qt's and leaves ij1's, which is a divergence worth being able to see rather than one
-        to smooth over. No subclass here renames.
+        to smooth over.
+
+        **That sentence used to end *"No subclass here renames."* and
+        [#495](https://github.com/aseeber/PyFiji/issues/495) is the subclass that does.**
+        `Editor.setWindowTitle:279-282` renames on every `create`, and in AWT `getTitle()` is
+        `java.awt.Frame`'s and *follows* `setTitle` where this field does not — so
+        `ui/editor.Editor` overrides this method to read `windowTitle()` and leaves the field
+        at `"Editor"`, exactly as ij1 leaves it. Six committed cells turn on that override:
+        `wins=` asks each registered window for `getTitle()`, and the field would have
+        answered `Editor` where the reference recorded six different file names.
+
+        Kept as the field here rather than changed for everyone, because the six subclasses
+        that do not rename are the ones this reading was written for and ij1 really does keep
+        two answers. The warning was right, it was stated 89 tickets before anything tripped
+        it, and the subclass that tripped it found it waiting — which is the argument for
+        writing a divergence down at the site rather than in a ticket.
         """
         return self.title
 
