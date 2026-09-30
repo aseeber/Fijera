@@ -2910,6 +2910,24 @@ UNBUILT_ARMS = 7
 #: `tests/test_simple_commands.py` is what holds the 24 against the inventory.
 SIMPLE_COMMANDS_ROWS = (len(simple_commands.MENU_ROWS) + len(simple_commands.MENU_GAPS))
 
+#: `File ▸ Close` and `File ▸ Close All`, which [#305](https://github.com/aseeber/PyFiji/issues/305)
+#: took off `NotBuilt` as `commands.MENU_GAPS` entries and
+#: [#501](https://github.com/aseeber/PyFiji/issues/501) moved into `commands.MENU_ROWS` by
+#: building them.
+#:
+#: **This exists because the partition term below counts the wrong thing by one ticket.** What
+#: `- len(commands.MENU_GAPS)` records is *rows this class took off `NotBuilt`*, and a row that
+#: then starts running is still off it — so the term had to keep counting two labels that are no
+#: longer in the table it reads. Every other class here is spelled as the sum of both of its
+#: declarations for exactly this reason; `commands` could not be, because three of its labels
+#: (`Undo`, `Open...`, `Image...`) came off `NotBuilt` at #33, #61 and #93, before this
+#: arithmetic existed, and are counted in `RUNNING_ROWS` instead.
+#:
+#: Derived by subtracting those three rather than listing the two, so a fourth label landing in
+#: `MENU_ROWS` moves this constant instead of quietly leaving the sum short.
+COMMANDS_LANDED_501 = tuple(label for label in commands.MENU_ROWS
+                            if label not in ("Undo", "Open...", "Image..."))
+
 #: Every row `ij.plugin.GelAnalyzer` backs — [#290](https://github.com/aseeber/PyFiji/issues/290),
 #: derived from the module's two declarations for `SIMPLE_COMMANDS_ROWS`' reason.
 #:
@@ -4368,7 +4386,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # them. That is why the term is spelled `MENU_GAPS` and why
                                   # there is no matching addition below: seven rows moved and
                                   # `counted["runs"]` does not change.
+                                  #
+                                  # **`+ len(COMMANDS_LANDED_501)` as of
+                                  # [#501](https://github.com/aseeber/PyFiji/issues/501)**, and
+                                  # the second term is a repair rather than a new subtraction:
+                                  # `Close` and `Close All` left `MENU_GAPS` for `MENU_ROWS`
+                                  # without re-entering `NotBuilt`, so the one `len()` above
+                                  # stopped counting two rows it is about. That is the cost of
+                                  # the spelling the paragraph above chose — a `MENU_GAPS`
+                                  # term measures a *bucket* where every other term here
+                                  # measures a *class*, and a bucket empties under a landing.
                                   - len(commands.MENU_GAPS)
+                                  - len(COMMANDS_LANDED_501)
                                   # **`- RANK_FILTERS_ROWS` as of
                                   # [#328](https://github.com/aseeber/PyFiji/issues/328)**,
                                   # ten rows off `NotBuilt` and nine onto `runs`. The largest
@@ -4576,16 +4605,25 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # from three earlier tickets, so #305 added the `MENU_GAPS`
                                   # term alone.
                                   #
-                                  # The split is not about the class. `Add Slice` and
+                                  # The split was not about the class. `Add Slice` and
                                   # `Delete Slice` move one slice through `setStack`;
                                   # `Stack to Images` opens a window per slice and closes the
-                                  # source's, and it is the close it cannot have. So the
-                                  # boundary this class straddles is a **window** one, and the
-                                  # two rows already behind `ij.gui.ImageWindow.close` are
+                                  # source's, and it was the close it could not have. So the
+                                  # boundary this class straddled was a **window** one, and the
+                                  # two rows already behind `ij.gui.ImageWindow.close` were
                                   # `commands.MENU_GAPS`' — which is why two terms of this
-                                  # arithmetic now name one mechanism from two files.
+                                  # arithmetic named one mechanism from two files.
+                                  #
+                                  # **And the second `len()` is gone at
+                                  # [#501](https://github.com/aseeber/PyFiji/issues/501)**,
+                                  # which built that window teardown and the seventy lines
+                                  # above it, so the module declares no `MENU_GAPS` at all and
+                                  # all three rows sit in `MENU_ROWS`. This is the first term
+                                  # here to go back from two `len()`s to one, and the total is
+                                  # unmoved by it: what the pair counted was the class's three
+                                  # rows leaving `NotBuilt`, and where they land afterwards is
+                                  # the partition's question rather than this subtraction's.
                                   - len(stack_editor.MENU_ROWS)
-                                  - len(stack_editor.MENU_GAPS)
                                   # **`- IMAGE_COLOR_ROWS_335` as of
                                   # [#335](https://github.com/aseeber/PyFiji/issues/335)**,
                                   # six rows off `NotBuilt`, three onto `runs` and three onto
@@ -6910,6 +6948,23 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # *item* rather than below a row.
                                + len(new_plugin.BUILT_LABELS)
                                + len(compiler.BUILT_LABELS)
+                               # **`+ len(COMMANDS_LANDED_501)` as of
+                               # [#501](https://github.com/aseeber/PyFiji/issues/501)**, two
+                               # rows off `NeedsMechanism` and onto `runs`, and the **first
+                               # term on this side that is not a module's own declaration**.
+                               # It cannot be: `commands.BUILT_LABELS` has held `Undo`,
+                               # `Open...` and `Image...` since #93 and those three are inside
+                               # `RUNNING_ROWS`, so `len(commands.BUILT_LABELS)` here would
+                               # count them twice. The constant subtracts them by name; its own
+                               # note says why `- len(commands.MENU_GAPS)` on the other side
+                               # needed the same repair.
+                               #
+                               # `Image ▸ Stacks ▸ Stack to Images` is this ticket's third row
+                               # and is **not** here: `stack_editor.BUILT_LABELS` counts it
+                               # already, because that module's term was spelled as the class
+                               # from the start. Two spellings of one landing's rows, and only
+                               # one of them needed a constant.
+                               + len(COMMANDS_LANDED_501)
                                - UNBUILT_ARMS), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7548,8 +7603,9 @@ BACKLOG_GROUPS = 51
 #: **257 -> 255 with [#388](https://github.com/aseeber/PyFiji/issues/388)**: three rows
 #: discharged and the count moves by **two**, which is #331's gap again on a class a third its
 #: size. `ij.plugin.StackEditor` backs `Add Slice`, `Delete Slice` and `Stack to Images`; the
-#: first two run and leave, and the third refuses on `ij.gui.ImageWindow.close` and stays here
-#: by #147's precedent. What is worth reading is *which* row stayed: the two that left are
+#: first two ran and left, and the third stayed here by #147's precedent, waiting on a window
+#: teardown [#501](https://github.com/aseeber/PyFiji/issues/501) has since built beside the
+#: seventy lines above it. What was worth reading is *which* row stayed: the two that left are
 #: stack edits — one slice in, one slice out, `setStack` either way — and the one that
 #: remained is a **window-lifecycle** command wearing the same class, whose recorded cell
 #: (`command-effects.tsv:183`) is `nimg=2>18` and `nwin=2>18` and barely touches the pixels.
@@ -8044,7 +8100,21 @@ BACKLOG_GROUPS = 51
 #: whole before either of its two labels was filed under it, so one of the five names this
 #: landing retires had never been a gap at all. `docs/wayfinder/plain-writers-rows.md` §2 is
 #: that argument and names the check nothing in the tree runs.
-BACKLOG_ROWS = 161
+#: **161 -> 158 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, three rows and
+#: the vocabulary reading **43 on both sides** — the fourth direction the ratio above can take
+#: and the one the three consecutive specimens left out. #493 grew it by four, #495 moved it by
+#: none with nothing arriving, #494 shrank it by five; this one holds it still by *exchange*,
+#: `ij.gui.ImageWindow.close` out and `ij.gui.ImageWindow's replacing constructor` in. Unmoved
+#: because nothing happened and unmoved because two things did are the same number, and only
+#: this entry can tell a reader they are two events.
+#:
+#: The three rows are `File ▸ Close`, `File ▸ Close All` and `Image ▸ Stacks ▸ Stack to
+#: Images`, and the fourth label behind that mechanism — `Stack to Hyperstack...` — stays, so
+#: the fall is three where the mechanism entry held four. What is different here is *why* the
+#: fourth stays: it was never waiting on the method, it was waiting on a different member of
+#: the same class, and no instrument could say so until the method was built.
+#: `docs/wayfinder/image-window-close-rows.md` §1 is the argument.
+BACKLOG_ROWS = 158
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -9019,8 +9089,20 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: a row. That is a fourth way this figure moves, and it is the inverse of the nineteenth
 #: entry above: there a submenu emptied to zero and the ticket unit did not notice, here a
 #: class kept a row and the ticket unit did.
-TICKETS = 52
-TICKETS_BY_CLASS = 31
+#: **52 -> 51 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, `_BY_CLASS` 31 -> 30
+#: and `_BY_SUBMENU` unmoved at 21 a **twenty-first** consecutive time. The ticket that
+#: vanishes is `ij.plugin.StackEditor`'s, and it vanishes the ordinary way — its last backlog
+#: row ran, so the class empties.
+#:
+#: What is worth the line is `ij.plugin.Commands`, which lost **two** rows and kept its ticket:
+#: `Save`, `Revert`, `Quit`, `Put Behind [tab]` and `Startup Macros...` are still there. Read
+#: against the twentieth entry above, the pair completes it: there a class kept a row and its
+#: ticket vanished anyway, because the row it kept was submenu-keyed; here a class lost two
+#: rows and kept its ticket, because the rows it kept are class-keyed. A ticket is a property
+#: of *which* rows survive and never of how many, and this is the first landing to show both
+#: halves of that in one commit.
+TICKETS = 51
+TICKETS_BY_CLASS = 30
 TICKETS_BY_SUBMENU = 21
 
 
@@ -9438,7 +9520,21 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     # discharges a batch is a mechanism that was the **whole** of what its rows waited on, and
     # nothing but building it distinguishes that from a mechanism that was merely the first
     # thing they hit.
-    assert TICKETS - len(span_only) == 8, "computed, because writing it down went stale twice"
+    # **8 -> 7 with [#501](https://github.com/aseeber/PyFiji/issues/501), a seventeenth
+    # instance**, and it is the sixteenth entry's correction confirmed rather than a new shape:
+    # one mechanism paid, three rows run, and the gap falls by exactly **1** because only one
+    # of the three took a whole class-keyed ticket with it — `ij.plugin.StackEditor`'s, whose
+    # last backlog row was `Stack to Images`. `ij.plugin.Commands` loses two rows and keeps its
+    # ticket, and `ij.plugin.HyperStackConverter` keeps both, so the batch the fifteenth entry
+    # described does not happen here.
+    #
+    # What this adds is the case the pair above could not distinguish: #378 paid two mechanisms
+    # that were *not* the whole of what their rows waited on and fell by one; this one pays a
+    # mechanism that **was** the whole of it for two rows, was not for a third, and was not
+    # even the right name for a fourth — and still falls by one, because the arithmetic is
+    # about which classes empty and never about what the rows were waiting on. Three tickets'
+    # worth of readings, one number, and the number is the least informative of the three.
+    assert TICKETS - len(span_only) == 7, "computed, because writing it down went stale twice"
     # **50 -> 49 with [#426](https://github.com/aseeber/PyFiji/issues/426), gap held at 26**,
     # the same signature a **ninth** time running, and it is the shape the eighth entry
     # called the ordinary one: `ij.plugin.filter.Filler` spans two submenus, so the
@@ -9629,8 +9725,21 @@ def test_both_clauses_of_the_ticket_rule_are_load_bearing(app):
     #
     # `span_only` held at 46 for the fourth time in a row, which is what says the fall was
     # class-keyed tickets leaving rather than a submenu group emptying.
-    assert max(len(v) for v in owed.values()) == 4, (
-        "two keys tie at four references: Image > Stacks and Analyze > Tools, both "
+    # **4 -> 3 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, and the tie holds:
+    # `Image ▸ Stacks @ specimen-dependent` loses `ij.plugin.StackEditor` and comes down to
+    # `Orthogonal_Views`, `ZAxisProfiler` and `filter.StackLabeler`, which is exactly the size
+    # `Analyze ▸ Tools @ specimen-dependent` already was. Two keys tied at four, one of them
+    # falls by one, and they are tied again — so the message below still names both.
+    #
+    # It is the fourth consecutive landing to draw `Image ▸ Stacks` down (#392, #374, #386,
+    # then this) and the first of the four to do it by *building a row* rather than by
+    # finishing a class outright: `StackEditor` kept two rows in `MENU_ROWS` throughout and
+    # what left this count is its third. A key owes a reference **per class with a
+    # specimen-dependent row**, so a class can lose its last such row and stay in the tree —
+    # which is the distinction between this pin and the `TICKETS` one above, stated for the
+    # first time from the side where the class survives.
+    assert max(len(v) for v in owed.values()) == 3, (
+        "two keys tie at three references: Image > Stacks and Analyze > Tools, both "
         "specimen-dependent — File > Save As held five until #482 discharged three")
     # Drop `spans`: `NewPlugin` and `Compiler` lose the only clause that gave them a ticket,
     # because neither has a specimen-dependent row — 9 and 2 invariant rows across two
@@ -10019,7 +10128,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # the submenu had a second unbuilt row in it"* is not a property of the ticket at all, it
     # is a property of the ticket **before** it, which is why no rule under test can see it
     # and why four consecutive best cases say nothing about the next one.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (51, 107)
+    # **(51, 107) -> (51, 104) with [#501](https://github.com/aseeber/PyFiji/issues/501)**, and
+    # it is the **inverse** of the four best cases above: the key count does not move at all
+    # and the coupling count falls by three. Not one of the three rows was the last in its
+    # submenu key — `File @ invariant` keeps `Save`, `Revert` and `Quit`, and
+    # `Image ▸ Stacks @ specimen-dependent` keeps three classes — so the rival rule loses no
+    # line, while every row that leaves the backlog unlinks it from whatever else shares its
+    # submenu.
+    #
+    # Four landings in which the rival moved exactly as the chosen rule did, then one in which
+    # it did not move at all. What separates them is the property #411's entry named and
+    # #371's called a property of the *previous* ticket: whether the submenu had another
+    # unbuilt row in it. Here all three did, and the reading that follows is the one those five
+    # entries were circling — **the two numbers answer different questions and only the second
+    # is about the rows this ticket built.**
+    assert score(lambda r: (r["submenu"], r["tier"])) == (51, 104)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go

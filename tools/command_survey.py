@@ -863,12 +863,48 @@ MECHANISM_NAMES = (
     # no line of it — `ij1/opener.py` is `ij.io.Opener`, a different class in the same package,
     # and #302's `RoiDefaultsDialog`/`RoiProperties` note is the same distinction.
     #
-    # `ij.gui.ImageWindow.close` is the first entry here to answer **two** rows from one
-    # absence where neither row is the other's popup: `File ▸ Close` needs the save prompt
-    # inside it and `File ▸ Close All` provably cannot reach that prompt
-    # (`Commands.java:124-125` clears `changes` first), so the two rows want different halves
-    # of one method and the mechanism is the method.
-    ("ij.gui.ImageWindow.close", r"ImageWindow\.close"),
+    # ~~`ij.gui.ImageWindow.close`~~ was here from #305 until
+    # [#501](https://github.com/aseeber/PyFiji/issues/501) built it, and it left holding four
+    # labels of which **three ran and one did not**. It was also the first entry to answer two
+    # rows from one absence where neither is the other's popup, and that reading survived the
+    # landing exactly: `File ▸ Close` was said to need the save prompt inside the method and
+    # `File ▸ Close All` provably not to (`Commands.java:124-125` clears `changes` first) —
+    # and the prompt turned out to be unreachable for *both*, because `:426`'s first disjunct
+    # is `ij==null`, so the half the two rows were said to want differently is a half neither
+    # of them reaches. The two sentences were right about the method and wrong about which of
+    # its statements each row stops at, which is #495's *"a refusal sentence is evidence
+    # about the sentence"* arriving on an entry whose rows both landed.
+    #
+    # The one that did not run is below, and its sentence was not wrong either — it named the
+    # close truthfully and needs a great deal besides.
+    #
+    # **`Image ▸ Stacks ▸ Stack to Images` ran one statement at a time rather than by the
+    # mechanism arriving**, which is the third thing this entry's departure shows: seventy-one
+    # lines of
+    # `StackEditor.convertStackToImages` that nothing had written, of which the close was the
+    # last but one. It was briefly given a `MECHANISM_NAMES` entry of its own and the entry was
+    # **withdrawn by an instrument**: `mechanism_reach`'s calibration asserts that the
+    # class-level reading rules *nothing* out, because every site this table has ever named
+    # lives in ij1's giant strongly-connected component — and `ij.plugin.StackEditor` is a leaf
+    # plugin nothing calls, so the reading ruled out 419 of 424 rows and the clause fired. That
+    # is a real property of the vocabulary and worth stating: **a mechanism is something other
+    # code reaches, and a row's own plugin class is not one.** `NeedsMechanism`'s rule against
+    # naming the class the reader can see is here has a second reading in it, one level down.
+    #
+    # `ij.gui.ImageWindow`'s **replacing constructor** is the other half of the same class and
+    # deliberately not the same entry: `close()` takes a window off the screen and `:107-131`
+    # builds a second one over a live `ImagePlus` and then closes the first, inheriting the
+    # canvas (`:111`) or re-fitting it (`:109`), the location (`:112-113`), and saving and
+    # restoring `changes` around the close (`:122-126`) so the window it destroys cannot
+    # prompt. Both PyFiji window classes construct over an image that has none.
+    #
+    # It is named for the constructor and not for `ij.gui.StackWindow`, which is the class
+    # `HyperStackConverter.java:229` writes: `new StackWindow(imp2)` is two lines of
+    # `StackWindow.java` and `ui/stack_window.py` is those two lines. What the row waits on is
+    # inside the superclass constructor it delegates to, and pricing `StackWindow` at this row
+    # would name a file that is finished.
+    ("ij.gui.ImageWindow's replacing constructor",
+     r"ImageWindow'?s? replacing constructor|ImageWindow\.java:107-131"),
     ("ij.io.FileOpener", r"ij\.io\.FileOpener"),
     ("ImageJ.quit", r"ImageJ\.quit"),
     ("IJ.selectWindow", r"IJ\.selectWindow"),
@@ -4269,9 +4305,14 @@ class _Window:
     lets `img.win` be *derived* and compared rather than copied out of the cell.
     """
 
-    def __init__(self, bounds, mag, place=None):
+    def __init__(self, imp, bounds, mag, place=None):
+        #: `ImageWindow.imp`, ImageWindow.java:24 — held since #501, because `close()` is
+        #: the first call on this protocol that has to reach back to the image.
+        self.imp = imp
         self.bounds = bounds
         self.mag = mag
+        #: `ImageWindow.closed`, ImageWindow.java:29.
+        self.closed = False
         #: `precondition`'s own `show` closure, so `update_image` re-derives through the
         #: one function that placed this window rather than through a second copy of it.
         self._place = place
@@ -4294,6 +4335,40 @@ class _Window:
         fresh = self._place(imp)
         self.bounds = tuple(self.bounds[:2]) + tuple(fresh.bounds[2:])
         self.mag = fresh.mag
+
+    def close(self):
+        """`ImageWindow.close`, ImageWindow.java:415-466 — the second call this stand-in has
+        to **answer**, and [#501](https://github.com/aseeber/PyFiji/issues/501)'s.
+
+        `File ▸ Close`, `File ▸ Close All` and every row that closes a source reach
+        `ImagePlus.close`, whose window arm is one statement — `win.close()` — so a harness
+        whose window could not be closed would drive those rows into an `AttributeError`
+        rather than into a cell.
+
+        The three statements are the three the reference can see: the window leaves
+        `WindowManager`, `frontWindow` is nulled (`:403`, through `removeWindow`), and the
+        image is flushed. What this class does not have is a `dispose` — the same absence
+        `ij1/image_window.ImageWindow.close` names, for the same reason — and it does not
+        evaluate `save_location_reached`, because `bounds` here is an *attribute* rather than
+        the protocol's method (see the class docstring) and the predicate it feeds is false
+        for every macro-driven row anyway.
+
+        **`closed` is a field and not a no-op.** `snapshot` reads `imp.win` for `img.mag` and
+        `img.win`, and `flush` nulls that field, so a cell taken after a close reads `none`
+        for both — which is what the reference's own `noimage` columns record when the last
+        window goes.
+        """
+        from pyfiji.ij1.window_manager import WindowManager
+
+        imp = self.imp
+        if imp is None:                                    # :418
+            return True
+        self.closed = True                                 # :446
+        WindowManager.remove_image(imp)                    # :451
+        WindowManager.set_window(None)                     # :451 -> :403
+        imp.flush()                                        # :462-463
+        self.imp = None                                    # :464
+        return True                                        # :465
 
 
 def specimen_planes(which):
@@ -4455,7 +4530,7 @@ def precondition(which, directory):
         bounds, mag = image_window.place_window(
             cascade, imp.width, imp.height, len(WindowManager.images),
             MAIN_WINDOW_BOUNDS, MAX_WINDOW, band)          # :130
-        return _Window(bounds, mag, show)
+        return _Window(imp, bounds, mag, show)
 
     image_plus.show_listener = show
 

@@ -1360,7 +1360,37 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # same sentence names and which this set already holds one entry for.
         "Prefs." + "get", "Raw." + "run", "Text" + "FileReader.run",
         # #388's two -- see the docstring. The second is named by the commit that built it.
-        "Stack" + "Editor.convertStackToImages", "IJ." + "selectWindow",
+        # ~~`Stack` + `Editor.convertStackToImages`~~ **left with
+        # [#501](https://github.com/aseeber/PyFiji/issues/501)**, which is this set's **fourth**
+        # departure and the plainest of the four: #352's went because the row it refused for
+        # was built and the sentence went with it, #493's and #494's the same way, and this one
+        # goes because the method itself was transcribed. The sentence that named it is gone
+        # because there is nothing left for it to name.
+        "IJ." + "selectWindow",
+        # **#501's three, all from ONE sentence, and the sentence is a re-filing.**
+        # `hyper_stack_converter.WINDOW_REPLACEMENT_ABSENT` moved from
+        # `ij.gui.ImageWindow.close` -- built -- to `ij.gui.ImageWindow`'s replacing
+        # constructor, and saying *which* constructor costs three names this port has:
+        #
+        #   * `StackWindow` is the class `HyperStackConverter.java:229` literally writes
+        #     (`new StackWindow(imp2)`), and `ui/stack_window.py` is its two lines. The
+        #     sentence has to name it to say the row's statement is not the gap -- what the
+        #     row waits on is inside the *superclass* constructor that one delegates to. This
+        #     is the **sixth** shape, a name a ruling gives as the thing PyFiji already has,
+        #     and it is the first instance where naming it is the sentence's whole correction.
+        #   * `Undo` and `Undo.reset` are the row's **only measured effect**: its cell moves
+        #     `undo=1>0` and nothing else, and all three `Undo.reset()` call sites on that path
+        #     are inside the constructor (`WindowManager.java:48` twice and `:431`). A sentence
+        #     that named the constructor without them would leave a reader unable to connect
+        #     the one moved key to the one absent mechanism, which is the connection the
+        #     re-filing is *for*.
+        #
+        # Sharpening is not available on any of the three, and dropping them is what the
+        # entries above call the cheaper mistake: `ij1/undo.py` and `ui/stack_window.py` being
+        # finished is precisely what makes the sentence informative. Three names from one
+        # sentence is this set's largest single-sentence arrival since #430's two, and the
+        # first where every one of them is the sixth shape.
+        "Stack" + "Window", "Un" + "do", "Undo." + "reset",
         # #335's two, both the fourth shape, and the pair is a **contrast** rather than a
         # repetition: three of that ticket's six rows refuse and only two of the three land
         # here. `Chan` + `nels` is the class's own name reaching the sentence through

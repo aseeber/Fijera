@@ -995,7 +995,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # *through* `FileSaver` from an `Executer` that has already recorded the command, so
     # there is nothing left at this depth to record. Four modules, one reason, and the
     # seventh kind of module that entry names arriving four at once.
-    assert (recorder_hits, total) == (53, 259)
+    # **#501 moves the numerator by one and the denominator by nothing** (53/259 ->
+    # 54/259), which is the *inverse* of the four entries above and the first time this ratio
+    # has moved that way. No module arrived; `ij1/commands.py` started naming `Recorder`,
+    # because `Commands.closeImage` was transcribed and its `:139-145` bracket is ij1's own
+    # recorder call at the bottom of a method the ticket built. So the seven relationships
+    # this tally holds gain an eighth, and it is the only one that is about a *statement
+    # inside a landed row* rather than about a module's relationship to recording: the class
+    # was already here and one of its arms was not.
+    #
+    # `Recorder.setCommand(null)` at `:144` is why the sentence is there rather than absent —
+    # it is ij1 **suppressing** the `run("Close")` line the `Executer` would otherwise write,
+    # so a port that built the recorder and not this line would record `File ▸ Close` twice.
+    # A named absence whose content is *what ij1 does not record*, which is `curve_fitter`'s
+    # shape below on the other pin.
+    assert (recorder_hits, total) == (54, 259)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1084,7 +1098,20 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # for one class. `ij.macro.Interpreter` is what the editor's Macros menu (thirteen items)
     # and Debug menu (seven) stand on, so the mention is a named absence in the module half and
     # a raise in the window half — two shapes, one class, and this pin counts modules.
-    assert interpreter_hits == 38
+    # **38 -> 40 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, two arrivals and
+    # neither is a new module: `ij1/image_window.py` and `ij1/stack_editor.py` both started
+    # naming `Interpreter` because both transcribed a statement that reads it.
+    # `ImageWindow.close`'s `:426` has `Interpreter.isBatchMode()` as one of six disjuncts, and
+    # `StackEditor.convertStackToImages`' `:307-308` is `Interpreter.removeBatchModeImage` on
+    # the arm a batch-mode image takes — which is the **only** live arm there, since
+    # `ImagePlus.show`'s batch path never sets `win`.
+    #
+    # So this pin moves the same way the numerator above does and in the same commit, and both
+    # movements are the shape neither had recorded: a *statement* arriving inside a module that
+    # was already counted. Every earlier entry on both pins is a module arriving or a module
+    # declining to mention. Read both as **modules that mention the class** and this is what
+    # that phrasing has always allowed and never been shown.
+    assert interpreter_hits == 40
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1211,7 +1238,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # has now narrowed on two consecutive landings for one reason — the tree has started
     # building the windows that scripts live in, and a window that hosts an interpreter has
     # something to say about the interpreter and nothing to say about recording.
-    assert (before, before_interp) == (43, 33)
+    # **43 -> 44 and 33 -> 35 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, and
+    # for the first time in this block **both** move on one landing. Every entry above moves
+    # one or the other and reads the asymmetry; here `ij1/commands.py` gains a `Recorder` and
+    # `ij1/image_window.py` and `ij1/stack_editor.py` each gain an `Interpreter`, so the gap
+    # narrows again — 10 to **9** — while neither count is about a module arriving.
+    #
+    # What that adds to the mirror above is the missing case: the two counts move together
+    # when a landing transcribes a *method* whose body reads both classes, which is what
+    # `Commands.closeImage` (a `Recorder` bracket) and `ImageWindow.close` (an
+    # `Interpreter.isBatchMode()` disjunct) are — one call apart on one row. A mention is
+    # authored by whatever a module has to explain, and a row's own statements are the last
+    # thing on this list to start authoring them.
+    assert (before, before_interp) == (44, 35)
     assert recorder_hits > interpreter_hits
 
 

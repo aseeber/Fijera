@@ -1568,7 +1568,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the pixels and the file. The six that left write bytes a transcription can predict from
     # ij1's source, which is why one reference could grade all six at once —
     # `docs/wayfinder/plain-writers-reference.tsv`, 681 cells over 62 cases, 681 agreeing.
-    assert sum(counts) == len(live) == 120, (
+    # **120 -> 117 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, the fourth
+    # departure in this block and the first whose alphabet reads the **same** on both sides.
+    # Three labels leave — `File ▸ Close`, `File ▸ Close All` and
+    # `Image ▸ Stacks ▸ Stack to Images` — and `len(MECHANISM_NAMES)` holds at 43, because
+    # `ij.gui.ImageWindow.close` retires and `ij.gui.ImageWindow's replacing constructor`
+    # arrives in its place for the fourth label, `Stack to Hyperstack...`. So the four
+    # departures now cover every arithmetic there is: #493 fell by one and grew the alphabet
+    # by four, #495 fell by seven and left it unmoved with nothing arriving, #494 fell by six
+    # and the alphabet fell by five, and this one falls by three against a **one-for-one
+    # exchange**. Unmoved-with-an-exchange and unmoved-with-nothing are the same number and
+    # not the same event, which is the distinction this entry adds.
+    #
+    # **And the three that left did not leave alike**, which is the other half. Two ran the
+    # moment the method existed; the third — `Stack to Images` — did not, because the seventy
+    # lines of `StackEditor.convertStackToImages` above the close had never been written, and
+    # its sentence had said the close was what the cell turned on without saying what else was
+    # missing. That is #494's *"a name that was never the gap"* one step earlier: there the
+    # named class was already transcribed and nothing could catch it; here the named method
+    # really was absent and *also* was not the whole gap. A gap sentence is checkable for what
+    # it says and not for what it omits, and nothing in this tree reads the omission.
+    assert sum(counts) == len(live) == 117, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

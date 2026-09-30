@@ -7,9 +7,12 @@ the AddSlice, DeleteSlice and 'Stack to Images' commands"* (`:11`).
     Image ▸ Stacks ▸ Delete Slice      ij.plugin.StackEditor("delete")    IJ_Props.txt:148
     Image ▸ Stacks ▸ Stack to Images   ij.plugin.StackEditor("toimages")  IJ_Props.txt:154
 
-for [#388](https://github.com/aseeber/PyFiji/issues/388). Two rows run; the third refuses by
-naming a mechanism two other rows were already waiting on. No Fiji was launched to answer
-them. Findings: `docs/wayfinder/stack-editor-rows.md`.
+for [#388](https://github.com/aseeber/PyFiji/issues/388). Two rows ran and the third refused
+by naming a mechanism two other rows were already waiting on; that mechanism was built at
+[#501](https://github.com/aseeber/PyFiji/issues/501) and **the third row still did not run**,
+so the same ticket wrote the other seventy lines and all three run now. No Fiji was launched
+to answer any of them. Findings: `docs/wayfinder/stack-editor-rows.md` and
+`docs/wayfinder/image-window-close-rows.md`.
 
 THE THREE ROWS SPLIT 2/1, AND NOT WHERE THE CLASS DOES
 ======================================================
@@ -22,10 +25,14 @@ started from (`:304-306`), and the close is the whole of what it cannot have her
     if (win!=null)
         win.close();
 
-`ij.gui.ImageWindow.close` is already the named mechanism for `File ▸ Close` and
+~~*"the close is the whole of what it cannot have here"*~~ — it was one of two things, and
+[#501](https://github.com/aseeber/PyFiji/issues/501) is where the other became visible by
+building the first. `ij.gui.ImageWindow.close` was the named mechanism for `File ▸ Close` and
 `File ▸ Close All` (`ij1/commands.py`'s `NOT_TRANSCRIBED`,
-[#305](https://github.com/aseeber/PyFiji/issues/305)), so this row joins a queue of two
-rather than opening one. `MENU_GAPS` below is where it says so.
+[#305](https://github.com/aseeber/PyFiji/issues/305)) and this row joined that queue rather
+than opening one; when the method landed those two rows ran and this one did not, because the
+seventy-one lines above the close were never written either. #501 wrote them —
+`convert_stack_to_images` is where the reading of *what a gap sentence does not say* lives.
 
 **The recorded cell is what makes the split a measurement rather than a preference.**
 `docs/wayfinder/command-effects.tsv:183` is `nimg=2>18` on specimen A: two windows before,
@@ -116,7 +123,7 @@ argument is still the same shape and still takes that answer.
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import (composite_image, generic_dialog, image_processor,
+from pyfiji.ij1 import (composite_image, generic_dialog, image_plus, image_processor,
                         image_stack, macro)
 from pyfiji.ij1.ij import IJ
 
@@ -601,45 +608,207 @@ class StackEditor:
     # =======================================================================
 
     def convert_stack_to_images(self, imp):
-        """StackEditor.java:240-310 — **NOT transcribed**, and the mechanism is the close.
+        """convertStackToImages, StackEditor.java:240-310 — one window per slice, then the
+        source's taken away. Built at
+        [#501](https://github.com/aseeber/PyFiji/issues/501).
 
-        Seventeen `new ImagePlus(title, ip).show()` calls and then, at `:304-306`::
+        **The sentence this row carried from #388 to #501 named `ij.gui.ImageWindow.close`
+        and it was true.** The recorded cell cannot be reproduced without that line —
+        `docs/wayfinder/command-effects.tsv:183` is `nimg=2>18` and
+        `titles=second|s.tif > second|A1|…|A17`, seventeen windows opened **and the source's
+        window gone** — so a version stopping short would match sixteen keys and leave a
+        window on the screen. What the sentence did not say is that the other seventy lines
+        were not written either: they were *buildable*, which is a different claim, and
+        reading a gap sentence for what it does not mention is how a row that shared a
+        mechanism with two others came out of the ticket that built it still refusing. So it
+        was built the rest of the way in the same commit, and the mechanism this row's
+        sentence named is its second-to-last statement.
 
-            ImageWindow win = imp.getWindow();
-            if (win!=null)
-                win.close();
+        THE TITLE IS THIS CLASS'S OWN RULE AND NOT `ImagePlus`'
+        ======================================================
+        `getTitle(imp, n)` and `getShortTitle(imp)` (`:312-328`) are `_title` and
+        `_short_title` below, and they are **not** `ImagePlus.getShortTitle`
+        (`ImagePlus.java:1176-1189`), which a reader reaching for a short title would find
+        first. That one truncates at a space **or** strips every space depending on where the
+        last dot falls; this one truncates at the first space and *then* drops the extension.
+        `blobs 2.tif` is `blobs2` under ij1's `ImagePlus` rule and `blobs` under this one, and
+        the reference's own specimens never tell them apart — every slice carries a label, so
+        `:272` takes the other branch and the counter is never reached at all.
 
-        Everything above that line is buildable today — `getShortSliceLabel`, the
-        `label.contains("/")` guard, `getTitle`'s four-digit counter,
-        `ImagePlus.setCalibration` (`:282`), the per-slice `Info` property (`:283-285`), the
-        overlay split by `roi.getPosition()` (`:287-298`) — and the recorded cell cannot be
-        reproduced without the line
-        itself: `docs/wayfinder/command-effects.tsv:183` is `nimg=2>18` and
-        `titles=second|s.tif > second|A1|…|A17`, which is seventeen windows opened **and the
-        source's window gone**. A version that stopped short would match sixteen keys and
-        leave a window on the screen that `command_survey`'s stand-in cannot see.
+        THE ORDERING AT THE BOTTOM IS LOAD-BEARING AND #501 IS WHAT MADE IT SO
+        =====================================================================
+        `:309`'s `imp.unlock()` is **below** the close, and a port that unlocked first would
+        empty every window it had just opened. `ImageWindow.close` ends in `imp.flush()`
+        (`ImageWindow.java:462-463`) and `ImagePlus.flush` returns on its first line when the
+        image is **locked** (`ImagePlus.java:2488`) — so the lock taken at `:250` is the guard
+        on the flush, exactly as `ImagePlus.hide`'s `lockSilently` is one class over. In ij1
+        the flush nulls the stack's slice slots the new images were handed; ADR 0007 gives
+        each of them its own array, so here the consequence is smaller and the statement order
+        is ij1's regardless.
 
-        So it refuses, and it refuses by naming what `File ▸ Close` and `File ▸ Close All`
-        already name: `ij.gui.ImageWindow.close`. `MENU_GAPS` below carries the sentence, and
-        `executer.NeedsMechanism` is what a click reaches — so a reader is told about the
-        mechanism rather than about this class, which they can see is here.
+        **And the source is therefore never flushed at all**, which is the part of that
+        ordering nobody had written down: the lock is not released until after the only
+        statement that would have flushed it has run, so `convertStackToImages` ends with an
+        `ImagePlus` that is off `WindowManager`'s list, holding a *closed* window, and still
+        carrying its overlay, its ROI and its pixels. `File ▸ Close` is the contrast — an
+        unlocked image reaching the same statement is emptied by it — so one method's lock
+        span is the whole difference between two rows that call the same close.
 
-        **`imp.changes = false` at `:303` is one line above the close and is the reason the
-        save prompt is not in the queue.** `ImageWindow.close`'s `YesNoCancelDialog`
-        (`ImageWindow.java:438`) is reached only when `imp.changes` survives, and this row —
-        like `File ▸ Close All` (`Commands.java:124-125`) — clears it first. So of the three
-        rows waiting on that method, two need the teardown and never the dialog.
+        `Interpreter.removeBatchModeImage` (`:308`) has no counterpart — `ij1/macro.py` is
+        deliberately only the options protocol — and `image_plus.close`'s `else` arm already
+        improvises `WindowManager.remove_image` for it, so this arm does the same. It matters
+        more than it looks: `ImagePlus.show`'s batch arm returns without setting `win`
+        (`:496-502`), so under batch mode `:307-308` is the **only** live arm here and the
+        close is not on the path at all.
 
-        This method exists rather than being absent because `run`'s `:26-27` calls it: an
-        argument that reached no method at all would fall out of the chain silently, and
-        `executer.is_built` would still answer `True` for the label. `BUILT_LABELS` names the
-        two that run.
+        `imp2.setIJMenuBar(i==size)` (`:286`) is the absence the module docstring declares:
+        there is no per-window menu bar here, and ij1's call is the *"only the last one gets
+        it"* optimisation that makes seventeen `show()`s cost one menu rebuild.
+
+        `lastImageID` (`:267`, `:299-300`) is a **dead store in ij1** — assigned inside this
+        method and never read in it or anywhere else — and it is transcribed as a comment
+        rather than as a variable, because a local nothing reads is a local a reader has to
+        disprove.
+
+        The overlay split at `:287-298` **mutates the source's ROIs before cloning them**
+        (`roi.setPosition(0)` at `:292` is on the original, `:293` clones after), so the
+        source overlay is left with its positions zeroed. Unobservable, because the source is
+        closed nine lines later — and transcribed in ij1's order anyway, since the clone is
+        what the new image gets and the order is what decides whether it carries a position.
         """
-        from pyfiji.ij1.shortfall import NotTranscribed
+        from pyfiji.ij1.hyper_stack_converter import is_composite
+        from pyfiji.ij1.window_manager import WindowManager
 
-        # `executer.NeedsMechanism.run`'s own wording, so the class door and the row door are
-        # one string apart rather than two sentences apart — `gel_analyzer._refuse`'s contract.
-        raise NotTranscribed(f"PyFiji has no {MENU_GAPS['Stack to Images']} yet")
+        if self.n_slices < 2:                                # :241
+            IJ.wait(500)                                     # :242
+            imp = IJ.get_image()                             # :243
+            if imp is None:                                  # `IJ.get_image`'s divergence
+                return
+            self.n_slices = imp.stack_size()                 # :244
+        if self.n_slices < 2:                                # :246
+            IJ.error(f'"Convert Stack to Images" requires a stack\n{imp!r}')   # :247
+            return                                           # :248
+        if not imp.lock():                                   # :250
+            return                                           # :251
+        stack = image_stack.stack_of(imp)                    # :252
+        size = stack.size()                                  # :253
+        if size > 30 and not IJ.is_macro():                  # :254
+            ok = IJ.show_message_with_cancel(                # :255-257
+                "Convert to Images?",
+                "Are you sure you want to convert this\nstack to "
+                f"{size} separate windows?")
+            if not ok:                                       # :258
+                imp.unlock()                                 # :259
+                return                                       # :260
+        cal = imp.calibration                                # :263
+        # `:264`'s `imp.isComposite()?(CompositeImage)imp:null` — ADR 0007 has no separate
+        # `CompositeImage` object, so the cast is the same image and the flag is the test.
+        # `hyper_stack_converter.is_composite` is that method's four conjuncts.
+        cimg = imp if is_composite(imp) else None            # :264
+        if imp.n_channels != imp.stack_size():               # :265
+            cimg = None
+        overlay = imp.overlay                                # :266
+        # `:267` and `:299-300` — `lastImageID`, ij1's dead store. See the docstring.
+        for i in range(1, size + 1):                         # :268
+            label = stack.get_short_slice_label(i)           # :269
+            if label is not None and ("/" in label or "\\" in label or ":" in label):
+                label = None                                 # :270-271
+            title = label if label else _title(imp, i)       # :272
+            ip = stack.get_processor(i)                      # :273
+            if cimg is not None:                             # :274
+                lut = composite_image.get_channel_lut(cimg, i)             # :275
+                if lut is not None:                          # :276
+                    # `:277`'s `ip.setColorModel(lut)` is the processor's own field and not
+                    # `image_processor.set_color_model`, which takes an `ImagePlus` because
+                    # ADR 0007 gave the palette two stores — there is no image here yet.
+                    ip = ip.like(ip.pixels, palette=lut.palette)           # :277
+                    ip = image_processor.set_min_and_max(ip, lut.min, lut.max)   # :278
+            imp2 = _new_image(title, ip)                     # :281
+            imp2.set_calibration(cal)                        # :282
+            info = stack.get_slice_label(i)                  # :283
+            if info is not None and info != label:           # :284
+                imp2.set_property("Info", info)              # :285
+            # `:286` — imp2.setIJMenuBar(i==size). See the docstring.
+            if overlay is not None:                          # :287
+                overlay2 = []                                # :288
+                for roi in overlay:                          # :289-290
+                    if roi.position == i:                    # :291
+                        roi.set_position(0)                  # :292
+                        overlay2.append(roi.clone())         # :293
+                if overlay2:                                 # :296
+                    imp2.set_overlay(overlay2)               # :297
+            imp2.show()                                      # :301
+        imp.changes = False                                  # :303
+        win = imp.get_window()                               # :304
+        if win is not None:                                  # :305
+            win.close()                                      # :306
+        elif macro.is_batch_mode():                          # :307
+            WindowManager.remove_image(imp)                  # :308, see the docstring
+        imp.unlock()                                         # :309
+
+
+def _title(imp, n):
+    """`StackEditor.getTitle(ImagePlus,int)`, StackEditor.java:312-315.
+
+        String digits = "00000000"+n;
+        return getShortTitle(imp)+"-"+digits.substring(digits.length()-4,digits.length());
+
+    A **four-digit** counter built by padding and slicing rather than by formatting, and the
+    difference shows past 9999: `"00000000"+10000` sliced to its last four characters is
+    `0000`, so the ten-thousandth slice of a stack is named `x-0000` and collides with
+    nothing that exists. Transcribed as the slice rather than as `f"{n:04d}"`, which would
+    give `10000` and silently diverge — ij1's wrap is the behaviour, not the intent.
+    """
+    digits = "00000000" + str(n)                             # :313
+    return f"{_short_title(imp)}-{digits[len(digits) - 4:]}"  # :314
+
+
+def _short_title(imp):
+    """`StackEditor.getShortTitle(ImagePlus)`, StackEditor.java:319-328 — ij1's own *"Returns
+    a shortened version of image name that does not include spaces or a file name
+    extension."*
+
+    **Not `ImagePlus.getShortTitle` and the pair is worth telling apart**, because a reader
+    looking for a short title finds that one first and it answers differently:
+
+        ImagePlus.getShortTitle (:1176-1189)      StackEditor.getShortTitle (:319-328)
+          dot after index 0? drop from the dot      cut at the FIRST space, if any
+          else strip EVERY space                    then drop from the LAST dot, if past 0
+
+    `blobs 2.tif` is `blobs2` under the first and `blobs` under the second. Nothing in the
+    effect reference distinguishes them: every slice of both specimens carries a label, so
+    `:272` never reaches the counter this feeds.
+
+    `index>0` at `:325` and not `index>-1` as at `:322`, so a title that *begins* with a dot
+    keeps it — the same one-character asymmetry `ImagePlus.getShortTitle` has at `:1181`.
+    """
+    title = imp.title                                        # :320
+    index = title.find(" ")                                  # :321
+    if index > -1:                                           # :322
+        title = title[:index]                                # :323
+    index = title.rfind(".")                                 # :324
+    if index > 0:                                            # :325
+        title = title[:index]                                # :326
+    return title                                             # :327
+
+
+def _new_image(title, plane):
+    """`new ImagePlus(String, ImageProcessor)` over ADR 0007's `Plane`.
+
+    `montage_maker._new_image`'s three lines, needed here for the same constructor and kept
+    local for the same reason: `ImagePlus(String,ImageProcessor)` takes the processor's colour
+    model and its display range through `setProcessor` (`ImagePlus.java:2909-2925`), and both
+    are fields on the `Plane`, so a slice of an inverting-LUT stack comes out of this loop
+    still inverted.
+    """
+    from pyfiji.ij1.lut import Lut
+
+    luts = None if plane.palette is None else [Lut(plane.palette, plane.dmin, plane.dmax)]
+    imp = image_plus.ImagePlus.from_array(title, plane.pixels,
+                                          image_type=plane.image_type, luts=luts)
+    if luts is None and plane.dmin is not None:
+        imp.set_display_range(plane.dmin, plane.dmax)
+    return imp
 
 
 def _blank(stack):
@@ -668,28 +837,23 @@ def _blank(stack):
 
 #: The three rows, all of them props entries — `Image ▸ Stacks` is built from `IJ_Props.txt`
 #: and none of the three is one of `Menus.java`'s imperative rows. Two here and one in
-#: `MENU_GAPS`, because no module may declare a label in both (`executer._register_module`).
+#: `MENU_GAPS` until [#501](https://github.com/aseeber/PyFiji/issues/501); all three here now,
+#: and the module declares no `MENU_GAPS` at all.
 MENU_ROWS = {
     "Add Slice": "add",                                     # IJ_Props.txt:147
     "Delete Slice": "delete",                               # IJ_Props.txt:148
+    "Stack to Images": "toimages",                          # IJ_Props.txt:154
 }
 MENU_COMMAND = StackEditor
 
-#: Both of `MENU_ROWS`' labels run. A label in `MENU_ROWS` and not here classifies as
-#: `an unbuilt arm` and stays in the backlog (`command_survey.classify_row`).
+#: All three of `MENU_ROWS`' labels run as of
+#: [#501](https://github.com/aseeber/PyFiji/issues/501), where two did. A label in
+#: `MENU_ROWS` and not here classifies as `an unbuilt arm` and stays in the backlog
+#: (`command_survey.classify_row`).
 BUILT_LABELS = tuple(MENU_ROWS)
 
-#: `Stack to Images`, and it is the **third** row waiting on `ij.gui.ImageWindow.close` —
-#: `ij1/commands.py`'s `close` and `close-all` are the other two, and all three were named
-#: from different files without knowing about each other. See `convert_stack_to_images`.
-MENU_GAPS = {
-    "Stack to Images": (
-        "ij.gui.ImageWindow.close, which takes an image window off the screen "
-        "(ImageWindow.java:415-466). StackEditor.convertStackToImages opens one window per "
-        "slice and then closes the source's at :304-306, and its recorded cell is "
-        "nimg=2>18 — seventeen opened and one taken away — so a transcription that stopped "
-        "at the last show() would leave a window on the screen and still match sixteen of "
-        "the cell's seventeen keys. File > Close and File > Close All name the same method; "
-        "this row clears imp.changes first (:303), so like Close All it needs the teardown "
-        "and never the YesNoCancelDialog save prompt at ImageWindow.java:438"),
-}
+#: ~~`MENU_GAPS`~~ is gone as of [#501](https://github.com/aseeber/PyFiji/issues/501), which
+#: is the first time this module has declared no gap at all. `Stack to Images` was the third
+#: of four rows waiting on `ij.gui.ImageWindow.close`; that ticket built the method, and
+#: building it was **not** what made this row run — the other seventy lines had to be written
+#: too, and the ticket wrote them. The reading is in `convert_stack_to_images`.

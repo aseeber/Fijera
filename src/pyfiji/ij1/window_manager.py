@@ -473,12 +473,23 @@ class WindowManagerState:
 
         Not transcribed: `:400-401`'s `frontTable` clear, which is `WindowManager`'s
         front-window search — this class's docstring names it as absent and it has no reader
-        here — and `:403`'s `setWindow(null)`, the same absence one field over.
-        `remove_image` above is the image half and is a different method in ij1 as well as
-        here; `:391-392`'s `ImageWindow` arm is what routes to it.
+        here. `remove_image` above is the image half and is a different method in ij1 as well
+        as here; `:391-392`'s `ImageWindow` arm is what routes to it.
+
+        **`:403`'s `setWindow(null)` came due at
+        [#501](https://github.com/aseeber/PyFiji/issues/501)** and was ~~*"the same absence
+        one field over"*~~ until then. `Commands.close` is `frontWindow`'s first reader in
+        this port — `WindowManager.getActiveWindow()` at `Commands.java:81` — and it picks an
+        arm of a five-way ladder from it. Without this line a `Results` window that had been
+        closed would still be the front window, and the next `File ▸ Close` would take the
+        `TextWindow` arm and close it a second time instead of closing an image. The line is
+        **outside** ij1's `if (index>=0)`, so it fires even for a window that never
+        registered; `ImageWindow.close` reaches the same statement down the other arm and
+        calls `set_window(None)` for itself.
         """
         if win in self._non_image:                            # :394, :396
             self._non_image.remove(win)                       # :398
+        self.set_window(None)                                 # :403
 
     def get_all_non_image_windows(self):
         """`getAllNonImageWindows()`, WindowManager.java:208-218 — the registered windows.
@@ -558,12 +569,29 @@ class WindowManagerState:
 
         A property rather than a method for `current_image`'s reason: it reads a field and
         answers a question, and the module docstring's arrangement is that such a read looks
-        like an attribute. **Nothing in this port reads it yet** — ij1's readers are
-        `IJ.getInstance`-adjacent window bookkeeping and the `Window` menu's own rows, both
-        still fog on the map — and it is here because `set_window` has to write *somewhere*
-        for the write to be the statement. `options.py`'s ruling again.
+        like an attribute. ~~*"Nothing in this port reads it yet"*~~ — `get_active_window`
+        below is the same field under ij1's other accessor and
+        [#501](https://github.com/aseeber/PyFiji/issues/501) gave *that* one a reader. This
+        one still has none, and the two are separate methods in ij1 for a reason Python does
+        not have: `getFrontWindow` is declared to return a `Frame` and `getActiveWindow` a
+        `Window`, which is the same split `_front_window` collapses.
         """
         return self._front_window                             # :155
+
+    def get_active_window(self):
+        """`getActiveWindow()`, WindowManager.java:141-144 — `return frontWindow`.
+
+        **`Commands.close` is its one reader in ij1 and its one reader here**
+        (`Commands.java:81`), and what it reads it for is to pick between five arms — so this
+        is the field's first consumer since #406 put a writer on it.
+
+        A method and not a property, unlike `front_window` above, because that is how the
+        pair reads at the two call sites: ij1 declares one `getFrontWindow()` returning a
+        `Frame` and one `getActiveWindow()` returning a `Window`, and collapsing both to one
+        attribute would lose the fact that `Commands.close` is asking the *wider* question —
+        it goes on to test the answer against `PlugInDialog`, which is not a `Frame` at all.
+        """
+        return self._front_window                             # :143
 
     # -- lookup by title, WindowManager.java:524-550 ------------------------
     def get_window(self, title):

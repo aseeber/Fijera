@@ -278,10 +278,16 @@ class CompositeConverter:
             # `win!=null?win.getLocation():null`), and `:33` does nothing else with the
             # value. So the test below is `:30` and `:33` together, and asking the handle
             # for a number first could only fail — `ImagePlus.win` is held *opaquely*
-            # (`get_window`: a nine-method protocol two unrelated classes implement, and a
-            # field a caller may set directly), and a first draft that read `bounds()` off
+            # (`get_window`: a thirteen-member protocol two unrelated classes implement, and
+            # a field a caller may set directly), and a first draft that read `bounds()` off
             # it died with `TypeError` on `tests/test_converter_rows.py`'s stub, whose
             # `bounds` is a tuple.
+            #
+            # **What a stub must now carry is `close()`**, since
+            # [#501](https://github.com/aseeber/PyFiji/issues/501): `imp.hide()` at `:37` and
+            # `:71` is `win.close(); win = null` in ij1, so both arms below call into the
+            # handle before they refuse. Reading a *number* off it is still what this
+            # paragraph rules out; making the one call ij1 makes is not the same thing.
             slice_no = imp.current_slice                            # :31
             imp2 = make_composite(imp)                              # :32
             if win is not None:                                     # :30, :33

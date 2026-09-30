@@ -16,10 +16,21 @@ BOTH ROWS END AT THE SAME STATEMENT AND ONLY ONE CELL CAN SEE IT
 `new StackWindow(imp2)` is `:229` and `:311` — one statement per row, and in both it is
 reached with `imp2 == imp` for an image that already has a window. That is ij1's *replacing*
 constructor: `ImageWindow.java:107-131` builds a second window over the same `ImagePlus`,
-`WindowManager.addWindow`s it, and then **closes the first** at `:125`. PyFiji has the manager
-half of that close (`ImagePlus.close`) and not the screen half, which is
-`ij.gui.ImageWindow.close` — the mechanism `File ▸ Close`, `File ▸ Close All` and
-`Image ▸ Stacks ▸ Stack to Images` already wait on.
+`WindowManager.addWindow`s it, and then **closes the first** at `:125`.
+
+~~*"PyFiji has the manager half of that close and not the screen half, which is
+`ij.gui.ImageWindow.close`"*~~ — it has both as of
+[#501](https://github.com/aseeber/PyFiji/issues/501), and **this row still refuses**, which is
+the reading that ticket left here. The close was never the smaller half: `:107-131` is
+twenty-five statements of which the close is one, and the other twenty-four are a second
+window built over a live image — the canvas inherited (`:111`) or re-fitted (`:109`), the
+location taken from the window about to go (`:112-113`), `pack`/`show` before rather than
+after registration (`:114-119`), and `changes` saved and restored around the close
+(`:122-126`) so that the window it destroys provably cannot prompt. Both of this port's
+window classes construct over an image that has **no** window; there is no arm to extend.
+So the mechanism is now `ij.gui.ImageWindow's replacing constructor`, named for the
+constructor and not for `ij.gui.StackWindow`, whose own two lines `ui/stack_window.py`
+already is.
 
 `ij1/channel_splitter.py`'s rule is what separates the two rows, and it is quoted here because
 it was written one submenu over for exactly this shape: *"What made #388's row refuse was that
@@ -39,13 +50,16 @@ message, so the divergence is not one this row's oracle can see."*
   That guard is transcribed and it is the measured click. The arm that reaches the replacement
   is named where it is, in `convert_hs_to_stack`.
 
-SO THE SUBMENU COSTS NO NEW MECHANISM NAME
-==========================================
+SO THE SUBMENU COST NO NEW MECHANISM NAME, AND THEN IT COST ONE
+===============================================================
 `ij.gui.ImageWindow.close` was already in `command_survey.MECHANISM_NAMES` with three rows
-behind it; this ticket makes it four and adds nothing to the vocabulary. Worth saying because
-the queue's own rule is that a newly-named mechanism must be declared
-([#148](https://github.com/aseeber/PyFiji/issues/148)) — the interesting case is the one where
-a whole submenu's refusal turns out to be a queue that already exists.
+behind it; #317 made it four and added nothing to the vocabulary, and the interesting case was
+said to be the one where a whole submenu's refusal turns out to be a queue that already
+exists. [#501](https://github.com/aseeber/PyFiji/issues/501) built that queue's method and
+**this row is one of the two it did not free**, so the vocabulary grows here after all —
+one ticket late, and for the reason the queue's own rule exists
+([#148](https://github.com/aseeber/PyFiji/issues/148)): a row filed under a name that is not
+quite its own is invisible until the name lands.
 
 THE MACRO-FORK TABLE'S ARM IS ONE NO COMMITTED SPECIMEN CAN REACH
 =================================================================
@@ -94,15 +108,18 @@ ORDERS = ("xyczt(default)", "xyctz", "xyzct", "xyztc", "xytcz", "xytzc")
 #: `gel_analyzer._refuse` states, kept without a helper so that the `raise` stays at the
 #: statement it describes (`tools/port_barrier.py` reads `def`s, not call chains).
 WINDOW_REPLACEMENT_ABSENT = (
-    "ij.gui.ImageWindow.close, which takes an image window off the screen "
-    "(ImageWindow.java:415-466). HyperStackConverter.java:229 hands an image that already "
-    "has a window to the replacing constructor at ImageWindow.java:107-131, which builds a "
-    "second window over it and closes the first at :125 -- and that close is where the row's "
-    "only measured effect comes from: Stack to Hyperstack...'s cell moves undo=1>0 and "
-    "nothing else (command-effects.tsv:209, both specimens), so a transcription that stopped "
-    "in front of the swap would match none of the one key the cell moved. "
-    "ij1/image_plus.close does the manager half of the same method, which is what "
-    "File > Close, File > Close All and Image > Stacks > Stack to Images already wait on")
+    "ij.gui.ImageWindow's replacing constructor, ImageWindow.java:107-131 -- the arm a "
+    "second window built over an image that already has one takes. "
+    "HyperStackConverter.java:229 is new StackWindow(imp2) on exactly such an image, and "
+    "the twenty-five statements under it inherit the old canvas (:111) or re-fit a new one "
+    "(:109), take the outgoing window's location (:112-113), pack and show before "
+    "registering (:114-119), and save and restore imp.changes around previousWindow.close() "
+    "(:122-126) so the window being destroyed cannot prompt. Both of this port's window "
+    "classes construct over an image with no window, so there is no arm to extend. Undo is "
+    "the row's whole measured effect -- Stack to Hyperstack...'s cell moves undo=1>0 and "
+    "nothing else (command-effects.tsv:209, both specimens) -- and all three of that "
+    "constructor's Undo.reset() call sites are inside it: WindowManager.java:48 twice, "
+    "through :104's addWindow and :131's setCurrentWindow, and :431 through the close")
 
 
 def is_composite(imp) -> bool:
@@ -373,9 +390,11 @@ MENU_ROWS = {
 }
 MENU_COMMAND = HyperStackConverter
 
-#: The row that refuses, and it is the **fourth** waiting on `ij.gui.ImageWindow.close` —
-#: `ij1/commands.py`'s `close` and `close-all` and `ij1/stack_editor.py`'s `Stack to Images`
-#: are the other three. No module may declare a label in both tables
+#: The row that refuses, and since [#501](https://github.com/aseeber/PyFiji/issues/501) it is
+#: the only label in the tree naming the *replacing constructor*, which is where the
+#: twenty-four statements beside `ImageWindow`'s teardown are. Three other labels used to sit
+#: beside it under one name; all three run now, out of `ij1/commands.py` and
+#: `ij1/stack_editor.py`. No module may declare a label in both tables
 #: (`executer._register_module`), which is why this class's two rows are split across them.
 MENU_GAPS = {
     "Stack to Hyperstack...": WINDOW_REPLACEMENT_ABSENT,   # IJ_Props.txt:186 hyperstacks02

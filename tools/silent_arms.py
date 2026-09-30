@@ -1085,7 +1085,34 @@ POPULATION_FLOOR = 350
 #: wanted — a rise bigger than the labels freed — has an opposite it did not name. Both are
 #: uninformative and for opposite reasons, which is worth having written down before a later
 #: ticket reads a +1 against a seven-row landing as evidence the landing was small.
-ROW_EXPOSURE = 134
+#: **134 -> 140 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, three rows
+#: started running and the bound moved by **six** — which is the *informative* case the #493
+#: entry above asked for (a rise bigger than the number of labels freed) arriving for the first
+#: time, and its cause is not any of the three rows.
+#:
+#: Five of the six are `ij1/commands.py` joining the population at all, and it joins on **one
+#: sentence**: `close_all`'s docstring names `Prefs.closingAll` as an absence and argues why —
+#: its one reader in ij1 is `WindowManager.removeImageWindow:420`, whose two branches this
+#: port's reduced registry answers a third way. That one `inline` marker brings all ten of the
+#: module's rows into the scan, five declared in `MENU_GAPS` and five not, and **three of those
+#: five have run since #15, #43 and #93**: `Undo`, `Open...` and `Image...` entered the blind
+#: spot on a commit that did not touch them. §466's *"one docstring sentence, fourteen exposed
+#: rows"* is the precedent; what is new is that the sentence was written by the same ticket
+#: whose rows the number is being read against, so a reader comparing +6 to three freed labels
+#: gets no information about either.
+#:
+#: The sixth is `Stack to Images` moving from `declared` to `undeclared` — the one row this
+#: landing actually put in the blind spot, and it is there because `ij1/stack_editor.py` now
+#: declares **no** `MENU_GAPS` at all. §523's entry recorded that module exposing two of three
+#: rows when its first two landed; this completes it at three of three, which is what a module
+#: whose absences are named and whose gap table is empty looks like when every row it backs
+#: works.
+#:
+#: So both of this ledger's uninformative shapes have now been met by an informative one that
+#: is uninformative for a third reason: **the bound moved because a new sentence was written,
+#: not because a row changed state.** The three states a landing can put this number in are
+#: complete, and none of them is evidence about the landing.
+ROW_EXPOSURE = 140
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

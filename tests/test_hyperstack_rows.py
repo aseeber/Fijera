@@ -134,8 +134,15 @@ def test_the_undo_term_is_produced_by_the_swap_and_by_nothing_above_it():
     assert not [s for s in sites if s[0] == "HyperStackConverter.java"]
 
 
-def test_the_refused_row_names_the_mechanism_three_other_rows_already_name():
-    """No new name: `ij.gui.ImageWindow.close` goes from three rows to four.
+def test_the_refused_row_is_the_only_one_left_and_it_names_the_constructor():
+    """~~*"No new name: `ij.gui.ImageWindow.close` goes from three rows to four"*~~ — #317
+    cost the vocabulary nothing and [#501](https://github.com/aseeber/PyFiji/issues/501)
+    charged it one ticket later, which is what that entry was being read for.
+
+    That ticket built the close. Three of the four rows ran and this one did not, because what
+    it waits on is the other twenty-four statements of `ImageWindow.java:107-131` — so the
+    name it carries now is `ij.gui.ImageWindow's replacing constructor`, and the sentence must
+    not mention the built method at all.
 
     The queue is asked rather than the module, because what matters is that the *survey*
     recognises the sentence — a refusal naming a mechanism outside `MECHANISM_NAMES` makes
@@ -146,12 +153,14 @@ def test_the_refused_row_names_the_mechanism_three_other_rows_already_name():
     import command_survey
 
     executer.register_menu_rows()
+    assert not [label for label, sentence in executer.MECHANISM_GAPS.items()
+                if "ImageWindow.close" in sentence]
     waiting = {label for label, sentence in executer.MECHANISM_GAPS.items()
-               if "ImageWindow.close" in sentence}
-    assert waiting == {"Close", "Close All", "Stack to Images", "Stack to Hyperstack..."}
+               if "replacing constructor" in sentence}
+    assert waiting == {"Stack to Hyperstack..."}
     named = command_survey.mechanism_named(
         hyper_stack_converter.WINDOW_REPLACEMENT_ABSENT)
-    assert named == "ij.gui.ImageWindow.close"
+    assert named == "ij.gui.ImageWindow's replacing constructor"
 
 
 # ===========================================================================
@@ -214,7 +223,7 @@ def test_the_replacing_arm_refuses_with_the_rows_own_sentence(monkeypatch):
     src.show()
     assert src.get_window() is not None and not src.composite
     WindowManager.set_current_image(src)
-    with pytest.raises(NotTranscribed, match=r"ImageWindow\.close"):
+    with pytest.raises(NotTranscribed, match=r"replacing constructor"):
         hyper_stack_converter.HyperStackConverter().run("hstostack")
     assert (hyper_stack_converter.WINDOW_REPLACEMENT_ABSENT
             == executer.MECHANISM_GAPS["Stack to Hyperstack..."]), (

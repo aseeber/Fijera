@@ -865,12 +865,13 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     assert "Edit..." not in live
     assert "Startup Macros..." in live
     assert "Interactive Interpreter..." in live
-    # **126 when this ticket landed and 120 since
-    # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which freed six `File ▸ Save As`
-    # rows this class has nothing to do with. The figure is a whole-queue total, so it moves
-    # under any landing; what belongs to *this* ticket is the seven absences above and the two
+    # **126 when this ticket landed, 120 after
+    # [#494](https://github.com/aseeber/PyFiji/issues/494)'s six `File ▸ Save As` rows and
+    # 117 after [#501](https://github.com/aseeber/PyFiji/issues/501)'s three**, none of which
+    # this class has anything to do with. The figure is a whole-queue total, so it moves under
+    # any landing; what belongs to *this* ticket is the seven absences above and the two
     # survivals, and those are asserted by name for exactly that reason.
-    assert len(live) == 120
+    assert len(live) == 117
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -929,8 +930,16 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     """`tools/silent_arms.py`'s `ROW_EXPOSURE` — an upper bound on rows that run past a
     named absence, which is what a landing of seven rows over a class with seven named
-    absences moves."""
-    assert silent_arms.ROW_EXPOSURE == 134
+    absences moves.
+
+    **133 -> 134 here and 134 -> 140 at
+    [#501](https://github.com/aseeber/PyFiji/issues/501)**, and the second move is a reading of
+    the first: this ticket's +1 against seven freed rows was the *insensitive* case, and that
+    one's +6 against three is the opposite one — five of its six are `ij1/commands.py` entering
+    the population on a single new sentence, and three of those rows have run since #15, #43
+    and #93. A whole-tree bound moves under any landing; the one this ticket owns is the +1 and
+    the reason for it, which is why that reason is the docstring above and not the number."""
+    assert silent_arms.ROW_EXPOSURE == 140
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

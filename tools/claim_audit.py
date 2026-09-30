@@ -461,15 +461,29 @@ TRIAGE = (
 #: Worth one line because it is the **first** movement here caused by paying a mechanism
 #: rather than by naming one: eighteen rows left the queue and two of them arrived in this
 #: census on the way out. A ticket that discharges work can raise this number honestly.
+#: **62 -> 61 at [#501](https://github.com/aseeber/PyFiji/issues/501), and the ticket did not
+#: move it — it found it already there.** The derived census read 61 on the commit before that
+#: ticket as well as after, with the per-idiom table printing `waits on #N ... <-- was 12`, so
+#: the ceiling had been one too high for at least a landing and the report had been saying so
+#: on every run. Measured both sides rather than assumed: the candidate *sets* are identical,
+#: element for element, across #501's whole diff.
+#:
+#: That is this file's own rule arriving on this file's own number. The ceiling exists because
+#: *a debt nobody re-reads is a debt that becomes a lie*, and a ceiling that sits one above
+#: the tree is the cheapest version of that lie — it admits a candidate nobody can point at,
+#: and it does it while `--check` stays green, because the assertion is `<=`. The `<-- was`
+#: marker is the instrument that catches it and the only thing it needs is somebody reading it.
+#: Lowered here so the next sentence that trips an idiom costs a decision rather than being
+#: absorbed.
 TRIAGE_ADMITS = {
     _DEFER: 38,
-    "waits on #N": 12,
+    "waits on #N": 11,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 62
+TRIAGE_CEILING = 61
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.

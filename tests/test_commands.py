@@ -62,14 +62,17 @@ ROWS = {r["label"]: r for r in cs.effects()}
 #: `test_the_seven_gap_labels_are_the_command_tables_own` derives the same pairing out of
 #: `menus.get_commands()` and fails if this and the table come apart.
 GAPS = {
-    "Close": "close",
-    "Close All": "close-all",
     "Save": "save",
     "Revert": "revert",
     "Quit": "quit",
     "Put Behind [tab]": "tab",
     "Startup Macros...": "startup",
 }
+
+#: The two of #305's seven that [#501](https://github.com/aseeber/PyFiji/issues/501) landed —
+#: `label -> argument`, derived against the command table beside `GAPS` in §2 so that the
+#: partition of this class's rows is asserted rather than split by hand.
+LANDED = {"Close": "close", "Close All": "close-all"}
 
 
 # ---------------------------------------------------------------------------
@@ -87,7 +90,7 @@ def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
     equals = set(re.findall(r'cmd\.equals\("([^"]+)"\)', RUN_BODY))
     assert len(equals) == 11, "ij1's own count of equality arms"
     built = set(commands.MENU_ROWS.values())
-    assert built == {"undo", "open", "new"}
+    assert built == {"undo", "open", "new", "close", "close-all"}
     # `ij` is the one argument with no menu row, so it is in neither table and in the chain.
     assert equals == built | set(commands.NOT_TRANSCRIBED) | {"ij"}
     assert "ij" not in commands.NOT_TRANSCRIBED, (
@@ -189,8 +192,12 @@ def test_the_other_class_called_commands_is_told_apart_by_a_title_string():
 # 2. the registry, in both directions
 # ---------------------------------------------------------------------------
 
-def test_the_seven_gap_labels_are_the_command_tables_own():
+def test_the_gap_labels_are_the_command_tables_own():
     """PyFiji invents no label, asserted at the unit `MENU_GAPS` is keyed on.
+
+    Seven labels at #305 and **five** since
+    [#501](https://github.com/aseeber/PyFiji/issues/501); the two that left are derived here
+    too, out of the same table, so a row that ran cannot quietly leave both tables at once.
 
     The pairing above is re-derived out of `menus.get_commands()` rather than compared to a
     list, so a key spelled from memory fails here — which is the failure mode `Put Behind
@@ -200,19 +207,21 @@ def test_the_seven_gap_labels_are_the_command_tables_own():
     `Menus` parses out.
     """
     table = menus.get_commands()
-    derived = {}
+    derived, landed = {}, {}
     for label, entry in table.items():
         found = re.fullmatch(r'ij\.plugin\.Commands\("([^"]+)"\)', entry)
-        if found and label not in commands.MENU_ROWS:
-            derived[label] = found.group(1)
+        if not found:
+            continue
+        (landed if label in commands.MENU_ROWS else derived)[label] = found.group(1)
     assert derived == GAPS
+    assert {k: v for k, v in landed.items() if k in LANDED} == LANDED
     assert set(commands.MENU_GAPS) == set(GAPS)
     assert all(commands.MENU_GAPS[label] == commands.NOT_TRANSCRIBED[arg]
                for label, arg in GAPS.items())
 
 
 def test_every_gap_sentence_names_exactly_one_declared_mechanism():
-    """The closed vocabulary, at this class's seven rows.
+    """The closed vocabulary, at this class's five remaining rows.
 
     `command_survey --check` asks this of the whole tree and would go red on a sentence naming
     nothing; what it cannot ask is that a sentence name only **one**, which is the property
@@ -226,25 +235,32 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
         assert len(matched) == 1, (label, matched)
         named[label] = matched[0]
     assert named == {
-        "Close": "ij.gui.ImageWindow.close",
-        "Close All": "ij.gui.ImageWindow.close",
         "Save": "ij.gui.MultiLineLabel",
         "Revert": "ij.io.FileOpener",
         "Quit": "ImageJ.quit",
         "Put Behind [tab]": "IJ.selectWindow",
         "Startup Macros...": "a non-image top-level window",
     }
-    # Six names for seven rows, and the two that share one are §3.3's split: `Close` needs
-    # the save prompt inside `ImageWindow.close` and `Close All` provably cannot reach it.
+    # Five names for five rows now. ~~*"Six names for seven rows, and the two that share one
+    # are §3.3's split"*~~ — that pair was `Close` and `Close All`, and
+    # [#501](https://github.com/aseeber/PyFiji/issues/501) both landed them and disproved the
+    # split: the save prompt `Close` was said to need is unreachable for *both*, because
+    # `ImageWindow.java:426`'s leading disjunct is `ij==null`. So this class no longer has two
+    # rows sharing a name, and the one property that made sharing interesting was wrong.
     #
     # **`Save`'s name moved at [#482](https://github.com/aseeber/PyFiji/issues/482)**: the
     # chooser it used to spell is built, and what the row waits on now is the newline in
     # `FileSaver.java:55`'s `addMessage`. The count of distinct names is asserted outright
     # beside the subtraction, because the subtraction was never about which two names this
     # class happened to be filed under.
-    assert len(set(named.values())) == 6
+    assert len(set(named.values())) == 5
     assert len(set(named.values()) - {"ij.gui.MultiLineLabel",
-                                      "a non-image top-level window"}) == 4
+                                      "a non-image top-level window"}) == 3
+    # And the two that landed are in neither table, which is the other direction of the same
+    # partition: a row cannot both run and name a mechanism.
+    for label in LANDED:
+        assert label not in commands.MENU_GAPS
+        assert label not in cs.live_refusals()
 
 
 def test_no_row_of_this_class_is_still_unanswered():

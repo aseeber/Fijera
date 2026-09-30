@@ -382,8 +382,29 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # test, so an editor always becomes the front window, which is `ij1/results_table.show`'s
     # case rather than `ui/text_window`'s. Three callers, three different guard readings, and
     # the list is sorted by path so a fifth arrives in place.
-    assert callers == ["ij1/results_table.py", "ui/editor.py", "ui/plug_in_frame.py",
-                       "ui/text_window.py"]
+    #
+    # **Two more through the public door with
+    # [#501](https://github.com/aseeber/PyFiji/issues/501), and both write `None`** — which is
+    # a use of this field none of the four above has. `WindowManager.java:403` is
+    # `setWindow(null)` at the bottom of `removeWindow`, *outside* its `if (index>=0)`, so it
+    # fires for a window that never registered as well as for one that did; the two
+    # `ImageWindow.close` implementations reach it down `removeWindow`'s image arm, and
+    # `ij1/window_manager.remove_window` reaches it down the other one — which is why the
+    # third writer below is inside the module itself and does not spell the public name.
+    #
+    # It came due because `Commands.close` is `getActiveWindow`'s first reader
+    # (`Commands.java:81`): a closed `Results` window left in this field would send the next
+    # `File ▸ Close` at a window that is already gone.
+    #
+    # So the field now has **six** callers under two readings — four that front a window and
+    # two that clear it — plus the manager's own line, and the clearing three arrived together
+    # because nothing read the field until the row that picks an arm from it.
+    assert callers == ["ij1/image_window.py", "ij1/results_table.py", "ui/editor.py",
+                       "ui/image_window.py", "ui/plug_in_frame.py", "ui/text_window.py"]
+    clearing = [p.relative_to(SRC).as_posix() for p in sorted(SRC.rglob("*.py"))
+                if "set_window(None)" in io.open(p, encoding="utf-8").read()]
+    assert clearing == ["ij1/image_window.py", "ij1/window_manager.py",
+                        "ui/image_window.py"]
 
 
 # ---------------------------------------------------------------- 8. the two committed cells

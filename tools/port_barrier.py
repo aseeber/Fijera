@@ -2031,6 +2031,27 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **thirteenth** relation between a raise and a row, and the only one where the row's freedom
 #: and the raise count are unconnected — because what the six rows were waiting on was a
 #: `FileInfo` assembly inside a method that keeps its refusal for four other callers.
+#: **All three unmoved with [#501](https://github.com/aseeber/PyFiji/issues/501)**, and it is
+#: the entry above's warning firing on the next landing: *a census figure that did not move is
+#: not evidence that nothing moved.* #494 held `REFUSING_DEFS` because there were no sides —
+#: the six rows it freed were call sites of a def that keeps its refusal. Here there are two
+#: sides and they cancel exactly:
+#:
+#:     new         none
+#:     new raise   ij1/image_window.raise_save_prompt  (whole-body)
+#:     gone        ij1/stack_editor.StackEditor.convert_stack_to_images  (whole-body)
+#:
+#: So 295 and 98 each read the same on both sides of a commit that moved one refusal from one
+#: module to another, and a reader comparing the two numbers would conclude nothing happened.
+#: The **fourteenth** relation between a raise and a row, and the first *exchange*: a row ran
+#: by its refusal being deleted, and a method that had no refusal gained one on the same
+#: commit — `ImageWindow.close`'s `:428-445` save prompt, which is dead code in this port
+#: (`image_window.HAS_APPLICATION` says why) and is written as a refusal rather than as a
+#: silence precisely because it is the line between asking a user and discarding their work.
+#:
+#: The two figures the tool prints and does not pin did move, 713/687 -> 717/693, and they are
+#: where this landing is visible: four more methods transcribed and six more that refuse below
+#: them, off one `ij.gui.ImageWindow.close` and the `ImagePlus.flush` under it.
 MODULES = 259               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees

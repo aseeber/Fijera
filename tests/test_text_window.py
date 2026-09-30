@@ -1005,10 +1005,27 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # where the method it flipped is one the same commit built and measured. The two
     # `FileSaver` arms are the plain case: both really do reach a refusal, at the four
     # formats `_refuse_format` still answers for.
-    assert census["refuses"] == 690, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **690 -> 693 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, three methods,
+    # and all three are **new** — `ADDED 4, REMOVED 0, MOVED 0`, the first landing in this
+    # ledger where nothing already counted changed verdict at all. The three are
+    # `ImageWindow.close`, `Commands.close` and `Commands.close_image`, and they read
+    # `refuses` while the two menu rows they answer **run**: the close's `:428-445` save
+    # prompt is transcribed as a refusal (`image_window.raise_save_prompt`) on an arm
+    # `image_window.HAS_APPLICATION` makes unreachable, and a census that answers per method
+    # cannot see that no input takes it. That is the `LUT_Editor` reading above arriving on
+    # three methods at once and from the other direction: there a *built* row's entry point
+    # was a refusal because one arm raises; here it is because a dead arm does.
+    #
+    # Worth separating from the `--check` pins, which did **not** move: `REFUSING_DEFS` and
+    # `WHOLE_BODY_REFUSALS` hold at 295 and 98 because `stack_editor.convert_stack_to_images`
+    # stopped being a whole-body raise on the same commit that added
+    # `image_window.raise_save_prompt`. So one landing moves this figure by three and that
+    # pair by zero, and neither number is wrong.
+    assert census["refuses"] == 693, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
-                                      "reached the window this class built, and 690 at #494")
-    assert census["unresolved"] == 4, "unmoved by all eight landings"
+                                      "reached the window this class built, 690 at #494, "
+                                      "and 693 at #501 with three new methods and no move")
+    assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
     # assertion above records leaving `refuses`. So this landing is the clean case the pair
@@ -1020,8 +1037,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # of this pair, two on the true side and one on the artefact's, which is the sharpest
     # single-class illustration of the fallback the pair has recorded — #493's two moves
     # cancelled across classes and this one splits within one.
-    assert census["built"] == 716, ("713 at #375, 713 at #493 (two moves that cancelled), "
-                                    "714 at #495 with NewPlugin.createTable, and 716 at #494")
+    # **716 -> 717 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, and the one
+    # method is `ImagePlus.flush` — the only one of that landing's four arrivals with no
+    # refusal under it, where the other three all reach `raise_save_prompt`. So the pair reads
+    # +1/+3 on a landing with no moves at all, which is a shape neither figure had recorded:
+    # every previous entry here is a method changing sides.
+    assert census["built"] == 717, ("713 at #375, 713 at #493 (two moves that cancelled), "
+                                    "714 at #495 with NewPlugin.createTable, 716 at #494, "
+                                    "and 717 at #501 with ImagePlus.flush")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"

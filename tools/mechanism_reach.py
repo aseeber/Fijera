@@ -535,7 +535,30 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the names that leave were standing in front of *nothing*. Read against #493 it is the
 #: sharper of the two readings: an asset that grows on a landing says the queue's vocabulary
 #: was hiding stopping points, and one that shrinks says it was not.
-DIGEST = "29a66e0096e3047b89f8cf8d1192fefde0940a6f0e3ef8dc945c4d7d6361eec6"
+#: **[#501](https://github.com/aseeber/PyFiji/issues/501) is the smallest re-derivation the
+#: asset has had and the first that is a one-for-one exchange**: 43 mechanisms x 6 readings on
+#: both sides, six rows out and six rows in, and every one of the other 252 byte-identical.
+#: `ij.gui.ImageWindow.close` left because it was built and
+#: `ij.gui.ImageWindow's replacing constructor` arrived in its place — the same class, a
+#: different member, and the one row of the four that the method landing did not free.
+#:
+#: The six-out-six-in shape is what separates this from all four entries above: #451 renamed
+#: and moved nothing, #378 and #494 only subtracted, #493 only added. A landing that leaves the
+#: row count unmoved while replacing a name says the mechanism was **mis-scoped** rather than
+#: hiding anything: one entry stood for two halves of one class, one half was the whole of what
+#: three rows needed, and the fourth row needed the other half all along.
+#:
+#: **And one entry was proposed, derived, and withdrawn by this file's own `--check`.**
+#: `Image ▸ Stacks ▸ Stack to Images` was going to be re-filed under
+#: `StackEditor.convertStackToImages` — the refusing class's own method, which is
+#: `ResultsTable.setDefaultHeadings`' accepted shape — and the `class`-reading clause fired:
+#: it ruled out **419 of 424** rows where the clause requires zero, because
+#: `ij.plugin.StackEditor` is a leaf plugin outside ij1's giant strongly-connected component
+#: and nothing in the tree calls it. Every site this table has ever named lives in the blob, so
+#: the reading's tautology had never been tested from outside it. The row was built instead,
+#: and the finding is kept in `command_survey.MECHANISM_NAMES`: **a mechanism is something
+#: other code reaches**, and the `class` clause is where that stops being a style note.
+DIGEST = "b0dc505184e62cb410750f1c173c5ba62693d454e6b52b4952c10a562a48c4ee"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -871,15 +894,24 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.gui.Overlay", "setLabelColor"),                  # Overlay.java:397
         ("ij.gui.Overlay", "setLabelFont"),                   # Overlay.java:405,409
     }),
-    # `File ▸ Close` and `File ▸ Close All`,
-    # [#305](https://github.com/aseeber/PyFiji/issues/305). **One method, and the one method
-    # is the point**: `ImageWindow`'s other 60-odd are the frame, the canvas and the sliders,
-    # and PyFiji builds a great deal of that (`ij1/image_window.py`, `ui/image_window.py`).
-    # What no file here has is the *teardown* — the save prompt, the `removeWindow` and the
-    # location write-back — so the site is `close` alone and naming the class would have
-    # priced two windows PyFiji already draws at two rows.
-    "ij.gui.ImageWindow.close": frozenset({
-        ("ij.gui.ImageWindow", "close"),                      # ImageWindow.java:415
+    # ~~`ij.gui.ImageWindow.close`~~ was here from
+    # [#305](https://github.com/aseeber/PyFiji/issues/305) until
+    # [#501](https://github.com/aseeber/PyFiji/issues/501) built it. Its note said *"the site
+    # is `close` alone and naming the class would have priced two windows PyFiji already draws
+    # at two rows"*, and the two entries that replace it are the two halves that reading
+    # split into: one row needs a different **method of the same class**, and one needs a
+    # different **method of the row's own class**.
+    #
+    # `Image ▸ Hyperstacks ▸ Stack to Hyperstack...`. **The constructor, and it is the one
+    # entry in this table seeded on `<init>` for a class PyFiji has two implementations of.**
+    # `ImageWindow`'s replacing arm (`:107-131`) is reached only by constructing over an image
+    # that already has a window, so there is no method name to seed: `HyperStackConverter.java
+    # :229` writes `new StackWindow(imp2)` and the arm is inside the superclass constructor it
+    # delegates to. Seeding `ij.gui.StackWindow`'s constructor instead would make every
+    # `new StackWindow` in ij1 read as reaching this, which is a great many rows that open an
+    # ordinary stack window and reach nothing of the sort.
+    "ij.gui.ImageWindow's replacing constructor": frozenset({
+        ("ij.gui.ImageWindow", "<init>"),                     # ImageWindow.java:68
     }),
     # `File ▸ Revert`, same ticket. **The constructor as well as the method**, and here that
     # is not the usual instinct but a reading: `revert` is `new FileOpener(fi).revertToSaved
@@ -1482,7 +1514,51 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: to call `ImagePlus.close` a barrier — which happens the day `ij.gui.ImageWindow.close` is
 #: built and every refusal below that `def` is paid — or the row runs. Both retire this pair,
 #: and the eleven other candidates the same probe found are where the next one is read off.
-SEALED_KEEPS = ("Close All", "ij.gui.ImageWindow.close")
+#:
+#: **AND IT MOVED A THIRD TIME, AT [#501](https://github.com/aseeber/PyFiji/issues/501), WHICH
+#: IS THE FIRST TIME THE STATED CLAUSE IS WHAT RETIRED IT.** #482's pair left because the
+#: mechanism was renamed and #494's because the mechanism was retired from `SITES`; this one
+#: left the way the paragraph above said it would — the method was built, `File ▸ Close All`
+#: **runs**, and `ij.gui.ImageWindow.close` is no longer a `MECHANISM_NAMES` entry. Both of the
+#: two exits the clause named happened at once, which is not something the sentence
+#: anticipated: it offered them as alternatives.
+#:
+#: So the pair is `Process ▸ FFT ▸ Make Circular Selection...` and
+#: `GenericDialog.addSlider`, and the shape is the one all three predecessors had — the
+#: witness is
+#: `CircularRoiMaker.run > CircularRoiMaker.showDialog:28 > GenericDialog.addSlider:38`,
+#: `ij.plugin.CircularRoiMaker.showDialog` is the method the port transcribes and still
+#: refuses below (`port_barrier` calls it `refuses`), and the site is one hop *past* it,
+#: inside `ij.gui.GenericDialog` — a class this port builds a great deal of, which is the
+#: property that made `ij.gui.ImageWindow` a good host and makes this one one too: sealing at
+#: `transcribed` has something to lose.
+#:
+#: **THE SELECTION RULE GAINED A FOURTH CONDITION AND IT COMES FROM THE FIXTURE, NOT THE
+#: CLAUSE.** `Image ▸ Overlay ▸ Add Selection...` and `ij.gui.RoiProperties` satisfies
+#: everything the clause asks and was written in before the tests were run. It fails
+#: `tests/test_mechanism_reach.test_both_readings_catch_the_regression_independently`, whose
+#: whole argument is that one planted fault trips `sealed-keeps` **and** the second reading —
+#: two clauses sharing no input but the tree. That only happens when the pinned row is itself
+#: a **live refusal naming the pinned mechanism**, and `Add Selection...` is not: the queue
+#: files `Overlay Options...` under `ij.gui.RoiProperties` and files `Add Selection...`
+#: elsewhere. `Overlay Options...` in turn fails the discrimination, because its witness runs
+#: through `OverlayCommands.options`, which `transcribed` does not seal on.
+#:
+#: So the rejection reasons are now four, and the fourth is the sharpest: after `Gif...`'s
+#: dispatcher node, `Close`'s second route, and **being the mechanism's own row is not the
+#: property**, there is *and being the mechanism's own row is not enough either* — the pin
+#: needs a row that is both the queue's and the walk's, because the value of the pin is that
+#: two independent readings converge on it.
+#:
+#: Chosen from **8** pairs the probe found under the full shape: the row a live refusal whose
+#: `mechanism_named` is the pinned mechanism, a witness of seven hops or fewer, sealed and
+#: unsealed identical under `barrier`, deleted under `transcribed`, and deleted by sealing the
+#: single hop before the site — that last condition being what lets the fixture plant one node
+#: rather than two, which is why `Close` was rejected in the first place. The unconstrained
+#: probe finds 390, so the *"eleven other candidates"* the line above records was a narrower
+#: query and not a count of what exists. The clause retires when `GenericDialog.addSlider` is
+#: built or when `CircularRoiMaker.showDialog`'s refusals are paid.
+SEALED_KEEPS = ("Make Circular Selection...", "GenericDialog.addSlider")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob
