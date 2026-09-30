@@ -628,7 +628,15 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # `catch (Throwable)` as a silent success. A class is a `PlugInFilter` to `is_filter` the
     # moment it has a `setup`; whether its `run` can be *called* is a different question, and
     # this union is where the four rows that could not answer it joined.
-    assert len(filters) == 78
+    #
+    # **84 as of [#494](https://github.com/aseeber/PyFiji/issues/494)**, six rows, and they
+    # are the entry above's six siblings: `Raw Data...`, `LUT...`, `Text Image...`, `PGM...`,
+    # `BMP...` and `FITS...` are the same `ij.plugin.filter.Writer` at six other arguments.
+    # So the largest single arrival this union has had is the *second* largest arrival on one
+    # class, and neither of them is about the class — `is_filter` has said `Writer` is a
+    # filter since #89. What moves is which of its eleven labels the registry reaches, which
+    # is why this figure tracks rows and the predicate does not.
+    assert len(filters) == 84
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

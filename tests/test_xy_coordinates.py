@@ -706,17 +706,27 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # Where the eighteen went, by module, asserted as the four destinations rather than as a
     # count. `Save` and `Install... ` are not in `File ▸ Save As` and never were, which is
     # the spread this test was built to hold.
-    runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results..."}
+    # **Four ran until [#494](https://github.com/aseeber/PyFiji/issues/494) and ten do now**,
+    # which moves the *first* destination and not the spread: all six that joined are
+    # `ij.plugin.filter.Writer`'s, so the four modules below are still four and the labels
+    # outside `File ▸ Save As` are still where they were. The six are read off
+    # `writer.BUILT_ARMS` rather than typed, so this equality keeps tracking the partition
+    # rather than a moment of it.
+    runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results..."} | {
+        writer.LABELS[arg] for arg in writer.BUILT_ARMS}
+    assert len(runs) == 10
     for label in runs:
         entry = executer.COMMANDS[label]
         assert cs.is_built(entry[0], label), label
     assert set(writer.MENU_ROWS) | set(xy_writer.MENU_ROWS) | set(
         roi_writer.MENU_ROWS) | set(measurements_writer.MENU_ROWS) == runs
-    # `AVI... ` is the fifth: registered, reached, and refusing inside `write_image`.
+    # `AVI... ` is the fifth module: registered, reached, and refusing inside `write_image`.
     assert set(avi_writer.MENU_ROWS) == {"AVI... "} and avi_writer.BUILT_LABELS == ()
-    # The ten encoder rows, on nine names, none of them this one.
+    # The four encoder rows that are left, on four names, none of them this one — and the
+    # many-to-one is gone with `ij.io.ImageWriter`, so the counts are equal where they used
+    # to be ten and nine.
     encoders = {cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}
-    assert len(writer.MENU_GAPS) == 10 and len(encoders) == 9
+    assert len(writer.MENU_GAPS) == 4 and len(encoders) == 4
     assert None not in encoders
     # And the three that moved to names the table already had.
     assert cs.mechanism_named(executer.MECHANISM_GAPS["Save XY Coordinates..."]) == (

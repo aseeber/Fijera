@@ -94,11 +94,16 @@ from __future__ import annotations
 
 import os
 
-from pyfiji.ij1 import (composite_image, file_info as fi_mod, prefs, roi_encoder,
-                        tiff_encoder)
+import numpy as np
+
+from pyfiji.ij1 import (analyzer, bmp_writer, composite_image, file_info as fi_mod,
+                        fits_writer, image_writer, lut as lut_mod, pnm_writer, prefs,
+                        roi_encoder, text_encoder, tiff_encoder)
 from pyfiji.ij1.save_dialog import SaveDialog
 from pyfiji.ij1.calibration import CUSTOM
 from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.image_stack import stack_of
+from pyfiji.ij1.measurements import SCIENTIFIC_NOTATION
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.image_plus import (COLOR_256, COLOR_RGB, GRAY8, GRAY16, GRAY32,
                                    java_double_string)
@@ -478,12 +483,21 @@ class FileSaver:
         return self._refuse_format("save_as_jpeg")
 
     def save_as_bmp(self, path=None) -> bool:
-        """FileSaver.saveAsBmp, the dialog arm at `:397-403`, path arm at `:406-410`."""
+        """FileSaver.saveAsBmp, the dialog arm at `:397-403`, path arm at `:406-410`.
+
+        **Built by [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the path arm is
+        three statements: run the plugin, `updateImp`, `return true`. The `true` is
+        unconditional — `IJ.runPlugIn` returns the plugin and nobody reads it — so a
+        `BMP_Writer` that caught its own `IOException` and returned silently is reported to
+        the caller as a success. That is ij1's and it is why `bmp_writer.run` does not catch.
+        """
         if path is None:                                           # :398
             path = self.get_path("BMP", ".bmp")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_bmp")
+        bmp_writer.run(self.imp, path)                             # :407
+        self._update_imp(self.fi, fi_mod.BMP)                      # :408
+        return True                                                # :409
 
     def save_as_pgm(self, path=None) -> bool:
         """FileSaver.saveAsPgm, the dialog arm at `:417-424`, path arm at `:429-433`.
@@ -497,13 +511,19 @@ class FileSaver:
         *graymap*, decided one statement before the dialog and by the image. The dialog's
         **type** string is `PGM` either way, which is `:419`: the title says graymap for a
         colour image whose default name says pixmap.
+
+        **Built by [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the row it
+        opens is the only one of the six that changes the image it saved: `PNM_Writer`'s
+        16-bit arm resets the display range — see `ij1/pnm_writer.py`.
         """
         if path is None:                                           # :418-419
             extension = ".pnm" if self.imp.bit_depth() == 24 else ".pgm"
             path = self.get_path("PGM", extension)
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_pgm")
+        pnm_writer.run(self.imp, path)                              # :430
+        self._update_imp(self.fi, fi_mod.PGM)                       # :431
+        return True                                                 # :432
 
     def save_as_png(self, path=None) -> bool:
         """FileSaver.saveAsPng, the dialog arm at `:437-443`, path arm at `:446-450`."""
@@ -525,6 +545,11 @@ class FileSaver:
 
         The guard is duplicated on the path arm (`:465`), so a caller passing a path gets
         the same refusal before the writer is named. Transcribed as ij1 writes it, twice.
+
+        **Built by [#494](https://github.com/aseeber/PyFiji/issues/494)**, and building it
+        made the duplicated guard matter: `FITS_Writer:32-35` refuses 24-bit a **third** time,
+        under the title `ImageJ` rather than `FITS Writer`, and that third refusal is now
+        statically unreachable from this method rather than merely undescribed.
         """
         if not ok_for_fits(self.imp):                              # :455, :465
             return False
@@ -532,7 +557,9 @@ class FileSaver:
             path = self.get_path("FITS", ".fits")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_fits")
+        fits_writer.FitsWriter().run(self.imp, path)               # :466
+        self._update_imp(self.fi, fi_mod.FITS)                     # :467
+        return True                                                # :468
 
     def save_as_raw(self, path=None) -> bool:
         """FileSaver.saveAsRaw, the dialog arm at `:481-489`, path arm at `:492-525`.
@@ -544,14 +571,21 @@ class FileSaver:
         so that a runner which later supplies a dialog gets a tested branch, and it turns
         on `imp.getStackSize()` where `saveAsTiff()`'s turns on `fi.nImages` — two readings
         of the same quantity through two objects.
+
+        **Built by [#494](https://github.com/aseeber/PyFiji/issues/494)**, which is why this
+        method and `save_as_raw_stack` below are now two arms of one door rather than two
+        refusals with one sentence: `saveAsRaw(path)` at `:492-525` is the single-image half
+        and is reachable directly, with `fi.nImages = 1` as its **first statement** — so a
+        caller who hands a stack to this arm gets ij1's own `ClassCastException`, measured as
+        `docs/wayfinder/plain-writers-reference.tsv`'s `raw_st8_le` and left as it is.
         """
         if path is None:                                           # :482
             path = self.get_path("Raw", ".raw")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        if self.imp.stack_size() == 1:                             # :485-488
-            return self._refuse_format("save_as_raw")
-        return self._refuse_format("save_as_raw_stack")
+            if self.imp.stack_size() != 1:                         # :485-488
+                return self.save_as_raw_stack(path)
+        return self._write_raw(path, stack=False)                  # :492-525
 
     def save_as_text(self, path=None) -> bool:
         """FileSaver.saveAsText, the dialog arm at `:576-581`, path arm at `:584-607`.
@@ -561,13 +595,36 @@ class FileSaver:
         sets a comma delimiter only `if (path.endsWith(".csv")||path.endsWith(".CSV"))`
         (`:592-593`), so the default name the chooser offers is what decides the
         separator. `File ▸ Save As ▸ Text Image...` therefore writes CSV unless the user
-        renames the file in the dialog PyFiji does not have.
+        renames the file in the dialog PyFiji does not have. **The dialog is here now**, so
+        the sentence above is about the default rather than about an absence.
+
+        **Built by [#494](https://github.com/aseeber/PyFiji/issues/494)**, and it is one of
+        the two of the six with **no `updateImp` call at all** (`saveAsLut` is the other), so
+        `Text Image...` leaves `imp.changes` true where `Raw Data...`, `PGM...`, `BMP...` and
+        `FITS...` clear it. Measured over all 62 cases of
+        `docs/wayfinder/plain-writers-reference.tsv`'s `changes` column: a saved image that
+        still says it is unsaved, on two rows of one submenu.
+
+        `Analyzer.getPrecision()` and the `SCIENTIFIC_NOTATION` bit are read **here** and
+        negated into one argument (`:588-592`), so the encoder never learns that scientific
+        notation was asked for — it learns a negative precision, which is `IJ.d2s`' own
+        signal (`IJ.java:1007`).
         """
         if path is None:                                           # :577
             path = self.get_path("Text", ".csv")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_text")
+        cal = self.imp.calibration                                 # :587
+        precision = analyzer.get_precision()                       # :588
+        measurements = analyzer.get_measurements()                 # :589
+        if measurements & SCIENTIFIC_NOTATION:                     # :590-592
+            precision = -precision
+        encoder = text_encoder.TextEncoder(self.imp.processor(), cal, precision)   # :593
+        if path.endswith(".csv") or path.endswith(".CSV"):         # :594
+            encoder.set_delimiter(",")                             # :595
+        with open(path, "wb", buffering=DEFAULT_BUFFER_SIZE) as out:   # :596
+            encoder.write(out)                                     # :597
+        return True                                                # :606
 
     def save_as_lut(self, path=None) -> bool:
         """FileSaver.saveAsLut, the dialog arm at `:611-620`, path arm at `:623-663`.
@@ -584,6 +641,19 @@ class FileSaver:
         The path arm repeats the test twice more, on `getMapSize()` rather than on the
         type (`:626-633`) — 0 entries is the RGB case again and fewer than 256 is a LUT
         ij1 will not write — and both are behind the chooser.
+
+        **Built by [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the path arm's
+        two tests are not the dialog arm's one repeated: `getMapSize()==0` is the RGB case
+        again *by a different route* — `ImagePlus.createLut` over a `DirectColorModel`, which
+        `lut.create_lut` returns `None` for — and `mapSize<256` is a palette ij1 will not
+        write at all. The second has no caller in this tree, because nothing here produces a
+        sub-256 map through a menu, and it is transcribed because `LutLoader` can
+        (`ij1/lut_viewer.py`'s docstring names the same gap from the other side).
+
+        The `FileInfo` it builds is a **fresh** one (`:643-646`), not `self.fi`: 768 by 1,
+        `GRAY8` by default, `intelByteOrder` false by default — so the 768 bytes go through
+        `ImageWriter`'s 8-bit arm, in R-then-G-then-B blocks, and the one preference that
+        could have reordered them is not consulted.
         """
         if self.imp.image_type == COLOR_RGB:                       # :612
             self._error("RGB Images do not have a LUT.")           # :613
@@ -592,7 +662,89 @@ class FileSaver:
             path = self.get_path("LUT", ".lut")
             if path is None:                                       # a cancel: ij1's own
                 return False
-        return self._refuse_format("save_as_lut")
+        table = lut_mod.create_lut(self.imp)                       # :624
+        size = lut_mod.map_size(table)                             # :625
+        if size == 0:                                              # :626-629
+            self._error("RGB Images do not have a LUT.")
+            return False
+        if size < 256:                                             # :630-633
+            self._error("Cannot save LUTs with less than 256 entries.")
+            return False
+        entries = lut_mod.palette_bytes(table)                     # :634-636
+        pixels = np.concatenate([entries[:256, 0], entries[:256, 1],
+                                 entries[:256, 2]])                # :637-642
+        lut_fi = fi_mod.FileInfo(width=768, height=1,              # :643-646
+                                 pixels=pixels.reshape(1, 768))
+        with open(path, "wb") as out:                              # :651
+            image_writer.write(out, lut_fi)                        # :650-652
+        return True                                                # :662
+
+    def save_as_raw_stack(self, path) -> bool:
+        """FileSaver.saveAsRawStack, FileSaver.java:528-572 — **the arm with no dialog**.
+
+        The only one of the twelve with a single overload, so it is the one method a click
+        cannot reach: `saveAsRaw()`'s fork (`:485-488`) is its only caller in ij1 and it
+        always has a path by then. Handed a single image it writes nothing, logs *This is not
+        a stack* and returns false — `IJ.log`, not `IJ.error`, so nothing pops up and the
+        caller's `false` is the whole signal. `docs/wayfinder/plain-writers-reference.tsv`'s
+        `rawst_g8_le` is that cell: no file at all, and one line in the log.
+
+        The virtual-stack block at `:535-539` is transcribed and is **statically false** here
+        for ij1's own reason rather than a stand-in: `ImageStack.isVirtual` returns false on
+        the base class (`ImageStack.java:381-383`) and PyFiji has no `VirtualStack` subclass,
+        which `ij1/image_stack.py:695` already records. If one ever arrives,
+        `image_writer.write` refuses `fi.virtual_stack` by name and this line is what would
+        hand it one.
+        """
+        if self.fi.n_images == 1:                                  # :529
+            IJ.log("This is not a stack")                          # :530
+            return False
+        virtual = self.imp.stack_size() > 1 and stack_of(self.imp).is_virtual()   # :535
+        if virtual:                                                # :536-539
+            self.fi.virtual_stack = stack_of(self.imp)
+            if self.imp.get_property("AnalyzeFormat") is not None:  # :538
+                self.fi.file_name = "FlipTheseImages"
+        return self._write_raw(path, stack=True)                   # :541-571
+
+    def _write_raw(self, path, stack: bool) -> bool:
+        """`saveAsRaw:492-525` and `saveAsRawStack:541-571`, which are the same five statements.
+
+        Both set `intelByteOrder` from the preference, shift a signed-16-bit image down by
+        32768, hand the `FileInfo` to `ImageWriter`, shift it back and `updateImp(fi, RAW)`.
+        The single-image arm additionally pins `fi.nImages = 1` **before** anything else
+        (`:493`), which is what makes it throw rather than truncate when it is handed a stack.
+
+        **ij1 shifts the image's own `short[]` and shifts it back afterwards** (`:504-505`,
+        `:520-521`), and the restore is *below* the `catch` that returns false — so an
+        `IOException` on a signed-16-bit raw save leaves the open image's pixels 32768 lower
+        than they were. PyFiji shifts a copy on the way to the stream, so the bytes are ij1's
+        and that bug is not: a transcription that reproduced it would be corrupting a user's
+        image on a full disk. Named here, and in `docs/wayfinder/plain-writers-rows.md`, as
+        the one divergence this pair carries.
+
+        `Calibration.isSigned16Bit` is the test (`:500`), not the bit depth: a plain 16-bit
+        image writes its samples unshifted and one carrying ij1's `-32768, 1.0` pair writes
+        them shifted, which `raw_g16_le` and `raw_g16sig_le` are the same 70 bytes of.
+        """
+        if not stack:
+            self.fi.n_images = 1                                   # :493
+        self.fi.intel_byte_order = prefs.bit(prefs.INTEL_BYTE_ORDER_BIT)   # :494, :531
+        signed16 = self.imp.calibration.is_signed_16bit()          # :500, :542
+        pixels = self.fi.pixels
+        if signed16 and self.fi.virtual_stack is None:             # :501, :543
+            if stack:                                              # :546-550
+                shifted = [(np.asarray(p, dtype=np.uint16) - 32768) & 0xFFFF
+                           for p in pixels]
+            else:                                                  # :502-505
+                shifted = (np.asarray(pixels, dtype=np.uint16) - 32768) & 0xFFFF
+            self.fi.pixels = shifted
+        try:
+            with open(path, "wb", buffering=DEFAULT_BUFFER_SIZE) as out:   # :508, :553
+                image_writer.write(out, self.fi)                   # :509, :554
+        finally:
+            self.fi.pixels = pixels                                # :519-522, :563-568
+        self._update_imp(self.fi, fi_mod.RAW)                      # :523, :570
+        return True                                                # :524, :571
 
     # -- refusals ----------------------------------------------------------
     def _refuse_format(self, method) -> bool:
@@ -859,29 +1011,34 @@ class FileSaver:
 #: path arm alone, because a citation naming `saveAsGif` and spanning `:349-363` points
 #: into two different methods of that name. The dialog arm's own span is in the docstring
 #: of the method that transcribes it.
+#:
+#: **Twelve fell to four with [#494](https://github.com/aseeber/PyFiji/issues/494)**, which
+#: built the six whose output is plain bytes — `saveAsRaw`, `saveAsRawStack`, `saveAsLut`,
+#: `saveAsText`, `saveAsBmp`, `saveAsPgm` and `saveAsFits`, seven methods over six labels.
+#: What is left is the four with a **compression codec** in the way and one packaging arm:
+#: `javax.imageio` for PNG, a GIF LZW encoder, a JPEG encoder and `java.util.zip`. Each of
+#: those four writes bytes no transcription can predict from ij1's source alone, which is the
+#: line #494 drew and the reason its own six could be taken together.
 _OTHER_FORMATS = {
     "save_as_gif": ("saveAsGif", ":359-363", "ij.plugin.GifWriter"),
     "save_as_jpeg": ("saveAsJpeg", ":388-393", "ij.plugin.JpegWriter"),
-    "save_as_bmp": ("saveAsBmp", ":406-410", "ij.plugin.BMP_Writer"),
     "save_as_png": ("saveAsPng", ":446-450", "ij.plugin.PNG_Writer"),
-    "save_as_pgm": ("saveAsPgm", ":429-433", "ij.plugin.PNM_Writer"),
-    "save_as_fits": ("saveAsFits", ":464-469", "ij.plugin.FITS_Writer"),
     "save_as_zip": ("saveAsZip", ":295-337", "java.util.zip.ZipOutputStream"),
-    "save_as_raw": ("saveAsRaw", ":492-525", "ij.io.ImageWriter without a TIFF header"),
-    "save_as_raw_stack": ("saveAsRawStack", ":528-572",
-                          "ij.io.ImageWriter without a TIFF header"),
-    "save_as_text": ("saveAsText", ":584-607", "ij.io.TextEncoder"),
-    "save_as_lut": ("saveAsLut", ":623-663", "ij.io.ImageWriter over a 768-byte palette"),
     "serialize": ("serialize", ":233-261",
                   "nothing new — but it sets saveName, so the description gains a "
                   "name= line the two path arms never write"),
 }
 
-#: The two of the twelve with **no dialog arm to transcribe**, so they stay generated.
-#: `saveAsRawStack` is reached only from `saveAsRaw()`'s post-chooser dispatch (`:487`) and
-#: `serialize` from no menu row at all. Everything else in `_OTHER_FORMATS` is now the last
-#: statement of a method above.
-_GENERATED = ("save_as_raw_stack", "serialize")
+#: The one of the twelve with **no dialog arm to transcribe**, so it stays generated.
+#: `serialize` is reached from no menu row at all. Everything else in `_OTHER_FORMATS` is now
+#: the last statement of a method above.
+#:
+#: **It was two until [#494](https://github.com/aseeber/PyFiji/issues/494).** `saveAsRawStack`
+#: was the other, and it was here for the same reason — reached only from `saveAsRaw()`'s
+#: post-chooser dispatch (`:487`) — but that reason was about the *door* and not about the
+#: bytes: #494 built the method, and its written form is above, where `save_as_raw`'s dialog
+#: arm now calls it by name.
+_GENERATED = ("serialize",)
 
 
 def _make_refusal(method, ij_name, lines, needs):

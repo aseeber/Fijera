@@ -746,7 +746,12 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # no state term at all. So the blind set now contains a row whose reference never reached
     # the arm the port runs -- a shape neither earlier arrival had, and the reason
     # `tests/test_editor.py` §5 drives that arm separately instead of grading it here.
-    assert len(unanswerable) == 69, "built rows with an unanswerable key in their cell"
+    # **69 -> 75 with [#494](https://github.com/aseeber/PyFiji/issues/494)**, six rows, and it
+    # ties #495's seven for the largest arrival while splitting across the two lists where
+    # every earlier arrival landed wholly on one. All six carry `files=`, which `PRODUCED`
+    # has no channel for; only two carry it *alone*. The note beside `LUT...` in the `blind`
+    # literal below is the argument and is not repeated here.
+    assert len(unanswerable) == 75, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -790,7 +795,28 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # is a suffix the log line does **not** carry, and an absence has
                              # no key here at all.
                              "Images to Stack",
-                             "Install...", "Inverse FFT", "JavaScript", "LUT... ",
+                             "Install...", "Inverse FFT", "JavaScript",
+                             # **#494's two, and they are two of six** — the only two of the
+                             # six plain-bytes `File ▸ Save As` rows that reach this list.
+                             # All six are *unanswerable*, because every one of their cells
+                             # carries `files=` and `PRODUCED` has no channel for a
+                             # directory listing; only these two are **blind**, because
+                             # `saveAsLut` and `saveAsText` are the two of the six with no
+                             # `updateImp` call, so their cells are `files=` and nothing
+                             # else. The other four carry `titles`, `front`, `img.title`,
+                             # `img.chg` and `img.fi` beside it and `observable()` compares
+                             # all five.
+                             #
+                             # So one ticket put six rows on `unanswerable` and two on
+                             # `blind`, and **what separates them is a property of ij1's
+                             # source rather than of this instrument**: which arms call
+                             # `updateImp`. Every earlier entry here is blind because of
+                             # what the census cannot see; these two are blind because the
+                             # row genuinely moved nothing the census watches, and
+                             # `tests/test_plain_writers.py` asserts that partition from the
+                             # committed cells directly.
+                             "LUT...",
+                             "LUT... ",
                              # #406's one -- see the docstring's thirteenth reading.
                              "Line Width... ",
                              # **#483's one, and it is `Line Width... `'s twin one mechanism
@@ -872,6 +898,10 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # seventeenth reading.
                              "Statistics",
                              "Straighten...", "Summarize",
+                             # #494's second — see the note at `LUT...` above. The pair is
+                             # adjacent in the submenu and not in this sorted list, which is
+                             # why the argument lives in one place.
+                             "Text Image...",
                              "Text Image... ", "Text Window...",
                              "Ultimate Points", "Voronoi", "Watershed",
                              "XY Coordinates...", "XY Coordinates... "], (

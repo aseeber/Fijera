@@ -1534,7 +1534,41 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # and worth the contrast: that ticket fell by one and grew the alphabet by four, this one
     # falls by seven and grows it by none. Everything `ij.plugin.frame.Editor` was standing in
     # front of was either already an entry (`ij.macro.Interpreter`) or below no row at all.
-    assert sum(counts) == len(live) == 126, (
+    #
+    # **126 -> 120 with [#494](https://github.com/aseeber/PyFiji/issues/494)**, the third
+    # departure in this block, and the first whose *alphabet* fell with it: six labels leave
+    # `File ▸ Save As` — `Raw Data...`, `LUT...`, `Text Image...`, `PGM...`, `BMP...` and
+    # `FITS...` — and `len(MECHANISM_NAMES)` goes **48 -> 43**. Every departure above this
+    # one moved the alphabet the other way or not at all: #493 fell by one and grew it by
+    # four, #495 fell by seven and left it unmoved. So all three arithmetics a departure can
+    # have are now on the record, and the three entries are one screen apart.
+    #
+    # **Six labels left and five names did**, which is the same many-to-one #482 put into the
+    # table nine tickets earlier and this is where it is paid: `Raw Data...` and `LUT...` both
+    # named `ij.io.ImageWriter`, a header-less pixel write and a 768-byte palette through one
+    # class, so the queue counted two rows against one name and freeing the name freed two
+    # rows. `tests/test_writer.py` asserts the mapping is injective now, which is the property
+    # that gap closing leaves behind.
+    #
+    # **What is new is a name that was never the gap.** `ij.io.ImageWriter` has been
+    # transcribed whole in this tree since #89. What the two rows behind it actually lacked
+    # was a `FileInfo` assembly and a palette flatten, both statements of `ij.io.FileSaver`
+    # itself, and the mechanism was named for the class in *front* of those statements
+    # because #290's ruling names a mechanism for what a row stops at, and what a reader of
+    # the sentence sees is the encoder. That is the rule working and
+    # it is also the cost of it: two labels sat in this queue under the name of a file with
+    # nothing missing in it, and no instrument here could say so, because the queue grades a
+    # sentence's *vocabulary* and never its truth. `docs/wayfinder/plain-writers-rows.md` §6
+    # is the argument and #495's two wrong refusal sentences are the precedent it generalises.
+    #
+    # **The line the ticket drew is a property of the output and not of the class.** Ten
+    # encoder entries arrived with #482 and four remain: `ij.plugin.GifWriter`,
+    # `ij.plugin.JpegWriter`, `ij.plugin.PNG_Writer` and
+    # `FileSaver.saveAsZip's ZipOutputStream wrap`, each with a **compression codec** between
+    # the pixels and the file. The six that left write bytes a transcription can predict from
+    # ij1's source, which is why one reference could grade all six at once —
+    # `docs/wayfinder/plain-writers-reference.tsv`, 681 cells over 62 cases, 681 agreeing.
+    assert sum(counts) == len(live) == 120, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

@@ -405,9 +405,20 @@ def test_the_row_is_the_one_writer_arm_whose_gap_was_one_deep():
     The other ten have a tail naming what lies past the chooser; this one had none, on the
     reading that `ij.io.TiffEncoder` has been here since #89. Asserted both ways so that the
     table and the outcome cannot drift.
+
+    **`tiff` is still the only `None` after
+    [#494](https://github.com/aseeber/PyFiji/issues/494), and the six rows that joined it in
+    `MENU_ROWS` all kept their tail.** That is the distinction worth keeping rather than
+    tidying away: the tail says what lay *past the chooser* when #449 wrote the table, and
+    for those six something really did. `tiff`'s gap was one deep and theirs was two, so the
+    six are evidence the tail was right and not evidence it is stale — which is why this
+    asserts the `None` is unique and no longer asserts that `MENU_ROWS` is.
     """
     assert writer.DIALOG_ARMS["tiff"][2] is None
-    assert set(writer.MENU_ROWS) == {"Tiff..."}
+    assert [arg for arg in writer.DIALOG_ARMS if writer.DIALOG_ARMS[arg][2] is None] \
+        == ["tiff"]
+    assert set(writer.MENU_ROWS) == {"Tiff..."} | {
+        writer.LABELS[arg] for arg in writer.BUILT_ARMS}
     assert all(writer.DIALOG_ARMS[arg][2] is not None for arg in writer.PATH_ARMS)
 
 
@@ -450,18 +461,26 @@ def test_where_all_eighteen_went():
     This is the ticket's answer in one function: the queue's count for this name fell by
     exactly its own eighteen labels and by nothing else, and every one of them is accounted
     for as *runs*, *an unbuilt arm*, a named encoder, or a mechanism the table already had.
+
+    **[#494](https://github.com/aseeber/PyFiji/issues/494) moved six of them from the third
+    destination to the first**, so `runs` is ten where it was four and `encoders` is four
+    where it was nine. The eighteen do not move and neither does this test's shape: what the
+    ticket after a chooser does is re-partition #482's own eighteen, and a landing that
+    forgot to is red here because the union is still asserted against that number.
     """
-    runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results..."}
+    runs = {"Tiff...", "Selection...", "XY Coordinates...", "Results..."} | {
+        writer.LABELS[arg] for arg in writer.BUILT_ARMS}
     unbuilt_arm = {"AVI... "}
     encoders = set(writer.MENU_GAPS)
     already_declared = {"Save", "Install... ", "Save XY Coordinates..."}
+    assert len(runs) == 10 and len(encoders) == 4
     assert len(runs | unbuilt_arm | encoders | already_declared) == 18
 
     for label in runs:
         factory, _arg = executer.COMMANDS[label]
         assert cs.is_built(factory, label), label
     assert avi_writer.BUILT_LABELS == () and set(avi_writer.MENU_ROWS) == unbuilt_arm
-    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 9
+    assert len({cs.mechanism_named(s) for s in writer.MENU_GAPS.values()}) == 4
     for label in already_declared:
         assert cs.mechanism_named(executer.MECHANISM_GAPS[label]) is not None
 
