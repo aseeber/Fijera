@@ -226,8 +226,15 @@ def test_eleven_of_the_submenus_seventeen_ij1_rows_are_one_class():
     # [#482](https://github.com/aseeber/PyFiji/issues/482)**, which built the chooser its
     # value named. Eleven rows, ten sentences and one `MENU_ROWS` entry; §4 of this file's
     # own document is the paragraph that was counting them.
-    assert set(writer.MENU_ROWS) == {"Tiff..."}
-    assert len(writer.MENU_GAPS) == 10 and "Tiff..." not in writer.MENU_GAPS
+    #
+    # **Six more left at [#494](https://github.com/aseeber/PyFiji/issues/494)**, which built
+    # the writers behind the six rows whose output is plain bytes, so the split is now seven
+    # and four. The wall this section is named for did not move: the four that are left stop
+    # at a **compression codec** rather than at a chooser, which is the line #494 drew and
+    # which is a property of the output rather than of this submenu.
+    assert set(writer.MENU_ROWS) == {"Tiff...", "Raw Data...", "LUT...", "Text Image...",
+                                     "BMP...", "PGM...", "FITS..."}
+    assert len(writer.MENU_GAPS) == 4 and not set(writer.MENU_ROWS) & set(writer.MENU_GAPS)
 
 
 # ------------------------------- 5. nothing else in 1.54p reaches either class, and what follows

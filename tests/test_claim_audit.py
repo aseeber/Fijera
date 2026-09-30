@@ -1632,12 +1632,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # eleventh out by **not** writing one, which is the sharpest statement this set
             # has of what it is actually measuring: not how many rows refused, but how many
             # rulings had something present to name.
+            #
+            # **Eleven fell to four with
+            # [#494](https://github.com/aseeber/PyFiji/issues/494), and it is this set's
+            # largest departure by a factor of three** — every earlier one was a single
+            # name. The seven that left are the six built rows' `saveAsX` methods and
+            # `ij.io.ImageWriter` itself, and they left the way `Menus.getCommands` did: the
+            # sentence that named them is gone, so nothing in the tree owes the name.
+            #
+            # **`ij.io.ImageWriter`'s departure is the one to read.** The paragraph above
+            # calls it `FloatProcessor`'s shape — *a class PyFiji has, named to say what the
+            # absent thing would be done through* — and the honest ending is that the class
+            # PyFiji had was the **whole** class, transcribed since #89, so the *through*
+            # was never a gap at all. That is not a defect in this set: it recorded exactly
+            # what it is for, a ruling naming something present, and it recorded it for nine
+            # tickets. What no instrument here could add is whether the statement one hop
+            # further down was also present — which is `docs/wayfinder/plain-writers-rows.md`
+            # §2's whole subject, and the reason that document asks for a check over the
+            # mechanism queue rather than over this residue.
             "FileSaver." + "saveAsGif", "FileSaver." + "saveAsJpeg",
-            "FileSaver." + "saveAsText", "FileSaver." + "saveAsLut",
-            "FileSaver." + "saveAsRaw", "FileSaver." + "saveAsZip",
-            "FileSaver." + "saveAsBmp", "FileSaver." + "saveAsPng",
-            "FileSaver." + "saveAsPgm", "FileSaver." + "saveAsFits",
-            "ij.io." + "Image" + "Writer",
+            "FileSaver." + "saveAsZip", "FileSaver." + "saveAsPng",
             # **#339's one, and it arrived by a route this set has not had: a sentence that
             # was *deleted* and a `def` that was *added*, on one commit.**
             # `Plugin` + `Installer.install` has been named in a refusal since #43 —

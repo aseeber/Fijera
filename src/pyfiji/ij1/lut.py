@@ -249,7 +249,7 @@ class Lut:
 
 
 def create_lut(imp):
-    """ImagePlus.createLut, ImagePlus.java:2409-2412 — and **RGB has no map**.
+    """ImagePlus.createLut, ImagePlus.java:1678-1684 — and **RGB has no map**.
 
         public LookUpTable createLut() {
             ImageProcessor ip2 = getProcessor();
@@ -257,7 +257,7 @@ def create_lut(imp):
             ...
 
     `ij.LookUpTable`'s constructor keeps the map only when the colour model is an
-    `IndexColorModel` (`LookUpTable.java:25-33`); a `ColorProcessor`'s is a
+    `IndexColorModel` (`LookUpTable.java:31-42`); a `ColorProcessor`'s is a
     `DirectColorModel`, so `getMapSize()` is **0** and `getReds()` and its two siblings are
     null. `None` here is that zero, and three callers each turn it into a different answer:
     `FileSaver.saveAsLut:626-629` refuses the row, `BMP_Writer:69` never asks because it has
@@ -276,7 +276,7 @@ def create_lut(imp):
 
 
 def map_size(lut) -> int:
-    """`LookUpTable.getMapSize()`, `LookUpTable.java:87-89` — 0 for a map that is not there.
+    """`LookUpTable.getMapSize()`, `LookUpTable.java:44-46` — 0 for a map that is not there.
 
     `create_lut`'s `None` and a `Lut`'s palette length, in the one expression every caller
     of the pair writes. `FileSaver.saveAsLut` tests it twice, against 0 and against 256
@@ -288,7 +288,7 @@ def map_size(lut) -> int:
 def palette_bytes(lut) -> np.ndarray:
     """`getReds()`, `getGreens()`, `getBlues()` as one `(mapSize, 3)` array.
 
-    `LookUpTable.java:95-105` hands back the three arrays **themselves** and not copies, which
+    `LookUpTable.java:48-58` hands back the three arrays **themselves** and not copies, which
     `surface_plotter.py:463` already records as an ij1 hazard; this returns the palette, which
     is the same three columns in the layout `Lut` stores them in. Callers that need the file
     order say so: `FileSaver.saveAsLut` writes R, then G, then B in three blocks of 256 and

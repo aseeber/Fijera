@@ -749,7 +749,19 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # because the rows behind it turned out to be waiting on five different things. So the
     # figure above is not a running total of arrivals and never was, and this is the first
     # landing that makes that legible in a single delta.
-    assert len(cs.MECHANISM_NAMES) == 48
+    #
+    # **48 -> 43 with [#494](https://github.com/aseeber/PyFiji/issues/494)**, five retired and
+    # none declared — the **largest fall** this line has had, and the exact mirror of #482's
+    # entry four paragraphs up. That ticket declared nine encoder names by building the
+    # chooser in front of them; this one retires five of the nine by building the encoders,
+    # and the two are the same eighteen labels seen from opposite ends. Between them the pair
+    # is the strongest evidence this pin has that the figure is a *vocabulary* and not a
+    # ledger: the same work made it rise and then fall, and neither movement was a count of
+    # anything a reader could have predicted from the number of rows involved.
+    #
+    # Five names for six labels, because `ij.io.ImageWriter` carried `Raw Data...` and
+    # `LUT...` both — the only many-to-one that table ever held, and it goes with them.
+    assert len(cs.MECHANISM_NAMES) == 43
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

@@ -157,11 +157,13 @@ DIALOG_ARMS = {
 #: tables, one for the row's queue position and one for the class door's refusal, and a
 #: reader who found them disagreeing would have no way to tell which was stale.
 #:
-#: **Two arms share one name.** `raw` and `lut` both stop at `ij.io.ImageWriter`, for
-#: opposite reasons — a header-less pixel write and a 768-byte palette — so the mechanism
-#: queue counts ten rows against nine names. The clause each adds is in the sentence and not
-#: in the name, because `command_survey.MECHANISM_NAMES` matches the name and #290's ruling
-#: is that a mechanism is named for what a row waits on.
+#: **Two arms shared one name until
+#: [#494](https://github.com/aseeber/PyFiji/issues/494).** `raw` and `lut` both stopped at
+#: `ij.io.ImageWriter`, for opposite reasons — a header-less pixel write and a 768-byte
+#: palette — so the mechanism queue counted ten rows against nine names. Both are built and
+#: that collision is the only many-to-one this table ever had, so the mapping below is
+#: injective; `tests/test_writer.py` asserts that rather than the numeral, because
+#: injectivity is what the sentence claims.
 #:
 #: **`zip` is the one entry whose name is not a class.** `java.util.zip.ZipOutputStream` is
 #: the JDK's, so `mechanism_reach.SITES` has no node in ij1's class graph to point at; the
@@ -198,9 +200,12 @@ BUILT_ARMS = {
     "fits": "pyfiji.ij1.fits_writer",
 }
 
-#: `argument -> the mechanism that arm stops on`, one sentence per arm, derived so that ten
-#: rows and ten sentences cannot drift — `batch_processor.MENU_GAPS`' arrangement with the
-#: table one level further out.
+#: `argument -> the mechanism that arm stops on`, one sentence per arm, derived so that the
+#: rows and the sentences cannot drift — `batch_processor.MENU_GAPS`' arrangement with the
+#: table one level further out. **Ten of each until
+#: [#494](https://github.com/aseeber/PyFiji/issues/494); four of each since**, and derived
+#: from `PATH_ARMS` for exactly that reason: six arms left that table and took their
+#: sentences with them without anybody deleting one.
 #:
 #: **Phrased as the encoder and never as this class**, which is the rule
 #: `analyzer.NOT_TRANSCRIBED` states and which matters more here than usual: the class is
@@ -265,9 +270,12 @@ class Writer:
         calling `run("Tiff...", "wrongarg")` gets, and `executer` registers only the one
         argument any menu row supplies.
 
-        Of the eleven arms below, `tiff` writes; nine raise from `file_saver` — at
-        `_refuse_format` now, one statement further than the chooser they used to stop at;
-        and two can **return** — `fits` and `lut` on an RGB image answer before either.
+        Of the eleven arms below, **seven write** — `tiff` and the six
+        [#494](https://github.com/aseeber/PyFiji/issues/494) built — and four raise from
+        `file_saver` at `_refuse_format`, one statement further than the chooser they used
+        to stop at. Two can **return** without doing either: `fits` and `lut` on an RGB
+        image answer at their own guard, and both of those are now built arms, so a
+        `False` from this method no longer means a refusal was skipped.
         """
         method = ARGUMENTS.get(self.arg)
         if method is None:                                         # no `else` at `:42`

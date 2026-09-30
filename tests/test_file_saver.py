@@ -19,7 +19,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 
 import tiff_writer_survey as survey                                # noqa: E402
 
-from pyfiji.ij1 import (executer, file_info as fi_mod, image_writer,
+from pyfiji.ij1 import (executer, file_info as fi_mod, file_saver, image_writer,
                         plugin_filter, prefs, tiff_encoder, writer)
 from pyfiji.ij1.calibration import Calibration, sanitize_unit
 from pyfiji.ij1.file_saver import FileSaver, _int_or_double, int2hex
@@ -615,31 +615,39 @@ def test_the_gap_rows_are_now_compared_and_are_the_roi_encoders_own_witness():
     assert len(bytes.fromhex(witness[0])) == 128
 
 
-def test_the_other_ten_formats_refuse_by_name_when_a_path_is_supplied():
-    """Ten `FileSaver` methods and `save()`, each naming the class it waits on.
+def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
+    """Four `FileSaver` methods and `save()`, each naming the class it waits on.
 
     `Converter`'s pattern: a row whose class exists and whose method does not gets a
     refusal naming the method, not an `AttributeError`.
 
     **A path is now supplied, and that argument is
-    [#449](https://github.com/aseeber/PyFiji/issues/449)'s whole correction.** These ten
-    used to be generated onto the class whole, so a *no-argument* call raised the writer's
-    name too — and a click never reaches a writer, because every one of the ten
-    no-argument arms is `getPath` first. With no path they now refuse at the chooser, which
+    [#449](https://github.com/aseeber/PyFiji/issues/449)'s whole correction.** These used
+    to be generated onto the class whole, so a *no-argument* call raised the writer's
+    name too — and a click never reaches a writer, because every one of the no-argument
+    arms is `getPath` first. With no path they now refuse at the chooser, which
     `tests/test_writer.py` is the file for; with one they still refuse here, because a
     caller who has a path really is waiting on the encoder.
+
+    **Ten fell to four with [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the
+    six that left are the ones whose output is plain bytes. The list is read off
+    `_OTHER_FORMATS` rather than typed, so a format moving out of that table without a
+    written method — or a written method left in it — is red here rather than silently
+    untested. The needles stay typed, because a needle read off the sentence it is matching
+    against asserts nothing.
     """
     saver = FileSaver(_image())
-    for method, needle in (("save_as_gif", "GifWriter"), ("save_as_jpeg", "JpegWriter"),
-                           ("save_as_bmp", "BMP_Writer"), ("save_as_png", "PNG_Writer"),
-                           ("save_as_pgm", "PNM_Writer"), ("save_as_fits", "FITS_Writer"),
-                           ("save_as_zip", "ZipOutputStream"),
-                           ("save_as_raw", "without a TIFF header"),
-                           ("save_as_text", "TextEncoder"), ("save_as_lut", "palette")):
+    needles = {"save_as_gif": "GifWriter", "save_as_jpeg": "JpegWriter",
+               "save_as_png": "PNG_Writer", "save_as_zip": "ZipOutputStream"}
+    assert set(needles) | {"serialize"} == set(file_saver._OTHER_FORMATS), (
+        "_OTHER_FORMATS moved and this list did not")
+    for method, needle in needles.items():
         with pytest.raises(NotTranscribed, match=needle):
             getattr(saver, method)("/nowhere/x.dat")
-    # `serialize` and `saveAsRawStack` have no dialog arm at all, so they are the two still
-    # generated and the only two that take no path here.
+    # `serialize` has no dialog arm at all, so it is the one still generated and the only one
+    # that takes no path here. `saveAsRawStack` was the other until #494 wrote it: its reason
+    # for being generated was the missing *door*, and #494's reference measured the bytes.
+    assert file_saver._GENERATED == ("serialize",)
     with pytest.raises(NotTranscribed, match="name= line"):
         saver.serialize()
     # `save()` is still refused whole, and #482 narrowed its sentence rather than paying it:

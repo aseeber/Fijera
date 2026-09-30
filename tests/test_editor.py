@@ -865,7 +865,12 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     assert "Edit..." not in live
     assert "Startup Macros..." in live
     assert "Interactive Interpreter..." in live
-    assert len(live) == 126
+    # **126 when this ticket landed and 120 since
+    # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which freed six `File ▸ Save As`
+    # rows this class has nothing to do with. The figure is a whole-queue total, so it moves
+    # under any landing; what belongs to *this* ticket is the seven absences above and the two
+    # survivals, and those are asserted by name for exactly that reason.
+    assert len(live) == 120
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -883,7 +888,14 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     declared = {name for name, _ in cs.MECHANISM_NAMES}
     used = {cs.mechanism_named(sentence) for sentence in live.values()}
     assert used <= declared
-    assert len(declared) == 48, "unmoved by this ticket"
+    # **48 when this ticket landed and 43 since
+    # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which retired the five encoder
+    # names behind the six plain-bytes writers. The claim this assertion carries is *"unmoved
+    # by this ticket"*, and the number is how it was spelled — which is the hazard the two
+    # clauses above it do not have, since `used <= declared` is a property rather than a
+    # total. Kept as a number anyway, because it is the only thing here that would notice a
+    # name being declared and then never used.
+    assert len(declared) == 43
 
 
 # ===========================================================================
@@ -904,7 +916,12 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     does not move is not evidence that nothing moved, which is #493's finding read here as a
     reason to name both sides rather than to leave the constant alone.
     """
-    assert port_barrier.MODULES == 255
+    # **`MODULES` was 255 when this ticket landed and is 259 since
+    # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which added four writer modules
+    # in `File ▸ Save As`. The other two constants are unmoved across both commits and for
+    # two different reasons — here an exact cancellation, there nothing arriving or leaving at
+    # all — which is the ledger in `tools/port_barrier.py` and not this test's to restate.
+    assert port_barrier.MODULES == 259
     assert port_barrier.REFUSING_DEFS == 295
     assert port_barrier.WHOLE_BODY_REFUSALS == 98
 

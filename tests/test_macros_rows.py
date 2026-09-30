@@ -987,7 +987,15 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # because `Editor`'s two `IJ.recording()` sites are in `close` and `saveAs`, and the first
     # is inherited from `ui/plug_in_frame.py` -- which already counts -- while the second is
     # below `ij.io.SaveDialog`'s editor arm and is not transcribed.
-    assert (recorder_hits, total) == (53, 255)
+    # **#494 moves the denominator by four and the numerator by nothing** (53/255 ->
+    # 53/259), the largest denominator move this list has recorded and #375's shape at four
+    # times the scale. `ij1/bmp_writer.py`, `fits_writer.py`, `pnm_writer.py` and
+    # `text_encoder.py` name `Recorder` nowhere, and neither do the four ij1 classes they
+    # transcribe -- for a reason one step more specific than #375's: a writer is reached
+    # *through* `FileSaver` from an `Executer` that has already recorded the command, so
+    # there is nothing left at this depth to record. Four modules, one reason, and the
+    # seventh kind of module that entry names arriving four at once.
+    assert (recorder_hits, total) == (53, 259)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the

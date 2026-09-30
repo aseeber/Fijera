@@ -253,14 +253,21 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          #
                          # `ij.io.ImageWriter` is the control and stays broad: two rows,
                          # `Raw Data...` and `LUT...`, for opposite reasons.
+                         #
+                         # **Eight fell to three at
+                         # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which is a
+                         # way this tuple had never lost a member: not to a wider reading
+                         # (#445, #315) but to the *mechanism being built*. Four of the eight
+                         # left `SITES` altogether, so they are not broad now — they are
+                         # absent. And the control left with them, which is the neatest
+                         # reading the pair gives: the one of the nine that stayed broad is
+                         # the one whose class PyFiji already held whole, because its two
+                         # rows were narrow about the **statements** in front of it and this
+                         # tuple cannot see statements.
                          "FileSaver.saveAsZip's ZipOutputStream wrap",
-                         "ij.io.TextEncoder",
-                         "ij.plugin.BMP_Writer",
-                         "ij.plugin.FITS_Writer",
                          "ij.plugin.GifWriter",
                          "ij.plugin.JpegWriter",
                          "ij.plugin.PNG_Writer",
-                         "ij.plugin.PNM_Writer",
                          # **[#493](https://github.com/aseeber/PyFiji/issues/493)'s three**,
                          # and they are the entry above happening a second time with a
                          # different thing in front. There the broad name was a *dialog*;
@@ -345,9 +352,16 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
 
     **Neither of the two obvious successors worked, and both failures are readings.**
 
-      * `ij.io.ImageWriter`, the encoder `Raw Data...` and `LUT...` fall to, is 48 by name
-        against 421 by the walk — **8.8x**, which is not an order of magnitude. A class that
-        is *mentioned* a lot is one the scan is already half-right about.
+      * `ij.macro.Interpreter` is 416 by name against 421 by the walk — **1.01x**, which is
+        not an order of magnitude and is barely a difference. A class that is *mentioned*
+        everywhere is one the scan is already right about.
+
+        **`ij.io.ImageWriter` stood here until
+        [#494](https://github.com/aseeber/PyFiji/issues/494)**, at 48 by name against 421 by
+        the walk — 8.8x, the same reading with more room in it. That mechanism was built and
+        left `SITES`, so the control had to move; it moved to the tightest pair in the table
+        rather than the next-loosest, because what this half asserts is an *upper* bound and
+        the tightest pair is the one that would have to break furthest to satisfy it wrongly.
       * `ij.plugin.GifWriter` runs the other way: 30 by name, **1** by the walk, because its
         `SITES` node is a substitute — `FileSaver.saveAsGif` dispatches to it by *string* and
         the walk cannot cross that edge. Where the scan over-reports a class that is merely
@@ -360,10 +374,10 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     named = reaches[("ij.gui.MultiLineLabel", "name")]
     walked = reaches[("ij.gui.MultiLineLabel", "guarded")]
     assert walked > named * SKETCH_GAP, (named, walked)
-    # The scan over-reporting: a class named in 48 files that the walk reaches from nearly
+    # The scan over-reporting: a class named in 416 files that the walk reaches from nearly
     # every row anyway, so the two agree to within a factor of ten and neither is wrong.
-    assert reaches[("ij.io.ImageWriter", "guarded")] < reaches[
-        ("ij.io.ImageWriter", "name")] * SKETCH_GAP
+    assert reaches[("ij.macro.Interpreter", "guarded")] < reaches[
+        ("ij.macro.Interpreter", "name")] * SKETCH_GAP
     # And the walk under-reporting, at the one kind of edge it cannot follow.
     assert reaches[("ij.plugin.GifWriter", "name")] > reaches[
         ("ij.plugin.GifWriter", "guarded")] * SKETCH_GAP
@@ -623,9 +637,18 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # hop count, one mechanism further down, which is what a discharge looks like from this
     # instrument.
     assert "FileSaver.saveAsTiff" in text
-    # three hops to the citation, and a long one to a mechanism nothing about this row wants:
-    # the number is what a reader uses, and the tool will not turn it into a threshold.
-    assert "   3   ij.io.ImageWriter" in text
+    # **The three-hop line was `ij.io.ImageWriter` until
+    # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which built the six plain-bytes
+    # writers and retired that mechanism from `SITES` — so this row's nearest citation is not
+    # in the report at all any more, for the same reason #378's fourteen-hop line is not: a
+    # mechanism that is paid leaves the table it was cited from. Asserted as an **absence**
+    # beside the far end below, which is the pairing this test has always been: a near hop
+    # through the row's own chain and a far one through the macro interpreter.
+    assert "ij.io." + "ImageWriter" not in text
+    # Four hops is the near end now, and it is still through `saveAsTiff`'s own statements:
+    # `Plot.toByteArray` to `IJ.handleException` to a `TextWindow`. The number is what a
+    # reader uses, and the tool will not turn it into a threshold.
+    assert "   4   a non-image top-level window" in text
     # **The long arm was `14   GenericDialog.addCheckboxGroup` until
     # [#378](https://github.com/aseeber/PyFiji/issues/378)**, which built that widget and
     # retired the name, so the fourteen-hop line is not in this report any more — the far end
@@ -634,11 +657,15 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # thresholded, arriving as a fact instead of a caution: a reading this far out is about
     # the *tree*, and what it says about **this** row is nothing at all.
     #
-    # Twelve is the far end now, and it is a better specimen than the one it replaces: the
-    # path leaves `Writer` through `setupFFTSave`, opens a zip, opens a text URL, creates an
-    # `Editor`, installs its macros and ends in `Toolbar.addTool`. Nothing a `Tiff...` click
-    # does goes near any of it.
-    assert "  12   the toolbar's macro-tool slots" in text
+    # Twelve was the far end after #378, and **fifteen is the far end since
+    # [#493](https://github.com/aseeber/PyFiji/issues/493)** declared
+    # `ResultsTable.setDefaultHeadings`: the path leaves `Writer` through `saveAsTiff`,
+    # reaches a calibration function, enters the macro interpreter, calls `setOption`, hands
+    # off to the ROI manager, multi-measures and resets the Results table. Nothing a
+    # `Tiff...` click does goes near any of it, and the far end got *longer* because a
+    # mechanism was declared rather than because the tree grew — which is the same lesson
+    # #378's entry above records with the sign flipped.
+    assert "  15   ResultsTable.setDefaultHeadings" in text
     assert "GenericDialog.addCheckboxGroup" not in text
 
 
@@ -696,7 +723,7 @@ def test_the_sealed_keeps_clause_fires_alone_when_its_row_leaves_the_reference(t
 
 
 def _seal_the_witness_away(monkeypatch):
-    """Make `FileSaver.saveAsRaw` a barrier — the exact defect #193 was written for.
+    """Make `ImagePlus.close` a barrier — the exact defect #193 was written for.
 
     Planted at the boundary rather than by disabling the walk, so the fault is the ticket's own:
     `claim_audit.transcribes` says that method is built and `port_barrier` says a refusal still
@@ -705,13 +732,21 @@ def _seal_the_witness_away(monkeypatch):
     **The hop was `saveAsTiff` until [#482](https://github.com/aseeber/PyFiji/issues/482)**,
     which paid that arm's refusal — the chooser under it is built and the row writes Fiji's
     bytes — so the method stopped being a plausible plant on the same commit `SEALED_KEEPS`
-    moved. `saveAsRaw` is the same shape one argument over: transcribed, and refusing one call
-    below at an encoder nobody has built. `SEALED_KEEPS`' own note says why `saveAsGif` was
-    tried and rejected — its mechanism's site is the dispatcher itself, so sealing it deletes
-    nothing.
+    moved. `saveAsRaw` replaced it and lasted twelve tickets, until
+    [#494](https://github.com/aseeber/PyFiji/issues/494) paid *that* arm's refusal too and the
+    pin left `File ▸ Save As` for good — the four names that submenu has left are all reached
+    by string, so their `SITES` nodes are dispatchers and sealing one deletes nothing, which
+    `SEALED_KEEPS`' own note says in full.
+
+    `ij.ImagePlus.close` is the same shape one class over and is where the pin went:
+    `port_barrier` calls it `refuses`, and `File ▸ Close All`'s witness runs *through* it to
+    `ImageWindow.close`, one hop past. One hop, as every version of this plant has been —
+    and `SEALED_KEEPS`' own note records why the pin is on `Close All` and not on `Close`,
+    which is that a second route out of `Commands.closeImage` would make this fixture need
+    two.
     """
     real = mr.barrier
-    hop = ("ij.io.FileSaver", "saveAsRaw")
+    hop = ("ij.ImagePlus", "close")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
 
 
@@ -734,15 +769,15 @@ def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
     """The two readings agree, and that they *both* fire is the argument for keeping both.
 
     `sealed-keeps` is a pin on one named row. `second-reading` derives the same complaint from
-    `executer.MECHANISM_GAPS` — PyFiji's own hand-written ruling about what `Raw Data...` waits on —
+    `executer.MECHANISM_GAPS` — PyFiji's own hand-written ruling about what `Close All` stops at —
     and shares no input with the pin but the port's tree. So one fault tripping both is not
     redundancy: it is the second reading reproducing a named pin it was never told about, which is
-    what it would have to do to be trusted on the sixteen rows that have no pin.
+    what it would have to do to be trusted on the rows that have no pin.
     """
     _seal_the_witness_away(monkeypatch)
     found = mr.findings(tree)[0]
     assert _tags(found) == {"sealed-keeps", "second-reading"}, found
-    assert any("Raw Data... -> ij.io.ImageWriter" in line for line in found), found
+    assert any("Close All -> ij.gui." + "ImageWindow.close" in line for line in found), found
 
 
 def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree, monkeypatch):
@@ -752,12 +787,13 @@ def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree,
     row the `sealed` walk rules out for the chosen mechanism will do, and there are dozens.
 
     **The mechanism was `ij.io.SaveDialog` until
-    [#482](https://github.com/aseeber/PyFiji/issues/482) retired the name.** `ij.io.ImageWriter`
-    replaces it: two rows wait on it, its `SITES` node is inside its own class rather than a
-    substitute, and the walk still rules it out for most of the 422 — which is all this plant
-    needs.
+    [#482](https://github.com/aseeber/PyFiji/issues/482) retired the name**, then
+    `ij.io.ImageWriter` until [#494](https://github.com/aseeber/PyFiji/issues/494) built it.
+    `ij.gui.ImageWindow.close` replaces it and meets the same three conditions: four rows stop
+    at it, its `SITES` node is inside its own class rather than a substitute, and the sealed
+    walk still rules it out for 85 of the 424 — which is all this plant needs.
     """
-    mechanism = "ij.io." + "ImageWriter"
+    mechanism = "ij.gui." + "ImageWindow.close"
     ruled_out = next(r["label"] for r in mr.rows()
                      if r["klass"] in tree.paths
                      and tree.witness(r["klass"], r["arg"], mechanism,
@@ -893,8 +929,15 @@ def test_the_delta_gains_rows_on_every_mechanism_and_loses_none(tree):
     # method `claim_audit.transcribes` calls built — which is exactly what `file_saver.
     # save_as_text` does for the entry above. Three specimens for one shape where there was
     # one, and the assertion is still an equality so a *fourth* is still a finding.
-    assert gained_narrow == {"ij.io." + "TextEncoder",
-                             "ResultsTable.createTableFromImage",
+    #
+    # **Back to two with [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the way
+    # `ij.io.TextEncoder` left is the point: it was the original specimen of this shape, and
+    # what removed it is the shape being *discharged*. `file_saver.save_as_text` no longer
+    # refuses one call below, so the mechanism is not narrow, not gaining and not in `SITES`
+    # — the three facts go together, and they go together because paying a mechanism is what
+    # this whole set was tracking the absence of. The two that remain are #493's, and they
+    # are now the specimens the paragraph above describes.
+    assert gained_narrow == {"ResultsTable.createTableFromImage",
                              "ResultsTable.getTableAsImage"}, (
         "a NARROW mechanism gained a row, so it is not pinned to a single one any more")
     assert all(row["lost"] == [] for row in moved), \
