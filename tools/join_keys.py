@@ -920,9 +920,19 @@ POPULATION = {
     # That is a limit of the instrument rather than of the rule, and it is written down here
     # rather than fixed, because widening `_accumulates` would move a figure whose whole
     # value is that every past increment was explained.
-    "sites": 138,
-    "groups": 113,
-    "files": 73,
+    # **#494 moves three of these four by one and `accumulators` by nothing**, which is the
+    # entry above's shape a second time and for a second reason. There the survey printed a
+    # per-group census through an indexed list, which `_accumulates` cannot see. Here
+    # `plain_writers_survey.grade` really does write `per_column[column] =
+    # per_column.get(column, 0) + 1` — the exact expression `_accumulates` claims — and it
+    # still contributes nothing, because that counter is keyed on a **column name** and the
+    # walk had already counted this tool's one `read_env` join. So the two figures can hold
+    # while `sites`, `groups` and `files` each move by one, and the reason is the ordinary
+    # one rather than a blind spot: a new file with one keyed read and one accumulator whose
+    # identity is already in the set.
+    "sites": 139,
+    "groups": 114,
+    "files": 74,
     "accumulators": 36,
     # `measured` and `tables` move with #328 too, where #307's flag left them alone: that
     # ticket's `image-math-env.tsv` was already a table this population counted, and
@@ -1037,8 +1047,18 @@ POPULATION = {
     # that one call to PyFiji answers a whole case's worth of fields. The walk reads that as
     # a grouping rather than as a lookup, which is the honest reading: nothing is ever
     # fetched by key, the dict only decides how many times the port is driven.
-    "measured": 108,
-    "tables": 108,
+    # **#494 moves them by one, the forty-fifth — and it brings *two* new tables.**
+    # `plain-writers-env.tsv` is counted and `plain-writers-reference.tsv` is not, and the
+    # difference is the whole of what this population measures: `plain_writers_survey.
+    # read_env` builds `{row["key"]: row["value"]}` and `grade` fetches out of it, so it is a
+    # join; `read_reference` is a bare `list(csv.DictReader(...))` — the thirty-third time
+    # running — and `compare` walks its 62 rows in file order, driving PyFiji once per row
+    # and looking nothing up. A committed table is not a join until something reaches into
+    # it by key, which is the distinction the entry above sharpened from the other side and
+    # this is the first entry where the two tables of **one survey** land on opposite sides
+    # of it.
+    "measured": 109,
+    "tables": 109,
     "colliding": 1,
 }
 
@@ -1710,6 +1730,21 @@ KEYED = (
     # meaningful at all.
     Keyed('histogram_survey', 'read_env', ('key',),
           "csv.DictReader(fh, delimiter='\\t')", '', 'asset:histogram-env.tsv'),
+    # [#494](https://github.com/aseeber/PyFiji/issues/494)'s one, the **nineteenth**
+    # consecutive `read_env`, and the second after #369's that `compare` reads rather than
+    # only `measure`. What it asks the table for is narrower and load-bearing in a different
+    # way: a single cell, `line.separator`, which `grade` needs *before* it can drive a row
+    # at all, because `TextEncoder` ends every line with the platform's separator and the
+    # text cases' bytes are therefore a property of the JVM that wrote them.
+    #
+    # **The key is doing work the surrounding `.get` hides**, which is this tool's own
+    # subject: `grade` reads it as `read_env().get("line.separator", "\\\\r\\\\n")`, so a table
+    # that had lost the key would grade against that default, agree, and say nothing.
+    # `tests/test_plain_writers.py` asserts the key is present for exactly that reason —
+    # the ruling here is that the default is a `MISSES`-shaped hazard whose miss is closed
+    # by a test rather than by the expression.
+    Keyed('plain_writers_survey', 'read_env', ('key',),
+          "csv.DictReader(handle, delimiter='\\t')", '', 'asset:plain-writers-env.tsv'),
 )
 
 

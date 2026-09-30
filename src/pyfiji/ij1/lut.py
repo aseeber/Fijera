@@ -248,6 +248,55 @@ class Lut:
         return Lut(np.ascontiguousarray(self.palette[::-1]))          # :74-79
 
 
+def create_lut(imp):
+    """ImagePlus.createLut, ImagePlus.java:1678-1684 — and **RGB has no map**.
+
+        public LookUpTable createLut() {
+            ImageProcessor ip2 = getProcessor();
+            if (ip2!=null) return new LookUpTable(ip2.getColorModel());
+            ...
+
+    `ij.LookUpTable`'s constructor keeps the map only when the colour model is an
+    `IndexColorModel` (`LookUpTable.java:31-42`); a `ColorProcessor`'s is a
+    `DirectColorModel`, so `getMapSize()` is **0** and `getReds()` and its two siblings are
+    null. `None` here is that zero, and three callers each turn it into a different answer:
+    `FileSaver.saveAsLut:626-629` refuses the row, `BMP_Writer:69` never asks because it has
+    already taken the 24-bit arm, and `LutViewer` draws a bar of nothing.
+
+    So this is **not** `ImagePlus.color_model`, which answers a grayscale ramp for an RGB
+    image because `_color_model` is seeded from `luts[0]` whatever the type is. The
+    difference is one `if` and it is the whole of `File ▸ Save As ▸ LUT...`'s guard
+    ([#494](https://github.com/aseeber/PyFiji/issues/494)).
+    """
+    from pyfiji.ij1.image_plus import COLOR_RGB
+
+    if imp.image_type == COLOR_RGB:
+        return None
+    return imp.color_model
+
+
+def map_size(lut) -> int:
+    """`LookUpTable.getMapSize()`, `LookUpTable.java:44-46` — 0 for a map that is not there.
+
+    `create_lut`'s `None` and a `Lut`'s palette length, in the one expression every caller
+    of the pair writes. `FileSaver.saveAsLut` tests it twice, against 0 and against 256
+    (`:626`, `:630`), and the two are different refusals with different messages.
+    """
+    return 0 if lut is None else len(lut.palette)
+
+
+def palette_bytes(lut) -> np.ndarray:
+    """`getReds()`, `getGreens()`, `getBlues()` as one `(mapSize, 3)` array.
+
+    `LookUpTable.java:48-58` hands back the three arrays **themselves** and not copies, which
+    `surface_plotter.py:463` already records as an ij1 hazard; this returns the palette, which
+    is the same three columns in the layout `Lut` stores them in. Callers that need the file
+    order say so: `FileSaver.saveAsLut` writes R, then G, then B in three blocks of 256 and
+    `BMP_Writer.writeBitmapPalette` writes B, G, R, 0 per entry.
+    """
+    return lut.palette
+
+
 def luts_differ(imp1, imp2) -> bool:
     """LUT.LutsDiffer(ImagePlus, ImagePlus), LUT.java:112-136 — **and it answers `false`
     for every pair that is not two composites**.

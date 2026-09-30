@@ -521,7 +521,21 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: #378 retired two and every survivor was byte-identical, and this one **adds** — the first
 #: time the asset has grown on a ticket that built something rather than one that found
 #: something.
-DIGEST = "b434c99320c46c3139937ae3a7ca1535090eaf24b8bcb0199d16dbd8568633fa"
+#: **[#494](https://github.com/aseeber/PyFiji/issues/494) is the first re-derivation that only
+#: subtracts**: 48 mechanisms x 6 readings became 43 x 6, so 30 rows came out and **none went
+#: in**, and every one of the 258 rows that survived is byte-identical. The five that left are
+#: `ij.io.ImageWriter`, `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
+#: `ij.plugin.FITS_Writer`, retired from `command_survey.MECHANISM_NAMES` in the same commit
+#: because the six `File ▸ Save As` rows behind them run.
+#:
+#: It completes a set the four entries above had left one short. #451 renamed a mechanism and
+#: no row moved; #378 retired two and every survivor was byte-identical; #493 built one and the
+#: asset **grew**, because the name that left was standing in front of five that had not been
+#: written down. This one builds five and the asset only shrinks — which is what happens when
+#: the names that leave were standing in front of *nothing*. Read against #493 it is the
+#: sharper of the two readings: an asset that grows on a landing says the queue's vocabulary
+#: was hiding stopping points, and one that shrinks says it was not.
+DIGEST = "29a66e0096e3047b89f8cf8d1192fefde0940a6f0e3ef8dc945c4d7d6361eec6"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -588,23 +602,13 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.plugin.JpegWriter": frozenset({
         ("ij.io.FileSaver", "saveAsJpeg"),                    # dispatch, FileSaver.java:391
     }),
-    "ij.plugin.BMP_Writer": frozenset({
-        ("ij.io.FileSaver", "saveAsBmp"),                     # dispatch, FileSaver.java:408
-    }),
+    # **Five nodes left together with [#494](https://github.com/aseeber/PyFiji/issues/494)** —
+    # `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer`, `ij.plugin.FITS_Writer`,
+    # `ij.io.TextEncoder` and `ij.io.ImageWriter` — because the six labels they gated now run.
+    # `command_survey.MECHANISM_NAMES` lost the same five in the same commit, which is what the
+    # `vocabulary` clause asks for in both directions, and its comment carries the reading.
     "ij.plugin.PNG_Writer": frozenset({
         ("ij.io.FileSaver", "saveAsPng"),                     # dispatch, FileSaver.java:448
-    }),
-    "ij.plugin.PNM_Writer": frozenset({
-        ("ij.io.FileSaver", "saveAsPgm"),                     # dispatch, FileSaver.java:431
-    }),
-    "ij.plugin.FITS_Writer": frozenset({
-        ("ij.io.FileSaver", "saveAsFits"),                    # dispatch, FileSaver.java:466
-    }),
-    "ij.io.TextEncoder": frozenset({
-        ("ij.io.TextEncoder", "<init>"),                      # TextEncoder.java:16, from :592
-    }),
-    "ij.io.ImageWriter": frozenset({
-        ("ij.io.ImageWriter", "write"),                       # ImageWriter.java:272
     }),
     # **A substitute node**, and the second entry of this table to need one. The mechanism is
     # `java.util.zip.ZipOutputStream`, which is the JDK's and has no node in ij1's class
@@ -1287,14 +1291,26 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # rather than a symbol — which is the same blindness that made the substitute nodes
           # necessary, read from the other side, and the reason to expect these memberships to
           # be durable: a string nothing else spells cannot gain a second caller by accident.
+          #
+          # **Eight fell to three at [#494](https://github.com/aseeber/PyFiji/issues/494)**, and
+          # the durability sentence directly above is the one this corrects. It was right about
+          # what it claimed — none of the five gained a second caller — and wrong about what it
+          # implied, which is that these memberships would last. What removed them is the
+          # opposite end: the *mechanism* was built and left `SITES` altogether, so
+          # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.FITS_Writer` and
+          # `ij.plugin.PNM_Writer` are not narrow any more, they are absent. `NARROW` has now
+          # lost members three ways: to a wider reading (#445's `Graphics2D`, #315's
+          # `Menus.installPlugin`) and, here, to a landing. A tuple that only ever recorded
+          # arrivals and wideners had no entry for the third.
+          #
+          # **`ij.io.ImageWriter`, the control two paragraphs up, left the same way and was
+          # never here**, which is the neatest reading the pair gives: the one of the nine that
+          # stayed broad is the one whose class PyFiji already held whole. Its two rows were
+          # narrow about the *statements* in front of it and this tuple cannot see statements.
           "FileSaver.saveAsZip's ZipOutputStream wrap",
-          "ij.io.TextEncoder",
-          "ij.plugin.BMP_Writer",
-          "ij.plugin.FITS_Writer",
           "ij.plugin.GifWriter",
           "ij.plugin.JpegWriter",
           "ij.plugin.PNG_Writer",
-          "ij.plugin.PNM_Writer",
           # [#493](https://github.com/aseeber/PyFiji/issues/493)'s three, and they arrived the
           # way the entry above says a member should: the pin fired in the direction it exists
           # to fire in, on the commit that declared the mechanisms, and nobody typed them in
@@ -1427,10 +1443,46 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: ij1 reaches that class by string — so the witness is two hops and its last hop is the
 #: barrier itself. A walk may **enter** a barrier node; what it may not do is pass through one.
 #: So sealing the method cannot delete a witness that ends there, and the pin would have been
-#: green under exactly the defect it exists to catch. `ij.io.ImageWriter` is the one of #482's
-#: nine names whose node is inside its own class, so its witness has a hop *past* `FileSaver`
-#: and the clause has something to lose.
-SEALED_KEEPS = ("Raw Data...", "ij.io.ImageWriter")
+#: green under exactly the defect it exists to catch. `ij.io.ImageWriter` was the one of #482's
+#: nine names whose node is inside its own class, so its witness had a hop *past* `FileSaver`
+#: and the clause had something to lose.
+#:
+#: **And it moved a second time, at [#494](https://github.com/aseeber/PyFiji/issues/494)**,
+#: which built `FileSaver.saveAsRaw` and retired `ij.io.ImageWriter` from `SITES` — so the
+#: pair above stopped naming a mechanism this map holds and `--check` raised `KeyError`
+#: rather than reporting a finding. That is the pin doing its job in the loudest way it has:
+#: a `SEALED_KEEPS` naming a retired mechanism cannot be silently green.
+#:
+#: **What is new is that the successor is not in `File ▸ Save As` at all, and could not be.**
+#: The four encoder entries that outlived #494 — `GifWriter`, `JpegWriter`, `PNG_Writer` and
+#: the `saveAsZip` wrap — every one of them a dispatcher node, which is the `Gif...` case
+#: above and green under the defect. The submenu that supplied this pin twice has no third
+#: candidate, because the property it needs is a *site inside its own class* and the four that
+#: are left are all reached by string.
+#:
+#: So the pair is `File ▸ Close All` and `ij.gui.ImageWindow.close`, and it is the same shape
+#: one class over: the witness is
+#: `Commands.run > Commands.closeAll:31 > ImagePlus.close:125 > ImageWindow.close:476`, and
+#: `ij.ImagePlus.close` is the method the port transcribes and still refuses below —
+#: `port_barrier` calls it `refuses`. `transcribed` seals there and deletes the witness;
+#: `barrier` does not, and the site is one hop *past* it, inside `ij.gui.ImageWindow`.
+#:
+#: **`Close` was tried first and is rejected for a reason worth keeping, because it is the
+#: `Gif...` paragraph above arriving from the opposite side.** That row's witness is five
+#: hops rather than four, through `Commands.closeImage`, and sealing `ImagePlus.close` does
+#: **not** delete it: the walk finds a sixteen-hop route out of `closeImage` through
+#: `Recorder.record` into the macro interpreter and back out at `Functions.close`. So the
+#: defect this pin exists to catch would, on that row, *replace* the witness rather than
+#: remove it — the clause still fires, on its other branch, and a fixture proving it has to
+#: seal two methods and by doing so moves the discrimination reading it must not touch. A
+#: pin wants the row where the fault has one consequence, not the row where it has two.
+#: `Close All` reaches the site directly from `closeAll` and has no second route.
+#:
+#: The successor clause, stated the way its two predecessors were: either `port_barrier` comes
+#: to call `ImagePlus.close` a barrier — which happens the day `ij.gui.ImageWindow.close` is
+#: built and every refusal below that `def` is paid — or the row runs. Both retire this pair,
+#: and the eleven other candidates the same probe found are where the next one is read off.
+SEALED_KEEPS = ("Close All", "ij.gui.ImageWindow.close")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob

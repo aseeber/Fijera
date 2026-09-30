@@ -357,8 +357,16 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # assertion has been making throughout: `Curve Fitting...`, `ROI Manager...` and
     # `Synchronize Windows` name `ij.plugin.frame.PlugInFrame`, and neither a widget nor another
     # window class moves them.
+    # **The entry is unmoved at 23 and `MECHANISM_NAMES` falls 48 -> 43 with
+    # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which is the *third* distinct
+    # pairing this one assertion has now recorded and the only one where the alphabet moves
+    # alone. #493 moved the entry by one and the alphabet up by four; #495 moved the entry by
+    # eight and the alphabet by none; this one moves the entry by none and the alphabet down
+    # by five. The six labels it freed are `File ▸ Save As` rows and none of them was ever
+    # behind a window, so this entry has no reason to notice — which is the eleventh time it
+    # has not, and the first time the second half of the line moved without it.
     assert ranked[MECHANISM] == 23
-    assert len(cs.MECHANISM_NAMES) == 48
+    assert len(cs.MECHANISM_NAMES) == 43
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -15,7 +15,11 @@ WHAT THIS FILE GRADES
 3. The eleven `SaveDialog` titles and extensions, which the oracle could not measure — see
    §4 of the findings — re-derived here from the pinned tree under `build/ij1src/`.
 4. Every module constant against the line it cites.
-5. The registry: eleven rows, eleven sentences, one mechanism the survey's vocabulary knows.
+5. The registry: eleven rows split seven/four, four sentences, four mechanisms the survey's
+   vocabulary knows. It was eleven/one and ten sentences until
+   [#494](https://github.com/aseeber/PyFiji/issues/494) built the six plain-bytes writers;
+   `tests/test_plain_writers.py` grades those six against ij1's own bytes and this file
+   grades only where the submenu's rows now sit.
 
 **No Fiji was launched and no window was opened.** The reference is `jjs -cp ij-1.54p.jar`
 and `tools/fiji_locks.py --census` puts it in the *neither* bucket.
@@ -34,6 +38,7 @@ time. The spans are taken apart with `split` rather than written, which is why
 
 from __future__ import annotations
 
+import importlib
 import io
 import pathlib
 import re
@@ -189,15 +194,25 @@ def test_every_other_arm_reaches_the_chooser_and_stops_for_want_of_a_dialog(arg)
 
 
 @pytest.mark.parametrize("arg", sorted(writer.ARGUMENTS))
-def test_the_path_arms_still_refuse_by_the_writer_they_need(arg):
-    """A caller who supplies a path really is waiting on the encoder, so that refusal stays.
+def test_the_path_arms_split_into_four_that_refuse_and_seven_that_write(arg, tmp_path):
+    """A caller who supplies a path is waiting on the encoder — for the four that are left.
 
     `Converter`'s pattern, and the half of it #449 did **not** move: what moved is which
     sentence a caller with *no* path gets.
+
+    **[#494](https://github.com/aseeber/PyFiji/issues/494) split the parametrisation.** Six
+    arms stopped waiting on an encoder, so a single assertion over all eleven would now have
+    to be one that is true of a refusal *and* of a write, which is no assertion at all. The
+    fork is read off `writer.BUILT_ARMS` rather than spelled here, so an arm moving between
+    the two tables moves which half of this test it takes with it. Both halves are asserted:
+    a built arm writes a file whose first byte exists, and a gap arm raises naming its class.
     """
-    if arg == "tiff":
-        return                                                  # the one arm that is built
     method = writer.ARGUMENTS[arg]
+    if arg == "tiff" or arg in writer.BUILT_ARMS:
+        path = tmp_path / f"x{arg}.dat"
+        assert getattr(FileSaver(survey.build("g8")), method)(str(path)) is True
+        assert path.stat().st_size > 0, f"{arg} returned true and wrote nothing"
+        return
     ij_name = file_saver._OTHER_FORMATS[method][0]
     with pytest.raises(NotTranscribed, match=re.escape(ij_name)):
         getattr(FileSaver(survey.build("g8")), method)("/nowhere/x.dat")
@@ -382,15 +397,26 @@ def test_the_jpeg_quality_is_a_clamped_preference_read_lazily():
 
 # ------------------------------------------------------------------------ 5. the registry
 def test_all_eleven_rows_are_registered_and_name_one_mechanism():
-    """Eleven labels, eleven sentences, and the mechanism `MECHANISM_NAMES` declares.
+    """Eleven labels, four sentences, seven rows, and the mechanisms `MECHANISM_NAMES` has.
 
     The sentence is never spelled here: `mechanism_named` is asked, which is the same
     function `report_mechanism_queue` grades every live refusal with.
+
+    **Ten gaps and one row until [#494](https://github.com/aseeber/PyFiji/issues/494); four
+    and seven after it.** The two halves are asserted against `PATH_ARMS` and `BUILT_ARMS`
+    rather than against the numerals, so that an arm moving between those two tables and
+    forgetting one of these two dictionaries is red here. The numerals are kept as well,
+    because a *pair* of tables that moved together but wrongly — an arm dropped from both —
+    would satisfy the set equality and not the count.
     """
     assert len(writer.ARGUMENTS) == 11
-    assert len(writer.MENU_GAPS) == 10 and len(writer.MENU_ROWS) == 1
+    assert len(writer.MENU_GAPS) == 4 and len(writer.MENU_ROWS) == 7
+    assert set(writer.MENU_GAPS) == {writer.LABELS[a] for a in writer.PATH_ARMS}
+    assert set(writer.MENU_ROWS) == {writer.LABELS[a] for a in writer.BUILT_ARMS} | {
+        writer.LABELS["tiff"]}
     assert set(writer.MENU_GAPS) | set(writer.MENU_ROWS) == set(writer.LABELS.values())
-    assert len(set(writer.MENU_GAPS.values())) == 10, "ten distinct sentences"
+    assert not set(writer.MENU_GAPS) & set(writer.MENU_ROWS)
+    assert len(set(writer.MENU_GAPS.values())) == 4, "four distinct sentences"
     named = set()
     for label, sentence in writer.MENU_GAPS.items():
         assert executer.MECHANISM_GAPS[label] is sentence
@@ -398,16 +424,17 @@ def test_all_eleven_rows_are_registered_and_name_one_mechanism():
         assert name is not None, label
         named.add(name)
         assert not sentence.endswith(".")
-    # **Ten rows, nine names**: `raw` and `lut` both stop at `ij.io.ImageWriter`, for
-    # opposite reasons. That is the one many-to-one in the table and it is asserted rather
-    # than left to the count, because a tenth name appearing would mean one of them had been
-    # renamed and nothing else would say so.
-    assert len(named) == 9
-    assert (cs.mechanism_named(writer.NOT_TRANSCRIBED["raw"])
-            == cs.mechanism_named(writer.NOT_TRANSCRIBED["lut"]))
+    # **Four rows, four names, and the many-to-one is gone.** Until #494 this read *ten rows,
+    # nine names*, because `raw` and `lut` both stopped at `ij.io.ImageWriter` for opposite
+    # reasons. Both of those arms are built, so the one collision this table ever had left
+    # with them and the mapping is now injective. Asserted as injectivity rather than as the
+    # numeral 4 twice, which is the property the sentence above actually claims.
+    assert len(named) == len(writer.MENU_GAPS)
+    assert not {n for n in named if "ImageWriter" in n}, (
+        "ij.io.ImageWriter was transcribed whole by #89; no row waits on it")
 
 
-def test_ten_sentences_lead_with_the_encoder_and_the_eleventh_is_not_a_sentence_at_all():
+def test_four_sentences_lead_with_the_encoder_and_the_seven_rows_have_none_at_all():
     """The tail used to carry the second gap; #482 made the second gap the whole sentence.
 
     Until then each value read *"ij.io.SaveDialog, which FileSaver.saveAsX … before <the
@@ -422,6 +449,14 @@ def test_ten_sentences_lead_with_the_encoder_and_the_eleventh_is_not_a_sentence_
     all"*. The row ran instead, which removes the value the same way. Both halves asserted:
     the table no longer holds a bare value, and `claim_audit` is told so by its own test
     rather than by this one.
+
+    **Ten fell to four with [#494](https://github.com/aseeber/PyFiji/issues/494)**, and the
+    second half of this test is what grew: `tiff` used to be the only argument absent from
+    `PATH_ARMS`, and the reason it was absent — *nothing is missing behind the chooser for
+    that row* — is now true of six more. So the import that stood as `tiff`'s witness is
+    joined by `BUILT_ARMS`' own six, each asserted to name a module that really holds the
+    class its arm calls. That pairing is `BUILT_ARMS`' whole purpose and it is checked here
+    rather than in the module, because a table asserting itself is not an oracle.
     """
     for arg, (name, _span) in writer.PATH_ARMS.items():
         sentence = writer.NOT_TRANSCRIBED[arg]
@@ -429,20 +464,37 @@ def test_ten_sentences_lead_with_the_encoder_and_the_eleventh_is_not_a_sentence_
         assert sentence.startswith(name), arg
         assert cs.mechanism_named(sentence) == name, arg
         assert " " in sentence
-    assert len(writer.PATH_ARMS) == 10
-    assert "tiff" not in writer.PATH_ARMS
+    assert len(writer.PATH_ARMS) == 4
+    assert not set(writer.PATH_ARMS) & set(writer.BUILT_ARMS)
+    assert "tiff" not in writer.PATH_ARMS and "tiff" not in writer.BUILT_ARMS
 
     from pyfiji.ij1 import tiff_encoder
     assert hasattr(tiff_encoder, "TiffEncoder"), (
         "tiff has no sentence because nothing is missing behind the chooser for that row; "
         "if the encoder goes, this table is the first thing that is wrong"
     )
+    for arg, module_name in writer.BUILT_ARMS.items():
+        module = importlib.import_module(module_name)
+        assert arg not in writer.NOT_TRANSCRIBED, arg
+        assert writer.LABELS[arg] not in executer.MECHANISM_GAPS, arg
+        # **The pairing, and it is the binding rather than the name.** `BUILT_ARMS` claims
+        # that arm's write lands in that module; what makes the claim checkable is that
+        # `file_saver` holds the very module object under its own bare name, which is the
+        # import `save_as_<arg>` reaches it through. A `BUILT_ARMS` entry naming a module
+        # `file_saver` never imported is red here, and a string comparison would not be.
+        assert getattr(file_saver, module_name.rsplit(".", 1)[-1]) is module, module_name
     assert not [v for v in executer.MECHANISM_GAPS.values() if " " not in v], (
         "the table held exactly one bare mechanism value and it was this row's")
 
 
-def test_the_eleven_rows_are_the_submenus_eleven_and_one_of_them_runs():
-    """`command_survey`'s own view of the submenu, and the bucket every one of them is in."""
+def test_the_eleven_rows_are_the_submenus_eleven_and_seven_of_them_run():
+    """`command_survey`'s own view of the submenu, and the bucket every one of them is in.
+
+    **One ran until [#494](https://github.com/aseeber/PyFiji/issues/494); seven do now.**
+    `is_built` is asked of every one of the seven rather than of `Tiff...` alone, because
+    that is the predicate the partition's `runs` bucket is computed from and it is the only
+    thing here that could tell a registered label from a running one.
+    """
     rows = [r for r in cs.leaves()
             if r["path"].startswith("File > Save As >") and r["origin"] == "ij-1.54p.jar"]
     assert len(rows) == 17
@@ -450,7 +502,9 @@ def test_the_eleven_rows_are_the_submenus_eleven_and_one_of_them_runs():
     assert len(ours) == 11
     assert {r["label"] for r in ours} == set(writer.LABELS.values())
     assert writer.MENU_COMMAND is writer.Writer
-    assert writer.BUILT_LABELS == ("Tiff...",)
-    factory, argument = executer.COMMANDS["Tiff..."]
-    assert factory is writer.Writer and argument == "tiff"
-    assert cs.is_built(factory, "Tiff...")
+    assert len(writer.BUILT_LABELS) == 7
+    assert set(writer.BUILT_LABELS) == set(writer.MENU_ROWS)
+    for label in writer.BUILT_LABELS:
+        factory, argument = executer.COMMANDS[label]
+        assert factory is writer.Writer and argument == writer.MENU_ROWS[label]
+        assert cs.is_built(factory, label), label

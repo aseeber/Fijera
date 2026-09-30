@@ -8024,7 +8024,27 @@ BACKLOG_GROUPS = 51
 #: `Interactive Interpreter...` names a second mechanism, and `Startup Macros...` named the
 #: wrong window and is re-filed. None of the three is a row that stopped being in the backlog,
 #: which is why this figure falls by seven where the mechanism entry falls by eight.
-BACKLOG_ROWS = 167
+#: **167 -> 161 with [#494](https://github.com/aseeber/PyFiji/issues/494)**, six rows, and an
+#: **eleventh** shape for the ratio block above: a fall of six against a vocabulary that falls
+#: by **five**. Every entry above this one moves the two columns the same way or leaves one
+#: still; this is the first where both fall, and the gap between six and five is the one
+#: many-to-one the encoder table ever had — `Raw Data...` and `LUT...` shared
+#: `ij.io.ImageWriter`, so one name leaving freed two rows.
+#:
+#: Read against the two entries directly above, the three together are the whole range the
+#: ratio can take and they landed in three consecutive tickets: #493 paid a seven-row
+#: mechanism, freed one and **grew** the vocabulary by four; #495 paid a ten-label one, freed
+#: seven and moved it by **none**; this one pays five names, frees six and **shrinks** it by
+#: five. So a reader of this pin now has an instance of each direction, and the block above's
+#: insistence that the ratio is not a productivity measure has three specimens rather than an
+#: argument.
+#:
+#: What is different here is *why* the vocabulary shrinks, and it is the one reading in this
+#: block that is about a sentence rather than about a row: `ij.io.ImageWriter` was transcribed
+#: whole before either of its two labels was filed under it, so one of the five names this
+#: landing retires had never been a gap at all. `docs/wayfinder/plain-writers-rows.md` §2 is
+#: that argument and names the check nothing in the tree runs.
+BACKLOG_ROWS = 161
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

@@ -686,23 +686,34 @@ MECHANISM_NAMES = (
     # `mechanism_reach.SITES`' node went with it in the same commit, which is what that
     # tool's `vocabulary` clause asks for in both directions.
     #
-    # ---- the nine encoders the eleven `File ▸ Save As` rows stop at instead ----
+    # ---- the encoders the `File ▸ Save As` rows stop at instead ----
     #
-    # Ten labels, nine names: `Raw Data...` and `LUT...` both end at `ij.io.ImageWriter`, a
-    # header-less pixel write and a 768-byte palette write through one class. `writer.PATH_ARMS`
-    # is the table these are read off, and `tests/test_writer.py` holds the two to each other.
+    # Nine names for ten labels when #482 wrote this; **four names for four labels since
+    # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which built the six whose output
+    # is plain bytes. `writer.PATH_ARMS` is the table these are read off, and
+    # `tests/test_writer.py` holds the two to each other.
     #
-    # Each is spelled as a **class** because that is what each row waits on — #290's ruling
-    # read the easy way for once: PyFiji has no line of any of these nine, so there is no
-    # danger of naming a class whose methods this port builds.
+    # Five entries left together and the line between them and the four below is a property of
+    # the **output**, not of the class: `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer`,
+    # `ij.plugin.FITS_Writer`, `ij.io.TextEncoder` and `ij.io.ImageWriter` all write bytes a
+    # transcription can predict from ij1's source, and
+    # `docs/wayfinder/plain-writers-reference.tsv` graded all six labels' files byte for byte —
+    # 681 cells, 681 agreeing. The four that stay each have a **compression codec** between the
+    # pixels and the file.
+    #
+    # `ij.io.ImageWriter` is the one that is worth a second sentence, because it was never the
+    # gap. The class has been transcribed whole since #89 — `Raw Data...` and `LUT...` waited on
+    # `FileSaver.saveAsRaw` and `saveAsLut`, which are a `FileInfo` assembly and a 768-byte
+    # palette, and the mechanism was named for the class in front of them. That is #290's
+    # ruling working as intended (*a mechanism is named for what a row waits on*) and it is also
+    # the second time this table has carried a name whose class was already here: a broad
+    # mechanism is often a narrow one wearing the name of the thing in front of it.
+    #
+    # Each remaining entry is spelled as a **class** because that is what each row waits on:
+    # PyFiji has no line of any of these four.
     ("ij.plugin.GifWriter", r"ij\.plugin\.GifWriter"),
     ("ij.plugin.JpegWriter", r"ij\.plugin\.JpegWriter"),
-    ("ij.plugin.BMP_Writer", r"ij\.plugin\.BMP_Writer"),
     ("ij.plugin.PNG_Writer", r"ij\.plugin\.PNG_Writer"),
-    ("ij.plugin.PNM_Writer", r"ij\.plugin\.PNM_Writer"),
-    ("ij.plugin.FITS_Writer", r"ij\.plugin\.FITS_Writer"),
-    ("ij.io.TextEncoder", r"ij\.io\.TextEncoder"),
-    ("ij.io.ImageWriter", r"ij\.io\.ImageWriter"),
     # **The one of the nine that is not a class, and the only entry in this table named for a
     # JDK type.** `FileSaver.saveAsZip:295-337` wraps its own TIFF write in a
     # `java.util.zip.ZipOutputStream`; `java.util.zip` is not ij1, so

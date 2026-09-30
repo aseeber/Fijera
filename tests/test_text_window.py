@@ -991,17 +991,37 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # figure this section pins moved on a landing that was about a different class, for a
     # method that had been payable since the commit above it. A census of refusals cannot tell
     # a live refusal from one whose mechanism arrived and nobody looked.
-    assert census["refuses"] == 687, ("687 at #375, 688 at #493 with ResultsTable.show, and "
+    # **687 -> 690 with [#494](https://github.com/aseeber/PyFiji/issues/494)**, three methods,
+    # and the name fallback is **two of the three**. The five methods that arrive are
+    # `TextEncoder.<init>`, `TextEncoder.set_delimiter` and `TextEncoder.write` on the new
+    # `ij.io.TextEncoder`, plus `FileSaver._write_raw` and `FileSaver.save_as_raw_stack`,
+    # which stopped being generated onto the class and became source `def`s.
+    #
+    # `TextEncoder.write` is the reading. Nothing in it raises; it writes a file byte for
+    # byte against ij1's, and `port_barrier --method TextEncoder.write` names the three
+    # refusals it is denied its barrier for as `image_writer.write`, `roi_encoder._write`
+    # and `TiffEncoder._chars` — **none of which it calls**. The walk resolved a bare `write`
+    # to every `write` in the tree, which is #483's finding a **fourth** time and the first
+    # where the method it flipped is one the same commit built and measured. The two
+    # `FileSaver` arms are the plain case: both really do reach a refusal, at the four
+    # formats `_refuse_format` still answers for.
+    assert census["refuses"] == 690, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
-                                      "reached the window this class built")
-    assert census["unresolved"] == 4, "unmoved by all seven landings"
+                                      "reached the window this class built, and 690 at #494")
+    assert census["unresolved"] == 4, "unmoved by all eight landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
     # assertion above records leaving `refuses`. So this landing is the clean case the pair
     # was pinned to make visible: one method, one move, both figures naming it, where #493 was
     # two moves that cancelled and read as none.
-    assert census["built"] == 714, ("713 at #375, 713 at #493 (two moves that cancelled), and "
-                                    "714 now: NewPlugin.createTable, refuses -> built")
+    # **714 -> 716 with [#494](https://github.com/aseeber/PyFiji/issues/494)**, two methods,
+    # and they are the two of `ij.io.TextEncoder`'s three the name fallback did **not** reach:
+    # `<init>` and `set_delimiter`. So one landing put one class's three methods on both sides
+    # of this pair, two on the true side and one on the artefact's, which is the sharpest
+    # single-class illustration of the fallback the pair has recorded — #493's two moves
+    # cancelled across classes and this one splits within one.
+    assert census["built"] == 716, ("713 at #375, 713 at #493 (two moves that cancelled), "
+                                    "714 at #495 with NewPlugin.createTable, and 716 at #494")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1048,9 +1068,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     for row in rows:
         by.setdefault(row["mechanism"], {})[row["reading"]] = (
             int(row["reaches"]), int(row["ruled_out"]))
-    assert len(by) == 48, "44 at #378, less one retired and plus five declared by #493"
+    # **48 -> 43 with [#494](https://github.com/aseeber/PyFiji/issues/494)**, five entries out
+    # and none in — the first re-derivation of this asset that only subtracts. Read beside the
+    # entry above, the pair is the two ways a landing moves this table: #493 *added* rows
+    # because the name it paid was standing in front of five stopping points nobody had
+    # written down, and #494 only removes because the five it pays were standing in front of
+    # nothing. An asset that grows on a landing says the vocabulary was hiding something.
+    assert len(by) == 43, ("44 at #378, 48 at #493 (one retired, five declared), "
+                           "43 at #494 (five retired, none declared)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
-    assert len(flat) == 16, "sealed still discriminates on 32 of the 48"
+    # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
+    # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
+    # `ij.plugin.FITS_Writer`, each of which sealed nothing because each was reached at a
+    # single dispatcher. `ij.io.ImageWriter` is the fifth and was never in this set: its site
+    # is inside its own class, so the walk had something to seal. The subtraction therefore
+    # falls one short of the table's, and that one is the same control `NARROW` names.
+    assert len(flat) == 12, "sealed still discriminates on 31 of the 43"
     assert by[MECHANISM]["sealed"] == (362, 60)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"

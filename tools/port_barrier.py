@@ -2000,7 +2000,38 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: because everything the ten labels were waiting on was the window and the window is what
 #: arrived. `ij1/editor.NOT_TRANSCRIBED` holds seven sentences and **not one of them is a
 #: `MENU_GAPS` value** — a class of 1,817 lines whose absences are all one menu item deep.
-MODULES = 255               # .py files under src/pyfiji that parse
+#: **255 -> 259, and 295 and 98 both unmoved, with
+#: [#494](https://github.com/aseeber/PyFiji/issues/494)** — the first landing in this ledger to
+#: add modules and move **neither** other figure, and the largest module arrival it has
+#: recorded:
+#:
+#:     new         ij1/bmp_writer.py, ij1/fits_writer.py, ij1/pnm_writer.py,
+#:                 ij1/text_encoder.py
+#:     new raise   none
+#:     gone        none
+#:
+#: Four modules, four ij1 classes, and not one `raise` between them: `ij.plugin.BMP_Writer`,
+#: `ij.plugin.FITS_Writer`, `ij.plugin.PNM_Writer` and `ij.io.TextEncoder` are transcribed
+#: whole. #371's `ij1/spline_fitter.py` is the precedent for *one* such module and its entry
+#: called the asymmetry the reading worth keeping; this is that shape four times over and with
+#: no second module to dilute it.
+#:
+#: **The two unmoved figures are the ones to read, and they are unmoved for different
+#: reasons.** `WHOLE_BODY_REFUSALS` holds at 98 because nothing whole-body arrived or left, the
+#: plain case. `REFUSING_DEFS` holds at 295 for a reason this ledger has not had before: the
+#: six `File ▸ Save As` arms that stopped refusing were *call sites* of
+#: `FileSaver._refuse_format`, not defs of their own, and that def is still reached by the four
+#: formats with a compression codec in the way. `save_as_raw_stack` was the one of the six with
+#: no source `def` at all — `_make_refusal` generated it onto the class — so writing it added a
+#: method this count never saw and removed nothing this count could see.
+#:
+#: So a landing that freed six menu rows moves the refusal figures by **zero**, which is the
+#: sharpest case yet of #495's entry above (*a census figure that did not move is not evidence
+#: that nothing moved*): there the two sides cancelled, here there were no sides. The
+#: **thirteenth** relation between a raise and a row, and the only one where the row's freedom
+#: and the raise count are unconnected — because what the six rows were waiting on was a
+#: `FileInfo` assembly inside a method that keeps its refusal for four other callers.
+MODULES = 259               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
 

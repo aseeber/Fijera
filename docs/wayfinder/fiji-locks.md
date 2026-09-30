@@ -100,7 +100,7 @@ the pid lock exists because somebody made.
 | `fiji-session` | a running Fiji's singletons: `IJ_Prefs.txt`, the hardcoded `build/` path, `WindowManager`'s current image | 33 |
 | `desktop` | the pointer and the screen — a shown `QMenu` takes a mouse grab | 11 |
 | both | it opens a real menu inside a running Fiji, or puts two of them on the screen | 5 |
-| neither | nothing shared | 72 |
+| neither | nothing shared | 73 |
 
 **These four cells are read back by `--check`.** They said 27, 9 and 27 with *"four instruments hold
 both"* beside them, against a live 33, 11 and 5 — a findings doc restating a table is a second copy
@@ -1136,6 +1136,22 @@ The three cells that make this a *neither* rather than a hope: `ij.instance` is 
 64 chances to put a window on somebody's desktop -- and `prefs.loaded` is `false` with
 `prefs.foreign` empty, #426's key-set form of the witness. Findings in
 `docs/wayfinder/orthogonal-views-rows.md`.
+
+*61 → 62 with [#494](https://github.com/aseeber/PyFiji/issues/494)*, a **thirty-third**
+consecutive **neither**, and the first whose claim about the arm it leaves out is that the arm
+is *unreachable from every case it drives*. `tools/plain_writers_reference.js` drives seven
+`ij.io.FileSaver` methods over twelve specimens, and every one of the 62 cases hands them a
+**path**. `FileSaver`'s no-argument arms are `getPath` first, which is
+`new SaveDialog(...)` — a real `java.awt.FileDialog` and the one thing in this family that
+would take the screen — so the bucket here is not a claim about a suppression or a guard but
+about an overload: the oracle calls the other one, every time, and the dialog arm has no case.
+
+The two arms that *do* answer before writing are the RGB guards on `saveAsLut` and
+`saveAsFits`, and both are `IJ.error`, which reaches `showMessage`, whose null-instance arm is
+`System.out.println` (`IJ.java:816-817`). So the one thing in this oracle that looks like a
+dialog is a line on stdout, and the reference grades it as a `log` cell rather than declining
+it — which is the opposite of the four entries above, where an arm was named because it was
+left out.
 
 The five that hold both are `menubar_fiji.js`, `menupopup_fiji.js`, `roi_popup_reference.js` and
 `menutree.py --drive`, which open a real menu *inside* a running Fiji, and `launch_forms.py`, whose

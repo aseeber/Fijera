@@ -608,9 +608,19 @@ def test_the_population_is_four_times_the_tickets_figure():
     # list is keyed just as firmly and is invisible to this reading. That is a limit of the
     # instrument rather than of the rule, and widening `_accumulates` would move a figure whose
     # whole value is that every past increment was explained — so it is written down instead.
-    assert len(found) == 138
-    assert len({s.tool for s in found}) == 73
-    assert len(jk.groups(found)) == 113
+    #
+    # **#494 moves three by one and `accumulators` by NOTHING for the second time running,
+    # and this one is not a blind spot.** #375's entry above is the case where
+    # `_accumulates` could not see three counters because they lived in an indexed list.
+    # `plain_writers_survey.grade` writes the recognised expression outright —
+    # `per_column[column] = per_column.get(column, 0) + 1` — and still adds nothing, because
+    # the identity it tallies under is a *column name* already in the set. So the two
+    # consecutive zeroes have opposite causes: one the instrument's reach, one the tree's
+    # own arithmetic, and the pin being four numbers rather than one is what lets them be
+    # told apart.
+    assert len(found) == 139
+    assert len({s.tool for s in found}) == 74
+    assert len(jk.groups(found)) == 114
     assert len(jk.accumulators()) == 36
     # and the shape the tree does not hold today, read for anyway
     assert [s for s in found if s.shape == "dict()"] == []
@@ -1190,7 +1200,7 @@ def test_the_tree_is_green(capsys):
     assert jk.findings() == []
     assert jk.check() == 0
     out = capsys.readouterr().out
-    assert "138 sites in 73 file(s), 113 groups" in out
+    assert "139 sites in 74 file(s), 114 groups" in out
     # the read side, and the three shapes with the count that makes each one interesting
     assert "11 default(s) ruled: 5 claim, 5 fires, 1 named" in out
     # **133 as of [#305](https://github.com/aseeber/PyFiji/issues/305)**, and it is the first

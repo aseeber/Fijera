@@ -976,6 +976,42 @@ def _pixel_value(plane: Plane, xs, ys) -> np.ndarray:
     return np.asarray(plane.c_table, dtype=np.float64)[raw.astype(np.int64)]
 
 
+def pixel_values(plane: Plane) -> np.ndarray:
+    """`getPixelValue(x, y)` over the **whole** plane, in float32 — the same four overrides.
+
+    `_pixel_value` above is the gather `get_interpolated_value`'s two callers want; this is
+    the array, for a loop that visits every pixel exactly once and would otherwise build a
+    `w*h` index array to do the same work. Three modules had spelled the array form
+    separately before [#494](https://github.com/aseeber/PyFiji/issues/494) —
+    `xy_coordinates.pixel_values`, `line_graph_analyzer.pixel_values` and
+    `maximum_finder._pixel_values`, the third of which omits the `c_table` arm its own row
+    cannot reach — and `ij1/text_encoder.py` would have been the fourth. The first two now
+    delegate here and keep their names, because `tests/test_xy_coordinates.py`'s mutation
+    fixture rebinds the row module's global and that is the seam it is aimed at.
+
+    **float32 is the load-bearing narrowing.** ij1's method returns a `float` and every
+    caller widens it back — to compare against a background (`XYWriter:116`), to compare
+    against a threshold (`LineGraphAnalyzer:65`), or to hand to `IJ.d2s`
+    (`TextEncoder:43`). A float64 array would carry a value ij1 never held, and the third of
+    those is the one where it reaches a *file*: `r/3+g/3+b/3` on an RGB pixel is computed in
+    double and cast to float before `d2s` sees it.
+    """
+    # Imported here and not at the head for the reason every other `float_processor` call in
+    # this module is (`:115`, `:476`, `:509`): `float_processor` imports `image_processor`.
+    from pyfiji.ij1.float_processor import java_float
+
+    if plane.image_type == COLOR_RGB:
+        height, width = plane.pixels.shape
+        xs, ys = np.meshgrid(np.arange(width), np.arange(height))
+        return java_float(color_pixel_value(plane, xs, ys))      # ColorProcessor.java:402-413
+    if plane.image_type == GRAY32:                               # FloatProcessor.java:395-400
+        return java_float(plane.pixels)
+    if plane.c_table is None:                                    # ByteProcessor.java:313-321
+        return java_float(plane.pixels)                          # ShortProcessor.java:396-404
+    table = np.asarray(plane.c_table, dtype=np.float64)
+    return java_float(table[np.asarray(plane.pixels, dtype=np.int64)])
+
+
 def get_line(plane: Plane, x1: float, y1: float, x2: float, y2: float,
              interpolate: bool = False) -> np.ndarray:
     """`getLine(double,double,double,double)`, ImageProcessor.java:1116-1139.

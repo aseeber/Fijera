@@ -198,33 +198,18 @@ NOT_TRANSCRIBED_SENTENCE = (
 def pixel_values(plane) -> np.ndarray:
     """`ip.getPixelValue(x, y)` over the whole plane, as `:115` reads it, in **float32**.
 
-        ByteProcessor.java:313-321     `cTable==null ? value&0xff : cTable[value&0xff]`
-        ShortProcessor.java:396-404    the same over `&0xffff`
-        FloatProcessor.java:395-400    the float itself
-        ColorProcessor.java:402-413    the brightness, `r/3 + g/3 + b/3` by default
-
-    The fourth spelling of those four overrides in this package, and
-    `line_graph_analyzer.py:245-272` is the third and says why each exists: a gather
-    (`image_processor._pixel_value`) is the wrong shape for a loop that visits every pixel
-    exactly once. The narrowing to float32 is the load-bearing part — ij1's method returns a
-    `float` and `:116` widens it back to compare against a `double` background, so a float64
-    array would compare a value ij1 never held.
+    The four overrides moved to `image_processor.pixel_values` with
+    [#494](https://github.com/aseeber/PyFiji/issues/494), which would otherwise have written
+    a fourth copy of them for `ij1/text_encoder.py`; this name stays because it is the seam
+    `tests/test_xy_coordinates.py:204`'s mutation fixture rebinds, and a delegate keeps that
+    rebinding pointed at this row.
 
     **The RGB arm is why `rgbdup` is in the reference.** `:116`'s background test runs on
     *this* number, so for an RGB image two different colours with the same brightness are
     both background — `(3,3,3)` and `(9,0,0)` are `1+1+1` and `3+0+0`, and the row writes
     neither.
     """
-    if plane.image_type == COLOR_RGB:
-        height, width = plane.pixels.shape
-        xs, ys = np.meshgrid(np.arange(width), np.arange(height))
-        return java_float(image_processor.color_pixel_value(plane, xs, ys))
-    if plane.image_type == GRAY32:
-        return java_float(plane.pixels)
-    if plane.c_table is None:
-        return java_float(plane.pixels)
-    table = np.asarray(plane.c_table, dtype=np.float64)
-    return java_float(table[np.asarray(plane.pixels, dtype=np.int64)])
+    return image_processor.pixel_values(plane)
 
 
 def _text(*parts) -> str:
