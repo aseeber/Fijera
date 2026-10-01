@@ -91,7 +91,12 @@ def test_the_seven_refusals_cost_one_new_mechanism_name_and_six_rows_share_two()
         "Commands...": "a non-image top-level window",
         "Monitor Memory...": "a non-image top-level window",
         "Threads": "a non-image top-level window",
-        "ImageJ Properties": "IJ.getDirectory's unbuilt arms",
+        #: **`IJ.getDirectory's unbuilt arms` until [#500](https://github.com/aseeber/PyFiji/issues/500)**, which
+        #: built all ten and so falsified this sentence's load-bearing clause (*the row
+        #: goes on to call `IJ.getDir` on eleven titles, seven of which are unbuilt*). The
+        #: name it moved to is new, so the tally in this test's own title moves with it —
+        #: see `test_the_new_name_is_a_principle_rather_than_an_absence`.
+        "ImageJ Properties": "the JVM's own property table",
         "Benchmark": "a floating paste selection",
         "Monitor Events...": "a listener registry",
     }
@@ -215,21 +220,49 @@ def test_cores_is_singular_at_one_and_a_rectangle_loses_nineteen_characters():
     assert len("java.awt.Rectangle[") == 19
 
 
-def test_this_row_reaches_seven_of_ij_get_directorys_ten_unbuilt_arms():
-    """The figure in the module's header, derived from both of its sources.
+def test_this_row_reaches_eleven_get_dir_titles_and_all_eleven_now_answer():
+    """**The derivation this replaces said *"it moves the day an arm is built rather than
+    the day somebody remembers"*, and [#500](https://github.com/aseeber/PyFiji/issues/500) is that day.**
 
-    `GET_DIR_TITLES` is `:83-93`'s order and the unbuilt set is `ij._UNBUILT_ARMS`'; the
-    intersection is what makes this row the largest reader of that mechanism, and it moves
-    the day an arm is built rather than the day somebody remembers.
+    `java_properties.UNBUILT_ARMS_REACHED` intersected `GET_DIR_TITLES` with
+    `ij._UNBUILT_ARMS` and read 7; with every arm built it can only ever read 0, so a
+    derivation that was a live figure became dead vocabulary in one commit and is gone.
+    What is asserted instead is the thing the row still turns on: all eleven titles answer,
+    so none of them is why the click stops.
     """
     assert len(java_properties.GET_DIR_TITLES) == 11
-    assert set(java_properties.UNBUILT_ARMS_REACHED) == {
-        "home", "current", "cwd", "temp", "default", "image", "preferences"}
-    built = [t for t in java_properties.GET_DIR_TITLES
-             if ij_module.unbuilt_directory_arm(t) is None]
-    assert built == ["imagej", "plugins", "macros", "luts"]
-    assert len(java_properties.UNBUILT_ARMS_REACHED) + len(built) == 11
-    assert len(java_properties.UNBUILT_ARMS_REACHED) == 7 < len(ij_module._UNBUILT_ARMS)
+    assert not hasattr(java_properties, "UNBUILT_ARMS_REACHED")
+    for title in java_properties.GET_DIR_TITLES:
+        assert title in ij_module.NAMED_DIRECTORY_TITLES
+        ij_module.get_directory(title)                     # no raise, on any of the eleven
+    #: and the three that were in the queue's own sentence — `home`, `cwd`, `temp` — are
+    #: exactly the three `system_properties` answers, which is why this row's new refusal
+    #: is about the *enumeration* and not about any one key.
+    assert set(java_properties.KEYS_WITH_A_COUNTERPART) == {
+        "user.home", "user.dir", "java.io.tmpdir"}
+
+
+def test_the_new_name_is_a_principle_rather_than_an_absence():
+    """**What [#500](https://github.com/aseeber/PyFiji/issues/500) changed about this row's refusal, and
+    why the change does not expire.**
+
+    The old sentence named `System.getProperty`, which a port *can* answer for a name it
+    has a counterpart for — three of the eighteen now do — so it was never the sharpest
+    truth. The new one names `System.getProperties()`'s enumeration, which no hand-chosen
+    counterpart table can stand in for however many names it grows. The figures in it are
+    derived from `system_properties.answers`, so the sentence cannot go stale the way the
+    old one's *seven* did.
+    """
+    assert len(java_properties.PROPERTY_KEYS) == 18
+    assert (len(java_properties.KEYS_WITH_A_COUNTERPART)
+            + len(java_properties.KEYS_WITHOUT_A_COUNTERPART) == 18)
+    sentence = java_properties.NOT_TRANSCRIBED_SENTENCE
+    assert "doFullDump" in sentence and "System.getProperties()" in sentence
+    assert "IJ.getDirectory" not in sentence, "the old name, and all ten arms are built"
+    for figure in (len(java_properties.KEYS_WITH_A_COUNTERPART),
+                   len(java_properties.KEYS_WITHOUT_A_COUNTERPART),
+                   len(java_properties.PROPERTY_KEYS)):
+        assert str(figure) in sentence, "a figure in a refusal is the figure a reader quotes"
 
 
 def test_the_property_keys_are_run_s_order_and_one_of_them_is_mac_only():
@@ -245,7 +278,7 @@ def test_the_properties_row_refuses_on_its_first_statement():
     executer._register_command_modules()
     with pytest.raises(NotTranscribed) as excinfo:
         java_properties.JavaProperties().run("")
-    assert "IJ.getDirectory('home')" in str(excinfo.value)
+    assert "show(\"java.version\") at :16" in str(excinfo.value)
     assert str(excinfo.value) == \
         f"PyFiji has no {executer.MECHANISM_GAPS['ImageJ Properties']} yet"
 

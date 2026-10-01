@@ -1338,7 +1338,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # #321's eight. Spelled in halves like the rest, so this file is not its own hit —
         # `prose_pins`' and `redaction_sweep`'s idiom, and the reason the assertion above can
         # be a literal at all.
-        "Thread" + "Lister.run", "Java" + "Properties.run",
+        # **`Java` + `Properties.run` LEFT with [#500](https://github.com/aseeber/PyFiji/issues/500)**, and
+        # it is the departure the `Menus.getCommands` entry above predicted the shape of
+        # without predicting the cause: the sentence did not go, it was **rewritten**, and
+        # the name went out of it. `JavaProperties.run`'s old refusal opened *"the
+        # system-property table this row is a dump of -- JavaProperties.run's first
+        # statement is show(\"java.version\") at :16"*, where the new one names
+        # `JavaProperties.doFullDump` and `System.getProperties()`. Both sentences are
+        # about the same row and the same class; only one of them spells a method this
+        # repository has a file for.
+        #
+        # So this set can lose a member to a *sharpening*, which neither of the two
+        # departure causes above covers -- #493's was *named because it works* and #502's
+        # five were *named because the row stopped there, on an arm nothing measures*. A
+        # third: **named because the sentence was the best available and a better one does
+        # not need the name.** The row still refuses and the class is still PyFiji's.
+        "Thread" + "Lister.run",
         "Event" + "Listener.run", "Bench" + "mark.analyzeParticles",
         "Control" + "Panel", "Window" + "Manager",
         "Undo." + "setup", "IJ." + "currentMemory",
@@ -1387,7 +1402,27 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # **argument Java evaluates before the call** — so the class is here, the method is
         # here, and what is missing is one of `IJ.getDirectory`'s ten unbuilt arms, which the
         # same sentence names and which this set already holds one entry for.
-        "Prefs." + "get", "Raw." + "run", "Text" + "FileReader.run",
+        #
+        # **`Prefs.` + `get` LEFT with [#500](https://github.com/aseeber/PyFiji/issues/500) and
+        # `AVI_Reader.showDialog` arrived in the same sentence**, which is the first time
+        # one rewrite has moved this set in both directions at once. The paragraph above
+        # is what became false: the thing that refused is no longer *"an argument Java
+        # evaluates before the call"*, because that arm is built -- so `Prefs.get` is out
+        # of the sentence and the method the click now stops in is in it. The new name is
+        # the fourth shape again (`AVI_Reader.showDialog:529`, inside a citation), and
+        # `AVI_Reader` the bare class was already here from #331, so the pair is a class
+        # and one of its methods in this set at once -- #388's two-granularities argument
+        # arriving inside a single sentence rather than across two.
+        "AVI_Reader." + "showDialog",
+        # **`Macro.` + `getValue` arrived with the same ticket**, from
+        # `ij1/batch_measure.py`'s re-filed sentence: `DirectoryChooser`'s macro arm reads
+        # `Macro.getValue(options, title, null)` and has **no `path=` fallback**, which is
+        # the fact that explains why the harness got a real dialog where `SaveDialog` would
+        # have answered silently. `ij1/macro.py` transcribes `getValue`, so the name is
+        # here -- and it is not droppable, because without it the sentence cannot say why
+        # this row of the four in its submenu is the one that cost 1,200 ms.
+        "Macro." + "getValue",
+        "Raw." + "run", "Text" + "FileReader.run",
         # #388's two -- see the docstring. The second is named by the commit that built it.
         "Stack" + "Editor.convertStackToImages", "IJ." + "selectWindow",
         # #335's two, both the fourth shape, and the pair is a **contrast** rather than a

@@ -761,7 +761,16 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     #
     # Five names for six labels, because `ij.io.ImageWriter` carried `Raw Data...` and
     # `LUT...` both — the only many-to-one that table ever held, and it goes with them.
-    assert len(cs.MECHANISM_NAMES) == 43
+    #
+    # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, one retired and two
+    # declared, and it is the first movement of this line where the two directions
+    # happen inside one ticket for *different* reasons. `IJ.getDirectory's unbuilt
+    # arms` left because it was paid; `ij.io.DirectoryChooser` arrived because one of
+    # its seven labels had never belonged to it, and `the JVM's own property table`
+    # because the old sentence was never the sharpest truth about its row. So a net
+    # +1 covers a retirement, a re-filing and a sharpening -- which is the paragraph
+    # above's point made a third way: the figure is a vocabulary and not a ledger.
+    assert len(cs.MECHANISM_NAMES) == 44
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

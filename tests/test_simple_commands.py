@@ -50,7 +50,7 @@ import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (browser_launcher, executer, image_plus,    # noqa: E402
                         macro, outside, simple_commands, undo)
-from pyfiji.ij1.ij import IJ, get_directory, unbuilt_directory_arm  # noqa: E402
+from pyfiji.ij1.ij import IJ, NAMED_DIRECTORY_TITLES, get_directory  # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
 
@@ -163,12 +163,19 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     matters past this class, because it is the metric #150 ranked all 38 mechanisms by.
     """
     gaps = simple_commands.MENU_GAPS
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (8, 16)
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (11, 13)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
-    on_the_directory_arm = [l for l, m in gaps.items()
-                            if m in simple_commands.DIRECTORY_ARM_GAPS.values()]
-    assert len(on_the_directory_arm) == 3, "of the seven that were behind the launcher"
-    assert len(gaps) - len(on_the_directory_arm) == 13, "#147's thirteen, and they did not move"
+    #: **The three that were on the directory arm are gone from this table**, which is the
+    #: other end of the sentence above: #147 predicted seven rows would leave when the
+    #: launcher landed and four did, because three were behind two mechanisms.
+    #: [#500](https://github.com/aseeber/PyFiji/issues/500) paid the second one and the
+    #: three left — so the upper bound was off by exactly the rows that needed two tickets,
+    #: and this is the first place in the tree where both halves of such a bound have been
+    #: paid and the arithmetic can be checked rather than reasoned about.
+    assert not any("getDirectory" in m for m in gaps.values())
+    assert len(gaps) == 13, "#147's thirteen, and they did not move"
+    assert set(simple_commands.MENU_ROWS) - set(simple_commands.MENU_GAPS) == set(
+        simple_commands.MENU_ROWS), "a label cannot both run and refuse"
 
 
 def test_every_gap_names_a_mechanism_a_line_and_never_this_class():
@@ -474,69 +481,62 @@ def test_the_clipboard_choice_empties_the_slot_the_precondition_filled(staged):
 # 4. The twenty that refuse, and the two that are not identity arms
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("label,arm", sorted(
-    (l, a) for a in simple_commands.UNBUILT_DIRECTORY_ARMS
-    for l, m in simple_commands.MENU_GAPS.items()
-    if m == simple_commands.DIRECTORY_ARM_GAPS[a]))
-def test_the_three_show_folder_rows_left_name_the_directory_arm_and_only_it(label, arm):
-    """#158 built the door, so the seven rows that shared one gap are three rows and one gap.
+def test_every_show_folder_arm_is_a_title_ij_getdirectory_answers_by_name():
+    """The seven labels and the seven arms, and **none of them is in `MENU_GAPS`.**
 
     #142 measured `SimpleCommands`' other 251 cross-group row pairs and **none** shares a
     method: every other arm is its own `else if` calling its own helper. So the class that
     looked like the worst tangle in the backlog is, at the level of the code, seven rows and
-    one 44-line method — and *sharing* an arm is why they shared a mechanism ticket. What
-    #147's own prediction got wrong is what happened when the ticket was paid: it said seven
-    rows would leave the table and four did, because these three were behind **two**
-    mechanisms and a table keyed by label counts a row once.
+    one 44-line method — and *sharing* an arm is why they shared a mechanism ticket.
 
-    The assertion is the pair: the launcher is no longer named, and the arm is — so a reader
-    who clicks `Home` is told the one thing PyFiji is actually short of.
+    #147 predicted that paying the launcher would free all seven and four were freed,
+    because three were behind **two** mechanisms and a table keyed by label counts a row
+    once. [#500](https://github.com/aseeber/PyFiji/issues/500) paid the second, so the
+    prediction is right in the end and was wrong about the ticket — which is the useful
+    form of *a mechanism's rows-gated figure is an upper bound*: it is an upper bound on
+    one ticket and an exact count over all of them.
+
+    Derived from `MENU_ROWS` rather than listed, so an eighth row in this submenu is a
+    finding here and not a silent pass.
     """
-    factory, mechanism = executer.COMMANDS[label]
-    assert mechanism == simple_commands.DIRECTORY_ARM_GAPS[arm]
-    assert "IJ.getDirectory" in mechanism and arm in mechanism
-    assert "Desktop.open" not in mechanism, "the door is built; naming it would be a lie"
-    assert "issues/158" not in mechanism
-    with pytest.raises(NotTranscribed, match="IJ.getDirectory"):
-        factory().run(mechanism)
+    arms = sorted(arg[len("showdir"):].lower()
+                  for arg in simple_commands.MENU_ROWS.values()
+                  if arg.startswith("showdir"))
+    assert arms == sorted(simple_commands.SHOW_FOLDER_ARMS)
+    assert len(arms) == 7
+    for arm in arms:
+        assert arm in NAMED_DIRECTORY_TITLES, "an arm the else branch would send to a dialog"
+    assert not any(label in simple_commands.MENU_GAPS
+                   for label, arg in simple_commands.MENU_ROWS.items()
+                   if arg.startswith("showdir"))
 
 
-@pytest.mark.parametrize("arm", sorted(simple_commands.UNBUILT_DIRECTORY_ARMS))
-def test_the_unbuilt_arms_sentence_is_ijs_own_and_not_a_copy(arm):
-    """`arg.toLowerCase()` at `:221` is applied to the **stripped** argument, so `showdirImageJ`
-    asks `IJ.getDir("imagej")` — an arm #46 built — and `showdirHome` asks for `"home"`, one
-    of the ten `ij.get_directory` refuses.
-
-    The arm now raises `ij1/ij.py`'s **own** sentence rather than one this module composes,
-    which is why `show_directory` has no guard on the unbuilt arms any more. The second
-    assertion is the one that matters: what an `IJ.getDirectory` arm needs is stated in
-    `_UNBUILT_ARMS` and read from there, so this module cannot drift from it.
-    """
-    with pytest.raises(NotTranscribed) as raised:
-        simple_commands.SimpleCommands().run("showdir" + arm.capitalize())
-    assert "IJ.getDirectory" in str(raised.value)
-    assert arm in str(raised.value)
-    assert unbuilt_directory_arm(arm) in simple_commands.DIRECTORY_ARM_GAPS[arm]
-
-
-@pytest.mark.parametrize("arm,outcome", [("imagej", "launches"), ("luts", "no folder"),
-                                         ("macros", "no name"), ("plugins", "no name")])
-def test_the_four_built_directory_arms_have_three_different_outcomes(arm, outcome):
+@pytest.mark.parametrize("arm,outcome", [("imagej", "launches"), ("home", "launches"),
+                                         ("temp", "launches"), ("luts", "no folder"),
+                                         ("macros", "no name"), ("plugins", "no name"),
+                                         ("image", "no image")])
+def test_the_seven_built_directory_arms_have_four_different_outcomes(arm, outcome):
     """The other half of the split, and measuring it found something a reading would not.
 
-    **A built `IJ.getDirectory` arm is not the same as a folder that exists**, and these four
-    give *three* answers in PyFiji's own tree:
+    **A built `IJ.getDirectory` arm is not the same as a folder that exists**, and these
+    seven give *four* answers in PyFiji's own tree:
 
-    * `imagej` names `F:/PyFiji/`, which exists, so the row reaches the door — the only one of
-      the seven that gets that far on a launch with no `-ijpath`.
+    * `imagej` names `F:/PyFiji/`, which exists, so the row reaches the door. `home` and
+      `temp` name folders that exist on any machine and reach it too —
+      [#500](https://github.com/aseeber/PyFiji/issues/500)'s three arms turned the
+      *one of seven* this test used to assert into three of seven, and the two new ones
+      are the only rows in the submenu whose success does not depend on the launch.
     * `luts` names `<imagej>/luts/`, which does not exist, so it stops at `:233-236`.
     * `macros` and `plugins` return **`None`** — `Menus.getPlugInsPath()` found no tree — so
       they stop at `:229-231`, a *different* `IJ.error("Folder not found: ")` line four lines
       up. Two spellings of one message that a reader merges and a caller cannot.
+    * `image` returns `None` too, with no image in front, and lands on a **third** message:
+      `:224-228`'s `IJ.noImage()`. That arm could not be transcribed until the `image` arm
+      existed, because `get_directory('image')` used to raise rather than answer null.
 
-    All four **run** either way, which is what `BUILT_LABELS` says and what changed with #158:
-    an error ij1 would also produce on the same directory is a faithful outcome, and the row
-    that reaches the door hands it the folder rather than raising.
+    All seven **run** either way, which is what `BUILT_LABELS` says and what changed with
+    #158: an error ij1 would also produce in the same state is a faithful outcome, and the
+    rows that reach the door hand it the folder rather than raising.
     """
     commands = simple_commands.SimpleCommands()
     if outcome == "launches":
@@ -550,9 +550,39 @@ def test_the_four_built_directory_arms_have_three_different_outcomes(arm, outcom
         assert pathlib.Path(handoff.argv[0]) == pathlib.Path(get_directory(arm))
         return
     before = len(IJ.logs)
-    commands.run("showdir" + arm)                       # :231 or :236 — returns, no raise
-    assert IJ.logs[before:] == [f"<<error>> Folder not found: {arm}"]
+    commands.run("showdir" + arm)                       # :231, :236 or :226 — no raise
+    if outcome == "no image":
+        #: `IJ.noImage()`'s own text, `IJ.java:1819-1821`, and **not** a folder message:
+        #: with no image at all ij1 says the image thing, not the directory thing.
+        assert "Folder not found" not in IJ.logs[before:][-1]
+    else:
+        assert IJ.logs[before:] == [f"<<error>> Folder not found: {arm}"]
     assert outside.HANDOFFS == [], "a row that stopped early asked the machine for nothing"
+
+
+def test_the_image_arm_tells_an_unsaved_image_from_no_image_at_all():
+    """`:224-228`'s two messages, which are the pair `DIRECTORY_ARM_GAPS['image']` named as
+    unreachable for 342 tickets: *"File > Show Folder > Image cannot tell an unsaved image
+    from a missing folder"*. It can now, and the two arms are three lines apart in ij1.
+
+    The second arm needs an image whose `FileInfo` has no directory — which is every image
+    PyFiji constructs from an array, so the specimen is the default rather than a fixture.
+    """
+    commands = simple_commands.SimpleCommands()
+    before = len(IJ.logs)
+    commands.run("showdirImage")                        # :225-226, no current image
+    with_no_image = IJ.logs[before:]
+
+    imp = image_plus.ImagePlus.from_array("s.tif", np.zeros((4, 4), np.uint8))
+    WindowManager.set_current_image(imp)
+    before = len(IJ.logs)
+    commands.run("showdirImage")                        # :227-228 or :233-236
+    with_an_image = IJ.logs[before:]
+    WindowManager.set_current_image(None)
+
+    assert with_no_image != with_an_image, (
+        "the two arms ij1 writes three lines apart, answering the same")
+    assert outside.HANDOFFS == [], "neither arm reaches the door"
 
 
 def test_measure_stack_has_one_built_arm_and_refuses_at_the_other(staged):
@@ -729,11 +759,17 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
     through.
     """
     exempt = {
-        # The class/arm gap #153 ruled on: PyFiji has `ij.get_directory` and three of its ten
-        # arms are what these rows are short of. The sentence is already sharpened to the arm
-        # (`DIRECTORY_ARM_GAPS` reads `ij._UNBUILT_ARMS` rather than restating it), and
-        # excluding it would need a rule that reads granularity out of English.
-        "IJ.getDirectory",
+        # **`IJ.getDirectory` was the first entry here and is gone**, which is the
+        # cleanest thing [#500](https://github.com/aseeber/PyFiji/issues/500) does to this
+        # file. The exemption read: *"the class/arm gap #153 ruled on: PyFiji has
+        # `ij.get_directory` and three of its ten arms are what these rows are short of ...
+        # excluding it would need a rule that reads granularity out of English."* With all
+        # ten arms built there is no sentence left to exempt — no refusal in this module
+        # names the method at all — and the clause below about exemptions being pinned in
+        # both directions is what would have caught it had it been left behind.
+        #
+        # Worth one line because it is the **only** way an entry has ever left this set:
+        # not by the sentence being reworded, but by the gap it described being paid.
         # Named as the thing PyFiji **has** in order to say what is still missing over it.
         # #327 built `analyzer.get_results_table`, so all four sentences say *a displayed*
         # ResultsTable, and `command_survey.MECHANISM_NAMES` tightened its pattern to
@@ -751,8 +787,7 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
     }
     import claim_audit as ca
 
-    sentences = (dict(simple_commands.NOT_TRANSCRIBED)
-                 | dict(simple_commands.DIRECTORY_ARM_GAPS))
+    sentences = dict(simple_commands.NOT_TRANSCRIBED)
     credited = {}
     for key, sentence in sentences.items():
         for name in ca.names_pyfiji_transcribes(sentence):
@@ -857,19 +892,38 @@ def test_the_linux_arm_hands_xdg_open_the_path_and_then_returns(monkeypatch):
     assert handoff.door == "process", "the one row-arm in this class that is not the desktop"
 
 
-def test_the_image_rows_gap_names_its_own_two_error_arms_and_the_others_do_not():
-    """`:224-228` is two arms and neither is about the folder, so `image`'s sentence says so.
+def test_the_image_arms_two_error_messages_are_both_in_the_method_now():
+    """`:224-228` is two arms and neither is about the folder.
 
-    **Named by the mutation pass**, which dropped the clause and survived: the sentence still
-    named `IJ.getDirectory` and the arm, which is what the other assertions ask for. What the
-    clause carries is the *reason the arm matters here* — with no image at all the row is
-    `IJ.noImage()`, and with an image never saved it is *"No file is associated with front
-    image"*, and telling those two apart is exactly what the missing arm decides. A refusal that
-    said only *"no `IJ.getDirectory('image')` arm"* would read as a missing folder.
+    **This test is the one `DIRECTORY_ARM_GAPS['image']`'s clause was written for, inverted
+    by [#500](https://github.com/aseeber/PyFiji/issues/500).** The clause said *"so
+    `File > Show Folder > Image` cannot tell an unsaved image from a missing folder
+    (SimpleCommands.java:224-228)"*, and it was itself added by a mutation pass that dropped
+    it and survived. With the `image` arm built the two messages are code rather than a
+    sentence, so the thing to grade is that both are present and that `home` and `temp` —
+    the two arms that reach this method with no image arm of their own — carry neither.
+
+    `IJ.noImage` is read off `ij1/ij.py` rather than spelled, because the one place that
+    message lives is `IJ.java:1819-1821`'s transcription.
     """
-    gaps = simple_commands.DIRECTORY_ARM_GAPS
-    assert "unsaved image" in gaps["image"]
-    assert "SimpleCommands.java:224-228" in gaps["image"]
-    for arm in ("home", "temp"):
-        assert "unsaved" not in gaps[arm], f"{arm} has no image arm to explain"
-        assert "SimpleCommands.java" not in gaps[arm], "its whole gap is in ij1/ij.py"
+    source = (pathlib.Path(simple_commands.__file__)
+              .read_text(encoding="utf-8"))
+    body = source[source.index("def show_directory"):source.index("def measure_stack")]
+    assert "IJ.no_image()" in body, "the no-image arm, :226"
+    assert "No file is associated with front image" in body, "the unsaved arm, :228"
+    assert "Folder not found" in body, "the other-arm message, :230 and :235"
+    assert "Image not found" in body, "the unreachable second guard's, :241"
+    #: **Five `IJ.error` calls in one method and one `IJ.noImage`**, derived from ij1's
+    #: own source so a sixth there is a finding here. Four of the five are above, and the
+    #: fifth is `:262`'s `IJ.error("Show Folder", msg2)` — the only one of the six that is
+    #: about the *launch* rather than about the path, which is why it is the only one with
+    #: a title. A reader merging any two of the six is the defect this asserts against.
+    show_dir = JAVA[JAVA.index("private void showDirectory"):
+                    JAVA.index("private void measureStack")]
+    assert show_dir.count("IJ.error(") == 5 and show_dir.count("IJ.noImage()") == 1
+    #: **No matching count on the Python side, deliberately.** The first draft of this test
+    #: asserted `body.count("IJ.error(") == 5` and read **6**, because the method's own
+    #: docstring quotes `IJ.error("Folder not found: …")` while explaining the pair. A count
+    #: over a function's source text counts its prose, which is the self-hit shape
+    #: `prose_pins` and `range_citations` each landed in from the other direction. The four
+    #: message assertions above are what the Python side can be graded on without it.

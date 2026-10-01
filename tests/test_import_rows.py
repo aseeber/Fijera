@@ -35,7 +35,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (avi_reader, executer, file_info_virtual_stack,      # noqa: E402
-                        list_virtual_stack, lut_loader, macro, raw as raw_module,
+                        list_virtual_stack, lut_loader, macro, prefs,
+                        raw as raw_module,
                         text_file_reader, text_reader, xy_reader)
 from pyfiji.ij1.file_info import FileInfo                          # noqa: E402
 from pyfiji.ij1.file_saver import FileSaver                        # noqa: E402
@@ -445,7 +446,13 @@ def test_the_four_refusals_name_four_mechanisms_and_not_one_of_them_is_new():
         "Raw...": "ij.io.FileOpener",
         "Text File... ": "a non-image top-level window",
         "TIFF Virtual Stack...": "ij.io.FileOpener",
-        "AVI...": "IJ.getDirectory's unbuilt arms",
+        #: **`IJ.getDirectory's unbuilt arms` until
+        #: [#500](https://github.com/aseeber/PyFiji/issues/500)**, which built all ten and
+        #: drove the row to find out where it stops instead. The ticket's claim survives
+        #: the move — the new name is one `a modal message box`'s neighbours already had,
+        #: so this submenu still introduced no vocabulary — and it survives it for a
+        #: different reason than the one originally written down.
+        "AVI...": "ij.gui.MultiLineLabel",
     }
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items()
@@ -455,10 +462,18 @@ def test_the_four_refusals_name_four_mechanisms_and_not_one_of_them_is_new():
         "did not add")
 
 
-@pytest.mark.parametrize("label", ["Raw...", "Text File... ", "TIFF Virtual Stack...",
-                                   "AVI..."])
+@pytest.mark.parametrize("label", ["Raw...", "Text File... ", "TIFF Virtual Stack..."])
 def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
     """The class door and the row door, which `_refuse` exists to keep identical.
+
+    **`AVI...` was the fourth and left this list at
+    [#500](https://github.com/aseeber/PyFiji/issues/500)**, because its two doors stopped
+    being one door: a click raises out of `ij1/generic_dialog.py` nine statements before
+    `avi_reader._refuse` is reached, so the class door's text is the *widget's* and not
+    this module's. That is `ij1/compiler.py`'s shape for the same mechanism — a
+    `MultiLineLabel` refusal is raised by the dialog, and the module's constant is the
+    sentence the queue reads — and it is not the drift this test guards against.
+    `test_the_avi_rows_two_doors_are_two_different_statements` grades the pair instead.
 
     `MENU_GAPS` hands its value to `NeedsMechanism`, which wraps it in *"PyFiji has no … yet"*
     — so the row's sentence is the module's constant and a second spelling inside the method
@@ -474,25 +489,87 @@ def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
     assert module.NOT_TRANSCRIBED_SENTENCE in str(row.value)
 
 
-def test_the_avi_row_stops_in_a_default_argument_and_not_in_its_reader():
-    """#331's sharpest finding, asserted where it can be: the arm, and the reason it is eager.
+def test_the_avi_rows_default_argument_is_eager_and_now_answers():
+    """#331's sharpest finding, kept after the thing it found was paid.
 
-    `AVI_Reader.showDialog:513` is `Prefs.get(PATH_KEY, IJ.getDir("downloads")+"movie.avi")`,
-    and Java evaluates that argument before the call — so `default_path` cannot answer a
-    stored preference without asking for the arm, and no click of this row reaches the
-    1,634-line reader below it.
+    `AVI_Reader.showDialog:513` is `Prefs.get(PATH_KEY, IJ.getDir("downloads")+"movie.avi")`
+    and Java evaluates that argument before the call, so `default_path` could not answer a
+    stored preference without asking for the arm. That was the row's refusal from #331 to
+    [#500](https://github.com/aseeber/PyFiji/issues/500); the eagerness is unchanged and
+    what moved is the arm, so the test moves with it rather than being deleted.
 
-    The sentence's own clause comes from `ij.unbuilt_directory_arm`, the one place that says
-    what an arm needs, so this asserts the join rather than the words.
+    The two halves of the expression are graded apart — the directory against
+    `IJ.getDirectory` and the file name against `AVI_Reader.java:513` — which is
+    `test_the_arm_is_built_and_the_preference_default_is_the_expression_ij1_writes`'s shape
+    one submenu over, and is what stops a path this repo typed from passing as ij1's.
     """
-    from pyfiji.ij1.ij import unbuilt_directory_arm
+    from pyfiji.ij1 import prefs
+    from pyfiji.ij1.ij import NAMED_DIRECTORY_TITLES, get_directory
 
-    assert unbuilt_directory_arm(avi_reader.DIRECTORY_ARM) is not None
-    assert unbuilt_directory_arm(avi_reader.DIRECTORY_ARM) in (
-        avi_reader.NOT_TRANSCRIBED_SENTENCE)
-    with pytest.raises(NotTranscribed) as raised:
-        avi_reader.default_path()
-    assert "IJ.getDirectory(" in str(raised.value)
+    assert avi_reader.DIRECTORY_ARM in NAMED_DIRECTORY_TITLES
+    directory = get_directory(avi_reader.DIRECTORY_ARM)
+    assert directory is not None
+    assert (prefs.AVI_READER_PATH.default
+            == directory + avi_reader.DEFAULT_FILE_NAME)
+    assert avi_reader.default_path() == prefs.AVI_READER_PATH.default
+    assert avi_reader.DEFAULT_FILE_NAME not in directory
+
+
+def test_the_avi_rows_two_doors_are_two_different_statements():
+    """**The finding [#500](https://github.com/aseeber/PyFiji/issues/500) could only get by
+    running the row**, and it contradicts a prediction this module had written down.
+
+    `ij1/avi_reader.py` said *"Build it and the next absence is the demuxer"*, and that is
+    true of the arm the reference took and false of a click. `showDialog:529` is a two-line
+    `addMessage`, so `GenericDialog` builds an `ij.gui.MultiLineLabel` and
+    `ij1/generic_dialog.py` cannot lay the dialog out — but a macro **builds and disposes
+    without laying out**, so the measured arm sails past it and stops at `:307`.
+
+    So one method raises two sentences and which one depends on `Macro.getOptions()`. That
+    is #144's finding arriving at a refusal rather than at a cell, and the assertion is the
+    pair: neither sentence names `IJ.getDirectory` any more, and the two are different.
+    """
+    assert "IJ.getDirectory" not in avi_reader.NOT_TRANSCRIBED_SENTENCE
+    assert "IJ.getDirectory" not in avi_reader.DEMUXER_SENTENCE
+    assert avi_reader.NOT_TRANSCRIBED_SENTENCE != avi_reader.DEMUXER_SENTENCE
+
+    #: the click arm — no macro options, so `show_dialog` lays out
+    macro.set_options(None)
+    IJ.set_macro_running(False)
+    with pytest.raises(NotTranscribed) as clicked:
+        avi_reader.AVI_Reader().run("")
+    #: **The two texts are not equal and must not be asserted equal**, which is
+    #: `ij1/compiler.py`'s shape: the raise comes out of `ij1/generic_dialog.py` and says
+    #: what the *widget* needs, where `MENU_GAPS` says what the *row* needs. What ties them
+    #: is the mechanism name, so that is what is asserted — through
+    #: `command_survey.mechanism_named`, the same reader the queue uses.
+    assert cs.mechanism_named(str(clicked.value)) == "ij.gui.MultiLineLabel"
+    assert cs.mechanism_named(avi_reader.NOT_TRANSCRIBED_SENTENCE) == "ij.gui.MultiLineLabel"
+    assert cs.mechanism_named(executer.MECHANISM_GAPS["AVI..."]) == "ij.gui.MultiLineLabel"
+
+    #: the macro arm — nine statements further down, at `run:307`
+    macro.set_options("path=[nope]")
+    IJ.set_macro_running(True)
+    try:
+        with pytest.raises(NotTranscribed) as driven:
+            avi_reader.AVI_Reader().run("")
+    finally:
+        macro.set_options(None)
+        IJ.set_macro_running(False)
+    assert avi_reader.DEMUXER_SENTENCE in str(driven.value)
+    assert "openAndReadHeader" in str(driven.value)
+    #: and the dialog really ran on the way down: `:534` is below `:530`'s showDialog.
+    assert prefs.get(prefs.AVI_READER_PATH) == prefs.AVI_READER_PATH.default
+
+
+def test_the_demuxer_sentence_is_outside_every_oracle_and_names_no_declared_mechanism():
+    """`DEMUXER_SENTENCE` is reached only on the macro arm, so no label carries it and
+    `test_the_patterns_are_disjoint_over_every_live_refusal` never sees it — the shape #289
+    found eighteen of. Graded here instead, in the one direction that matters: it must not
+    match a declared name, because a dead sentence matching a live one would file a row
+    that does not exist."""
+    assert avi_reader.DEMUXER_SENTENCE not in executer.MECHANISM_GAPS.values()
+    assert cs.mechanism_named(avi_reader.DEMUXER_SENTENCE) is None
 
 
 def test_the_zip_guard_of_the_virtual_stack_row_is_reachable_and_transcribed():

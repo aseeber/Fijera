@@ -1011,7 +1011,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # which that module's docstring names rather than this one's. So a window class moves this
     # pin by one and the window it opens moves it by none, which is #427's reading from the
     # third direction: the recorder's reach follows the *closeable frame*, not the widgets.
-    assert (recorder_hits, total) == (54, 261)
+    # **[#500](https://github.com/aseeber/PyFiji/issues/500) moves the denominator by one and the
+    # numerator by two** (54/261 -> 56/262), which is the first time the numerator has
+    # outrun the denominator. `ij1/system_properties.py` is the one new module and names
+    # neither word. The two new namers are modules that already existed:
+    # `ij1/stack_writer.py` and `ij1/avi_reader.py`, each of which gained a transcribed
+    # `showDialog` and with it a named `gd.setSmartRecording(true)` absence --
+    # `GenericDialog`'s private flag, read at `:1205`, `:1330` and `:1428`, all three
+    # gating `Recorder` output.
+    #
+    # So the eighth kind of module arrives: not one whose *class* mentions the recorder,
+    # but one whose dialog does, two statements below the arm the reference measured.
+    # #427's reading holds from a fourth direction -- the recorder's reach follows what
+    # a transcription actually reaches, and a module that stopped three statements
+    # earlier had nothing to name.
+    assert (recorder_hits, total) == (56, 262)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1233,7 +1247,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # gap widens by one, which is the `PlugInFrame` half of #330's reading arriving on the
     # `PlugInDialog` side: a window names the recorder because closing it is recordable, and
     # names no interpreter because nothing about a window asks whether a macro is running.
-    assert (before, before_interp) == (44, 33)
+    # **44 -> 46 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, two modules, and
+    # `before_interp` holds at 33 again -- so the gap widens by two on a ticket
+    # whose subject was neither a window nor the recorder. `ij1/stack_writer.py` and
+    # `ij1/avi_reader.py` each gained a transcribed `showDialog`, and a transcribed
+    # `showDialog` names `gd.setSmartRecording(true)` because that is the statement
+    # it reaches and cannot execute. Nothing about a dialog asks whether a macro is
+    # running, which is the sentence above holding for a second kind of subject.
+    assert (before, before_interp) == (46, 33)
     assert recorder_hits > interpreter_hits
 
 

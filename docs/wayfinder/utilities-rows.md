@@ -18,7 +18,7 @@ share is something else, and it is the finding:
 | `Monitor Memory...` | `ij.plugin.frame.MemoryMonitor` | `super("Memory")`, `:29` | refuses | a non-image top-level window |
 | `Control Panel...` | `ij.plugin.ControlPanel` | `newPanel(root)`, `:80-81` | refuses | a non-image top-level window |
 | `Threads` | `ij.plugin.ThreadLister` | `new TextWindow`, `:22` | refuses | a non-image top-level window |
-| `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `IJ.getDirectory`'s unbuilt arms |
+| `ImageJ Properties` | `ij.plugin.JavaProperties` | `show("java.version")`, `:16` | refuses | `the JVM's own property table` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then) |
 | `Benchmark` | `ij.plugin.Benchmark` | `imp.paste()`, `:97` | refuses | a floating paste selection |
 | `Monitor Events...` | `ij.plugin.EventListener` | `IJ.addEventListener`, `:15` | refuses | **a listener registry** |
 
@@ -104,11 +104,27 @@ file for absolute user paths and account names; `JavaProperties.java:52-54` prin
 the tree whose whole output is a property dump is the one row whose reference asset this
 repo's own ratchet forbids. Said here so that nobody spends a launch finding out.
 
-**And this row reaches seven of `IJ.getDirectory`'s ten unbuilt arms**, more than any other
-row in the tree: `:83-93` calls `IJ.getDir` on eleven titles and seven of them —
-`home`, `current`, `cwd`, `temp`, `default`, `image`, `preferences` — are unbuilt.
-`java_properties.UNBUILT_ARMS_REACHED` derives that from `ij._UNBUILT_ARMS`, so it moves the
-day an arm is built.
+**This row reached seven of `IJ.getDirectory`'s ten unbuilt arms**, more than any other row
+in the tree: `:83-93` calls `IJ.getDir` on eleven titles and seven of them — `home`,
+`current`, `cwd`, `temp`, `default`, `image`, `preferences` — were unbuilt.
+`java_properties.UNBUILT_ARMS_REACHED` derived that from `ij._UNBUILT_ARMS` *"so it moves the
+day an arm is built"*, and [#500](https://github.com/aseeber/PyFiji/issues/500) built all ten: the derivation can now only ever
+answer zero, so it is gone and `KEYS_WITH_A_COUNTERPART` replaces it one level down, over the
+eighteen `show` keys rather than over the eleven titles.
+
+**What that leaves is the thing that was always the wall and was never the name.** A port can
+answer a property it has a counterpart for — three of this row's eighteen do, the three
+`IJ.getDirectory` reads — and it still cannot hand back `System.getProperties()`, which is
+what `doFullDump` enumerates at `:130` and `:181-189`. `ij1/system_properties.py` is three
+names a ticket chose; ij1's table is ~60 the JVM owns. Printing the former under ij1's
+`All Java Properties` heading would be a fabricated table wearing a measured one's name, so
+the refusal is `the JVM's own property table` and it is **a refusal on a principle rather
+than on an absence** — it does not retire the next time a property is added.
+
+That matters more now than it did, because the shortcut is available: `ij.text.TextWindow`
+exists, and a `run` that opened a 400x500 window titled `Properties` would reproduce every
+term the committed cell records and turn the queue green on this row. The paragraph above
+about the redaction sweep is why nothing would ever grade what was in it.
 
 **One correction to that document in passing**: its §2 cites the row as
 `Help ▸ ImageJ Properties`. There is no such row. `IJ_Props.txt` `utilities12` is the only
@@ -231,7 +247,8 @@ Four of the seven land on **a non-image top-level window**, which
 `tools/command_survey.py`'s `MECHANISM_NAMES` has declared since the queue existed — and
 whose pattern already spelled `ControlPanel` by name, from before any row reached it. Two more
 land on mechanisms other tickets declared: `IJ.getDirectory`'s unbuilt arms
-([#158](https://github.com/aseeber/PyFiji/issues/158)) and a floating paste selection (#304).
+([#158](https://github.com/aseeber/PyFiji/issues/158), and `the JVM's own property table`
+since [#500](https://github.com/aseeber/PyFiji/issues/500)) and a floating paste selection (#304).
 
 **The one new name is `a listener registry`, for `Monitor Events...`** — and that row is the
 one whose whole recorded observable PyFiji could otherwise produce: `command-effects.tsv:393`
