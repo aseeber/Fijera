@@ -893,7 +893,7 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # time — and the fourth is the one that makes the point about the *figure* rather
     # than about this class: a whole-queue total has now moved under four consecutive
     # landings none of which this file knows anything about.
-    assert len(live) == 109
+    assert len(live) == 106
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -976,12 +976,15 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     largest move this bound has had. Six labels left `MECHANISM_GAPS` there and five of their
     modules go on declaring absences, so six rows join the blind spot in one commit while the
     queue falls by six labels: the first time those two figures have moved by the same number
-    in opposite directions. `tools/silent_arms.py` carries all three.
+    in opposite directions — **and 151 since
+    [#501](https://github.com/aseeber/PyFiji/issues/501)**, whose +6 against three freed
+    rows is mostly `ij1/commands.py` entering the population on a single new sentence.
+    `tools/silent_arms.py` carries all four.
     """
     # **145 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, and by exactly the four
     # labels it freed — the cleanest specimen this bound has of its own arithmetic,
     # against the seven-freed-one-risen this test's own ticket recorded.
-    assert silent_arms.ROW_EXPOSURE == 145
+    assert silent_arms.ROW_EXPOSURE == 151
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

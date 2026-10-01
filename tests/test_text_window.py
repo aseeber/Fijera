@@ -1030,11 +1030,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # ledger records both of *its* pins unmoved while this census moves. Two instruments
     # counting refusals, one by `def` and one by method, disagreeing on a landing is the
     # distinction the pair exists to show.
-    assert census["refuses"] == 698, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    assert census["refuses"] == 701, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
-                                      "696 at #499, and 698 at #500")
-    assert census["unresolved"] == 4, "unmoved by all eight landings"
+                                      "696 at #499, 698 at #500, and 701 at #501")
+    assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
     # assertion above records leaving `refuses`. So this landing is the clean case the pair
@@ -1059,9 +1059,9 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # took. `avi_reader.show_dialog` arrives on the *other* side in the same commit, which
     # is why this pair reads +2/+2 for a ticket whose whole subject was ten expressions in
     # a third file.
-    assert census["built"] == 722, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    assert census["built"] == 723, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
-                                    "720 at #499, and 722 at #500")
+                                    "720 at #499, 722 at #500, and 723 at #501")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"

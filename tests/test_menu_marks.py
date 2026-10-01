@@ -300,7 +300,9 @@ def test_every_marked_row_raises_when_it_is_clicked(app):
     # below today's figure buys about as many landings as the last one did and will be tripped
     # by the same countdown either way. The bet has not changed and neither has the only
     # direction it can move in.
-    assert len(drawn) > 150, f"only {len(drawn)} rows are marked, so this checks almost nothing"
+    # **And it tripped again at 149, on the merge of #501 with main**: main had 152 marked rows
+    # and that branch unmarked three. Lowered to `> 100` by the same rule as the step above.
+    assert len(drawn) > 100, f"only {len(drawn)} rows are marked, so this checks almost nothing"
     ran = sorted(p for p in drawn if _click(by_path[p]["command"]) != "refused")
     assert ran == [], f"{len(ran)} marked rows do not refuse when clicked: {ran}"
     del win

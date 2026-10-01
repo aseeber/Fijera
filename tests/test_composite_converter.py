@@ -294,14 +294,26 @@ def test_a_click_on_a_two_channel_stack_composites_it():
 def test_the_row_refuses_by_name_when_the_image_already_has_a_window():
     """`:72-73`, the half `win!=null` makes reachable — and the source is hidden by then.
 
-    A bare `object()`, and that is the assertion rather than a convenience: `ImagePlus.win`
-    is held opaquely — `ImagePlus.show`'s docstring says it is "never called into, and read
-    only by `is_visible`" — so the port must take ij1's `win!=null` arm without asking the
-    handle for anything. A transcription that read `:30`'s `getLocation()` off it would fail
-    here, and did: `tests/test_converter_rows.py`'s stub window has a `bounds` *tuple*.
+    ~~*"A bare `object()`, and that is the assertion rather than a convenience"*~~ — it was,
+    until [#501](https://github.com/aseeber/PyFiji/issues/501) built `ImageWindow.close` and
+    `ImagePlus.hide` became `win.close(); win = null` as ij1 writes it. So the stub carries
+    exactly **one** method, and that one is the assertion now: the port must take ij1's
+    `win!=null` arm having made only the call ij1 makes, and must not ask the handle for a
+    *number*. A transcription that read `:30`'s `getLocation()` off it would still fail here,
+    and did: `tests/test_converter_rows.py`'s stub window has a `bounds` *tuple*.
+
+    `close` is recorded rather than performed, which is what makes the stub an assertion
+    about the arm: `hide()` is reached at `:71`, before the refusal at `:72-73`, so a port
+    that refused first would leave `closed` false.
     """
+    class _Stub:
+        closed = False
+
+        def close(self):
+            _Stub.closed = True
+
     imp = cs.image("g8c2")
-    imp.win = object()
+    imp.win = _Stub()
     macro.batch_mode = True
     WindowManager.set_temp_current_image(imp)
     macro.set_options("display=Composite ")
@@ -309,6 +321,7 @@ def test_the_row_refuses_by_name_when_the_image_already_has_a_window():
         cc.CompositeConverter().run("")
     assert "ImageWindow.setNextLocation" in str(raised.value)
     assert str(raised.value) == cc.NEXT_LOCATION_ABSENT
+    assert _Stub.closed is True, "`:71`'s hide is above the refusal at `:72-73`"
 
 
 def test_the_arm_a_window_makes_unreachable_is_named_once_for_both_of_its_sites():

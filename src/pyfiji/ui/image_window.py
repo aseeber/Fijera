@@ -83,6 +83,9 @@ class ImageWindow(QWidget):
         self._pending_move = None
         self.pending_front = False
         self.pending_state = None
+        #: `ImageWindow.closed`, ImageWindow.java:29 — written by `close()` at `:446` and
+        #: read by `closeEvent` below, which is `windowClosing`'s own `:620` guard.
+        self.closed = False
         self.canvas.fit(int(iw * mag), int(ih * mag))
         self._place()
         self.setStyleSheet(
@@ -302,6 +305,111 @@ class ImageWindow(QWidget):
         self.set_bounds(x, y, w, h)                       # :728
         self.canvas.state.fit_to_window()                 # :729
         self.pack()                                       # :730
+
+    # -- ij.gui.ImageWindow.close, ImageWindow.java:415-466 (#501) ----------
+    def close(self):
+        """`close()` — the widget end of the method `ij1/image_window.ImageWindow.close`
+        transcribes statement by statement. Read that docstring first; this one is the
+        differences.
+
+        **`dispose()` is the one statement the three implementations do not share**, and
+        here it is a `hide()` plus the two lists a Qt session keeps that `ij1/` cannot:
+        `MainWindow.image_windows`, which is the widget half of ij1's `imageList`, and the
+        widget's own parentless lifetime.
+
+        **This overrides `QWidget.close()` on purpose**, exactly as
+        `ui/plug_in_frame.PlugInFrame.close` and `ui/text_window.TextWindow.close` do, and it
+        carries their hazard with it: the hide is done directly rather than through
+        `QWidget.close()`, which would re-enter `closeEvent` and back into here.
+
+        **The marshalled connections are disconnected and that is not ij1's.** Every
+        `ImageWindow` connects four signals on one process-wide `Marshal` (see the
+        constructor), and Qt keeps a closed-but-not-deleted widget's connections alive — so a
+        later `repaint_window()` on any image would reach a window nobody is looking at and
+        `_repainted`'s `imp is self.imp` test would stop discriminating the moment `flush`
+        set `self.imp` to `None`. AWT has no equivalent because ij1's listeners are on the
+        image, not on a bus. `deleteLater` is not used: a test holds the widget and asserts
+        against it after the close.
+
+        `Prefs.saveLocation` (`:458`) is the same named absence here as there, and the same
+        predicate decides it — `bounds()` is this widget's derived rectangle, so the guard
+        can be evaluated on the command's own thread as `:454` does.
+        """
+        from pyfiji.ij1 import macro
+        from pyfiji.ij1.window_manager import WindowManager
+
+        imp = self.imp
+        is_running = imp is not None and imp.animating             # :416
+        if imp is not None:
+            imp.animating = False                                  # :417
+        if imp is None:                                            # :418
+            return True
+        if is_running:                                             # :420
+            IJ.wait(500)
+        if image_window.prompts_before_closing(                    # :422-428
+                imp, image_window.HAS_APPLICATION,
+                macro.is_batch_mode(), IJ.macro_running()):
+            image_window.raise_save_prompt(imp)                    # :429-445
+        self.closed = True                                         # :446
+        WindowManager.remove_image(imp)                            # :451
+        WindowManager.set_window(None)                             # :451 -> :403
+        image_window.save_location_reached(                        # :454-460
+            self.bounds(), *self.max_window[2:], IJ.macro_running())
+        self._dispose()                                            # :461
+        imp.flush()                                                # :462-463
+        self.imp = None                                            # :464
+        return True                                                # :465
+
+    def _dispose(self):
+        """`java.awt.Window.dispose()` — hide, forget, and stop listening.
+
+        A separate method because it is the one part of `close` that is not a line of
+        `ImageWindow.java`, and `ui/stack_window.StackWindow` has nothing to add to it: its
+        selectors are child widgets of this one and go with it.
+        """
+        m = marshal()
+        for signal, slot in ((m.repaint, self._repainted),
+                             (m.sliders_enabled, self._sliders_enabled),
+                             (m.animate, self._animate_changed),
+                             (m.geometry, self._geometry_changed)):
+            signal.disconnect(slot)
+        if self in self.app.image_windows:
+            self.app.image_windows.remove(self)
+        self.hide()
+
+    def closeEvent(self, event):
+        """`windowClosing(WindowEvent)`, ImageWindow.java:619-629 — the title-bar X.
+
+            public void windowClosing(WindowEvent e) {
+                if (closed) return;
+                if (ij!=null) { WindowManager.setCurrentWindow(this); IJ.doCommand("Close"); }
+                else { dispose(); WindowManager.removeWindow(this); }
+            }
+
+        **ij1 takes the `else` here and PyFiji takes the `if`**, which is the one place in
+        this method where `IJ.getInstance()` being null means something other than what it
+        means at `:426`. A running Fiji routes the X through the *menu row*, so closing a
+        window with the mouse and closing it with `File ▸ Close` are one code path and one
+        recorded macro line; ij1's `else` is the applet-and-headless arm that tears the window
+        down directly and never reaches `imp.flush()`.
+
+        PyFiji has a `File ▸ Close` row that runs and no `ij.ImageJ` object, so taking the
+        `else` literally would give a user two different closes depending on where they
+        clicked — one that flushes and one that does not. `image_window.HAS_APPLICATION`'s
+        note says the constant is the *save-prompt* reading of `ij!=null`; this is the other
+        reading (`is there an application to route through`) and here it is **true**, because
+        `executer` is that application. So the X runs the row.
+        """
+        from pyfiji.ij1 import executer
+
+        if self.closed:                                            # :620-621
+            event.accept()
+            return
+        from pyfiji.ij1.window_manager import WindowManager
+
+        WindowManager.set_current_image(self.imp)                  # :623
+        executer.do_command("Close")                               # :624
+        event.accept()
 
     def _geometry_changed(self, imp):
         """`pack()`/`setBounds`/`setLocation`'s far end. One signal, every window.

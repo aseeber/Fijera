@@ -737,7 +737,7 @@ def test_the_sealed_keeps_clause_fires_alone_when_its_row_leaves_the_reference(t
 
 
 def _seal_the_witness_away(monkeypatch):
-    """Make `ImagePlus.close` a barrier — the exact defect #193 was written for.
+    """Make `CircularRoiMaker.showDialog` a barrier — the exact defect #193 was written for.
 
     Planted at the boundary rather than by disabling the walk, so the fault is the ticket's own:
     `claim_audit.transcribes` says that method is built and `port_barrier` says a refusal still
@@ -752,15 +752,20 @@ def _seal_the_witness_away(monkeypatch):
     by string, so their `SITES` nodes are dispatchers and sealing one deletes nothing, which
     `SEALED_KEEPS`' own note says in full.
 
-    `ij.ImagePlus.close` is the same shape one class over and is where the pin went:
-    `port_barrier` calls it `refuses`, and `File ▸ Close All`'s witness runs *through* it to
-    `ImageWindow.close`, one hop past. One hop, as every version of this plant has been —
-    and `SEALED_KEEPS`' own note records why the pin is on `Close All` and not on `Close`,
-    which is that a second route out of `Commands.closeImage` would make this fixture need
-    two.
+    `ij.ImagePlus.close` was the same shape one class over and is where the pin went next —
+    until [#501](https://github.com/aseeber/PyFiji/issues/501) built `ImageWindow.close`,
+    `File ▸ Close All` ran, and the pair retired the way its own clause had predicted.
+
+    `ij.plugin.CircularRoiMaker.showDialog` is the fourth host and the first chosen with the
+    test below in hand: `port_barrier` calls it `refuses`,
+    `Process ▸ FFT ▸ Make Circular Selection...` runs *through* it to
+    `GenericDialog.addSlider`, one hop past — and that row is a **live refusal naming that
+    very mechanism**, which is what makes the two readings converge on one plant. `Add
+    Selection...` satisfied everything else and not that, and `SEALED_KEEPS`' own note records
+    it as the fourth rejection reason. One hop, as every version of this plant has been.
     """
     real = mr.barrier
-    hop = ("ij.ImagePlus", "close")
+    hop = ("ij.plugin.CircularRoiMaker", "showDialog")
     monkeypatch.setattr(mr, "barrier", lambda node: True if node == hop else real(node))
 
 
@@ -791,7 +796,8 @@ def test_both_readings_catch_the_regression_independently(tree, monkeypatch):
     _seal_the_witness_away(monkeypatch)
     found = mr.findings(tree)[0]
     assert _tags(found) == {"sealed-keeps", "second-reading"}, found
-    assert any("Close All -> ij.gui." + "ImageWindow.close" in line for line in found), found
+    assert any("Make Circular Selection... -> GenericDialog." + "addSlider" in line
+               for line in found), found
 
 
 def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree, monkeypatch):
@@ -802,12 +808,16 @@ def test_the_second_reading_clause_fires_alone_on_a_row_the_walk_rules_out(tree,
 
     **The mechanism was `ij.io.SaveDialog` until
     [#482](https://github.com/aseeber/PyFiji/issues/482) retired the name**, then
-    `ij.io.ImageWriter` until [#494](https://github.com/aseeber/PyFiji/issues/494) built it.
-    `ij.gui.ImageWindow.close` replaces it and meets the same three conditions: four rows stop
-    at it, its `SITES` node is inside its own class rather than a substitute, and the sealed
-    walk still rules it out for 85 of the 424 — which is all this plant needs.
+    `ij.io.ImageWriter` until [#494](https://github.com/aseeber/PyFiji/issues/494) built it,
+    then `ij.gui.ImageWindow.close` until
+    [#501](https://github.com/aseeber/PyFiji/issues/501) built *that*.
+    `ij.gui.ImageWindow's replacing constructor` replaces it and meets the same three
+    conditions: a row stops at it, its `SITES` node is inside its own class rather than a
+    substitute, and the sealed walk still rules it out for most of the 424 — which is all this
+    plant needs. It is deliberately **not** `SEALED_KEEPS`' mechanism, so that this clause can
+    fire alone.
     """
-    mechanism = "ij.gui." + "ImageWindow.close"
+    mechanism = "ij.gui.ImageWindow" + "'s replacing constructor"
     ruled_out = next(r["label"] for r in mr.rows()
                      if r["klass"] in tree.paths
                      and tree.witness(r["klass"], r["arg"], mechanism,
