@@ -611,6 +611,68 @@ def prefs_path() -> Path | None:
     return home if home.exists() else None
 
 
+#: `Prefs.java:434` — what the third rung of `getPrefsDir` appends to `user.home` off a
+#: Mac. ij1's macOS arm is `"/Library/Preferences"` (`:431-432`) and this is the `else`.
+PREFS_FOLDER_NAME = ".imagej"
+
+
+def prefs_dir() -> str:
+    """`Prefs.getPrefsDir`, `Prefs.java:411-440` — **the directory, which is not what
+    `prefs_path` answers**, and the distinction is the whole reason this exists.
+
+    `prefs_path` above walks the same three rungs and returns the *file* — `None` when no
+    rung holds one, because its caller is `load` and a loader with no file has nothing to
+    do. `getPrefsDir` returns a **directory and never null**: its third rung is an
+    unconditional `user.home + File.separator + ".imagej"` with no `exists()` test at all
+    (`:429-436`), so ij1 always has a string to hand back even on a machine that has never
+    saved a preference.
+
+    `ij.get_directory("preferences")` is the reader (`IJ.java:1892-1893`), and
+    `ij._UNBUILT_ARMS` named that gap in exactly these terms until
+    [#500](https://github.com/aseeber/PyFiji/issues/500) — *"`prefs.prefs_path` answers a
+    narrower question, the path to the file rather than to its directory"*. Two functions
+    rather than one, because the two contracts differ at the end as well as in the middle:
+    a shared helper would have to invent a rule for the rung where ij1 has a directory and
+    no file, and inventing one is how the narrower answer would start being quoted as the
+    wider.
+
+    **The two rungs that test for a file are shared with `prefs_path` by expression and
+    not by call**, deliberately. ij1 writes them twice inside one method — `:414-419` sets
+    both `prefsDir` and `preferencesPath`, `:421-427` likewise — and the duplication is
+    four lines. Routing one of these through the other would make a reader comparing this
+    file to `Prefs.java` find a structure ij1 does not have.
+
+    **The memoisation is not reproduced**, for the reason `prefs_path` gives: ij1 caches
+    in `prefsDir` (`:413`'s `if (prefsDir==null)`) and this recomputes per call. Only a
+    `chdir` can make the two differ, which is `imagej_dir`'s declared divergence and not a
+    new one.
+
+    `user.home` and `user.dir` come from `system_properties.get_property` rather than from
+    `Path.home()` and `os.getcwd()`, which is what `prefs_path` uses. The strings are the
+    same on this desktop; what differs is which module owns the ruling. A rung transcribing
+    `System.getProperty(...)` should read the table that answers that name, so the day one
+    of those divergences moves, the rung moves with it instead of being found later.
+    `prefs_path` is left alone — rewriting it over this table would move its answer under
+    every test that monkeypatches the working directory, which is a decision about `load`
+    and not about this arm.
+    """
+    from pyfiji.ij1 import system_properties
+
+    # look in current directory                                    :413-419
+    cwd = system_properties.get_property("user.dir")               # :414
+    if (Path(cwd) / PREFS_NAME).exists():                          # :415-416
+        return cwd                                                 # :417
+    # look in ImageJ directory                                     :420-427
+    ij_dir = imagej_dir()[:-1]                                     # :422-423
+    if (Path(ij_dir) / PREFS_NAME).exists():                       # :424-425
+        return ij_dir                                              # :426
+    # use home directory                                           :428-436
+    home = system_properties.get_property("user.home")             # :430
+    if ij.IJ.is_mac_osx():                                         # :431
+        return home + "/Library/Preferences"                       # :432
+    return home + ij.FILE_SEPARATOR + PREFS_FOLDER_NAME            # :434
+
+
 _file: dict[str, str] = {}
 _loaded_path: Path | None = None
 _session: dict[str, Any] = {}
@@ -1296,8 +1358,17 @@ ZPROJECT_METHOD = Key(
          "`docs/agents/measuring.md` carries the hazard.",
 )
 
+#: `FolderOpener.java:569`'s own second argument, built at import so that the one
+#: expression ij1 writes is the one expression this registry holds.
+#:
+#: **`"stack/"` with a forward slash**, which is ij1's literal and not a separator this
+#: module chose: `IJ.getDir("downloads")` has already ended the parent in `File.separator`
+#: (`IJ.java:1911`), so the string ij1 builds genuinely mixes the two.
+#: `StackWriter.DEFAULT_FOLDER_NAME` is the sibling and it is `"stack2/"`.
+IMPORT_SEQUENCE_DEFAULT_DIR = ij.get_directory("downloads") + "stack/"
+
 IMPORT_SEQUENCE_DIR = Key(
-    ".import.sequence.dir", "",
+    ".import.sequence.dir", IMPORT_SEQUENCE_DEFAULT_DIR,
     load="FolderOpener.java:569, inside showDialog",
     save="FolderOpener.java:162, Prefs.set(DIR_KEY, directory) after a successful open",
     timing=CALL_SITE,
@@ -1315,11 +1386,23 @@ IMPORT_SEQUENCE_DIR = Key(
          "`Tools.parseDouble(\"---\")` is NaN so `nFiles` keeps the whole list "
          "(`:618-620`). Three lines apart in ij1 and visible as one string on screen.\n"
          "\n"
-         "ij1's default is `IJ.getDir(\"downloads\")+\"stack/\"` — DECLARED "
-         "DIVERGENCE, `\"\"` here: `IJ.getDir` resolves a per-user folder and PyFiji "
-         "has no transcription of it, so a default that guessed would be a path this "
-         "repo invented. Unreachable with the team's file present, which is why it is "
-         "a named divergence rather than a gap worth closing.\n"
+         "**The default was `\"\"` and a DECLARED DIVERGENCE until "
+         "[#500](https://github.com/aseeber/PyFiji/issues/500), and the divergence is "
+         "closed rather than restated.** The note read *\"ij1's default is "
+         "`IJ.getDir(\\\"downloads\\\")+\\\"stack/\\\"` ... `IJ.getDir` resolves a "
+         "per-user folder and PyFiji has no transcription of it, so a default that "
+         "guessed would be a path this repo invented\"*. #500 transcribed the arm, so "
+         "the value is no longer a guess — it is `IJ.getDir(\"downloads\")+\"stack/\"`, "
+         "the same expression, evaluated at this module's import the way Java evaluates "
+         "it at the `Prefs.get` call. A divergence whose stated reason has gone is the "
+         "shape `ij.get_directory`'s own rule exists to stop, and this one had been "
+         "named in two places (`ij1/ij.py` carried a paragraph saying it *\"stays "
+         "declared rather than being closed here\"*) for exactly as long as the arm was "
+         "missing.\n"
+         "\n"
+         "It is still unreachable with the team's file present, so nothing a reference "
+         "measured moves; what changes is a dialog field on a machine that has never "
+         "run the row.\n"
          "\n"
          "**Written after a successful open, not by the dialog** (`:162`) — unlike "
          "`.zproject.method`, which is written on every run before the work. So the "
@@ -1333,6 +1416,67 @@ IMPORT_SEQUENCE_DIR = Key(
          "options. So only a real click reaches the write — which is why #41's "
          "reference run read the key at entry and at exit and found it unchanged, "
          "and why that reading is an assertion rather than a precaution.",
+)
+
+SAVE_SEQUENCE_DIR = Key(
+    ".save.sequence.dir", ij.get_directory("downloads") + "stack2/",
+    load="StackWriter.java:189, inside showDialog",
+    save="StackWriter.java:209, Prefs.set(DIR_KEY, directory) once the dialog is read",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="The folder `File ▸ Save As ▸ Image Sequence... ` writes to, and the sibling of "
+         "`.import.sequence.dir` one submenu over — **two keys, two folders under one "
+         "parent**: the reading row defaults to `stack/` and the writing row to "
+         "`stack2/` (`FolderOpener.java:569` against `StackWriter.java:189`).\n"
+         "\n"
+         "Here since [#500](https://github.com/aseeber/PyFiji/issues/500), which built "
+         "the `IJ.getDir(\"downloads\")` arm both defaults are composed from. Before it "
+         "`ij1/stack_writer.py` held the key name as a bare module constant with a "
+         "comment saying why it was *not* a `Key`: *\"nothing here reads or writes it, "
+         "because `:189` cannot be executed, and a declared key with no reader would be "
+         "a claim about this port's preference model\"*. Both halves of that reason are "
+         "gone — `:189` runs and `:209` writes — so the key is in the registry and the "
+         "module constant is not.\n"
+         "\n"
+         "**The write at `:209` is what the committed cell measures**, and it is the "
+         "whole of what that cell holds besides the throw: "
+         "`docs/wayfinder/command-effects.tsv:76` records "
+         "`prefs=(+.save.sequence.dir=<home>/...)` on both specimens, the `+` meaning "
+         "the key was *added*. So the reference ran on a machine where this key did not "
+         "exist, took the default, wrote it back, and then failed on the folder it names "
+         "— which is why this key's default is the one value in this registry a reference "
+         "cell directly witnesses.\n"
+         "\n"
+         "**Unguarded by `IJ.isMacro()`, unlike `staticFileType` three lines below** "
+         "(`:214`). The write happens on a macro run and a click alike, which is the "
+         "reason the cell has it at all: every other state `showDialog` moves is behind "
+         "that guard and the reference's macro arm skipped it.",
+)
+
+AVI_READER_PATH = Key(
+    ".avi.reader.path", ij.get_directory("downloads") + "movie.avi",
+    load="AVI_Reader.java:513, inside showDialog",
+    save="AVI_Reader.java:534, Prefs.set(PATH_KEY, path) once the dialog is read",
+    timing=CALL_SITE,
+    parse=parse_string,
+    note="The **file** `File ▸ Import ▸ AVI...` offers, and the only key in this registry "
+         "whose default names a file rather than a folder — `IJ.getDir(\"downloads\")` "
+         "plus `movie.avi` (`AVI_Reader.java:513`), where its two `sequence.dir` siblings "
+         "append a folder name.\n"
+         "\n"
+         "Here since [#500](https://github.com/aseeber/PyFiji/issues/500), which built the "
+         "arm all three defaults are composed from. Before it `ij1/avi_reader.py` held the "
+         "key name as a bare module constant, for the same reason "
+         "`stack_writer.DIR_KEY` did: `:513` could not be executed, so nothing read or "
+         "wrote it.\n"
+         "\n"
+         "**Unlike `.save.sequence.dir`, no committed cell witnesses this one.** "
+         "`docs/wayfinder/command-effects.tsv:58` records no `prefs=` term at all, because "
+         "the measuring machine already *had* `avi.reader.path` and `Prefs.set` wrote back "
+         "the value that was there — the row's whole recorded effect is the "
+         "`FileNotFoundException` the stored path produced two statements later. So the "
+         "default here is transcribed from ij1's source and the *write* is what the cell "
+         "is evidence for, which is the inverse of the sibling key one submenu over.",
 )
 
 RESULTS_EXTENSION = Key(

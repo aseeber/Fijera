@@ -1,24 +1,36 @@
 """TRANSCRIPTION — ij/plugin/JavaProperties.java, `Plugins > Utilities > ImageJ Properties`.
 
 191 lines, one row, and **the refusal is at statement one**: `show("java.version")` (`:16`)
-asks `System.getProperty`, which is a table PyFiji has not got and which this package has
-already named as absent three times over — `ij._UNBUILT_ARMS` says `home` needs *"the
-user.home system property"*, `temp` *"the java.io.tmpdir system property"* and `cwd` *"the
-user.dir system property"*. So [#321](https://github.com/aseeber/PyFiji/issues/321) files the
-row under `IJ.getDirectory`'s unbuilt arms, a mechanism the queue has carried since
-[#158](https://github.com/aseeber/PyFiji/issues/158), and adds no vocabulary.
+asks `System.getProperty`, and `java.version` is one of the fifteen names
+`ij1/system_properties.py` has no counterpart for.
 
-**And this row reaches seven of those ten arms, which is more than any other row in the
-tree**: `:83-93` calls `IJ.getDir` on eleven titles and `_UNBUILT_ARMS` holds seven of them —
-`home`, `current`, `cwd`, `temp`, `default`, `image`, `preferences`. `UNBUILT_ARMS_REACHED`
-below derives that from `ij._UNBUILT_ARMS` rather than stating it, so the figure cannot go
-stale the way a sentence would; the four it does reach and gets — `imagej`, `plugins`,
-`macros`, `luts` — are the four #75 and #70 built.
+**The mechanism it is filed under changed with
+[#500](https://github.com/aseeber/PyFiji/issues/500), and the change is a sharpening
+rather than a move.** From [#321](https://github.com/aseeber/PyFiji/issues/321) to #500
+this row sat under `IJ.getDirectory`'s unbuilt arms, because `System.getProperty` was an
+absence that method had already named three times — `home` needed *"the user.home system
+property"*, `temp` *"the java.io.tmpdir system property"*, `cwd` *"the user.dir system
+property"* — and filing the row there added no vocabulary. #500 built all ten of those
+arms and the three properties underneath them, so the old sentence's load-bearing clause
+(*"the row goes on to call `IJ.getDir` on eleven titles at `:83-93`, seven of which are
+unbuilt arms"*) is now false: **none of the eleven is unbuilt and this row calls every one
+of them successfully.**
 
-**The three other rows on that mechanism name one arm each** — `Home` names `home`, `Image`
-names `image`, `temp` names `temp` (`simple_commands.DIRECTORY_ARM_GAPS`, the
-`File ▸ Show Folder` rows) — so this row is the only one of the four whose sentence has to
-speak about a *set*.
+What is left is the thing that was always the real wall and was never named, because the
+arms in front of it were cheaper to say: `doFullDump` (`:130`, `:181-189`) **enumerates**
+`System.getProperties()`. A port can answer a property it has a counterpart for — three of
+this row's eighteen `show` keys now resolve — and it still cannot hand back the runtime's
+own table, because `ij1/system_properties.py` is three names a ticket chose and ij1's is
+~60 the JVM owns. Printing the former under ij1's `All Java Properties` heading would be a
+fabricated table wearing a measured one's name. **That is a refusal on a principle and not
+on an absence**, which is why it does not retire the next time a property is added.
+
+`KEYS_WITH_A_COUNTERPART` and `KEYS_WITHOUT_A_COUNTERPART` derive the three and the fifteen
+from `system_properties.answers` rather than listing them, so the refusal's figures cannot
+go stale the way the old sentence's seven did. `UNBUILT_ARMS_REACHED` was the derivation
+they replace; it answered *which of `GET_DIR_TITLES` `IJ.getDirectory` cannot answer*, and
+a derivation whose only possible answer is zero is dead vocabulary rather than a live
+figure.
 
 THE FUZZY BOUNDARY IS NOT ON THIS ROW'S PATH, AND THAT IS THE FINDING
 ====================================================================
@@ -40,6 +52,12 @@ JVM, PyFiji names the interpreter — **key and value together, as `version()` r
 and a field with no counterpart at all is dropped rather than blanked, which is
 `thread_lister.print_thread_info`'s `Priority` term.
 
+**#500 is that ruling arriving at the reading end**, and the two agree:
+`system_properties.get_property` answers `None` for a name with no counterpart, which is
+`System.getProperty`'s own null, so nothing fabricates a value on the way in either. That
+module's docstring is where the rule lives now; this paragraph is where it was first
+written down, one ticket before anything could read it.
+
 WHAT THE COMMITTED CELL SAYS, WHICH IS WHY NO PART OF THE TEXT IS ASSERTED HERE
 ==============================================================================
 `command-effects.tsv:398` records `wins=Results|Properties` on both specimens, 485 ms and
@@ -52,6 +70,13 @@ row whose reference asset this repo's own ratchet forbids.** That is stated here
 discovered by whoever tries: the assertable part of this class is its *shape* — the key order
 below, `show`'s null guard, `cores`' singular, `to_string`'s substring — and the shape is what
 this module carries.
+
+Those two facts are the argument against the tempting shortcut, and it is worth spelling
+out because `ij.text.TextWindow` exists now: a `run` that opened a 400x500 window titled
+`Properties` would reproduce every term the cell records, and the queue would show a row
+that runs. It would also be a window whose contents nothing grades, filled from a table
+this port invented, under a heading claiming it is the runtime's. That is the false green
+this repository's whole method is against, and the refusal below is the alternative.
 
 WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 ================================================
@@ -68,10 +93,10 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
   fact about `java.awt.Rectangle.toString` and is the one part of that block a test can grade.
 * `:129`, `System.gc()`. No counterpart is written: `gc.collect()` is not a transcription of a
   JVM hint, and it sits four statements below the refusal.
-* `:130`, `doFullDump()` — the whole property table, `:181-189`. Named rather than written for
-  the redaction reason above, and it is the one block of the window whose length is the
-  *runtime's* rather than this file's: every other line is spelled here, and this one
-  enumerates `System.getProperties()`.
+* `:130`, `doFullDump()` — the whole property table, `:181-189`. **This is the refusal now**,
+  where it used to be one more line named for the redaction reason above. Both reasons hold
+  and they are different: the redaction rule says the output cannot be *committed*, and the
+  enumeration says it cannot be *produced*.
 * `:131-135`, the `IJ.getInstance()==null` fork: with no `ImageJ` frame the whole list goes to
   `IJ.log` instead of a `TextWindow`. **Worth reading, because it is the only route this class
   has to a window PyFiji could reach** — `IJ.log` exists here (`ij.py:788`) — and it is not
@@ -80,7 +105,7 @@ WHAT IS NOT TRANSCRIBED, EACH FOR ITS OWN REASON
 """
 from __future__ import annotations
 
-from pyfiji.ij1 import ij as ij_module
+from pyfiji.ij1 import system_properties
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `show(...)`'s keys in `run`'s own order — `:16-23` then `:52-61`, with `line.separator`
@@ -125,27 +150,61 @@ LINE_SEPARATOR_NAMES = {"\r": "<cr>", "\n": "<lf>"}
 GET_DIR_TITLES = ("imagej", "home", "plugins", "macros", "luts", "current",
                   "cwd", "temp", "default", "image", "preferences")
 
-#: Which of those eleven `IJ.getDirectory` cannot answer — **derived**, from
-#: `ij.unbuilt_directory_arm`, so it moves the day an arm is built. Seven today, where the
-#: three other rows refusing on that mechanism name a single arm each.
+#: Which of `PROPERTY_KEYS` `ij1/system_properties.py` has a counterpart for — **derived**,
+#: so it moves the day that table does.
 #:
-#: `simple_commands.DIRECTORY_ARM_GAPS` is the first reader of that accessor and this is the
-#: second; `ij._UNBUILT_ARMS`' own docstring said *"One reader today"* until this module.
-UNBUILT_ARMS_REACHED = tuple(
-    title for title in GET_DIR_TITLES
-    if ij_module.unbuilt_directory_arm(title) is not None)
+#: Three of eighteen today, and the three are not a coincidence: they are exactly the names
+#: `IJ.getDirectory` reads, which is the only reason PyFiji answers any system property at
+#: all ([#500](https://github.com/aseeber/PyFiji/issues/500)). The other fifteen are what
+#: this row's refusal is about.
+#:
+#: **This replaces `UNBUILT_ARMS_REACHED`**, which derived the opposite thing from
+#: `ij.unbuilt_directory_arm`: *which of `GET_DIR_TITLES` `IJ.getDirectory` could not
+#: answer*. That was seven when #321 wrote it and is zero now, and a derivation that can
+#: only ever answer zero is dead vocabulary rather than a live figure — so the question
+#: moved one level down, from the arms to the properties underneath them, where there is
+#: still something to count. `ij._UNBUILT_ARMS`' docstring said *"One reader today"* until
+#: this module became its second; both readers are gone and the accessor with them.
+KEYS_WITH_A_COUNTERPART = tuple(
+    key for key, _condition in PROPERTY_KEYS
+    if system_properties.answers(key))
+
+#: The other fifteen, derived the same way and in `run`'s own order.
+KEYS_WITHOUT_A_COUNTERPART = tuple(
+    key for key, _condition in PROPERTY_KEYS
+    if not system_properties.answers(key))
 
 #: The mechanism this row waits on, and it is at statement one. One sentence naming one
-#: mechanism, `profiler.NOT_TRANSCRIBED`'s rule: the ruling above lives in this docstring and
-#: never in the refusal, because `tests/test_command_registry.py` requires exactly one
+#: mechanism, `profiler.NOT_TRANSCRIBED`'s rule: the ruling above lives in this docstring
+#: and never in the refusal, because `tests/test_command_registry.py` requires exactly one
 #: `MECHANISM_NAMES` pattern to match a live refusal.
+#:
+#: **Re-aimed by #500 and the old sentence was wrong in two different ways.** It read *"the
+#: system-property table this row is a dump of — ... System.getProperty is the absence
+#: IJ.getDirectory('home'), ('cwd') and ('temp') are already declared for (ij._UNBUILT_ARMS);
+#: the row goes on to call IJ.getDir on eleven titles at :83-93, seven of which are unbuilt
+#: arms"*. The second clause is simply false now — none of the eleven is unbuilt — and the
+#: first was **never the sharpest truth**: `System.getProperty` for a single name is not the
+#: wall, because a port can answer a name it has a counterpart for, and three of this row's
+#: eighteen now are. What no table of counterparts can produce is `doFullDump`'s
+#: **enumeration** (`:130`, `:181-189`): `System.getProperties()` hands back the JVM's own
+#: ~60 entries and `ij1/system_properties.py` holds three names a ticket chose, so printing
+#: it under ij1's `All Java Properties` heading would be a fabricated table wearing a
+#: measured one's name. That is a refusal on a principle rather than on an absence, and it
+#: does not retire when the next property is added.
+#:
+#: The counts are derived, not typed: a figure in a refusal sentence is the figure a reader
+#: quotes, and `tests/test_java_properties.py` holds all three of these to the tables.
 NOT_TRANSCRIBED_SENTENCE = (
-    "the system-property table this row is a dump of — JavaProperties.run's first statement "
-    "is show(\"java.version\") at :16, and System.getProperty is the absence "
-    "IJ.getDirectory('home'), ('cwd') and ('temp') are already declared for "
-    "(ij._UNBUILT_ARMS); the row goes on to call IJ.getDir on eleven titles at :83-93, seven "
-    "of which are unbuilt arms, where the three other rows on that mechanism name one arm "
-    "each")
+    "the JVM's own property table, which JavaProperties.doFullDump enumerates at "
+    "JavaProperties.java:181-189 -- System.getProperties() is ~60 entries the runtime "
+    "owns, where ij1/system_properties.py is a hand-chosen counterpart table of "
+    f"{len(system_properties.property_names())} names, so printing it under ij1's "
+    "\"All Java Properties\" heading (:183) would be a fabricated table wearing a measured "
+    f"one's name; the same table answers {len(KEYS_WITH_A_COUNTERPART)} of the "
+    f"{len(PROPERTY_KEYS)} keys run() shows one at a time and none of the other "
+    f"{len(KEYS_WITHOUT_A_COUNTERPART)}, the first of which is show(\"java.version\") at "
+    ":16 and is where the click stops")
 
 
 def _refuse():

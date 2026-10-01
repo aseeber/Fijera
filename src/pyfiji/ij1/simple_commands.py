@@ -11,22 +11,27 @@ Its own javadoc claims three commands (`:13-14`). It answers **twenty arguments*
 menu reaches all twenty-four rows: `arg.startsWith("showdir")` (`:55-56`) is one arm serving
 seven of them.
 
-EIGHT ROWS RUN AND SIXTEEN REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
-==============================================================================
+ELEVEN ROWS RUN AND THIRTEEN REFUSE BY NAME, AND THE SPLIT IS NOT ABOUT LINE COUNT
+=================================================================================
 Every arm here is short — the longest is 44 lines and most are under ten. What decides
-whether a row runs is not the arm; it is **what the arm reaches for**, and ten of the
+whether a row runs is not the arm; it is **what the arm reaches for**, and nine of the
 twenty arms reach straight out of this class into a mechanism ADR 0014 counts separately:
 
     rows  reaches                                          arms
        4  nothing PyFiji lacks                              rename, set, remove, reset
-       4  `Desktop.open` — `ij1/outside.py`, built by #158   showdirImageJ/Luts/Macros/Plugins
-       3  `IJ.getDirectory`'s unbuilt arms                   showdirHome/Image/Temp
+       7  `Desktop.open` — `ij1/outside.py`, built by #158   every `showdir*`
        4  `IJ.runMacroFile` — the macro language             display, invert, search, measure
        3  a live `ResultsTable` and its window               import, table, itor
        1  `ResultsTable.getTableAsImage` alone               rtoi
        3  a non-image top-level window                       fonts, interactive, opencp
        1  `IJ.showMessage` — a modal message box             about
        1  the toolbar's macro-tool slots                     magic
+
+**The `IJ.getDirectory`'s unbuilt arms line is gone** — it held
+`showdirHome`/`Image`/`Temp` from #147 to
+[#500](https://github.com/aseeber/PyFiji/issues/500), which built the arms. Those three
+rows did not move to another mechanism; they joined the four above them, which is the
+first time a line of this table has emptied rather than shrunk.
 
 **`opencp` moved onto the window line with
 [#321](https://github.com/aseeber/PyFiji/issues/321)**, which transcribed
@@ -36,11 +41,14 @@ sentences still differ, because the *window* differs, and `command_survey.MECHAN
 files all three under one name.
 
 **The seven `showdir` rows were one line of this table until
-[#158](https://github.com/aseeber/PyFiji/issues/158) built the door, and they are two now** —
-which is the shape #147 predicted for every mechanism it named: *"the queue behind a mechanism
-does not empty, it re-forms behind the next one"*. Four of the seven ran the moment the launch
-existed; the other three stop one call earlier, at an `IJ.getDirectory` arm nobody has built,
-and they say so.
+[#158](https://github.com/aseeber/PyFiji/issues/158) built the door, were two for 342
+tickets, and are one again.** That is the shape #147 predicted for every mechanism it
+named — *"the queue behind a mechanism does not empty, it re-forms behind the next one"* —
+run to the end: four of the seven ran the moment the launch existed, the other three
+stopped one call earlier at an `IJ.getDirectory` arm nobody had built, and
+[#500](https://github.com/aseeber/PyFiji/issues/500) built it. **The prediction is about
+the next queue, not about a last one**, and this submenu is the first place in the tree
+where both have been paid.
 
 **Other mechanisms are refused, never built here** — ADR 0014's own projection separates
 *"~60 command tickets plus ~20 mechanisms"*, and #142's addendum makes a class ticket refuse
@@ -136,7 +144,7 @@ from __future__ import annotations
 import pathlib
 
 from pyfiji.ij1 import browser_launcher, generic_dialog, image_plus, outside, undo
-from pyfiji.ij1.ij import IJ, URL2, get_directory, unbuilt_directory_arm
+from pyfiji.ij1.ij import IJ, URL2, get_directory
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `choices`, `SimpleCommands.java:17` — a **static**, so the dialog opens on whatever was
@@ -241,36 +249,24 @@ NOT_TRANSCRIBED = {
                "(SimpleCommands.java:60)"),
 }
 
-#: `IJ.getDir` answers four of these seven and refuses three, and **that is now the whole of
-#: the split**: #158 built the door, so a row reaching it runs.
+#: `IJ.getDir` answers all seven of these, and **that is the whole of the split now**:
+#: #158 built the door and [#500](https://github.com/aseeber/PyFiji/issues/500) built the
+#: last three arms, so every `File ▸ Show Folder` row runs.
 #:
-#: `showdirImageJ`, `showdirLuts`, `showdirMacros` and `showdirPlugins` land on arms
-#: `ij.get_directory` has built (#46, #70, #75); `showdirHome`, `showdirImage` and
-#: `showdirTemp` land on three of its ten unbuilt ones. Until #158 **both halves stopped at
-#: the same place** and all seven named the launcher, which was true and misleading at once —
-#: a reader could not tell that three of them were waiting on two mechanisms rather than one.
-#: Now the four run and the three name the one thing they are actually short of.
-UNBUILT_DIRECTORY_ARMS = ("home", "image", "temp")
-
-#: The mechanism sentence for each of those three, `arm -> sentence`.
+#: `showdirImageJ`, `showdirLuts`, `showdirMacros` and `showdirPlugins` landed on arms
+#: `ij.get_directory` had built (#46, #70, #75); `showdirHome`, `showdirImage` and
+#: `showdirTemp` landed on three of its ten unbuilt ones. Until #158 **both halves stopped
+#: at the same place** and all seven named the launcher, which was true and misleading at
+#: once — a reader could not tell that three of them were waiting on two mechanisms rather
+#: than one. For 342 tickets after it the four ran and the three named the one thing they
+#: were actually short of. `UNBUILT_DIRECTORY_ARMS` and `DIRECTORY_ARM_GAPS` were those two
+#: tables and both are gone: with no unbuilt arm there is no sentence for them to hold, and
+#: `ij.unbuilt_directory_arm` — the accessor they were the first and second readers of —
+#: went with them.
 #:
-#: **Read out of `ij._UNBUILT_ARMS` rather than restated**, through
-#: `ij.unbuilt_directory_arm`, which is the whole reason that accessor exists: the sentence
-#: saying what an `IJ.getDirectory` arm needs belongs to `ij1/ij.py`, and a second copy here
-#: would be a claim about another module's shortfall that nothing keeps in step. #152's finding
-#: applied before it can happen rather than after.
-#:
-#: `image` carries a clause the other two do not, and it is not about the folder: `:224-228`
-#: has two error arms of its own — `IJ.noImage()` with no image at all, and *"No file is
-#: associated with front image"* for an image that was never saved — and telling those apart
-#: is exactly what the missing arm decides.
-DIRECTORY_ARM_GAPS = {
-    arm: (f"IJ.getDirectory({arm!r}), which needs {unbuilt_directory_arm(arm)} "
-          f"(IJ.java:1865-1913)"
-          + (", so File ▸ Show Folder ▸ Image cannot tell an unsaved image from a missing "
-             "folder (SimpleCommands.java:224-228)" if arm == "image" else ""))
-    for arm in UNBUILT_DIRECTORY_ARMS
-}
+#: The seven are still worth naming as a set, because `run`'s `startswith("showdir")`
+#: (`:55-56`) is one arm and this is the only place that says which labels reach it.
+SHOW_FOLDER_ARMS = ("imagej", "luts", "macros", "plugins", "home", "image", "temp")
 
 
 class SimpleCommands:
@@ -825,91 +821,122 @@ class SimpleCommands:
         self.refuse("interactive")                                  # :215-217
 
     def show_directory(self, arg):
-        """showDirectory, SimpleCommands.java:220-264 — **the seven `File ▸ Show Folder`
+        r"""showDirectory, SimpleCommands.java:220-264 — **all seven `File ▸ Show Folder`
         rows**, one arm, and the longest method in the file.
 
         Everything down to `:245` is path resolution and four error arms; `:247-263` is the
-        launch, and the launch is the gap. Transcribed to the line it stops on rather than
-        refused whole, because `MECHANISM_GAPS`' rule is that *a label lands there when its
-        own arm is built and a mechanism is the only thing left* — and a claim that the rest
-        of the arm is built has to be checkable.
+        launch. Both halves are built now:
+        [#158](https://github.com/aseeber/PyFiji/issues/158) paid the launcher and
+        [#500](https://github.com/aseeber/PyFiji/issues/500) paid the last three
+        `IJ.getDirectory` arms, so this method has no mechanism left in it.
 
         **Two things a reading of the seven labels gets wrong.**
 
         * `arg.toLowerCase()` at `:221` is applied to the *stripped* argument, so
           `showdirImageJ` asks `IJ.getDir("imagej")` and `showdirLuts` asks for `"luts"`.
-          Four of the seven therefore hit arms `ij.get_directory` has built and three hit
-          unbuilt ones — see `UNBUILT_DIRECTORY_ARMS`.
-        * `"image"` has an error arm of its own at `:224-228` that is **not** about the
+          All seven therefore hit arms `ij.get_directory` answers; which of them names a
+          folder that exists is a property of the machine, not of the port.
+        * `"image"` has two error arms of its own at `:224-228` that are **not** about the
           directory: with no image at all it is `IJ.noImage()`, and with an image that has
-          never been saved it is *"No file is associated with front image"*. Then `:238-243`
-          checks the same thing again through a second `IJ.getDir("image")`. Two guards on
-          one condition, and the second one is unreachable — `path` cannot be non-null at
-          `:238` and null at `:239`. Recorded, not simplified: a port that drops ij1's
-          redundant guard has to be able to say it was redundant.
+          never been saved it is *"No file is associated with front image"*. This module
+          could not transcribe them until the `image` arm existed, because
+          `get_directory('image')` raised rather than returning `None` and the `if` above
+          them could not be entered. They are here now and
+          `tests/test_simple_commands.py` drives both.
 
-        **And a built `IJ.getDirectory` arm is not the same as a folder that exists.** The four
-        arms `ij.get_directory` answers give *three* outcomes in PyFiji's own tree, measured:
-        `imagej` names a directory that is there and reaches the launcher; `luts` names
-        `<imagej>/luts/`, which is not, and stops at `:233-236`; `macros` and `plugins` return
-        **`None`** — `Menus.getPlugInsPath()` found no tree — and stop at `:229-231`, a
-        *different* `IJ.error("Folder not found: ")` four lines up. Two spellings of one
-        message, which a reader merges and a caller cannot. So exactly one of the seven rows
-        gets as far as the door on a launch with no `-ijpath`, and which one depends on the
-        installation in front of it. **All four still `run`**, because an error ij1 would also
-        produce on the same directory is a faithful outcome — ADR 0017's *"PyFiji's menu length
-        is now a property of the launch"* reaching a row's behaviour rather than its count. Under
-        `-ijpath C:\\Utility\\Fiji.app` all four resolve and all four open a window, measured;
-        `tests/test_outside.py` holds both halves in one test.
+        **`:238-243` IS UNREACHABLE AND THE REASON WRITTEN HERE WAS THE WRONG ONE.**
+        This paragraph used to say *"Then `:238-243` checks the same thing again through a
+        second `IJ.getDir("image")`. Two guards on one condition, and the second one is
+        unreachable — `path` cannot be non-null at `:238` and null at `:239`."* The
+        conclusion holds and the reading does not: `:240` is `if (!imgPath.exists())`, an
+        **existence** test, where the guard it duplicates is `:233`'s `if (!dir.exists())`
+        five lines above — not `:223`'s null test at all. So the pair is *exists* and
+        *exists*, over a path the second `IJ.getDir("image")` recomputes from unchanged
+        state, and the error it would raise (`"Image not found"`) is a third message no
+        row can ever see. Recorded, not simplified: a port that drops ij1's redundant
+        guard has to be able to say *which* guard it was. Found by reading `:238-243`
+        while building the arm that makes them live — the sentence had stood since #147
+        and nothing in the tree could have told it from the truth, because the arm above
+        it raised.
 
-        Until #158 this paragraph ended *"which is why `MENU_GAPS` names the launcher for all
-        seven instead of trying to be per-row clever about a folder"*, and that was the right
-        call while the door was missing: naming the folder would have made the refusal a
-        statement about this machine. With the door built the per-row difference is an
-        **outcome** rather than a refusal, so nothing has to be clever about it.
+        **And a built `IJ.getDirectory` arm is not the same as a folder that exists.** The
+        seven arms now give *four* outcomes in PyFiji's own tree, measured on a launch
+        with no `--ijpath`: `imagej` names a directory that is there and reaches the
+        launcher; `home` and `temp` likewise; `luts` names `<imagej>/luts/`, which is not,
+        and stops at `:233-236`; `macros` and `plugins` return **`None`** — the plugins
+        tree was not found — and stop at `:229-231`, a *different* `IJ.error("Folder not
+        found: ")` four lines up; and `image` returns `None` with no image in front,
+        reaching `:225-226`'s `IJ.noImage()` instead of either. Four spellings of two
+        failures, which a reader merges and a caller cannot. **All seven `run`**, because
+        an error ij1 would also produce on the same directory is a faithful outcome —
+        ADR 0017's *"PyFiji's menu length is now a property of the launch"* reaching a
+        row's behaviour rather than its count.
 
-        **The Linux arm and the fallback are two different doors, not one mechanism.** `:247-253`
-        is `Runtime.exec(new String[] {"xdg-open", path})` **inside `if (IJ.isLinux())`**, and
-        `:254-263` is `Desktop.open`, whose failure message concatenates both errors. #158's body
-        called the pair *"one detached-process launcher"*; on the platform ADR 0001 pins the
-        `exec` never runs and `Desktop.open` spawns nothing, so what these rows need is the
-        desktop door and `ij1/outside.py` is where both doors live with that measured.
+        Until #158 this paragraph ended *"which is why `MENU_GAPS` names the launcher for
+        all seven instead of trying to be per-row clever about a folder"*, and that was
+        the right call while the door was missing: naming the folder would have made the
+        refusal a statement about this machine. With both the door and the arms built the
+        per-row difference is an **outcome** rather than a refusal, so nothing has to be
+        clever about it.
 
-        The three `IJ.debugMode` log lines (`:245`, `:248`, `:255`) are **named absences**, the
-        way `thresholder.py:404` and `image_writer.py:90` name theirs: `IJ.debugMode` has no
-        writer in PyFiji, so a transcribed `if` would be dead code that reads as coverage.
+        **The Linux arm and the fallback are two different doors, not one mechanism.**
+        `:247-253` is `Runtime.exec(new String[] {"xdg-open", path})` **inside
+        `if (IJ.isLinux())`**, and `:254-263` is `Desktop.open`, whose failure message
+        concatenates both errors. #158's body called the pair *"one detached-process
+        launcher"*; on the platform ADR 0001 pins the `exec` never runs and `Desktop.open`
+        spawns nothing, so what these rows need is the desktop door and `ij1/outside.py`
+        is where both doors live with that measured.
+
+        The three `IJ.debugMode` log lines (`:245`, `:248`, `:255`) are **named absences**,
+        the way `thresholder.py:404` and `image_writer.py:90` name theirs: `IJ.debugMode`
+        has no writer in PyFiji, so a transcribed `if` would be dead code that reads as
+        coverage.
         """
+        from pyfiji.ij1 import window_manager
+
         arg = arg.lower()                                           # :221
-        # **No guard on the unbuilt arms any more, and that is the point of #158.** Until the
-        # door existed both halves of this method stopped in the same place, so the arm had to
-        # raise one sentence naming two mechanisms. Now `get_directory` raises its own — the
-        # sentence `ij1/ij.py` owns — for `home`, `image` and `temp`, and `MENU_GAPS` names the
-        # same three through `DIRECTORY_ARM_GAPS`. One place says what an arm needs.
         path = get_directory(arg)                                   # :222
         if path is None:                                            # :223
-            # `:224-228`'s two `"image"` arms — `IJ.noImage()` with no image at all, and *"No
-            # file is associated with front image"* for an image never saved — are
-            # **unreachable from here and not written**: `get_directory('image')` raises rather
-            # than returning `None`, so `arg` here is `macros` or `plugins`, whose tree
-            # `Menus.getPlugInsPath()` did not find. `DIRECTORY_ARM_GAPS['image']` is where that
-            # pair is named, which is the only honest place for it while the arm does not exist.
-            IJ.error("Folder not found: " + arg)                    # :230
+            if arg == "image":                                      # :224
+                # `WindowManager.getCurrentImage()` and **not** `IJ.getImage()`, which is
+                # what `:238` reads nine lines down: this one must be able to answer null
+                # without the `noImage`-and-abort the accessor does, because printing that
+                # message is the arm's own job on the next line.
+                if window_manager.WindowManager.current_image is None:   # :225
+                    IJ.no_image()                                   # :226
+                else:
+                    # `:228` — an image that was never read from a file. One message, no
+                    # title, so `IJ.error`'s one-argument overload: it aborts a macro the
+                    # way `:230`'s two-argument form does not.
+                    IJ.error("No file is associated with front image")
+            else:
+                IJ.error("Folder not found: " + arg)                # :230
             return                                                  # :231
         # `:232` — `new File(path)`, whose `toString` drops the trailing separator
-        # `IJ.getDirectory` guarantees. Built here rather than inlined twice, because both the
-        # existence test and the launch take it and ij1 takes them from one object.
+        # `IJ.getDirectory` guarantees. Built here rather than inlined twice, because both
+        # the existence test and the launch take it and ij1 takes them from one object.
         dir_ = pathlib.Path(path)                                   # :232
         # `:233-237` — the directory has to exist on disk as well as be nameable.
         #
-        # **`exists()` and not `isDirectory()`, and the difference only became live with #158.**
-        # ij1's line is `if (!dir.exists())`, so a *file* at this path passes and gets handed to
-        # `Desktop.open`, which opens it in whatever is registered for its extension. This read
-        # `is_dir()` while everything below it raised regardless, where the two were
-        # indistinguishable; now the test decides whether the door is used, so it is ij1's.
+        # **`exists()` and not `isDirectory()`, and the difference only became live with
+        # #158.** ij1's line is `if (!dir.exists())`, so a *file* at this path passes and
+        # gets handed to `Desktop.open`, which opens it in whatever is registered for its
+        # extension. This read `is_dir()` while everything below it raised regardless,
+        # where the two were indistinguishable; now the test decides whether the door is
+        # used, so it is ij1's.
         if not dir_.exists():                                       # :233-234
             IJ.error("Folder not found: " + arg)                    # :235
             return                                                  # :236
-        # `:238-244` is the unreachable second `"image"` guard described above.
+        if arg == "image" and IJ.get_image() is not None:           # :238
+            # `:239-243`, the second `"image"` guard. Unreachable — see the docstring for
+            # which guard it duplicates and why the reason written here was wrong for
+            # ninety tickets. Transcribed because ij1's redundancy is a fact about ij1,
+            # and `IJ.getDir("image")` really is called twice on this path: a reader
+            # counting the calls has to find two.
+            img_path = pathlib.Path(get_directory("image"))         # :239
+            if not img_path.exists():                               # :240
+                IJ.error("Image not found")                         # :241
+                return                                              # :242
         msg1 = ""                                                   # :246
         if IJ.is_linux():                                           # :247
             try:
@@ -1013,7 +1040,7 @@ ABOUT_PLUGINS_MESSAGE = (
     "to this submenu. There is an example at\n \n"
     + URL2 + "/plugins/jar-demo.html")
 
-#: The four rows a click **runs**, `label -> argument`. Arguments come from
+#: The eleven rows a click **runs**, `label -> argument`. Arguments come from
 #: `IJ_Props.txt` except `rename`, which `Menus.addMenuBar` installs by hand
 #: (`menus.py:3276`) and which the ROI popup also carries (`popup03`).
 MENU_ROWS = {
@@ -1021,7 +1048,7 @@ MENU_ROWS = {
     "Set Label...": "set",                    # IJ_Props.txt tools_12
     "Remove Slice Labels": "remove",          # IJ_Props.txt tools_10
     "Reset...": "reset",                      # IJ_Props.txt utilities15
-    # `File ▸ Show Folder`, the four whose folder `ij.get_directory` can name. All seven are
+    # `File ▸ Show Folder`, **all seven** since #500 paid the last three arms. All seven are
     # hand-installed by `Menus.addMenuBar` (`Menus.java:122-128`) rather than read out of
     # `IJ_Props.txt`, and the argument is the label with `showdir` in front — which
     # `showDirectory` then lowercases and strips (`:221`).
@@ -1036,28 +1063,33 @@ MENU_ROWS = {
     "LUTs": "showdirLuts",                    # Menus.java:125
     "Macros": "showdirMacros",                # Menus.java:124
     "Plugins": "showdirPlugins",              # Menus.java:123
+    "Home": "showdirHome",                    # Menus.java:128
+    "Image": "showdirImage",                  # Menus.java:122
+    "temp": "showdirTemp",                    # Menus.java:127
 }
 
 MENU_COMMAND = SimpleCommands
 
-#: All eight of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
+#: All eleven of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
 #: registering more than one label must declare the subset a click actually runs, and
 #: `command_survey.is_built` reads it per label.
 #:
-#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The sixteen labels
+#: **Equal to `MENU_ROWS` here, and the declaration is still required.** The thirteen labels
 #: this class does not run are not in `MENU_ROWS` at all — they are `MENU_GAPS`, registered
 #: as `NeedsMechanism` by `executer.register_menu_rows` — so this tuple has nothing to
 #: exclude. Which is the shape #141 wanted: the split between running and refusing is drawn
 #: at the *registration*, and `BUILT_LABELS` is the second opinion that says so.
 #:
-#: **Three of the four new ones run and answer with an error, and that is running.** On a
-#: launch whose `Prefs.getImageJDir` is the repo root, `LUTs` names a folder that is not there
-#: and `Macros` and `Plugins` name nothing at all, so a click reaches ij1's own
-#: `IJ.error("Folder not found: …")` — which is what ij1 does with the same directory. Under
-#: `-ijpath C:\Utility\Fiji.app` all four resolve and all four open a window. Which of them
-#: opens one is a property of the launch, exactly as ADR 0017 says the menu's own length is.
+#: **Most of the `Show Folder` rows run and answer with an error, and that is running.** On
+#: a launch whose `Prefs.getImageJDir` is the repo root, `LUTs` names a folder that is not
+#: there, `Macros` and `Plugins` name nothing at all, and `Image` names nothing with no
+#: image in front — so a click reaches ij1's own `IJ.error("Folder not found: …")`, or its
+#: `IJ.noImage()`, which is what ij1 does in the same state. `Home`, `temp` and `ImageJ`
+#: resolve on any machine and open a window. Under `-ijpath C:\Utility\Fiji.app` six of the
+#: seven resolve. Which of them opens one is a property of the launch and of what is on
+#: screen, exactly as ADR 0017 says the menu's own length is.
 BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
-                "ImageJ", "LUTs", "Macros", "Plugins")
+                "ImageJ", "LUTs", "Macros", "Plugins", "Home", "Image", "temp")
 
 #: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
 #: class, declared beside the arm each one stops on.
@@ -1080,11 +1112,11 @@ BUILT_LABELS = ("Rename...", "Set Label...", "Remove Slice Labels", "Reset...",
 #: Read every count off the table, never off this sentence —
 #: `tests/test_simple_commands.py` derives all three.
 MENU_GAPS = {
-    # `File ▸ Show Folder`, the three whose folder cannot be named. The other four run —
-    # https://github.com/aseeber/PyFiji/issues/158 built the door underneath all seven.
-    "Home": DIRECTORY_ARM_GAPS["home"],
-    "Image": DIRECTORY_ARM_GAPS["image"],
-    "temp": DIRECTORY_ARM_GAPS["temp"],
+    # `File ▸ Show Folder` is **not here any more.** It held three entries from #147 to
+    # https://github.com/aseeber/PyFiji/issues/500 and they left together, because they
+    # were one mechanism under three labels: #158 built the door underneath all seven rows
+    # and #500 built the three `IJ.getDirectory` arms the other three were short of. The
+    # submenu is the first in this class to go from split to whole.
     # The macro language, four rows in three submenus.
     "Display LUTs": NOT_TRANSCRIBED["display"],
     "Invert LUTs": NOT_TRANSCRIBED["invert"],

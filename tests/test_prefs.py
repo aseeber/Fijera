@@ -758,8 +758,8 @@ def test_every_other_arm_of_getDirectory_refuses_by_name():
     directory it cannot find, which is exactly why it must not be PyFiji's answer
     for a branch it has not built.
 
-    **Ten, and the list has now shed a title twice** — which is the point of writing the
-    reason down beside each arm rather than only the fact of the refusal:
+    **The list shed a title three times and then emptied**, which is the point of writing
+    the reason down beside each arm rather than only the fact of the refusal:
 
     * **#75 took `"plugins"` and `"macros"`.** They read `Menus.getPlugInsPath` and
       `Menus.getMacrosPath`, and that state now exists — so their stated reason, *"a
@@ -769,23 +769,33 @@ def test_every_other_arm_of_getDirectory_refuses_by_name():
       which #46 and #75 both honoured. It is still one line; what changed is that
       `Menus.addLuts` is its only ij1 caller and #70 is the ticket that writes that body,
       so the arm now has an owner instead of being a free win. `test_menus.py` asserts it.
+    * **[#500](https://github.com/aseeber/PyFiji/issues/500) took the other ten**, as the
+      mechanism ticket for them, and two of the ten had stated reasons that were false by
+      the time it read them — `"downloads"`'s *"user.home plus ij1's own folder name"*
+      (the folder name is the operating system's) and `"cwd"`'s *"would bake PyFiji's
+      accident in as ij1's rule"* (`system_properties` gives it ij1's own expression).
 
-    An arm leaving this list is meant to cost an edit here. That is the whole reason the
-    reason is stated: a refusal nobody can date is one nobody can retire.
+    So this test is now the **inverse** of what it was: every named title answers, and the
+    one thing that refuses is a title outside the table, which is a `DirectoryChooser` and
+    not an arm. An arm leaving this list cost an edit here every time, which is the whole
+    reason the reason was stated: a refusal nobody can date is one nobody can retire.
     """
     from pyfiji.ij1 import ij
     from pyfiji.ij1.shortfall import NotTranscribed
-    for title in ("home", "downloads", "current",
-                  "default", "preferences", "temp", "image", "file", "cwd",
-                  "Choose a folder"):
-        with pytest.raises(NotTranscribed) as e:
-            ij.get_directory(title)
-        assert title.lower() in str(e.value).lower(), title
-    # `startup` is the one other arm that is literally the same expression
-    # (`IJ.java:1882-1883`), and it still refuses: this ticket transcribed one
-    # arm, and a second arm arriving for free is how scope creeps.
-    with pytest.raises(NotTranscribed):
-        ij.get_directory("startup")
+    answered = {}
+    for title in ij.NAMED_DIRECTORY_TITLES:
+        answered[title] = ij.get_directory(title)      # no raise, on any of the fourteen
+    #: `plugins` and `macros` answer `None` on a launch with no plugins tree, and `image`
+    #: answers `None` with no image in front. Those are ij1's own nulls and not refusals,
+    #: which is the distinction `get_directory`'s docstring reserves `None` for.
+    assert set(answered) == set(ij.NAMED_DIRECTORY_TITLES) and len(answered) == 14
+    assert answered["startup"] == answered["imagej"], (
+        "the one pair ij1 writes as two identical statements, :1882-1885")
+    #: and the else arm, which is the `DirectoryChooser` and is named as a class.
+    with pytest.raises(NotTranscribed) as e:
+        ij.get_directory("Choose a folder")
+    assert "DirectoryChooser" in str(e.value)
+    assert "Choose a folder" in str(e.value)
 
 
 def test_the_preferences_reader_asks_the_shared_function(tmp_path, monkeypatch):

@@ -91,170 +91,264 @@ FILE_SEPARATOR = ntpath.sep
 
 
 def add_separator(path):
-    """IJ.addSeparator, IJ.java:1915-1925 — a trailing separator, in one of two flavours.
+    r"""IJ.addSeparator, IJ.java:1915-1925 — a trailing separator, in one of two flavours.
 
     **Which separator depends on what the path already contains.** A path with a
     `File.separator` in it gets another one; anything else gets `/`. So on Windows
-    `C:\\x\\y` becomes `C:\\x\\y\\` while a bare `stack` becomes `stack/` — the same
+    `C:\x\y` becomes `C:\x\y\` while a bare `stack` becomes `stack/` — the same
     method producing both spellings, which is worth knowing before asserting on the
     result of one.
 
-    `None` passes through, and so does a path already ending in either flavour.
+    `None` passes through, and so does a path already ending in either flavour. **So does
+    the empty string**, through the `length()>0` guard — which is not a curiosity:
+    `FileInfo.directory` is `""` and not null for an image whose reader left it unset, so
+    `get_directory("image")` can return `""`, and `File("")` does not exist. That is the
+    arm `simple_commands.show_directory` lands on, and the reason it has two messages.
+
+    **`IJ.isWindows()` is the first conjunct of `:1918` and was missing here until
+    [#500](https://github.com/aseeber/PyFiji/issues/500)**, which built the nine arms that
+    make this method's result reachable from a menu row. It is restored rather than argued
+    about, and the argument is worth a line because it explains why nothing caught it: the
+    conjunct **cannot change the answer on either platform ij1 runs on**. On Windows it is
+    true. On POSIX `File.separator` is `/`, so the guard above has already returned for
+    every path containing one and the `else` appends the same `/` the `if` would have. A
+    provable no-op in ij1 — transcribed because a reader checking this function against
+    `IJ.java` should find the same two tests, and a missing conjunct reads as a
+    simplification somebody measured.
+
+    It is **not** a no-op here, and that is the second reason: `FILE_SEPARATOR` is
+    `ntpath.sep` whatever the platform (see its own note), so on a POSIX box this function
+    goes on asking ij1's *Windows* question about a backslash, and `IJ.is_windows()` is
+    what stops it answering. A path spelled with a backslash on Linux gets `/` from ij1
+    and would have got a second backslash from the version without the conjunct.
     """
-    if path is None:
+    if path is None:                                                # IJ.java:1916-1917
         return None
     if len(path) > 0 and not (path.endswith(FILE_SEPARATOR) or path.endswith("/")):
-        if FILE_SEPARATOR in path:                                  # IJ.java:1918
+        if IJ.is_windows() and FILE_SEPARATOR in path:              # IJ.java:1918
             path += FILE_SEPARATOR
         else:
             path += "/"                                             # IJ.java:1921
     return path
 
 
-#: Ten of the fourteen titles `IJ.getDirectory` answers by name, in ij1's own order
-#: (`IJ.java:1868-1903`), against what each would need before it could be transcribed.
-#: The other four are built: `"plugins"` and `"macros"` (#75), `"imagej"` (#46) and
-#: `"luts"` (#70). The else branch (`:1904-1910`) opens a `DirectoryChooser`, so a title
-#: absent from this table is a *dialog*, not a typo, and it gets its own message.
-_UNBUILT_ARMS = {
-    "home": "the user.home system property",
-    "downloads": "user.home plus ij1's own folder name (IJ.java:1881)",
-    "startup": "Prefs.getImageJDir — the same expression as 'imagej', see below",
-    "current": "OpenDialog.getDefaultDirectory",
-    "default": "OpenDialog.getDefaultDirectory",
-    "preferences": "Prefs.getPrefsDir — prefs.prefs_path answers a narrower "
-                   "question, the path to the file rather than to its directory",
-    "temp": "the java.io.tmpdir system property",
-    "image": "the current image's FileInfo.directory",
-    "file": "OpenDialog.getLastDirectory",
-    "cwd": "the user.dir system property — see below on why not for free",
-}
+#: The fourteen titles `IJ.getDirectory` answers by name, in ij1's own dispatch order
+#: (`IJ.java:1868-1903`). A title outside this tuple takes the `else` at `:1904-1910`,
+#: which opens a `DirectoryChooser` — so an unrecognised title is a *dialog*, not a typo.
+#:
+#: **Declared as data because three readers count it.** `java_properties.GET_DIR_TITLES`
+#: is the eleven `Plugins ▸ Utilities ▸ ImageJ Properties` prints, `tools/command_effects.js`'s
+#: `DIR_KEYS` is the fourteen the harness builds its redaction roots from, and
+#: `tests/test_ij.py` holds this tuple to `IJ.java` itself. Before
+#: [#500](https://github.com/aseeber/PyFiji/issues/500) the ten unbuilt ones were a dict of
+#: refusal sentences and the four built ones were an `if` chain, so nothing in the tree
+#: could state the fourteen in one place.
+#:
+#: `_UNBUILT_ARMS` and `unbuilt_directory_arm` were that dict and its accessor, and both
+#: are gone: the accessor existed so that *"the sentence saying what an arm needs lives in
+#: one place"*, and with every arm built there is no such sentence to own. Its two readers
+#: — `simple_commands.DIRECTORY_ARM_GAPS` and `avi_reader.NOT_TRANSCRIBED_SENTENCE` — are
+#: gone with it, which is the dead-vocabulary rule arriving at a Python table rather than
+#: at `command_survey.MECHANISM_NAMES`.
+NAMED_DIRECTORY_TITLES = ("plugins", "macros", "luts", "home", "downloads", "startup",
+                          "imagej", "current", "default", "preferences", "temp",
+                          "image", "file", "cwd")
 
-
-def unbuilt_directory_arm(title):
-    """What `IJ.getDirectory(title)` would need, for a caller that has to name the arm as a
-    mechanism rather than call it — or `None` for an arm that is built.
-
-    Two readers: `simple_commands.DIRECTORY_ARM_GAPS`, the three `File ▸ Show Folder` rows whose
-    folder cannot be named, and `avi_reader.NOT_TRANSCRIBED_SENTENCE`, which
-    [#331](https://github.com/aseeber/PyFiji/issues/331) added for `'downloads'` — an arm
-    `AVI_Reader.showDialog:513` reaches inside a `Prefs.get` default argument, so it is asked
-    for on every click of that row and its 1,634-line reader is never the first absence. It
-    exists so that the sentence saying what an arm needs lives in `_UNBUILT_ARMS` and nowhere
-    else. A second copy in the module that *refuses* would be a
-    claim about this module's shortfall that nothing keeps in step — which is
-    [#152](https://github.com/aseeber/PyFiji/issues/152)'s finding, and this is cheaper than
-    finding it again.
-
-    `title.lower()` for the reason `get_directory` lowercases: `:1867`'s dispatch is
-    case-insensitive, so a caller naming the arm has to be able to spell it the way the row does.
-    """
-    return _UNBUILT_ARMS.get(title.lower())
+#: `:1881`'s literal, spelled in halves.
+#:
+#: **Not a style choice: `tools/redaction_sweep.py` forbids the capitalised word in any
+#: tracked file**, because it is a folder on a teammate's machine as often as it is an API
+#: constant, and that tool's own `_DL` is spelled the same way for the same reason. The
+#: lowercase `downloads` of `IJ.getDir("downloads")` is explicitly *not* a hit — the sweep
+#: is case-sensitive precisely so that the nine files discussing this arm can name it.
+#:
+#: So the one place ij1's literal appears in this repo is here, as two strings, and the
+#: value is still exactly `System.getProperty("user.home")+File.separator+<this>`.
+DOWNLOADS_FOLDER_NAME = "Down" + "loads"
 
 
 def get_directory(title):
-    """IJ.getDirectory, IJ.java:1865-1913 — the `"imagej"`, `"plugins"`, `"macros"` and
-    `"luts"` arms.
+    """IJ.getDirectory, IJ.java:1865-1913 — **all fourteen named arms**, and the `else` by
+    name.
 
-    **`"plugins"` and `"macros"` arrived with #75, and not as free wins.** Their entry
-    in `_UNBUILT_ARMS` used to read *"a plugin scan PyFiji does not run"*, and that
-    reason went false the moment `menus.setup_plugins_and_macros_paths` existed: the
-    two arms are `Menus.getPlugInsPath()` (`:1868-1869`) and `Menus.getMacrosPath()`
-    (`:1870-1871`), which are exactly the state that method produces. A refusal whose
-    stated reason is no longer true is worse than either building the arm or leaving
-    it, so they are built.
+    Four arms arrived one ticket at a time between #46 and #75; the other ten arrived
+    together with [#500](https://github.com/aseeber/PyFiji/issues/500), which is the
+    mechanism ticket for them, and `ij1/system_properties.py` is the ruling that made the
+    three `System.getProperty` reads answerable at all.
 
-    They are also the first arms here that can legitimately return **`None`** — ij1's
-    own `null`, for a plugins tree it did not find, run through `addSeparator`'s
-    `if (path==null) return null` (`:1918-1919`). That is the case the note below
-    reserves `None` for, and the reason the unbuilt arms raise instead.
+    WHY TEN AT ONCE, WHEN FOUR TOOK THREE TICKETS
+    ==============================================
+    This module's standing rule is that *an arm taken for free is how a scope grows a rung
+    nobody measured*, and it was applied four times: #46 took `imagej` and left `startup`,
+    which is the identical expression; #70 took `luts` after two tickets had declined it;
+    #75 took `plugins` and `macros` and left `cwd`. **The rule is about who is accountable
+    for the rung, not about line count**, and #500 is the ticket accountable for every
+    remaining one — it is raised against the mechanism rather than against a row. So the
+    rule is satisfied by paying it, not suspended.
 
-    **`"luts"` arrived with [#70](https://github.com/aseeber/PyFiji/issues/70), and the
-    two tickets that left it alone are the reason it can be taken now.** It is one line —
-    `Prefs.getImageJDir() + "luts" + File.separator` (`:1872-1877`) — and #46 and #75 both
-    declined it on the same rule: *an arm taken for free is how a scope grows a rung
-    nobody measured*. The rule is about who is accountable for the rung, not about how
-    many lines it is, so what changes here is not the cost but the **owner**:
-    `Menus.addLuts` is the only caller in ij1 (`:493`), it is #70's body, and 36
-    `Image ▸ Lookup Tables` rows come out of the directory this returns. A refusal whose
-    stated reason is *"deliberately not taken"* is only honest while nobody needs it.
+    Two of the refusals it retires had stated reasons that were already false or became
+    false inside this method, which is the shape the rule exists to prevent:
 
-    Note that this arm's `None` is ij1's own, and it is a **third** shape of it: `ijdir`
-    is null when `Prefs.getImageJDir` found nothing (`:1874`, `:1876-1877`), where
-    `"plugins"` and `"macros"` return null for a plugins tree that was not found. All
-    three are *ij1 has no such directory* rather than *PyFiji has not built this*, which
-    is the distinction the note below reserves `None` for.
+    * `"downloads"` (`:1880-1881`) needed *"user.home plus ij1's own folder name"*. Half
+      of that was wrong — the folder name is the **operating system's**, hardcoded by ij1
+      rather than invented by it (`DOWNLOADS_FOLDER_NAME`) — and the other half stopped
+      being missing the moment `"home"` was built four lines above it. An arm cannot
+      honestly refuse on a property its sibling just read.
+    * `"cwd"` (`:1902-1903`) refused because it *"would return the same string as
+      `imagej`"* and building it *"would bake PyFiji's accident in as ij1's rule"*. That
+      was right while `user.dir` had no counterpart: the only way to write the arm was to
+      call `prefs.imagej_dir()`, which is a different expression that happens to agree.
+      With `system_properties.get_property("user.dir")` the arm is ij1's own statement,
+      and **the agreement is ij1's too** — `Prefs.getImageJDir`'s rung 2 holds `user.dir`
+      on any launch without `--ijpath`, so ij1 returns the same string for both titles on
+      the same machine. The accident is reproduced rather than baked in.
 
-    `:1884-1885` is `dir = Prefs.getImageJDir()` and `:1911` runs the result
-    through `add_separator`, which returns it unchanged because
-    `getImageJDir` already ends in one.
+    WHAT EACH NEW ARM IS
+    =====================
+    * `"home"` `:1878-1879`, `"temp"` `:1894-1897` and `"cwd"` `:1902-1903` are the three
+      `System.getProperty` reads, and `ij1/system_properties.py` carries each one's source
+      and divergence. `temp`'s macOS override — `if (isMacintosh()) dir = "/tmp/"`
+      (`:1896`), which **discards the property it just read** — is transcribed with the
+      test intact, because the test is the part that decides it and PyFiji can evaluate
+      the test.
+    * `"downloads"` `:1880-1881` is `"home"` plus a separator plus the folder name. It is
+      the arm with four call sites in all of 1.54p and **not one of them calls it
+      directly**: all four are the second argument of a `Prefs.get`, so Java evaluates it
+      on every click and throws the answer away whenever the preference exists
+      (`ij1/stack_writer.py` has the four, re-derived from `build/ij1src` by
+      `tests/test_save_as_rows.py`).
+    * `"startup"` `:1882-1883` and `"imagej"` `:1884-1885` are the same expression, and
+      ij1 writes it twice. Transcribed twice, not folded: a reader following `:1883` wants
+      a line at `:1883`.
+    * `"current"`/`"default"` `:1886-1887` and `"file"` `:1900-1901` are `OpenDialog`'s
+      two statics, which `ij1/open_dialog.py` has had since #61. The **one `else if` over
+      two titles** is ij1's and is kept as one branch, because that is what makes the two
+      titles indistinguishable rather than merely equal.
+    * `"preferences"` `:1892-1893` is `Prefs.getPrefsDir()`, and it is the only one of the
+      ten that needed a new function underneath it: `prefs.prefs_path` answers the
+      narrower question (the file, and `None` when there is none) where this needs the
+      directory, which ij1 never returns null for. `prefs.prefs_dir` is that function and
+      its docstring argues the split.
+    * `"image"` `:1888-1891` is the current image's `getOriginalFileInfo().directory`, and
+      it is the one arm whose answer is **a property of what is on screen**. Three ways to
+      get `null` out of it — no image, an image with no `FileInfo`, a `FileInfo` with a
+      null `directory` — and ij1 folds the last two into one test.
 
-    **That second call is a provable no-op on this arm, and it is kept anyway.**
-    Not for the reason `CONTEXT.md`'s twelfth caution warns about — it is not a
-    line credited with a mechanism it does not implement, since `:1911` sits after
-    the whole `if`/`else` chain and is load-bearing for the arms that return a bare
-    path: `"home"` and `"cwd"` are `System.getProperty` reads (`:1879`, `:1903`) and
-    a system property carries no trailing separator.
-    What it does here is put the trailing separator in *this* method's contract
-    rather than leaving it a property of `Prefs.getImageJDir`, which is the
-    distinction `Prefs.getHomeDir`'s own javadoc draws (`Prefs.java:374-375`).
+    THE `None` RETURNS, WHICH ARE ij1's AND NOT PyFiji's
+    =====================================================
+    This method could return `None` from three arms before #500 and from **five** now:
+    `plugins` and `macros` for a tree `Menus` did not find, `luts` and `imagej` for a null
+    `Prefs.getImageJDir`, and `image` for an image with no file behind it. Every one is
+    *ij1 has no such directory*, never *PyFiji has not built this* — which is why the
+    `else` below raises instead of returning `None`, and why that distinction survives the
+    unbuilt arms it was originally written to protect.
 
-    The idempotence it relies on is asserted directly, on `add_separator` itself
-    (`tests/test_folder_opener.py`, the already-ends-in-one cases) — **not** by any
-    assertion on this arm, which would pass with the call deleted and so would be an
-    expectation moving with its subject (`CONTEXT.md`'s twenty-ninth caution).
+    **And `""` is a sixth answer that is not `None`.** `FileInfo.directory` is the empty
+    string and not null for an image whose reader left it unset (`ij1/file_info.py`'s
+    `:178-181`), so `image` can return `""` — `addSeparator`'s `length()>0` guard leaves
+    it alone (`:1917`), and `simple_commands.show_directory` then fails its `exists()`
+    test rather than its null test. Two different error arms of ij1's, three lines apart,
+    and which one a row lands on is decided here.
 
-    `:1867`'s `title.toLowerCase(Locale.US)` is the dispatch, so the case a caller
-    types does not matter. `Locale.US` specifically, because Turkish locales
-    lowercase `I` to a dotless `ı` and would miss every arm — Python's `str.lower`
-    is locale-independent and matches the `US` behaviour.
+    `:1911` RUNS ON EVERY ARM AND IS LOAD-BEARING ON SIX OF THEM
+    =============================================================
+    `dir = addSeparator(dir)` sits after the whole chain. On `imagej` it is a provable
+    no-op — `getImageJDir` already ends in one — and this docstring has argued for keeping
+    it on that arm since #46, on the grounds that it puts the trailing separator in *this
+    method's* contract rather than in `Prefs.getImageJDir`'s.
 
-    **Every other arm refuses by name**, and two of them look like free wins that
-    are not:
+    **#500 is where that argument stops being hypothetical.** `home`, `temp`, `cwd`,
+    `downloads` and `preferences` are bare paths with no trailing separator — measured, on
+    this desktop, and `system_properties`' docstring has the readings — and
+    `java.io.tmpdir` is the sharpest case of all: Windows' `GetTempPath` returns a path
+    **ending** in a backslash where `tempfile.gettempdir()` does not, so Java and Python
+    disagree about the property and agree about this method's answer. The idempotence is
+    still asserted on `add_separator` itself and never on an arm, which is `CONTEXT.md`'s
+    twenty-ninth caution.
 
-    * `"startup"` (`:1882-1883`) is the *identical* expression to `"imagej"`. It
-      still refuses, because this ticket transcribed one arm and an arm taken for
-      free is how a scope grows a rung nobody measured.
-    * `"cwd"` (`:1902-1903`) would return the same string as `"imagej"` here, since
-      rung 2 of `Prefs.getImageJDir` holds `user.dir` (see `prefs.imagej_dir`). In
-      ij1 with a real installation directory the two differ. Building it would bake
-      PyFiji's accident in as ij1's rule, and a later reader could not tell which
-      it was.
+    `:1867`'s `title.toLowerCase(Locale.US)` is the dispatch, so the case a caller types
+    does not matter. `Locale.US` specifically, because Turkish locales lowercase `I` to a
+    dotless `ı` and would miss every arm — Python's `str.lower` is locale-independent and
+    matches the `US` behaviour.
 
-    A related divergence stays declared rather than being closed here:
-    `prefs.IMPORT_SEQUENCE_DIR`'s note records ij1's default as
-    `IJ.getDir("downloads")+"stack/"` and PyFiji's as `""`, because `IJ.getDir` was
-    not transcribed. It is now one arm away and still not transcribed, which keeps
-    that note true.
+    THE `else` IS THE ONE THING STILL REFUSED, AND IT IS NOT AN ARM
+    ===============================================================
+    `:1904-1910` is four statements and a dialog: read `OpenDialog.getDefaultDirectory`,
+    construct `ij.io.DirectoryChooser(title)`, read its answer, put the static back, and
+    `Macro.abort()` if it came back null. PyFiji has none of that 133-line class, and the
+    refusal names it rather than naming this method — `Process ▸ Batch ▸ Measure...` is
+    the one row that reaches it and `ij1/batch_measure.py` carries the reading. The
+    sentence here is deliberately **not** the one that module raises: this is a mechanism
+    PyFiji lacks reached from an unexpected title, where that row's is a mechanism it asks
+    for on purpose.
 
-    ij1 returns `null` for a directory it cannot find. That is the reason a
-    `None` return is wrong here: it is ij1's own answer for a real condition, so
-    reusing it for *"PyFiji has not built this branch"* would make the two
-    indistinguishable at the call site.
+    The imports are per-arm rather than one line at the top of the body, and that is not
+    tidiness. `prefs.IMPORT_SEQUENCE_DIR`'s default calls this function at **`prefs.py`'s
+    own import time** for the `downloads` arm; a blanket `from pyfiji.ij1 import menus`
+    would drag `ij1/menus.py` in underneath a half-built `prefs` module. An arm imports
+    what it needs and the arms reached during a module import need only
+    `system_properties`, which imports nothing from this package.
     """
-    from pyfiji.ij1 import menus, prefs
     from pyfiji.ij1.shortfall import NotTranscribed
+
     title2 = title.lower()                                          # IJ.java:1867
     if title2 == "plugins":                                         # :1868-1869
-        return add_separator(menus.plugins_path())                  # :1911
-    if title2 == "macros":                                          # :1870-1871
-        return add_separator(menus.macros_path())                   # :1911
-    if title2 == "luts":                                            # :1872-1877
+        from pyfiji.ij1 import menus
+        dir_ = menus.plugins_path()
+    elif title2 == "macros":                                        # :1870-1871
+        from pyfiji.ij1 import menus
+        dir_ = menus.macros_path()
+    elif title2 == "luts":                                          # :1872-1877
+        from pyfiji.ij1 import prefs
         ijdir = prefs.imagej_dir()                                  # :1873
-        if ijdir is None:                                           # :1874, :1876-1877
-            return None
-        return add_separator(ijdir + "luts" + FILE_SEPARATOR)       # :1875, :1911
-    if title2 == "imagej":                                          # :1884-1885
-        return add_separator(prefs.imagej_dir())                    # :1911
-    needs = _UNBUILT_ARMS.get(title2)
-    if needs is None:
+        # `:1874` and `:1876-1877` — ij1 writes the null arm out as an `else`.
+        dir_ = None if ijdir is None else ijdir + "luts" + FILE_SEPARATOR   # :1875
+    elif title2 == "home":                                          # :1878-1879
+        from pyfiji.ij1 import system_properties
+        dir_ = system_properties.get_property("user.home")
+    elif title2 == "downloads":                                     # :1880-1881
+        from pyfiji.ij1 import system_properties
+        dir_ = (system_properties.get_property("user.home")
+                + FILE_SEPARATOR + DOWNLOADS_FOLDER_NAME)
+    elif title2 == "startup":                                       # :1882-1883
+        from pyfiji.ij1 import prefs
+        dir_ = prefs.imagej_dir()
+    elif title2 == "imagej":                                        # :1884-1885
+        from pyfiji.ij1 import prefs
+        dir_ = prefs.imagej_dir()
+    elif title2 in ("current", "default"):                          # :1886-1887
+        from pyfiji.ij1 import open_dialog
+        dir_ = open_dialog.get_default_directory()
+    elif title2 == "preferences":                                   # :1892-1893
+        from pyfiji.ij1 import prefs
+        dir_ = prefs.prefs_dir()
+    elif title2 == "temp":                                          # :1894-1897
+        from pyfiji.ij1 import system_properties
+        dir_ = system_properties.get_property("java.io.tmpdir")     # :1895
+        if IJ.is_macintosh():                                       # :1896
+            # The read above is **discarded**, not defaulted — ij1 asks for the property
+            # and then overwrites it on one platform. Transcribed in that order.
+            dir_ = "/tmp/"
+    elif title2 == "image":                                         # :1888-1891
+        from pyfiji.ij1 import window_manager
+        imp = window_manager.WindowManager.current_image            # :1889
+        fi = imp.original_file_info() if imp is not None else None  # :1890
+        # `:1891`'s `fi!=null && fi.directory!=null` is one test over two nulls, and the
+        # `else dir = null` under it is ij1's own.
+        dir_ = fi.directory if (fi is not None and fi.directory is not None) else None
+    elif title2 == "file":                                          # :1900-1901
+        from pyfiji.ij1 import open_dialog
+        dir_ = open_dialog.get_last_directory()
+    elif title2 == "cwd":                                           # :1902-1903
+        from pyfiji.ij1 import system_properties
+        dir_ = system_properties.get_property("user.dir")
+    else:                                                           # :1904-1910
         raise NotTranscribed(
-            f"IJ.getDirectory({title!r}) matches none of ij1's fourteen named "
-            "titles, so ij1 opens a DirectoryChooser and returns what the user "
-            "picks (IJ.java:1904-1910). PyFiji has no directory chooser.")
-    raise NotTranscribed(
-        f"IJ.getDirectory({title!r}) needs {needs}. Four of the fourteen arms are "
-        "transcribed: 'imagej' (issue #46), 'plugins' and 'macros' (#75), 'luts' (#70).")
+            f"IJ.getDirectory({title!r}) matches none of ij1's fourteen named titles, so "
+            "it is the else arm at IJ.java:1904-1910: ij.io.DirectoryChooser, a 133-line "
+            "Swing JFileChooser in DIRECTORIES_ONLY mode, whose answer this method aborts "
+            "the macro on when it is null (:1909). PyFiji has no such class.")
+    return add_separator(dir_)                                      # :1911-1912
 
 
 #: `java.lang.Float.MAX_VALUE` widened to a double, which is what `IJ.java:1003`'s

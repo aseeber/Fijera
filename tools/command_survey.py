@@ -665,8 +665,62 @@ def pane_mechanism(report):
 #: here declared, so the *other* assertion went red too — which is the pair working: a paid
 #: mechanism cannot be quietly kept and a new one cannot be quietly introduced.
 MECHANISM_NAMES = (
-    ("IJ.getDirectory's unbuilt arms", r"IJ\.getDirectory\("),
+    # **`IJ.getDirectory's unbuilt arms` was the first line of this tuple from
+    # [#158](https://github.com/aseeber/PyFiji/issues/158) to
+    # [#500](https://github.com/aseeber/PyFiji/issues/500), and it is the second entry
+    # retired for being paid in full** — after `ij.io.SaveDialog` below, which went the
+    # same way two tickets earlier. The two retirements are worth reading as a pair,
+    # because they came apart in exactly one place.
+    #
+    # `SaveDialog` left with all eighteen of its labels at once, *"because there is no
+    # partial way to build a chooser"*. This one gated **seven** and they left four
+    # different ways, which is what a name over ten independent path expressions does
+    # when the ticket pays all ten:
+    #
+    #     4 run   `Home`, `Image`, `temp` (ij1/simple_commands.py) and
+    #             `Image Sequence... ` (ij1/stack_writer.py)
+    #     1 ->    `ij.gui.MultiLineLabel`, a name this table already had, which is **not**
+    #             where `ij1/avi_reader.py` predicted the row would go
+    #     1 ->    `the JVM's own property table`, which is sharper than the old sentence
+    #             rather than later than it: `System.getProperty` for one name was never
+    #             the wall, `System.getProperties()`'s enumeration is
+    #     1 ->    `ij.io.DirectoryChooser`, which was **misfiled from the day it was
+    #             filed**: `Process > Batch > Measure...` passes a title outside the table
+    #             of fourteen, so it was never waiting on an arm at all
+    #
+    # Two of those three are findings and they are different findings.
+    #
+    # The `Measure...` one is #327's tightening arriving from the dispatch side: a name
+    # over a *set* of mechanisms collects rows that are not in the set, and nothing
+    # notices while the set is unpaid.
+    #
+    # The `AVI...` one is **#144 arriving at a refusal instead of at a cell**, and it cost
+    # a declared name: `AVI_Reader's RIFF demuxer` was written into this table, sited in
+    # `mechanism_reach.SITES`, and taken out again inside one ticket, because driving the
+    # row is what said where it stops. A macro reaches the demuxer and a *click* stops
+    # nine statements earlier on `:529`'s two-line `addMessage`, which is a
+    # `MultiLineLabel`. `NeedsMechanism` is what a click gets, so the click arm is the one
+    # this table files. The module's own prediction — *"Build it and the next absence is
+    # the demuxer"* — was right about the statement and wrong about the arm, and nothing
+    # short of running it could have said so.
     ("the toolbar's macro-tool slots", r"macro-tool slots"),
+    # ---- the three #500 declared ----
+    #
+    # Each is spelled for **what the row waits on** (#290), and each is one label today.
+    #
+    # `ij.io.DirectoryChooser` is a class PyFiji has no line of, so it is spelled as one,
+    # which is the nine encoders' shape below. It is the one arm of `IJ.getDirectory` that
+    # is a *dialog* rather than a path expression — `ij1/batch_measure.py` carries the
+    # argument for why `ui/generic_dialog._browse`'s `QFileDialog.getExistingDirectory`
+    # does not already discharge it.
+    ("ij.io.DirectoryChooser", r"ij\.io\.DirectoryChooser"),
+    # `the JVM's own property table` is neither a class nor a method: it is
+    # `System.getProperties()`, and `ij1/system_properties.py` is the ruling that says why
+    # a hand-chosen counterpart table cannot stand in for it. `GridBagLayout's
+    # column-growth pass` and `FileSaver.saveAsZip's ZipOutputStream wrap` are the
+    # precedents for a name whose subject is outside ij1's own class graph, and
+    # `mechanism_reach.SITES` treats this one the same way they are treated.
+    ("the JVM's own property table", r"JVM's own property table"),
     # **`ij.io.SaveDialog` was here from #150 to
     # [#482](https://github.com/aseeber/PyFiji/issues/482), and it is the first entry retired
     # for being *paid in full*.** It was the second-largest name in this table — 18 labels —

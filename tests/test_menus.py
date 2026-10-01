@@ -4973,7 +4973,18 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # `IJ.getDirectory's unbuilt arms` and `a non-image
                                   # top-level window`, both of which have had rows behind
                                   # them for tickets.
-                                  - len(stack_writer.MENU_GAPS)
+                                  #
+                                  # **`stack_writer.MENU_GAPS` is gone**, and the sentence
+                                  # directly above is what
+                                  # [#500](https://github.com/aseeber/PyFiji/issues/500)
+                                  # falsified: `IJ.getDirectory's unbuilt arms` is retired,
+                                  # so one of the two names this pair was said to leave
+                                  # alone no longer exists and `Image Sequence... ` is a
+                                  # `MENU_ROWS` entry. The term it contributed to this sum
+                                  # is therefore deleted rather than zeroed -- a `len()` of
+                                  # a table that is not there is an `AttributeError`, which
+                                  # is the right kind of failure for a module that stops
+                                  # refusing.
                                   - len(text_writer.MENU_GAPS)
                                   # **[#336](https://github.com/aseeber/PyFiji/issues/336)'s
                                   # two, and they are the first pair of this shape to land on
