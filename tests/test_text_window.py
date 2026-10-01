@@ -1005,9 +1005,26 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # where the method it flipped is one the same commit built and measured. The two
     # `FileSaver` arms are the plain case: both really do reach a refusal, at the four
     # formats `_refuse_format` still answers for.
-    assert census["refuses"] == 690, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **690 -> 696 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, six methods,
+    # and the pair of figures below moves by seven the other way -- the largest both-sided move
+    # this pin has recorded and the first where the two counts disagree in *size* rather than
+    # cancelling. Thirteen methods arrive with `ui/plug_in_dialog.py`, `ui/color_picker.py` and
+    # a rewritten `ij1/color_picker.py`, and the six that land here are the ones that reach
+    # `roi_defaults_dialog.get_color_name`'s `colors2` raise: `color_to_string`, `initial_hex`,
+    # `ColorPickerWindow.__init__` and the chain behind them, plus `WindowManager.get_frame`,
+    # which is the only *new* refusal anybody wrote.
+    #
+    # **Five of the six are the walk over-approximating and it is worth saying which way.**
+    # `color_to_string` passes `None` as the default name, so `get_color_name`'s
+    # `default_name and default_name[0].isupper()` is false on every call this tree can make
+    # and the raise is unreachable *through this caller* -- which is the same static
+    # over-approximation as the name fallback the two entries above record, arriving for the
+    # first time through an **argument** rather than through a resolver. `port_barrier`'s own
+    # docstring is where that is ruled: this census is a candidate set and not a verdict.
+    assert census["refuses"] == 696, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
-                                      "reached the window this class built, and 690 at #494")
+                                      "reached the window this class built, 690 at #494, "
+                                      "and 696 at #499")
     assert census["unresolved"] == 4, "unmoved by all eight landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1020,8 +1037,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # of this pair, two on the true side and one on the artefact's, which is the sharpest
     # single-class illustration of the fallback the pair has recorded — #493's two moves
     # cancelled across classes and this one splits within one.
-    assert census["built"] == 716, ("713 at #375, 713 at #493 (two moves that cancelled), "
-                                    "714 at #495 with NewPlugin.createTable, and 716 at #494")
+    # **716 -> 720 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, four methods
+    # net against six on the other side, and no method moved *between* the two columns at all:
+    # thirteen arrived and one left (`color_picker._refuse`, whose row now runs). So this is the
+    # first entry in the pair where both figures move and neither records a flip -- every
+    # earlier one was a method crossing from `refuses` to `built`, or two of them cancelling.
+    # What the pair measures here is a class's whole surface arriving at once, split by whether
+    # the barrier walk can reach a raise from it.
+    assert census["built"] == 720, ("713 at #375, 713 at #493 (two moves that cancelled), "
+                                    "714 at #495 with NewPlugin.createTable, 716 at #494, "
+                                    "and 720 at #499")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"

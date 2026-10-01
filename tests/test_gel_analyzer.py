@@ -751,13 +751,30 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # every earlier arrival landed wholly on one. All six carry `files=`, which `PRODUCED`
     # has no channel for; only two carry it *alone*. The note beside `LUT...` in the `blind`
     # literal below is the argument and is not repeated here.
-    assert len(unanswerable) == 75, "built rows with an unanswerable key in their cell"
+    # **75 -> 76 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, one row —
+    # `Image > Color > Color Picker...` — and it is #483's and #493's entry a **third** time
+    # with one thing in it that is new. The cell is `wins=Results|CP; dlg=ColorPicker[CP]`, so
+    # **two** of its keys are outside the image rather than one: `wins` is the
+    # `getNonImageTitles()` key those two entries generalised over, and `dlg` is the
+    # dismisser's own sighting of a showing `java.awt.Dialog` — a key that is not a property of
+    # the application at all but of the *instrument watching it*, which is why no serialiser
+    # could ever produce it. So the generalisation holds a third time and sharpens: a key
+    # outside the image does not care which mechanism moved it, and some of these keys are
+    # outside the *program*.
+    assert len(unanswerable) == 76, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
                              # list has had, and the first ticket every one of whose rows
                              # lands on it.
                              "Close-",
+                             # **#499's one**, and it is the fifty-sixth. `Color Picker...`
+                             # carries `wins=` and `dlg=` and nothing else, so it is blind for
+                             # the reason #483's and #493's rows were -- and for a second
+                             # reason neither of theirs had, which the paragraph above the
+                             # count states: `dlg=` is the dismisser's own sighting and not a
+                             # fact about the application at all.
+                             "Color Picker...",
                              "Color Threshold...",
                              "Concatenate...",
                              "Copy to System",
@@ -914,7 +931,7 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # number is retyped here for the fourth time -- which is the point of the paragraph
         # above. Nothing can check it, so it is written beside the list it is a count of and
         # corrected by whoever moves the list.
-        "and fifty-five with nothing answerable beside it")
+        "and fifty-six with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
