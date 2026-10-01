@@ -879,7 +879,13 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # whole-queue total, so it moves under any landing; what belongs to *this* ticket is the
     # seven absences above and the two survivals, and those are asserted by name for exactly
     # that reason.
-    assert len(live) == 119
+    #
+    # **113 since [#502](https://github.com/aseeber/PyFiji/issues/502)**, which took six more
+    # labels out on a measurement rather than on a build:
+    # `GenericDialog.showDialog` returns at `:1509-1512` before `pack()`, so the layout pass
+    # seven sentences named gates no committed cell. Nothing in that landing touches this
+    # class, which is the sentence above holding a third time.
+    assert len(live) == 113
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -944,12 +950,17 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     named absence, which is what a landing of seven rows over a class with seven named
     absences moves.
 
-    **134 when this ticket landed and 135 since
-    [#499](https://github.com/aseeber/PyFiji/issues/499)**, whose one freed row brings its
-    whole module into the bound where this ticket's seven brought none — the two readings
-    this ledger needs side by side, and `tools/silent_arms.py` carries both.
+    **134 when this ticket landed, 135 since
+    [#499](https://github.com/aseeber/PyFiji/issues/499)** — whose one freed row brings its
+    whole module into the bound where this ticket's seven brought none, the two readings this
+    ledger needs side by side — **and 141 since
+    [#502](https://github.com/aseeber/PyFiji/issues/502)**, which is a third reading and the
+    largest move this bound has had. Six labels left `MECHANISM_GAPS` there and five of their
+    modules go on declaring absences, so six rows join the blind spot in one commit while the
+    queue falls by six labels: the first time those two figures have moved by the same number
+    in opposite directions. `tools/silent_arms.py` carries all three.
     """
-    assert silent_arms.ROW_EXPOSURE == 135
+    assert silent_arms.ROW_EXPOSURE == 141
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

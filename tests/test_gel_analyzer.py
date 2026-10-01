@@ -761,7 +761,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # could ever produce it. So the generalisation holds a third time and sharpens: a key
     # outside the image does not care which mechanism moved it, and some of these keys are
     # outside the *program*.
-    assert len(unanswerable) == 76, "built rows with an unanswerable key in their cell"
+    # **76 -> 77 with [#502](https://github.com/aseeber/PyFiji/issues/502)**, one row --
+    # `Image > Hyperstacks > Reduce Dimensionality...` -- and it is the first arrival here
+    # whose row started running because of a **measurement** rather than a build. Nothing
+    # was transcribed for it: ij1's own guard at `run:32-34` returns above the dialog on
+    # both committed specimens, and the only thing refusing the row was a `MENU_GAPS` entry
+    # naming a layout pass the macro arm never reaches.
+    #
+    # Its cell is `wins=Results|Log; log=Reducer: HyperStack required ; threw=...Macro
+    # canceled`, so all three of its keys are outside `PRODUCED` and it is **blind**. That
+    # makes it the fourth shape this list has collected -- a writer's row, a window's row,
+    # a dismisser's sighting, and now an **error** row: what the click does is log and
+    # abort, and neither is a property of the image. `tests/test_hyperstack_rows.py` is
+    # where the three terms are compared, by hand, for the reason every entry in this list
+    # has to be compared by hand.
+    assert len(unanswerable) == 77, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -877,6 +891,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Paste Control...",
                              "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
                              "Redisplay Power Spectrum",
+                             # #502's one, and the note is beside the count above.
+                             "Reduce Dimensionality...",
                              "Remove NaNs...",
                              # **#482's three of four, and the fourth is the reading.** That
                              # ticket built `ij.io.SaveDialog` and turned four rows green;
@@ -931,15 +947,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # number is retyped here for the fourth time -- which is the point of the paragraph
         # above. Nothing can check it, so it is written beside the list it is a count of and
         # corrected by whoever moves the list.
-        "and fifty-six with nothing answerable beside it")
+        "and fifty-seven with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 30, (
-        "thirty of the forty-one are one shape — a window, a log line and a throw")
+    # **30 -> 31 with [#502](https://github.com/aseeber/PyFiji/issues/502)**, and the
+    # arrival sharpens what the shape *is* rather than only how common it is.
+    # `Reduce Dimensionality...` is the first row to take this shape from a guard of ij1's
+    # own -- `run:32-34`'s `IJ.error("Reducer", "HyperStack required")` -- rather than from
+    # a transcription stopping somewhere. So the shape is not *PyFiji refused*, it is
+    # *ij1 declined and said so*, and the two are indistinguishable to this instrument
+    # because `log`, `threw` and `wins` are all outside the image either way.
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 31, (
+        "thirty-one of the fifty-seven are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,

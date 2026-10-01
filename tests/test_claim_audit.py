@@ -1278,12 +1278,42 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
 
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
+    # **FIVE DEPARTURES AT ONCE WITH
+    # [#502](https://github.com/aseeber/PyFiji/issues/502)**, against the one this set had
+    # recorded in its whole history, and the shape is new in both directions: nothing
+    # arrived, and nothing any of the five named was *built*. The ticket measured that
+    # `GenericDialog.showDialog` returns at `:1509-1512` before `pack()`, so the layout
+    # pass six `MENU_GAPS` sentences were filed under gates no committed cell, and the
+    # sentences went with the rows -- four of which now run and two of which are
+    # `an unbuilt arm`.
+    #
+    #     ~~`FF` + `T`~~                        `FFT Options...` runs; the module declares
+    #                                           no `MENU_GAPS` at all now
+    #     ~~`Measure` + `ments`~~               `Set Measurements...` is an unbuilt arm
+    #     ~~`Printer.` + `pageSetup`~~          the row runs
+    #     ~~`Profiler.` + `doOptions`~~         the row runs
+    #     ~~`Particle` + `Analyzer.showDialog`~~  an unbuilt arm
+    #
+    # **Every one of the five was the fourth shape** -- *the refusing class's own name,
+    # appearing in the sentence only inside a citation* -- which the docstring above
+    # introduces at `FFT` and then counts seven more times. So the shape this set was
+    # best populated with is also the one a mis-filing produces most readily: a sentence
+    # that cites where the row stops will name the refusing class whether or not the
+    # citation is on the arm the row is graded by. Four of these five cited a statement
+    # that **works**; `Printer.pageSetup:48` is `enableYesNoCancel`, built by #378, and
+    # `Profiler.doOptions:71` is `addCheckboxGroup`, built by the same ticket.
+    #
+    # #493's lone departure was *named because it works* -- a class the sentence named to
+    # deny it was the gap. These five are the other half of that: a class the sentence
+    # named because the row stopped there, on an arm nothing measures. The set's two
+    # departure causes are therefore the two halves of #290's naming rule, and both of
+    # them arrived as departures rather than as arrivals.
     assert ca.owed_by_a_prose_ruling() == frozenset({
-        "FF" + "T", "GenericDialog." + "show_dialog",
+        "GenericDialog." + "show_dialog",
         "Results" + "Table", "IJ." + "getDirectory",
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
-        "Measure" + "ments", "Comm" + "ands",
+        "Comm" + "ands",
         "Menus." + "installPlugin",
         # **`Menus.` + `getCommands` left with
         # [#493](https://github.com/aseeber/PyFiji/issues/493)**, and it is the **first
@@ -1304,8 +1334,7 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # is **built** and the sixteen columns above it are not. The same name, the same
         # shape, opposite arguments.
         "ResultsTable." + "show",
-        "Profiler." + "doOptions", "ij.gui." + "Profile" + "Plot",
-        "Printer." + "pageSetup",
+        "ij.gui." + "Profile" + "Plot",
         # #321's eight. Spelled in halves like the rest, so this file is not its own hit —
         # `prose_pins`' and `redaction_sweep`'s idiom, and the reason the assertion above can
         # be a literal at all.
@@ -1382,7 +1411,7 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # class's own method, one is the fourth shape, and the last two are one sentence
         # naming a class PyFiji has to say what the absent window IS and what it is handed.
         # The ticket's fourth refusal borrows the dialog's own sentence and names no class.
-        "Scale" + "Dialog.run", "Particle" + "Analyzer.showDialog",
+        "Scale" + "Dialog.run",
         "Distri" + "bution", "Float" + "Processor", "ij.gui." + "Image" + "Window",
         # #329's two -- see the docstring. Neither comes from a sentence that ticket wrote
         # about a thing it is short of: one is another module's ruling joining because the

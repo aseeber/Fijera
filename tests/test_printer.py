@@ -450,6 +450,13 @@ def test_the_measured_arm_runs_to_the_end_and_writes_the_seven_statics(staged):
     which, _directory = staged
     executer.register_menu_rows()
     printer.reset()
+    # `IJ.logs` and `macro`'s abort flag are process-wide and this module's `_clean` fixture
+    # clears them *after* a test, so an earlier module's refusal is still standing when this
+    # one starts. `tests/test_binary_rows.py`'s `drive()` clears both before it runs a row
+    # for the same reason, and the first full-suite run of this test is what found it --
+    # it passes alone and in every subset, which is the signature of exactly this.
+    IJ.logs.clear()
+    macro.reset_abort()
     assert printer.CENTER is True, "the :15 initialiser, so the write below is visible"
     threading.current_thread().name = "Run$_test_printer"
     macro.set_options("path=x.tif", threading.current_thread())

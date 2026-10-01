@@ -418,6 +418,11 @@ def test_the_measured_arm_moves_the_two_statics_both_committed_readings_name():
     whole job, which is why the statics and not a digest are the oracle here.
     """
     executer.register_menu_rows()
+    # See `tests/test_printer.py`'s note on the same two lines: both are process-wide, this
+    # module's `_clean` clears them after rather than before, and an earlier module's
+    # refusal is still standing when this test starts.
+    IJ.logs.clear()
+    macro.reset_abort()
     before = _eleven()
     assert before == (False, True, False, False, 600, 340, 14, 0.0, 0.0, False, False), (
         "ij1's own declarations, and the two the macro arm moves are the first two")
