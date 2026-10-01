@@ -2031,30 +2031,77 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **thirteenth** relation between a raise and a row, and the only one where the row's freedom
 #: and the raise count are unconnected — because what the six rows were waiting on was a
 #: `FileInfo` assembly inside a method that keeps its refusal for four other callers.
-#: **All three unmoved with [#501](https://github.com/aseeber/PyFiji/issues/501)**, and it is
-#: the entry above's warning firing on the next landing: *a census figure that did not move is
-#: not evidence that nothing moved.* #494 held `REFUSING_DEFS` because there were no sides —
-#: the six rows it freed were call sites of a def that keeps its refusal. Here there are two
-#: sides and they cancel exactly:
+#: **259 -> 261, 295 unmoved and 98 -> 97, with
+#: [#499](https://github.com/aseeber/PyFiji/issues/499)** — the **fourteenth** relation
+#: between a raise and a row, and the first where the two refusal figures move by different
+#: amounts across one commit:
 #:
-#:     new         none
-#:     new raise   ij1/image_window.raise_save_prompt  (whole-body)
-#:     gone        ij1/stack_editor.StackEditor.convert_stack_to_images  (whole-body)
+#:     new         ui/plug_in_dialog.py, ui/color_picker.py
+#:     new raise   WindowManager.get_frame
+#:     gone        color_picker._refuse
 #:
-#: So 295 and 98 each read the same on both sides of a commit that moved one refusal from one
-#: module to another, and a reader comparing the two numbers would conclude nothing happened.
-#: The **fourteenth** relation between a raise and a row, and the first *exchange*: a row ran
-#: by its refusal being deleted, and a method that had no refusal gained one on the same
-#: commit — `ImageWindow.close`'s `:428-445` save prompt, which is dead code in this port
-#: (`image_window.HAS_APPLICATION` says why) and is written as a refusal rather than as a
-#: silence precisely because it is the line between asking a user and discarding their work.
+#: `REFUSING_DEFS` holds at 295 because those two cancel, which is #495's shape; what is new
+#: is that `WHOLE_BODY_REFUSALS` does **not** also cancel, and the reason is the difference
+#: the two constants exist to hold apart. `color_picker._refuse` was a docstring and a
+#: `raise`, so it was in both counts. `WindowManager.get_frame`'s raise is below the
+#: `nonImageList` walk and below an `if`, so it is in the first count and not in the second.
+#: One commit, one exchange, two figures, and they disagree by exactly the property
+#: `claim_audit.refusing_functions` is a narrower set for.
 #:
-#: The two figures the tool prints and does not pin did move, 713/687 -> 717/693, and they are
-#: where this landing is visible: four more methods transcribed and six more that refuse below
-#: them, off one `ij.gui.ImageWindow.close` and the `ImagePlus.flush` under it.
-MODULES = 259               # .py files under src/pyfiji that parse
+#: **The arriving raise is the entry worth reading, because it is an arm that was unreachable
+#: before this commit.** `WindowManager.getFrame` (`:536-550`) answers a caller who named a
+#: `Dialog` with a brand-new empty `Frame("Proxy")`, and `ij1/window_manager.get_frame` said
+#: in as many words that PyFiji reached neither of its two arms because *"every member of
+#: `_non_image` is a top-level frame"*. `ui/plug_in_dialog.PlugInDialog` is the class that
+#: makes the sentence false, so a refusal arrives in a method nobody edited the *purpose* of:
+#: the gap was always there and the input that reaches it is what this ticket built. No entry
+#: above this one has that shape — every earlier arriving raise was written for an arm its own
+#: ticket introduced.
+#:
+#: And the module arithmetic is #483's and #495's two-module shape again, with the `ij1/`
+#: half **absent**: `ij1/color_picker.py` already existed, so the pair here is the mechanism's
+#: `ui/` class and the row's `ui/` window, and nothing arrived on the `ij1/` side at all. That
+#: is what a window class landing on top of a transcription that was already written looks
+#: like in this ledger, and it is why two modules and one freed row is not the ratio #495's
+#: ten-label entry had.
+#:
+#: **[#500](https://github.com/aseeber/PyFiji/issues/500) moves `MODULES` by one and the
+#: other two by nothing**, and it is the first entry in this ledger where a ticket that
+#: built four menu rows left both refusal counts exactly where it found them.
+#:
+#:     new         ij1/system_properties.py
+#:     new raises  none
+#:     gone        none
+#:
+#: The arriving module is a **ruling**, not a transcription: three thunks over
+#: `System.getProperty`, and the one thing it does for a name it has no counterpart for is
+#: return `None` — which is `System.getProperty`'s own null and therefore not a refusal at
+#: all. So it is the first `src/pyfiji` module to arrive with no `raise NotTranscribed` in
+#: it *and* no transcription in it either. `ij1/fht.py` and `ij1/fft_math.py` (#414's
+#: entry, above) arrived without raises and were arithmetic; this one is a decision with a
+#: lookup table under it.
+#:
+#: **Nine refusals moved and no `def` did**, which is the shape four entries above have now
+#: described from four directions. `ij.get_directory`'s ten unbuilt arms were never
+#: separate `def`s — they were ten keys of a dict and one `raise` at the end of one chain,
+#: so building all ten removed exactly one raise from one function and the function still
+#: raises, on the `else`. `stack_writer.default_directory` is gone outright (its statement
+#: is executable now, so there is nothing for it to hold), `avi_reader.default_path`
+#: survives and returns a value, and `AVI_Reader.show_dialog` and `StackWriter.show_dialog`
+#: arrive with no raise in either. Four `def`s touched, net zero in both pins.
+#:
+#: **That makes the #333 entry above wrong in one citation and right in its reading**, and
+#: the correction belongs here rather than there. It named *"`stack_writer.default_directory`,
+#: `StackWriter.run` and `TextWriter.save_text`"* as three functions that stop a caller dead
+#: without being in either pin. The first of the three no longer exists and the second no
+#: longer stops a caller on any path the reference takes — `StackWriter.run` reaches `:80`'s
+#: `IJ.error` and returns. `TextWriter.save_text` is the one that still holds, and one
+#: surviving specimen is enough for the sentence it was supporting: a function can stop a
+#: caller dead and be invisible to both counts, because it *calls* `_refuse` rather than
+#: raising. A citation in a ledger entry ages with the tree even when its argument does not.
+MODULES = 262               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

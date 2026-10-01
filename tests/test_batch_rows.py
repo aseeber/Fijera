@@ -388,7 +388,14 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
     reworded sentence moves this assertion rather than passing under it.
     """
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label]) for label in OWNED}
-    assert named["Measure..."] == "IJ.getDirectory's unbuilt arms"
+    #: **`IJ.getDirectory's unbuilt arms` until
+    #: [#500](https://github.com/aseeber/PyFiji/issues/500)**, and this row was the one of
+    #: that name's seven labels that had **never** been waiting on an arm: `"Choose a
+    #: Folder"` is not one of the fourteen titles, so it has always been the `else` at
+    #: `IJ.java:1904-1910`. The re-filing moves no work and corrects a classification that
+    #: was wrong from the day it was made, which is why this ticket's own finding — *no two
+    #: of the four rows stop at the same statement* — is unaffected by it.
+    assert named["Measure..."] == "ij.io.DirectoryChooser"
     assert named["Convert..."] == "GenericDialog.addPanel"
     assert named["Macro... "] == named["Virtual Stack..."] == "ij.gui.NonBlockingGenericDialog"
 
@@ -403,7 +410,15 @@ def test_the_four_refusals_name_three_mechanisms_and_two_of_them_are_new():
     # `NonBlockingGenericDialog` these two rows named is still theirs alone, and the
     # panel is now shared. A vocabulary entry earns its place once; keeping it is what
     # later rows do.
-    assert named["Measure..."] in elsewhere
+    #: **`Measure...`'s name stopped being shared at
+    #: [#500](https://github.com/aseeber/PyFiji/issues/500)** and the assertion inverts
+    #: with it. It used to be `IJ.getDirectory's unbuilt arms`, which six other labels
+    #: carried; it is now `ij.io.DirectoryChooser`, which this row is alone on — because
+    #: this row is the only one in the tree that passes `IJ.getDirectory` a title outside
+    #: its table of fourteen. So the paragraph above reads one row further: the panel is
+    #: shared, the non-blocking dialog is still this ticket's rows' alone, and the chooser
+    #: has gone from shared to sole in the other direction from everything else here.
+    assert named["Measure..."] not in elsewhere
     assert named["Convert..."] in elsewhere
     assert named["Macro... "] not in elsewhere
 

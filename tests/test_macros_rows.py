@@ -250,9 +250,15 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # is unchanged: the entry holds more labels than it holds window constructors, and it does
     # so more sharply now than before, because the class that left had ten labels over one
     # constructor.
-    assert len(on_entry) == 23
+    # **23 -> 22 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, which builds
+    # `ij.plugin.frame.PlugInDialog` and frees one of the six labels naming it,
+    # `Image > Color > Color Picker...`. The claim this assertion carries is unchanged and the
+    # ratio tightens again: the departing label joined this entry through a `super(` -- the
+    # first `at_super` member to leave since the pair has been counted -- so **both** numbers
+    # fall by one and the entry still holds more labels than it holds window constructors.
+    assert len(on_entry) == 22
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 12
+    assert len(at_super) == 11
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -995,6 +1001,30 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # *through* `FileSaver` from an `Executer` that has already recorded the command, so
     # there is nothing left at this depth to record. Four modules, one reason, and the
     # seventh kind of module that entry names arriving four at once.
+    # **#499 moves the denominator by two and the numerator by one** (53/259 -> 54/261), and
+    # the namer is `ui/plug_in_dialog.py` -- which is #406's reading repeated exactly, one AWT
+    # superclass over: `PlugInDialog.windowClosing` carries the same
+    # `Recorder.record("run", "Close")` as `PlugInFrame`'s (`:35-36` against `:33-34`), because
+    # the two files are the same file twice. `ui/color_picker.py` is the other arrival and names
+    # neither word: `ColorPicker`'s own `Recorder` calls are all inside `ColorCanvas`'s mouse
+    # handlers, which `ij1/color_picker.py` rules out under `Toolbar.setForegroundColor` and
+    # which that module's docstring names rather than this one's. So a window class moves this
+    # pin by one and the window it opens moves it by none, which is #427's reading from the
+    # third direction: the recorder's reach follows the *closeable frame*, not the widgets.
+    # **[#500](https://github.com/aseeber/PyFiji/issues/500) moves the denominator by one and the
+    # numerator by two** (54/261 -> 56/262), which is the first time the numerator has
+    # outrun the denominator. `ij1/system_properties.py` is the one new module and names
+    # neither word. The two new namers are modules that already existed:
+    # `ij1/stack_writer.py` and `ij1/avi_reader.py`, each of which gained a transcribed
+    # `showDialog` and with it a named `gd.setSmartRecording(true)` absence --
+    # `GenericDialog`'s private flag, read at `:1205`, `:1330` and `:1428`, all three
+    # gating `Recorder` output.
+    #
+    # So the eighth kind of module arrives: not one whose *class* mentions the recorder,
+    # but one whose dialog does, two statements below the arm the reference measured.
+    # #427's reading holds from a fourth direction -- the recorder's reach follows what
+    # a transcription actually reaches, and a module that stopped three statements
+    # earlier had nothing to name.
     # **#501 moves the numerator by one and the denominator by nothing** (53/259 ->
     # 54/259), which is the *inverse* of the four entries above and the first time this ratio
     # has moved that way. No module arrived; `ij1/commands.py` started naming `Recorder`,
@@ -1009,7 +1039,7 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # so a port that built the recorder and not this line would record `File ▸ Close` twice.
     # A named absence whose content is *what ij1 does not record*, which is `curve_fitter`'s
     # shape below on the other pin.
-    assert (recorder_hits, total) == (54, 259)
+    assert (recorder_hits, total) == (57, 262)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1238,6 +1268,19 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # has now narrowed on two consecutive landings for one reason — the tree has started
     # building the windows that scripts live in, and a window that hosts an interpreter has
     # something to say about the interpreter and nothing to say about recording.
+    # 43 -> 44 with [#499](https://github.com/aseeber/PyFiji/issues/499), moving with the
+    # numerator above by the same one module -- `ui/plug_in_dialog.py` is neither one of this
+    # ticket's own modules nor one that landed after it. `before_interp` holds at 33, so the
+    # gap widens by one, which is the `PlugInFrame` half of #330's reading arriving on the
+    # `PlugInDialog` side: a window names the recorder because closing it is recordable, and
+    # names no interpreter because nothing about a window asks whether a macro is running.
+    # **44 -> 46 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, two modules, and
+    # `before_interp` holds at 33 again -- so the gap widens by two on a ticket
+    # whose subject was neither a window nor the recorder. `ij1/stack_writer.py` and
+    # `ij1/avi_reader.py` each gained a transcribed `showDialog`, and a transcribed
+    # `showDialog` names `gd.setSmartRecording(true)` because that is the statement
+    # it reaches and cannot execute. Nothing about a dialog asks whether a macro is
+    # running, which is the sentence above holding for a second kind of subject.
     # **43 -> 44 and 33 -> 35 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, and
     # for the first time in this block **both** move on one landing. Every entry above moves
     # one or the other and reads the asymmetry; here `ij1/commands.py` gains a `Recorder` and
@@ -1250,7 +1293,7 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `Interpreter.isBatchMode()` disjunct) are — one call apart on one row. A mention is
     # authored by whatever a module has to explain, and a row's own statements are the last
     # thing on this list to start authoring them.
-    assert (before, before_interp) == (44, 35)
+    assert (before, before_interp) == (47, 35)
     assert recorder_hits > interpreter_hits
 
 

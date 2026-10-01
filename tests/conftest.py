@@ -369,6 +369,35 @@ def _no_leaked_editor_door():
 
 
 @pytest.fixture(autouse=True)
+def _no_leaked_color_picker_door():
+    """Shut `ij.plugin.frame.ColorPicker`'s door after every test
+    ([#499](https://github.com/aseeber/PyFiji/issues/499)).
+
+    `_no_leaked_editor_door`'s hazard one seam over and with the **narrowest** reach of the
+    four — one menu label, `Image ▸ Color ▸ Color Picker...` — but the same two failures, and
+    they are the two this family exists for:
+
+    * `show_listener` is the door. Any module that builds a `MainWindow` leaves it installed
+      for every test after it, and the first one to run that row would open a real Qt dialog on
+      somebody's desktop off a command thread.
+    * `instance` is `ColorPicker.java:19`'s static and is the **silent** half. `run` raises an
+      existing picker and returns (`:26-29`), so a leaked non-`None` instance makes the row do
+      nothing at all in a later test — `_no_leaked_finder_door`'s `frame` exactly, and what
+      ADR 0018 §3 refuses to have reachable by test order.
+
+    Written in the same commit as the window, which is #482's rule and the reason the three
+    fixtures above it were each written after a suite-wide failure rather than before one. The
+    door first and the static after, which is `_no_leaked_text_window_door`'s order and its
+    reason: nothing should be able to open a window between the two statements.
+    """
+    from pyfiji.ij1 import color_picker
+
+    yield
+    color_picker.show_listener = None
+    color_picker.instance = None
+
+
+@pytest.fixture(autouse=True)
 def _no_launch_off_this_suite():
     """Nothing in this suite opens an Explorer window or a browser tab.
 

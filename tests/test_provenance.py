@@ -208,20 +208,31 @@ def test_nothing_under_ij1_is_scaffolding():
     assert not [n for n in scaffolding if n.startswith("ij1/")]
 
 
-def test_ij1_is_transcription_apart_from_the_two_cited_negatives():
-    """Two modules under `ij1/` transcribe nothing, and both say so in the negative.
+def test_ij1_is_transcription_apart_from_the_three_cited_negatives():
+    """Three modules under `ij1/` transcribe nothing, and all three say so in the negative.
 
     `awt_image.py` is ADR 0015's: its target is the JDK's own six decoders rather than
     ij1's source. `shortfall.py` is [#118](https://github.com/aseeber/PyFiji/issues/118)'s
     and has no target at all — **ij1 has no shortfalls**, so the exception every module
     here raises when PyFiji falls short is named after nothing upstream.
 
+    **`system_properties.py` is the third and
+    [#500](https://github.com/aseeber/PyFiji/issues/500) is the argument this docstring
+    asked a third to bring.** It has a target and the target is not ij1's source: it is the
+    *Python runtime*, against the three `System.getProperty` names `IJ.getDirectory` reads.
+    Nothing in `java.lang.System` is transcribed and nothing in `ij/IJ.java` is either —
+    the arms that read it are in `ij1/ij.py`, where the one-module-per-ij1-source-file rule
+    puts them, and this module is the rule those arms share. So it is `awt_image.py`'s
+    shape (a target outside ij1) rather than `shortfall.py`'s (no target at all), and the
+    guarantee a reader loses is none: no citation of an ij1 line resolves here.
+
     Asserted as a closed list because the one-module-per-ij1-source-file rule in
     `ij1/__init__.py` is what makes a citation resolve to exactly one module, and each
-    exception to it costs a reader that guarantee. A third wants an argument in the diff.
+    exception to it costs a reader that guarantee. A fourth wants an argument in the diff.
     """
     negatives = [_rel(p) for p in _modules() if _rel(p).startswith("ij1/")
                  and declaration(p) != ["TRANSCRIPTION"]]
-    assert negatives == ["ij1/awt_image.py", "ij1/shortfall.py"]
+    assert negatives == ["ij1/awt_image.py", "ij1/shortfall.py",
+                         "ij1/system_properties.py"]
     for name in negatives:
         assert declaration(SRC / name) == ["NOT A TRANSCRIPTION"]

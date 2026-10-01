@@ -535,30 +535,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the names that leave were standing in front of *nothing*. Read against #493 it is the
 #: sharper of the two readings: an asset that grows on a landing says the queue's vocabulary
 #: was hiding stopping points, and one that shrinks says it was not.
-#: **[#501](https://github.com/aseeber/PyFiji/issues/501) is the smallest re-derivation the
-#: asset has had and the first that is a one-for-one exchange**: 43 mechanisms x 6 readings on
-#: both sides, six rows out and six rows in, and every one of the other 252 byte-identical.
-#: `ij.gui.ImageWindow.close` left because it was built and
-#: `ij.gui.ImageWindow's replacing constructor` arrived in its place — the same class, a
-#: different member, and the one row of the four that the method landing did not free.
-#:
-#: The six-out-six-in shape is what separates this from all four entries above: #451 renamed
-#: and moved nothing, #378 and #494 only subtracted, #493 only added. A landing that leaves the
-#: row count unmoved while replacing a name says the mechanism was **mis-scoped** rather than
-#: hiding anything: one entry stood for two halves of one class, one half was the whole of what
-#: three rows needed, and the fourth row needed the other half all along.
-#:
-#: **And one entry was proposed, derived, and withdrawn by this file's own `--check`.**
-#: `Image ▸ Stacks ▸ Stack to Images` was going to be re-filed under
-#: `StackEditor.convertStackToImages` — the refusing class's own method, which is
-#: `ResultsTable.setDefaultHeadings`' accepted shape — and the `class`-reading clause fired:
-#: it ruled out **419 of 424** rows where the clause requires zero, because
-#: `ij.plugin.StackEditor` is a leaf plugin outside ij1's giant strongly-connected component
-#: and nothing in the tree calls it. Every site this table has ever named lives in the blob, so
-#: the reading's tautology had never been tested from outside it. The row was built instead,
-#: and the finding is kept in `command_survey.MECHANISM_NAMES`: **a mechanism is something
-#: other code reaches**, and the `class` clause is where that stops being a style note.
-DIGEST = "b0dc505184e62cb410750f1c173c5ba62693d454e6b52b4952c10a562a48c4ee"
+DIGEST = "9e6adbe2936e94ce2dc097df994041553841f5020bdeb26b43b5072c40d2d72c"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -677,8 +654,42 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "OverlayCommands.listRois": frozenset({
         ("ij.plugin.OverlayCommands", "listRois"),            # OverlayCommands.java:425
     }),
-    "IJ.getDirectory's unbuilt arms": frozenset({
-        ("ij.IJ", "getDirectory"),                            # IJ.java:1865
+    # **[#500](https://github.com/aseeber/PyFiji/issues/500) retired
+    # `IJ.getDirectory's unbuilt arms`, whose site was `("ij.IJ", "getDirectory")`**, and
+    # replaced it with three. Two of the three are its own `else` arm and the class behind
+    # it, and the third is not an `IJ.getDirectory` thing at all — it is the property table
+    # the arms were standing in front of.
+    #
+    # The retired site is worth one sentence because of what it was: `ij.IJ.getDirectory`
+    # is a method **every** one of the ten arms went through, so the walk's `name`,
+    # `guarded` and `sealed` readings were readings of the *dispatcher*, not of any arm.
+    # That is why its entry never split the way `a displayed ResultsTable`'s did when it
+    # was paid — there was nothing to split: one node, ten answers. A site set over a
+    # dispatcher cannot tell its arms apart, and the only thing that could was building
+    # them.
+    "ij.io.DirectoryChooser": frozenset({
+        ("ij.io.DirectoryChooser", "<init>"),                 # DirectoryChooser.java:17
+        ("ij.io.DirectoryChooser", "getDirectory"),           # DirectoryChooser.java:118
+    }),
+    # **`AVI_Reader's RIFF demuxer` was declared here for part of #500 and taken out
+    # again**, which no entry above has had happen. Its site was
+    # `("ij.plugin.AVI_Reader", "openAndReadHeader")` and the reason it is gone is not a
+    # reading of the graph: driving `File > Import > AVI...` showed that a **click** stops
+    # nine statements earlier, on a two-line `addMessage` that is an `ij.gui.MultiLineLabel`
+    # — a name this table already had — so the row never needed one of its own. A site set
+    # cannot see which arm a row takes, and that is the second time #193's closing note has
+    # been the operative one on a #500 entry.
+    #
+    # **The second kind of substitute: no node at all is right, and the stand-in is the
+    # enumerates.** `System.getProperties()` is `java.lang`'s, so this is
+    # `GridBagLayout's column-growth pass`'s situation exactly — the entry that retired
+    # with #502 and whose note argued the case. `doFullDump` is the one ij1 method whose
+    # whole body is the enumeration, so it is the closest node the walk has, and the
+    # reading it produces is a reading of *that method's reach* rather than of the JVM's.
+    # Stated here because the `sealed` column will say something about `JavaProperties`
+    # and nothing about `java.lang`.
+    "the JVM's own property table": frozenset({
+        ("ij.plugin.JavaProperties", "doFullDump"),           # JavaProperties.java:181
     }),
     "the toolbar's macro-tool slots": frozenset({
         ("ij.gui.Toolbar", "addTool"),                        # Toolbar.java:1743
@@ -1040,8 +1051,18 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # enough to raise, and the checkbox is the narrower of the two -- a message-only dialog
     # is `IJ.showMessage`'s shape and is already priced under `a modal message box`, whose
     # `MultiLineLabel` gap `tests/test_plugin_filter_runner.py:986-994` reaches first.
-    "GridBagLayout's column-growth pass": frozenset({
-        ("ij.gui.GenericDialog", "addCheckbox"),              # GenericDialog.java:534,542
+    # ~~`"GridBagLayout's column-growth pass"`~~ left this table with
+    # [#502](https://github.com/aseeber/PyFiji/issues/502), and it is the **second**
+    # subtraction here and the first for a reason that is not *the mechanism landed*:
+    # `command_survey.MECHANISM_NAMES` retired the name because no live refusal names it any
+    # more, which that table's own comment block argues at length. The entry that leaves is
+    # the one this file apologised hardest for -- the substitute site, `addCheckbox`, chosen
+    # because `java.awt.GridBagLayout` has no node in ij1's class graph at all -- so the
+    # apology goes with it, and the name that arrives in the same commit
+    # (`Toolbar.repaintTool`, below) is a real ij1 method with a real body. The
+    # re-derivation is six rows out and six rows in, 43 mechanisms both sides.
+    "Toolbar.repaintTool": frozenset({
+        ("ij.gui.Toolbar", "repaintTool"),                    # Toolbar.java:1069
     }),
     # `Edit > Options > Compiler...`, [#356](https://github.com/aseeber/PyFiji/issues/356), and
     # **the entry above's opposite**: that one has no node in ij1's class graph and had to take
@@ -1373,7 +1394,27 @@ NARROW = ("ImageJ.quit", "Menus.uninstallPlugin",
           # the tuple says which by measurement rather than by family resemblance.
           "Opener.openResultsTable",
           "ResultsTable.createTableFromImage",
-          "ResultsTable.getTableAsImage")
+          "ResultsTable.getTableAsImage",
+          # [#500](https://github.com/aseeber/PyFiji/issues/500)'s one, and it is the first
+          # member whose narrowness is a property of the *substitute* rather than of the
+          # mechanism. `the JVM's own property table` is sited on
+          # `JavaProperties.doFullDump`, which has exactly one caller in all of 1.54p —
+          # `run:130`, its own class's — because the method exists to be called from there
+          # and nowhere else.
+          #
+          # So the graph says *narrow* and the honest reading is *unknowable*:
+          # `System.getProperties()` is reached from `java.lang` by every JVM caller there
+          # has ever been, and a walk over `build/ij1src/` cannot see one of them. The
+          # three-paragraph argument above about strings being more durable than symbols
+          # does not apply either — this membership is durable for a third reason, which is
+          # that nothing in ij1 will ever gain a second call to a private dump method.
+          #
+          # Its one sibling from the same ticket is **not** here and is the control:
+          # `ij.io.DirectoryChooser`'s constructor is reached from `IJ.getDirectory:1906`
+          # and from four other ij1 callers. A third mechanism was declared and withdrawn
+          # inside the same ticket — see `SITES` on `AVI_Reader.openAndReadHeader` — so
+          # #500 is one narrow and one broad, not the one-in-three its first draft had.
+          "the JVM's own property table")
 
 #: How many rows a mechanism may reach and still count as narrow. **The unit is the arm, not
 #: the row**, and this constant is where the difference shows: it was `1` from

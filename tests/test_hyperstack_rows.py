@@ -11,20 +11,26 @@ The two claims worth stating at the top, because they are what the ticket turned
    `new StackWindow(imp2)` over a live window is `:229` and `:311`, and the rows differ only in
    what their cells can see: `command-effects.tsv:209` moves `undo=1>0`, which nothing above
    the swap produces, and `:210` moves nothing at all, which is the guard at `:297-298`.
-2. **`ij.plugin.HyperStackReducer` is transcribed whole and its row still refuses**, on
-   `generic_dialog.arrange_grid` — asserted under all three measurers, which is the bar
-   `tests/test_profiler.py` set for the same wall.
+2. ~~**`ij.plugin.HyperStackReducer` is transcribed whole and its row still refuses**, on
+   `generic_dialog.arrange_grid`~~ — **the class is transcribed whole, the dialog still
+   cannot be laid out under any of the three measurers, and the row runs**, because
+   `run:32-34` returns above `showDialog:44` on both committed specimens.
+   [#502](https://github.com/aseeber/PyFiji/issues/502) separated the two halves of that
+   sentence, and the layout assertion is unchanged — what moved is which of the two is a
+   fact about the row.
 """
 from __future__ import annotations
 
 import pathlib
 import re
+import threading
 
 import numpy as np
 import pytest
 
 from pyfiji.ij1 import (channel_splitter, composite_image, executer, generic_dialog,
-                        hyper_stack_converter, hyper_stack_reducer, image_plus, lut)
+                        hyper_stack_converter, hyper_stack_reducer, image_plus, lut,
+                        macro)
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.image_plus import COLOR_RGB, GRAY8, ImagePlus
 from pyfiji.ij1.shortfall import NotTranscribed
@@ -306,52 +312,100 @@ def test_the_reduce_dialog_refuses_under_every_measurer(monkeypatch, name, measu
     assert need > 0, f"{name}: the spanning cell always wants more than nothing"
 
 
-def test_the_reducer_row_refuses_by_a_mechanism_the_survey_recognises():
-    """A `MENU_GAPS` row with **no** `MENU_ROWS` and no `MENU_COMMAND` beside it.
+def test_no_row_anywhere_is_filed_under_the_column_growth_pass_any_more():
+    """~~The reducer row refuses by a mechanism the survey recognises.~~
 
-    `ij1/roi_defaults_dialog.py` is the standing shape. The point of asserting it here is the
-    pair: the class is transcribed whole and the row is in the gap table anyway, which is the
-    one combination `command_survey` cannot infer from either half.
+    **The set this test used to pin is empty**, and
+    [#502](https://github.com/aseeber/PyFiji/issues/502) emptied it by measurement rather
+    than by building anything: `GenericDialog.showDialog` returns at `:1509-1512` before
+    `pack()`, so under the options string `tools/command_effects.js` drives every row with,
+    **ij1 lays out none of the seven dialogs that entry named**. Four of the seven now run,
+    two are `an unbuilt arm`, and `Roi Defaults...` moved to `Toolbar.repaintTool`, which is
+    the wall its own listener hits three statements in.
+
+    Kept in this file and renamed rather than deleted, because this is where the seven were
+    enumerated and a reader arriving at #378's and #317's arithmetic needs the correction in
+    front of it. The set is asserted empty *and* the name is asserted gone, which are two
+    different failures: a sentence re-acquiring the phrase, and the vocabulary re-acquiring
+    the entry.
     """
     import sys
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
     import command_survey
 
     executer.register_menu_rows()
-    assert not hasattr(hyper_stack_reducer, "MENU_ROWS")
-    assert not hasattr(hyper_stack_reducer, "MENU_COMMAND")
-    assert (executer.MECHANISM_GAPS["Reduce Dimensionality..."]
-            == hyper_stack_reducer.DIALOG_ABSENT)
-    assert command_survey.mechanism_named(hyper_stack_reducer.DIALOG_ABSENT) == (
-        "GridBagLayout's column-growth pass")
     waiting = {label for label, sentence in executer.MECHANISM_GAPS.items()
                if "column-growth pass" in sentence}
-    # **Three became seven with [#378](https://github.com/aseeber/PyFiji/issues/378)**, and
-    # not one of the four arrivals is a new row: `Set Measurements...`, `Analyze Particles...`,
-    # `Page Setup...` and `Plots...` all named a widget that ticket built, so each fell through
-    # to the gap its own sentence had been pointing at underneath. Two of the four had said so
-    # in as many words since #308 and #325 — *paying it will not make this row work* — and the
-    # other two were measured when the widget landed. Asserted as the whole set rather than as
-    # a count, so a row leaving names itself here.
-    assert waiting == {"FFT Options...", "Roi Defaults...", "Reduce Dimensionality...",
-                       "Set Measurements...", "Analyze Particles...", "Page Setup...",
-                       "Plots..."}
+    assert waiting == set(), (
+        "a row is filed under a layout pass again; #502 measured that the macro arm never "
+        "reaches one")
+    assert "GridBagLayout's column-growth pass" not in {
+        name for name, _pattern in command_survey.MECHANISM_NAMES}
 
 
-def test_the_guard_reproduces_the_cell_even_though_the_row_refuses():
-    """`:32-35` on a plain z-stack: `Reducer: HyperStack required`, to the log line.
+def test_the_reducer_row_runs_and_its_class_owns_the_row_tables():
+    """`MENU_ROWS` and `MENU_COMMAND`, and **no** `MENU_GAPS` — the inverse of what this
+    module declared until #502.
 
-    The row is `NeedsMechanism`, so a click never reaches this — but `run` is the class's
-    entry point for a script and the committed cell is the only measurement there is of it.
-    `command-effects.tsv:211` is `THREW` on both specimens with this message on each.
+    The point of asserting it here is still the pair, read the other way: the class is
+    transcribed whole *and* the dialog it builds cannot be laid out, and the row runs anyway,
+    because the dialog is below the guard the reference stopped at. That is the one
+    combination `command_survey` cannot infer from either half.
+
+    `BUILT_LABELS` is deliberately absent: `executer.is_built` answers `True` for a
+    single-label module without one, so the row classifies as `runs`. The test asserts the
+    classification rather than the absence, because the absence is the mechanism and the
+    classification is the claim.
+    """
+    import sys
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
+    import command_survey
+
+    executer.register_menu_rows()
+    assert hyper_stack_reducer.MENU_ROWS == {"Reduce Dimensionality...": ""}
+    assert hyper_stack_reducer.MENU_COMMAND is hyper_stack_reducer.HyperStackReducer
+    assert not hasattr(hyper_stack_reducer, "MENU_GAPS")
+    assert "Reduce Dimensionality..." not in executer.MECHANISM_GAPS
+    assert command_survey.is_built(hyper_stack_reducer.HyperStackReducer,
+                                   "Reduce Dimensionality...")
+
+
+def test_the_guard_reproduces_the_cell_through_the_row_a_click_reaches():
+    """`:32-35` on a plain z-stack: `Reducer: HyperStack required`, to the log line, the
+    abort, and through `executer.run` rather than past it.
+
+    `command-effects.tsv:211` is `THREW` on both specimens with this message on each, and
+    all three of its terms are checked: the log line, the `Macro canceled` the cell records,
+    and `macro.aborted()`, which is PyFiji's half of the throw — `IJ.error` with a non-null
+    title calls `Macro.abort()` and `ij1/macro.py` sets the flag where ij1 throws.
+
+    **Driven through `executer.run` since #502**, which is #150's landing rule and the thing
+    the old version of this test could not do: the row was a `MENU_GAPS` entry, so the
+    registry refused above the guard and the class had to be instantiated by hand. What that
+    hid is exactly what the ticket found — the guard is *above* `showDialog`, so the door the
+    registry was closing was never the one the cell went through.
+
+    `wins=Results>Results|Log` is the one term of the cell left unasserted and it is
+    unreproducible rather than unchecked: `IJ.error` appends to `IJ.logs` and PyFiji has no
+    Log *window*, which `ui/main_window.py:881-885` says in as many words.
     """
     row = _effects_row("Reduce Dimensionality...")
     assert row[7] == "THREW" and "Reducer: HyperStack required" in row[10]
-    imp = _plain_stack()
-    WindowManager.set_current_image(imp)
-    IJ.logs.clear()
-    hyper_stack_reducer.HyperStackReducer().run("")
-    assert IJ.logs == ["<<error>> Reducer: HyperStack required"]
+    assert "threw=java.lang.RuntimeException: Macro canceled" in row[10]
+    executer.register_menu_rows()
+    for which in ("a", "b"):
+        imp = _plain_stack()
+        WindowManager.set_current_image(imp)
+        IJ.logs.clear()
+        macro.reset_abort()
+        threading.current_thread().name = "Run$_test_hyperstack_rows"
+        macro.set_options("path=x.tif", threading.current_thread())
+        try:
+            executer.run("Reduce Dimensionality...")
+        finally:
+            macro.set_options(None, threading.current_thread())
+        assert IJ.logs == ["<<error>> Reducer: HyperStack required"], which
+        assert macro.aborted() is True, which
 
 
 def test_the_guard_is_and_and_not_or(monkeypatch):

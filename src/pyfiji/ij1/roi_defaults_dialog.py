@@ -449,17 +449,40 @@ def _awt(name):
 #: this one does not.
 LABELS = {"Roi Defaults...": ""}
 
-#: One entry, two rows. The sentence names `GridBagLayout's column-growth pass` and
-#: nothing else a `command_survey.MECHANISM_NAMES` pattern matches, which
-#: `tests/test_command_registry.py`'s
-#: `test_the_patterns_are_disjoint_over_every_live_refusal` requires — the toolbar absence
-#: this class also has is *below* this refusal and is named in `dialog_item_changed` rather
-#: than here, which is #324's and #325's own arrangement.
+#: One entry, two rows. ~~The sentence names `GridBagLayout's column-growth pass`~~ — it
+#: named it until [#502](https://github.com/aseeber/PyFiji/issues/502), which drove the row
+#: under the macro options `tools/command_effects.js` uses and found that the layout is
+#: never asked: `GenericDialog.show_dialog` returns at `:1509-1512` before `pack()`, and what
+#: the arm then reaches is `dialog_item_changed`, whose **third statement** is the toolbar
+#: repaint. So the two walls this class has are one per arm, and the one `MENU_GAPS` is
+#: allowed to name is the one in front of the measured cell.
+#:
+#: **This row is the reason `Toolbar.repaintTool` is a `command_survey.MECHANISM_NAMES`
+#: name at all**, and it arrived on the same commit that retired the layout pass from that
+#: table — the first time the vocabulary has swapped a name rather than gained or lost one.
+#:
+#: **The row must keep a registry refusal and that is the sharp half.** Without this entry
+#: the click *completes*: `notify_listeners` swallows a `DialogListener`'s exception and logs
+#: it (`GenericDialog.java:1859-1863`, transcribed), so `dialog_item_changed` would raise,
+#: be logged, and `show_dialog` would return with `was_canceled` false and the row would
+#: report success having written one of the four settings ij1 writes. A row that
+#: under-performs silently is worse than one that refuses, which is ADR 0018 §2's whole
+#: argument, and it is why this is the one of the seven labels #502 re-read that stays in
+#: this table.
+#:
+#: The layout reading is not lost: `arrange_grid`'s fourth dialog and its one-pixel margin
+#: are `tests/test_roi_defaults.py`'s, measured under three measurers, and a click still
+#: cannot draw this dialog.
 MENU_GAPS = {
     "Roi Defaults...":
-        "GridBagLayout's column-growth pass, which is where the ROI Defaults dialog stops: "
-        "RoiDefaultsDialog.java:29-30 spans a 27-character message across both columns "
-        "behind a 50 px left inset, and it does not fit under any measurer — by one pixel "
-        "on ij1's own advances, which tests/test_roi_defaults.py measures under three, "
-        "along with the OK/Cancel panel that joins it over the line under a zero measurer",
+        "Toolbar.repaintTool, which RoiDefaultsDialog.java:50-51 calls twice -- for POINT "
+        "and for WAND -- after dialogItemChanged has set the new default colour at :48. "
+        "ij1/toolbar.py resolves ROI_COLOR into TOOL_ICONS[7] and _point_ops at import, so "
+        "the wand and both point icons keep the colour the process launched with, and "
+        "ui/toolbar.py repaints the whole strip from paintEvent with no per-tool region for "
+        "a repaint to name. It is the third statement of the listener and the measured arm "
+        "reaches it: GenericDialog.show_dialog returns at :1509-1512 under macro options and "
+        "finalize_recording then calls the listener once. The eighteen statements below it "
+        "-- the stroke width, the group, the group names and gd.getStringFields() -- are "
+        "behind it and unwritten",
 }

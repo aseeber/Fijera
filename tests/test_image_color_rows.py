@@ -1,8 +1,15 @@
 """`Image ▸ Color`'s six remaining rows, six ij1 classes, one submenu — #335.
 
-`docs/wayfinder/image-color-rows.md` is the prose; this is what grades it. Three rows run,
-three refuse on a mechanism, and the split is drawn by the **reference** rather than by the
-classes: the three that run are the three whose committed cell is an error message.
+`docs/wayfinder/image-color-rows.md` is the prose; this is what grades it. Three rows ran and
+three refused on a mechanism, and the split was drawn by the **reference** rather than by the
+classes: the three that ran are the three whose committed cell is an error message.
+
+**Four and two since [#499](https://github.com/aseeber/PyFiji/issues/499)**, and the fourth
+breaks that reading rather than extending it: `Color Picker...`' cell is not an error, it is a
+window, and the row came back because the window class landed. So the split this file was
+written around was a property of the *specimen set* while all six rows were cheap-or-blocked,
+and it stops being one the moment a mechanism is paid — which is what §6 now says in two
+pieces instead of one.
 
 THE SPECIMENS ARE ONE CHANNEL EACH, AND THAT IS THE WHOLE OF WHY THREE ROWS ARE CHEAP
 =====================================================================================
@@ -54,7 +61,12 @@ OWNED = {
     "Channels Tool...": (channels, "refuses"),                    # color05
     "Stack to RGB": (rgb_stack_converter, "runs"),                # color07
     "Show LUT": (lut_viewer, "refuses"),                          # color09
-    "Color Picker...": (color_picker, "refuses"),                 # color12
+    # **`refuses` -> `runs` with [#499](https://github.com/aseeber/PyFiji/issues/499)**,
+    # which builds `ij.plugin.frame.PlugInDialog` — the class this row and `Channels Tool...`
+    # both stop at `super(...)` on. One of the two came back and the other did not, and §6 is
+    # where the difference is read: what hangs in this window is 326 `ImageProcessor` calls
+    # and what hangs in that one is a `GridBagLayout` sized by a `CompositeImage`.
+    "Color Picker...": (color_picker, "runs"),                    # color12
 }
 
 #: Each running row's guard, as `label -> the message ij1 logs`. Read off
@@ -129,12 +141,19 @@ def test_all_six_rows_are_discharged_and_each_is_owned_by_one_module():
                 if executer.COMMANDS[label][0] is executer.NotBuilt]
 
 
-def test_the_backlog_moves_by_three_where_the_destination_moves_by_six():
+def test_the_backlog_moves_by_four_where_the_destination_moves_by_six():
     """The two numbers #335's body warns about, asserted against each other.
 
-    A `NeedsMechanism` row stays in the backlog by design (#147), so three of the six rows
-    are discharged and still counted. The assertion is that the *difference* is exactly the
-    three refusals rather than some other pair of rows drifting.
+    A `NeedsMechanism` row stays in the backlog by design (#147), so the rows that *run* are
+    the ones that leave it. The assertion is that the difference is exactly the refusals
+    rather than some other pair of rows drifting, and it is derived off `OWNED` so that a
+    label changing side moves it without anybody editing an arithmetic.
+
+    **Three until [#499](https://github.com/aseeber/PyFiji/issues/499)**, which built
+    `ij.plugin.frame.PlugInDialog` and brought `Color Picker...` back — so this submenu is
+    four of six and the two left are `Channels Tool...` and `Show LUT`. The name carries the
+    number because the pair of numbers *is* what #335's body warned about; the body said the
+    destination moves by six and the backlog by three, and the second half has moved once.
     """
     left = {row["path"] for row in cs.backlog_rows(*cs.pyfiji_rows())}
     ours = {f"Image > Color > {label}" for label in OWNED}
@@ -412,19 +431,24 @@ def test_the_rgb_guard_is_the_one_statement_of_this_row_that_answers():
 # 6. The three refusals — two mechanisms, and one of them is new
 # ===========================================================================
 
-def test_the_three_refusals_name_two_mechanisms_and_exactly_one_is_new():
+def test_the_two_refusals_name_two_mechanisms_and_exactly_one_is_new():
     """#331's ticket cost the vocabulary nothing and #321's cost it one; this costs one.
 
-    Two of the three land on `a non-image top-level window`, which has had a name since
+    `Channels Tool...` lands on `a non-image top-level window`, which has had a name since
     this table existed, and `Show LUT` is the twenty-ninth name. The assertion is on the
     mechanism each sentence *names*, read through `command_survey.mechanism_named` — the
     same function the queue ranks by.
+
+    **Three refusals until [#499](https://github.com/aseeber/PyFiji/issues/499)**, when
+    `Color Picker...` left — and the vocabulary did not move: the departing label shared its
+    name with `Channels Tool...`, which stays, so a landing that freed a row cost this table
+    nothing in either direction. The two mechanisms are still two and one of them is still
+    the one #335 declared.
     """
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label])
              for label, (_m, outcome) in OWNED.items() if outcome == "refuses"}
     assert named == {
         "Channels Tool...": "a non-image top-level window",
-        "Color Picker...": "a non-image top-level window",
         "Show LUT": "java.awt.Graphics2D's own rasterisation",
     }
     assert len(set(named.values())) == 2
@@ -455,19 +479,29 @@ def test_the_new_mechanism_has_a_site_in_ij1_and_it_is_the_only_call_in_the_tree
     assert name not in mr.NARROW
 
 
-def test_the_two_window_rows_are_plug_in_dialogs_and_say_so():
-    """Both refusals stop at `super(...)`, which is `ij.plugin.frame.PlugInDialog`'s
-    constructor — the site `a non-image top-level window` has named since #321.
+def test_the_two_window_rows_are_plug_in_dialogs_and_only_one_still_says_so():
+    """Both rows stop at `super(...)`, which is `ij.plugin.frame.PlugInDialog`'s constructor
+    — the site `a non-image top-level window` has named since #321.
 
     The window titles are asserted beside them because they are the half a census joining
     rows to windows on the *label* would get wrong: one row draws `Channels Tool...` and
-    opens `Channels`, and the other draws `Color Picker...` and opens `CP`.
+    opens `Channels`, and the other draws `Color Picker...` and opens `CP`. **Both halves
+    survive [#499](https://github.com/aseeber/PyFiji/issues/499)**, which is why the title
+    assertions are outside the refusal loop: a built row's window title is still the thing
+    the census would get wrong, and now it is a title a test can watch arrive —
+    `tests/test_plug_in_dialog.py` is where the committed cell is reproduced.
+
+    What #499 moved is which of the two sentences exists. `channels` still refuses at its own
+    `super("Channels")`; `color_picker` has no `NOT_TRANSCRIBED_SENTENCE` at all, and the
+    assertion that it has none is the shape this file uses for a departure — a `getattr`
+    probe rather than an absence nobody looks for.
     """
-    for module in (channels, color_picker):
-        assert "ij.plugin.frame.PlugInDialog" in module.NOT_TRANSCRIBED_SENTENCE
-        with pytest.raises(NotTranscribed, match="non-image top-level window"):
-            module.__dict__[
-                "Channels" if module is channels else "ColorPicker"]().run("")
+    assert "ij.plugin.frame.PlugInDialog" in channels.NOT_TRANSCRIBED_SENTENCE
+    with pytest.raises(NotTranscribed, match="non-image top-level window"):
+        channels.Channels().run("")
+    assert getattr(color_picker, "NOT_TRANSCRIBED_SENTENCE", None) is None, (
+        "the row runs, so the sentence is gone rather than left standing and unread")
+
     assert channels.WINDOW_TITLE == "Channels"
     assert color_picker.WINDOW_TITLE == "CP"
     for label, title in (("Channels Tool...", "Channels"), ("Color Picker...", "CP")):
@@ -476,7 +510,7 @@ def test_the_two_window_rows_are_plug_in_dialogs_and_say_so():
             assert cell["wins"].endswith(f"|{title}")
 
 
-@pytest.mark.parametrize("label", ["Channels Tool...", "Color Picker...", "Show LUT"])
+@pytest.mark.parametrize("label", ["Channels Tool...", "Show LUT"])
 def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
     """The class door and the row door, one string apart — `gel_analyzer._refuse`'s
     contract. A module whose class raised a different sentence from its `MENU_GAPS` entry

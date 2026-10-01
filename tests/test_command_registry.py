@@ -473,6 +473,19 @@ def test_every_label_outside_built_labels_refuses_by_name():
     declines -- because the set below is about `NotTranscribed`, PyFiji falling short, and not
     about ij1 declining. ADR 0008's split between the two exception types is what makes that
     distinction expressible at all.
+
+    **6 -> 7 with [#502](https://github.com/aseeber/PyFiji/issues/502)**, and it is the
+    first *rise* since #224 and the first of any size that is a re-classification rather
+    than a module arriving. `ij1/analyzer.py` gained `Set Measurements...` as a third
+    `MENU_ROWS` label outside its two `BUILT_LABELS`: the row was a `MENU_GAPS` entry on
+    `GridBagLayout's column-growth pass`, and that pass gates a click where the arm
+    `command-effects.tsv:353` records returns at `GenericDialog.java:1509-1512` before
+    `pack()` — so what the row is behind is `doSetDialog` itself, which is one `_refuse`
+    line of its own class. `an unbuilt arm` is what that is, and this test is the one that
+    clicks it.
+
+    So the set is two modules again, and the pin's whole purpose holds: a module arriving,
+    leaving, **or a row changing which refusal it is** is a decision somebody wrote down.
     """
     from pyfiji.ij1.image_plus import ImagePlus
     from pyfiji.ij1.shortfall import NotTranscribed
@@ -480,7 +493,7 @@ def test_every_label_outside_built_labels_refuses_by_name():
 
     refusing = [(m.__name__, label) for m in _multi_label_modules()
                 for label in m.MENU_ROWS if label not in m.BUILT_LABELS]
-    assert len(refusing) == 6, f"the per-arm backlog moved: {sorted(refusing)}"
+    assert len(refusing) == 7, f"the per-arm backlog moved: {sorted(refusing)}"
     for name, label in refusing:
         imp = ImagePlus.from_array("s", np.zeros((3, 8, 8), np.uint8))
         WindowManager.set_current_image(imp)
@@ -1568,27 +1581,52 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the pixels and the file. The six that left write bytes a transcription can predict from
     # ij1's source, which is why one reference could grade all six at once —
     # `docs/wayfinder/plain-writers-reference.tsv`, 681 cells over 62 cases, 681 agreeing.
-    # **120 -> 117 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, the fourth
-    # departure in this block and the first whose alphabet reads the **same** on both sides.
-    # Three labels leave — `File ▸ Close`, `File ▸ Close All` and
-    # `Image ▸ Stacks ▸ Stack to Images` — and `len(MECHANISM_NAMES)` holds at 43, because
-    # `ij.gui.ImageWindow.close` retires and `ij.gui.ImageWindow's replacing constructor`
-    # arrives in its place for the fourth label, `Stack to Hyperstack...`. So the four
-    # departures now cover every arithmetic there is: #493 fell by one and grew the alphabet
-    # by four, #495 fell by seven and left it unmoved with nothing arriving, #494 fell by six
-    # and the alphabet fell by five, and this one falls by three against a **one-for-one
-    # exchange**. Unmoved-with-an-exchange and unmoved-with-nothing are the same number and
-    # not the same event, which is the distinction this entry adds.
     #
-    # **And the three that left did not leave alike**, which is the other half. Two ran the
-    # moment the method existed; the third — `Stack to Images` — did not, because the seventy
-    # lines of `StackEditor.convertStackToImages` above the close had never been written, and
-    # its sentence had said the close was what the cell turned on without saying what else was
-    # missing. That is #494's *"a name that was never the gap"* one step earlier: there the
-    # named class was already transcribed and nothing could catch it; here the named method
-    # really was absent and *also* was not the whole gap. A gap sentence is checkable for what
-    # it says and not for what it omits, and nothing in this tree reads the omission.
-    assert sum(counts) == len(live) == 117, (
+    # **120 -> 119 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, and
+    # `len(MECHANISM_NAMES)` unmoved at 43: `ij.plugin.frame.PlugInDialog` is the fourth of
+    # the seven window classes under `a non-image top-level window` to be built, and
+    # `Image ▸ Color ▸ Color Picker...` is the one of its six labels that comes back. A
+    # departure that declares nothing and retires nothing is the ordinary case and it has not
+    # happened since #406 — the three entries above are all extraordinary in one column or
+    # the other, which is what made this one worth a line: the queue can fall without the
+    # alphabet moving at all.
+    #
+    # **119 -> 113 with [#502](https://github.com/aseeber/PyFiji/issues/502)**, the fifth
+    # departure in this block and the only one that **built nothing**. Six labels leave on a
+    # measurement: `GenericDialog.showDialog` returns at `:1509-1512` before `pack()`, so
+    # under the options string `tools/command_effects.js` drives every row with, ij1 lays
+    # out **none** of the seven dialogs `GridBagLayout's column-growth pass` named. Four of
+    # the seven run (`FFT Options...`, `Reduce Dimensionality...`, `Page Setup...`,
+    # `Plots...`), two are `an unbuilt arm` (`Set Measurements...`,
+    # `Analyze Particles...`), and the seventh, `Roi Defaults...`, moves to
+    # `Toolbar.repaintTool` — the wall its own listener hits three statements in, on the arm
+    # the cell records.
+    #
+    # `len(MECHANISM_NAMES)` is **unmoved at 43 and both terms moved**: one name retired and
+    # one declared, which is a fourth arithmetic this block had not recorded. #493 fell by
+    # one and grew the alphabet by four, #495 fell by seven and left it alone, #494 fell by
+    # six and shrank it by five, #499 fell by one and left it alone. A **swap** is what
+    # happens when a re-measurement moves one row from a mechanism that gates nothing to the
+    # one actually in front of it.
+    #
+    # **And the entry that retired is the first here to go for naming nothing rather than
+    # for being paid.** #378's two left because `ij.plugin.ScaleBar` built them; this one
+    # left because `report_mechanism_queue`'s own promise — *one label here is one label
+    # that runs the day that mechanism lands* — was false for all seven of its labels at
+    # once. Four of the four `_refuse` call sites behind it were standing on statements #378
+    # had already built, with their sentences re-aimed at a layout two lines below and the
+    # call never moved. `docs/wayfinder/column-growth-rows.md` is the reading;
+    # `tools/silent_arms.py`'s `ROW_EXPOSURE` 135 -> 141 is where the cost went.
+    #
+    # **113 -> 109 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, four labels, and it is
+    # the sixth arithmetic this block has recorded: fell by four and the alphabet grew
+    # by one. One entry retired for being **paid in full** -- the second ever, after
+    # `ij.io.SaveDialog` -- and two declared, of which one took a label that had never
+    # belonged to the retired entry at all. So a retirement, a re-filing and a
+    # sharpening net to +1 on the alphabet while the queue falls by exactly the rows
+    # that run, which is the pair of figures behaving as #482's entry says they should
+    # and the #502 entry above says they need not.
+    assert sum(counts) == len(live) == 106, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1837,7 +1875,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # files, and not one arm stopping in somebody else's class** -- the
                        # opposite of #331's four, and the reason is that a row stopping at
                        # statement one has nowhere else to cite.
-                       "Channels.java", "ColorPicker.java",
+                       #
+                       # **`ColorPicker.java` LEAVES with
+                       # [#499](https://github.com/aseeber/PyFiji/issues/499)**, the second
+                       # departure since #158's and the second *by being built* since #495's
+                       # `Editor.java`. `Color Picker...`' sentence was the only one citing
+                       # it, and it cited it for the `super("CP")` the row stopped at; the
+                       # `ij.plugin.frame.PlugInDialog` that call reaches now exists, so the
+                       # row runs and the sentence goes with it. `Channels.java` stays, which
+                       # is the pair this entry was written about splitting: two rows filed
+                       # together at statement one of two classes that share a superclass,
+                       # and one superclass frees exactly the one whose *contents* this port
+                       # can draw.
+                       "Channels.java",
                        "LutViewer.java",
                        # **Thirty-four as of
                        # [#340](https://github.com/aseeber/PyFiji/issues/340)**, whose four
@@ -1906,13 +1956,23 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # `:125` and the row is the first one's statement. `ImageWindow.java`
                        # was already here from `File ▸ Close`.
                        #
-                       # `HyperStackReducer.java:159-179` is the **span of a dialog that is
-                       # entirely built**, cited so a reader can count the two messages and
-                       # four boxes against `generic_dialog.arrange_grid`'s refusal. It is
-                       # the first entry in this set pointing at ij1 code PyFiji has
+                       # ~~`HyperStackReducer.java:159-179` is the **span of a dialog that
+                       # is entirely built**, cited so a reader can count the two messages
+                       # and four boxes against `generic_dialog.arrange_grid`'s refusal. It
+                       # is the first entry in this set pointing at ij1 code PyFiji has
                        # transcribed line for line: every other `.java` here marks something
-                       # the tree could not write.
-                       "HyperStackConverter.java", "HyperStackReducer.java",
+                       # the tree could not write.~~
+                       #
+                       # **And that was the warning**, read with four tickets' hindsight by
+                       # [#502](https://github.com/aseeber/PyFiji/issues/502): a refusal
+                       # citing a span the tree had written line for line is a refusal
+                       # pointing at something other than the gap, and the gap here turned
+                       # out to be nowhere — `run:32-34` returns above the dialog on both
+                       # committed specimens, so the row runs and
+                       # `HyperStackReducer.java` leaves this set. Nothing in the queue
+                       # cites a fully-transcribed span any more, which is the property that
+                       # sentence had implicitly claimed was impossible.
+                       "HyperStackConverter.java",
                        # **Forty-one as of
                        # [#329](https://github.com/aseeber/PyFiji/issues/329)**, whose
                        # three rows add **three** — every one of them the refusing class's
@@ -2072,7 +2132,35 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # carried three, and the difference is that those were three statements
                        # of one dialog; these are two halves of a static's lifetime and the
                        # window that never reads it.
-                       "Histogram.java", "HistogramWindow.java"}, sources
+                       "Histogram.java", "HistogramWindow.java",
+                       # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s two**, and they are the
+                       # two halves of one method: `DirectoryChooser.java` for the `else`
+                       # arm of `IJ.getDirectory` and `JavaProperties.java` for the dump
+                       # that enumerates `System.getProperties()`. Four labels left the
+                       # queue and three re-filed; only these two brought a file.
+                       #
+                       # **`IJ.java` did not leave, and that is the entry worth reading.**
+                       # It arrived with #158 for `SimpleCommands`' three `getDirectory`
+                       # rows, and all three of those rows run now — but `Measure...` cites
+                       # `IJ.java:1904-1910` for the `else` arm and `File > Save`, `Revert`
+                       # and `Quit` cite it for their own lines, so the file stays in this
+                       # set with none of its original rows behind it. A file can outlive
+                       # every sentence that put it here, which no earlier entry has said:
+                       # #352's `FFT.java` and #499's `ColorPicker.java` both left because
+                       # the *one* sentence citing them went, and the rule those entries
+                       # state — a class can leave while keeping a row in the queue — has
+                       # its converse here.
+                       #
+                       # `DirectoryChooser.java` is `ImportDialog.java`'s shape: a sentence
+                       # citing the file its *arm* stops in, where the refusing class
+                       # (`ij.plugin.BatchMeasure`, 32 lines) is spelled bare as
+                       # `BatchMeasure.run:12`. `JavaProperties.java` is the `ThreadLister`
+                       # convention — the refusing class is the sentence's own subject —
+                       # and it is the first file in this set cited for a method that is
+                       # **private and has one caller**, which is why a bare `:181-189`
+                       # would have sent a reader looking for a row's statement and found a
+                       # helper instead.
+                       "DirectoryChooser.java", "JavaProperties.java"}, sources
 
 
 # ---------------------------------------------------------------------------

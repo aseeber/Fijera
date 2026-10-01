@@ -226,8 +226,17 @@ def test_every_crossing_row_either_goes_through_this_door_or_refuses_by_name():
         assert all(h.door == door for h in made), f"{label} used a door {door} is not"
     assert absent == ["Help"], absent
     assert sorted(answered) == sorted(set(CROSSING) - {"Help"})
-    assert set(answered.values()) == {"runs", "refuses"}
-    assert sum(1 for v in answered.values() if v == "runs") == 8
+    #: **Both answers until [#500](https://github.com/aseeber/PyFiji/issues/500)**, which built the
+    #: three `IJ.getDirectory` arms the last three refusing rows were short of. Every
+    #: crossing row now takes the door, so the *disjunction* this test is named for has
+    #: collapsed to its first half — #158's criterion met in full, three hundred and
+    #: forty-two tickets after it was written.
+    #:
+    #: Asserted as the exact set rather than relaxed to a subset, because the
+    #: interesting direction is now the other one: a crossing row that starts refusing
+    #: again is a row that lost a mechanism, and this is where that would show.
+    assert set(answered.values()) == {"runs"}
+    assert sum(1 for v in answered.values() if v == "runs") == 11
 
 
 # --------------------------------------------- tier 3: this desktop's own install

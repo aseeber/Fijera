@@ -20,10 +20,13 @@ WHAT IS ASSERTED HERE THAT NO CELL COULD SAY
   * **`pp.options` round-trips and no setting in it does.** Six named bits, one read at class
     load and a different one written at quit, sliced out of `PlotWindow.java` rather than
     retyped — so an upgrade that connects them fails here.
-  * **The two `PlotWindow` statics ij1's macro arm moves are two statements below the
-    refusal**, so PyFiji reproduces neither. Asserted against both committed readings of that
-    cell — `static-writers.tsv` row 13 and `tools/empty_cells.py`'s ruling — rather than
-    against a sentence in the module.
+  * ~~**The two `PlotWindow` statics ij1's macro arm moves are two statements below the
+    refusal**, so PyFiji reproduces neither.~~ **PyFiji reproduces both**, since
+    [#502](https://github.com/aseeber/PyFiji/issues/502): the `_refuse("set")` that stood two
+    statements above `showDialog` was on the widget #378 built, the macro arm never lays the
+    dialog out, and `:73-109` is transcribed. Still asserted against both committed readings
+    of that cell — `static-writers.tsv` row 13 and `tools/empty_cells.py`'s ruling — rather
+    than against a sentence in the module, which is how the gap was visible at all.
   * **Both of `Plot Profile`'s measured cells reach the constructor**, because both specimens'
     preconditions carry a rectangle. Read off the effect reference, which is what makes the
     row's refusal a reading of the measurement rather than of the source.
@@ -33,14 +36,16 @@ from __future__ import annotations
 import pathlib
 import re
 import sys
+import threading
 
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                        # noqa: E402
 
-from pyfiji.ij1 import (executer, fonts, generic_dialog, plot_window,   # noqa: E402
-                        prefs, profile_plot, profiler, roi as roi_module)
+from pyfiji.ij1 import (executer, fonts, generic_dialog, macro,     # noqa: E402
+                        plot_window, prefs, profile_plot, profiler,
+                        roi as roi_module)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                    # noqa: E402
 from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
@@ -95,11 +100,13 @@ def _clean(sample_row_state):
 
     `plot_window.reset()` and `profile_plot.reset()` are not ij1's and both matter for the
     same reason `fft.reset()` does: they are statics a dialog writes, so a test that drove
-    the row would hand the next one a session that had already been configured. Neither can
-    actually be written today — `:71` refuses two statements above `showDialog`, and every
-    assignment in `doOptions` is below the `wasCanceled` guard at `:74-75` — which is why the
-    resets are here *and* why `test_the_refusal_writes_nothing_where_ij1s_macro_arm_moves_two_statics`
-    is the assertion that says so rather than a precaution.
+    the row would hand the next one a session that had already been configured. ~~Neither can
+    actually be written today~~ — since #502 the measured arm writes both, so these resets
+    stopped being a precaution against an impossible write and became the thing that keeps
+    one test's answers out of the next.
+    `test_the_measured_arm_moves_the_two_statics_both_committed_readings_name` is the
+    assertion that says so, and `test_a_click_still_writes_nothing_because_it_cannot_reach_a_write`
+    is the half of the old one that survived.
     """
     yield
     IJ.logs.clear()
@@ -132,10 +139,16 @@ def test_this_class_owns_both_rows_and_neither_answers_notbuilt():
     """
     ours = {r["label"] for r in cs.leaves() if r["klass"] == "ij.plugin.Profiler"}
     assert len(ours) == 2, "the inventory's own count of this class's rows"
-    assert ours == set(profiler.MENU_GAPS) == set(profiler.LABELS)
-    assert not hasattr(profiler, "MENU_ROWS"), (
-        "neither row runs, so there is no MENU_ROWS and no MENU_COMMAND -- #141's split")
-    assert not hasattr(profiler, "MENU_COMMAND")
+    assert ours == set(profiler.MENU_GAPS) | set(profiler.MENU_ROWS) == set(profiler.LABELS)
+    # ~~neither row runs, so there is no MENU_ROWS and no MENU_COMMAND -- #141's split~~.
+    # [#502](https://github.com/aseeber/PyFiji/issues/502) put one row on each side: the
+    # `_refuse("set")` that stopped `Plots...` stood on `:69-71`, the checkbox group #378
+    # built, and `showDialog` under macro options returns at `:1509-1512` before `pack()` --
+    # so `do_options` runs to `:109` on the arm `command-effects.tsv:137` measured. The
+    # split is #141's and unchanged; which side a row is on is what moved.
+    assert profiler.MENU_ROWS == {"Plots...": "set"}
+    assert profiler.MENU_COMMAND is profiler.Profiler
+    assert set(profiler.MENU_GAPS) == {"Plot Profile"}
 
 
 def test_both_paths_are_still_on_fijis_menu_bar():
@@ -151,7 +164,6 @@ def test_both_paths_are_still_on_fijis_menu_bar():
 
 @pytest.mark.parametrize("label,mechanism", [
     ("Plot Profile", "ij.gui.ProfilePlot"),
-    ("Plots...", "GridBagLayout's column-growth pass"),
 ])
 def test_each_row_names_a_mechanism_the_survey_recognises(label, mechanism):
     """`command_survey.mechanism_named` on the sentence the row's door raises.
@@ -166,6 +178,12 @@ def test_each_row_names_a_mechanism_the_survey_recognises(label, mechanism):
     the widget**, so the sentence names one entry and the ordering no longer decides
     anything here. The pairing stays, because what it asserts is the row's *floor* and that
     is exactly what moved.
+
+    **And then [#502](https://github.com/aseeber/PyFiji/issues/502) removed the second row
+    from the table altogether**, by measuring that the floor #378 left it on is a wall in
+    front of a click and not in front of the cell. One pair left, which is the parametrise
+    doing its job: the surviving case is the one whose mechanism is still between its row
+    and its cell.
     """
     assert cs.mechanism_named(profiler.MENU_GAPS[label]) == mechanism
 
@@ -235,8 +253,18 @@ def test_neither_mechanism_is_new_vocabulary():
     # The retired name is asserted absent so this test fails if it ever comes back without a
     # row.
     assert "GenericDialog.addCheckboxGroup" not in by_mechanism
-    assert {"Set Measurements...", "Plots...", "Analyze Particles..."} <= set(
-        by_mechanism["GridBagLayout's column-growth pass"])
+    # **And the sideways move was wrong for all three**, which
+    # [#502](https://github.com/aseeber/PyFiji/issues/502) measured by driving each of the
+    # seven labels on that name through `executer.run` with the sweep's own options string.
+    # `GenericDialog.showDialog` returns at `:1509-1512` before `pack()`, so none of the
+    # three was ever behind a layout on the arm its cell records: `Plots...` and
+    # `Set Measurements...` were behind untranscribed tails of their own methods, and
+    # `Analyze Particles...` behind its own `showDialog` and then its analysis. The name is
+    # retired, which is what this assertion now says. The reading above stands as the
+    # history: a paid widget did not move its four rows together, and three of the four
+    # landed on a name that turned out not to be a floor at all.
+    assert "GridBagLayout's column-growth pass" not in by_mechanism
+    assert "Plots..." not in cs.live_refusals(), "the row runs"
     assert "Calibration Bar..." in by_mechanism["ImagePlus.flatten"]
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
@@ -337,49 +365,94 @@ def test_arrange_grids_docstring_now_says_the_cause_was_not_necessary():
 # 3. The row's own door, and what it does not write
 # ---------------------------------------------------------------------------
 
-def test_the_row_refuses_by_name_at_the_layout():
-    """A click. `executer` raises the `MENU_GAPS` sentence and the class raises the same one.
+def test_a_click_on_this_row_raises_in_the_layout_and_a_macro_does_not():
+    """~~A click. `executer` raises the `MENU_GAPS` sentence and the class raises the same
+    one.~~
 
-    Both doors, because `_refuse` exists to keep them from drifting: `MENU_GAPS` hands its
-    value to `NeedsMechanism` and the method body wraps the same string.
+    **There is no `MENU_GAPS` sentence any more** and the two doors have stopped agreeing,
+    which is [#502](https://github.com/aseeber/PyFiji/issues/502)'s finding rather than a
+    regression: `do_options` runs to its last statement under macro options and raises in
+    `generic_dialog.arrange_grid` without them. Both are asserted, because the whole of the
+    ticket is that these are two different arms and the row had been filed under the one
+    its reference never took.
 
-    **The name in the match moved with [#378](https://github.com/aseeber/PyFiji/issues/378)**
-    and the statement it stops at did not: `doOptions:71` is still where the method returns,
-    and what is missing below it is the layout rather than the widget.
+    The raise is `arrange_grid`'s own sentence and not one this module wrote -- the
+    `_refuse("set")` that used to stand at `:69-71` is gone, so what a click gets is the
+    geometry.
     """
-    with pytest.raises(NotTranscribed, match="column-growth pass"):
-        executer.run("Plots...")
+    generic_dialog.measurer = lambda: crude
+    generic_dialog.show_listener = lambda _gd: None
     with pytest.raises(NotTranscribed, match="column-growth pass") as raised:
-        profiler.Profiler().do_options()
-    assert "Profiler.doOptions:71" in str(raised.value)
-    assert "under every measurer" in str(raised.value)
+        executer.run("Plots...")
+    assert "spanning 2 columns" in str(raised.value)
+    assert "Profiler.doOptions" not in str(raised.value)
+    assert "set" not in profiler.NOT_TRANSCRIBED
 
 
-def test_the_refusal_writes_nothing_where_ij1s_macro_arm_moves_two_statics():
-    """**The cost of stopping at `:71`, stated as the two writes that do not happen.**
+def _eleven():
+    """The eleven settings `doOptions` writes, in `:81-97`'s order — the tuple both tests
+    below read, so a reading added to one cannot be missing from the other."""
+    return (plot_window.no_ticks, plot_window.interpolate, plot_window.list_values,
+            plot_window.get_auto_close(), plot_window.plot_width(),
+            plot_window.plot_height(), plot_window.get_default_font_size(),
+            profile_plot.get_fixed_min(), profile_plot.get_fixed_max(),
+            prefs.vertical_profile, prefs.auto_live_plots)
+
+
+def test_the_measured_arm_moves_the_two_statics_both_committed_readings_name():
+    """~~The cost of stopping at `:71`, stated as the two writes that do not happen.~~
+    **The two writes, happening** — #150's landing rule for this row.
 
     ij1's measured arm moves exactly two `PlotWindow` statics — `:86` sets `noTicks` false to
     true and `:96` sets `interpolate` true to false, both because `getNextBoolean` discards a
-    checkbox's default under macro options. `:71` is two statements above `showDialog` and
-    eleven lines above the method's first assignment, so a PyFiji click leaves all eleven
-    settings alone. Asserted rather than assumed, because a transcription that reached the
-    writes by skipping the widget would pass everything else in this file.
+    checkbox's default under macro options.
+    [#502](https://github.com/aseeber/PyFiji/issues/502) transcribed `:73-109` and this is
+    the arm reproducing them, driven through `executer.run` with the options string
+    `tools/command_effects.js` uses (`:517`).
+
+    **Nine of the eleven do not move and that is the sharper half.** `plotWidth`,
+    `plotHeight` and the font size are re-read off the dialog's own fields and written back
+    unchanged; `listValues` and `autoClose` were already false; the y-axis pair goes to
+    `(0.0, 0.0)` through `:104-106` because `fixedScale` comes back false and
+    `wasFixedScale` was false too. So the cell being `-` is consistent with the row doing its
+    whole job, which is why the statics and not a digest are the oracle here.
     """
-    before = (plot_window.no_ticks, plot_window.interpolate, plot_window.list_values,
-              plot_window.get_auto_close(), plot_window.plot_width(),
-              plot_window.plot_height(), plot_window.get_default_font_size(),
-              profile_plot.get_fixed_min(), profile_plot.get_fixed_max(),
-              prefs.vertical_profile, prefs.auto_live_plots)
-    with pytest.raises(NotTranscribed):
-        profiler.Profiler().do_options()
-    after = (plot_window.no_ticks, plot_window.interpolate, plot_window.list_values,
-             plot_window.get_auto_close(), plot_window.plot_width(),
-             plot_window.plot_height(), plot_window.get_default_font_size(),
-             profile_plot.get_fixed_min(), profile_plot.get_fixed_max(),
-             prefs.vertical_profile, prefs.auto_live_plots)
-    assert before == after
+    executer.register_menu_rows()
+    # See `tests/test_printer.py`'s note on the same two lines: both are process-wide, this
+    # module's `_clean` clears them after rather than before, and an earlier module's
+    # refusal is still standing when this test starts.
+    IJ.logs.clear()
+    macro.reset_abort()
+    before = _eleven()
     assert before == (False, True, False, False, 600, 340, 14, 0.0, 0.0, False, False), (
-        "ij1's own declarations, and the two the macro arm would have moved are the first two")
+        "ij1's own declarations, and the two the macro arm moves are the first two")
+    threading.current_thread().name = "Run$_test_profiler"
+    macro.set_options("path=x.tif", threading.current_thread())
+    try:
+        executer.run("Plots...")
+    finally:
+        macro.set_options(None, threading.current_thread())
+    after = _eleven()
+    assert after == (True, False, False, False, 600, 340, 14, 0.0, 0.0, False, False)
+    assert (before[0], after[0]) == (False, True), "noTicks, Profiler.java:86"
+    assert (before[1], after[1]) == (True, False), "interpolate, Profiler.java:96"
+    assert IJ.logs == [] and macro.aborted() is False
+
+
+def test_a_click_still_writes_nothing_because_it_cannot_reach_a_write():
+    """The other arm, and the half of the old assertion that survives.
+
+    Every assignment in `doOptions` is below `showDialog` at `:73`, and a click raises inside
+    it — so the eleven are untouched for ij1's reason rather than for a refusal PyFiji wrote.
+    That is the same shape `tests/test_printer.py` ended up with on the same commit, on a
+    different class.
+    """
+    generic_dialog.measurer = lambda: crude
+    generic_dialog.show_listener = lambda _gd: None
+    before = _eleven()
+    with pytest.raises(NotTranscribed, match="column-growth pass"):
+        profiler.Profiler().do_options()
+    assert _eleven() == before
 
 
 def test_the_two_writes_pyfiji_misses_are_the_two_both_committed_readings_name():

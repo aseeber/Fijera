@@ -834,9 +834,16 @@ def test_the_entry_falls_by_eight_and_the_classs_group_by_nine():
     for sentence in live.values():
         name = cs.mechanism_named(sentence)
         ranked[name] = ranked.get(name, 0) + 1
-    assert ranked[MECHANISM] == 23
+    # **23 when this ticket landed and 22 since
+    # [#499](https://github.com/aseeber/PyFiji/issues/499)**, which built
+    # `ij.plugin.frame.PlugInDialog` -- the entry's fourth window class, and one its group of
+    # six had nothing to do with this class. The *difference* below is what belongs to this
+    # ticket, so it is written as a subtraction from the entry's size at raising time rather
+    # than as a second literal, and 31 is the figure that would move if somebody re-ran
+    # history.
+    assert ranked[MECHANISM] == 22
     assert max(ranked.values()) == ranked[MECHANISM], "still the largest entry"
-    assert 31 - ranked[MECHANISM] == 8, "the entry"
+    assert 31 - ranked[MECHANISM] == 9, "the entry, plus #499's one"
     group = [label for label, sentence in live.items() if KLASS in sentence]
     assert 10 - len(group) == 9, "the class's group"
     # The one that left the group without leaving the queue at all.
@@ -865,13 +872,28 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     assert "Edit..." not in live
     assert "Startup Macros..." in live
     assert "Interactive Interpreter..." in live
-    # **126 when this ticket landed, 120 after
-    # [#494](https://github.com/aseeber/PyFiji/issues/494)'s six `File ▸ Save As` rows and
-    # 117 after [#501](https://github.com/aseeber/PyFiji/issues/501)'s three**, none of which
-    # this class has anything to do with. The figure is a whole-queue total, so it moves under
-    # any landing; what belongs to *this* ticket is the seven absences above and the two
-    # survivals, and those are asserted by name for exactly that reason.
-    assert len(live) == 117
+    # **126 when this ticket landed and 119 since
+    # [#494](https://github.com/aseeber/PyFiji/issues/494) and
+    # [#499](https://github.com/aseeber/PyFiji/issues/499)**, which freed six `File ▸ Save As`
+    # rows and one `Image ▸ Color` row this class has nothing to do with. The figure is a
+    # whole-queue total, so it moves under any landing; what belongs to *this* ticket is the
+    # seven absences above and the two survivals, and those are asserted by name for exactly
+    # that reason.
+    #
+    # **113 since [#502](https://github.com/aseeber/PyFiji/issues/502)**, which took six more
+    # labels out on a measurement rather than on a build:
+    # `GenericDialog.showDialog` returns at `:1509-1512` before `pack()`, so the layout pass
+    # seven sentences named gates no committed cell. Nothing in that landing touches this
+    # class, which is the sentence above holding a third time.
+    #
+    # **109 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, four more and all four
+    # because they run: three `File ▸ Show Folder` rows and `File ▸ Save As ▸ Image
+    # Sequence... `, on the ten `IJ.getDirectory` arms that gated them. Nothing in that
+    # landing touches this class either, which is the sentence above holding a fourth
+    # time — and the fourth is the one that makes the point about the *figure* rather
+    # than about this class: a whole-queue total has now moved under four consecutive
+    # landings none of which this file knows anything about.
+    assert len(live) == 106
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -896,7 +918,12 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # clauses above it do not have, since `used <= declared` is a property rather than a
     # total. Kept as a number anyway, because it is the only thing here that would notice a
     # name being declared and then never used.
-    assert len(declared) == 43
+    # **44 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, one retired and two declared:
+    # `IJ.getDirectory's unbuilt arms` was paid, `ij.io.DirectoryChooser` took the one
+    # of its seven labels that had never belonged to it, and `the JVM's own property
+    # table` is the sharper sentence for another. A net +1 covering three different
+    # movements, which is what this pin exists to make somebody look at.
+    assert len(declared) == 44
 
 
 # ===========================================================================
@@ -917,14 +944,23 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     does not move is not evidence that nothing moved, which is #493's finding read here as a
     reason to name both sides rather than to leave the constant alone.
     """
-    # **`MODULES` was 255 when this ticket landed and is 259 since
-    # [#494](https://github.com/aseeber/PyFiji/issues/494)**, which added four writer modules
-    # in `File ▸ Save As`. The other two constants are unmoved across both commits and for
-    # two different reasons — here an exact cancellation, there nothing arriving or leaving at
-    # all — which is the ledger in `tools/port_barrier.py` and not this test's to restate.
-    assert port_barrier.MODULES == 259
+    # **`MODULES` was 255 when this ticket landed and is 261 since
+    # [#494](https://github.com/aseeber/PyFiji/issues/494) and
+    # [#499](https://github.com/aseeber/PyFiji/issues/499)**, which added four writer modules
+    # in `File ▸ Save As` and two window modules in `Image ▸ Color`. The other two constants
+    # were unmoved across this ticket and #494 and **disagree across #499**, which is the one
+    # thing the three literals together can say that none of them can alone: `REFUSING_DEFS`
+    # holds at 295 because `color_picker._refuse` left as `WindowManager.get_frame`'s raise
+    # arrived, and `WHOLE_BODY_REFUSALS` falls because only the departing one was a whole
+    # body. The ledger is in `tools/port_barrier.py` and is not this test's to restate.
+    # **262 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, which adds
+    # `ij1/system_properties.py` — a ruling rather than a transcription, and the first
+    # module in `src/pyfiji` to arrive with neither a `raise NotTranscribed` nor an ij1
+    # source behind it. Both refusal pins stayed where they were on that landing, which
+    # had not happened before: see that ledger's own entry.
+    assert port_barrier.MODULES == 262
     assert port_barrier.REFUSING_DEFS == 295
-    assert port_barrier.WHOLE_BODY_REFUSALS == 98
+    assert port_barrier.WHOLE_BODY_REFUSALS == 97
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -932,14 +968,23 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     named absence, which is what a landing of seven rows over a class with seven named
     absences moves.
 
-    **133 -> 134 here and 134 -> 140 at
-    [#501](https://github.com/aseeber/PyFiji/issues/501)**, and the second move is a reading of
-    the first: this ticket's +1 against seven freed rows was the *insensitive* case, and that
-    one's +6 against three is the opposite one — five of its six are `ij1/commands.py` entering
-    the population on a single new sentence, and three of those rows have run since #15, #43
-    and #93. A whole-tree bound moves under any landing; the one this ticket owns is the +1 and
-    the reason for it, which is why that reason is the docstring above and not the number."""
-    assert silent_arms.ROW_EXPOSURE == 140
+    **134 when this ticket landed, 135 since
+    [#499](https://github.com/aseeber/PyFiji/issues/499)** — whose one freed row brings its
+    whole module into the bound where this ticket's seven brought none, the two readings this
+    ledger needs side by side — **and 141 since
+    [#502](https://github.com/aseeber/PyFiji/issues/502)**, which is a third reading and the
+    largest move this bound has had. Six labels left `MECHANISM_GAPS` there and five of their
+    modules go on declaring absences, so six rows join the blind spot in one commit while the
+    queue falls by six labels: the first time those two figures have moved by the same number
+    in opposite directions — **and 151 since
+    [#501](https://github.com/aseeber/PyFiji/issues/501)**, whose +6 against three freed
+    rows is mostly `ij1/commands.py` entering the population on a single new sentence.
+    `tools/silent_arms.py` carries all four.
+    """
+    # **145 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, and by exactly the four
+    # labels it freed — the cleanest specimen this bound has of its own arithmetic,
+    # against the seven-freed-one-risen this test's own ticket recorded.
+    assert silent_arms.ROW_EXPOSURE == 151
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
@@ -952,6 +997,13 @@ def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():
     """
     asset = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
     assert asset.is_file()
+    # **#499 re-derived this asset and it came back byte-identical**, where this ticket moved
+    # the `sealed` reading. The difference is which side of PyFiji's barrier the built class
+    # sits on: `ij.plugin.frame.Editor` is reached from `ij.plugin.Compiler` and
+    # `ij.plugin.NewPlugin` inside ij1's own graph, and `ij.plugin.frame.ColorPicker` is a
+    # leaf nothing in ij1 calls — so freeing its row moved no walk. That is the same clause
+    # `mechanism_reach --check` used to refuse `StackEditor.convertStackToImages` as a
+    # mechanism name, read here as an arithmetic instead of as a refusal.
     assert mechanism_reach.digest(asset.read_text(encoding="utf-8")) == mechanism_reach.DIGEST
     assert MECHANISM not in mechanism_reach.NARROW, (
         "the entry this ticket paid is the broadest there is, not a narrow one")

@@ -201,6 +201,43 @@ def get_auto_close() -> bool:
     return _auto_close
 
 
+#: The three writers `Edit ▸ Options ▸ Plots...` needs, added by
+#: [#502](https://github.com/aseeber/PyFiji/issues/502) when `Profiler.doOptions:81-88`
+#: became reachable. **ij1 has no setters for these** — `Profiler` assigns the public statics
+#: directly (`PlotWindow.plotWidth = w`) — so these three are PyFiji's, and they exist for
+#: one reason: the fields are private here because they are lazy, and a caller writing
+#: `_plot_width` without the load would satisfy `_loaded`'s `is None` test and strand
+#: `_plot_height`, `_default_font_size` and `_auto_close` *unread for the life of the
+#: process*. `set_default_font_size` above already had to call `_loaded()` for the same
+#: reason and is the shape these follow. The one thing they must not do is clamp: ij1's
+#: floor of 9 is `setDefaultFontSize`'s own and `Profiler`'s `MIN_FRAMEWIDTH` clamp belongs
+#: to the caller, so a setter that defended itself here would apply a rule twice.
+def set_plot_width(width: int) -> None:
+    """`PlotWindow.plotWidth = w` — `Profiler.java:81`. See the note above."""
+    _loaded()
+    global _plot_width
+    _plot_width = width
+
+
+def set_plot_height(height: int) -> None:
+    """`PlotWindow.plotHeight = h` — `Profiler.java:82`. See the note above."""
+    _loaded()
+    global _plot_height
+    _plot_height = height
+
+
+def set_auto_close(state: bool) -> None:
+    """`PlotWindow.autoClose = ...` — `Profiler.java:87`. See the note above.
+
+    The field is a *bit* of `prefs.PLOT_OPTIONS` on the way in (`:107`) and a plain boolean
+    on the way out: ij1 writes the static and `Prefs.savePreferences` re-packs the bit at
+    shutdown, which PyFiji does not do and `prefs`' own docstring names.
+    """
+    _loaded()
+    global _auto_close
+    _auto_close = state
+
+
 def reset() -> None:
     """Not ij1's. A class loaded once has no reset and tests need one.
 

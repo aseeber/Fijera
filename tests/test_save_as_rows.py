@@ -50,8 +50,8 @@ import pytest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools"))
 import command_survey as cs                                         # noqa: E402
 
-from pyfiji.ij1 import executer, stack_writer, text_writer, writer   # noqa: E402
-from pyfiji.ij1.ij import unbuilt_directory_arm                      # noqa: E402
+from pyfiji.ij1 import executer, prefs, stack_writer, text_writer, writer  # noqa: E402
+from pyfiji.ij1.ij import NAMED_DIRECTORY_TITLES, get_directory      # noqa: E402
 from pyfiji.ij1.shortfall import NotTranscribed                      # noqa: E402
 from pyfiji.ij1.window_manager import WindowManagerState             # noqa: E402
 
@@ -83,15 +83,26 @@ def line_of(text, n):
     return text.split("\n")[n - 1]
 
 
+#: The one of the two that still refuses. **This file was written for two rows that were
+#: alike and they came apart at [#500](https://github.com/aseeber/PyFiji/issues/500)**: the
+#: `IJ.getDir("downloads")` arm `Image Sequence... ` stopped on was built, and nothing else
+#: on its measured path was missing, so that row runs and `Text...` does not. Every
+#: assertion about a refusal is keyed on this rather than on `OURS`, so the ones that are
+#: about the *pair* — the labels, the cells, the macro fork — keep both.
+REFUSING = {"Text...": text_writer}
+
+
 # --------------------------------------------------------------- 1. the two rows are answered
 def test_both_rows_are_registered_and_each_is_answered_by_its_own_module():
     claimed = executer._register_command_modules()
     for label, module in OURS.items():
         assert claimed[label] == module.__name__
+    for label, module in REFUSING.items():
         assert executer.MECHANISM_GAPS[label] == module.NOT_TRANSCRIBED_SENTENCE
+    assert "Image Sequence... " not in executer.MECHANISM_GAPS
 
 
-@pytest.mark.parametrize("label", sorted(OURS))
+@pytest.mark.parametrize("label", sorted(REFUSING))
 def test_a_click_refuses_rather_than_running(label):
     executer._register_command_modules()
     factory, arg = executer.COMMANDS[label]
@@ -101,43 +112,70 @@ def test_a_click_refuses_rather_than_running(label):
     assert not executer.is_built(factory, label)
 
 
-@pytest.mark.parametrize("label", sorted(OURS))
+def test_the_sequence_row_is_registered_as_built():
+    """The other half of the test above, for the row that left it.
+
+    `executer.is_built` reads `BUILT_LABELS`, and `stack_writer`'s is a one-element tuple
+    equal to `MENU_ROWS` — which is the case where the two can diverge without anybody
+    noticing, so both are read."""
+    executer._register_command_modules()
+    factory, arg = executer.COMMANDS["Image Sequence... "]
+    assert factory is stack_writer.StackWriter
+    assert arg == stack_writer.MENU_ROWS["Image Sequence... "]
+    assert executer.is_built(factory, "Image Sequence... ")
+    assert not hasattr(stack_writer, "MENU_GAPS")
+
+
+@pytest.mark.parametrize("label", sorted(REFUSING))
 def test_the_class_door_and_the_row_door_say_the_same_sentence(label):
     """`avi_reader._refuse`'s contract — one raiser, so the two cannot drift apart."""
-    module = OURS[label]
+    module = REFUSING[label]
     executer._register_command_modules()
-    klass = module.StackWriter if module is stack_writer else module.TextWriter
     with pytest.raises(NotTranscribed) as through_the_class:
-        klass().run("")
+        module.TextWriter().run("")
     with pytest.raises(NotTranscribed) as through_the_row:
         executer.NeedsMechanism().run(executer.MECHANISM_GAPS[label])
     assert str(through_the_class.value) == str(through_the_row.value)
 
 
-@pytest.mark.parametrize("label", sorted(OURS))
+@pytest.mark.parametrize("label", sorted(REFUSING))
 def test_each_refusal_names_exactly_one_declared_mechanism(label):
     """The vocabulary is closed and its patterns are disjoint over live refusals, so a
     sentence matching none makes `--pane mechanism` red and one matching two is ambiguous."""
-    sentence = OURS[label].NOT_TRANSCRIBED_SENTENCE
+    sentence = REFUSING[label].NOT_TRANSCRIBED_SENTENCE
     matched = [name for name, pattern in cs.MECHANISM_NAMES if re.search(pattern, sentence)]
     assert len(matched) == 1, matched
 
 
-def test_the_two_rows_wait_on_two_names_the_vocabulary_already_had():
-    """**Neither row cost a new mechanism name**, which is this ticket's shape. Derived by
-    naming the two and asserting they are not new, rather than by asserting a count that
-    every future mechanism would have to move."""
+def test_the_surviving_row_waits_on_a_name_the_vocabulary_already_had():
+    """**Neither row cost a new mechanism name**, which was #333's shape, and the half of
+    that still standing is `Text...`. Derived by naming it and asserting it is not new,
+    rather than by asserting a count that every future mechanism would have to move."""
     named = {label: [n for n, p in cs.MECHANISM_NAMES
-                     if re.search(p, OURS[label].NOT_TRANSCRIBED_SENTENCE)][0]
-             for label in OURS}
-    assert named == {"Image Sequence... ": "IJ.getDirectory's unbuilt arms",
-                     "Text...": "a non-image top-level window"}
+                     if re.search(p, REFUSING[label].NOT_TRANSCRIBED_SENTENCE)][0]
+             for label in REFUSING}
+    assert named == {"Text...": "a non-image top-level window"}
 
 
-def test_neither_module_declares_a_running_row():
-    for module in OURS.values():
+def test_the_write_loops_sentence_is_not_a_live_refusal_and_still_names_one_thing():
+    """`stack_writer.NOT_TRANSCRIBED_SENTENCE` survives the row leaving the queue, because
+    `StackWriter.run` still raises at `:83` on a machine where the folder exists. **No label
+    carries it**, so `test_the_patterns_are_disjoint_over_every_live_refusal` never sees it
+    — which is exactly why it is graded here: a sentence outside every oracle is the shape
+    #289 found eighteen of."""
+    assert stack_writer.NOT_TRANSCRIBED_SENTENCE not in executer.MECHANISM_GAPS.values()
+    assert "IJ.saveAs" in stack_writer.NOT_TRANSCRIBED_SENTENCE
+    matched = [n for n, p in cs.MECHANISM_NAMES
+               if re.search(p, stack_writer.NOT_TRANSCRIBED_SENTENCE)]
+    assert matched == [], (
+        "a dead sentence matching a live name would file a row that does not exist")
+
+
+def test_only_the_refusing_module_declares_no_running_row():
+    for module in REFUSING.values():
         assert getattr(module, "MENU_ROWS", None) is None
         assert getattr(module, "MENU_COMMAND", None) is None
+    assert stack_writer.MENU_COMMAND is stack_writer.StackWriter
 
 
 # ------------------------------------------------------------------ 2. the labels are ij1's
@@ -181,9 +219,11 @@ def test_every_downloads_site_in_the_tree_is_inside_a_prefs_get_argument():
 
 
 @needs_tree
-def test_the_row_stops_on_the_third_statement_of_its_dialog():
-    """`:186` is reached and `:189` is not: the two statements between them are a test and an
-    assignment on `Macro`, which this port builds."""
+def test_the_dialogs_third_statement_is_the_one_the_arm_was_under():
+    """`:186` to `:189`: a test and an assignment on `Macro`, then the `Prefs.get` whose
+    default is `IJ.getDir("downloads")`. The row stopped here from #333 to
+    [#500](https://github.com/aseeber/PyFiji/issues/500); the statements are asserted the
+    same way either side of that, because what they *are* did not change."""
     text = java("plugin/StackWriter.java")
     assert "Macro.getOptions()" in line_of(text, 186)
     assert "Macro.setOptions" in line_of(text, 188)
@@ -195,14 +235,25 @@ def test_the_row_stops_on_the_third_statement_of_its_dialog():
 
 
 @needs_tree
-def test_the_arm_is_still_unbuilt_and_the_sentence_still_comes_from_one_place():
-    """If somebody builds `IJ.getDirectory('downloads')` this goes red, which is the point:
-    the row's refusal would then be false and `docs/wayfinder/save-as-rows.md` §6 is the
-    reading that has to move with it."""
-    needs = unbuilt_directory_arm(stack_writer.DIRECTORY_ARM)
-    assert needs is not None
-    assert needs in stack_writer.NOT_TRANSCRIBED_SENTENCE, (
-        "the clause saying what an arm needs lives in ij._UNBUILT_ARMS and nowhere else")
+def test_the_arm_is_built_and_the_preference_default_is_the_expression_ij1_writes():
+    """**This test is the inverse of the one it replaces**, and the one it replaces said so:
+    *"If somebody builds `IJ.getDirectory('downloads')` this goes red, which is the point."*
+    [#500](https://github.com/aseeber/PyFiji/issues/500) built it and it went red on the
+    commit that did, which is a ratchet firing in the direction it was written for.
+
+    What it asserts now is the thing that could go wrong instead: the arm answers, and
+    `prefs.SAVE_SEQUENCE_DIR`'s default is **composed** from it rather than being a path
+    this repo typed. The two halves of `:189`'s expression are graded separately — the
+    directory against `IJ.getDirectory`, the folder name against `StackWriter.java:189`
+    itself — so neither can drift into the other."""
+    assert stack_writer.DIRECTORY_ARM in NAMED_DIRECTORY_TITLES
+    directory = get_directory(stack_writer.DIRECTORY_ARM)
+    assert directory is not None and directory.endswith(("/", "\\"))
+    assert (prefs.SAVE_SEQUENCE_DIR.default
+            == directory + stack_writer.DEFAULT_FOLDER_NAME)
+    #: and no path this repo typed: the only literal in it is the folder name, which
+    #: `test_the_dialogs_third_statement_is_the_one_the_arm_was_under` grades against `:189`.
+    assert stack_writer.DEFAULT_FOLDER_NAME not in directory
 
 
 # ------------------------------------------------ 4. one submenu, one wall, two rows in front
@@ -382,8 +433,9 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # test, so an editor always becomes the front window, which is `ij1/results_table.show`'s
     # case rather than `ui/text_window`'s. Three callers, three different guard readings, and
     # the list is sorted by path so a fifth arrives in place.
-    #
-    # **Two more through the public door with
+    assert callers == ["ij1/image_window.py", "ij1/results_table.py", "ui/editor.py",
+                       "ui/image_window.py", "ui/plug_in_dialog.py", "ui/plug_in_frame.py",
+                       "ui/text_window.py"]
     # [#501](https://github.com/aseeber/PyFiji/issues/501), and both write `None`** — which is
     # a use of this field none of the four above has. `WindowManager.java:403` is
     # `setWindow(null)` at the bottom of `removeWindow`, *outside* its `if (index>=0)`, so it

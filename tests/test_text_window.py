@@ -1005,26 +1005,35 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # where the method it flipped is one the same commit built and measured. The two
     # `FileSaver` arms are the plain case: both really do reach a refusal, at the four
     # formats `_refuse_format` still answers for.
-    # **690 -> 693 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, three methods,
-    # and all three are **new** — `ADDED 4, REMOVED 0, MOVED 0`, the first landing in this
-    # ledger where nothing already counted changed verdict at all. The three are
-    # `ImageWindow.close`, `Commands.close` and `Commands.close_image`, and they read
-    # `refuses` while the two menu rows they answer **run**: the close's `:428-445` save
-    # prompt is transcribed as a refusal (`image_window.raise_save_prompt`) on an arm
-    # `image_window.HAS_APPLICATION` makes unreachable, and a census that answers per method
-    # cannot see that no input takes it. That is the `LUT_Editor` reading above arriving on
-    # three methods at once and from the other direction: there a *built* row's entry point
-    # was a refusal because one arm raises; here it is because a dead arm does.
+    # **690 -> 696 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, six methods,
+    # and the pair of figures below moves by seven the other way -- the largest both-sided move
+    # this pin has recorded and the first where the two counts disagree in *size* rather than
+    # cancelling. Thirteen methods arrive with `ui/plug_in_dialog.py`, `ui/color_picker.py` and
+    # a rewritten `ij1/color_picker.py`, and the six that land here are the ones that reach
+    # `roi_defaults_dialog.get_color_name`'s `colors2` raise: `color_to_string`, `initial_hex`,
+    # `ColorPickerWindow.__init__` and the chain behind them, plus `WindowManager.get_frame`,
+    # which is the only *new* refusal anybody wrote.
     #
-    # Worth separating from the `--check` pins, which did **not** move: `REFUSING_DEFS` and
-    # `WHOLE_BODY_REFUSALS` hold at 295 and 98 because `stack_editor.convert_stack_to_images`
-    # stopped being a whole-body raise on the same commit that added
-    # `image_window.raise_save_prompt`. So one landing moves this figure by three and that
-    # pair by zero, and neither number is wrong.
-    assert census["refuses"] == 693, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **Five of the six are the walk over-approximating and it is worth saying which way.**
+    # `color_to_string` passes `None` as the default name, so `get_color_name`'s
+    # `default_name and default_name[0].isupper()` is false on every call this tree can make
+    # and the raise is unreachable *through this caller* -- which is the same static
+    # over-approximation as the name fallback the two entries above record, arriving for the
+    # first time through an **argument** rather than through a resolver. `port_barrier`'s own
+    # docstring is where that is ruled: this census is a candidate set and not a verdict.
+    # **696 -> 698 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, and it is the first
+    # entry in this pair where the two figures move by *different* amounts with no method
+    # crossing between them: two refusing methods arrive (`AVI_Reader.show_dialog` and the
+    # `_refuse` under it reaching further) against nine built ones. The ten
+    # `IJ.getDirectory` arms that ticket paid were never `def`s at all — ten dict keys and
+    # one `raise` at the end of one chain — which is why `tools/port_barrier.py`'s own
+    # ledger records both of *its* pins unmoved while this census moves. Two instruments
+    # counting refusals, one by `def` and one by method, disagreeing on a landing is the
+    # distinction the pair exists to show.
+    assert census["refuses"] == 701, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
-                                      "and 693 at #501 with three new methods and no move")
+                                      "696 at #499, 698 at #500, and 701 at #501")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1037,14 +1046,22 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # of this pair, two on the true side and one on the artefact's, which is the sharpest
     # single-class illustration of the fallback the pair has recorded — #493's two moves
     # cancelled across classes and this one splits within one.
-    # **716 -> 717 with [#501](https://github.com/aseeber/PyFiji/issues/501)**, and the one
-    # method is `ImagePlus.flush` — the only one of that landing's four arrivals with no
-    # refusal under it, where the other three all reach `raise_save_prompt`. So the pair reads
-    # +1/+3 on a landing with no moves at all, which is a shape neither figure had recorded:
-    # every previous entry here is a method changing sides.
-    assert census["built"] == 717, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **716 -> 720 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, four methods
+    # net against six on the other side, and no method moved *between* the two columns at all:
+    # thirteen arrived and one left (`color_picker._refuse`, whose row now runs). So this is the
+    # first entry in the pair where both figures move and neither records a flip -- every
+    # earlier one was a method crossing from `refuses` to `built`, or two of them cancelling.
+    # What the pair measures here is a class's whole surface arriving at once, split by whether
+    # the barrier walk can reach a raise from it.
+    # **720 -> 722 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, two methods, and both
+    # are dialogs that stopped being refusals rather than methods that arrived: `ij1/
+    # stack_writer.py`'s `show_dialog` and `run` run end to end on the arm the reference
+    # took. `avi_reader.show_dialog` arrives on the *other* side in the same commit, which
+    # is why this pair reads +2/+2 for a ticket whose whole subject was ten expressions in
+    # a third file.
+    assert census["built"] == 723, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
-                                    "and 717 at #501 with ImagePlus.flush")
+                                    "720 at #499, 722 at #500, and 723 at #501")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1097,8 +1114,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # because the name it paid was standing in front of five stopping points nobody had
     # written down, and #494 only removes because the five it pays were standing in front of
     # nothing. An asset that grows on a landing says the vocabulary was hiding something.
-    assert len(by) == 43, ("44 at #378, 48 at #493 (one retired, five declared), "
-                           "43 at #494 (five retired, none declared)")
+    # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, one retired and two
+    # declared, and it is the third shape: not a growth (#493, a name standing in front of
+    # five unwritten stopping points) and not a subtraction (#494, names standing in front
+    # of nothing), but a **dispatcher** coming apart. The retired entry's site was
+    # `ij.IJ.getDirectory`, one node all ten arms went through, so its readings were
+    # readings of the dispatch and ruled out 17 rows of 422 — the weakest in the asset
+    # outside `class`. The two replacing it rule out 332 and 421. A site set over a
+    # dispatcher cannot tell its arms apart, so there was nothing to split until the arms
+    # were built.
+    assert len(by) == 44, ("44 at #378, 48 at #493 (one retired, five declared), "
+                           "43 at #494 (five retired, none declared), "
+                           "44 at #500 (one retired, two declared)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1106,7 +1133,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # single dispatcher. `ij.io.ImageWriter` is the fifth and was never in this set: its site
     # is inside its own class, so the walk had something to seal. The subtraction therefore
     # falls one short of the table's, and that one is the same control `NARROW` names.
-    assert len(flat) == 12, "sealed still discriminates on 31 of the 43"
+    # **12 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, and the one that joins is
+    # `the JVM's own property table`, whose site is `JavaProperties.doFullDump` — a
+    # private method with one caller, so the walk reaches it from one row and seals
+    # nothing. Its sibling `ij.io.DirectoryChooser` is **not** flat (85/337, the same
+    # reading the retired dispatcher had), so one ticket added one of each, which is
+    # the paragraph above's distinction holding a second time: whether an entry is
+    # flat is a property of where its site sits, not of the mechanism's size.
+    assert len(flat) == 13, "sealed still discriminates on 31 of the 44"
     assert by[MECHANISM]["sealed"] == (362, 60)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"

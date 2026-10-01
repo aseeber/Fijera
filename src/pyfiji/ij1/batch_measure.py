@@ -6,6 +6,42 @@ loop that answer feeds (`:12`, `:17-29`). There is no dialog of this class's own
 siblings in this submenu each build a `GenericDialog` first and this one does not, which is
 why it is the only one of the four whose refusal is not the same as theirs.
 
+**THE MECHANISM IT NAMES IS THE CHOOSER NOW, AND #500 IS WHY.** This row refused on
+`IJ.getDirectory`'s unbuilt arms from #321 to
+[#500](https://github.com/aseeber/PyFiji/issues/500), alongside six others, and it was the
+only one of the seven that was **not** waiting on an arm: all ten unbuilt arms were path
+expressions and this title is not in the table at all, so it is the `else` at
+`IJ.java:1904-1910`. #500 built the ten and the name retired; this row's wall was never
+part of it and is unchanged. So the re-filing moves no work and corrects a classification
+that was wrong from the day it was made — *a mechanism is named for what a row waits on*
+(#290), and a row waiting on a dialog filed under a group of path expressions is the same
+defect `command_survey.MECHANISM_NAMES`' `ResultsTable` tightening found in #327, arriving
+from the dispatch side rather than from the regex side.
+
+WHY THE CHOOSER IS NOT BUILT HERE, WITH THE WIDGET SITTING IN THE TREE
+=======================================================================
+`ui/generic_dialog._browse`'s `dir` arm is `QFileDialog.getExistingDirectory`, so PyFiji
+*has* a folder picker and a 133-line class is not a lot of lines. It is still not built,
+for two reasons that are both about ownership rather than cost.
+
+The first is that `DirectoryChooser` is the one arm of `IJ.getDirectory` that is a
+**dialog** rather than a path expression, and `_browse`'s own docstring has the fidelity
+question standing open against it: ij1's is *"Swing's `JFileChooser` under
+`Java2.setSystemLookAndFeel()` ... a Java widget wearing the Windows theme, not the
+shell's own folder picker"*, where Qt's is Qt's, **and nothing measured settles the
+difference**. That is a declared divergence on a Browse button today and would become a
+row's whole recorded behaviour here — `command-effects.tsv:341`'s `dlg=JDialog[Choose a
+Folder]` is the only term that row has besides the throw.
+
+The second is that the class has state of its own that no `_browse` call exercises: a
+macro arm with no `path=` fallback (`:21-24` — unlike `SaveDialog`, which is why a
+harness driving this row by `IJ.run` got a real dialog and twenty times the milliseconds
+of its three siblings), the `setDefaultDirectory` save-and-restore `IJ.getDirectory`
+wraps it in (`:1905`, `:1908`), and `Recorder.recordPath` on the way out (`:122`). A
+chooser built to make one row green would skip all three.
+
+So it is a mechanism with a ticket's worth of decisions in it, and this module names it.
+
 WHAT THE COMMITTED CELL DID, AND IT IS THE ONLY ONE OF THE FOUR THAT PUT A WINDOW ON SCREEN
 ==========================================================================================
 `docs/wayfinder/command-effects.tsv:341`, both specimens agreeing:
@@ -70,12 +106,14 @@ NULL_IMAGE_LOG_PREFIX = "IJ.openImage() returned null: "
 #: the reading about what is behind the chooser stays in this module's docstring and never
 #: inside the refusal, which is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule.
 NOT_TRANSCRIBED_SENTENCE = (
-    f"IJ.getDirectory({CHOOSER_TITLE!r}), the else arm at IJ.java:1904-1910 that opens a "
-    "DirectoryChooser and aborts the caller when it is cancelled (:1909) -- "
-    "BatchMeasure.run:12 asks for it as its first statement and the other twenty lines of "
-    "the class are the loop over what it returns, so no part of this row is reachable "
-    "without it; ij1/ij.py builds four of the fourteen titles this method answers by name "
-    "and a title outside that table is a dialog rather than a typo")
+    "ij.io.DirectoryChooser, the 133-line Swing JFileChooser IJ.getDirectory opens for a "
+    f"title outside its table of fourteen (IJ.java:1904-1910) -- {CHOOSER_TITLE!r} is "
+    "BatchMeasure.run:12's and the other twenty lines of the class are the loop over what "
+    "it returns, so no part of this row is reachable without it; the chooser is "
+    "DIRECTORIES_ONLY under Java2.setSystemLookAndFeel with its approve button relabelled "
+    "Select (DirectoryChooser.java:45, :55, :75, :85), its macro arm reads "
+    "Macro.getValue(options, title, null) with no path= fallback (:22-24), and a null "
+    "answer aborts the caller one frame up at IJ.java:1909")
 
 
 def _refuse():

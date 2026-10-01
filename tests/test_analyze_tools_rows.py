@@ -365,8 +365,20 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # by five. The six labels it freed are `File ▸ Save As` rows and none of them was ever
     # behind a window, so this entry has no reason to notice — which is the eleventh time it
     # has not, and the first time the second half of the line moved without it.
-    assert ranked[MECHANISM] == 23
-    assert len(cs.MECHANISM_NAMES) == 43
+    # **23 -> 22 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, which builds
+    # `ij.plugin.frame.PlugInDialog` -- the entry's fourth window class -- and frees one of
+    # the six labels naming it. None of this submenu's three is among them: `Curve Fitting...`
+    # and `Synchronize Windows` name `ij.plugin.frame.PlugInFrame` and `ROI Manager...` names
+    # the entry of `MECHANISM_NAMES` that is itself a row's backing class. So the entry falls
+    # under all three of them for the third time and the claim they pin -- *the queue's largest
+    # entry moves where these rows are not* -- holds through a third window class.
+    assert ranked[MECHANISM] == 22
+    # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
+    # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
+    # `the JVM's own property table`. None of this submenu's three is involved, which
+    # is the fourth time this pin has moved under rows that did not: the claim it holds
+    # is that the vocabulary changes where these rows are not.
+    assert len(cs.MECHANISM_NAMES) == 44
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

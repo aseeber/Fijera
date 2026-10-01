@@ -29,18 +29,6 @@ GenericDialog.addToSameRow	method	422	0	422
 GenericDialog.addToSameRow	guarded	421	1	422
 GenericDialog.addToSameRow	partial	397	25	422
 GenericDialog.addToSameRow	sealed	337	85	422
-GridBagLayout's column-growth pass	name	322	100	422
-GridBagLayout's column-growth pass	class	422	0	422
-GridBagLayout's column-growth pass	method	422	0	422
-GridBagLayout's column-growth pass	guarded	421	1	422
-GridBagLayout's column-growth pass	partial	403	19	422
-GridBagLayout's column-growth pass	sealed	368	54	422
-IJ.getDirectory's unbuilt arms	name	405	17	422
-IJ.getDirectory's unbuilt arms	class	422	0	422
-IJ.getDirectory's unbuilt arms	method	422	0	422
-IJ.getDirectory's unbuilt arms	guarded	421	1	422
-IJ.getDirectory's unbuilt arms	partial	400	22	422
-IJ.getDirectory's unbuilt arms	sealed	337	85	422
 IJ.selectWindow	name	405	17	422
 IJ.selectWindow	class	422	0	422
 IJ.selectWindow	method	422	0	422
@@ -101,6 +89,12 @@ ResultsTable.setDefaultHeadings	method	422	0	422
 ResultsTable.setDefaultHeadings	guarded	421	1	422
 ResultsTable.setDefaultHeadings	partial	397	25	422
 ResultsTable.setDefaultHeadings	sealed	337	85	422
+Toolbar.repaintTool	name	92	330	422
+Toolbar.repaintTool	class	422	0	422
+Toolbar.repaintTool	method	422	0	422
+Toolbar.repaintTool	guarded	421	1	422
+Toolbar.repaintTool	partial	397	25	422
+Toolbar.repaintTool	sealed	337	85	422
 a floating paste selection	name	160	262	422
 a floating paste selection	class	422	0	422
 a floating paste selection	method	422	0	422
@@ -197,6 +191,12 @@ ij.gui.ShapeRoi	method	422	0	422
 ij.gui.ShapeRoi	guarded	421	1	422
 ij.gui.ShapeRoi	partial	397	25	422
 ij.gui.ShapeRoi	sealed	337	85	422
+ij.io.DirectoryChooser	name	90	332	422
+ij.io.DirectoryChooser	class	422	0	422
+ij.io.DirectoryChooser	method	422	0	422
+ij.io.DirectoryChooser	guarded	421	1	422
+ij.io.DirectoryChooser	partial	400	22	422
+ij.io.DirectoryChooser	sealed	337	85	422
 ij.io.FileOpener	name	5	417	422
 ij.io.FileOpener	class	422	0	422
 ij.io.FileOpener	method	422	0	422
@@ -251,6 +251,12 @@ java.awt.print.PrinterJob	method	2	420	422
 java.awt.print.PrinterJob	guarded	2	420	422
 java.awt.print.PrinterJob	partial	2	420	422
 java.awt.print.PrinterJob	sealed	2	420	422
+the JVM's own property table	name	1	421	422
+the JVM's own property table	class	422	0	422
+the JVM's own property table	method	1	421	422
+the JVM's own property table	guarded	1	421	422
+the JVM's own property table	partial	1	421	422
+the JVM's own property table	sealed	1	421	422
 the toolbar's macro-tool slots	name	92	330	422
 the toolbar's macro-tool slots	class	422	0	422
 the toolbar's macro-tool slots	method	422	0	422

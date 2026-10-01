@@ -475,15 +475,19 @@ TRIAGE = (
 #: marker is the instrument that catches it and the only thing it needs is somebody reading it.
 #: Lowered here so the next sentence that trips an idiom costs a decision rather than being
 #: absorbed.
+#: **And 62 again when #501 was merged with main**, because the two landings between its
+#: branch point and its merge (#505, #506) added one `waits on #N` candidate between them, which
+#: main's own census reads as 62 against main's 62. The lowering was right on the tree it was
+#: measured on; the merge is a different tree, and the number is read off it again.
 TRIAGE_ADMITS = {
     _DEFER: 38,
-    "waits on #N": 11,
+    "waits on #N": 12,
     "#N's question": 8,
     _A_LATER: 2,
     "#N will": 2,
     _OPEN_ON: 0,
 }
-TRIAGE_CEILING = 61
+TRIAGE_CEILING = 62
 
 #: Extensions worth reading: `.md` is where three of the five findings were, and `.py`
 #: docstrings are where the other two were.

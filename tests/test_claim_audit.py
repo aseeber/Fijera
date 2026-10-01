@@ -1278,12 +1278,42 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
 
     The planted direction is what makes this a derivation rather than a copy of today's answer.
     """
+    # **FIVE DEPARTURES AT ONCE WITH
+    # [#502](https://github.com/aseeber/PyFiji/issues/502)**, against the one this set had
+    # recorded in its whole history, and the shape is new in both directions: nothing
+    # arrived, and nothing any of the five named was *built*. The ticket measured that
+    # `GenericDialog.showDialog` returns at `:1509-1512` before `pack()`, so the layout
+    # pass six `MENU_GAPS` sentences were filed under gates no committed cell, and the
+    # sentences went with the rows -- four of which now run and two of which are
+    # `an unbuilt arm`.
+    #
+    #     ~~`FF` + `T`~~                        `FFT Options...` runs; the module declares
+    #                                           no `MENU_GAPS` at all now
+    #     ~~`Measure` + `ments`~~               `Set Measurements...` is an unbuilt arm
+    #     ~~`Printer.` + `pageSetup`~~          the row runs
+    #     ~~`Profiler.` + `doOptions`~~         the row runs
+    #     ~~`Particle` + `Analyzer.showDialog`~~  an unbuilt arm
+    #
+    # **Every one of the five was the fourth shape** -- *the refusing class's own name,
+    # appearing in the sentence only inside a citation* -- which the docstring above
+    # introduces at `FFT` and then counts seven more times. So the shape this set was
+    # best populated with is also the one a mis-filing produces most readily: a sentence
+    # that cites where the row stops will name the refusing class whether or not the
+    # citation is on the arm the row is graded by. Four of these five cited a statement
+    # that **works**; `Printer.pageSetup:48` is `enableYesNoCancel`, built by #378, and
+    # `Profiler.doOptions:71` is `addCheckboxGroup`, built by the same ticket.
+    #
+    # #493's lone departure was *named because it works* -- a class the sentence named to
+    # deny it was the gap. These five are the other half of that: a class the sentence
+    # named because the row stopped there, on an arm nothing measures. The set's two
+    # departure causes are therefore the two halves of #290's naming rule, and both of
+    # them arrived as departures rather than as arrivals.
     assert ca.owed_by_a_prose_ruling() == frozenset({
-        "FF" + "T", "GenericDialog." + "show_dialog",
+        "GenericDialog." + "show_dialog",
         "Results" + "Table", "IJ." + "getDirectory",
         "Generic" + "Dialog", "Image" + "Math", "Image" + "Plus",
         "Over" + "lay", "Opt" + "ions", "File" + "Info",
-        "Measure" + "ments", "Comm" + "ands",
+        "Comm" + "ands",
         "Menus." + "installPlugin",
         # **`Menus.` + `getCommands` left with
         # [#493](https://github.com/aseeber/PyFiji/issues/493)**, and it is the **first
@@ -1304,12 +1334,26 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # is **built** and the sixteen columns above it are not. The same name, the same
         # shape, opposite arguments.
         "ResultsTable." + "show",
-        "Profiler." + "doOptions", "ij.gui." + "Profile" + "Plot",
-        "Printer." + "pageSetup",
+        "ij.gui." + "Profile" + "Plot",
         # #321's eight. Spelled in halves like the rest, so this file is not its own hit —
         # `prose_pins`' and `redaction_sweep`'s idiom, and the reason the assertion above can
         # be a literal at all.
-        "Thread" + "Lister.run", "Java" + "Properties.run",
+        # **`Java` + `Properties.run` LEFT with [#500](https://github.com/aseeber/PyFiji/issues/500)**, and
+        # it is the departure the `Menus.getCommands` entry above predicted the shape of
+        # without predicting the cause: the sentence did not go, it was **rewritten**, and
+        # the name went out of it. `JavaProperties.run`'s old refusal opened *"the
+        # system-property table this row is a dump of -- JavaProperties.run's first
+        # statement is show(\"java.version\") at :16"*, where the new one names
+        # `JavaProperties.doFullDump` and `System.getProperties()`. Both sentences are
+        # about the same row and the same class; only one of them spells a method this
+        # repository has a file for.
+        #
+        # So this set can lose a member to a *sharpening*, which neither of the two
+        # departure causes above covers -- #493's was *named because it works* and #502's
+        # five were *named because the row stopped there, on an arm nothing measures*. A
+        # third: **named because the sentence was the best available and a better one does
+        # not need the name.** The row still refuses and the class is still PyFiji's.
+        "Thread" + "Lister.run",
         "Event" + "Listener.run", "Bench" + "mark.analyzeParticles",
         "Control" + "Panel", "Window" + "Manager",
         "Undo." + "setup", "IJ." + "currentMemory",
@@ -1358,7 +1402,27 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # **argument Java evaluates before the call** — so the class is here, the method is
         # here, and what is missing is one of `IJ.getDirectory`'s ten unbuilt arms, which the
         # same sentence names and which this set already holds one entry for.
-        "Prefs." + "get", "Raw." + "run", "Text" + "FileReader.run",
+        #
+        # **`Prefs.` + `get` LEFT with [#500](https://github.com/aseeber/PyFiji/issues/500) and
+        # `AVI_Reader.showDialog` arrived in the same sentence**, which is the first time
+        # one rewrite has moved this set in both directions at once. The paragraph above
+        # is what became false: the thing that refused is no longer *"an argument Java
+        # evaluates before the call"*, because that arm is built -- so `Prefs.get` is out
+        # of the sentence and the method the click now stops in is in it. The new name is
+        # the fourth shape again (`AVI_Reader.showDialog:529`, inside a citation), and
+        # `AVI_Reader` the bare class was already here from #331, so the pair is a class
+        # and one of its methods in this set at once -- #388's two-granularities argument
+        # arriving inside a single sentence rather than across two.
+        "AVI_Reader." + "showDialog",
+        # **`Macro.` + `getValue` arrived with the same ticket**, from
+        # `ij1/batch_measure.py`'s re-filed sentence: `DirectoryChooser`'s macro arm reads
+        # `Macro.getValue(options, title, null)` and has **no `path=` fallback**, which is
+        # the fact that explains why the harness got a real dialog where `SaveDialog` would
+        # have answered silently. `ij1/macro.py` transcribes `getValue`, so the name is
+        # here -- and it is not droppable, because without it the sentence cannot say why
+        # this row of the four in its submenu is the one that cost 1,200 ms.
+        "Macro." + "getValue",
+        "Raw." + "run", "Text" + "FileReader.run",
         # #388's two -- see the docstring. The second is named by the commit that built it.
         # ~~`Stack` + `Editor.convertStackToImages`~~ **left with
         # [#501](https://github.com/aseeber/PyFiji/issues/501)**, which is this set's **fourth**
@@ -1412,7 +1476,7 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # class's own method, one is the fourth shape, and the last two are one sentence
         # naming a class PyFiji has to say what the absent window IS and what it is handed.
         # The ticket's fourth refusal borrows the dialog's own sentence and names no class.
-        "Scale" + "Dialog.run", "Particle" + "Analyzer.showDialog",
+        "Scale" + "Dialog.run",
         "Distri" + "bution", "Float" + "Processor", "ij.gui." + "Image" + "Window",
         # #329's two -- see the docstring. Neither comes from a sentence that ticket wrote
         # about a thing it is short of: one is another module's ruling joining because the
@@ -1462,6 +1526,32 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # a name: a residue member nobody wrote down a reason for is indistinguishable from
             # one nobody noticed.
             "ij.plugin.frame." + "Plug" + "InFrame",
+            # **#499's one, and it is the paragraph above happening a second time to the
+            # sibling class.** `ui/plug_in_dialog.PlugInDialog` is now transcribed and **five**
+            # refusal sentences still name the class it is -- `Brightness/Contrast...`,
+            # `Color Balance...`, `Window/Level...`, `Channels Tool...` and `Threshold...`,
+            # each of whose stopping statement is a `super(title)` call into it. Not one
+            # sentence was rewritten; the class became transcribed underneath them.
+            #
+            # **Six and five is the whole difference between this entry and the one above**,
+            # and it is the measurement rather than the bookkeeping. `PlugInFrame`'s group was
+            # six labels when #406 built it and six still name it; `PlugInDialog`'s was six and
+            # **five** name it, because `Color Picker...` is the one #499 freed. So the two
+            # entries are the same shape with one number apart, and the number is the ticket's
+            # whole output -- which is the clearest thing this set has ever been able to say
+            # about a mechanism landing, and it can say it only because the two classes are
+            # 59 and 61 lines of the same code.
+            #
+            # **What the five sentences say is now imprecise in exactly the way #406's six
+            # are**, and the imprecision is stated rather than repaired: each reads *"a
+            # non-image top-level window for ij.plugin.frame.PlugInDialog, which this class
+            # extends"*, and after #499 the dialog is there while the subclass's window is
+            # not. What `Brightness/Contrast...` is short of is a `ContrastPlot` canvas, four
+            # `java.awt.Scrollbar`s and a worker thread. The queue's name is still right -- a
+            # *window* is what is missing -- and the class the sentence points at is no longer
+            # the thing it lacks. `docs/wayfinder/plug-in-dialog.md` §3 is where the five are
+            # read one at a time.
+            "ij.plugin.frame." + "Plug" + "InDialog",
             # **#356's three, and the third is a shape this set has not had: a class named in
             # a refusal sentence because it WORKS.**
             #

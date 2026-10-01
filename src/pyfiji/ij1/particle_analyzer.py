@@ -147,20 +147,31 @@ CHECKBOX_BITS = (SHOW_RESULTS, EXCLUDE_EDGE_PARTICLES, CLEAR_WORKSHEET,
                  INCLUDE_HOLES, DISPLAY_SUMMARY, OVERLAY, ADD_TO_MANAGER,
                  COMPOSITE_ROIS, RECORD_STARTS)
 
-#: The mechanism this row waits on. One sentence, for `tests/test_command_registry.py`'s
-#: disjointness rule — the reading about the widgets above it is in this module's docstring,
-#: never inside the refusal.
+#: ~~The mechanism this row waits on.~~ What `showDialog` refuses with, and since
+#: [#502](https://github.com/aseeber/PyFiji/issues/502) it is **not** a
+#: `command_survey.MECHANISM_NAMES` name and this row is **not** a `MENU_GAPS` entry: the
+#: sentence named `GridBagLayout's column-growth pass`, and that pass gates a *click*, where
+#: the arm `command-effects.tsv:348` measures goes through `GenericDialog.showDialog`'s macro
+#: return at `:1509-1512` and lays nothing out. What stands between this row and
+#: `img.roi=0:32,32,16,16>none` is the rest of its own class, in two places — `showDialog`
+#: below `:360`, and then `ANALYSIS_ABSENT` in `run(ImageProcessor)`.
+#:
+#: The geometry is kept because it is a measurement and `tests/test_analyze_rows.py` makes
+#: it: the 5x2 grid at `:360` is a Panel spanning both columns needing 240 px where they
+#: give 196 on ij1's own advances, 268 against 238 at seven pixels a character, and 44
+#: against 42 with a zero-width measurer. What changed is that it is the price of **drawing**
+#: this dialog and not the price of this row.
 NOT_TRANSCRIBED_SENTENCE = (
-    "GridBagLayout's column-growth pass, which the Analyze Particles dialog needs under "
-    "every measurer: the 5x2 grid of option boxes ParticleAnalyzer.showDialog builds at "
-    ":360 is a Panel "
-    "spanning both columns and it needs 240px where they give 196 on ij1's own advances, "
-    "268 against 238 at seven pixels a character, and 44 against 42 with a zero-width "
-    "measurer. Every widget above it was already built and the grid itself has been since "
+    "the rest of ParticleAnalyzer.showDialog, from :360 down: the 5x2 grid of option "
+    "boxes, the four widgets below it and the eleven getNext* reads that fill "
+    "staticMinSize, staticMaxSize and staticOptions. Every widget above it was already "
+    "built and the grid itself has been since "
     "[#378](https://github.com/aseeber/PyFiji/issues/378), so the nine labels and the nine "
-    "states are computed here and it is the layout that cannot place them. ij1 allocates "
-    "ten slots and fills nine (:349-359), and the null tenth is a grid cell the layout "
-    "skips")
+    "states are computed here and nothing places them -- ij1 allocates ten slots and fills "
+    "nine (:349-359), and the null tenth is a grid cell the layout skips. Below that is "
+    "ANALYSIS_ABSENT, which is the row's second wall and the larger one. A click cannot be "
+    "drawn at all until GridBagLayout's column-growth pass lands, which is a fact about "
+    "this dialog and not about this row: the measured arm returns above the layout")
 
 #: `:96-98` — `staticMinSize`, `staticMaxSize` and `staticOptions`, and only the third has a
 #: preference behind it. `None` until first asked, which is `plot_window._load`'s shape and
@@ -514,11 +525,22 @@ def _is_thresholded_rgb(imp):
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: **No `MENU_ROWS` and no `MENU_COMMAND`**: `_register_module` reads that as a module which
-#: registers a refusal and no command. The class above is transcribed anyway, for
-#: `roi_enlarger.py`'s reason, and here that buys two graded artefacts a refused click never
-#: reaches — `checkbox_states`, which is what the team's `ap.options` means, and
-#: `restores_selection`, which is what the cell records.
-MENU_GAPS = {
-    "Analyze Particles...": NOT_TRANSCRIBED_SENTENCE,      # Menus.java:211
+#: ~~**No `MENU_ROWS` and no `MENU_COMMAND`**: `_register_module` reads that as a module
+#: which registers a refusal and no command.~~ Since
+#: [#502](https://github.com/aseeber/PyFiji/issues/502) there is one of each and an **empty**
+#: `BUILT_LABELS`, which is `ij1/avi_writer.py:853-861`'s shape: a one-label module says
+#: *this label is an unbuilt arm* by declaring the row and then declaring that nothing in it
+#: is built. Without the empty tuple `executer.is_built` answers `True` for a single-label
+#: module and the row would read as running, which is #141's eleven rows exactly.
+#:
+#: The class above is transcribed anyway, for `roi_enlarger.py`'s reason, and here that buys
+#: two graded artefacts a refused click never reaches — `checkbox_states`, which is what the
+#: team's `ap.options` means, and `restores_selection`, which is what the cell records.
+MENU_ROWS = {
+    "Analyze Particles...": "",                            # Menus.java:211
 }
+MENU_COMMAND = ParticleAnalyzer
+
+#: **Empty, deliberately.** See above: the label is in `MENU_ROWS` and not here, so it is
+#: `an unbuilt arm` and stays in the backlog.
+BUILT_LABELS = ()

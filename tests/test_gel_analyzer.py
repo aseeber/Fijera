@@ -751,13 +751,59 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # every earlier arrival landed wholly on one. All six carry `files=`, which `PRODUCED`
     # has no channel for; only two carry it *alone*. The note beside `LUT...` in the `blind`
     # literal below is the argument and is not repeated here.
-    assert len(unanswerable) == 75, "built rows with an unanswerable key in their cell"
+    # **75 -> 76 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, one row —
+    # `Image > Color > Color Picker...` — and it is #483's and #493's entry a **third** time
+    # with one thing in it that is new. The cell is `wins=Results|CP; dlg=ColorPicker[CP]`, so
+    # **two** of its keys are outside the image rather than one: `wins` is the
+    # `getNonImageTitles()` key those two entries generalised over, and `dlg` is the
+    # dismisser's own sighting of a showing `java.awt.Dialog` — a key that is not a property of
+    # the application at all but of the *instrument watching it*, which is why no serialiser
+    # could ever produce it. So the generalisation holds a third time and sharpens: a key
+    # outside the image does not care which mechanism moved it, and some of these keys are
+    # outside the *program*.
+    # **76 -> 77 with [#502](https://github.com/aseeber/PyFiji/issues/502)**, one row --
+    # `Image > Hyperstacks > Reduce Dimensionality...` -- and it is the first arrival here
+    # whose row started running because of a **measurement** rather than a build. Nothing
+    # was transcribed for it: ij1's own guard at `run:32-34` returns above the dialog on
+    # both committed specimens, and the only thing refusing the row was a `MENU_GAPS` entry
+    # naming a layout pass the macro arm never reaches.
+    #
+    # Its cell is `wins=Results|Log; log=Reducer: HyperStack required ; threw=...Macro
+    # canceled`, so all three of its keys are outside `PRODUCED` and it is **blind**. That
+    # makes it the fourth shape this list has collected -- a writer's row, a window's row,
+    # a dismisser's sighting, and now an **error** row: what the click does is log and
+    # abort, and neither is a property of the image. `tests/test_hyperstack_rows.py` is
+    # where the three terms are compared, by hand, for the reason every entry in this list
+    # has to be compared by hand.
+    # **77 -> 79 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, two rows, and the pair
+    # is the sharpest illustration this list has of *which* of a ticket's rows reach it.
+    # That ticket freed four labels. `temp` and `Image` do not arrive, because their
+    # cells are `-` on both specimens -- `File > Show Folder`'s effect leaves the JVM and
+    # the instrument recorded `NO INSTRUMENT` -- so a row with no cell cannot have an
+    # unanswerable key. `Home` arrives on a cell that is *noise*: `sysclip=` on one
+    # specimen and `sysclip=text:...>ERR:IllegalStateException` on the other, the system
+    # clipboard another row contaminated, which is the key this list was invented for
+    # (`Internal Clipboard`, the docstring's fifth reading). `File > Save As > Image
+    # Sequence... ` arrives on `log=`, `prefs=` and `threw=`, none of them in `PRODUCED`.
+    #
+    # So one ticket put two rows here for two unrelated reasons and kept two out for a
+    # third, and none of the three is about the mechanism it paid. An unanswerable key is
+    # a property of the *cell*, which is what this pin has said eleven ways and is here
+    # saying by the rows that did not arrive.
+    assert len(unanswerable) == 79, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
                              # list has had, and the first ticket every one of whose rows
                              # lands on it.
                              "Close-",
+                             # **#499's one**, and it is the fifty-sixth. `Color Picker...`
+                             # carries `wins=` and `dlg=` and nothing else, so it is blind for
+                             # the reason #483's and #493's rows were -- and for a second
+                             # reason neither of theirs had, which the paragraph above the
+                             # count states: `dlg=` is the dismisser's own sighting and not a
+                             # fact about the application at all.
+                             "Color Picker...",
                              "Color Threshold...",
                              "Concatenate...",
                              "Copy to System",
@@ -788,7 +834,34 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Edit...",
                              "Erode", "Fill Holes",
                              "Find Commands...", "Gel Analyzer Options...",
+                             # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s two**, and they sort
+                             # apart, which is the only reason they are annotated twice.
+                             # `Home` is `File > Show Folder > Home`, and its cell is pure
+                             # *contamination*: `sysclip=` on one specimen and
+                             # `sysclip=text:...>ERR:IllegalStateException` on the other,
+                             # the system clipboard a different row left behind. So the
+                             # fifty-seventh entry here is a row whose only recorded key is
+                             # one no row of its own class touches -- the strongest form of
+                             # this list's own argument that an unanswerable cell is not an
+                             # unevidenced row, because here it is not even an *observation*
+                             # of the row.
+                             #
+                             # Its two siblings `temp` and `Image` are **not** here: both
+                             # cells are `-` on both specimens, so the three rows one ticket
+                             # freed out of one submenu split two ways on this list.
+                             "Home",
                              "Image Sequence...",
+                             # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s other one**, with the
+                             # trailing space -- `File > Save As > Image Sequence... `, not
+                             # the `File > Import` row directly above it. Its cell is
+                             # `log=`, `prefs=` and `threw=`, and the `prefs=` term is the
+                             # thing worth recording: a preference **write** is a key
+                             # `PRODUCED` has no channel for, so a row whose whole effect is
+                             # one key of `IJ_Prefs.txt` is blind to this instrument even
+                             # though every character of that key is a string ij1 composes.
+                             # `tests/test_save_as_rows.py` is where the three terms are
+                             # compared, by hand, for the reason every entry here is.
+                             "Image Sequence... ",
                              # **#337's one, and it is the ticket's whole row.** Its cell is
                              # the `("log", "threw", "wins")` shape a twenty-ninth time and
                              # the reading is in the docstring: what the row's answer turns on
@@ -860,6 +933,8 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Paste Control...",
                              "Plugin", "Plugin Filter", "Plugin Frame", "Plugin Tool",
                              "Redisplay Power Spectrum",
+                             # #502's one, and the note is beside the count above.
+                             "Reduce Dimensionality...",
                              "Remove NaNs...",
                              # **#482's three of four, and the fourth is the reading.** That
                              # ticket built `ij.io.SaveDialog` and turned four rows green;
@@ -914,15 +989,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
         # number is retyped here for the fourth time -- which is the point of the paragraph
         # above. Nothing can check it, so it is written beside the list it is a count of and
         # corrected by whoever moves the list.
-        "and fifty-five with nothing answerable beside it")
+        "and fifty-seven with nothing answerable beside it")
     # `Swap Quadrants` is the one of #324's three that is unanswerable and **not** blind, and
     # asserting it here rather than in prose is what keeps the split a reading: its cell
     # carries `img.px` beside the three keys this instrument cannot answer.
     assert "Swap Quadrants" in unanswerable and "Swap Quadrants" not in blind
     shapes = {label: tuple(sorted(k for k, _ in cs.cell_keys(ROWS[label]["after_a"])))
               for label in blind}
-    assert list(shapes.values()).count(("log", "threw", "wins")) == 30, (
-        "thirty of the forty-one are one shape — a window, a log line and a throw")
+    # **30 -> 31 with [#502](https://github.com/aseeber/PyFiji/issues/502)**, and the
+    # arrival sharpens what the shape *is* rather than only how common it is.
+    # `Reduce Dimensionality...` is the first row to take this shape from a guard of ij1's
+    # own -- `run:32-34`'s `IJ.error("Reducer", "HyperStack required")` -- rather than from
+    # a transcription stopping somewhere. So the shape is not *PyFiji refused*, it is
+    # *ij1 declined and said so*, and the two are indistinguishable to this instrument
+    # because `log`, `threw` and `wins` are all outside the image either way.
+    assert list(shapes.values()).count(("log", "threw", "wins")) == 31, (
+        "thirty-one of the fifty-seven are one shape — a window, a log line and a throw")
     # #412's eight operational rows are eight of that twenty-six, which is the whole of the
     # jump from eighteen: a class whose measured evidence is a refusal produces exactly this
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,

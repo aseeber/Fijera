@@ -24,12 +24,17 @@ places, and the split is not where a reader of the class would draw it:
 arrives, and the ticket that looked like *five rows behind a statistics engine* is two rows
 behind nothing at all.
 
-**And the refusing pair do not share a floor either.** `Set Measurements...` is stopped by
-a widget — `addCheckboxGroup`, and every other call in `doSetDialog` is a method
-`ij1/generic_dialog.py` already has, including `setInsets`, `addChoice`,
-`addNumericField`, `addHelp` and the three `getNext*` readers. `Measure` is stopped one
-level below that, in the table itself, and **not** by the statistics engine a reading of
-the class from the top would price it at.
+**And the refusing pair do not share a floor either.** ~~`Set Measurements...` is stopped by
+a widget — `addCheckboxGroup`~~, which #378 built and which #324's successors then re-aimed
+at the dialog's layout; [#502](https://github.com/aseeber/PyFiji/issues/502) measured both
+readings against the arm the reference took and neither survives. `doSetDialog` is one
+`_refuse` line here, every other call in it is a method `ij1/generic_dialog.py` already has
+— `setInsets`, `addChoice`, `addNumericField`, `addHelp` and the three `getNext*` readers —
+and the layout is a wall in front of a *click* that the macro arm returns above. So the row
+is **an unbuilt arm of this class** and is a `MENU_ROWS` label outside `BUILT_LABELS`.
+`Measure` is stopped one level below that, in the table itself, and **not** by the
+statistics engine a reading of the class from the top would price it at — it is the one of
+the two that is still a mechanism.
 
 MEASURE STOPS TWO METHODS ABOVE `ImageStatistics`, IN A LINE `results_table.py` PREDICTED
 =========================================================================================
@@ -300,15 +305,13 @@ NOT_TRANSCRIBED = {
                 "statement, through reset (:259, :306-307), before it asks the image for "
                 "single number; ij1/results_table.py builds the dense model that named "
                 "this door as the one a sparse model would be needed for"),
-    "set": ("GridBagLayout's column-growth pass, which the Set Measurements dialog needs "
-            "under every measurer: the 10x2 grid of measurement bits at Analyzer.java:194 "
-            "is a Panel spanning both columns and it needs 272px where they give 190 on "
-            "ij1's own advances, 324 against 217 at seven pixels a character, and 44 "
-            "against 42 with a zero-width measurer, which is the insets alone. Every widget "
-            "it asks for is built — the two checkbox grids since "
-            "[#378](https://github.com/aseeber/PyFiji/issues/378), and setInsets, addChoice, "
-            "addNumericField and addHelp before that — so what is missing is the layout pass "
-            "that would widen a column to fit a spanning cell"),
+    "set": ("Analyzer.doSetDialog:149-231 itself, which is not transcribed: eighteen "
+            "labels and eighteen bit tests, two addCheckboxGroup calls, the Redirect to: "
+            "choice, the decimal-places field, and then setOptions(gd) and the precision "
+            "block that re-shows the table. Not one statement of it is below, so this is an "
+            "unbuilt arm of a class that is otherwise here and not a mechanism anybody is "
+            "waiting on -- which is why the label is a MENU_ROWS row outside BUILT_LABELS "
+            "rather than a MENU_GAPS entry"),
 }
 
 
@@ -781,18 +784,33 @@ class Analyzer:
 # Row declarations — `executer.ROW_DECLARATIONS`
 # ---------------------------------------------------------------------------
 
-#: The two rows a click **runs**, `label -> argument`. Both arguments are `IJ_Props.txt`'s,
-#: verbatim from the menu entries `menus.py:3334` and `:3340` build.
+#: ~~The two rows a click **runs**~~ — three rows, `label -> argument`, and the third is
+#: not one a click runs. Every argument is `IJ_Props.txt`'s, verbatim from the menu entries
+#: `menus.py:3334`, `:3340` and `:3331` build.
+#:
+#: **`Set Measurements...` arrived here from `MENU_GAPS` with
+#: [#502](https://github.com/aseeber/PyFiji/issues/502)** and the move is a re-classification
+#: and not a build: the sentence it carried named `GridBagLayout's column-growth pass`, and
+#: that pass gates a *click*, while the arm `command-effects.tsv:353` measures goes through
+#: `GenericDialog.showDialog`'s macro return at `:1509-1512` and never lays anything out. So
+#: the row was never behind that mechanism; it is behind `doSetDialog` itself, which is one
+#: `_refuse` line.
 MENU_ROWS = {
     "Summarize": "sum",
     "Clear Results": "clear",
+    "Set Measurements...": "set",
 }
 
 MENU_COMMAND = Analyzer
 
-#: Both of `MENU_ROWS`, because both are built. A label in `MENU_ROWS` and not here
-#: classifies as `an unbuilt arm` and stays in the backlog.
-BUILT_LABELS = tuple(MENU_ROWS)
+#: Two of `MENU_ROWS`' three, because two are built. A label in `MENU_ROWS` and not here
+#: classifies as `an unbuilt arm` and stays in the backlog — which is what `Set
+#: Measurements...` now is, and what `tests/test_command_registry.py`'s
+#: `test_every_label_outside_built_labels_refuses_by_name` clicks to confirm.
+#:
+#: Spelled out rather than derived from `MENU_ROWS`, because `tuple(MENU_ROWS)` is the
+#: declaration a module makes when every arm is built and this module no longer is.
+BUILT_LABELS = ("Summarize", "Clear Results")
 
 #: The rows that refuse, `label -> mechanism`. **`Measure` is one label at two paths** —
 #: `Analyze > Measure` and the ROI popup's `Measure`, which `image_canvas.ROI_POPUP_ROWS`
@@ -801,5 +819,4 @@ BUILT_LABELS = tuple(MENU_ROWS)
 #: (`docs/wayfinder/roi-popup-witness.tsv`).
 MENU_GAPS = {
     "Measure": NOT_TRANSCRIBED["measure"],
-    "Set Measurements...": NOT_TRANSCRIBED["set"],
 }

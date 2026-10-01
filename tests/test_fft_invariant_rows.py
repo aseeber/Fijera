@@ -723,7 +723,15 @@ def test_the_engines_arrival_emptied_the_mechanism_queues_entry_for_it():
     its own `vocabulary` clause is what would have caught a mismatch.
     """
     assert not any(name == "ij.process.FHT" for name, _p in cs.MECHANISM_NAMES)
-    assert "FFT" not in fft.MENU_GAPS
+    # **And the module declares no `MENU_GAPS` at all since
+    # [#502](https://github.com/aseeber/PyFiji/issues/502)**, which freed the other label on
+    # that table without building anything: `FFT Options...`' sentence had **no caller** --
+    # nothing in `ij1/fft.py` ever wrote `_refuse("options")` -- so the row refused because
+    # the registry was told to. Read through `getattr` rather than by deleting the
+    # assertion, because an absent table is a count of zero and the half-done retirement
+    # this test is about is exactly what a deleted assertion cannot see.
+    assert "FFT" not in getattr(fft, "MENU_GAPS", {})
+    assert "FFT Options..." not in getattr(fft, "MENU_GAPS", {})
     ours, commands = cs.pyfiji_rows()
     rows = {r["path"]: r for r in ours}
     assert cs.classify_row(rows["Process > FFT > FFT"], commands) == "runs"
