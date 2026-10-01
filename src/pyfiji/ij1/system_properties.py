@@ -1,4 +1,5 @@
-"""THE RULING — `System.getProperty(String)` in a port that is not a JVM.
+"""NOT A TRANSCRIPTION — the ruling on `System.getProperty(String)` in a port that is
+not a JVM.
 
 `ij.IJ`, `ij.Prefs` and `ij.plugin.JavaProperties` all read Java system properties, and
 PyFiji has no such table. Until
@@ -29,7 +30,7 @@ caller asking for it gets ij1's null and not a fabricated string.
 
 WHAT IS IN THE TABLE, AND WHY IT IS THREE NAMES AND NOT EIGHTEEN
 =================================================================
-Exactly the three `IJ.getDirectory` reads (`IJ.java:1879`, `:1881`, `:1894`, `:1903`).
+Exactly the three `IJ.getDirectory` reads (`IJ.java:1879`, `:1881`, `:1891`, `:1903`).
 #500 owns that method; it does not own `JavaProperties`' eighteen `show` keys, and a table
 that answered `os.name` and `file.encoding` today because they are easy would be the *"arm
 taken for free"* that `ij.get_directory`'s docstring has refused four times. A name is
@@ -92,7 +93,7 @@ import tempfile
 #: docstring's *three names and not eighteen*).
 _SOURCES = {
     "user.home": lambda: os.path.expanduser("~"),       # IJ.java:1879, :1881
-    "java.io.tmpdir": tempfile.gettempdir,              # IJ.java:1894
+    "java.io.tmpdir": tempfile.gettempdir,              # IJ.java:1891
     "user.dir": os.getcwd,                              # IJ.java:1903
 }
 

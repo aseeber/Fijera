@@ -282,7 +282,21 @@ def test_the_narrow_pin_fires_in_both_directions(monkeypatch):
                          # kinds out of one name.
                          "Opener.openResultsTable",
                          "ResultsTable.createTableFromImage",
-                         "ResultsTable.getTableAsImage"), (
+                         "ResultsTable.getTableAsImage",
+                         # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s one**, and it is the first
+                         # member whose narrowness is a property of the *substitute node*
+                         # rather than of the mechanism. `the JVM's own property table` is
+                         # sited on `JavaProperties.doFullDump`, which has exactly one
+                         # caller in all of 1.54p because it exists to be called from
+                         # `run:130` and nowhere else — while the thing it stands in for,
+                         # `System.getProperties()`, is reached from `java.lang` by every
+                         # JVM caller there has ever been. So the graph says *narrow* and
+                         # the honest reading is *unknowable*, which is the limit this
+                         # tuple's three earlier arrivals could not illustrate.
+                         #
+                         # Its sibling from the same ticket is the control and is not here:
+                         # `ij.io.DirectoryChooser`'s constructor has five callers in ij1.
+                         "the JVM's own property table"), (
         "this test's premise; re-read the pin before editing")
 
     monkeypatch.setattr(mr, "NARROW", mr.NARROW + ("ij.macro.Interpreter",))

@@ -714,11 +714,23 @@ def test_a_built_row_refusing_on_something_elses_behalf_names_the_gap(tmp_path):
     change is ADR 0020's #100 addendum §5 rather than a tidy-up.
 
     Until now the raiser was always the clicked row's own code. A plugin's row is built and
-    can refuse on behalf of one ij1 function that is not — `IJ.getDirectory("temp")`, which
-    smFRET needs twice for TurboReg's scratch files — so `Not built yet: smFRET Channel
+    can refuse on behalf of one ij1 function that is not, so `Not built yet: smFRET Channel
     Mapper` would name a row that **is** built. The wrong clause was *"Not built yet"*
     applied to the row, not the naming of the row, so both halves stay and the false one
     goes.
+
+    **The specimen changed with [#500](https://github.com/aseeber/PyFiji/issues/500) and
+    that is worth a sentence, because it changed for the best reason.** This test used
+    `IJ.getDirectory("temp")` — *"which smFRET needs twice for TurboReg's scratch files"* —
+    and that arm is **built** now, so the fixture stopped refusing and the test went red
+    with an `IndexError` on an empty status list. The plugin gained a function it had been
+    waiting on; the test needed a different unbuilt one.
+
+    The replacement is the `else` arm of the same method, which is a `DirectoryChooser` and
+    is the one part of `IJ.getDirectory` that is not an arm at all. It is chosen rather than
+    found at random because it is the specimen least likely to be paid by accident: an
+    unrecognised title cannot become recognised, so this fixture breaks only when somebody
+    builds the chooser, which is a ticket rather than a side effect.
     """
     _install(tmp_path, {
         "plugins/needy/pyfiji.config": 'Plugins>Needy, "Needy Row", m.C\n',
@@ -727,13 +739,15 @@ def test_a_built_row_refusing_on_something_elses_behalf_names_the_gap(tmp_path):
 
             class C:
                 def run(self, arg):
-                    ij.get_directory("temp")
+                    ij.get_directory("Scratch Folder")
             """})
     IJ.logs.clear()
     IJ.statuses.clear()
     executer.Executer("Needy Row")._run_reporting()
     status = IJ.statuses[-1]
-    assert status.startswith("Needy Row: IJ.getDirectory('temp') needs"), status
+    assert status.startswith(
+        "Needy Row: IJ.getDirectory('Scratch Folder') matches none"), status
+    assert "DirectoryChooser" in status
     assert "Not built yet" not in status, "the row is built; only the gap is not"
     assert any("Needy Row" in line and "reached" in line for line in IJ.logs), IJ.logs
 

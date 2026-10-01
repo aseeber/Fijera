@@ -1617,7 +1617,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # had already built, with their sentences re-aimed at a layout two lines below and the
     # call never moved. `docs/wayfinder/column-growth-rows.md` is the reading;
     # `tools/silent_arms.py`'s `ROW_EXPOSURE` 135 -> 141 is where the cost went.
-    assert sum(counts) == len(live) == 113, (
+    #
+    # **113 -> 109 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, four labels, and it is
+    # the sixth arithmetic this block has recorded: fell by four and the alphabet grew
+    # by one. One entry retired for being **paid in full** -- the second ever, after
+    # `ij.io.SaveDialog` -- and two declared, of which one took a label that had never
+    # belonged to the retired entry at all. So a retirement, a re-filing and a
+    # sharpening net to +1 on the alphabet while the queue falls by exactly the rows
+    # that run, which is the pair of figures behaving as #482's entry says they should
+    # and the #502 entry above says they need not.
+    assert sum(counts) == len(live) == 109, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -2123,7 +2132,35 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # carried three, and the difference is that those were three statements
                        # of one dialog; these are two halves of a static's lifetime and the
                        # window that never reads it.
-                       "Histogram.java", "HistogramWindow.java"}, sources
+                       "Histogram.java", "HistogramWindow.java",
+                       # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s two**, and they are the
+                       # two halves of one method: `DirectoryChooser.java` for the `else`
+                       # arm of `IJ.getDirectory` and `JavaProperties.java` for the dump
+                       # that enumerates `System.getProperties()`. Four labels left the
+                       # queue and three re-filed; only these two brought a file.
+                       #
+                       # **`IJ.java` did not leave, and that is the entry worth reading.**
+                       # It arrived with #158 for `SimpleCommands`' three `getDirectory`
+                       # rows, and all three of those rows run now — but `Measure...` cites
+                       # `IJ.java:1904-1910` for the `else` arm and `File > Save`, `Revert`
+                       # and `Quit` cite it for their own lines, so the file stays in this
+                       # set with none of its original rows behind it. A file can outlive
+                       # every sentence that put it here, which no earlier entry has said:
+                       # #352's `FFT.java` and #499's `ColorPicker.java` both left because
+                       # the *one* sentence citing them went, and the rule those entries
+                       # state — a class can leave while keeping a row in the queue — has
+                       # its converse here.
+                       #
+                       # `DirectoryChooser.java` is `ImportDialog.java`'s shape: a sentence
+                       # citing the file its *arm* stops in, where the refusing class
+                       # (`ij.plugin.BatchMeasure`, 32 lines) is spelled bare as
+                       # `BatchMeasure.run:12`. `JavaProperties.java` is the `ThreadLister`
+                       # convention — the refusing class is the sentence's own subject —
+                       # and it is the first file in this set cited for a method that is
+                       # **private and has one caller**, which is why a bare `:181-189`
+                       # would have sent a reader looking for a row's statement and found a
+                       # helper instead.
+                       "DirectoryChooser.java", "JavaProperties.java"}, sources
 
 
 # ---------------------------------------------------------------------------

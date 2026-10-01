@@ -205,10 +205,10 @@ def get_directory(title):
 
     WHAT EACH NEW ARM IS
     =====================
-    * `"home"` `:1878-1879`, `"temp"` `:1894-1897` and `"cwd"` `:1902-1903` are the three
+    * `"home"` `:1878-1879`, `"temp"` `:1890-1892` and `"cwd"` `:1902-1903` are the three
       `System.getProperty` reads, and `ij1/system_properties.py` carries each one's source
       and divergence. `temp`'s macOS override — `if (isMacintosh()) dir = "/tmp/"`
-      (`:1896`), which **discards the property it just read** — is transcribed with the
+      (`:1892`), which **discards the property it just read** — is transcribed with the
       test intact, because the test is the part that decides it and PyFiji can evaluate
       the test.
     * `"downloads"` `:1880-1881` is `"home"` plus a separator plus the folder name. It is
@@ -224,12 +224,12 @@ def get_directory(title):
       two statics, which `ij1/open_dialog.py` has had since #61. The **one `else if` over
       two titles** is ij1's and is kept as one branch, because that is what makes the two
       titles indistinguishable rather than merely equal.
-    * `"preferences"` `:1892-1893` is `Prefs.getPrefsDir()`, and it is the only one of the
+    * `"preferences"` `:1888-1889` is `Prefs.getPrefsDir()`, and it is the only one of the
       ten that needed a new function underneath it: `prefs.prefs_path` answers the
       narrower question (the file, and `None` when there is none) where this needs the
       directory, which ij1 never returns null for. `prefs.prefs_dir` is that function and
       its docstring argues the split.
-    * `"image"` `:1888-1891` is the current image's `getOriginalFileInfo().directory`, and
+    * `"image"` `:1893-1899` is the current image's `getOriginalFileInfo().directory`, and
       it is the one arm whose answer is **a property of what is on screen**. Three ways to
       get `null` out of it — no image, an image with no `FileInfo`, a `FileInfo` with a
       null `directory` — and ij1 folds the last two into one test.
@@ -319,21 +319,21 @@ def get_directory(title):
     elif title2 in ("current", "default"):                          # :1886-1887
         from pyfiji.ij1 import open_dialog
         dir_ = open_dialog.get_default_directory()
-    elif title2 == "preferences":                                   # :1892-1893
+    elif title2 == "preferences":                                   # :1888-1889
         from pyfiji.ij1 import prefs
         dir_ = prefs.prefs_dir()
-    elif title2 == "temp":                                          # :1894-1897
+    elif title2 == "temp":                                          # :1890-1892
         from pyfiji.ij1 import system_properties
-        dir_ = system_properties.get_property("java.io.tmpdir")     # :1895
-        if IJ.is_macintosh():                                       # :1896
+        dir_ = system_properties.get_property("java.io.tmpdir")     # :1891
+        if IJ.is_macintosh():                                       # :1892
             # The read above is **discarded**, not defaulted — ij1 asks for the property
             # and then overwrites it on one platform. Transcribed in that order.
             dir_ = "/tmp/"
-    elif title2 == "image":                                         # :1888-1891
+    elif title2 == "image":                                         # :1893-1899
         from pyfiji.ij1 import window_manager
-        imp = window_manager.WindowManager.current_image            # :1889
-        fi = imp.original_file_info() if imp is not None else None  # :1890
-        # `:1891`'s `fi!=null && fi.directory!=null` is one test over two nulls, and the
+        imp = window_manager.WindowManager.current_image            # :1894
+        fi = imp.original_file_info() if imp is not None else None  # :1895
+        # `:1896`'s `fi!=null && fi.directory!=null` is one test over two nulls, and the
         # `else dir = null` under it is ij1's own.
         dir_ = fi.directory if (fi is not None and fi.directory is not None) else None
     elif title2 == "file":                                          # :1900-1901

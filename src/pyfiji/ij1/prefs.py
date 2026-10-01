@@ -611,8 +611,8 @@ def prefs_path() -> Path | None:
     return home if home.exists() else None
 
 
-#: `Prefs.java:434` — what the third rung of `getPrefsDir` appends to `user.home` off a
-#: Mac. ij1's macOS arm is `"/Library/Preferences"` (`:431-432`) and this is the `else`.
+#: `Prefs.java:436` — what the third rung of `getPrefsDir` appends to `user.home` off a
+#: Mac. ij1's macOS arm is `"/Library/Preferences"` (`:433-434`) and this is the `else`.
 PREFS_FOLDER_NAME = ".imagej"
 
 
@@ -624,10 +624,10 @@ def prefs_dir() -> str:
     rung holds one, because its caller is `load` and a loader with no file has nothing to
     do. `getPrefsDir` returns a **directory and never null**: its third rung is an
     unconditional `user.home + File.separator + ".imagej"` with no `exists()` test at all
-    (`:429-436`), so ij1 always has a string to hand back even on a machine that has never
+    (`:430-438`), so ij1 always has a string to hand back even on a machine that has never
     saved a preference.
 
-    `ij.get_directory("preferences")` is the reader (`IJ.java:1892-1893`), and
+    `ij.get_directory("preferences")` is the reader (`IJ.java:1888-1889`), and
     `ij._UNBUILT_ARMS` named that gap in exactly these terms until
     [#500](https://github.com/aseeber/PyFiji/issues/500) — *"`prefs.prefs_path` answers a
     narrower question, the path to the file rather than to its directory"*. Two functions
@@ -658,19 +658,19 @@ def prefs_dir() -> str:
     """
     from pyfiji.ij1 import system_properties
 
-    # look in current directory                                    :413-419
+    # look in current directory                                    :412-419
     cwd = system_properties.get_property("user.dir")               # :414
     if (Path(cwd) / PREFS_NAME).exists():                          # :415-416
         return cwd                                                 # :417
-    # look in ImageJ directory                                     :420-427
+    # look in ImageJ directory                                     :420-429
     ij_dir = imagej_dir()[:-1]                                     # :422-423
     if (Path(ij_dir) / PREFS_NAME).exists():                       # :424-425
         return ij_dir                                              # :426
-    # use home directory                                           :428-436
-    home = system_properties.get_property("user.home")             # :430
-    if ij.IJ.is_mac_osx():                                         # :431
-        return home + "/Library/Preferences"                       # :432
-    return home + ij.FILE_SEPARATOR + PREFS_FOLDER_NAME            # :434
+    # use home directory                                           :430-438
+    home = system_properties.get_property("user.home")             # :432
+    if ij.IJ.is_mac_osx():                                         # :433
+        return home + "/Library/Preferences"                       # :434
+    return home + ij.FILE_SEPARATOR + PREFS_FOLDER_NAME            # :436
 
 
 _file: dict[str, str] = {}

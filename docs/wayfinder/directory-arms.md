@@ -45,9 +45,9 @@ load-bearing for.
 | `downloads` | `:1880-1881` | `user.home` + separator + the folder name |
 | `startup` | `:1882-1883` | `Prefs.getImageJDir` — the identical expression to `imagej` |
 | `current` / `default` | `:1886-1887` | `OpenDialog.getDefaultDirectory`, built since #61 |
-| `preferences` | `:1892-1893` | `Prefs.getPrefsDir` — a new function, see §3 |
-| `temp` | `:1894-1897` | `java.io.tmpdir`, with the macOS override |
-| `image` | `:1888-1891` | the current image's `FileInfo.directory` |
+| `preferences` | `:1888-1889` | `Prefs.getPrefsDir` — a new function, see §3 |
+| `temp` | `:1890-1892` | `java.io.tmpdir`, with the macOS override |
+| `image` | `:1893-1899` | the current image's `FileInfo.directory` |
 | `file` | `:1900-1901` | `OpenDialog.getLastDirectory`, built since #61 |
 | `cwd` | `:1902-1903` | `user.dir` |
 
@@ -90,7 +90,7 @@ lowercase `downloads` of `IJ.getDir("downloads")` is explicitly *not* a hit. So
 *"`prefs.prefs_path` answers a narrower question, the path to the file rather than to its
 directory"*. The two contracts differ at the end as well as in the middle — `getPrefsDir`'s
 third rung is an unconditional `user.home + File.separator + ".imagej"` with **no `exists()`
-test at all** (`Prefs.java:429-436`), so ij1 always has a string to hand back, where
+test at all** (`Prefs.java:430-438`), so ij1 always has a string to hand back, where
 `prefs_path` answers `None` because its caller is `load`. `prefs.prefs_dir` is the new one,
 and the two rungs they share are written twice rather than routed through each other,
 because ij1 writes them twice inside one method.
