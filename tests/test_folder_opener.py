@@ -14,7 +14,7 @@ import pytest
 
 from pyfiji.ij1 import (executer, folder_opener as fo, generic_dialog as gd,
                         image_plus, macro, prefs)
-from pyfiji.ij1.ij import IJ, add_separator
+from pyfiji.ij1.ij import IJ, add_separator, get_directory
 from pyfiji.ij1.shortfall import NotTranscribed
 
 from tests.test_generic_dialog import measure
@@ -502,13 +502,20 @@ def test_the_preference_is_a_string_key_and_the_first_one():
     """`.import.sequence.dir`, read through `Prefs.get(key,String)` (`:265-271`).
 
     Which differs from the `double` overload by having nothing to parse: any bytes in
-    the file are the answer, and there is no fallback-on-unparseable arm. The default is
-    a DECLARED DIVERGENCE — ij1's is `IJ.getDir("downloads")+"stack/"`, and PyFiji has
-    no `IJ.getDir`.
+    the file are the answer, and there is no fallback-on-unparseable arm.
+
+    **The default was `""` and a DECLARED DIVERGENCE until
+    [#500](https://github.com/aseeber/PyFiji/issues/500)**, on the stated grounds that
+    *"PyFiji has no `IJ.getDir`"*. It has one now, so the divergence is closed rather than
+    reworded and the assertion inverts: the default is `IJ.getDir("downloads")+"stack/"`,
+    composed from the arm rather than typed, which is what stops it being a path this repo
+    invented. `prefs.IMPORT_SEQUENCE_DEFAULT_DIR` is the one place that expression lives.
     """
     assert prefs.IMPORT_SEQUENCE_DIR.name == ".import.sequence.dir"
     assert prefs.IMPORT_SEQUENCE_DIR.parse is prefs.parse_string
-    assert prefs.IMPORT_SEQUENCE_DIR.default == ""
+    assert prefs.IMPORT_SEQUENCE_DIR.default == prefs.IMPORT_SEQUENCE_DEFAULT_DIR
+    assert (prefs.IMPORT_SEQUENCE_DEFAULT_DIR
+            == get_directory("downloads") + "stack/")
     assert prefs.IMPORT_SEQUENCE_DIR.timing == prefs.CALL_SITE
     # Not trimmed, unlike the double overload — a trailing space in a path is real.
     assert prefs.parse_string("  C:/a/ ") == "  C:/a/ "

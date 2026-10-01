@@ -1021,10 +1021,19 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # over-approximation as the name fallback the two entries above record, arriving for the
     # first time through an **argument** rather than through a resolver. `port_barrier`'s own
     # docstring is where that is ruled: this census is a candidate set and not a verdict.
-    assert census["refuses"] == 696, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **696 -> 698 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, and it is the first
+    # entry in this pair where the two figures move by *different* amounts with no method
+    # crossing between them: two refusing methods arrive (`AVI_Reader.show_dialog` and the
+    # `_refuse` under it reaching further) against nine built ones. The ten
+    # `IJ.getDirectory` arms that ticket paid were never `def`s at all — ten dict keys and
+    # one `raise` at the end of one chain — which is why `tools/port_barrier.py`'s own
+    # ledger records both of *its* pins unmoved while this census moves. Two instruments
+    # counting refusals, one by `def` and one by method, disagreeing on a landing is the
+    # distinction the pair exists to show.
+    assert census["refuses"] == 698, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
-                                      "and 696 at #499")
+                                      "696 at #499, and 698 at #500")
     assert census["unresolved"] == 4, "unmoved by all eight landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1044,9 +1053,15 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # earlier one was a method crossing from `refuses` to `built`, or two of them cancelling.
     # What the pair measures here is a class's whole surface arriving at once, split by whether
     # the barrier walk can reach a raise from it.
-    assert census["built"] == 720, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **720 -> 722 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, two methods, and both
+    # are dialogs that stopped being refusals rather than methods that arrived: `ij1/
+    # stack_writer.py`'s `show_dialog` and `run` run end to end on the arm the reference
+    # took. `avi_reader.show_dialog` arrives on the *other* side in the same commit, which
+    # is why this pair reads +2/+2 for a ticket whose whole subject was ten expressions in
+    # a third file.
+    assert census["built"] == 722, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
-                                    "and 720 at #499")
+                                    "720 at #499, and 722 at #500")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1099,8 +1114,18 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # because the name it paid was standing in front of five stopping points nobody had
     # written down, and #494 only removes because the five it pays were standing in front of
     # nothing. An asset that grows on a landing says the vocabulary was hiding something.
-    assert len(by) == 43, ("44 at #378, 48 at #493 (one retired, five declared), "
-                           "43 at #494 (five retired, none declared)")
+    # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, one retired and two
+    # declared, and it is the third shape: not a growth (#493, a name standing in front of
+    # five unwritten stopping points) and not a subtraction (#494, names standing in front
+    # of nothing), but a **dispatcher** coming apart. The retired entry's site was
+    # `ij.IJ.getDirectory`, one node all ten arms went through, so its readings were
+    # readings of the dispatch and ruled out 17 rows of 422 — the weakest in the asset
+    # outside `class`. The two replacing it rule out 332 and 421. A site set over a
+    # dispatcher cannot tell its arms apart, so there was nothing to split until the arms
+    # were built.
+    assert len(by) == 44, ("44 at #378, 48 at #493 (one retired, five declared), "
+                           "43 at #494 (five retired, none declared), "
+                           "44 at #500 (one retired, two declared)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and
@@ -1108,7 +1133,14 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # single dispatcher. `ij.io.ImageWriter` is the fifth and was never in this set: its site
     # is inside its own class, so the walk had something to seal. The subtraction therefore
     # falls one short of the table's, and that one is the same control `NARROW` names.
-    assert len(flat) == 12, "sealed still discriminates on 31 of the 43"
+    # **12 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, and the one that joins is
+    # `the JVM's own property table`, whose site is `JavaProperties.doFullDump` — a
+    # private method with one caller, so the walk reaches it from one row and seals
+    # nothing. Its sibling `ij.io.DirectoryChooser` is **not** flat (85/337, the same
+    # reading the retired dispatcher had), so one ticket added one of each, which is
+    # the paragraph above's distinction holding a second time: whether an entry is
+    # flat is a property of where its site sits, not of the mechanism's size.
+    assert len(flat) == 13, "sealed still discriminates on 31 of the 44"
     assert by[MECHANISM]["sealed"] == (362, 60)
     assert by[MECHANISM]["guarded"] == (421, 1)
     assert TABLE_MECHANISM not in by, "retired by #493, in both tables at once"

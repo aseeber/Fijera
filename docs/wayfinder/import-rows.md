@@ -21,7 +21,7 @@ scattered and the submenu is the only coherent unit*.
 | `Raw...` | `ij.plugin.Raw` | `FileOpener.openImage`, `ImportDialog.java:214-215` | refuses | `ij.io.FileOpener` |
 | `TIFF Virtual Stack...` | `ij.plugin.FileInfoVirtualStack` | `FileOpener.openImage`, `:115-116` | refuses | `ij.io.FileOpener` |
 | `Text File... ` | `ij.plugin.TextFileReader` | `new TextWindow(...)`, `:15` | refuses | a non-image top-level window |
-| `AVI...` | `ij.plugin.AVI_Reader` | `IJ.getDir("downloads")`, `:513` | refuses | `IJ.getDirectory`'s unbuilt arms |
+| `AVI...` | `ij.plugin.AVI_Reader` | `addMessage`, `:529` (a click) / `openAndReadHeader`, `:307` (a macro) | refuses | `ij.gui.MultiLineLabel` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then — see §5a) |
 
 **Seven rows, three built, four refusals, and zero new mechanism names.** Read the figures
 off `.venv/Scripts/python.exe tools/command_survey.py --pane mechanism`; the table above is
@@ -200,14 +200,60 @@ produce them. So the cell is *unanswerable* in the sense
 `tests/test_gel_analyzer.py` counts, and paying the `downloads` arm would move the row one
 statement without making its recorded observable reproducible.
 
+### 5a. [#500](https://github.com/aseeber/PyFiji/issues/500) paid it, and the prediction above is half wrong
+
+Two sentences in §5 are predictions and one of them failed. *"Paying the `downloads` arm
+would move the row one statement"* was wrong by fifty-five: the arm is `showDialog`'s second
+statement and all 56 lines of that method turned out to be transcribable, so `ij1/avi_reader.py`
+has the dialog now. *"Build it, and the next absence is the demuxer"* was right about the
+statement and **wrong about the arm**.
+
+`showDialog:529` is
+
+    gd.addMessage("* Leave empty or set to 0 for reading to the end.\n   Also accepts
+                   e.g. -5 to skip last 5 frames.", IJ.font10, Color.darkGray);
+
+a **two-line** string, and `GenericDialog.addMessage` builds an `ij.gui.MultiLineLabel`
+rather than a `Label` for such a message (`GenericDialog.java:794-795`). That is a `Canvas`
+measuring its own lines, so its height is not a peer's and `ij1/generic_dialog.py` cannot lay
+the dialog out. **A macro builds and disposes the dialog without laying it out**, so the
+reference's arm sails past it and stops at `run:307`; a click does not.
+
+So `File ▸ Import ▸ AVI...` now has **two doors with two stopping points**, and
+`ij1/avi_reader.py` carries two sentences: `NOT_TRANSCRIBED_SENTENCE` is the click's and is
+what `MENU_GAPS` hands the queue, and `DEMUXER_SENTENCE` is the macro's and is carried by no
+label at all. `tests/test_import_rows.py::test_the_avi_rows_two_doors_are_two_different_statements`
+drives both.
+
+**Three things are worth taking out of this past the row.**
+
+* **A mechanism in front of a dialog hides whether the dialog is buildable.** This row read
+  as a 1,634-line wall behind a one-line gate for 169 tickets. It is a 56-line dialog, a
+  one-line gate, one widget this port has no form for, and a 1,578-line wall.
+* **#144's finding reaches refusals, not only cells.** *An invariant cell is one arm of two*
+  is normally said of a measurement; here the two arms produce two different **mechanisms**,
+  and `NeedsMechanism` is what a click gets, so the queue files the arm nothing measured.
+* **A declared mechanism name was withdrawn inside the ticket that declared it.**
+  `AVI_Reader's RIFF demuxer` went into `command_survey.MECHANISM_NAMES` and
+  `mechanism_reach.SITES` on the reading in §5 and came out again when the row was driven.
+  A site set cannot see which arm a row takes; `tools/mechanism_reach.py`'s own closing note
+  says so, and this is the second #500 entry it decided.
+
 ## 6. What the seven cost, and the two numbers that disagree about it
 
 **Zero new mechanism names.** Four refusals, four names, and every one of them was declared
 by somebody else's ticket: `ij.io.FileOpener` (#305, one row until now), *a non-image
 top-level window* (which `utilities-rows.md` §6 says `MECHANISM_NAMES` *"has declared since
 the queue existed"*, and whose site set has spelled `ij.text.TextWindow` since #321 added it
-for `Threads`), and `IJ.getDirectory`'s unbuilt arms (#158). `tests/test_import_rows.py` §6 asserts that from the registry in both directions: the
+for `Threads`), and — since [#500](https://github.com/aseeber/PyFiji/issues/500) — `ij.gui.MultiLineLabel` (#239, by way of
+`ij1/compiler.py`), where it was `IJ.getDirectory`'s unbuilt arms (#158) before that.
+`tests/test_import_rows.py` §6 asserts that from the registry in both directions: the
 four names, and that each is also named by a row outside this submenu.
+
+**The claim survived #500 and the reason it survives is not the reason it was written.**
+#331 argued that `AVI...` cost nothing because the arm in front of it was already named;
+#500 built that arm and the row landed on a *different* pre-existing name, which nothing in
+the argument predicted — see §5a.
 
 Read against #321's entry, the two submenu tickets are the same unit at opposite ends of its
 price: eight rows and one new name there, seven rows and none here. What separates them is

@@ -6,7 +6,7 @@
 
 | row | class | stops at | mechanism |
 | --- | --- | --- | --- |
-| `File ▸ Save As ▸ Image Sequence... ` | `ij.plugin.StackWriter` | `showDialog:189`, inside a `Prefs.get` **argument** | `IJ.getDirectory's unbuilt arms` |
+| `File ▸ Save As ▸ Image Sequence... ` | `ij.plugin.StackWriter` | **nothing — the row runs as of [#500](https://github.com/aseeber/PyFiji/issues/500)** | — (`IJ.getDirectory's unbuilt arms` until then) |
 | `File ▸ Save As ▸ Text...` | `ij.plugin.TextWriter` | `saveText:19`, an `instanceof` against a class this port has none of | `a non-image top-level window` |
 
 `src/pyfiji/ij1/stack_writer.py` and `src/pyfiji/ij1/text_writer.py` are the modules;

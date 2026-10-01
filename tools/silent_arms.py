@@ -1131,7 +1131,40 @@ POPULATION_FLOOR = 350
 #: is the marker in the plural. A concurrent iteration caught the first draft of this very
 #: paragraph doing it, which is the self-hit trap `prose_pins` and `range_citations` each
 #: walked into and the first time it has been caught *before* the commit rather than by it.
-ROW_EXPOSURE = 141
+#: **141 -> 145 with [#500](https://github.com/aseeber/PyFiji/issues/500), and this time the
+#: rise is exactly the labels freed**, which the entry above could not say of its own six.
+#: `Home`, `Image`, `temp` and `Image Sequence... ` left `MECHANISM_GAPS` because they run,
+#: and all four sit on modules that go on naming absences — `ij1/simple_commands.py` for the
+#: first three and `ij1/stack_writer.py` for the fourth — so by this bound's definition their
+#: rows join the blind spot the moment they stop being in the queue.
+#:
+#: **Four out, four in, with no module arriving or leaving**, where #502's six-for-six
+#: involved a module that brought two absences of its own. That makes this the cleanest
+#: specimen the bound has of its own arithmetic: the queue fell by four and this rose by
+#: four, and nothing else moved. #497's entry is the control in the other direction — seven
+#: rows freed and this rose by one, *"because a bound counting rows per exposed module cannot
+#: see rows freed inside modules it was already counting"*. Both modules here were already
+#: counted too; the difference is that #497's seven were on a module that had **other** rows
+#: in the queue holding it out of the exposed set, and these four are not.
+#:
+#: The informative question — can what each of those modules declares absent fire on the arm
+#: its row is graded by? — is **no on every committed cell and yes on one click**, and the
+#: one is worth naming because it is the first time this ledger has had a *reachable* answer
+#: rather than a structural one:
+#:
+#: * `ij1/simple_commands.py`'s absences on a `showdir` row are the three `IJ.debugMode` log
+#:   lines (`:245`, `:248`, `:255`). `IJ.debugMode` has no writer anywhere in PyFiji, so
+#:   nothing can turn them on from a click or a cell. Structurally unreachable.
+#: * `ij1/stack_writer.py` names three. Two are the `Recorder` — `gd.setSmartRecording(true)`
+#:   at `:210` and `IJ.recording()` at `:228` — and `ij1/recorder.py` refuses the subsystem,
+#:   so a user cannot open the window that would make `IJ.recording()` true. Structurally
+#:   unreachable again, and both sit *below* `:209`'s preference write, which is the whole of
+#:   what the cell records.
+#: * The third is `CompositeImage.getLuts` at `:65`, and **it fires**: a click with a
+#:   composite hyperstack in front reaches it, where neither reference specimen can because
+#:   both are plain stacks. So one of the seven absences behind these four rows is reachable
+#:   by a human and by nothing in `docs/wayfinder/`, which is the exposure this number is for.
+ROW_EXPOSURE = 145
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

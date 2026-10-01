@@ -885,7 +885,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # `GenericDialog.showDialog` returns at `:1509-1512` before `pack()`, so the layout pass
     # seven sentences named gates no committed cell. Nothing in that landing touches this
     # class, which is the sentence above holding a third time.
-    assert len(live) == 113
+    #
+    # **109 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, four more and all four
+    # because they run: three `File ▸ Show Folder` rows and `File ▸ Save As ▸ Image
+    # Sequence... `, on the ten `IJ.getDirectory` arms that gated them. Nothing in that
+    # landing touches this class either, which is the sentence above holding a fourth
+    # time — and the fourth is the one that makes the point about the *figure* rather
+    # than about this class: a whole-queue total has now moved under four consecutive
+    # landings none of which this file knows anything about.
+    assert len(live) == 109
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -910,7 +918,12 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # clauses above it do not have, since `used <= declared` is a property rather than a
     # total. Kept as a number anyway, because it is the only thing here that would notice a
     # name being declared and then never used.
-    assert len(declared) == 43
+    # **44 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, one retired and two declared:
+    # `IJ.getDirectory's unbuilt arms` was paid, `ij.io.DirectoryChooser` took the one
+    # of its seven labels that had never belonged to it, and `the JVM's own property
+    # table` is the sharper sentence for another. A net +1 covering three different
+    # movements, which is what this pin exists to make somebody look at.
+    assert len(declared) == 44
 
 
 # ===========================================================================
@@ -940,7 +953,12 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # holds at 295 because `color_picker._refuse` left as `WindowManager.get_frame`'s raise
     # arrived, and `WHOLE_BODY_REFUSALS` falls because only the departing one was a whole
     # body. The ledger is in `tools/port_barrier.py` and is not this test's to restate.
-    assert port_barrier.MODULES == 261
+    # **262 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, which adds
+    # `ij1/system_properties.py` — a ruling rather than a transcription, and the first
+    # module in `src/pyfiji` to arrive with neither a `raise NotTranscribed` nor an ij1
+    # source behind it. Both refusal pins stayed where they were on that landing, which
+    # had not happened before: see that ledger's own entry.
+    assert port_barrier.MODULES == 262
     assert port_barrier.REFUSING_DEFS == 295
     assert port_barrier.WHOLE_BODY_REFUSALS == 97
 
@@ -960,7 +978,10 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     queue falls by six labels: the first time those two figures have moved by the same number
     in opposite directions. `tools/silent_arms.py` carries all three.
     """
-    assert silent_arms.ROW_EXPOSURE == 141
+    # **145 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, and by exactly the four
+    # labels it freed — the cleanest specimen this bound has of its own arithmetic,
+    # against the seven-freed-one-risen this test's own ticket recorded.
+    assert silent_arms.ROW_EXPOSURE == 145
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

@@ -2064,7 +2064,42 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: is what a window class landing on top of a transcription that was already written looks
 #: like in this ledger, and it is why two modules and one freed row is not the ratio #495's
 #: ten-label entry had.
-MODULES = 261               # .py files under src/pyfiji that parse
+#:
+#: **[#500](https://github.com/aseeber/PyFiji/issues/500) moves `MODULES` by one and the
+#: other two by nothing**, and it is the first entry in this ledger where a ticket that
+#: built four menu rows left both refusal counts exactly where it found them.
+#:
+#:     new         ij1/system_properties.py
+#:     new raises  none
+#:     gone        none
+#:
+#: The arriving module is a **ruling**, not a transcription: three thunks over
+#: `System.getProperty`, and the one thing it does for a name it has no counterpart for is
+#: return `None` — which is `System.getProperty`'s own null and therefore not a refusal at
+#: all. So it is the first `src/pyfiji` module to arrive with no `raise NotTranscribed` in
+#: it *and* no transcription in it either. `ij1/fht.py` and `ij1/fft_math.py` (#414's
+#: entry, above) arrived without raises and were arithmetic; this one is a decision with a
+#: lookup table under it.
+#:
+#: **Nine refusals moved and no `def` did**, which is the shape four entries above have now
+#: described from four directions. `ij.get_directory`'s ten unbuilt arms were never
+#: separate `def`s — they were ten keys of a dict and one `raise` at the end of one chain,
+#: so building all ten removed exactly one raise from one function and the function still
+#: raises, on the `else`. `stack_writer.default_directory` is gone outright (its statement
+#: is executable now, so there is nothing for it to hold), `avi_reader.default_path`
+#: survives and returns a value, and `AVI_Reader.show_dialog` and `StackWriter.show_dialog`
+#: arrive with no raise in either. Four `def`s touched, net zero in both pins.
+#:
+#: **That makes the #333 entry above wrong in one citation and right in its reading**, and
+#: the correction belongs here rather than there. It named *"`stack_writer.default_directory`,
+#: `StackWriter.run` and `TextWriter.save_text`"* as three functions that stop a caller dead
+#: without being in either pin. The first of the three no longer exists and the second no
+#: longer stops a caller on any path the reference takes — `StackWriter.run` reaches `:80`'s
+#: `IJ.error` and returns. `TextWriter.save_text` is the one that still holds, and one
+#: surviving specimen is enough for the sentence it was supporting: a function can stop a
+#: caller dead and be invisible to both counts, because it *calls* `_refuse` rather than
+#: raising. A citation in a ledger entry ages with the tree even when its argument does not.
+MODULES = 262               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
 WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees
 

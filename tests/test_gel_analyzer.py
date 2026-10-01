@@ -775,7 +775,22 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # abort, and neither is a property of the image. `tests/test_hyperstack_rows.py` is
     # where the three terms are compared, by hand, for the reason every entry in this list
     # has to be compared by hand.
-    assert len(unanswerable) == 77, "built rows with an unanswerable key in their cell"
+    # **77 -> 79 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, two rows, and the pair
+    # is the sharpest illustration this list has of *which* of a ticket's rows reach it.
+    # That ticket freed four labels. `temp` and `Image` do not arrive, because their
+    # cells are `-` on both specimens -- `File > Show Folder`'s effect leaves the JVM and
+    # the instrument recorded `NO INSTRUMENT` -- so a row with no cell cannot have an
+    # unanswerable key. `Home` arrives on a cell that is *noise*: `sysclip=` on one
+    # specimen and `sysclip=text:...>ERR:IllegalStateException` on the other, the system
+    # clipboard another row contaminated, which is the key this list was invented for
+    # (`Internal Clipboard`, the docstring's fifth reading). `File > Save As > Image
+    # Sequence... ` arrives on `log=`, `prefs=` and `threw=`, none of them in `PRODUCED`.
+    #
+    # So one ticket put two rows here for two unrelated reasons and kept two out for a
+    # third, and none of the three is about the mechanism it paid. An unanswerable key is
+    # a property of the *cell*, which is what this pin has said eleven ways and is here
+    # saying by the rows that did not arrive.
+    assert len(unanswerable) == 79, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -819,7 +834,34 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              "Edit...",
                              "Erode", "Fill Holes",
                              "Find Commands...", "Gel Analyzer Options...",
+                             # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s two**, and they sort
+                             # apart, which is the only reason they are annotated twice.
+                             # `Home` is `File > Show Folder > Home`, and its cell is pure
+                             # *contamination*: `sysclip=` on one specimen and
+                             # `sysclip=text:...>ERR:IllegalStateException` on the other,
+                             # the system clipboard a different row left behind. So the
+                             # fifty-seventh entry here is a row whose only recorded key is
+                             # one no row of its own class touches -- the strongest form of
+                             # this list's own argument that an unanswerable cell is not an
+                             # unevidenced row, because here it is not even an *observation*
+                             # of the row.
+                             #
+                             # Its two siblings `temp` and `Image` are **not** here: both
+                             # cells are `-` on both specimens, so the three rows one ticket
+                             # freed out of one submenu split two ways on this list.
+                             "Home",
                              "Image Sequence...",
+                             # **[#500](https://github.com/aseeber/PyFiji/issues/500)'s other one**, with the
+                             # trailing space -- `File > Save As > Image Sequence... `, not
+                             # the `File > Import` row directly above it. Its cell is
+                             # `log=`, `prefs=` and `threw=`, and the `prefs=` term is the
+                             # thing worth recording: a preference **write** is a key
+                             # `PRODUCED` has no channel for, so a row whose whole effect is
+                             # one key of `IJ_Prefs.txt` is blind to this instrument even
+                             # though every character of that key is a string ij1 composes.
+                             # `tests/test_save_as_rows.py` is where the three terms are
+                             # compared, by hand, for the reason every entry here is.
+                             "Image Sequence... ",
                              # **#337's one, and it is the ticket's whole row.** Its cell is
                              # the `("log", "threw", "wins")` shape a twenty-ninth time and
                              # the reading is in the docstring: what the row's answer turns on

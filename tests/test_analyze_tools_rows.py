@@ -373,7 +373,12 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # under all three of them for the third time and the claim they pin -- *the queue's largest
     # entry moves where these rows are not* -- holds through a third window class.
     assert ranked[MECHANISM] == 22
-    assert len(cs.MECHANISM_NAMES) == 43
+    # **43 -> 44 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, which retires
+    # `IJ.getDirectory's unbuilt arms` and declares `ij.io.DirectoryChooser` and
+    # `the JVM's own property table`. None of this submenu's three is involved, which
+    # is the fourth time this pin has moved under rows that did not: the claim it holds
+    # is that the vocabulary changes where these rows are not.
+    assert len(cs.MECHANISM_NAMES) == 44
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

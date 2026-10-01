@@ -12,7 +12,7 @@ because what the four rows have in common is not a class.
 
 | row | class | props | first absence | mechanism |
 | --- | --- | --- | --- | --- |
-| `Measure...` | `ij.plugin.BatchMeasure` | `batch01` | `IJ.getDirectory("Choose a Folder")`, `BatchMeasure.java:12` | `IJ.getDirectory's unbuilt arms` |
+| `Measure...` | `ij.plugin.BatchMeasure` | `batch01` | `IJ.getDirectory("Choose a Folder")`, `BatchMeasure.java:12` | `ij.io.DirectoryChooser` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory's unbuilt arms` until then, and **misfiled**: this title is not one of the fourteen, so the row was never waiting on an arm) |
 | `Convert...` | `ij.plugin.BatchConverter` | `batch02` | `gd.addPanel(p)`, `BatchConverter.java:132` | `GenericDialog.addPanel` |
 | `Macro... ` | `ij.plugin.BatchProcessor` | `batch03` | `GUI.newNonBlockingDialog("Batch Process")`, `BatchProcessor.java:124` | `ij.gui.NonBlockingGenericDialog` |
 | `Virtual Stack...` | `ij.plugin.BatchProcessor` | `batch04` | the same line | the same name |

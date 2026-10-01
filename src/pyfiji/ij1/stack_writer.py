@@ -120,34 +120,45 @@ specimen is a guess wearing a citation.
 """
 from __future__ import annotations
 
-from pyfiji.ij1.ij import unbuilt_directory_arm
+import pathlib
+
+from pyfiji.ij1 import generic_dialog, prefs
+from pyfiji.ij1.generic_dialog import GenericDialog
+from pyfiji.ij1.ij import FONT10, IJ, add_separator
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `private static final String DIR_KEY`, `:18` — the preference this row remembers its
-#: output folder in, and the key whose *default* is what refuses. A module constant and not
-#: a `prefs.Key`: nothing here reads or writes it, because `:189` cannot be executed, and a
-#: declared key with no reader would be a claim about this port's preference model that
-#: `prefs.IMPORT_SEQUENCE_DIR` — the sibling key, for the row one submenu over — actually
-#: earns.
-DIR_KEY = "save.sequence.dir"
+#: output folder in, and the key whose *default* refused until
+#: [#500](https://github.com/aseeber/PyFiji/issues/500).
+#:
+#: **Derived from `prefs.SAVE_SEQUENCE_DIR` rather than spelled**, which is the inverse of
+#: what this constant used to be. It was a bare module string with a comment saying why it
+#: was *not* a `prefs.Key`: *"nothing here reads or writes it, because `:189` cannot be
+#: executed, and a declared key with no reader would be a claim about this port's
+#: preference model"*. Both halves went false in one ticket — `:189` runs and `:209` writes
+#: — so the key moved into the registry and this is the spelling `ij1` uses, which is the
+#: registry's name without the leading dot `ijPrefs` stores dotted keys under.
+DIR_KEY = prefs.SAVE_SEQUENCE_DIR.name.lstrip(".")
 
-#: `:189`'s folder name, appended to the directory the arm above would have answered.
+#: `:189`'s folder name, appended to the directory the `downloads` arm answers.
 #: `"stack2"` and not `"stack"`, which is `FolderOpener.java:569`'s — the reading row and
 #: the writing row default to two different folders under the same parent.
+#: `prefs.IMPORT_SEQUENCE_DEFAULT_DIR` is where the sibling's is composed.
 DEFAULT_FOLDER_NAME = "stack2/"
 
-#: The arm of `IJ.getDirectory` this row needs, `:189`. `IJ.getDir` is an alias
+#: The arm of `IJ.getDirectory` `:189` reaches. `IJ.getDir` is an alias
 #: (`IJ.java:1927-1930`), and the title is lower-cased before dispatch (`IJ.java:1867`), so
-#: this is the spelling `ij.unbuilt_directory_arm` keys on.
+#: this is the spelling `ij.NAMED_DIRECTORY_TITLES` carries.
 DIRECTORY_ARM = "downloads"
 
 #: `choices`, `:19` — the ten formats the *Format:* choice offers, in ij1's own order.
-#: Here because the count is the argument in the module docstring's `IJ.saveAs` paragraph:
-#: `ij1/file_saver.py` builds one arm and this row offers ten.
+#: Here because the count is the argument in `NOT_TRANSCRIBED_SENTENCE`: `ij1/file_saver.py`
+#: builds one arm and this row offers ten.
 CHOICES = ("BMP", "FITS", "GIF", "JPEG", "PGM", "PNG", "Raw", "Text", "TIFF", "ZIP")
 
 #: `staticFileType`, `:20` — the only field of this class that outlives a click, written at
-#: `:214`. `fileType` (`:21`) is the per-instance copy it seeds at `:192`.
+#: `:214` under `if (!IJ.isMacro())`. `fileType` (`:21`) is the per-instance copy `__init__`
+#: seeds from it, which is ij1's `:192`.
 STATIC_FILE_TYPE = "TIFF"
 
 #: `IJ.error`'s title at `:80`, which is a menu path rather than a class name — the row
@@ -158,44 +169,52 @@ ERROR_TITLE = "File>Save As>Image Sequence"
 #: `:80`'s message, up to the directory it interpolates.
 ERROR_PREFIX = "Directory not found: "
 
-#: `:49` — the guard before the dialog, whose title is the class's own name. Not reached on
-#: either reference specimen: both are stacks, so `getStackSize()<2` is false.
-STACK_REQUIRED_TITLE = "Stack Writer"
-STACK_REQUIRED_MESSAGE = "This command requires a stack."
-
-#: The mechanism this row waits on. One sentence, because
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: requires exactly one `MECHANISM_NAMES` entry to match a live refusal — so the reading about
-#: `IJ.saveAs` and about the recorder flag stays in this module's docstring and never inside
-#: the refusal, which is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule. The arm's own clause
-#: comes from `ij.unbuilt_directory_arm`, which is the one place that says what an arm needs.
+#: The mechanism the **write loop** waits on, which is not the mechanism this row waits on.
+#:
+#: One sentence, because `tests/test_command_registry.py`'s
+#: `test_the_patterns_are_disjoint_over_every_live_refusal` requires exactly one
+#: `MECHANISM_NAMES` entry to match a live refusal — but note that this one is **not a live
+#: refusal**: `Image Sequence... ` is in `MENU_ROWS` since
+#: [#500](https://github.com/aseeber/PyFiji/issues/500), so no label carries this string and
+#: the disjointness test never sees it. It is here because `run` reaches `:83` on a machine
+#: whose `<downloads>/stack2/` exists, and a raise with no sentence would be the thing this
+#: module spent a ticket arguing against.
+#:
+#: `IJ.saveAs(imp2, format, path)` at `:178` is the statement, and the ten formats the
+#: *Format:* choice offers are what makes it a mechanism rather than a call:
+#: `ij1/file_saver.py` builds `FileSaver`'s TIFF arm and names the rest.
 NOT_TRANSCRIBED_SENTENCE = (
-    f"IJ.getDirectory({DIRECTORY_ARM!r}), which needs "
-    f"{unbuilt_directory_arm(DIRECTORY_ARM)} (IJ.java:1865-1913) -- "
-    "StackWriter.showDialog:189 defaults its directory field to "
-    f"Prefs.get({DIR_KEY!r}, IJ.getDir({DIRECTORY_ARM!r})+{DEFAULT_FOLDER_NAME!r}), and "
-    "Java evaluates that argument before the call, so the arm is reached on every click "
-    "whether the preference exists or not and the writer below it never is")
+    "IJ.saveAs(ImagePlus, String, String), the static StackWriter's write loop calls once "
+    "per slice (StackWriter.java:178) -- the Format: choice offers ten "
+    f"({', '.join(CHOICES)}) and ij1/file_saver.py builds FileSaver's TIFF arm and names "
+    "the other nine, so the loop is one transcribed statement away from nine encoders. No "
+    "committed cell reaches it: the reference's folder does not exist, so :80's IJ.error "
+    "returns three statements earlier")
 
 
 def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
+    """One raiser, so the write loop says one sentence.
 
-    `avi_reader._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`, which
-    wraps it in *"PyFiji has no ... yet"*, and a second spelling inside the method body is how
-    the two drift.
+    `avi_reader._refuse`'s contract, with one difference worth naming: that module's
+    sentence is a *live* refusal and this one is not. `MENU_GAPS` is empty here since
+    [#500](https://github.com/aseeber/PyFiji/issues/500), so nothing hands this string to
+    `NeedsMechanism` and nothing in `command_survey` counts it — it is reached only by a
+    click on a machine where the folder exists.
     """
     raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 
 
-def default_directory():
-    """`:189` — the directory field's default, or the raise the `downloads` arm owes.
+#: `IJ.error`'s title at `:49`, which is the class's own name where `:80`'s is a menu path.
+#: Not reached on either reference specimen: both are stacks, so `getStackSize()<2` is false.
+STACK_REQUIRED_TITLE = "Stack Writer"
+STACK_REQUIRED_MESSAGE = "This command requires a stack."
 
-    A function because the eager argument is the whole finding: there is no branch here in
-    which `IJ.getDir("downloads")` is skipped, so a caller cannot get a stored preference out
-    of this statement without also asking for the arm. `Prefs.get` is never reached.
-    """
-    _refuse()                                                 # :189
+#: `GenericDialog`'s title at `:190`.
+DIALOG_TITLE = "Save Image Sequence"
+
+#: `:195`'s message, under the directory field. `IJ.font10` and `Color.darkGray` are its
+#: other two arguments, which is the three-argument `addMessage` overload.
+DRAG_AND_DROP_MESSAGE = "drag and drop target"
 
 
 class StackWriter:
@@ -207,33 +226,210 @@ class StackWriter:
     calls `showDialog`. The other door is the public static `save(ImagePlus, String, String)`
     (`:34-42`), which sets `directory` from its parameter and reaches the write loop without
     ever asking — that is the entry point the recorder writes at `:237`, and no menu row
-    takes it.
+    takes it. Not transcribed: it is the write loop's door and the write loop is the
+    refusal.
+
+    **The fields are instance fields in ij1 and are instance fields here**, which is the
+    half of `the-macro-fork.md` §3 this class turns on: `useLabels` (`:23`) and `ndigits`
+    (`:22`) are per-click where `staticFileType` (`:20`) is not, so the Format: choice is
+    remembered across clicks and the checkbox beside it is not. `firstTime` (`:24`) is the
+    odd one — an instance field read as if it were static, on the hyperstack arm only, so
+    the `ndigits=3` it guards fires on *every* hyperstack click rather than on the first.
+    ij1's defect, transcribed (ADR 0005).
     """
 
-    def run(self, arg):
-        """run(String), StackWriter.java:45-183.
+    def __init__(self):
+        self.imp = None                                       # :28
+        self.file_type = STATIC_FILE_TYPE                     # :21
+        self.ndigits = 4                                      # :22
+        self.use_labels = False                               # :23
+        self.first_time = True                                # :24
+        self.start_at = 0                                     # :25
+        self.hyperstack = False                               # :26
+        self.dim = None                                       # :27
+        self.directory = None                                 # :29
+        self.format = "tiff"                                  # :30
+        self.name = None                                      # :31
 
-            if (imp==null) imp = WindowManager.getCurrentImage();                 :46-47
-            if (imp==null || (imp!=null && imp.getStackSize()<2&&!IJ.isMacro()))  :48
-                IJ.error("Stack Writer", "This command requires a stack."); return;  :49-50
-            ...
-            if (arg!=null && arg.length()>0) directory = arg;                     :72-73
-            else { if (!showDialog(imp)) return; }                                :74-77
+    def run(self, arg):
+        """run(String), StackWriter.java:45-183 — **down to `:82`, which is where the
+        reference cell ends.**
 
         Nine statements between the guard and the dialog are name, dimension and LUT
-        bookkeeping (`:52-71`); none of them is an absence. The refusal is `showDialog`'s
-        third statement and this method reaches it on every click of the row.
+        bookkeeping (`:52-71`) and none of them is an absence on a plain stack. Then
+        `:78-82` tests the folder and errors, and **that error is the whole of what
+        `command-effects.tsv:76` recorded** — see the module docstring. The write loop
+        below it (`:83-183`) refuses, by a name that is not this method's.
+
+        **This method refused at `showDialog`'s third statement until
+        [#500](https://github.com/aseeber/PyFiji/issues/500)** built the
+        `IJ.getDir("downloads")` arm that statement is composed from. What the module
+        docstring predicted would happen next was *"taking the `downloads` arm here would
+        move the row one statement and not make it run"*, on the grounds that
+        `IJ.saveAs` has no Python side. **That was wrong about this row and right about a
+        click**, and the distinction is the measured one: the reference's folder does not
+        exist, so `:81`'s `IJ.error` returns before `:83` and `IJ.saveAs` is never
+        reached. The prediction was reasoning about the *method* where the cell is about
+        an *arm*, which is #144's finding in its usual direction.
+
+        So the row runs and reproduces its cell, and a click on a machine where
+        `<downloads>/stack2/` happens to exist refuses in the write loop instead — the
+        shape `ij1/folder_opener.py` already has for a folder holding a JPEG, and the
+        shape `simple_commands.show_directory` has for a folder that is not there. **Which
+        of the two a click gets is a property of the machine**, and ADR 0017's reading of
+        that applies here as it does there.
         """
-        _refuse()                                             # :189
+        from pyfiji.ij1 import window_manager
+
+        if self.imp is None:                                  # :46
+            self.imp = window_manager.WindowManager.current_image   # :47
+        imp = self.imp
+        # `:48` — `imp==null || (imp!=null && getStackSize()<2 && !IJ.isMacro())`. The
+        # second `imp!=null` is dead in ij1 (the first disjunct short-circuits) and is
+        # transcribed as the `and` Python needs anyway.
+        if imp is None or (imp.stack_size() < 2 and not IJ.is_macro()):
+            IJ.error(STACK_REQUIRED_TITLE, STACK_REQUIRED_MESSAGE)   # :49
+            return                                            # :50
+        if self.name is None:                                 # :52
+            self.name = imp.title                             # :53
+            dot_index = self.name.rfind(".")                  # :54
+            if dot_index >= 0:                                # :55
+                self.name = self.name[:dot_index]             # :56
+        self.hyperstack = imp.is_hyperstack()                 # :58
+        # `:59-61` — `luts`, `lutIndex` and `nChannels`. The first two are read only inside
+        # the write loop's `isOverlay`/`luts` arms, so they are not carried as fields here.
+        if self.hyperstack:                                   # :62
+            self.dim = imp.dimensions                         # :63
+            if imp.composite:                                 # :64
+                # `:65` is `luts = ((CompositeImage)imp).getLuts()`, and **PyFiji has no
+                # `getLuts`** — `ij1/composite_image.py` has `get_channel_lut` and
+                # `set_luts` and no whole-stack reader. A named absence rather than a
+                # refusal: the value is consumed only by the write loop's
+                # `ip.setColorModel(luts[lutIndex++])` at `:118`, which is below the
+                # mechanism this class refuses on, and neither reference specimen is a
+                # hyperstack so no cell reaches it.
+                pass
+            if self.first_time and self.ndigits == 4:         # :67
+                self.ndigits = 3                              # :68
+                self.first_time = False                       # :69
+        if arg is not None and len(arg) > 0:                  # :72
+            self.directory = arg                              # :73
+        elif not self.show_dialog(imp):                       # :74-76
+            return
+        # `:78` — `new File(directory)`. ij1's `d==null` disjunct at `:79` cannot be true
+        # (`new File` never returns null) and is not written.
+        if not pathlib.Path(self.directory).is_dir():         # :79
+            IJ.error(ERROR_TITLE, ERROR_PREFIX + self.directory)     # :80
+            return                                            # :81
+        _refuse()                                             # :83
+
+    def show_dialog(self, imp):
+        """showDialog(ImagePlus), StackWriter.java:185-240 — **seven widgets and four
+        statements of state, and every one of them is here.**
+
+        The module docstring's *"The dialog is not what stops this row"* was written while
+        `:189` refused; it is now the method that proves it. Two calls still have no Python
+        side and both are the `Recorder`, which `ij1/recorder.py` refuses whole:
+
+        * `gd.setSmartRecording(true)` (`:210`) — a private `GenericDialog` flag read at
+          `GenericDialog.java:1205`, `:1330` and `:1428`, all three gating `Recorder`
+          output. Named, not stubbed.
+        * `IJ.recording()` (`:228`) and the `Recorder.recordCall` block under it
+          (`:229-238`). ij1's `Recorder.record` is false in every session that is not
+          recording, so the block is skipped on the reference run and on any click without
+          the Recorder window open.
+
+        **Neither can change what `command-effects.tsv:76` holds**, and the reason is the
+        statement order rather than the flags: `:209`'s `Prefs.set(DIR_KEY, directory)` is
+        the cell's only `prefs=` term and it is *above* `:210`.
+
+        **`:187-188` rewrites the options string and is the one statement here that is not
+        a widget.** A macro saying `save=<path>` has it turned into `dir=<path>` so that
+        `:194`'s `addDirectoryField("Dir:", ...)` can find it — ij1 renamed the parameter
+        and kept the old spelling working. `tools/command_effects.js` drives this row with
+        no `save=` and no `dir=`, so the rewrite is a no-op on the reference and `:207`'s
+        `getNextString` hands back the default `:189` computed.
+
+        `:191-192`'s `if (!IJ.isMacro()) fileType = staticFileType` and `:213-214`'s write
+        back are the static the *Format:* choice is remembered in, and both are behind the
+        macro guard — so the reference's arm neither read nor wrote it, and a click does
+        both. `docs/wayfinder/the-macro-fork.md` §3 is the reading; `macro-fork.tsv:76`
+        sites this row at `:203` and `:186` and **not** at `:189`, because both arms reach
+        `:189` and it is a fork site for neither.
+        """
+        global STATIC_FILE_TYPE
+        from pyfiji.ij1 import macro, prefs
+
+        options = macro.get_options()                         # :186
+        if options is not None and "save=" in options:        # :187
+            macro.set_options(options.replace("save=", "dir="))      # :188
+        self.directory = prefs.get(prefs.SAVE_SEQUENCE_DIR)   # :189
+        gd = GenericDialog(DIALOG_TITLE)       # :190
+        if not IJ.is_macro():                                 # :191
+            self.file_type = STATIC_FILE_TYPE                 # :192
+        gd.set_insets(5, 0, 0)                                # :193
+        gd.add_directory_field("Dir:", self.directory)        # :194
+        gd.set_insets(2, 110, 5)                              # :195
+        gd.add_message(DRAG_AND_DROP_MESSAGE, FONT10,
+                       generic_dialog.DARK_GRAY)
+        gd.add_choice("Format:", list(CHOICES), self.file_type)      # :197
+        gd.add_string_field("Name:", self.name, 12)           # :198
+        if not self.hyperstack:                               # :199
+            gd.add_numeric_field("Start At:", self.start_at, 0)      # :200
+        gd.add_numeric_field("Digits (1-8):", self.ndigits, 0)       # :201
+        if not self.hyperstack:                               # :202
+            gd.add_checkbox("Use slice labels as file names", self.use_labels)   # :203
+        gd.show_dialog()                                      # :205
+        if gd.was_canceled:                                   # :206
+            return False
+        self.directory = gd.get_next_string()                 # :207
+        self.directory = add_separator(self.directory)        # :208
+        prefs.set(prefs.SAVE_SEQUENCE_DIR, self.directory)    # :209
+        # `:210` — `gd.setSmartRecording(true)`, the first of the two Recorder absences.
+        self.file_type = gd.get_next_choice()                 # :211
+        self.format = self.file_type.lower()                  # :212
+        if not IJ.is_macro():                                 # :213
+            # `:214` — `staticFileType = fileType`. A module-level global here for the
+            # reason `CHOICES` gives: ij1's statics outlive the command object.
+            STATIC_FILE_TYPE = self.file_type
+        name2 = gd.get_next_string()                          # :215
+        # `:216`'s `nameChanged` and `:221`'s `ndigitsChanged` are read only by the
+        # Recorder block at `:230` and `:232`, so they are computed and dropped — written
+        # out rather than omitted so that a reader can see both reads happen in ij1's
+        # order, which is what decides which `getNext*` answers which field.
+        self.name = name2                                     # :217
+        if not self.hyperstack:                               # :218
+            self.start_at = int(gd.get_next_number())         # :219
+        if self.start_at < 0:                                 # :220
+            self.start_at = 0
+        self.ndigits = int(gd.get_next_number())              # :221-223
+        if not self.hyperstack:                               # :224
+            self.use_labels = gd.get_next_boolean()           # :225
+        else:
+            self.use_labels = False                           # :227
+        # `:228-238` — `if (IJ.recording())`, the second Recorder absence.
+        return True                                           # :239
 
 
 # ---------------------------------------------------------------------------
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one label this class answers. **The trailing space is ij1's** — `IJ_Props.txt`'s
-#: `save07` has it and `import01`'s `Image Sequence...` does not, which is the only thing
-#: keeping the two rows' labels apart in a registry that allows one owner per label.
-MENU_GAPS = {
-    "Image Sequence... ": NOT_TRANSCRIBED_SENTENCE,           # IJ_Props.txt save07
+#: The one label this class answers, and it **runs** as of
+#: [#500](https://github.com/aseeber/PyFiji/issues/500). **The trailing space is ij1's** —
+#: `IJ_Props.txt`'s `save07` has it and `import01`'s `Image Sequence...` does not, which is
+#: the only thing keeping the two rows' labels apart in a registry that allows one owner
+#: per label.
+#:
+#: `MENU_GAPS` is gone rather than emptied: this class had one entry and it left.
+MENU_ROWS = {
+    "Image Sequence... ": "",                                # IJ_Props.txt save07
 }
+
+MENU_COMMAND = StackWriter
+
+#: The one row, which is `MENU_ROWS` whole. Declared anyway, because
+#: `executer.ROW_DECLARATIONS` asks every module that registers a row to say which subset
+#: a click runs, and a module with one row is the case where the two can silently diverge
+#: without anybody noticing.
+BUILT_LABELS = ("Image Sequence... ",)
