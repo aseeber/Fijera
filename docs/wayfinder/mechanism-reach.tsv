@@ -155,12 +155,12 @@ ij.gui.ImageRoi	method	422	0	422
 ij.gui.ImageRoi	guarded	421	1	422
 ij.gui.ImageRoi	partial	397	25	422
 ij.gui.ImageRoi	sealed	337	85	422
-ij.gui.ImageWindow.close	name	183	239	422
-ij.gui.ImageWindow.close	class	422	0	422
-ij.gui.ImageWindow.close	method	422	0	422
-ij.gui.ImageWindow.close	guarded	421	1	422
-ij.gui.ImageWindow.close	partial	397	25	422
-ij.gui.ImageWindow.close	sealed	337	85	422
+ij.gui.ImageWindow's replacing constructor	name	106	316	422
+ij.gui.ImageWindow's replacing constructor	class	422	0	422
+ij.gui.ImageWindow's replacing constructor	method	422	0	422
+ij.gui.ImageWindow's replacing constructor	guarded	421	1	422
+ij.gui.ImageWindow's replacing constructor	partial	397	25	422
+ij.gui.ImageWindow's replacing constructor	sealed	343	79	422
 ij.gui.MultiLineLabel	name	2	420	422
 ij.gui.MultiLineLabel	class	422	0	422
 ij.gui.MultiLineLabel	method	422	0	422

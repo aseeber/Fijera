@@ -6,12 +6,12 @@ exactly the shape ADR 0008 fixed — a class named after its ij1 source file, re
 by menu label, dispatching on the argument string. So `Edit ▸ Undo` needs no new
 kind of thing; it needs a row in `executer.COMMANDS`.
 
-**Three of the eleven arguments are built** — `undo`, `open`, `new`. The other
-eight are `close`, `close-all`, `save`, `revert`, `ij`, `tab`, `quit` and `startup`;
-seven of those eight are menu rows and every one of the seven now refuses by naming
-the mechanism it waits on rather than by naming this class
-([#305](https://github.com/aseeber/PyFiji/issues/305)). The eighth, `ij`, has no
-row: it is reached from a macro.
+**Five of the eleven arguments are built** — `undo`, `open`, `new`, and, since
+[#501](https://github.com/aseeber/PyFiji/issues/501), `close` and `close-all`. The other
+six are `save`, `revert`, `ij`, `tab`, `quit` and `startup`; five of those six are menu
+rows and every one of the five refuses by naming the mechanism it waits on rather than by
+naming this class ([#305](https://github.com/aseeber/PyFiji/issues/305)). The sixth, `ij`,
+has no row: it is reached from a macro.
 
 **That list was wrong twice and the corrections are worth keeping (#15).** It used to
 name `about` and `search`, which are **not** `Commands`' arguments at all: both belong
@@ -32,12 +32,20 @@ ij1 is silent, and the menu row is never greyed out. Reproduced by doing nothing
 
 WHAT #305 FOUND: NOTHING IS BLOCKED IN THIS CLASS
 =================================================
-The seven unbuilt rows are 2, 2, 8, 7, 12, 37 and 21 lines of ij1 respectively, and
-**not one of them stops inside `Commands.java`.** Every one stops one call below it,
+The seven unbuilt rows were 2, 2, 8, 7, 12, 37 and 21 lines of ij1 respectively, and
+**not one of them stopped inside `Commands.java`.** Every one stopped one call below it,
 and all seven of those calls are the same kind of thing — *lifecycle*: a window
 coming off the screen, a file being written, a file being read back, an application
 ending, a window coming to the front. `docs/wayfinder/commands-lifecycle.md` is the
 reading; five sentences below are its conclusions.
+
+**Two of the seven are gone and the finding held for both.** #501 built
+`ij.gui.ImageWindow.close` — the window coming off the screen — and `File ▸ Close` and
+`File ▸ Close All` ran with **no change to any statement of this file's transcription**:
+`close`, `closeAll` and `closeImage` are written below for the first time, and every line
+of them was already reachable. That is #305's claim tested the only way it can be tested,
+by the mechanism arriving: a row that stops one call below its class starts working when
+that call exists, and a row that was blocked inside the class would not have.
 
 `SimpleCommands` is *"not a command, it is a lobby"*
 (`docs/wayfinder/simple-commands.md` §3) whose twenty arms belong to eight
@@ -110,17 +118,6 @@ from pyfiji.ij1.window_manager import WindowManager
 #: menu row, reached only from a macro, and its two lines (`:39-40`) are `IJ.getInstance()`
 #: and `toFront()` — the same absence `tab` names, with nothing to hang it on.
 NOT_TRANSCRIBED = {
-    "close": ("ij.gui.ImageWindow.close, which takes an image window off the screen "
-              "(ImageWindow.java:415-470) — the YesNoCancelDialog save prompt at :438, the "
-              "removeWindow at :451 and the Prefs.saveLocation at :458. ij1/image_plus.close "
-              "does the manager half of that method and ui/main_window has no close path at "
-              "all, so File > Close would leave the widget it stopped tracking on the screen. "
-              "Reached from Commands.java:83 and :91, which are one method's two calls to "
-              "closeImage"),
-    "close-all": ("ij.gui.ImageWindow.close, for the reason File > Close gives — but from a "
-                  "row that clears imp.changes first (Commands.java:124-125), so this one "
-                  "needs the teardown and never the save prompt. The GenericDialog that "
-                  "asks once for the whole set (:104-118) is built"),
     "save": ("ij.gui.MultiLineLabel, which File > Save reaches at FileSaver.java:55 — "
              "gd.addMessage(\"\\\"\"+ofi.fileName+\"\\\" already exists.\\nDo you want to "
              "replace it?\"), a two-line string, on the in-place resave arm the effect "
@@ -170,6 +167,76 @@ NOT_TRANSCRIBED = {
 }
 
 
+#: `Commands.java:84`'s string literal — the title of the **other** class called `Commands`,
+#: `ij.plugin.frame.Commands` (`frame/Commands.java:9`), which `File ▸ Close` declines to
+#: close. A constant rather than a literal in the branch because the test is on a title and
+#: not on a type, and a reader who met `"Commands"` inside `Commands.close` would reasonably
+#: take it for self-reference. Nothing in this port opens that window yet.
+FRAME_COMMANDS_TITLE = "Commands"
+
+
+def close_all():
+    """Commands.closeAll, Commands.java:95-131 — ij1's own *"Closes all image windows, or
+    returns 'false' if the user cancels the unsaved changes dialog box."*
+
+    **A module function and not a method**, because ij1's is `public static` and has a second
+    caller: `ImageJ.quit` (`ImageJ.java:849`) calls it from the thread that ends the
+    application. `window_manager.to_front`'s arrangement and the same rule.
+
+    **ONE DIALOG FOR THE WHOLE SET, AND THE REFERENCE MEASURED THE ARM A CLICK NEVER
+    TAKES.** The per-window save prompt is unreachable from here whatever happens, because
+    `:124` clears `changes` on every image before closing it — so the module docstring's
+    third finding is a statement of this method and not of `ImageWindow.close`. What can
+    prompt is the `GenericDialog` at `:104-118`, counted over the whole list first, and it is
+    gated on `!IJ.macroRunning()` at `:103`. `tools/command_effects.js` drives every row
+    through `IJ.run`, which sets that flag, so `command-effects.tsv:68` records
+    `nimg=2>0` from a precondition holding `img.chg=1` and no dialog at all.
+
+    **`Prefs.closingAll` (`:120`, `:128`) is a named absence and the argument is arithmetic.**
+    Its one reader in ij1 is `WindowManager.removeImageWindow:420`, where
+    `imageList.size()>1 && !Prefs.closingAll` decides whether the next current window comes
+    off the activation stack or is nulled — and this port's `remove_image` takes neither
+    branch: it has no `activations` vector, so it assigns `_images[-1]`, which is what ij1's
+    `getActiveImage()` falls through to at `WindowManager.java:109` once `currentWindow` and
+    `frontWindow` are both null. Setting the flag would change nothing that can be read,
+    because the only question it answers is one this port answers a third way. `IJ.getImage`
+    and `snapshot`'s `front` term are where that agreement is visible.
+
+    The pronoun at `:106-113` is ij1's own, and it is singular for exactly one image.
+    """
+    from pyfiji.ij1.generic_dialog import GenericDialog
+    from pyfiji.ij1.window_manager import WindowManager as _wm
+
+    ids = _wm.get_id_list()                              # :96
+    if ids is not None:                                  # :97
+        images_with_changes = 0                          # :98
+        for image_id in ids:                             # :99-102
+            imp = _wm.get_image(image_id)
+            if imp is not None and imp.changes:
+                images_with_changes += 1
+        if images_with_changes > 0 and not IJ.macro_running():   # :103
+            gd = GenericDialog("Close All")              # :104
+            if images_with_changes == 1:                 # :107-110
+                msg, pronoun = "There is one image", "It"
+            else:                                        # :110-113
+                msg = f"There are {images_with_changes} images"
+                pronoun = "They"
+            gd.add_message(                              # :114-115
+                f"{msg} with unsaved changes. {pronoun} will\nbe closed without being "
+                f'saved if you click "OK".')
+            gd.show_dialog()                             # :116
+            if gd.was_canceled():                        # :117
+                return False                             # :118
+        # `:120` — Prefs.closingAll = true. See the docstring.
+        for image_id in ids:                             # :121
+            imp = _wm.get_image(image_id)                # :122
+            if imp is not None:                          # :123
+                imp.changes = False                      # :124
+                imp.close()                              # :125
+        # `:128` — Prefs.closingAll = false.
+    return True                                          # :130
+
+
 def _refuse(key):
     """The mechanism sentence for one argument, raised.
 
@@ -205,7 +272,11 @@ class Commands:
             self.open()                                  # :23-27
         elif arg == "new":
             self.new()                                   # :18-22
-        elif arg in NOT_TRANSCRIBED:                     # :28-35, :41-47
+        elif arg == "close":
+            self.close()                                 # :28-29
+        elif arg == "close-all":
+            close_all()                                  # :30-31
+        elif arg in NOT_TRANSCRIBED:                     # :32-35, :41-47
             _refuse(arg)
         else:
             raise NotTranscribed(
@@ -282,6 +353,95 @@ class Commands:
             return hyper_stack_maker.HyperStackMaker().run("")     # :20
         return new_image.NewImage().open_image()          # :22
 
+    def close(self):                                      # noqa: A003 — ij1's own name
+        """Commands.close, Commands.java:79-92 — **five arms in Java and three here.**
+
+            ImagePlus imp = WindowManager.getCurrentImage();
+            Window win = WindowManager.getActiveWindow();
+            if (win==null || (Interpreter.isBatchMode() && win instanceof ImageWindow))
+                closeImage(imp);
+            else if (win instanceof PlugInFrame && !"Commands".equals(((PlugInFrame)win).getTitle()))
+                ((PlugInFrame)win).close();
+            else if (win instanceof PlugInDialog)
+                ((PlugInDialog)win).close();
+            else if (win instanceof TextWindow)
+                ((TextWindow)win).close();
+            else
+                closeImage(imp);
+
+        **THE THREE MIDDLE ARMS ARE ONE ARM IN PYTHON, AND THAT IS A PROPERTY OF JAVA.**
+        `PlugInFrame.close()`, `PlugInDialog.close()` and `TextWindow.close()` are three
+        unrelated methods on three classes with no common supertype that declares one —
+        `PlugInFrame extends Frame`, `PlugInDialog extends Dialog`, `TextWindow extends
+        Frame` — so ij1 needs an `instanceof` per class purely to have something to cast to
+        before it can make the call. Every registered non-image window in this port carries
+        `close()` as part of the protocol `window_manager.add_window` describes, so one call
+        answers all three. `ij1/text_window.is_text_window`'s ruling generalised: `ij1/` does
+        not import `ui/`, and a protocol test is not a weaker `instanceof` when the method is
+        what the arm was reaching for.
+
+        **`:84`'s exception survives, because it is a title and not a type.**
+        `!"Commands".equals(getTitle())` is about `ij.plugin.frame.Commands` — the
+        `Plugins ▸ Utilities ▸ Commands...` window, a `PlugInFrame` with a different ticket —
+        and it is the module docstring's second finding: `File ▸ Close` declines to close that
+        one window and closes every other plugin frame. A window it declines falls past the
+        two arms below it to the terminal `else`, so it closes the front **image** instead.
+
+        **`win` IS NEVER AN IMAGE WINDOW HERE, AND THAT IS AN ABSENCE ONE CLASS OVER.**
+        `WindowManager.get_active_window` reads `frontWindow`, whose two writers in this port
+        are `ui/plug_in_frame.PlugInFrame`'s activation pair and `ui/text_window`'s
+        `changeEvent`. ij1 has a third — `ImageWindow.windowActivated` (`:600-608`) reaches
+        `setCurrentWindow`, which is `setWindow(win)` at `WindowManager.java:35` — and
+        `ui/image_window.ImageWindow` has no `windowActivated` at all, so **no PyFiji gesture
+        makes an image window the front window.** The consequence is that `win==null` at `:82`
+        means *no non-image window is in front*, where in ij1 it means *nothing is*; both take
+        `closeImage`, so the row's answer is the same and the state that would tell them apart
+        is one this port cannot enter. Clicking an image after a Results window therefore does
+        not move ij1's current image here either — a pre-existing gap this method is the first
+        thing to depend on, and the reason it is named here rather than left to be
+        rediscovered.
+
+        That absence is also what keeps the module docstring's first finding true:
+        `Interpreter.isBatchMode() && win instanceof ImageWindow` at `:82` decides nothing,
+        because its second conjunct is false for every window this port can put in the field.
+        """
+        from pyfiji.ij1.window_manager import WindowManager as _wm
+
+        imp = _wm.current_image                          # :80
+        win = _wm.get_active_window()                    # :81
+        if win is None:                                  # :82
+            self.close_image(imp)                        # :83
+        elif win.get_title() == FRAME_COMMANDS_TITLE:    # :84's negated second conjunct
+            self.close_image(imp)                        # :91, the terminal else
+        else:
+            win.close()                                  # :85, :87 and :89 — see above
+
+    def close_image(self, imp):
+        """Commands.closeImage, Commands.java:133-146.
+
+            if (imp==null) { IJ.noImage(); return; }
+            imp.close();
+            if (IJ.recording() && !IJ.isMacro()) { ... Recorder.record("close") ... }
+
+        Two statements and a recorder bracket. `imp.close()` is `ImagePlus.close`, whose
+        window arm became `win.close()` at
+        [#501](https://github.com/aseeber/PyFiji/issues/501) — so this is the row's whole
+        reach past the class, and the mechanism the module docstring said every unbuilt arm
+        stopped at.
+
+        **`:139-145` is the `Recorder` family**, ruled out wholesale by
+        `ij1/generic_dialog.py`: PyFiji has no macro recorder. It is worth one sentence here
+        anyway, because `Recorder.setCommand(null)` at `:144` is ij1 suppressing the
+        `run("Close")` line the `Executer` would otherwise write — so a recorded macro gets
+        `close()` from this method and never from the menu row, and a port that built the
+        recorder and not this line would record the row twice.
+        """
+        if imp is None:                                  # :134
+            IJ.no_image()                                # :135
+            return                                       # :136
+        imp.close()                                      # :138
+        # `:139-145` — the Recorder bracket. See the docstring.
+
     def undo(self):
         """Commands.undo, Commands.java:72-78.
 
@@ -316,7 +476,7 @@ class Commands:
 #: `hyper_stack_maker`, and `BUILT_LABELS` could not have told you either way. #370's own
 #: module inherits the sentence for an arm a **checkbox** selects — and unlike either arm
 #: named above, that one is reached by pressing OK.
-BUILT_LABELS = ("Undo", "Open...", "Image...")
+BUILT_LABELS = ("Undo", "Open...", "Image...", "Close", "Close All")
 
 #: The three of `Commands`' **eleven** arguments that have a branch, each under the label ij1's
 #: command table gives it. Registered under only those three for `converter.MENU_ROWS`' reason
@@ -342,11 +502,14 @@ MENU_ROWS = {
     "Undo": "undo",                                       # Menus.java:140
     "Open...": "open",                                    # Menus.java:112 · Ctrl+O
     "Image...": "new",                                    # new01 · Ctrl+N
+    "Close": "close",                                     # Menus.java:130 · Ctrl+W
+    "Close All": "close-all",                             # Menus.java:131 · Ctrl+Shift+W
 }
 MENU_COMMAND = Commands
 
-#: The seven rows that refuse, `label -> mechanism`
-#: ([#305](https://github.com/aseeber/PyFiji/issues/305)). Bare noun phrases, because
+#: The five rows that still refuse, `label -> mechanism` — seven at
+#: [#305](https://github.com/aseeber/PyFiji/issues/305), less the two
+#: [#501](https://github.com/aseeber/PyFiji/issues/501) landed. Bare noun phrases, because
 #: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
 #: `NOT_TRANSCRIBED` so the click and the class door say the same words, which is
 #: `overlay_commands.MENU_GAPS`' arrangement.
@@ -358,15 +521,14 @@ MENU_COMMAND = Commands
 #: the label. `overlay01`'s `[b]` is the other thing — a props-file shortcut `Menus` parses
 #: out and redraws from a code (`:1523`) — so that label's key has no bracket and this one's
 #: does. Measured off `menus.get_commands()` rather than assumed, in
-#: `test_the_seven_gap_labels_are_the_command_tables_own`.
+#: `test_the_gap_labels_are_the_command_tables_own`, which since #501 checks the five that
+#: refuse and the two that run against the same table.
 #:
 #: **`Startup Macros...` is two paths and one row here.** Its second path is
 #: `<popup> > Startup Macros...`, which `command_survey.classify_row` files under *the popup
 #: installer's* before it ever asks this table — the popup's items answer through
 #: `MacroInstaller` and not through `COMMANDS` — so one entry discharges both.
 MENU_GAPS = {
-    "Close": NOT_TRANSCRIBED["close"],
-    "Close All": NOT_TRANSCRIBED["close-all"],
     "Save": NOT_TRANSCRIBED["save"],
     "Revert": NOT_TRANSCRIBED["revert"],
     "Quit": NOT_TRANSCRIBED["quit"],

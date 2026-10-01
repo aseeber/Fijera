@@ -627,10 +627,14 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     """A class named after an ij1 file is only as transcribed as the branch you reach.
 
     `Commands.run`'s chain is **eleven** `cmd.equals` tests — the count read 31 here and
-    in `ij1/commands.py` until #15 counted them against the tree — and **three** are now
-    built: `undo` since #33, `open` since #61 and `new` since #93. So each of those has left
+    in `ij1/commands.py` until #15 counted them against the tree — and **five** are now
+    built: `undo` since #33, `open` since #61, `new` since #93, and `close` and `close-all`
+    since [#501](https://github.com/aseeber/PyFiji/issues/501). So each of those has left
     this list in turn, which is the whole point of a test that enumerates the unbuilt arms
     rather than asserting a number: the arm that got built is the one that fails the test.
+    #501 is the first landing to take **two** out at once, and the two came out together
+    because they are the two arms of one method — `close()` at `:83` and `closeAll()` at
+    `:31` both end at `ImagePlus.close`, whose window arm that ticket built.
 
     **And #93's departure cost more than a line here, which is worth recording.** `"new"`
     reaches `NewImage.openImage`, so with the arm built this loop opened a **real Qt modal
@@ -642,7 +646,7 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     application, and this is the shape of what happens then.
 
     **[#305](https://github.com/aseeber/PyFiji/issues/305) split the list in two and neither
-    half got smaller.** Seven of the eight now refuse by *naming the mechanism they wait on*
+    half got smaller.** Seven of the eight then refused by *naming the mechanism they wait on*
     rather than by naming this class's own line, which is `NeedsMechanism`'s wording reaching
     a class door — so the arms still raise and the message they raise is a different claim.
     `ij` is the one left on the old wording, and it is the argument with no menu row: nothing
@@ -654,7 +658,7 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     end by comparing the two doors' strings. An arm that got built still fails here, and an arm
     that started refusing with somebody else's sentence now fails too.
     """
-    for arg in ("close", "close-all", "save", "quit", "revert", "tab", "startup"):
+    for arg in ("save", "quit", "revert", "tab", "startup"):
         with pytest.raises(NotTranscribed, match="PyFiji has no ") as raised:
             Commands().run(arg)
         assert str(raised.value) == f"PyFiji has no {commands.NOT_TRANSCRIBED[arg]} yet"

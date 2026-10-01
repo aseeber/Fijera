@@ -535,65 +535,7 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the names that leave were standing in front of *nothing*. Read against #493 it is the
 #: sharper of the two readings: an asset that grows on a landing says the queue's vocabulary
 #: was hiding stopping points, and one that shrinks says it was not.
-#:
-#: **[#502](https://github.com/aseeber/PyFiji/issues/502) is the first re-derivation that is
-#: a *swap*** — 43 x 6 both sides, six rows out and six rows in, every one of the surviving
-#: 252 byte-identical. `GridBagLayout's column-growth pass` left and `Toolbar.repaintTool`
-#: arrived, and the delta is one row of this table because the walk is over `build/ij1src/`
-#: and nothing Python does can move an edge of it (#406's reading, stated again because this
-#: is the fifth ticket it has decided). The two sets are worth reading side by side:
-#:
-#:     GridBagLayout's column-growth pass   name 322/100  guarded 421/1  sealed 368/54
-#:     Toolbar.repaintTool                  name  92/330  guarded 421/1  sealed 337/85
-#:
-#: The `name` reading inverts, and that is the substitution the retired entry was apologised
-#: for being: its site was `GenericDialog.addCheckbox`, chosen because
-#: `java.awt.GridBagLayout` has no node in ij1's graph at all, so the *name* `GridBagLayout`
-#: appears in 100 of 422 files while the method it stood in for appears in none. The
-#: arriving one is a real `ij.gui.Toolbar` method, named in 330 — so the entry that reads as
-#: broader is the one whose site is honest, and the narrow-looking predecessor was narrow
-#: about the wrong word. The four entries above it were a rename, a retirement, a growth and
-#: a shrink; a swap is the fifth shape and the only one whose row count says nothing at all,
-#: which is why the readings and not the total are what this paragraph records.
-#:
-#: **[#500](https://github.com/aseeber/PyFiji/issues/500) is a *two-for-one*** — 43 x 6 out,
-#: 44 x 6 in, one entry retired and two declared, every one of the surviving 252 rows
-#: byte-identical. `IJ.getDirectory's unbuilt arms` left and `ij.io.DirectoryChooser` and
-#: `the JVM's own property table` arrived. The three readings belong side by side, because
-#: the retired entry's whole problem is in the first column:
-#:
-#:     IJ.getDirectory's unbuilt arms     name  17/405  guarded 1/421  sealed  85/337
-#:     ij.io.DirectoryChooser             name 332/90   guarded 1/421  sealed  85/337
-#:     the JVM's own property table       name 421/1    guarded 1/421  sealed 421/1
-#:
-#: **The retired entry's site was `ij.IJ.getDirectory`, a *dispatcher*** — one node every one
-#: of the ten arms went through — so each reading it produced was a reading of the dispatch
-#: and never of an arm. Its `name` reading says so out loud: it ruled out **17** rows of 422,
-#: the weakest in the table outside the `class` column, because `getDirectory` is a method
-#: name 405 of ij1's files mention. That is also why it never split the way
-#: `a displayed ResultsTable` did when #493 paid it. There was nothing in the graph to split:
-#: ten different answers came out of one method, and a site set over a dispatcher cannot tell
-#: its arms apart. The only instrument that could was building them.
-#:
-#: The two replacing it rule out 332 and 421 by name, which is the spread this table exists
-#: to show — a chooser is named in 90 of ij1's files and a private dump method in one.
-#: **`the JVM's own property table` is the fifth entry whose `sealed` rules out every row**,
-#: with `java.awt.Robot` and the three encoders, and it is the one of the two in `NARROW`.
-#:
-#: A third was declared and withdrawn inside the ticket — `AVI_Reader's RIFF demuxer`, sited
-#: on `openAndReadHeader`, `name` 420/2 — and the note on `SITES` says why. The short reason
-#: is that a site set cannot see which arm a row takes, so it could not tell that a click on
-#: `File > Import > AVI...` stops nine statements before the demuxer.
-#:
-#: The four shapes before #502 were a rename, a retirement, a growth and a shrink; #502 added
-#: the swap. This is the sixth, and it is the one that says something the others could not:
-#: **a retirement that is also two declarations measures whether the retired name was one
-#: mechanism.** Readings of 332 and 421 coming out from under one reading of 17 is the
-#: arithmetic of a name that had been averaging over things that are not alike — and the
-#: queue said the same thing in the same commit, where seven labels came apart into four
-#: that run and three that went three separate ways, one of them to a name this table
-#: already had.
-DIGEST = "b3386e9eb67d0f23c7a9e5b55c52a0f019f51b253610b6c0228af9d287f45fdb"
+DIGEST = "9e6adbe2936e94ce2dc097df994041553841f5020bdeb26b43b5072c40d2d72c"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -963,15 +905,24 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
         ("ij.gui.Overlay", "setLabelColor"),                  # Overlay.java:397
         ("ij.gui.Overlay", "setLabelFont"),                   # Overlay.java:405,409
     }),
-    # `File ▸ Close` and `File ▸ Close All`,
-    # [#305](https://github.com/aseeber/PyFiji/issues/305). **One method, and the one method
-    # is the point**: `ImageWindow`'s other 60-odd are the frame, the canvas and the sliders,
-    # and PyFiji builds a great deal of that (`ij1/image_window.py`, `ui/image_window.py`).
-    # What no file here has is the *teardown* — the save prompt, the `removeWindow` and the
-    # location write-back — so the site is `close` alone and naming the class would have
-    # priced two windows PyFiji already draws at two rows.
-    "ij.gui.ImageWindow.close": frozenset({
-        ("ij.gui.ImageWindow", "close"),                      # ImageWindow.java:415
+    # ~~`ij.gui.ImageWindow.close`~~ was here from
+    # [#305](https://github.com/aseeber/PyFiji/issues/305) until
+    # [#501](https://github.com/aseeber/PyFiji/issues/501) built it. Its note said *"the site
+    # is `close` alone and naming the class would have priced two windows PyFiji already draws
+    # at two rows"*, and the two entries that replace it are the two halves that reading
+    # split into: one row needs a different **method of the same class**, and one needs a
+    # different **method of the row's own class**.
+    #
+    # `Image ▸ Hyperstacks ▸ Stack to Hyperstack...`. **The constructor, and it is the one
+    # entry in this table seeded on `<init>` for a class PyFiji has two implementations of.**
+    # `ImageWindow`'s replacing arm (`:107-131`) is reached only by constructing over an image
+    # that already has a window, so there is no method name to seed: `HyperStackConverter.java
+    # :229` writes `new StackWindow(imp2)` and the arm is inside the superclass constructor it
+    # delegates to. Seeding `ij.gui.StackWindow`'s constructor instead would make every
+    # `new StackWindow` in ij1 read as reaching this, which is a great many rows that open an
+    # ordinary stack window and reach nothing of the sort.
+    "ij.gui.ImageWindow's replacing constructor": frozenset({
+        ("ij.gui.ImageWindow", "<init>"),                     # ImageWindow.java:68
     }),
     # `File ▸ Revert`, same ticket. **The constructor as well as the method**, and here that
     # is not the usual instinct but a reading: `revert` is `new FileOpener(fi).revertToSaved
@@ -1604,7 +1555,51 @@ DERIVES: dict[str, tuple[str, tuple[str, str]]] = {
 #: to call `ImagePlus.close` a barrier — which happens the day `ij.gui.ImageWindow.close` is
 #: built and every refusal below that `def` is paid — or the row runs. Both retire this pair,
 #: and the eleven other candidates the same probe found are where the next one is read off.
-SEALED_KEEPS = ("Close All", "ij.gui.ImageWindow.close")
+#:
+#: **AND IT MOVED A THIRD TIME, AT [#501](https://github.com/aseeber/PyFiji/issues/501), WHICH
+#: IS THE FIRST TIME THE STATED CLAUSE IS WHAT RETIRED IT.** #482's pair left because the
+#: mechanism was renamed and #494's because the mechanism was retired from `SITES`; this one
+#: left the way the paragraph above said it would — the method was built, `File ▸ Close All`
+#: **runs**, and `ij.gui.ImageWindow.close` is no longer a `MECHANISM_NAMES` entry. Both of the
+#: two exits the clause named happened at once, which is not something the sentence
+#: anticipated: it offered them as alternatives.
+#:
+#: So the pair is `Process ▸ FFT ▸ Make Circular Selection...` and
+#: `GenericDialog.addSlider`, and the shape is the one all three predecessors had — the
+#: witness is
+#: `CircularRoiMaker.run > CircularRoiMaker.showDialog:28 > GenericDialog.addSlider:38`,
+#: `ij.plugin.CircularRoiMaker.showDialog` is the method the port transcribes and still
+#: refuses below (`port_barrier` calls it `refuses`), and the site is one hop *past* it,
+#: inside `ij.gui.GenericDialog` — a class this port builds a great deal of, which is the
+#: property that made `ij.gui.ImageWindow` a good host and makes this one one too: sealing at
+#: `transcribed` has something to lose.
+#:
+#: **THE SELECTION RULE GAINED A FOURTH CONDITION AND IT COMES FROM THE FIXTURE, NOT THE
+#: CLAUSE.** `Image ▸ Overlay ▸ Add Selection...` and `ij.gui.RoiProperties` satisfies
+#: everything the clause asks and was written in before the tests were run. It fails
+#: `tests/test_mechanism_reach.test_both_readings_catch_the_regression_independently`, whose
+#: whole argument is that one planted fault trips `sealed-keeps` **and** the second reading —
+#: two clauses sharing no input but the tree. That only happens when the pinned row is itself
+#: a **live refusal naming the pinned mechanism**, and `Add Selection...` is not: the queue
+#: files `Overlay Options...` under `ij.gui.RoiProperties` and files `Add Selection...`
+#: elsewhere. `Overlay Options...` in turn fails the discrimination, because its witness runs
+#: through `OverlayCommands.options`, which `transcribed` does not seal on.
+#:
+#: So the rejection reasons are now four, and the fourth is the sharpest: after `Gif...`'s
+#: dispatcher node, `Close`'s second route, and **being the mechanism's own row is not the
+#: property**, there is *and being the mechanism's own row is not enough either* — the pin
+#: needs a row that is both the queue's and the walk's, because the value of the pin is that
+#: two independent readings converge on it.
+#:
+#: Chosen from **8** pairs the probe found under the full shape: the row a live refusal whose
+#: `mechanism_named` is the pinned mechanism, a witness of seven hops or fewer, sealed and
+#: unsealed identical under `barrier`, deleted under `transcribed`, and deleted by sealing the
+#: single hop before the site — that last condition being what lets the fixture plant one node
+#: rather than two, which is why `Close` was rejected in the first place. The unconstrained
+#: probe finds 390, so the *"eleven other candidates"* the line above records was a narrower
+#: query and not a count of what exists. The clause retires when `GenericDialog.addSlider` is
+#: built or when `CircularRoiMaker.showDialog`'s refusals are paid.
+SEALED_KEEPS = ("Make Circular Selection...", "GenericDialog.addSlider")
 
 #: The size of ij1's giant strongly-connected component, and the class whose membership in it is
 #: why the class-level reading is a tautology. Pinned so that a tree which stops being a blob

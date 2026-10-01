@@ -3512,10 +3512,18 @@ class ImagePlus:
     def is_visible(self):
         """ImagePlus.isVisible, ImagePlus.java:935-937 — `win!=null && win.isVisible()`.
 
-        PyFiji tests only the first half, because **nothing closes an image window
-        yet**: `File ▸ Close` is not built, so a window that exists is a window on
-        screen. The consequence of the missing half is real and worth naming — in
-        ij1 a *closed* image can be shown again, and here it cannot.
+        PyFiji tests only the first half. ~~*"because nothing closes an image window yet:
+        `File ▸ Close` is not built"*~~ — it is, as of
+        [#501](https://github.com/aseeber/PyFiji/issues/501), and the sentence's *conclusion*
+        survives its reason: `win.isVisible()` is the second half and what makes it
+        unnecessary here is that `flush()` nulls `win` (`ImagePlus.java:2503`) on the way out
+        of `ImageWindow.close`, so a closed image reaches the first half's `None` rather than
+        a window that would have to be asked. A window that exists is still a window on
+        screen; what has changed is that a closed image no longer has one.
+
+        The half that is genuinely missing is a *hidden* window — `setVisible(false)` with
+        the field still set — and nothing in this port produces one: `ImagePlus.hide` nulls
+        the field too.
         """
         return self.win is not None
 
@@ -3529,11 +3537,14 @@ class ImagePlus:
         (`WindowOrganizer.java:124-130`) is `WindowManager.getImage(id)` and then this,
         and the `null` it can return is the whole reason all four arms test for one.
 
-        **Held opaquely, exactly as `show()` says.** What comes back satisfies the
-        nine-method protocol `ij1/image_window.ImageWindow` and
-        `ui/image_window.ImageWindow` both implement (#295) — neither is the other's
-        approximation — so a command can move it and raise it without `ij1/` knowing
-        which one it has.
+        **Held opaquely, exactly as `show()` says.** What comes back satisfies the protocol
+        `ij1/image_window.ImageWindow` and `ui/image_window.ImageWindow` both implement
+        (#295) — neither is the other's approximation — so a command can move it and raise
+        it without `ij1/` knowing which one it has. Nine methods at #295, twelve after
+        [#326](https://github.com/aseeber/PyFiji/issues/326)'s three `java.awt` calls, and
+        **thirteen** since [#501](https://github.com/aseeber/PyFiji/issues/501) added
+        `close()` — the first member that is not a question about geometry, and the first
+        that `ij1/` *calls* on a path a menu row takes rather than reading for a number.
         """
         return self.win
 
@@ -3673,16 +3684,24 @@ class ImagePlus:
 
         What is not here: `deleteRoi` is transcribed as clearing the field, and
         `Interpreter.removeBatchModeImage` has no counterpart (`ij1/macro.py` is deliberately
-        only the options protocol). The `win!=null` arm is `ImageWindow.close()`, which
-        writes `image.loc` back to the preferences file (`ImageWindow.java:458`,
-        `measuring.md` §1) — so what happens here is the window leaving the manager, and the
-        preference write is the part `ij1/` cannot own.
+        only the options protocol).
+
+        **The `win!=null` arm was the manager half of `ImageWindow.close()` until
+        [#501](https://github.com/aseeber/PyFiji/issues/501) and is now the one statement ij1
+        writes**: `win.close()`, on whichever of the three implementations of #295's window
+        protocol this image was shown through. What moved out of here and into that method is
+        `WindowManager.remove_image` — and what came with it is `flush()` below, which is why
+        `win` is no longer nulled on this line: ij1 nulls it at `ImagePlus.java:2503`, inside
+        the flush, and the one caller that needs it nulled without one is `hide()`.
+
+        The preference write `image.loc` (`ImageWindow.java:458`, `measuring.md` §1) is still
+        the part `ij1/` cannot own; `image_window.save_location_reached` is the predicate
+        that says when ij1 would reach it, and it says *never, on a macro-driven row*.
         """
         from pyfiji.ij1.window_manager import WindowManager
 
         if self.win is not None:                          # :474-476
-            WindowManager.remove_image(self)
-            self.win = None
+            self.win.close()
             return
         if WindowManager.current_image is self:           # :478-479
             WindowManager.set_current_image(None)
@@ -3713,16 +3732,35 @@ class ImagePlus:
         reaches is a **no-op**, and saying so is the point — a caller cannot tell a hidden
         never-shown image from an untouched one, which is exactly ij1's answer too.
 
-        The lock is transcribed rather than skipped even though nothing here observes it:
-        `lockSilently` is the *poll* form (`:193-195`), so the pair is a no-op net of itself,
-        and `Executer.run`'s error handler is what makes ij1's locking observable at all.
+        **THE LOCK CAME DUE.** ~~*"transcribed rather than skipped even though nothing here
+        observes it: `lockSilently` is the poll form (`:193-195`), so the pair is a no-op net
+        of itself"*~~ — it is not, and
+        [#501](https://github.com/aseeber/PyFiji/issues/501) is the ticket that made it
+        observable. `win.close()` ends in `imp.flush()`
+        (`ImageWindow.java:462-463`), and `flush` returns on its first line when the image is
+        **locked** (`:2488`). So `:462`'s `lockSilently` is the whole reason a hidden image
+        survives being hidden: without it, `hide()` and `close()` would be the same
+        destruction and `Concatenator.createHypervol`'s `:187` would empty every source it
+        consumed. The pair is a no-op net of itself for the *lock*, and not for what happens
+        between the two halves — which is what a poll-form lock is for.
+
+        `StackEditor.convertStackToImages` is the same span from the other side: it locks at
+        `:250` and unlocks at `:309`, **after** the `win.close()` at `:306`, and a port that
+        unlocked first would blank all seventeen windows it had just opened. One field, two
+        classes, and in both of them the lock is the guard on `flush`.
+
+        `:465` is `win.close()` and not `close()`, which is one call apart and no longer the
+        same call: `close()`'s window arm delegates here, but ij1 writes the window's method
+        directly and then nulls the field itself at `:466` — a statement `close()` has not
+        got, because there the flush does it.
         """
         if self.win is None:                              # :457-461
             return
         unlocked = self.lock_silently()                   # :462
         overlay2 = self.overlay                           # :463
         self.changes = False                              # :464
-        self.close()                                      # :465-466, `win.close(); win=null`
+        self.win.close()                                  # :465
+        self.win = None                                   # :466
         # `:467` is `setOverlay(overlay2)` and not a field assignment, which was the second
         # site #288's `set_overlay` finding corrected: ij1's `hide()` therefore **un-hides**
         # the overlay it puts back, so an image hidden with its overlay hidden comes back
@@ -3731,6 +3769,77 @@ class ImagePlus:
         self.set_overlay(overlay2)                        # :467
         if unlocked:                                      # :468
             self.unlock()
+
+    def flush(self):
+        """ImagePlus.flush, ImagePlus.java:2486-2510 — **what `close()` does to the image and
+        `hide()` does not.**
+
+            notifyListeners(CLOSED);
+            if (locked || ignoreFlush) return;
+            ip = null;
+            if (roi!=null) roi.setImage(null);
+            roi = null;
+            if (stack!=null && stack.viewers(-1)<=0) { ...null every slice...; }
+            setStackNull();
+            img = null;
+            win = null;
+            if (roi!=null) roi.setImage(null);
+            roi = null;
+            properties = null;
+            overlay = null;
+            flatteningCanvas = null;
+
+        `ImageWindow.close` is the only caller in ij1 (`ImageWindow.java:462-463`) and this
+        port's only caller too, so **the difference between `close()` and `hide()` is this
+        method plus one lock** — see `hide` above, where the lock is the guard and where the
+        sentence that had called the lock inert is retired.
+
+        THE GUARD IS ONE FIELD HERE AND TWO IN ij1
+        ==========================================
+        `locked` is transcribed and `ignoreFlush` is not, and the reason is written down one
+        module over: `ij1/channel_splitter.py`'s `run` docstring rules that ADR 0007 gives
+        every plane its own array off a numpy view, so *"there is no flush to suppress"* —
+        and this method is that ruling's evidence, because the two statements `setIgnoreFlush`
+        exists to defend (`:2492-2497`, nulling the stack's slice slots) are exactly the two
+        with no counterpart below. ij1's two writers are `ChannelSplitter.java:20` and
+        `Commands.save:62-64`; neither has anything to protect here.
+
+        WHAT ADR 0007 CANNOT NULL, AND WHY THAT IS NOT A HALF-TRANSCRIPTION
+        ==================================================================
+        `ip`, `img`, the stack's slice arrays and `stack` itself are **four names for two
+        things this port has one of**. `planes` is the plane source: it is the stack, it is
+        the processor's pixels, and every dimension getter reads its shape. ij1 can null the
+        pixels and keep `getWidth()` answering because width and height are separate `int`
+        fields (`ImagePlus.java:70-71`); nulling `planes` here would take the dimensions with
+        it, which is *more* destruction than ij1 performs, not less. So the plane source
+        stands and the divergence is stated: a flushed `ImagePlus` still answers
+        `processor()` here and throws in ij1.
+
+        Nothing observes it. Every caller of `close()` in this tree drops the image on the
+        next statement — `Commands.closeImage`, `StackEditor.convertStackToImages:309`'s
+        `unlock`, `ChannelSplitter.splitRGB:41` — and `WindowManager` has already forgotten
+        it by the time this runs.
+
+        `setStackNull()` (`:905-912`) is `has_stack = False` here plus one arm with no field
+        to key on: its `oneSliceStack` branch copies the one slice label into the
+        `Slice_Label` prop, and ADR 0007 keeps that flag as `has_stack` alone —
+        `materialise_stack` is where the pair is described.
+
+        `notifyListeners(CLOSED)` (`:2487`) is above the guard, so ij1 announces a close it
+        then declines to perform. `a listener registry` is a `command_survey` mechanism name
+        in its own right (`ij.plugin.Orthogonal_Views` is the row behind it), and there is no
+        registry here to announce into.
+        """
+        # `:2487` — notifyListeners(CLOSED). See the docstring.
+        if self.locked:                                   # :2488
+            return
+        # `:2489` — `ip = null`, and `:2492-2501`'s stack teardown. See the docstring.
+        self.roi = None                                   # :2490-2491, :2504-2505
+        self.has_stack = False                            # `setStackNull`, :2502 -> :910
+        self.win = None                                   # :2503
+        self._properties = None                           # :2506
+        self.overlay = None                               # :2508
+        # `:2509`'s `flatteningCanvas` is the field `get_canvas` already names as absent.
 
     # -- title -------------------------------------------------------------
     def set_title(self, title):

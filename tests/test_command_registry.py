@@ -1626,7 +1626,7 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # sharpening net to +1 on the alphabet while the queue falls by exactly the rows
     # that run, which is the pair of figures behaving as #482's entry says they should
     # and the #502 entry above says they need not.
-    assert sum(counts) == len(live) == 109, (
+    assert sum(counts) == len(live) == 106, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing

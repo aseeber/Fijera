@@ -43,6 +43,152 @@ IMAGE_WINDOW_FG = (0, 0, 0)
 # only caller here and it passes nothing else (`WindowOrganizer.java:111,142`).
 NORMAL = 0
 
+# `ImageWindow.LOC_KEY`, ImageWindow.java:22 — the preferences key `setLocationAndSize`
+# reads at `:164` and `close()` writes back at `:458`. Declared here because both ends of
+# that round trip are named absences in this port and a key with no reader and no writer is
+# still the name of the thing that is absent; `save_location_reached` below is the predicate
+# that says when ij1 would write it.
+LOC_KEY = "image.loc"
+
+#: `IJ.getInstance()!=null` as `ImageWindow.close` asks it at `:426` — the **save-prompt**
+#: reading of `ij!=null`, which [#493](https://github.com/aseeber/PyFiji/issues/493) ruled
+#: PyFiji answers in the negative because it has no `YesNoCancelDialog` form to draw. The
+#: other reading of the same test — *is there an application to hang a window off* — is
+#: `IJ.getTextPanel:731`'s and is answered by a `show_listener` being installed; that one is
+#: true in a running PyFiji and this one is not, which is the whole of why the constant is
+#: here rather than derived from whether a window exists.
+#:
+#: A named constant and not a literal at the two call sites, so the day an `ij.ImageJ`
+#: object exists this is one edit and the refusal below fires instead of an image being
+#: discarded silently.
+HAS_APPLICATION = False
+
+
+def prompts_before_closing(imp, has_application, batch_mode, macro_running):
+    """ImageWindow.close's `changes` decision, ImageWindow.java:419-427 — **six ways to no.**
+
+        boolean virtual = imp.getStackSize()>1 && imp.getStack().isVirtual();
+        boolean changes = imp.changes;
+        Roi roi = imp.getRoi();
+        if (roi!=null && (roi instanceof PointRoi) && ((PointRoi)roi).promptBeforeDeleting())
+            changes = true;
+        if (ij==null || ij.quittingViaMacro() || IJ.getApplet()!=null
+                || Interpreter.isBatchMode() || IJ.macroRunning() || virtual)
+            changes = false;
+
+    A free function rather than a method because **three classes implement this port's
+    window protocol** — `ui/image_window.ImageWindow`, the class below, and
+    `command_survey._Window` — and the decision is the same arithmetic in all three where
+    only the disposal differs. That is the split the module docstring's *"the arithmetic
+    that closes the frame height"* paragraph already makes for the geometry.
+
+    **It answers `False` for every window this port can build**, and the reason is ij1's
+    own first disjunct rather than anything missing here. `IJ.getInstance()` is null in
+    PyFiji — `ij1/commands.py` gives that reading for `File ▸ Quit`, and
+    [#493](https://github.com/aseeber/PyFiji/issues/493) ruled that `ij!=null` read as one
+    conjunct of a **save prompt** is the reading PyFiji answers in the negative, because it
+    has no `YesNoCancelDialog` form to draw. So `has_application` is `False` at every call
+    site in this tree, the `if` at `:426` fires whatever the four terms above it computed,
+    and `ij.gui.YesNoCancelDialog` and `ij.io.FileSaver.save` at `:438-444` are
+    **unreachable rather than unbuilt** — `ij1/analyzer.reset_counter`'s arrangement, one
+    class over, on the same dialog.
+
+    The parameter is here anyway, and named, for `analyzer.reset_counter`'s reason: the
+    disjunction is ij1's and a port that hard-coded the outcome would lose the statement
+    that produces it. The two below it are live predicates PyFiji really can answer.
+
+    **`ij.quittingViaMacro()` is not a fifth parameter, because it is not a fifth absence.**
+    It is an instance method of the very object `has_application` reports missing, and Java
+    reaches it only through the `||`'s short-circuit — so a port with no `ImageJ` has one
+    absence here and not two, and inventing an `IJ.quitting_via_macro()` to pass `False`
+    would be stubbing a call that has no receiver. `:452-453`'s `ij.quitting()` is the same
+    method on the same missing object, one screen further down.
+
+    **`:423-425`'s `PointRoi` arm is not a parameter and is not probed**, which is the one
+    reduction here. It can only push `changes` *up*, `:426` unconditionally pushes it back
+    down, and `ImagePlus.ok_to_delete_roi` — the other site in this port that asks a
+    `PointRoi` the same question — *raises* rather than answering, because
+    `promptBeforeDeleting` reads a marker count and two counters ADR 0007's `Roi` does not
+    carry. Probing it here would refuse a close ij1 performs, on an arm whose answer cannot
+    reach the result.
+
+    `virtual` (`:419`) is the same shape from the other side: `ImageStack.isVirtual` has no
+    counterpart under ADR 0007's plane source — `image_plus.VirtualPlanes` is the nearest
+    thing and nothing asks it this question — and it too is a disjunct of a condition that
+    is already true.
+    """
+    if not has_application:                               # `ij==null`, :426
+        return False
+    if batch_mode or macro_running:                       # :426
+        return False
+    # `IJ.getApplet()!=null` (`:426`) has no counterpart: `ij1/ij.py` has no applet and
+    # `ij1/commands.py`'s `startup` arm is the only place in this tree that names one.
+    return bool(imp.changes)                              # :422
+
+
+def raise_save_prompt(imp):
+    """ImageWindow.close's `if (changes)` block, ImageWindow.java:428-445 — **refused by
+    name, on an arm nothing in this tree reaches.**
+
+    Criterion 5 rather than a silence: `prompts_before_closing` above is `False` at every
+    call site today, so this is dead code — and the day `HAS_APPLICATION` becomes true it is
+    the difference between a user being asked and a changed image being discarded without a
+    word. `ImagePlus.ok_to_delete_roi` is the same arrangement one class over, and it is the
+    same `GenericDialog`-shaped absence: a message built from the title, a warning line when
+    the image is locked, and three buttons.
+
+    `ij.gui.YesNoCancelDialog` (`:438`) is a modal form this port has none of — which is why
+    `a modal message box` is a `command_survey.MECHANISM_NAMES` entry in its own right — and
+    `ij.io.FileSaver.save` (`:442-443`) is built but is reached here through a **cancel**
+    protocol `close()` has nowhere to report: ij1's `close()` returns `false` and every
+    caller up the stack tests it.
+    """
+    from pyfiji.ij1.shortfall import NotTranscribed
+
+    raise NotTranscribed(
+        "ImageWindow.close:428-445 asks before closing an image with unsaved changes, "
+        "through a modal message box — ij.gui.YesNoCancelDialog (:438) over a message "
+        "built at :430-436 — and saves through ij.io.FileSaver.save (:442) when the answer "
+        "is yes. Only a window belonging to an ij.ImageJ instance reaches it; "
+        "image_window.HAS_APPLICATION says why this port has none")
+
+
+def save_location_reached(bounds, screen_width, screen_height, macro_running):
+    """ImageWindow.close's preference write, ImageWindow.java:455-460 — **the guard, not the
+    write.**
+
+        Rectangle bounds = getBounds();
+        if (!IJ.isMacro()
+        && bounds.y<screenHeight/3 && (bounds.y+bounds.height)<=screenHeight
+        && (bounds.x+bounds.width)<=screenWidth) {
+            Prefs.saveLocation(LOC_KEY, new Point(bounds.x,bounds.y));
+            xbase = -1;
+        }
+
+    **PyFiji writes no preferences file**, so `Prefs.saveLocation` is a named absence the
+    way `ui/text_window.py:480` names the same call one class over. What is transcribed is
+    the *predicate*, and it is transcribed because it is the one thing about this write a
+    test can check: `docs/agents/measuring.md` §1 is a whole paragraph on the round trip —
+    `setLocationAndSize` reads `Prefs.getLocation("image.loc")` at `:164` and this writes it
+    back, so the last window to close becomes the next one's origin, through the file.
+
+    **And the predicate says the write never happens on a reference cell.**
+    `tools/command_effects.js` drives every row through `IJ.run(command, options)`, which
+    sets `macroRunning` (`IJ.java:324-327`), so `!IJ.isMacro()` is false for all 424 rows of
+    `command-effects.tsv`. The arm PyFiji cannot take is an arm the table never took either
+    — which is why `File ▸ Close` can land with the write absent rather than refused.
+
+    `IJ.isMacro()` and not `IJ.macroRunning()`: `:455` reads the `||`-of-two
+    (`IJ.java:440-442`), and `ij1/ij.py` keeps the two apart because their call sites do
+    not overlap. The second disjunct is permanently false here, so the caller passes the
+    one flag it has.
+    """
+    x, y, w, h = bounds
+    return (not macro_running                             # :455
+            and y < screen_height / 3                     # :456
+            and y + h <= screen_height
+            and x + w <= screen_width)                    # :457
+
 
 def initial_mag(img_w, img_h, screen_w, screen_h, xbase=0, ybase=0):
     """ImageWindow.setLocationAndSize, the fitting loop at ImageWindow.java:224-228:
@@ -776,8 +922,16 @@ class ImageWindow:
         set_location(x, y)       `java.awt.Component.setLocation` — move, keep the size
         to_front()               `java.awt.Window.toFront`
         set_extended_state(s)    `java.awt.Frame.setExtendedState`
+        close()                  `close()`, :415-466
 
-    **The last three arrived with [#326](https://github.com/aseeber/PyFiji/issues/326)** —
+    **`close` arrived with [#501](https://github.com/aseeber/PyFiji/issues/501)** and it is
+    the first member of this protocol that is not a question about geometry — which is why
+    its decision and its preference guard are the two free functions above rather than
+    methods: a third implementation (`command_survey._Window`) has to answer the same call
+    and has neither a screen nor a canvas.
+
+    **The last three before it arrived with
+    [#326](https://github.com/aseeber/PyFiji/issues/326)** —
     `ij.plugin.WindowOrganizer` is the first command that moves a window it did not open,
     and all three are `java.awt` rather than `ImageWindow`, which is why none of them has a
     line number in ij1's own file.
@@ -812,6 +966,10 @@ class ImageWindow:
         #: `java.awt.Frame.getExtendedState()`, which starts `NORMAL` for a frame nobody
         #: has maximised.
         self.extended_state = NORMAL
+        #: `ImageWindow.closed`, ImageWindow.java:29 — written by `close()` at `:446` and
+        #: read by `isClosed()` (`:673-675`), whose one caller in ij1 is
+        #: `WindowManager.setCurrentWindow`'s deadlock guard (`WindowManager.java:32`).
+        self.closed = False
 
     # -- the protocol ------------------------------------------------------
     def get_canvas(self):
@@ -1030,6 +1188,81 @@ class ImageWindow:
         showing is whatever it was last told.
         """
         self.extended_state = state
+
+    def close(self):
+        """ImageWindow.close, ImageWindow.java:415-466 — ij1's own *"Removes this window from
+        the window list and disposes of it. Returns false if the user cancels the 'save
+        changes' dialog."*
+
+        The statements, in ij1's order, with what each one is here:
+
+            :416-417  isRunning = running||running2; running = running2 = false
+            :418-421  the two `imp==null` guards and the 500 ms wait
+            :419-427  the `changes` decision            `prompts_before_closing`
+            :428-445  the YesNoCancelDialog and FileSaver  `raise_save_prompt`
+            :446      closed = true
+            :447-450  the xloc/yloc reset when the last window goes
+            :451      WindowManager.removeWindow(this)
+            :452-453  the quitting early return
+            :454-460  Prefs.saveLocation                `save_location_reached`
+            :461      dispose()
+            :462-464  imp.flush(); imp = null
+
+        **`dispose()` is the one statement the three implementations do not share**, which
+        is why this method is written out on each of them rather than factored into a
+        function taking a callback: there is nothing to dispose here (this class models a
+        window with no screen, exactly as `to_front` says), so `:461` is the field write at
+        the end and the widget end does the hiding.
+
+        **`running2` is not a field of this class**, and that is `ui/image_window.py`'s
+        reading: it moved to the `ImagePlus` as `animating`, because `Animator`'s loop
+        condition has to read it from `ij1/`. `running` — set false by Escape or by this
+        method — has no counterpart at all; `IJ.escape_pressed` is the flag PyFiji's canvas
+        writes instead. So `:416`'s disjunction is one term here, and `:420`'s `IJ.wait(500)`
+        is **unreachable**: `Animator.start_animation` runs its loop on the calling thread
+        (`ij1/animator.py`), so nothing can be animating while a close is in progress, where
+        ij1's loop is a second thread this wait exists to let finish.
+
+        `:447-450` zeroes the cascade's `xloc`/`yloc` when the window count reaches zero.
+        `image_window.WindowCascade` holds those two here, and it is not reachable from the
+        window — `precondition` builds one per run and `resetWindowCascade` (`:648-655`) is
+        the door ij1 gives it. Named rather than wired, because a window that reset a
+        cascade it does not hold would be reaching past the seam #295 drew.
+
+        `:452-453`'s `ij.quitting()` early return is the third of this method's three
+        `IJ.getInstance()` reads and is false for the same reason the first one is true.
+        """
+        from pyfiji.ij1 import macro
+        from pyfiji.ij1.ij import IJ
+        from pyfiji.ij1.window_manager import WindowManager
+
+        imp = self.imp
+        # `:416-417`. The read is before the write, so a window closed twice cannot report
+        # the first close's animation as the second's.
+        is_running = imp is not None and imp.animating
+        if imp is not None:
+            imp.animating = False                         # :417
+        if imp is None:                                   # :418
+            return True
+        if is_running:                                    # :420
+            IJ.wait(500)
+        if prompts_before_closing(imp, HAS_APPLICATION,   # :422-428
+                                  macro.is_batch_mode(), IJ.macro_running()):
+            raise_save_prompt(imp)                        # :429-445
+        self.closed = True                                # :446
+        # `:447-450` — the cascade reset. See the docstring.
+        WindowManager.remove_image(imp)                   # :451, the ImageWindow arm
+        WindowManager.set_window(None)                    # :451 -> :403
+        # `:454-460`. `bounds()` is derived from the canvas the *caller* attached
+        # (`__init__`), so a window a derivation built without one has no rectangle to read
+        # — that guard is this class's and not ij1's, and `ui/image_window` needs none.
+        if self.canvas is not None:
+            save_location_reached(self.bounds(), self.max_window[2],
+                                  self.max_window[3], IJ.macro_running())
+        # `:461`'s `dispose()` — nothing to dispose. See the docstring.
+        imp.flush()                                       # :462-463
+        self.imp = None                                   # :464
+        return True                                       # :465
 
 
 def cascade_base(main_bounds, max_window, img_w):

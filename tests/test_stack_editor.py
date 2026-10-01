@@ -187,72 +187,69 @@ def drive(imp, arg, choice, prepend=False):
 # 1. The three rows, and where the class splits
 # ===========================================================================
 
-def test_this_class_owns_three_rows_and_only_two_of_them_are_registered_as_running():
-    """Two labels in `MENU_ROWS`, one in `MENU_GAPS`, and `is_built` told apart per label.
+def test_this_class_owns_three_rows_and_all_three_are_registered_as_running():
+    """Three labels in `MENU_ROWS`, none in a gap table, and `is_built` per label.
 
-    The third label is **not** in `MENU_ROWS`, which is the shape `executer._register_module`
-    requires — no module may declare a label in both — and it is also the shape
-    `tests/test_menus.py`'s arithmetic reads: a class that refuses at the *row* leaves
-    `MENU_ROWS` clean, so `BUILT_LABELS` and `MENU_ROWS` agree here while the class still
-    answers a third label.
+    ~~*"Two labels in `MENU_ROWS`, one in `MENU_GAPS`"*~~ until
+    [#501](https://github.com/aseeber/PyFiji/issues/501), which built the window teardown
+    `Stack to Images` was filed behind **and** the seventy lines above it that nothing had
+    written. The shape `executer._register_module` requires is unchanged — no module may
+    declare a label in both — and this module now declares no `MENU_GAPS` at all, which is a
+    state `tests/test_menus.py`'s arithmetic reads as an empty contribution rather than a
+    missing one.
     """
-    assert stack_editor.MENU_ROWS == {ADD: "add", DELETE: "delete"}
-    assert stack_editor.BUILT_LABELS == (ADD, DELETE)
-    assert set(stack_editor.MENU_GAPS) == {TO_IMAGES}
+    assert stack_editor.MENU_ROWS == {ADD: "add", DELETE: "delete", TO_IMAGES: "toimages"}
+    assert stack_editor.BUILT_LABELS == (ADD, DELETE, TO_IMAGES)
+    assert not hasattr(stack_editor, "MENU_GAPS")
     assert executer.COMMANDS[ADD] == (stack_editor.StackEditor, "add")
     assert executer.COMMANDS[DELETE] == (stack_editor.StackEditor, "delete")
-    assert executer.is_built(stack_editor.StackEditor, ADD)
-    assert executer.is_built(stack_editor.StackEditor, DELETE)
-    assert executer.COMMANDS[TO_IMAGES][0] is executer.NeedsMechanism
+    assert executer.COMMANDS[TO_IMAGES] == (stack_editor.StackEditor, "toimages")
+    for label in (ADD, DELETE, TO_IMAGES):
+        assert executer.is_built(stack_editor.StackEditor, label)
 
 
-def test_the_third_row_joins_a_mechanism_two_other_rows_were_already_waiting_on():
+def test_the_mechanism_this_class_shared_with_three_other_rows_is_gone():
     """`ij.gui.ImageWindow.close`, named from two files that did not know about each other.
 
     `ij1/commands.py` declared it for `File ▸ Close` and `File ▸ Close All` at #305; this
-    class's third row reaches the same method from `Image ▸ Stacks`, at
-    `StackEditor.java:306`. Asserted as a **set of three labels over one method name** rather
-    than as a count, because the count is `command_survey.report_mechanism_queue`'s to derive
-    and the identity of the method is what this ticket ruled on.
+    class's third row reached the same method from `Image ▸ Stacks`, at `StackEditor.java:306`;
+    and [#317](https://github.com/aseeber/PyFiji/issues/317) added a fourth that reaches it a
+    third way — `Stack to Hyperstack...` does not call `close()` at all, it hands a live window
+    to `ImageWindow`'s *replacing* constructor (`ImageWindow.java:107-131`), whose
+    `previousWindow.close()` at `:125` is the same method one frame down. That set was written
+    as a set of labels over one **method** rather than over one call shape, which is the
+    distinction it existed to hold — and #501 is what it was holding it for: the method landed,
+    three of the four ran, and the fourth turned out to want the other twenty-four statements
+    of the constructor rather than the close inside it.
 
-    The `changes` half is the other reason the three belong together: `Close All` clears
-    `imp.changes` before closing (`Commands.java:124-125`) and so does this row (`:303`), so
-    two of the three need the teardown and never `ImageWindow.java:438`'s save prompt. Only
-    `File ▸ Close` can reach the dialog.
-
-    **A fourth arrived with [#317](https://github.com/aseeber/PyFiji/issues/317)** and it
-    reaches the method a third way: `Image ▸ Hyperstacks ▸ Stack to Hyperstack...` does not
-    call `close()` at all — it hands a live window to `ImageWindow`'s *replacing* constructor
-    (`ImageWindow.java:107-131`), whose `previousWindow.close()` at `:125` is the same method
-    one frame down. So the set is a set of labels over one method and not over one call shape,
-    which is the distinction this assertion was written as a set to be able to hold. It is also
-    the only one of the four whose measured cell is *produced by* the close: the two
-    `Undo.reset()` calls behind `undo=1>0` are both inside that constructor.
+    So the assertion inverts: **no live refusal names that method**, and the one label left is
+    filed under the constructor. Kept in this file rather than deleted, because a set that
+    emptied is the evidence that the grouping was about the method and not about the class.
     """
     method = "ij.gui.ImageWindow.close"
-    waiting = {label for label, gap in executer.MECHANISM_GAPS.items()
-               if gap.startswith(method)}
-    assert waiting == {"Close", "Close All", TO_IMAGES, "Stack to Hyperstack..."}
-    assert commands.NOT_TRANSCRIBED["close"].startswith(method)
-    assert commands.NOT_TRANSCRIBED["close-all"].startswith(method)
-    assert "imp.changes" in stack_editor.MENU_GAPS[TO_IMAGES]
+    waiting = {label for label, gap in executer.MECHANISM_GAPS.items() if method in gap}
+    assert waiting == set()
+    for label in ("Close", "Close All", TO_IMAGES):
+        assert label not in executer.MECHANISM_GAPS
+    assert "replacing constructor" in executer.MECHANISM_GAPS["Stack to Hyperstack..."]
 
 
-def test_the_refusing_row_says_the_same_thing_at_the_row_door_and_the_class_door():
-    """A click and a Python caller get one sentence, which is `gel_analyzer._refuse`'s rule.
+def test_the_row_that_used_to_refuse_runs_at_both_doors():
+    """A click and a Python caller reach the same transcription, which is what a landing
+    turns `gel_analyzer._refuse`'s rule into.
 
-    `Executer.run` reaches `NeedsMechanism` for the label; `StackEditor().run("toimages")`
-    reaches `convert_stack_to_images` directly. Both raise `NotTranscribed` and both carry the
-    mechanism, so a reader who arrived by either door is told about the close and not about
-    this class — which they can see is here.
+    `Executer.run` reaches `StackEditor` for the label; `StackEditor().run("toimages")`
+    reaches `convert_stack_to_images` directly. Neither raises, and the `None` argument that
+    used to prove the refusal never touched its parameter now proves the opposite — the method
+    reads `IJ.get_image()` at `:243` and returns on this port's declared divergence rather
+    than on a raise.
     """
-    expected = f"PyFiji has no {stack_editor.MENU_GAPS[TO_IMAGES]} yet"
-    with pytest.raises(NotTranscribed) as direct:
-        stack_editor.StackEditor().convert_stack_to_images(None)
-    assert str(direct.value) == expected
-    with pytest.raises(NotTranscribed) as through_the_row:
-        executer.COMMANDS[TO_IMAGES][0]().run(executer.COMMANDS[TO_IMAGES][1])
-    assert str(through_the_row.value) == expected
+    from pyfiji.ij1.window_manager import WindowManager
+
+    WindowManager.reset()
+    stack_editor.StackEditor().convert_stack_to_images(None)   # :241-245, no image
+    factory, arg = executer.COMMANDS[TO_IMAGES]
+    factory().run(arg)                                          # `run`'s own `get_image`
 
 
 @pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
