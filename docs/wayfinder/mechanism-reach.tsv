@@ -29,12 +29,6 @@ GenericDialog.addToSameRow	method	422	0	422
 GenericDialog.addToSameRow	guarded	421	1	422
 GenericDialog.addToSameRow	partial	397	25	422
 GenericDialog.addToSameRow	sealed	337	85	422
-GridBagLayout's column-growth pass	name	322	100	422
-GridBagLayout's column-growth pass	class	422	0	422
-GridBagLayout's column-growth pass	method	422	0	422
-GridBagLayout's column-growth pass	guarded	421	1	422
-GridBagLayout's column-growth pass	partial	403	19	422
-GridBagLayout's column-growth pass	sealed	368	54	422
 IJ.getDirectory's unbuilt arms	name	405	17	422
 IJ.getDirectory's unbuilt arms	class	422	0	422
 IJ.getDirectory's unbuilt arms	method	422	0	422
@@ -101,6 +95,12 @@ ResultsTable.setDefaultHeadings	method	422	0	422
 ResultsTable.setDefaultHeadings	guarded	421	1	422
 ResultsTable.setDefaultHeadings	partial	397	25	422
 ResultsTable.setDefaultHeadings	sealed	337	85	422
+Toolbar.repaintTool	name	92	330	422
+Toolbar.repaintTool	class	422	0	422
+Toolbar.repaintTool	method	422	0	422
+Toolbar.repaintTool	guarded	421	1	422
+Toolbar.repaintTool	partial	397	25	422
+Toolbar.repaintTool	sealed	337	85	422
 a floating paste selection	name	160	262	422
 a floating paste selection	class	422	0	422
 a floating paste selection	method	422	0	422

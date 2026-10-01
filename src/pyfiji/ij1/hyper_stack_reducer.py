@@ -10,31 +10,36 @@ Dimensionality...`.
 for [#317](https://github.com/aseeber/PyFiji/issues/317). No Fiji was launched. Findings:
 `docs/wayfinder/hyperstack-rows.md`.
 
-THE CLASS IS HERE WHOLE AND THE ROW STILL REFUSES, ON THE DIALOG
-================================================================
+THE CLASS IS HERE WHOLE, AND SINCE #502 SO IS THE ROW — THE GUARD IS ABOVE THE DIALOG
+======================================================================================
 Every statement of `run`, `reduce`, `showDialog`, `dialogItemChanged` and
-`getNewDimensions` is below, and the row is a `MENU_GAPS` entry anyway: `showDialog` builds
-two messages and up to four checkboxes, **not one of which is a single-column cell**, so both
-of `GridBagLayout`'s columns stay 0 px wide while every cell spans two and
-`generic_dialog.arrange_grid` raises. Measured under all three measurers — 34 px needed
-against 0 given under the zero-width one, from the insets alone — which is the bar
-`ij1/profiler.py` set.
+`getNewDimensions` is below. The dialog is still one `arrange_grid` cannot lay out — two
+messages and up to four checkboxes, **not one of which is a single-column cell**, so both of
+`GridBagLayout`'s columns stay 0 px wide while every cell spans two, 34 px needed against 0
+given under the zero-width measurer, from the insets alone, and the same verdict under all
+three. It is the **sixth dialog** that raise turns away (`arrange_grid`'s own list) and
+`tests/test_hyperstack_rows.py` measures it exactly as before.
 
-It is the **sixth dialog** `arrange_grid` turns away (`arrange_grid`'s own list, now six) and
-the **third row** filed in the queue under that name: the other two are
-`Process ▸ FFT ▸ FFT Options...` and `Edit ▸ Options ▸ Roi Defaults...`. The gap between six
-and three is the rule `ij1/profiler.py:127-135` states — `Plot Profile`,
-`Profile Plot Options...` and `File ▸ Page Setup...` each stop on a **widget** this layout
-never gets to price, so they are filed under the widget and the layout is their docstring's
-finding. This dialog has no unbuilt widget in front of it, so here the layout is the answer.
+~~and the row is a `MENU_GAPS` entry anyway~~ — **and that was the error
+[#502](https://github.com/aseeber/PyFiji/issues/502) found, because the dialog is below the
+guard and every committed cell of this row is above it.** `:32-34` is
 
-So the row cannot do its job on **any** image, which `runs` would have claimed. **And the
-refusal is not only the row's**: `run:44` is where *every* caller of `run` stops, script
-included, so its second half — the two destinations, the composite wrap, the show and the two
-arms below that raise by name — is transcribed and unreachable. What a caller **can** reach is
-`reduce(imp2)`, which is the method `ChannelSplitter.split` calls and which needs no dialog.
-That is the half `tests/test_hyperstack_rows.py` grades against the source, and it is here for
-the day `split`'s own remaining absence is paid.
+    if (!imp.isHyperStack() && imp.getNChannels()==1) { IJ.error(...); return; }
+
+and both ADR 0014 specimens are plain z-stacks, so `command-effects.tsv:211` is three
+statements of `run` and `showDialog:44` is not one of them. The row was filed under a
+mechanism that gates no statement its reference executes; landing the growth pass would not
+have moved one character of its cell. What the layout costs is a **click on a hyperstack**,
+which is a real cost and is not what `MENU_GAPS` records. `ij1/fft.py`'s header carries the
+argument in full, including the two rows that were already classified the other way behind
+the identical raise.
+
+**The second half of `run` is still unreachable from a click on either specimen**, but for
+ij1's reason rather than PyFiji's: the two destinations, the composite wrap, the show and the
+two arms that raise by name all sit below `:44`, and `:34` returns above it. What a caller
+**can** reach without a dialog at all is `reduce(imp2)`, which is the method
+`ChannelSplitter.split` calls. That is the half `tests/test_hyperstack_rows.py` grades against
+the source, and it is here for the day `split`'s own remaining absence is paid.
 
 THE CELL IS THREE STATEMENTS AND THE CLASS IS NOT ONE OF THEM
 =============================================================
@@ -110,28 +115,15 @@ from pyfiji.ij1.hyper_stack_converter import is_composite
 from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 
-#: What the row refuses with, and what `MENU_GAPS` hands `executer.NeedsMechanism`. The
-#: measurement behind it is `tests/test_hyperstack_rows.py`, which drives `show_dialog` under
-#: all three measurers — the bar `ij1/profiler.py` set for the same wall.
+#: ~~What the row refuses with, and what `MENU_GAPS` hands `executer.NeedsMechanism`.~~
+#: **`DIALOG_ABSENT` was deleted by [#502](https://github.com/aseeber/PyFiji/issues/502)**
+#: and nothing replaces it: this module declares no refusal at all now, because the one it
+#: declared was a fact about a dialog and was filed as a fact about a row.
 #:
-#: **The sentence names the layout pass and nothing else**, because
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: requires exactly one `command_survey.MECHANISM_NAMES` entry to match a live refusal.
-#: `ij1/profiler.py:127-135` states that rule; the difference here is that this dialog has no
-#: unbuilt *widget* in front of the layout, so the layout is what the row waits on rather than
-#: the finding standing behind a widget's name.
-DIALOG_ABSENT = (
-    "GridBagLayout's column-growth pass, which the Reduce dialog needs and which "
-    "generic_dialog.arrange_grid refuses under every measurer: the dialog at "
-    "HyperStackReducer.java:159-179 adds two messages and up to four boxes to tick and not "
-    "one single-column cell, "
-    "so both columns stay 0px wide while every cell spans 2 -- 34px needed against 0 given "
-    "under a zero-width measurer, from the insets alone. Every widget it asks for is built; "
-    "what is missing is the growth pass that would widen a column to fit a spanning cell. "
-    "The class itself is transcribed whole in this module, guard included -- and nothing "
-    "reaches run's second half, because showDialog:44 is where every caller of run stops. "
-    "What a script can reach is reduce(imp2), the method the channel splitter calls, which "
-    "needs no dialog at all")
+#: The geometry it carried is not lost — it is the module docstring's second paragraph and
+#: `tests/test_hyperstack_rows.py` still drives `show_dialog` under all three measurers, which
+#: is the bar `ij1/profiler.py` set for the same wall. What is gone is the claim that a
+#: `MECHANISM_NAMES` entry stood between this row and its cell.
 
 #: `:15`'s `static boolean keep = true` — the class's **only** static, written by
 #: `dialogItemChanged` at `:186` and read by `showDialog` at `:172` and by `run` at `:47`,
@@ -601,10 +593,18 @@ class HyperStackReducer:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: The one row, and it is a `MENU_GAPS` entry rather than a `MENU_ROWS` one — see
-#: `DIALOG_ABSENT` and the module docstring. No `MENU_COMMAND`, because this module registers
-#: no label a click runs; `ij1/roi_defaults_dialog.py` is the standing shape for a module whose
-#: only declaration is this table.
-MENU_GAPS = {
-    "Reduce Dimensionality...": DIALOG_ABSENT,          # IJ_Props.txt:188 hyperstacks04
+#: The one row. ~~and it is a `MENU_GAPS` entry rather than a `MENU_ROWS` one~~ — since
+#: [#502](https://github.com/aseeber/PyFiji/issues/502) it is a `MENU_ROWS` one, and the
+#: argument is in the module docstring: `command-effects.tsv:211` is `:31-34` and the dialog
+#: is at `:44`.
+#:
+#: **No `BUILT_LABELS`, deliberately, and the rule is `executer.is_built`'s**: a module whose
+#: `MENU_ROWS` holds one label needs no such declaration and `is_built` answers `True`
+#: without one, so this row classifies as `runs`. The alternative shape —
+#: `ij1/avi_writer.py:853-861`'s `BUILT_LABELS = ()` — is what a one-label module writes when
+#: the label is *an unbuilt arm*, and it is not this one: a click on either committed
+#: specimen reaches `IJ.error` and returns exactly where ij1 does.
+MENU_ROWS = {
+    "Reduce Dimensionality...": "",                     # IJ_Props.txt:188 hyperstacks04
 }
+MENU_COMMAND = HyperStackReducer

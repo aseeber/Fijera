@@ -184,15 +184,28 @@ def test_the_message_is_the_first_overflow_and_under_zero_it_is_not_the_only_one
 # ===========================================================================
 # 2. The two doors, and the two rows
 # ===========================================================================
-def test_the_click_door_and_the_class_door_name_the_same_mechanism():
-    """`MENU_GAPS` answers the click and `arrange_grid` answers a Python caller, and the two
-    have to agree — a row whose menu entry blamed one absence and whose class blamed another
-    would send a reader to the wrong file. The registry's sentence is *not* re-derived from
-    the raise, deliberately: they are two authored strings and this is the assertion that
-    they say one thing.
+def test_the_two_doors_name_two_mechanisms_and_that_is_the_reading():
+    """~~`MENU_GAPS` answers the click and `arrange_grid` answers a Python caller, and the
+    two have to agree.~~
+
+    **They do not agree and they must not**, which is
+    [#502](https://github.com/aseeber/PyFiji/issues/502)'s correction to this test. This row
+    has two walls, one per arm, and `MENU_GAPS` holds one sentence:
+
+      * a **click** cannot draw the dialog at all — `arrange_grid`'s fourth dialog, over by
+        one pixel on ij1's own advances, asserted everywhere else in this file;
+      * the **macro arm** `command-effects.tsv:140` records never lays out at all
+        (`GenericDialog.showDialog` returns at `:1509-1512`) and reaches
+        `dialogItemChanged`, whose third statement is `Toolbar.repaintTool`.
+
+    `report_mechanism_queue`'s published meaning decides which one the table carries: *one
+    label here is one label that runs the day that mechanism lands*. Landing the growth pass
+    would leave this row exactly where it is; landing the toolbar repaint would let its
+    measured arm finish. So the registry names the toolbar, and the two authored strings
+    saying **different** things is what this now asserts.
     """
-    assert cs.mechanism_named(MECHANISM_GAPS[LABEL]) \
-        == "GridBagLayout's column-growth pass"
+    assert cs.mechanism_named(MECHANISM_GAPS[LABEL]) == "Toolbar.repaintTool"
+    assert "column-growth pass" not in MECHANISM_GAPS[LABEL]
     factory, argument = COMMANDS[LABEL]
     assert factory is NeedsMechanism
     assert argument == MECHANISM_GAPS[LABEL]
@@ -200,7 +213,32 @@ def test_the_click_door_and_the_class_door_name_the_same_mechanism():
     generic_dialog.measurer = lambda: real
     with pytest.raises(NotTranscribed) as exc:
         rdd.RoiDefaultsDialog().run("")
-    assert "column-growth pass" in str(exc.value)
+    assert "column-growth pass" in str(exc.value), "the click arm, unchanged"
+
+
+def test_the_macro_arm_stops_at_the_toolbar_and_the_swallow_is_why_the_row_must_refuse():
+    """**The sharp half of #502's ruling for this row**, and the reason it is the one of the
+    seven labels that ticket re-read that stays in `MECHANISM_GAPS`.
+
+    `GenericDialog.notifyListeners` catches a listener's exception, beeps and logs it
+    (`GenericDialog.java:1859-1863`) — transcribed, because a modal dialog over the input is
+    worse than a logged error. So `dialog_item_changed`'s `NotTranscribed` does **not** leave
+    the click: without a registry refusal the row would report success having written
+    `Roi.defaultColor` and none of the three settings below the repaint.
+
+    A row that under-performs silently is worse than one that refuses, which is ADR 0018 §2.
+    Asserted twice — the listener raising when called directly, and the same call swallowed
+    into one log line when it goes through `notify_listeners`, which is the path
+    `dispose`'s `finalizeRecording` takes under macro options.
+    """
+    gd, _snapshot = rdd.roi_defaults_dialog()
+    with pytest.raises(NotTranscribed, match="toolbar icon"):
+        rdd.RoiDefaultsDialog().dialog_item_changed(gd, None)
+    IJ.logs.clear()
+    gd.add_dialog_listener(rdd.RoiDefaultsDialog())
+    gd.notify_listeners(None)
+    assert len(IJ.logs) == 1 and IJ.logs[0].startswith("ERROR: "), (
+        "swallowed and logged, not raised -- which is what the MENU_GAPS entry is for")
 
 
 def test_both_owned_rows_are_still_shown_and_refuse_by_the_mechanism():

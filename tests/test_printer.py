@@ -21,9 +21,14 @@ WHAT IS ASSERTED HERE THAT NO CELL COULD SAY
   * **This is the first of the five rows reaching `arrange_grid`'s raise whose dialog a
     zero-width measurer lays out.** The other four are asserted here too, against their own
     modules, because the claim is about the population and not about this row.
-  * **Nothing is written by either arm**, where ij1's measured arm moved `center`. Asserted
-    against `options-census.pristine.a.tsv`'s reading of the seven private statics rather than
-    against a sentence.
+  * ~~**Nothing is written by either arm**, where ij1's measured arm moved `center`.~~
+    **The macro arm writes all seven and the click arm writes none**, since
+    [#502](https://github.com/aseeber/PyFiji/issues/502): the `_refuse` that stood on `:48`
+    was on the `enableYesNoCancel` #378 built, and `showDialog` under macro options returns
+    at `:1509-1512` before `pack()`, so the layout the sentence named is a wall in front of a
+    click and never in front of the cell. Asserted against
+    `options-census.pristine.a.tsv`'s reading of the seven private statics rather than
+    against a sentence -- which is how the divergence was visible to begin with.
   * **The `Print` button on `Page Setup...`'s dialog is the other row**, which is why this
     class's two mechanisms are one call apart on an arm nobody measured. Read out of ij1's
     source, sliced rather than retyped.
@@ -32,6 +37,7 @@ from __future__ import annotations
 
 import pathlib
 import sys
+import threading
 
 import pytest
 
@@ -39,7 +45,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent / "tools")
 import command_survey as cs                                        # noqa: E402
 
 from pyfiji.ij1 import (executer, fft, fonts, generic_dialog,      # noqa: E402
-                        overlay_commands, printer, profiler,
+                        macro, overlay_commands, printer, profiler,
                         roi_defaults_dialog)
 from pyfiji.ij1.ij import IJ                                       # noqa: E402
 from pyfiji.ij1.generic_dialog import GenericDialog                # noqa: E402
@@ -99,8 +105,9 @@ def _clean(sample_row_state):
 
     `printer.reset()` is not ij1's, and it matters for `fft.reset()`'s reason: they are
     session statics a dialog writes, so a test that reached a write would hand the next one a
-    configured session. None of them can be written today — `test_neither_arm_writes_a_static`
-    is the assertion that says so rather than the precaution that assumes it.
+    configured session. ~~None of them can be written today~~ -- since #502 the measured arm
+    writes all seven, so this fixture stopped being a precaution against an impossible write
+    and became the thing that keeps one test's answers out of the next.
     """
     yield
     IJ.logs.clear()
@@ -137,10 +144,17 @@ def test_this_class_owns_both_rows_and_neither_answers_notbuilt():
     ours = {r["label"] for r in cs.leaves()
             if r["klass"] == "ij.plugin.filter.Printer"}
     assert len(ours) == 2, "the inventory's own count of this class's rows"
-    assert ours == set(printer.MENU_GAPS) == set(printer.LABELS)
-    assert not hasattr(printer, "MENU_ROWS"), (
-        "neither row runs, so there is no MENU_ROWS and no MENU_COMMAND -- #141's split")
-    assert not hasattr(printer, "MENU_COMMAND")
+    assert ours == set(printer.MENU_GAPS) | set(printer.MENU_ROWS) == set(printer.LABELS)
+    # ~~neither row runs, so there is no MENU_ROWS and no MENU_COMMAND -- #141's split~~.
+    # [#502](https://github.com/aseeber/PyFiji/issues/502) split them the other way: one row
+    # each, because `Page Setup...`' measured arm never lays the dialog out and now runs to
+    # `pageSetup:65`, and `Print...` still has no measured arm at all. The split itself is
+    # #141's and is unchanged -- what moved is which side a row is on.
+    assert printer.MENU_ROWS == {"Page Setup...": "setup"}
+    assert printer.MENU_COMMAND is printer.Printer
+    assert set(printer.MENU_GAPS) == {"Print..."}
+    assert not hasattr(printer, "BUILT_LABELS"), (
+        "one label in MENU_ROWS and it is built, so executer.is_built needs no declaration")
 
 
 def test_both_paths_are_still_on_fijis_menu_bar():
@@ -155,35 +169,37 @@ def test_both_paths_are_still_on_fijis_menu_bar():
 
 
 @pytest.mark.parametrize("label,mechanism", [
-    ("Page Setup...", "GridBagLayout's column-growth pass"),
     ("Print...", "java.awt.print.PrinterJob"),
 ])
 def test_each_row_names_a_mechanism_the_survey_recognises(label, mechanism):
-    """`command_survey.mechanism_named` on the sentence the row's door raises."""
+    """`command_survey.mechanism_named` on the sentence the row's door raises.
+
+    ~~`("Page Setup...", "GridBagLayout's column-growth pass")`~~ was the other case until
+    [#502](https://github.com/aseeber/PyFiji/issues/502), which measured that the layout is
+    never asked on the arm `command-effects.tsv:88` records and retired that name from
+    `command_survey.MECHANISM_NAMES` entirely. One row, one mechanism, here now.
+    """
     assert cs.mechanism_named(printer.MENU_GAPS[label]) == mechanism
 
 
 def test_both_mechanisms_are_new_vocabulary_and_each_has_exactly_this_one_row():
-    """**The ticket's cost to `MECHANISM_NAMES`, which is two names for two rows.**
+    """~~**The ticket's cost to `MECHANISM_NAMES`, which is two names for two rows.**~~
+    **One name for one row, and the class has paid both of the other two back.**
 
-    Read off `live_refusals` rather than off the module: both names have exactly one row,
-    because nothing else in the backlog reaches either. Thirteen of the twenty-seven names
-    have one row apiece, so the *pair* is what this asserts and not a record — what makes
-    these two unusual is that nobody could have declared them earlier, which
-    `test_no_other_ij1_class_names_java_awt_print` and
-    `test_enable_yes_no_cancel_has_one_caller_in_the_population` are the evidence for.
+    Read off `live_refusals` rather than off the module. #308 declared two names here;
+    [#378](https://github.com/aseeber/PyFiji/issues/378) retired
+    `GenericDialog.enableYesNoCancel` by building it, and
+    [#502](https://github.com/aseeber/PyFiji/issues/502) retired the name
+    `Page Setup...` fell through to by measuring that nothing on the row's arm reaches it.
+    So this class is the one place in the tree where both kinds of retirement can be read
+    off one pair of rows: a mechanism paid, and a mechanism that was never in the way.
     """
     by_mechanism = {}
     for row, sentence in cs.live_refusals().items():
         by_mechanism.setdefault(cs.mechanism_named(sentence), []).append(row)
-    # **This asserted a *new* mechanism until
-    # [#378](https://github.com/aseeber/PyFiji/issues/378) built the button.** What it
-    # asserts now is the other half: `Page Setup...` has joined a name six other rows already
-    # carried. The row did not move — its own sentence had said since #308 that paying the
-    # relabel would not make it work, and the geometry measured below is unchanged — so what
-    # changed is which of its two gaps the sentence leads with.
-    assert "Page Setup..." in by_mechanism["GridBagLayout's column-growth pass"]
-    assert "GenericDialog.enableYesNoCancel" not in by_mechanism
+    assert "GenericDialog.enableYesNoCancel" not in by_mechanism, "retired by #378"
+    assert "GridBagLayout's column-growth pass" not in by_mechanism, "retired by #502"
+    assert "Page Setup..." not in cs.live_refusals(), "the row runs"
     assert by_mechanism["java.awt.print.PrinterJob"] == ["Print..."]
     assert None not in by_mechanism, "every live refusal names a declared mechanism"
 
@@ -409,12 +425,68 @@ def test_both_measured_cells_carry_an_image_so_both_reach_the_widget():
     assert (row["obs_a"], row["after_a"], row["obs_b"], row["after_b"]) == ("-", "-", "-", "-")
 
 
+@pytest.mark.parametrize("staged", ["a", "b"], indirect=True)
+def test_the_measured_arm_runs_to_the_end_and_writes_the_seven_statics(staged):
+    """#150's landing rule for this row, and the whole of
+    [#502](https://github.com/aseeber/PyFiji/issues/502)'s claim about it in one test.
+
+    Driven through `executer.run` with the options string `tools/command_effects.js` uses
+    (`:517`), which is the door the reference went through. `GenericDialog.show_dialog`
+    returns at `:1509-1512` before `pack()`, so `:49` never asks for a layout and `:52-62`
+    read eleven widget answers out of a string with none of their keys in it.
+
+    **The cell is `-` and the test is therefore mostly about what is *not* in the cell.**
+    Every one of the seven statics is a module global the sweep's observable has no key
+    for, so the only way to grade this arm is to read them — which is also why the row could
+    sit mis-filed for so long: its reference agrees with doing nothing and with doing
+    exactly what ij1 does.
+
+    The values are what a macro with no matching keys produces: `getNextNumber` on `Scale:`
+    returns the field's own printed text (`100`), every `getNextBoolean` is a bare-key
+    presence test and comes back false, and `:57-60`'s `else` writes `False` over
+    `PRINT_SELECTION` because the committed specimens' `roi=32,32,16,16` *is* an area
+    selection — so `is_roi` is true and the sixth checkbox is read rather than defaulted.
+    """
+    which, _directory = staged
+    executer.register_menu_rows()
+    printer.reset()
+    assert printer.CENTER is True, "the :15 initialiser, so the write below is visible"
+    threading.current_thread().name = "Run$_test_printer"
+    macro.set_options("path=x.tif", threading.current_thread())
+    try:
+        executer.run("Page Setup...")
+    finally:
+        macro.set_options(None, threading.current_thread())
+    assert printer.SCALING == 100.0, which
+    assert (printer.DRAW_BORDER, printer.CENTER, printer.PRINT_TITLE,
+            printer.PRINT_SELECTION, printer.ROTATE,
+            printer.ACTUAL_SIZE) == (False,) * 6, which
+    assert IJ.logs == [] and macro.aborted() is False, which
+    row = next(r for r in cs.effects() if r["label"] == "Page Setup...")
+    assert row["after_" + which] == "-", "and the cell sees none of it"
+
+
 def test_the_click_on_the_measured_state_refuses_at_the_widget(staged):
-    """A click on the state the reference measured. `:48`, not `:49`."""
+    """~~A click on the state the reference measured. `:48`, not `:49`.~~
+
+    **`:49`, and `:48` runs** — [#502](https://github.com/aseeber/PyFiji/issues/502).
+    `enableYesNoCancel` was built by #378 and the `_refuse` that stood on `:48` came out,
+    so a *click* with an image open now goes through the relabel, into `showDialog`, into
+    `layout`, and raises in `generic_dialog.arrange_grid` with the geometry rather than with
+    a sentence this module wrote. The three-button row is what overflows and the figure is
+    the one `test_the_button_row_is_over_the_line_too` pins.
+
+    This is the exposure the ticket argued for openly: the row is drawn without a mark and a
+    human click cannot draw its dialog. `tools/silent_arms.py`'s `ROW_EXPOSURE` is where
+    that is counted, and it rose by this row among six.
+    """
     generic_dialog.measurer = lambda: real
+    generic_dialog.show_listener = lambda _gd: None
     with pytest.raises(NotTranscribed, match="column-growth pass") as raised:
         executer.run("Page Setup...")
-    assert "Printer.pageSetup:48" in str(raised.value)
+    assert "spanning 2 columns" in str(raised.value), (
+        "arrange_grid's own sentence, not one Printer wrote")
+    assert "Printer.pageSetup" not in str(raised.value)
 
     with pytest.raises(NotTranscribed, match="column-growth pass"):
         printer.Printer().page_setup()
@@ -461,12 +533,19 @@ def test_the_print_button_on_this_dialog_is_the_other_row():
     assert "return wasOKed || macro;" in " ".join(GD_JAVA.split("\n"))
 
 
-def test_neither_arm_writes_a_static():
-    """**Nothing moves**, where ij1's measured arm moved `center` true to false.
+def test_the_click_arm_writes_no_static_because_it_cannot_reach_one():
+    """~~**Nothing moves**, where ij1's measured arm moved `center` true to false.~~
 
-    `options-census.pristine.a.tsv` is the committed reading of that flip and this is PyFiji's
-    side of it: every assignment in `pageSetup` is below the `wasCanceled` guard at `:50-51`,
-    which is below both raises. So a scripted click here leaves all seven where it found them.
+    **The measured arm moves `center` here too now**
+    ([#502](https://github.com/aseeber/PyFiji/issues/502), and
+    `test_the_measured_arm_runs_to_the_end_and_writes_the_seven_statics` is where that is
+    asserted). What is left of this test is the *click* arm, and it still writes nothing --
+    for ij1's reason rather than PyFiji's, which is the half worth keeping: every assignment
+    in `pageSetup` is below the `wasCanceled` guard at `:50-51`, and a click cannot get past
+    `showDialog` because `arrange_grid` raises inside it.
+
+    `options-census.pristine.a.tsv` is the committed reading of ij1's flip. So the two tests
+    together are the row's two arms, and this one is the arm the reference never took.
     """
     before = (printer.SCALING, printer.DRAW_BORDER, printer.CENTER, printer.PRINT_TITLE,
               printer.PRINT_SELECTION, printer.ROTATE, printer.ACTUAL_SIZE)

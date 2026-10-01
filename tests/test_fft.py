@@ -174,11 +174,20 @@ def cell(label, key, specimen="a"):
 def test_this_class_owns_all_five_rows_and_none_answers_notbuilt():
     """The ticket at the level the survey can see it, counted off the live registry.
 
-    Three run, two refuse by a mechanism the survey recognises, and none is left `NotBuilt`
-    or `an unbuilt arm` — which is `.claude/ralph/destination_check.py`'s discharge rule
-    spelled out where a reader of this file can see it.
+    ~~Three run, two refuse by a mechanism the survey recognises~~ -- **all five run**, and
+    none is left `NotBuilt` or `an unbuilt arm`, which is
+    `.claude/ralph/destination_check.py`'s discharge rule spelled out where a reader of this
+    file can see it. #352 moved `FFT` by building the Hartley transform;
+    [#502](https://github.com/aseeber/PyFiji/issues/502) moved `FFT Options...` by measuring
+    that nothing had ever stopped it -- `_refuse("options")` had no caller and the layout its
+    sentence named is never asked on the arm the reference took.
+
+    The `MENU_GAPS` loop below is kept and reads an absent table as empty, because a module
+    with no refusals is the state this one is now in and a loop deleted cannot notice one
+    coming back.
     """
-    assert set(fft.MENU_ROWS) | set(fft.MENU_GAPS) == {
+    gaps = getattr(fft, "MENU_GAPS", {})
+    assert set(fft.MENU_ROWS) | set(gaps) == {
         "FFT", "FFT Options...", "Inverse FFT", "Redisplay Power Spectrum",
         "Swap Quadrants"}
     assert len(OWNED_PATHS) == 5
@@ -187,10 +196,10 @@ def test_this_class_owns_all_five_rows_and_none_answers_notbuilt():
         assert factory is fft.FFT
         assert argument == fft.MENU_ROWS[label]
         assert executer.is_built(factory, label), label
-    for label in fft.MENU_GAPS:
+    for label in gaps:
         factory, sentence = executer.COMMANDS[label]
         assert factory.__name__ == "NeedsMechanism", label
-        assert sentence == fft.MENU_GAPS[label]
+        assert sentence == gaps[label]
         assert not executer.is_built(factory, label), label
 
 
@@ -205,7 +214,7 @@ def test_every_row_takes_its_argument_from_the_props_file():
                         "Redisplay Power Spectrum": "redisplay",
                         "FFT Options...": "options", "Swap Quadrants": "swap"}
     assert dict(fft.MENU_ROWS) == {k: v for k, v in declared.items()
-                                   if k not in fft.MENU_GAPS}
+                                   if k not in getattr(fft, "MENU_GAPS", {})}
 
 
 # ===========================================================================
@@ -444,15 +453,22 @@ def test_the_dialog_is_seven_spanning_widgets_and_no_labelled_field():
 def test_the_interactive_arm_refuses_on_the_column_growth_pass(staged):
     """A click. `generic_dialog.show_dialog` adds the buttons, lays out, and raises.
 
-    The row's `MENU_GAPS` sentence and this raise are the same absence said twice, so the
-    match is on the phrase `command_survey.MECHANISM_NAMES` keys off.
+    ~~The row's `MENU_GAPS` sentence and this raise are the same absence said twice~~ --
+    since [#502](https://github.com/aseeber/PyFiji/issues/502) there is no `MENU_GAPS`
+    sentence and the raise is the only place this absence is said, which is the correction
+    rather than a loss: the raise is in `generic_dialog.arrange_grid`, which is where the
+    absence *is*, and the row is one that runs on the arm it is graded by.
+
+    So this asserts the asymmetry rather than the agreement -- a click raises, and the
+    vocabulary carries no name for it, because no row waits on it.
     """
     generic_dialog.measurer = lambda: crude
     generic_dialog.show_listener = lambda gd: None
     with pytest.raises(NotTranscribed, match="column-growth"):
         fft.FFT().run("options")
-    assert cs.mechanism_named(fft.MENU_GAPS["FFT Options..."]) == \
-        "GridBagLayout's column-growth pass"
+    assert "FFT Options..." not in getattr(fft, "MENU_GAPS", {})
+    assert "GridBagLayout's column-growth pass" not in {
+        name for name, _pattern in cs.MECHANISM_NAMES}
 
 
 def test_the_refusal_does_not_depend_on_the_measurer(staged):
@@ -487,6 +503,36 @@ def test_the_macro_arm_runs_and_reproduces_the_empty_cell(staged):
     assert ROWS["FFT Options..."]["outcome"] == "OK"
     assert ROWS["FFT Options..."]["after_a"] == ROWS["FFT Options..."]["obs_a"] == "-"
     assert ROWS["FFT Options..."]["after_b"] == ROWS["FFT Options..."]["obs_b"] == "-"
+
+
+def test_the_row_runs_through_the_registry_and_not_only_the_class(staged):
+    """#150's landing rule, and the door this row could not go through until #502.
+
+    The test above drives `fft.FFT().run("options")`, which is the *class*. What a user
+    clicks is `executer.run("FFT Options...")`, and while the label sat in `MENU_GAPS` that
+    door raised `NeedsMechanism` before the class was ever asked — so the one assertion that
+    could have separated *the row refuses* from *the registry refuses it* was the one nobody
+    could make.
+
+    Driven with the options string `tools/command_effects.js` uses verbatim
+    (`command_effects.js:517`), because the fork at `FFT.java:486-492` reads `IJ.isMacro()`
+    and the dialog reads `Macro.getOptions()` — two different predicates, which the test
+    below this one is about, and an options string invented here could satisfy one and not
+    the other.
+    """
+    executer.register_menu_rows()
+    factory, argument = executer.COMMANDS["FFT Options..."]
+    assert factory is fft.FFT and argument == "options"
+    threading.current_thread().name = "Run$_test_fft"
+    macro.set_options("path=x.tif", threading.current_thread())
+    before = cs.stack_digest(staged)
+    try:
+        executer.run("FFT Options...")
+    finally:
+        macro.set_options(None, threading.current_thread())
+    assert cs.stack_digest(staged) == before, "the cell is `-` and so is this"
+    assert IJ.logs == []
+    assert macro.aborted() is False
 
 
 def test_the_measured_arm_leaves_every_static_false_including_the_one_that_starts_true(staged):
@@ -577,7 +623,7 @@ def test_the_forward_arm_reached_the_statistics_engine_and_that_stopped_being_a_
     assert "fht.powerSpectrumMean = ps.getStats().mean;" in FORWARD_BODY
     assert "forward" not in fft.NOT_TRANSCRIBED, (
         "the sentence that named the engine went with the row it refused for")
-    assert "FFT" not in fft.MENU_GAPS and "FFT" in fft.BUILT_LABELS
+    assert "FFT" not in getattr(fft, "MENU_GAPS", {}) and "FFT" in fft.BUILT_LABELS
     assert not any(name == "ij.process.ImageStatistics"
                    for name, _pattern in cs.MECHANISM_NAMES), (
         "a name with no row refusing on it first is dead vocabulary -- "
