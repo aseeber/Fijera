@@ -513,7 +513,14 @@ def test_the_queues_largest_entry_falls_by_exactly_one_label(app):
     # all. That is #406's *"a fall of a different size means a sentence was pointing at the
     # wrong class"* firing for the first time -- see
     # `tests/test_editor.py` §7 and `docs/wayfinder/editor-window.md` §1.
-    assert per_name[MECHANISM] == 23
+    # **24 -> 23 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, which builds
+    # `ij.plugin.frame.PlugInDialog` -- the entry's fourth window class and its third fall.
+    # One label leaves, `Image > Color > Color Picker...`, where the class's group is six;
+    # see `WINDOW_CLASSES` for why five stay and why that is not a sentence pointing at the
+    # wrong class. The entry, the group and the queue all move by **one** here, which is the
+    # first landing since #406 where the three populations #495 found moving by three
+    # different amounts move by the same one.
+    assert per_name[MECHANISM] == 22
     assert max(per_name.values()) == per_name[MECHANISM], "still the largest entry"
 
 
@@ -592,7 +599,30 @@ WINDOW_CLASSES = (
     # kind of member: `ContrastAdjuster` is still the only one of the four that overrides
     # `run(String)`, and `ThresholdAdjuster` is the only one of the other three with a method
     # named `run` at all — `:873`'s is `Runnable`'s worker body.
-    ("ij.plugin.frame." + "PlugInDialog", 6),
+    #
+    # **6 -> 5 with [#499](https://github.com/aseeber/PyFiji/issues/499), which builds the
+    # class.** The group is now 5 labels over **3** classes: `ContrastAdjuster` keeps its
+    # three, `ThresholdAdjuster` its one, `Channels` its one, and `ColorPicker` is gone.
+    #
+    # **#483's corrected rule predicts a fall of zero here and the fall is one, which is the
+    # first time the rule has been wrong in a landing's favour.** The rule is *a group's size
+    # is an upper bound and the fall is the number of its sentences that name the class and
+    # nothing else*; all six of these sentences name something besides the window — a
+    # `ContrastPlot` canvas and four `java.awt.Scrollbar`s, a `GridBagLayout` sized from a
+    # `CompositeImage`, a 110x322 `ColorGenerator` and a `ColorCanvas` — so by the rule none
+    # of them should have moved.
+    #
+    # What the rule cannot see is that those enumerations are not comparable. `ColorPicker`'s
+    # is 326 `ImageProcessor` fills, 11 `drawLine`s and a ramp, every one of them an operation
+    # `ij1/image_processor.py` already has; the other five name widgets and a worker thread
+    # this port has no form for. So **a sentence naming a second thing tells you the row has a
+    # price and not that it is out of reach**, and the rule's useful half survives: it is still
+    # an upper bound, and a fall *larger* than the count of bare sentences still means
+    # somebody paid the extras. `docs/wayfinder/plug-in-dialog.md` §1 is the write-up.
+    #
+    # Read beside `PlugInFrame` directly below, the pair is the tidiest arithmetic this table
+    # has: two sibling AWT classes, 59 and 61 lines of Java, six labels each, one freed each.
+    ("ij.plugin.frame." + "PlugInDialog", 5),
     ("Control" + "Panel", 2),
     # 4 -> 5 with [#338](https://github.com/aseeber/PyFiji/issues/338): `List Shortcuts`
     # constructs one at `CommandLister.java:83`, which is `Show Info...`' shape and not
@@ -690,7 +720,12 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # grew the entry by seven labels and a seventh shrank it by one; none of the seven has
     # moved the group the built frame answers. The claim the six pin is now two-sided: the
     # queue's largest entry grows where the built class is not, and it shrinks there too.
-    assert len(still) == 23
+    # 23 -> 22 with #499, the entry's third fall -- and the six `PlugInFrame` labels this
+    # test is about are unmoved for the **eighth** time running. Six landings grew the entry
+    # by seven labels and two have now shrunk it by one each; none of the eight has moved the
+    # group the built frame answers, and the one that came closest is this one, which built
+    # the *sibling* of that frame.
+    assert len(still) == 22
     assert "ROI Manager..." in still
     assert "Record..." in still
     # #483's arrival is a *departure*, and it is the entry's first. Named here beside the
@@ -731,9 +766,12 @@ def test_the_twenty_four_that_stay_name_seven_different_window_classes(app):
     # else, which #495 is the sharpest test of yet: the label it did **not** free out of the
     # `Editor` group is the one that names two classes, exactly as #483's landing left the one
     # it did not free out of the `TextWindow` group. The same label, both times.
-    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 24
+    # 22 labels, 23 memberships -- `TWO_WINDOWS` for the third landing running, and #499 is
+    # the first of the three that could not have moved it: the label it freed is in neither of
+    # the two groups `Text...` names.
+    assert sum(n for _, n in WINDOW_CLASSES) == len(still) + 1 == 23
     assert dict(WINDOW_CLASSES)["ij.plugin.frame." + "PlugInFrame"] == 6, (
         "the frame this ticket built answers six of the entry -- #406's body said most")
     assert max(n for _, n in WINDOW_CLASSES) == 6, (
-        "and the largest group is now `PlugInFrame`'s own six and `PlugInDialog`'s -- `Editor` "
-        "was ten and is two")
+        "and the largest group is now `PlugInFrame`'s own six alone -- `Editor` was ten and "
+        "is one, and `PlugInDialog` tied at six until #499 took one of its labels")

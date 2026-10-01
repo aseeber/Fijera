@@ -535,7 +535,27 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the names that leave were standing in front of *nothing*. Read against #493 it is the
 #: sharper of the two readings: an asset that grows on a landing says the queue's vocabulary
 #: was hiding stopping points, and one that shrinks says it was not.
-DIGEST = "29a66e0096e3047b89f8cf8d1192fefde0940a6f0e3ef8dc945c4d7d6361eec6"
+#:
+#: **[#502](https://github.com/aseeber/PyFiji/issues/502) is the first re-derivation that is
+#: a *swap*** — 43 x 6 both sides, six rows out and six rows in, every one of the surviving
+#: 252 byte-identical. `GridBagLayout's column-growth pass` left and `Toolbar.repaintTool`
+#: arrived, and the delta is one row of this table because the walk is over `build/ij1src/`
+#: and nothing Python does can move an edge of it (#406's reading, stated again because this
+#: is the fifth ticket it has decided). The two sets are worth reading side by side:
+#:
+#:     GridBagLayout's column-growth pass   name 322/100  guarded 421/1  sealed 368/54
+#:     Toolbar.repaintTool                  name  92/330  guarded 421/1  sealed 337/85
+#:
+#: The `name` reading inverts, and that is the substitution the retired entry was apologised
+#: for being: its site was `GenericDialog.addCheckbox`, chosen because
+#: `java.awt.GridBagLayout` has no node in ij1's graph at all, so the *name* `GridBagLayout`
+#: appears in 100 of 422 files while the method it stood in for appears in none. The
+#: arriving one is a real `ij.gui.Toolbar` method, named in 330 — so the entry that reads as
+#: broader is the one whose site is honest, and the narrow-looking predecessor was narrow
+#: about the wrong word. The four entries above it were a rename, a retirement, a growth and
+#: a shrink; a swap is the fifth shape and the only one whose row count says nothing at all,
+#: which is why the readings and not the total are what this paragraph records.
+DIGEST = "847d27fee129f8829be798ca4730950c4888bcc2062c36779e8cce5743e76597"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1008,8 +1028,18 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     # enough to raise, and the checkbox is the narrower of the two -- a message-only dialog
     # is `IJ.showMessage`'s shape and is already priced under `a modal message box`, whose
     # `MultiLineLabel` gap `tests/test_plugin_filter_runner.py:986-994` reaches first.
-    "GridBagLayout's column-growth pass": frozenset({
-        ("ij.gui.GenericDialog", "addCheckbox"),              # GenericDialog.java:534,542
+    # ~~`"GridBagLayout's column-growth pass"`~~ left this table with
+    # [#502](https://github.com/aseeber/PyFiji/issues/502), and it is the **second**
+    # subtraction here and the first for a reason that is not *the mechanism landed*:
+    # `command_survey.MECHANISM_NAMES` retired the name because no live refusal names it any
+    # more, which that table's own comment block argues at length. The entry that leaves is
+    # the one this file apologised hardest for -- the substitute site, `addCheckbox`, chosen
+    # because `java.awt.GridBagLayout` has no node in ij1's class graph at all -- so the
+    # apology goes with it, and the name that arrives in the same commit
+    # (`Toolbar.repaintTool`, below) is a real ij1 method with a real body. The
+    # re-derivation is six rows out and six rows in, 43 mechanisms both sides.
+    "Toolbar.repaintTool": frozenset({
+        ("ij.gui.Toolbar", "repaintTool"),                    # Toolbar.java:1069
     }),
     # `Edit > Options > Compiler...`, [#356](https://github.com/aseeber/PyFiji/issues/356), and
     # **the entry above's opposite**: that one has no node in ij1's class graph and had to take

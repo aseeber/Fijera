@@ -1002,7 +1002,41 @@ MECHANISM_NAMES = (
     # and needs 279 px where its columns give 0. That row is
     # [#288](https://github.com/aseeber/PyFiji/issues/288)'s and #324 does not re-verdict it;
     # it is recorded here so the second row on this name is a re-reading and not a discovery.
-    ("GridBagLayout's column-growth pass", r"column-growth pass"),
+    #
+    # ~~`("GridBagLayout's column-growth pass", r"column-growth pass")`~~ **was an entry
+    # here until [#502](https://github.com/aseeber/PyFiji/issues/502), and it is the first
+    # name this table has retired for naming nothing** -- #378's two left because the
+    # mechanism landed, which is the opposite event and the only kind the retirement rule
+    # above anticipated. Nothing was built for this one. #502 drove all seven of its labels
+    # through `executer.run` under the options string `tools/command_effects.js` uses and
+    # measured where each stopped: `GenericDialog.showDialog` returns at `:1509-1512` before
+    # `pack()`, so **ij1 lays out none of the seven on the arm the reference took** and the
+    # pass gated no committed cell at all. Four of the seven were refusing at a `_refuse`
+    # call standing on a statement #378 had already built, with the sentence re-aimed at a
+    # layout two lines below it and the *call site* never moved:
+    #
+    #     FFT Options...            nothing refused it but this table -- `_refuse("options")`
+    #                               had no caller at all                        -> runs
+    #     Reduce Dimensionality...  ij1's own guard at `:32-34` returns above the dialog on
+    #                               both specimens                              -> runs
+    #     Page Setup...             `_refuse` stood on `:48`'s enableYesNoCancel -> runs
+    #     Plots...                  `_refuse` stood on `:69-71`'s checkbox group -> runs
+    #     Set Measurements...       `doSetDialog:149-231` is one `_refuse` line  -> an unbuilt arm
+    #     Analyze Particles...      `showDialog` below `:360`, then the analysis -> an unbuilt arm
+    #     Roi Defaults...           the listener's third statement, below        -> Toolbar.repaintTool
+    #
+    # The paragraph above about `Add Selection...` is what should have settled it in #324:
+    # that row reaches the identical raise and is **built**, and so does `Reslice [/]...`
+    # (#386, *"the human click is stopped one module away by generic_dialog.layout's
+    # GridBagLayout column-growth refusal"*) and **runs**. Three rows, one wall, two
+    # verdicts, and the deciding fact was which ticket wrote a sentence down.
+    #
+    # The raise in `generic_dialog.arrange_grid` is unchanged and so is every pixel of its
+    # six-dialog reading: what a click cannot draw is a true and separate claim, measured in
+    # `tests/test_{fft,profiler,printer,roi_defaults,hyperstack_rows}.py`, and this table is
+    # not where it belongs. `report_mechanism_queue`'s own sentence is the test -- *one label
+    # here is one label that runs the day that mechanism lands* - and for all seven the
+    # answer was none.
     # `Edit > Options > Compiler...`, [#356](https://github.com/aseeber/PyFiji/issues/356), and
     # it is the entry above read one rule earlier. `ij1/generic_dialog.layout` tests for a
     # `Label` whose text has a newline *before* it calls `arrange_grid` (`:1655-1662`), because
@@ -1339,6 +1373,33 @@ MECHANISM_NAMES = (
     # **`mechanism_reach.SITES` points at `ij.gui.ShapeRoi`'s constructor**, which is an ij1
     # node and so needs none of the apologies the growth pass and `PrinterJob` carry.
     ("ij.gui.ShapeRoi", r"ij\.gui\.ShapeRoi"),
+    # `Edit > Options > Roi Defaults...` and the ROI popup's,
+    # [#502](https://github.com/aseeber/PyFiji/issues/502) -- one label, two rows, and the
+    # name that **replaces** the growth pass this table retired on the same commit. It is
+    # the first swap this vocabulary has made: #378's two retirements were subtractions and
+    # #324's, #290's and #306's additions were additions, where here one entry leaves and
+    # one arrives because a single row was re-measured and found to be behind a different
+    # wall than the one it named.
+    #
+    # **What makes it this row's mechanism is which arm the cell is on.** A click cannot
+    # draw the dialog at all -- `arrange_grid`'s fourth dialog, over by one pixel on ij1's
+    # own advances -- but `command-effects.tsv:140` is driven through `IJ.run`, so
+    # `GenericDialog.showDialog` returns at `:1509-1512` and `dispose`'s once-only
+    # `finalizeRecording` calls the listener. `RoiDefaultsDialog.dialogItemChanged` then
+    # reads the Choice, sets `Roi.defaultColor` and at `:50-51` repaints two toolbar icons,
+    # which is where it stops. Everything the row does after that -- stroke width, group,
+    # group names, `saveGroupNames` -- is below it.
+    #
+    # **And the entry is load-bearing in a way most here are not**: `notify_listeners`
+    # transcribes ij1's own swallow (`GenericDialog.java:1859-1863`), so without this
+    # `MENU_GAPS` row the click would *succeed*, log an error nobody reads, and leave three
+    # of the four settings unwritten. ADR 0018 §2's reason for `NeedsMechanism` existing.
+    #
+    # **`mechanism_reach.SITES` points at `ij.gui.Toolbar.repaintTool`**, a real ij1 method
+    # with a real body, so this one needs none of the apologies the growth pass carried: the
+    # site is the mechanism rather than a stand-in for it, which is the half of #290's
+    # ruling the retired entry could never satisfy.
+    ("Toolbar.repaintTool", r"Toolbar\.repaintTool"),
 )
 
 

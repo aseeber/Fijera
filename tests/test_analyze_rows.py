@@ -51,12 +51,25 @@ def cells():
 
 def test_all_four_rows_are_registered_and_every_one_of_them_refuses():
     """The ticket's criterion, asserted where a test can see it rather than only in
-    `destination_check`: each label is in the registry, under `NeedsMechanism`."""
+    `destination_check`: each label is in the registry and a click on it refuses.
+
+    ~~under `NeedsMechanism`~~ for three of the four. `Analyze Particles...` is
+    `an unbuilt arm` since [#502](https://github.com/aseeber/PyFiji/issues/502) -- a
+    `MENU_ROWS` label with an **empty** `BUILT_LABELS` beside it, which is
+    `ij1/avi_writer.py:853-861`'s shape -- because the mechanism it named gates no statement
+    on the arm `command-effects.tsv:348` records. The criterion is *every one of them
+    refuses* and that is unchanged; what moved is which of two backlog buckets says why.
+    """
     labels = ["Analyze Particles...", "Calibrate...", "Distribution...", "Set Scale..."]
     for label in labels:
         assert label in COMMANDS, label
-        assert COMMANDS[label][0] is NeedsMechanism, label
-        assert label in MECHANISM_GAPS, label
+        if label == "Analyze Particles...":
+            assert COMMANDS[label][0] is particle_analyzer.ParticleAnalyzer
+            assert particle_analyzer.BUILT_LABELS == ()
+            assert label not in MECHANISM_GAPS
+        else:
+            assert COMMANDS[label][0] is NeedsMechanism, label
+            assert label in MECHANISM_GAPS, label
 
 
 def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
@@ -71,9 +84,18 @@ def test_each_of_the_four_names_a_different_mechanism_and_no_two_are_the_same():
     spanning cell against 196 — and the name it had carried left the vocabulary entirely.
     The property this test exists for is unchanged: four rows, four different stopping
     points."""
+    # **And then [#502](https://github.com/aseeber/PyFiji/issues/502) measured that the
+    # layout `Analyze Particles...` fell through to is not a stopping point for this row
+    # either**: `GenericDialog.showDialog` returns at `:1509-1512` before `pack()`, so the
+    # arm its cell records never asks for one. Its sentence now names the rest of its own
+    # `showDialog` and then `ANALYSIS_ABSENT`, and the row is `an unbuilt arm` rather than a
+    # queue entry -- so the fourth of the four has moved twice and is no longer in this
+    # table at all. The property is still four rows and four different stopping points; the
+    # fourth is read off its module rather than off the gap table.
     named = {label: MECHANISM_GAPS[label] for label in
-             ("Analyze Particles...", "Calibrate...", "Distribution...", "Set Scale...")}
-    assert "column-growth pass" in named["Analyze Particles..."]
+             ("Calibrate...", "Distribution...", "Set Scale...")}
+    named["Analyze Particles..."] = particle_analyzer.NOT_TRANSCRIBED_SENTENCE
+    assert "ParticleAnalyzer.showDialog" in named["Analyze Particles..."]
     assert "addTextAreas" in named["Calibrate..."]
     assert "addPanel" in named["Set Scale..."]
     assert "ij.gui.HistogramWindow" in named["Distribution..."]
@@ -94,7 +116,13 @@ def test_a_refusal_sentence_never_quotes_another_refusals_name():
               "Set Scale...": ("addCheckboxGroup", "addTextAreas", "HistogramWindow"),
               "Distribution...": ("addCheckboxGroup", "addTextAreas", "addPanel")}
     for label, forbidden in others.items():
-        sentence = MECHANISM_GAPS[label]
+        # `Analyze Particles...` is no longer a gap entry (#502) and its sentence is
+        # therefore not answerable to the disjointness rule at all -- `live_refusals` never
+        # sees it. Kept in the loop anyway, read off its module, because the *property* the
+        # rule protects is a good one for any refusal sentence and this is the file that
+        # states it.
+        sentence = (particle_analyzer.NOT_TRANSCRIBED_SENTENCE
+                    if label == "Analyze Particles..." else MECHANISM_GAPS[label])
         for name in forbidden:
             assert name not in sentence, (label, name)
 

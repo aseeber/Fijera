@@ -250,9 +250,15 @@ def test_the_window_entry_holds_more_labels_than_it_holds_constructors():
     # is unchanged: the entry holds more labels than it holds window constructors, and it does
     # so more sharply now than before, because the class that left had ten labels over one
     # constructor.
-    assert len(on_entry) == 23
+    # **23 -> 22 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, which builds
+    # `ij.plugin.frame.PlugInDialog` and frees one of the six labels naming it,
+    # `Image > Color > Color Picker...`. The claim this assertion carries is unchanged and the
+    # ratio tightens again: the departing label joined this entry through a `super(` -- the
+    # first `at_super` member to leave since the pair has been counted -- so **both** numbers
+    # fall by one and the entry still holds more labels than it holds window constructors.
+    assert len(on_entry) == 22
     at_super = sorted(label for label, sentence in on_entry.items() if "super(" in sentence)
-    assert len(at_super) == 12
+    assert len(at_super) == 11
     # `Edit...` was this submenu's own member of the entry and joined it through a constructor
     # call rather than a `super(` — it is gone with
     # [#495](https://github.com/aseeber/PyFiji/issues/495), which is the second label to leave
@@ -995,7 +1001,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # *through* `FileSaver` from an `Executer` that has already recorded the command, so
     # there is nothing left at this depth to record. Four modules, one reason, and the
     # seventh kind of module that entry names arriving four at once.
-    assert (recorder_hits, total) == (53, 259)
+    # **#499 moves the denominator by two and the numerator by one** (53/259 -> 54/261), and
+    # the namer is `ui/plug_in_dialog.py` -- which is #406's reading repeated exactly, one AWT
+    # superclass over: `PlugInDialog.windowClosing` carries the same
+    # `Recorder.record("run", "Close")` as `PlugInFrame`'s (`:35-36` against `:33-34`), because
+    # the two files are the same file twice. `ui/color_picker.py` is the other arrival and names
+    # neither word: `ColorPicker`'s own `Recorder` calls are all inside `ColorCanvas`'s mouse
+    # handlers, which `ij1/color_picker.py` rules out under `Toolbar.setForegroundColor` and
+    # which that module's docstring names rather than this one's. So a window class moves this
+    # pin by one and the window it opens moves it by none, which is #427's reading from the
+    # third direction: the recorder's reach follows the *closeable frame*, not the widgets.
+    assert (recorder_hits, total) == (54, 261)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1211,7 +1227,13 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # has now narrowed on two consecutive landings for one reason — the tree has started
     # building the windows that scripts live in, and a window that hosts an interpreter has
     # something to say about the interpreter and nothing to say about recording.
-    assert (before, before_interp) == (43, 33)
+    # 43 -> 44 with [#499](https://github.com/aseeber/PyFiji/issues/499), moving with the
+    # numerator above by the same one module -- `ui/plug_in_dialog.py` is neither one of this
+    # ticket's own modules nor one that landed after it. `before_interp` holds at 33, so the
+    # gap widens by one, which is the `PlugInFrame` half of #330's reading arriving on the
+    # `PlugInDialog` side: a window names the recorder because closing it is recordable, and
+    # names no interpreter because nothing about a window asks whether a macro is running.
+    assert (before, before_interp) == (44, 33)
     assert recorder_hits > interpreter_hits
 
 

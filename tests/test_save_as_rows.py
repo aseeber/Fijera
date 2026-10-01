@@ -382,8 +382,16 @@ def test_the_front_window_this_port_offers_starts_as_none_and_now_has_three_call
     # test, so an editor always becomes the front window, which is `ij1/results_table.show`'s
     # case rather than `ui/text_window`'s. Three callers, three different guard readings, and
     # the list is sorted by path so a fifth arrives in place.
-    assert callers == ["ij1/results_table.py", "ui/editor.py", "ui/plug_in_frame.py",
-                       "ui/text_window.py"]
+    # **`ui/plug_in_dialog.py` is a fifth caller as of
+    # [#499](https://github.com/aseeber/PyFiji/issues/499)**, and it arrives in place -- third
+    # by path, between the editor and the frame. It reaches the door **twice** and from the two
+    # AWT events `PlugInFrame` reaches it from, `windowActivated` and `focusGained`
+    # (`PlugInDialog.java:48` and `:52`), because those nine lines of the two Java files are
+    # byte-for-byte the same. So the fourth guard reading is *no new reading at all*, which is
+    # the one outcome this list had not recorded: every earlier arrival brought its own answer
+    # to whether the door is guarded, and this one brought its sibling's.
+    assert callers == ["ij1/results_table.py", "ui/editor.py", "ui/plug_in_dialog.py",
+                       "ui/plug_in_frame.py", "ui/text_window.py"]
 
 
 # ---------------------------------------------------------------- 8. the two committed cells

@@ -107,7 +107,7 @@ from __future__ import annotations
 
 from pyfiji.ij1 import plot_window, prefs, profile_plot, roi as roi_module
 from pyfiji.ij1.generic_dialog import GenericDialog
-from pyfiji.ij1.ij import IJ
+from pyfiji.ij1.ij import IJ, URL2
 from pyfiji.ij1.shortfall import NotTranscribed
 
 #: `Plot.MIN_FRAMEWIDTH` / `MIN_FRAMEHEIGHT`, `Plot.java:146,148` — and **the only two members
@@ -148,13 +148,15 @@ NOT_TRANSCRIBED = {
             "Profiler.java:38 and then asks for a Plot — and both specimens' preconditions "
             "carry a rectangular selection, so there is no measured arm of this row that "
             "misses the constructor",
-    "set": "GridBagLayout's column-growth pass, which the Plots dialog needs under every "
-           "measurer: the sixteen gd. calls above Profiler.doOptions:71 build a spanning "
-           "cell generic_dialog.arrange_grid cannot place, which tests/test_profiler.py "
-           "measures under three. ~~This sentence named the 2x2 Vertical/Interpolate/Live "
-           "grid until [#378](https://github.com/aseeber/PyFiji/issues/378) built it~~ — and "
-           "it had always said in its own second clause that paying it would not make this "
-           "row work, so the entry that was true is now the one it leads with",
+    # ~~`"set"`~~ was an entry here until
+    # [#502](https://github.com/aseeber/PyFiji/issues/502). Its history is the clearest of
+    # the four that ticket re-read: #325 filed the row on the 2x2 checkbox grid, #378 built
+    # the grid and re-aimed the sentence at the layout *without moving the `_refuse("set")`
+    # call*, and the call was standing on `:69-71` — the statement #378 had just built — for
+    # a reason that lives at `:73` and that no macro-driven arm ever reaches. Lifting it ran
+    # `do_options` to its last statement on both specimens. The layout reading is in
+    # `do_options`' docstring and `tests/test_profiler.py` still measures it under three
+    # measurers, because what was wrong was the filing and not the geometry.
 }
 
 
@@ -304,26 +306,91 @@ class Profiler:
         return self.imp                                             # :43
 
     def do_options(self):
-        """doOptions, Profiler.java:46-111 — `Edit ▸ Options ▸ Plots...`, to `:71`.
+        """doOptions, Profiler.java:46-111 — `Edit ▸ Options ▸ Plots...`, **whole since
+        #502**.
 
-        Sixteen `gd.` calls in `plot_defaults_dialog` above, then
-        `addCheckboxGroup(2, 2, {"Vertical", "Interpolate", "Live"}, {Prefs.verticalProfile,
-        PlotWindow.interpolate, Prefs.autoLivePlots})` at `:69-71`, which PyFiji has not got.
+        Sixteen `gd.` calls in `plot_defaults_dialog` above, then the 2x2 checkbox group at
+        `:69-71`, `showDialog()` at `:73`, and eleven settings read back.
 
-        **The dialog is built and then thrown away**, which is not waste: building it is what
-        makes the module docstring's geometry finding a measurement rather than a reading, and
-        the three static reads it performs are the row's own reads. `generic_dialog` builds no
-        widgets and touches no toolkit until `layout`, so a discarded `GenericDialog` costs a
-        list of `Cell`s.
+        ~~`addCheckboxGroup(2, 2, ...)` at `:69-71`, which PyFiji has not got.~~
+        [#378](https://github.com/aseeber/PyFiji/issues/378) built it, and
+        [#502](https://github.com/aseeber/PyFiji/issues/502) found `_refuse("set")` still
+        standing on that statement with its sentence re-aimed at the layout below it. Under
+        the macro options `tools/command_effects.js` drives every row with,
+        `generic_dialog.show_dialog` returns at `:1509-1512` **before `pack()`** — so the
+        layout is never asked on the arm the reference took and lifting the refusal let this
+        method run to its last statement. `command-effects.tsv:137` is `-` on both specimens
+        because not one of the eleven settings is in the sweep's observable, which is why the
+        grading here is `tests/test_profiler.py` on the statics rather than on a digest.
 
-        Nothing is written before the raise, and nothing in ij1 is written before `:73`
-        either: `showDialog` is two statements below this call and the `wasCanceled` guard
-        at `:74-75` is above every assignment in the method. ij1's macro arm then moves two
-        `PlotWindow` statics at `:86` and `:96`, which the module docstring names; a PyFiji
-        click leaves all eleven of the dialog's settings where it found them.
+        ~~Nothing is written before the raise … a PyFiji click leaves all eleven of the
+        dialog's settings where it found them.~~ Now it writes them, and the two
+        `static-writers.tsv` already recorded from a running Fiji — `PlotWindow.noTicks` at
+        `:86` and `PlotWindow.interpolate` at `:96` — are the two this transcription is
+        graded against.
+
+        **Three reads are clamped and each clamp lands somewhere different.** `w` and `h` are
+        clamped against `Plot.MIN_FRAMEWIDTH`/`MIN_FRAMEHEIGHT` into *locals* (`:78-79`) and
+        only then written; `fontSize` is not clamped here at all and
+        `PlotWindow.setDefaultFontSize` applies its own floor of 9 (`:922`). So a `Width:` of
+        1 leaves 160 in the static and a `Font size:` of 1 leaves 9 — the same outcome by two
+        different routes, and the one that is *not* this method's is the one a reader would
+        expect to be.
+
+        **`invalidNumber()` guards three writes and not the other eight** (`:80-84`). A
+        `Width:` that will not parse therefore leaves width, height *and* the font size
+        alone while every checkbox below still takes effect — ij1's, and the reason the three
+        are a block rather than three statements.
+
+        **`fixedScale` is the dialog's only derived answer** (`:91`, `:102-110`). `:102` is
+        the one that reads twice: a session that was *not* on a fixed scale, is still not
+        ticked, and typed a non-zero bound gets the scale turned on for it. `wasFixedScale`
+        is `:50`'s snapshot of the state `plot_defaults_dialog` computed, which is why that
+        helper returns the pair it read rather than re-deriving it here.
+
+        **`Recorder.recordString` at `:110-111` is a named absence** and not a gap of this
+        row: PyFiji has no `Recorder`, which `generic_dialog.save_label` and
+        `fft.run`'s `:111-116` already carry. What it would record is `setOption` for one of
+        the eleven, which is a macro PyFiji cannot replay either.
         """
-        plot_defaults_dialog()                                      # :47-68
-        _refuse("set")                                              # :69-71
+        gd, ymin, ymax = plot_defaults_dialog()                     # :47-68
+        was_fixed_scale = ymin != 0.0 or ymax != 0.0                # :49-50
+        gd.add_checkbox_group(2, 2, ["Vertical", "Interpolate", "Live"],
+                              [prefs.vertical_profile, plot_window.interpolate,
+                               prefs.auto_live_plots])              # :69-71
+        gd.add_help(URL2 + "/docs/menus/edit.html#plot-options")     # :72
+        gd.show_dialog()                                            # :73
+        if gd.was_canceled:                                         # :74
+            return                                                  # :75
+        w = int(gd.get_next_number())                               # :76
+        h = int(gd.get_next_number())                               # :77
+        if w < MIN_FRAMEWIDTH:                                      # :78
+            w = MIN_FRAMEWIDTH
+        if h < MIN_FRAMEHEIGHT:                                     # :79
+            h = MIN_FRAMEHEIGHT
+        font_size = int(gd.get_next_number())                       # :80
+        if not gd.invalid_number:                                   # :81
+            plot_window.set_plot_width(w)                           # :82
+            plot_window.set_plot_height(h)                          # :83
+            plot_window.set_default_font_size(font_size)            # :84
+        plot_window.no_ticks = not gd.get_next_boolean()            # :86
+        plot_window.set_auto_close(gd.get_next_boolean())           # :88
+        plot_window.list_values = gd.get_next_boolean()             # :89
+        fixed_scale = gd.get_next_boolean()                         # :91
+        ymin = gd.get_next_number()                                 # :92
+        ymax = gd.get_next_number()                                 # :93
+        prefs.vertical_profile = gd.get_next_boolean()              # :95
+        plot_window.interpolate = gd.get_next_boolean()             # :96
+        prefs.auto_live_plots = gd.get_next_boolean()               # :97
+        if not fixed_scale and not was_fixed_scale and (ymin != 0.0 or ymax != 0.0):  # :102
+            fixed_scale = True                                      # :103
+        if not fixed_scale:                                         # :104
+            ymin = 0.0                                              # :105
+            ymax = 0.0                                              # :106
+        elif ymin > ymax:                                           # :107
+            ymin, ymax = ymax, ymin                                 # :108-110
+        profile_plot.set_min_and_max(ymin, ymax)                    # :109
+        # `:110-111` — `Recorder.recordString`, the docstring's named absence.
 
 
 # ---------------------------------------------------------------------------
@@ -333,16 +400,24 @@ class Profiler:
 #: Every label this class answers, keyed to the argument the command table sends. Read off
 #: `docs/wayfinder/command-inventory.tsv`, where the argument is the props value.
 #:
-#: **Not `MENU_ROWS`**, and there is no `MENU_COMMAND` here either: `MENU_ROWS` is the table of
-#: labels a click *runs*, and neither of these does. `gel_analyzer` is the precedent for a
-#: class whose unbuilt rows are `MENU_GAPS` and absent from `MENU_ROWS` entirely, and #141's
-#: rule is what makes the split matter — a label in `MENU_ROWS` with a reachable
-#: `NotTranscribed` is a row whose *measured* arm runs, and this class has neither.
+#: ~~**Not `MENU_ROWS`**, and there is no `MENU_COMMAND` here either … this class has
+#: neither.~~ Since [#502](https://github.com/aseeber/PyFiji/issues/502) it has one of each:
+#: `Plots...`' measured arm runs end to end. The rule quoted there is unchanged and is
+#: exactly what now splits the two rows — *a label in `MENU_ROWS` with a reachable
+#: `NotTranscribed` is a row whose measured arm runs* — and `Plot Profile`'s measured arm
+#: still ends at `get_plot`'s `_refuse("plot")`, because both specimens carry a rectangle.
 LABELS = {
     "Plot Profile": "plot",             # IJ_Props.txt, Analyze
     "Plots...": "set",                  # IJ_Props.txt, Edit > Options
 }
 
-#: Both rows, and both mechanisms. Derived from `NOT_TRANSCRIBED` through `LABELS` rather than
-#: typed again, so a sentence edited in one place cannot be stale in the other.
-MENU_GAPS = {label: NOT_TRANSCRIBED[arg] for label, arg in LABELS.items()}
+#: The one row a click runs.
+MENU_ROWS = {"Plots...": LABELS["Plots..."]}
+MENU_COMMAND = Profiler
+
+#: The other row, and its mechanism. Derived from `NOT_TRANSCRIBED` through `LABELS` rather
+#: than typed again, so a sentence edited in one place cannot be stale in the other; the
+#: comprehension skips whatever `MENU_ROWS` has claimed, which is the shape `ij1/printer.py`
+#: took on the same day and for the same reason.
+MENU_GAPS = {label: NOT_TRANSCRIBED[arg] for label, arg in LABELS.items()
+             if label not in MENU_ROWS}

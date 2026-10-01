@@ -782,7 +782,11 @@ def test_the_chooser_is_the_queues_largest_entry_and_this_row_is_the_first_outsi
     # than one, and it is **still** the largest entry by a distance, which is the property this
     # assertion is about: two window classes paid, twenty-three labels left, and the
     # second-place name holds seven.
-    assert by_mechanism["a non-image top-level window"] == 23
+    # **23 -> 22 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, the entry's
+    # third fall and its smallest: one of `ij.plugin.frame.PlugInDialog`'s six labels comes
+    # back. It is **still** the largest entry by a distance, which is the property this
+    # assertion is a reading of rather than the number itself.
+    assert by_mechanism["a non-image top-level window"] == 22
     # **The second place is vacant and what fills it is the reading.** The entry that held it
     # for five consecutive tickets is paid, and no single name inherited its eighteen: the
     # largest of the nine encoder names holds two. So the queue's second place is now a
