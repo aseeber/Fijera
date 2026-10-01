@@ -1085,7 +1085,24 @@ POPULATION_FLOOR = 350
 #: wanted — a rise bigger than the labels freed — has an opposite it did not name. Both are
 #: uninformative and for opposite reasons, which is worth having written down before a later
 #: ticket reads a +1 against a seven-row landing as evidence the landing was small.
-ROW_EXPOSURE = 134
+#: **134 -> 135 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, one row —
+#: `Image ▸ Color ▸ Color Picker...` — and it is the *clean* case the two entries above are
+#: both departures from: one label freed, one row entering the bound, on a module that was not
+#: in it before and is now. `ij1/color_picker.py` carried a `MECHANISM_GAPS` entry until this
+#: ticket, which is what kept it out; it now names five absences and declares no gap, so its
+#: one row is counted.
+#:
+#: **And the five are worth the line, because the informative question this bound exists to
+#: ask has an answer here and it is *yes*.** Four of the five cannot fire on the arm the row
+#: is graded by — `Prefs.getLocation`/`saveLocation`, the `COLOR_PICKER_CLOSED` notification,
+#: `addKeyListener` and `ColorPicker.update()` are all below a click or below a `close()` the
+#: reference never reached. The fifth is `Toolbar.setForegroundColor`, which is the whole
+#: `ColorCanvas` mouse family, and it cannot fire on the cell either, for the same reason:
+#: `command_effects.js` drives `IJ.run` and never moves a pointer. So this row joins the blind
+#: spot carrying five absences none of which its own reference could witness — which is
+#: #371's arithmetic, and the second time this ledger has been able to say it of every
+#: absence in the module rather than of most of them.
+ROW_EXPOSURE = 135
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

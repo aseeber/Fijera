@@ -1432,6 +1432,32 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # a name: a residue member nobody wrote down a reason for is indistinguishable from
             # one nobody noticed.
             "ij.plugin.frame." + "Plug" + "InFrame",
+            # **#499's one, and it is the paragraph above happening a second time to the
+            # sibling class.** `ui/plug_in_dialog.PlugInDialog` is now transcribed and **five**
+            # refusal sentences still name the class it is -- `Brightness/Contrast...`,
+            # `Color Balance...`, `Window/Level...`, `Channels Tool...` and `Threshold...`,
+            # each of whose stopping statement is a `super(title)` call into it. Not one
+            # sentence was rewritten; the class became transcribed underneath them.
+            #
+            # **Six and five is the whole difference between this entry and the one above**,
+            # and it is the measurement rather than the bookkeeping. `PlugInFrame`'s group was
+            # six labels when #406 built it and six still name it; `PlugInDialog`'s was six and
+            # **five** name it, because `Color Picker...` is the one #499 freed. So the two
+            # entries are the same shape with one number apart, and the number is the ticket's
+            # whole output -- which is the clearest thing this set has ever been able to say
+            # about a mechanism landing, and it can say it only because the two classes are
+            # 59 and 61 lines of the same code.
+            #
+            # **What the five sentences say is now imprecise in exactly the way #406's six
+            # are**, and the imprecision is stated rather than repaired: each reads *"a
+            # non-image top-level window for ij.plugin.frame.PlugInDialog, which this class
+            # extends"*, and after #499 the dialog is there while the subclass's window is
+            # not. What `Brightness/Contrast...` is short of is a `ContrastPlot` canvas, four
+            # `java.awt.Scrollbar`s and a worker thread. The queue's name is still right -- a
+            # *window* is what is missing -- and the class the sentence points at is no longer
+            # the thing it lacks. `docs/wayfinder/plug-in-dialog.md` §3 is where the five are
+            # read one at a time.
+            "ij.plugin.frame." + "Plug" + "InDialog",
             # **#356's three, and the third is a shape this set has not had: a class named in
             # a refusal sentence because it WORKS.**
             #

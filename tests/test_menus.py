@@ -3140,18 +3140,28 @@ IMPORT_ROWS_331_RUN = (len(text_reader.MENU_ROWS)
 #: The other three are two windows and a picture. A term keyed on the classes would have
 #: priced `ij.plugin.RGBStackConverter`'s 291 lines above
 #: `ij.plugin.frame.ColorPicker`'s 414 and got the answer backwards.
+#:
+#: **Three onto `runs` became four with [#499](https://github.com/aseeber/PyFiji/issues/499),
+#: and the prediction two paragraphs up is the one that came true — for a different file.**
+#: It named `lut_viewer` and Java2D's rasterisation as the move to expect; what moved is
+#: `color_picker`, on `ij.plugin.frame.PlugInDialog`. The term is unchanged at six and
+#: `IMAGE_COLOR_ROWS_335_RUN` gains the same `len()`, which is exactly the split this pair of
+#: constants was written in two pieces to make visible. The prediction was right about the
+#: shape and wrong about the row, which is the ordinary way a prediction about a queue is
+#: right: it knew that *one* of the three gaps would move first and had no way to know which.
 IMAGE_COLOR_ROWS_335 = (len(channel_splitter.MENU_ROWS)
                         + len(channel_arranger.MENU_ROWS)
                         + len(rgb_stack_converter.MENU_ROWS)
                         + len(channels.MENU_GAPS)
-                        + len(color_picker.MENU_GAPS)
+                        + len(color_picker.MENU_ROWS)
                         + len(lut_viewer.MENU_GAPS))
 
-#: The three of those six that run, spelled as the same three `len()`s so that a label
-#: moving out of a gap changes this and not `IMAGE_COLOR_ROWS_335`.
+#: The **four** of those six that run, spelled as the same four `len()`s so that a label
+#: moving out of a gap changes this and not `IMAGE_COLOR_ROWS_335`. Three until #499.
 IMAGE_COLOR_ROWS_335_RUN = (len(channel_splitter.MENU_ROWS)
                             + len(channel_arranger.MENU_ROWS)
-                            + len(rgb_stack_converter.MENU_ROWS))
+                            + len(rgb_stack_converter.MENU_ROWS)
+                            + len(color_picker.MENU_ROWS))
 
 #: `Process ▸ Batch`'s four rows, [#340](https://github.com/aseeber/PyFiji/issues/340) — the
 #: **fourth** submenu term in this arithmetic after #321's, #331's and #335's, and the first
@@ -8044,7 +8054,27 @@ BACKLOG_GROUPS = 51
 #: whole before either of its two labels was filed under it, so one of the five names this
 #: landing retires had never been a gap at all. `docs/wayfinder/plain-writers-rows.md` §2 is
 #: that argument and names the check nothing in the tree runs.
-BACKLOG_ROWS = 161
+#:
+#: **161 -> 160 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, one row, and the
+#: vocabulary unmoved at 43 — a **twelfth** shape, and the plainest one the ratio block has:
+#: a window class landed, one of the six labels naming it came back, and no sentence was
+#: declared or retired. It is #406's arithmetic repeated on the sibling class:
+#: `ij.plugin.frame.PlugInFrame` had six labels and freed **one**
+#: (`Image ▸ Adjust ▸ Line Width... `), and `ij.plugin.frame.PlugInDialog` has six and frees
+#: **one** (`Image ▸ Color ▸ Color Picker...`). Two of the seven window classes, the same
+#: group size, the same fall, and the two files are 59 and 61 lines of Java.
+#:
+#: That is the third specimen of #483's corrected rule and the first where the rule's own
+#: prediction is **wrong in the ticket's favour**. The rule is *a group's size is an upper
+#: bound and the fall is the number of its sentences that name the class and nothing else*,
+#: and by it this fall should have been **zero**: all six sentences enumerate what hangs in
+#: the window as well as the window. What the rule cannot see is that the enumerations are
+#: not comparable — `ColorPicker`'s is a 110x322 picture drawn with `ImageProcessor` calls
+#: this port has, and `ContrastAdjuster`'s is four `java.awt.Scrollbar`s, a plot canvas and a
+#: worker thread it has not. So a sentence naming a second thing tells you the row has a
+#: **price** and not that it is impossible, and `docs/wayfinder/plug-in-dialog.md` §1 is
+#: where that correction is written up.
+BACKLOG_ROWS = 160
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):

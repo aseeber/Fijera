@@ -1568,7 +1568,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # the pixels and the file. The six that left write bytes a transcription can predict from
     # ij1's source, which is why one reference could grade all six at once —
     # `docs/wayfinder/plain-writers-reference.tsv`, 681 cells over 62 cases, 681 agreeing.
-    assert sum(counts) == len(live) == 120, (
+    #
+    # **120 -> 119 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, and
+    # `len(MECHANISM_NAMES)` unmoved at 43: `ij.plugin.frame.PlugInDialog` is the fourth of
+    # the seven window classes under `a non-image top-level window` to be built, and
+    # `Image ▸ Color ▸ Color Picker...` is the one of its six labels that comes back. A
+    # departure that declares nothing and retires nothing is the ordinary case and it has not
+    # happened since #406 — the three entries above are all extraordinary in one column or
+    # the other, which is what made this one worth a line: the queue can fall without the
+    # alphabet moving at all.
+    assert sum(counts) == len(live) == 119, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1817,7 +1826,19 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # files, and not one arm stopping in somebody else's class** -- the
                        # opposite of #331's four, and the reason is that a row stopping at
                        # statement one has nowhere else to cite.
-                       "Channels.java", "ColorPicker.java",
+                       #
+                       # **`ColorPicker.java` LEAVES with
+                       # [#499](https://github.com/aseeber/PyFiji/issues/499)**, the second
+                       # departure since #158's and the second *by being built* since #495's
+                       # `Editor.java`. `Color Picker...`' sentence was the only one citing
+                       # it, and it cited it for the `super("CP")` the row stopped at; the
+                       # `ij.plugin.frame.PlugInDialog` that call reaches now exists, so the
+                       # row runs and the sentence goes with it. `Channels.java` stays, which
+                       # is the pair this entry was written about splitting: two rows filed
+                       # together at statement one of two classes that share a superclass,
+                       # and one superclass frees exactly the one whose *contents* this port
+                       # can draw.
+                       "Channels.java",
                        "LutViewer.java",
                        # **Thirty-four as of
                        # [#340](https://github.com/aseeber/PyFiji/issues/340)**, whose four

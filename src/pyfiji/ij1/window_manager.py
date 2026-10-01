@@ -32,6 +32,8 @@ from __future__ import annotations
 
 import threading
 
+from pyfiji.ij1 import shortfall
+
 
 class WindowManagerState:
     """The bits of `ij.WindowManager` a command reaches for.
@@ -573,8 +575,8 @@ class WindowManagerState:
 
         The `nonImageList` walk is here. **`getImageWindow(title)`'s fallback (`:534`) is
         not**, and it is a named absence rather than a silent one: ij1 ends by searching the
-        open images for one whose title matches and returning *its* window, so
-        `getWindow("blobs.gif")` answers with an `ImageWindow`. `ImagePlus.win` is held
+        open images for one whose title matches and returning *its* window, so asking this
+        method for `"blobs.gif"` answers with an `ImageWindow`. `ImagePlus.win` is held
         opaquely here (`image_plus.py:739`) and `WindowManagerState` keeps images rather than
         image windows — the class docstring's first sentence — so there is no object to
         return. A caller asking for an image by title has `get_image` and the ID list;
@@ -610,16 +612,46 @@ class WindowManagerState:
         and a macro calling `getFrame` on a dialog gets a window it can neither read nor
         close.
 
-        PyFiji reaches neither arm and says so rather than reproducing them: every member of
+        **That sentence used to continue *"PyFiji reaches neither arm... every member of
         `_non_image` is a top-level frame (nothing here registers a dialog — `ui/generic_dialog`
         is modal and unregistered), so the walk either finds the window or there is nothing to
-        proxy for; and `getImageWindow` is the same absence `get_window` above names. So this
-        method's whole *divergence* is an arm no input in this tree can take.
+        proxy for"*, and [#499](https://github.com/aseeber/PyFiji/issues/499) is the ticket that
+        registers one.** `ui/plug_in_dialog.PlugInDialog` is a `java.awt.Dialog`, and
+        `ColorPicker.java:32`'s `WindowManager.addWindow(this)` puts it in `_non_image` — so
+        the list's members are no longer all frames and `:539`'s ternary is a live test with
+        two answers rather than a cast that always succeeds.
+
+        The walk therefore **skips** a registered dialog, which is the half of ij1's method
+        that is reproducible: `win instanceof Frame ? getTitle() : null` (`:540`) compares the
+        caller's title against `null` for every dialog in the list, and `null.equals` is never
+        reached because `title.equals(null)` is false. `is_frame` is that test.
+
+        What is still not reproduced is the **proxy** (`:544-549`), and it is now a refusal
+        instead of an unreachable arm: a caller naming a registered dialog is answered by ij1
+        with a brand-new empty `Frame("Proxy")`, an object PyFiji has no class for and no
+        reader that could use one. Every caller in this tree asks for `"Results"`
+        (`ij.py:1105`, `measurements_writer.py:185`, `results_table.py:1265`), which is a
+        `ui/text_window.TextWindow` and therefore a frame, so the refusal below is reachable
+        only from a test or from a row nobody has written — which is exactly the state #406
+        left `PlugInFrame`'s registration in, and the reason to raise rather than return
+        `None` is that `None` is `getFrame`'s answer for *no such window* and this is the
+        answer for *a window that is not a frame*.
+
+        `getImageWindow` (`:544`) is the same absence `get_window` above names, and it is
+        checked **before** the proxy in ij1 — so the refusal is placed where it is, below the
+        walk and below a title that no non-image window claimed.
         """
         for win in self._non_image:                           # :538-543
-            if title == win.get_title():
+            if is_frame(win) and title == win.get_title():    # :540, the instanceof ternary
                 return win
-        return None                                           # `:544-549`: see above
+        # `:544` — `getImageWindow(title)`, which `get_window` above names as absent.
+        if self.get_window(title) is not None:                # :546-547
+            raise shortfall.NotTranscribed(                   # :548
+                f"PyFiji has no java.awt.Frame to stand in for the registered dialog "
+                f"{title!r}: WindowManager.getFrame:548 answers a caller that named a "
+                f"Dialog with a brand-new empty Frame(\"Proxy\"), and there is no class "
+                f"here for an empty frame and no reader that could do anything with one")
+        return None                                           # `:549`, frame still null
 
     def reset(self):
         """Not ij1's — there is no way to empty ij1's window list, because
@@ -660,6 +692,32 @@ def to_front(win):
     if win is None:                                           # :641
         return
     win.to_front()                                            # :642-644
+
+
+def is_frame(win):
+    """`win instanceof Frame`, WindowManager.java:540 — as a protocol test.
+
+    [#499](https://github.com/aseeber/PyFiji/issues/499). `getNonImageTitles` (`:219-230`) and
+    `getWindow` (`:524-535`) ask a registered window for its title through a ternary that
+    handles both AWT top-level classes — `win instanceof Frame ? ((Frame)win).getTitle() :
+    ((Dialog)win).getTitle()` — so for them the distinction is a cast and nothing else, and
+    `get_title()` answers both. **`getFrame` (`:536-550`) is the one reader for which it is a
+    branch**: its ternary's else is `null`, so a registered `Dialog` can never match the title
+    it was asked for and falls through to the `Frame("Proxy")` arm instead.
+
+    Until this ticket the test had one answer, because `_non_image` held nothing but frames —
+    `get_frame` said so in as many words and the sentence is quoted there with the ticket that
+    ended it. `ui/plug_in_dialog.PlugInDialog` is the class that ends it.
+
+    **A `getattr` with a default rather than an `isinstance`**, for `text_window.is_text_window`'s
+    reason: `ij1/` does not import `ui/` (ADR 0009), so the test is a protocol member and not a
+    type. It reads a *class attribute* where `is_text_window` probes for a callable, because
+    this question is about what a window **is** and not about what it can do — there is no
+    method whose presence would be the answer — and the default is `False` so that every window
+    class already in the tree stays a frame without having to say so. That is also ij1's
+    asymmetry: `Frame` is the common case and `Dialog` is the one `getFrame` has to notice.
+    """
+    return not getattr(win, "IS_AWT_DIALOG", False)            # :540
 
 
 #: The module-level instance. See `ij.py`'s docstring.
