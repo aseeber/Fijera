@@ -2031,9 +2031,42 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: **thirteenth** relation between a raise and a row, and the only one where the row's freedom
 #: and the raise count are unconnected — because what the six rows were waiting on was a
 #: `FileInfo` assembly inside a method that keeps its refusal for four other callers.
-MODULES = 259               # .py files under src/pyfiji that parse
+#: **259 -> 261, 295 unmoved and 98 -> 97, with
+#: [#499](https://github.com/aseeber/PyFiji/issues/499)** — the **fourteenth** relation
+#: between a raise and a row, and the first where the two refusal figures move by different
+#: amounts across one commit:
+#:
+#:     new         ui/plug_in_dialog.py, ui/color_picker.py
+#:     new raise   WindowManager.get_frame
+#:     gone        color_picker._refuse
+#:
+#: `REFUSING_DEFS` holds at 295 because those two cancel, which is #495's shape; what is new
+#: is that `WHOLE_BODY_REFUSALS` does **not** also cancel, and the reason is the difference
+#: the two constants exist to hold apart. `color_picker._refuse` was a docstring and a
+#: `raise`, so it was in both counts. `WindowManager.get_frame`'s raise is below the
+#: `nonImageList` walk and below an `if`, so it is in the first count and not in the second.
+#: One commit, one exchange, two figures, and they disagree by exactly the property
+#: `claim_audit.refusing_functions` is a narrower set for.
+#:
+#: **The arriving raise is the entry worth reading, because it is an arm that was unreachable
+#: before this commit.** `WindowManager.getFrame` (`:536-550`) answers a caller who named a
+#: `Dialog` with a brand-new empty `Frame("Proxy")`, and `ij1/window_manager.get_frame` said
+#: in as many words that PyFiji reached neither of its two arms because *"every member of
+#: `_non_image` is a top-level frame"*. `ui/plug_in_dialog.PlugInDialog` is the class that
+#: makes the sentence false, so a refusal arrives in a method nobody edited the *purpose* of:
+#: the gap was always there and the input that reaches it is what this ticket built. No entry
+#: above this one has that shape — every earlier arriving raise was written for an arm its own
+#: ticket introduced.
+#:
+#: And the module arithmetic is #483's and #495's two-module shape again, with the `ij1/`
+#: half **absent**: `ij1/color_picker.py` already existed, so the pair here is the mechanism's
+#: `ui/` class and the row's `ui/` window, and nothing arrived on the `ij1/` side at all. That
+#: is what a window class landing on top of a transcription that was already written looks
+#: like in this ledger, and it is why two modules and one freed row is not the ratio #495's
+#: ten-label entry had.
+MODULES = 261               # .py files under src/pyfiji that parse
 REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 98    # of those, the ones `claim_audit.refusing_functions` also sees
+WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

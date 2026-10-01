@@ -14,7 +14,7 @@ from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QApplication, QMenuBar, QVBoxLayout, QWidget
 
 from pyfiji import fiji_bridge, fiji_hooks, fiji_menubar, plugins
-from pyfiji.ij1 import (command_finder, editor, executer, gui, image_canvas,
+from pyfiji.ij1 import (color_picker, command_finder, editor, executer, gui, image_canvas,
                         image_plus, imagej, line_width_adjuster, macro_installer,
                         menus, paste_controller, text_window)
 from pyfiji.ij1 import toolbar as ij1_toolbar
@@ -343,6 +343,14 @@ class MainWindow(QWidget):
         # `ij.plugin.NewPlugin`, `Plugins ▸ Macros ▸ Edit...`, and `ij.io.Opener`'s text arm
         # at `Opener.java:139-141`, which is not transcribed.
         editor.show_listener = self._open_editor
+        # The eleventh seam, and the **fourth window class** under the same mechanism name:
+        # `ij.plugin.frame.PlugInDialog` ([#499](https://github.com/aseeber/PyFiji/issues/499)),
+        # which is a `java.awt.Dialog` and therefore the first user of this slot that is not a
+        # `java.awt.Frame` at all — six of the queue's labels name it and `Color Picker...` is
+        # the one that runs. It shares `Marshal.plug_in_frame` for the reason the three
+        # paragraphs above give, and the parent the far end passes is ij1's `owner` argument
+        # here rather than a Qt-only convenience: see `ui/plug_in_dialog.PlugInDialog`.
+        color_picker.show_listener = self._open_color_picker
 
         # `ImageJ.java:237` — `IJ.runPlugIn("ij.plugin.DragAndDrop", "")`, at startup
         # and unconditionally (`if (applet==null)`, and there is no applet). So a drop
@@ -1081,6 +1089,25 @@ class MainWindow(QWidget):
 
         return self._open_plug_in_frame(
             lambda parent: Editor(rows, columns, font_size, options, parent))
+
+    # -- ij.plugin.frame.PlugInDialog's far end, for #499 -------------------
+    def _open_color_picker(self):
+        """`color_picker.show_listener` — `Image ▸ Color ▸ Color Picker...`.
+
+        The **fourth** window class through `Marshal.plug_in_frame`, and the first that is not
+        a `java.awt.Frame` at all: `ui/plug_in_dialog.PlugInDialog` is a `java.awt.Dialog`, so
+        the slot's name is now wider than its classes in a second direction — `_open_text_window`
+        widened it from one class to two and this widens it from one AWT superclass to two.
+        Still no second signal and no bookkeeping, because the payload is a factory and
+        `_build_plug_in_frame` calls it with this window as parent; see
+        `ui/plug_in_dialog.PlugInDialog.__init__` on what that parent means for a `Dialog`,
+        where it is ij1's `owner` argument and not a Qt-only convenience.
+
+        The import is inside for `_open_line_width_adjuster`'s reason.
+        """
+        from pyfiji.ui.color_picker import ColorPickerWindow
+
+        return self._open_plug_in_frame(ColorPickerWindow)
 
     # -- java.awt.Window.toFront's far end, for #326 ------------------------
     def _front(self, target):

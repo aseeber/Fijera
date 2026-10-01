@@ -368,14 +368,48 @@ def test_clear_results_takes_the_no_prompt_arm_for_a_reason_of_pyfijis_own():
 # The three rows that refuse
 # ---------------------------------------------------------------------------
 
-@pytest.mark.parametrize("label", ["Measure", "Set Measurements..."])
+@pytest.mark.parametrize("label", ["Measure"])
 def test_the_two_gap_labels_are_the_command_tables_own(label):
     """Both directions: the label is one the menu really draws, and the registry answers
-    it with `NeedsMechanism` rather than with the class."""
+    it with `NeedsMechanism` rather than with the class.
+
+    ~~`"Set Measurements..."`~~ left this parametrise with
+    [#502](https://github.com/aseeber/PyFiji/issues/502), which is not a promotion: it is a
+    `MENU_ROWS` label outside `BUILT_LABELS` now, so the registry answers it with this
+    class and a click still raises. `test_set_measurements_is_an_unbuilt_arm_of_this_class`
+    is the assertion that took this one's place for it, and it is a stronger one, because
+    `NeedsMechanism` would have claimed something about a mechanism and `an unbuilt arm`
+    claims something about `doSetDialog`.
+    """
     cs.pyfiji_rows()
     assert label in menus.get_commands()
     assert executer.COMMANDS[label][0].__name__ == "NeedsMechanism"
     assert executer.MECHANISM_GAPS[label] in analyzer.NOT_TRANSCRIBED.values()
+
+
+def test_set_measurements_is_an_unbuilt_arm_of_this_class():
+    """What `Set Measurements...` is since
+    [#502](https://github.com/aseeber/PyFiji/issues/502), in the three facts that separate
+    `an unbuilt arm` from `NeedsMechanism`.
+
+    The row was filed on `GridBagLayout's column-growth pass`, and #502 measured the arm
+    `command-effects.tsv:353` records: `GenericDialog.showDialog` returns at `:1509-1512`
+    before `pack()`, so no layout is ever asked for and the row was never behind that
+    mechanism. What it is behind is `doSetDialog` itself, which is one `_refuse` line --
+    which is a statement of this class and therefore an arm, not a wall.
+
+    A click still raises, which the registry-level test in `tests/test_command_registry.py`
+    confirms over every such label; what is asserted here is the declaration that makes the
+    bucket right.
+    """
+    cs.pyfiji_rows()
+    assert "Set Measurements..." in analyzer.MENU_ROWS
+    assert "Set Measurements..." not in analyzer.BUILT_LABELS
+    assert "Set Measurements..." not in executer.MECHANISM_GAPS
+    assert executer.COMMANDS["Set Measurements..."][0] is analyzer.Analyzer
+    assert not executer.is_built(analyzer.Analyzer, "Set Measurements...")
+    with pytest.raises(NotTranscribed, match="doSetDialog"):
+        executer.run("Set Measurements...")
 
 
 def test_measure_is_one_label_at_two_paths():
@@ -388,16 +422,21 @@ def test_measure_is_one_label_at_two_paths():
     assert sum(1 for k in analyzer.MENU_GAPS if k == "Measure") == 1
 
 
-@pytest.mark.parametrize("key", sorted(analyzer.NOT_TRANSCRIBED))
+@pytest.mark.parametrize("key", sorted(analyzer.MENU_GAPS.values()))
 def test_every_gap_sentence_names_exactly_one_declared_mechanism(key):
     """The mechanism queue's own rule, asserted per sentence rather than only in aggregate
-    — `command_survey.MECHANISM_NAMES`' patterns have to stay disjoint, and this ticket is
-    the one that found them not to be."""
-    sentence = analyzer.NOT_TRANSCRIBED[key]
-    matched = [name for name, pattern in cs.MECHANISM_NAMES
-               if re.search(pattern, sentence)]
+    -- `command_survey.MECHANISM_NAMES`' patterns have to stay disjoint, and #327 is the
+    ticket that found them not to be.
+
+    **Parametrised over `MENU_GAPS` and no longer over `NOT_TRANSCRIBED`**, since
+    [#502](https://github.com/aseeber/PyFiji/issues/502): `NOT_TRANSCRIBED["set"]` is still
+    a refusal this class raises but it is no longer a *gap sentence*, and the disjointness
+    rule applies only to what `live_refusals` reads. Asking it of a sentence the vocabulary
+    never sees would make a module-internal raise answerable to a table it is not in.
+    """
+    matched = [name for name, pattern in cs.MECHANISM_NAMES if re.search(pattern, key)]
     assert len(matched) == 1, matched
-    assert not sentence.endswith(".")
+    assert not key.endswith(".")
 
 
 def test_the_measure_sentence_names_the_floor_and_not_the_engine():
@@ -452,8 +491,22 @@ def test_set_measurements_stops_at_the_layout_and_every_widget_it_asks_for_is_bu
                    "get_next_boolean", "get_next_choice_index", "get_next_number",
                    "add_checkbox_group"):
         assert hasattr(generic_dialog.GenericDialog, method), method
-    assert "column-growth pass" in analyzer.NOT_TRANSCRIBED["set"]
-    assert "addCheckboxGroup" not in analyzer.NOT_TRANSCRIBED["set"]
+    # ~~`assert "column-growth pass" in analyzer.NOT_TRANSCRIBED["set"]`~~ --
+    # [#502](https://github.com/aseeber/PyFiji/issues/502) measured that the layout is never
+    # asked on the arm this row is graded by, so the sentence names `doSetDialog` itself.
+    # The loop above is what makes that reading true and is unchanged: every call in the
+    # method is one PyFiji has, so what is missing is the *transcription* and not a widget
+    # and not a pass.
+    assert "doSetDialog" in analyzer.NOT_TRANSCRIBED["set"]
+    assert "column-growth pass" not in analyzer.NOT_TRANSCRIBED["set"]
+    # `addCheckboxGroup` is *named* in the sentence and that is no longer a claim about a
+    # mechanism: it is one of the eighteen-odd statements the sentence enumerates as
+    # untranscribed. The assertion that matters is that neither word is a declared
+    # mechanism any more -- #378 retired the first, #502 the second -- so a reader cannot
+    # follow either into the queue.
+    declared = {name for name, _pattern in cs.MECHANISM_NAMES}
+    assert "GenericDialog.addCheckboxGroup" not in declared
+    assert "GridBagLayout's column-growth pass" not in declared
 
 
 @pytest.mark.parametrize("key", sorted(analyzer.NOT_TRANSCRIBED))
@@ -582,4 +635,9 @@ def test_the_five_owned_rows_are_all_still_shown_and_none_is_unbuilt():
     for path in OWNED_PATHS:
         assert path in shown, path
         if path in backlog:
-            assert backlog[path] == "NeedsMechanism", path
+            # `an unbuilt arm` joined `NeedsMechanism` here with
+            # [#502](https://github.com/aseeber/PyFiji/issues/502) and both are
+            # `command_survey.BACKLOG` buckets, so the criterion -- *none of them is in a
+            # bucket somebody still has to build* -- is unchanged and the shape under it
+            # is not.
+            assert backlog[path] in ("NeedsMechanism", "an unbuilt arm"), path

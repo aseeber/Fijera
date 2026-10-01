@@ -465,7 +465,14 @@ def test_this_row_is_a_label_on_the_queues_largest_entry():
     # its sentence says paying the window would not make it faithful. Two consecutive window
     # classes have now been built and this row has been freed by neither, which is the claim
     # the number beside it is worth keeping for.
-    assert len(on_the_window) == 23
+    # **23 -> 22 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, the entry's
+    # third fall and its smallest: `ij.plugin.frame.PlugInDialog` is the fourth of the seven
+    # window classes, with six of the entry's labels, and **one** of the six comes back --
+    # `Image > Color > Color Picker...`. **This row is not it**, for the reason the two
+    # paragraphs above give twice: its sentence says paying the window would not make it
+    # faithful. Three consecutive window classes have now been built and this row has been
+    # freed by none of them, which is the claim the number beside it is worth keeping for.
+    assert len(on_the_window) == 22
     # The predicate is the survey's own and not a substring test, because a label can reach
     # this name through the pattern's other two alternatives — `Script Editor` and
     # `ControlPanel` — rather than through the phrase itself.

@@ -89,13 +89,44 @@ That row is #288's and not this ticket's to re-verdict, so it is written down ra
 changed. What #324 does is name the absence: `FFT Options...` is the first row in the
 backlog to refuse on it, and `command_survey.MECHANISM_NAMES` declares it from today.
 
-**Why this row is not `BUILT_LABELS` with a raise inside it, where `animator`'s four
+~~**Why this row is not `BUILT_LABELS` with a raise inside it, where `animator`'s four
 hyperstack arms are.** Those rows do their whole job on a plain stack and refuse on a shape
 PyFiji cannot show; this one has no arm a click can take. The macro arm *does* run —
 `GenericDialog.show_dialog` returns at `:1509-1512` before it lays anything out, so the
 empty cell the reference recorded is reproduced exactly — but a row whose only interactive
 path raises is not a row that runs, and calling it built would put a black label on a menu
-row that cannot answer. `tests/test_fft.py` asserts both halves.
+row that cannot answer.~~
+
+**[#502](https://github.com/aseeber/PyFiji/issues/502) overturned that paragraph**, and the
+reason is that the tree never held the rule it states. Two other rows sit behind the *same*
+`arrange_grid` raise and are classified as running:
+
+    Image ▸ Overlay ▸ Add Selection...   `overlay_commands.BUILT_LABELS` names it; #288's
+                                         own docstring calls the arm "still built"
+    Image ▸ Stacks ▸ Reslice [/]...      #386: "the human click is stopped one module away
+                                         by generic_dialog.layout's GridBagLayout
+                                         column-growth refusal" — and the row runs
+
+So *a row whose only interactive path raises is not a row that runs* was applied to one of
+three rows in the identical position, and the one it was applied to was the one whose ticket
+happened to write the sentence down. Three further things decided it the other way:
+
+* **The bucket says something false.** `report_mechanism_queue`'s published meaning is *one
+  label here is one label that runs the day that mechanism lands*. Land the growth pass
+  tomorrow and this row's cell does not change by one character, because the cell is already
+  reproduced. ADR 0014's #106 addendum is the same lesson at 105 rows and one; this is the
+  first entry measured to free **none**.
+* **Nothing in this file refused.** `NOT_TRANSCRIBED["options"]` had no caller — `_refuse`
+  was never written for it. The row refused because the registry was told to, which is a
+  claim with no statement under it.
+* **The exposure it was standing in for has its own instrument.** A row drawn without a mark
+  whose click raises is `tools/silent_arms.py`'s `ROW_EXPOSURE`, and that figure rises by
+  this row rather than the mechanism queue absorbing it. Measuring the damage where it is
+  measured beats hiding it in a queue that means something else.
+
+`tests/test_fft.py` asserts the macro arm against the cell, and `arrange_grid`'s geometry —
+90 px of spanning `Label` against 0 px of column — is still measured there, because what
+changed is the row's filing and not one pixel of the layout reading.
 
 WHAT THE ONE REFUSAL WAITED ON — #324'S READING, AND WHERE EACH HALF STANDS NOW
 ==============================================================================
@@ -275,16 +306,15 @@ NOT_TRANSCRIBED = {
         "twice and smooths the result with a 3x3 periodic average, and it is the whole of "
         "how a user filters a spectrum by painting on it. Reachable only from an image "
         "carrying an FHT property, which since #352 is an image doForwardTransform made"),
-    "options": (
-        "GridBagLayout's column-growth pass, which every widget of this dialog needs and "
-        "no field of it supplies. ij1 gives a checkbox gridwidth 2 (GenericDialog.java:558) "
-        "and a message the same, so FFT Options...' seven widgets are all spanning and "
-        "ij1/generic_dialog.arrange_grid -- which takes a column's width from the widest "
-        "single-column cell in it -- leaves both columns 0px wide and refuses on the first "
-        "of them (generic_dialog.py:604-619). Only a label/field pair gives a column a "
-        "width, and this dialog has no addNumericField, addStringField or addChoice. The "
-        "macro arm runs: GenericDialog.show_dialog returns at :1509-1512 before it lays "
-        "anything out, which is the empty cell the reference recorded"),
+    # ~~`"options"`~~ was an entry here until
+    # [#502](https://github.com/aseeber/PyFiji/issues/502), and it had **no caller**: nothing
+    # in this file ever wrote `_refuse("options")`, so the sentence's only reader was
+    # `MENU_GAPS`, and the row refused because the registry said so rather than because any
+    # statement of `show_dialog` did. Deleting it is what makes that visible — a refusal
+    # whose text no code path raises is a claim with no mechanism under it, which is the
+    # inverse of `redisplayPowerSpectrum`'s absence four paragraphs up (named in a docstring
+    # *because* nothing can reach it). The geometry the sentence carried is not lost: it is
+    # `arrange_grid`'s own second entry and `tests/test_fft.py` still measures it.
     "rgb": (
         "ColorProcessor.getBrightness and ColorProcessor.setBrightness, which newFHT:316 "
         "and doInverseTransform:223-228 use to transform an RGB image's brightness plane "
@@ -848,8 +878,20 @@ class FFT:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: `FFT`'s three rows a click runs, in the order `IJ_Props.txt` declares them. The other
-#: two, `FFT` and `FFT Options...`, are in `MENU_GAPS` below.
+#: `FFT`'s five rows, in the order `IJ_Props.txt` declares them. ~~The other two, `FFT` and
+#: `FFT Options...`, are in `MENU_GAPS` below`~~ — `FFT` left for `BUILT_LABELS` with #352 and
+#: `FFT Options...` left with [#502](https://github.com/aseeber/PyFiji/issues/502), which
+#: emptied this module's `MENU_GAPS` altogether.
+#:
+#: **`FFT Options...` was never stopped by anything in this file**, and that is #502's
+#: finding about it rather than a change to it: `show_dialog` below is `:485-524` whole, and
+#: under the macro options `tools/command_effects.js` drives every row with,
+#: `generic_dialog.show_dialog` returns at `:1509-1512` before `pack()` — so the six
+#: `getNextBoolean`s read a string with no key of theirs in it, `i_do_fft` comes back false
+#: and `run` returns at `:56`. That **is** `command-effects.tsv:319`, `-` on both specimens.
+#: What refused the row was the `MENU_GAPS` entry and nothing else; the layout pass the entry
+#: named is a wall in front of a *click*, which `arrange_grid`'s docstring has always said and
+#: which no cell of this row has ever been behind.
 #:
 #: **All three are asserted against a cell a running Fiji recorded**, which is the strongest
 #: shape available with no launch on the critical path — and the reason this ticket built no
@@ -862,6 +904,7 @@ MENU_ROWS = {
     "FFT": "fft",                                   # IJ_Props.txt:311 fft01
     "Inverse FFT": "inverse",                       # :312 fft02
     "Redisplay Power Spectrum": "redisplay",        # :313 fft03
+    "FFT Options...": "options",                    # :314 fft04
     "Swap Quadrants": "swap",                       # :319 fft09
 }
 MENU_COMMAND = FFT
@@ -885,7 +928,9 @@ MENU_COMMAND = FFT
 #: against an error it logged.
 BUILT_LABELS = tuple(MENU_ROWS)
 
-#: The one row that refuses, and the mechanism it names.
+#: ~~The one row that refuses, and the mechanism it names.~~ **There is none left**, and the
+#: two departures are worth reading together because they are the two shapes a `MENU_GAPS`
+#: entry can be wrong in.
 #:
 #: **`FFT` left this table when the engine landed**, and what it left behind is written down
 #: rather than quietly dropped. #324 filed it here naming `ij.process.FHT` and said out loud
@@ -898,9 +943,14 @@ BUILT_LABELS = tuple(MENU_ROWS)
 #: lines above it, in the same commit, which is a different claim. `docs/wayfinder/
 #: fft-invariant-rows.md` §6.
 #:
-#: `FFT Options...` is unmoved: every widget of its dialog is transcribed and every answer it
-#: reads back is a `getNextBoolean` PyFiji has, and it is stopped by the layout of a dialog
-#: with no labelled field in it. `command_survey.MECHANISM_NAMES` declares that one.
-MENU_GAPS = {
-    "FFT Options...": NOT_TRANSCRIBED["options"],   # IJ_Props.txt:314 fft04
-}
+#: ~~`FFT Options...` is unmoved: every widget of its dialog is transcribed and every answer
+#: it reads back is a `getNextBoolean` PyFiji has, and it is stopped by the layout of a dialog
+#: with no labelled field in it.~~ **Every clause of that is true and the conclusion was
+#: not** — #502's finding, and the difference between the two departures is which half of
+#: *"the mechanism would turn this row green"* failed. `FFT` was filed under a mechanism that
+#: landed and did not free it; `FFT Options...` was filed under a mechanism that gates no
+#: statement its measured arm executes. The first is ADR 0014's #106 addendum; the second has
+#: no precedent in this file and is why #502 re-read all seven of that entry's labels.
+#:
+#: No table here now — `_register_module` reads a module with no `MENU_GAPS` as one that
+#: declares no refusal, which is what this module is.

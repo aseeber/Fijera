@@ -341,6 +341,7 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     from pyfiji.ij1 import rank_filters, salt_and_pepper, shadows, transformer
     from pyfiji.ij1 import fractal_box_counter, line_graph_analyzer, unsharp_mask
     from pyfiji.ij1 import avi_writer, roi_writer, writer, xy_writer
+    from pyfiji.ij1 import particle_analyzer, printer
 
     executer._register_builtins()
     filters = {label for label, (factory, _) in executer.COMMANDS.items()
@@ -432,7 +433,8 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         unsharp_mask.MENU_ROWS) | set(fractal_box_counter.MENU_ROWS) | set(
         fft_filter.MENU_ROWS) | set(line_graph_analyzer.MENU_ROWS) | set(
         writer.MENU_ROWS) | set(roi_writer.MENU_ROWS) | set(xy_writer.MENU_ROWS) | set(
-        avi_writer.MENU_ROWS), (
+        avi_writer.MENU_ROWS) | set(printer.MENU_ROWS) | set(
+        particle_analyzer.MENU_ROWS), (
         "the PlugInFilter rows a click can reach: Find Maxima... as of #106, Gaussian Blur..., "
         "Multiply... and Divide... as of #145 when GUI.newNonBlockingDialog's else-arm turned "
         "out to be the dialog PyFiji already had, Apply LUT as of #154 — the first of them "
@@ -456,7 +458,21 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
         "the runner for nothing at all: every one of them carries NO_CHANGES and ignores the "
         "processor, so what is_filter buys them is the type gate and the ROI_REQUIRED gate "
         "and no service, which is why their run signatures were wrong for four tickets "
-        "without anything noticing")
+        "without anything noticing, and #502's two -- Page Setup... and Analyze "
+        "Particles..., the first rows to arrive in this union with no transcription "
+        "behind them at all: both classes were here and both rows were MENU_GAPS entries "
+        "on a layout pass their measured arm never reaches, so what put them in front of "
+        "is_filter is a *re-classification*, which is a cause this union had not had")
+    # **[#502](https://github.com/aseeber/PyFiji/issues/502)'s two are the first here that
+    # `is_filter` was always right about and nobody could ask.** `Printer` and
+    # `ParticleAnalyzer` have had `setup` methods in this tree since #308 and #301; what kept
+    # their rows out of this union is that `executer.COMMANDS` answered them with
+    # `NeedsMechanism`, which has no `setup`. So the predicate's blindness has a second half
+    # the entries above do not state: it can only classify a row the registry hands it, and a
+    # `MENU_GAPS` entry hides the class from it entirely. `Analyze Particles...` is also the
+    # first row in this union that is **not built** -- `particle_analyzer.BUILT_LABELS` is
+    # empty -- which is the right answer and a new one: `is_filter` asks who calls the class,
+    # and that is true of an arm nobody has written as much as of one somebody has.
     # **[#414](https://github.com/aseeber/PyFiji/issues/414)'s one is `Custom Filter...`'
     # sibling — the second `PlugInFilter` here whose dialog runs inside `setup` — and it is
     # the first row in this union for which the runner's `roi` keyword decides the
@@ -636,7 +652,16 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # class, and neither of them is about the class — `is_filter` has said `Writer` is a
     # filter since #89. What moves is which of its eleven labels the registry reaches, which
     # is why this figure tracks rows and the predicate does not.
-    assert len(filters) == 84
+    #
+    # **87 as of [#502](https://github.com/aseeber/PyFiji/issues/502)**, three rows -- `Page
+    # Setup...`, `Set Measurements...` and `Analyze Particles...` -- and the sentence above
+    # arrives at its sharpest form: not one of the three is a transcription, and `is_filter`
+    # has been right about all three classes since #308, #327 and #301. What moved is which
+    # of their labels the registry reaches, and it moved because a mechanism entry was
+    # *measured away* rather than paid. Two of the three run; `Analyze Particles...` is an
+    # unbuilt arm, which is this union's first member whose module declares
+    # `BUILT_LABELS = ()`.
+    assert len(filters) == 87
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

@@ -218,9 +218,12 @@ def reset():
 
     **Not ij1's** — ij1 has no reset and that is the finding `static-writers.tsv` recorded, so
     this exists for the same reason `fft.reset()` and `plot_window.reset()` do: a test that
-    reached a write would otherwise hand the next one a configured session. Nothing here can
-    write them today (`:48`/`:49` raises above every assignment in `pageSetup`), which is why
-    `tests/test_printer.py` asserts that as well as calling this.
+    reached a write would otherwise hand the next one a configured session. ~~Nothing here can
+    write them today (`:48`/`:49` raises above every assignment in `pageSetup`)~~ — and since
+    [#502](https://github.com/aseeber/PyFiji/issues/502) seven of them are written on every
+    accepted `Page Setup...`, so this function stopped being a precaution against a write
+    nobody could make and became the thing that keeps one click's answers out of the next
+    test. `tests/test_printer.py` drives the row and asserts the seven.
     """
     global SCALING, DRAW_BORDER, CENTER, PRINT_TITLE, PRINT_SELECTION, ROTATE, ACTUAL_SIZE
     SCALING = 100.0
@@ -253,17 +256,14 @@ def reset():
 #: `MECHANISM_NAMES` to match each live refusal. `setup`'s second clause points at the test
 #: that measures the layout without naming the pattern.
 NOT_TRANSCRIBED = {
-    "setup": "GridBagLayout's column-growth pass, which the Page Setup dialog needs under "
-             "both fonts PyFiji can measure: the seven widget statements above "
-             "Printer.pageSetup:48 build a spanning cell wider than the two columns, and the "
-             "three-button row the Yes/No/Cancel relabel adds is 42px wider than them rather "
-             "than 4. tests/test_printer.py measures both under three measurers, and the arm "
-             "with no image open reaches the same raise one statement later at "
-             "Printer.java:49. ~~This sentence named the button relabel until "
-             "[#378](https://github.com/aseeber/PyFiji/issues/378) built it~~ — and it had "
-             "always said in its own second clause that paying it would not make this row "
-             "work, so what landed changed which of the two gaps the sentence should lead "
-             "with and nothing about the row",
+    # ~~`"setup"`~~ was an entry here until
+    # [#502](https://github.com/aseeber/PyFiji/issues/502), and the sentence it held had been
+    # re-aimed twice without its **call site** moving: `_refuse("setup")` sat on `:48`, the
+    # `enableYesNoCancel` #378 built, and the sentence was then rewritten to name the layout
+    # two lines below it. Both halves were readable and the pair was not: the refusal fired
+    # on a statement that works, for a reason the arm it fired on never reaches. The layout
+    # reading survives in `page_setup`'s docstring and in `tests/test_printer.py`; what is
+    # gone is the claim that it stood between this row and `command-effects.tsv:88`.
     "print": "java.awt.print.PrinterJob, which Printer.print:70 asks the platform for before "
              "this row does anything else — getPrinterJob(), then setPrintable(this) at :71 "
              "and printDialog() at :73 — so a print job is the whole of the row and not a "
@@ -376,49 +376,73 @@ class Printer:
         self.print_image(self.imp)                                  # :31
 
     def page_setup(self):
-        """pageSetup, Printer.java:34-67 — `File ▸ Page Setup...`, to `:48` or to `:49`.
+        """pageSetup, Printer.java:34-67 — `File ▸ Page Setup...`, **whole since #502**.
 
-        **The two arms are the module docstring's finding.** `:35-37` read the current image
-        and its selection; `:38-46` build the dialog; then:
+        **The two arms are the module docstring's finding and only one of them lays out.**
+        `:35-37` read the current image and its selection; `:38-46` build the dialog; then:
 
-        * with an image open, `:47-48` calls `enableYesNoCancel(" OK ", "Print")` and this
-          method refuses there. Both of the reference's specimens are on this arm.
-        * with no image open, `:47`'s test is false and `:49`'s `showDialog()` lays the dialog
-          out — where `generic_dialog.arrange_grid` raises instead, because `Center on page`
-          spans two columns 17 px narrower than it needs.
+        * with an image open, `:47-48` calls `enableYesNoCancel(" OK ", "Print")`, which
+          [#378](https://github.com/aseeber/PyFiji/issues/378) built. Both of the reference's
+          specimens are on this arm, and under the macro options
+          `tools/command_effects.js` drives every row with, `:49`'s `showDialog()` returns at
+          `GenericDialog.java:1509-1512` **before `pack()`** — so the layout is never asked
+          and the seven reads below run.
+        * with no image open, `:47`'s test is false and a *click* reaches `layout`, where
+          `generic_dialog.arrange_grid` raises because `Center on page` spans two columns
+          17 px narrower than it needs. That wall is real and is a click's; it is the module
+          docstring's reading and `tests/test_printer.py` measures it under three measurers.
 
-        Nothing is written before either raise, and nothing is written before `:49` in ij1
-        either: every assignment in this method is below the `wasCanceled` guard at `:50-51`.
-        A PyFiji click therefore leaves all seven statics where it found them, where ij1's
-        measured arm moved `center` (`options-census.pristine.a.tsv:3`, `ct=1>0`).
+        ~~Nothing is written before either raise~~ — [#502](https://github.com/aseeber/PyFiji/issues/502)
+        struck that: `_refuse("setup")` stood at `:48` on a statement #378 had already built,
+        so this method refused one line above the arm the reference took. Lifting it is what
+        showed that the only thing between this row and its cell was the refusal itself. ij1's
+        measured arm moves `center` (`options-census.pristine.a.tsv:3`, `ct=1>0`) and so does
+        this one now; `command-effects.tsv:88` is `-` on both specimens because no static of
+        this class is in the sweep's observable.
 
         **`:63-66` is where the `Print` button goes** — `if (!gd.wasOKed() && imp!=null)`,
         which sets the field and calls `print(imp)`. So this row's *other* button is the other
-        row, and the two mechanisms this class waits on are one call apart on the arm nobody
-        measured. `outside-the-jvm.tsv:52` is the reading that says the measured arm never
-        gets there: the macro door makes `wasOKed()` true (`GenericDialog.java:1183-1185`).
+        row, and `java.awt.print.PrinterJob` is one call away on the arm nobody measured.
+        `outside-the-jvm.tsv:52` is the reading that says the measured arm never gets there,
+        and it is transcribed as the guard rather than as a refusal for exactly that reason:
+        the macro door makes `wasOKed()` true (`GenericDialog.java:1183-1185`), so the call
+        below is live only for a human who presses `Print`, and on that path
+        `print_image` refuses by name one statement later.
         """
+        global SCALING, DRAW_BORDER, CENTER, PRINT_TITLE, PRINT_SELECTION, ROTATE
+        global ACTUAL_SIZE
+
         imp = WindowManager.current_image                           # :35
         roi = imp.roi if imp is not None else None                  # :36
         is_roi = roi is not None and roi.is_area()                  # :37
         gd = page_setup_dialog(is_roi)                              # :38-46
         if imp is not None:                                         # :47
-            _refuse("setup")                                        # :48
-        # `:49`. The dialog above has no `enableYesNoCancel` on this arm, so it is an ordinary
-        # OK/Cancel dialog and `show_dialog` reaches `layout` — which raises. Left as the call
-        # ij1 makes rather than replaced by a second `_refuse`, because the refusal is
-        # `arrange_grid`'s and saying it twice would be `_refuse`'s own drift hazard.
+            gd.enable_yes_no_cancel(" OK ", "Print")                # :48
         gd.show_dialog()                                            # :49
-        # `:50-66` — not transcribed, and the module docstring says what is there. Unreachable
-        # from either arm above; the raise is a guard rather than a transcription, for
-        # `profiler.run`'s reason: silent success is the failure mode worth a line, because a
-        # `Page Setup...` that returned here would report nothing and write nothing while
-        # looking like it had worked.
-        raise AssertionError(
-            "Printer.pageSetup reached :50 with a laid-out dialog: GenericDialog has gained "
-            "enableYesNoCancel or arrange_grid has gained the growth pass, and "
-            "Printer.java:50-66 (the seven reads, the scaling clamp, and the Print button's "
-            "route into print()) is not transcribed")
+        if gd.was_canceled:                                         # :50
+            return                                                  # :51
+        # `:52-53`. The clamp is on the *static* and not on a local, so a `Scale:` of 1
+        # leaves 5 behind for the next click — and it is `<5.0` against a `double`, so the
+        # field's own `0` decimal places do not round it first.
+        SCALING = gd.get_next_number()                              # :52
+        if SCALING < 5.0:                                           # :53
+            SCALING = 5                                             # :53
+        DRAW_BORDER = gd.get_next_boolean()                         # :54
+        CENTER = gd.get_next_boolean()                              # :55
+        PRINT_TITLE = gd.get_next_boolean()                         # :56
+        # `:57-60` — and the `else` is the half that matters: a dialog with no sixth checkbox
+        # writes `False` here rather than leaving the static alone, so `Page Setup...` on an
+        # image with no area selection **clears** a `Selection only` set by an earlier click.
+        # `PRINT_SELECTION`'s own comment has said so since #308; this is the statement.
+        if is_roi:                                                  # :57
+            PRINT_SELECTION = gd.get_next_boolean()                 # :58
+        else:                                                       # :59
+            PRINT_SELECTION = False                                 # :60
+        ROTATE = gd.get_next_boolean()                              # :61
+        ACTUAL_SIZE = gd.get_next_boolean()                         # :62
+        if not gd.was_oked and imp is not None:                     # :63
+            self.imp = imp                                          # :64
+            self.print_image(imp)                                   # :65
 
     def print_image(self, imp):
         """print(ImagePlus), Printer.java:69-80 — `File ▸ Print...`, and it refuses on its
@@ -452,17 +476,25 @@ class Printer:
 #: `docs/wayfinder/command-inventory.tsv:191` and `ij1/menus.py:3216-3218`, where the argument
 #: is the props value.
 #:
-#: **Not `MENU_ROWS`**, and there is no `MENU_COMMAND` here either: `MENU_ROWS` is the table of
-#: labels a click *runs*, and neither of these does. `profiler.py` and `gel_analyzer.py` are
-#: the precedents for a class whose unbuilt rows are `MENU_GAPS` and absent from `MENU_ROWS`
-#: entirely, and #141's rule is what makes the split matter — a label in `MENU_ROWS` with a
-#: reachable `NotTranscribed` is a row whose *measured* arm runs, and the measured arm of
-#: `Page Setup...` is precisely the one that stops at `:48`.
+#: ~~**Not `MENU_ROWS`**, and there is no `MENU_COMMAND` here either … the measured arm of
+#: `Page Setup...` is precisely the one that stops at `:48`.~~ That last clause was the
+#: mistake [#502](https://github.com/aseeber/PyFiji/issues/502) measured: `:48` is built, the
+#: macro arm never lays out, and the measured arm now runs to `:65`. The rule it cites is
+#: unchanged and is what puts the two rows in two different tables — *a label in `MENU_ROWS`
+#: with a reachable `NotTranscribed` is a row whose measured arm runs* — and `Print...`
+#: still has no measured arm at all.
 LABELS = {
     "Page Setup...": "setup",           # IJ_Props.txt, File
     "Print...": "print",                # IJ_Props.txt, File
 }
 
-#: Both rows, and both mechanisms. Derived from `NOT_TRANSCRIBED` through `LABELS` rather than
-#: typed again, so a sentence edited in one place cannot be stale in the other.
-MENU_GAPS = {label: NOT_TRANSCRIBED[arg] for label, arg in LABELS.items()}
+#: The one row a click runs, and `MENU_COMMAND` arrives with it.
+MENU_ROWS = {"Page Setup...": LABELS["Page Setup..."]}
+MENU_COMMAND = Printer
+
+#: One row, one mechanism. Derived from `NOT_TRANSCRIBED` through `LABELS` rather than typed
+#: again, so a sentence edited in one place cannot be stale in the other — and the
+#: comprehension is over the labels this table still owns rather than over all of `LABELS`,
+#: which is what makes `Page Setup...`' departure one line rather than two.
+MENU_GAPS = {label: NOT_TRANSCRIBED[arg] for label, arg in LABELS.items()
+             if label not in MENU_ROWS}

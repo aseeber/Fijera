@@ -1085,7 +1085,53 @@ POPULATION_FLOOR = 350
 #: wanted — a rise bigger than the labels freed — has an opposite it did not name. Both are
 #: uninformative and for opposite reasons, which is worth having written down before a later
 #: ticket reads a +1 against a seven-row landing as evidence the landing was small.
-ROW_EXPOSURE = 134
+#: **134 -> 135 with [#499](https://github.com/aseeber/PyFiji/issues/499)**, one row —
+#: `Image ▸ Color ▸ Color Picker...` — and it is the *clean* case the two entries above are
+#: both departures from: one label freed, one row entering the bound, on a module that was not
+#: in it before and is now. `ij1/color_picker.py` carried a `MECHANISM_GAPS` entry until this
+#: ticket, which is what kept it out; it now names five absences and declares no gap, so its
+#: one row is counted.
+#:
+#: **And the five are worth the line, because the informative question this bound exists to
+#: ask has an answer here and it is *yes*.** Four of the five cannot fire on the arm the row
+#: is graded by — `Prefs.getLocation`/`saveLocation`, the `COLOR_PICKER_CLOSED` notification,
+#: `addKeyListener` and `ColorPicker.update()` are all below a click or below a `close()` the
+#: reference never reached. The fifth is `Toolbar.setForegroundColor`, which is the whole
+#: `ColorCanvas` mouse family, and it cannot fire on the cell either, for the same reason:
+#: `command_effects.js` drives `IJ.run` and never moves a pointer. So this row joins the blind
+#: spot carrying five absences none of which its own reference could witness — which is
+#: #371's arithmetic, and the second time this ledger has been able to say it of every
+#: absence in the module rather than of most of them.
+#:
+#: **135 -> 141 with [#502](https://github.com/aseeber/PyFiji/issues/502), the largest single
+#: rise this bound has recorded, and the ticket argued *for* it.** Six labels left
+#: `MECHANISM_GAPS` — four because they run and two because they are `an unbuilt arm` — and
+#: five of the six sit on modules that go on naming absences, so by this bound's definition
+#: their rows join the blind spot. `ij1/fft.py`, `ij1/printer.py`, `ij1/profiler.py`,
+#: `ij1/analyzer.py` and `ij1/particle_analyzer.py` are the five; `ij1/hyper_stack_reducer.py`
+#: is the sixth and brings two absences of its own with it.
+#:
+#: **This is the bound doing the job it was built for rather than failing at it.** #502's
+#: argument for the four rows that now run is that a row drawn without a mark whose *click*
+#: raises in `generic_dialog.arrange_grid` is an exposure, and that an exposure belongs in
+#: the instrument that counts exposures and not in a mechanism queue whose published meaning
+#: is *one label here is one label that runs the day that mechanism lands*. Moving them is
+#: what makes that trade visible: the queue fell by six labels and this rose by six rows, in
+#: one commit, which is the first time the two figures have moved by the same number in
+#: opposite directions.
+#:
+#: The informative question — can what each of those modules declares absent fire on the arm
+#: its row is graded by? — is answered row by row in
+#: `docs/wayfinder/column-growth-rows.md` §6, and the answer is **no** for every one of the
+#: six on its committed cell and **yes** for four of them on a human click, which is exactly
+#: the asymmetry the number is now carrying.
+#:
+#: Phrased that way on purpose: `test_neither_marker_is_spelled_in_this_file_or_in_the_tools_source`
+#: forbids this file from spelling `INLINE_MARKER`, and the natural wording of that question
+#: is the marker in the plural. A concurrent iteration caught the first draft of this very
+#: paragraph doing it, which is the self-hit trap `prose_pins` and `range_citations` each
+#: walked into and the first time it has been caught *before* the commit rather than by it.
+ROW_EXPOSURE = 141
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something
