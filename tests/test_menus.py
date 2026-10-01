@@ -9356,8 +9356,12 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
 #: rows and kept its ticket, because the rows it kept are class-keyed. A ticket is a property
 #: of *which* rows survive and never of how many, and this is the first landing to show both
 #: halves of that in one commit.
-TICKETS = 51
-TICKETS_BY_CLASS = 30
+#: **51 -> 50 and 30 -> 29 when #501 was merged with main.** Main (#499's window class) and
+#: #501's branch each emptied one class ticket from the same 52, and git merged the two
+#: identical `51` lines without a conflict, so the merge read one fall where there were two.
+#: Re-derived on the merged tree.
+TICKETS = 50
+TICKETS_BY_CLASS = 29
 TICKETS_BY_SUBMENU = 21
 
 
@@ -10452,7 +10456,7 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # unbuilt row in it. Here all three did, and the reading that follows is the one those five
     # entries were circling — **the two numbers answer different questions and only the second
     # is about the rows this ticket built.**
-    assert score(lambda r: (r["submenu"], r["tier"])) == (48, 80)
+    assert score(lambda r: (r["submenu"], r["tier"])) == (48, 79)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
