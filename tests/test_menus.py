@@ -4974,17 +4974,19 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                   # top-level window`, both of which have had rows behind
                                   # them for tickets.
                                   #
-                                  # **`stack_writer.MENU_GAPS` is gone**, and the sentence
-                                  # directly above is what
-                                  # [#500](https://github.com/aseeber/PyFiji/issues/500)
-                                  # falsified: `IJ.getDirectory's unbuilt arms` is retired,
-                                  # so one of the two names this pair was said to leave
-                                  # alone no longer exists and `Image Sequence... ` is a
-                                  # `MENU_ROWS` entry. The term it contributed to this sum
-                                  # is therefore deleted rather than zeroed -- a `len()` of
-                                  # a table that is not there is an `AttributeError`, which
-                                  # is the right kind of failure for a module that stops
-                                  # refusing.
+                                  # **`stack_writer.MENU_GAPS` became `MENU_ROWS` with
+                                  # [#500](https://github.com/aseeber/PyFiji/issues/500)**,
+                                  # which falsified the sentence directly above: one of the
+                                  # two names this pair was said to leave alone --
+                                  # `IJ.getDirectory's unbuilt arms` -- is retired, and the
+                                  # row runs. The **term** is unchanged in value and changed
+                                  # in table, which is the distinction this expression is
+                                  # written to show: `NotBuilt` does not care which side of
+                                  # a module's declaration a row sits on, only that the
+                                  # module claims it. A spelling that had been a `MENU_GAPS`
+                                  # for a `File > Save As` row since #333 is now the only
+                                  # `MENU_ROWS` of a one-row module.
+                                  - len(stack_writer.MENU_ROWS)
                                   - len(text_writer.MENU_GAPS)
                                   # **[#336](https://github.com/aseeber/PyFiji/issues/336)'s
                                   # two, and they are the first pair of this shape to land on
@@ -7035,6 +7037,16 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
                                # since #141 are two numbers now.
                                + len(printer.MENU_ROWS)
                                + len(profiler.MENU_ROWS)
+                               # **`+ len(stack_writer.MENU_ROWS)` as of [#500](https://github.com/aseeber/PyFiji/issues/500)**,
+                               # and it is the smallest term this sum has ever gained: one
+                               # row, from a module that declared only a `MENU_GAPS` from
+                               # #333 until now. `simple_commands`' three needed no term at
+                               # all, because `+ len(simple_commands.BUILT_LABELS)` above
+                               # already counts whatever that module declares built — which
+                               # is the difference between a plus side read off a
+                               # declaration and one read off a literal, and the reason this
+                               # expression is written the way it is.
+                               + len(stack_writer.MENU_ROWS)
                                - OVERCOUNTED_ARMS_IN_THE_RUNS_SUM), (
         "Image Calculator... is built as of #86, the five 3D filters as of #88, "
         "Merge Channels... as of #90, Concatenate... as of #91, Duplicate... as of #94 "
@@ -7396,7 +7408,17 @@ def test_the_eleven_outcomes_partition_every_row_pyfiji_shows(app):
 #:
 #: The other three rows #502 moved onto `runs` empty no group: `File`, `Edit > Options` and
 #: `Image > Hyperstacks` each keep invariant rows of other classes.
-BACKLOG_GROUPS = 50
+#:
+#: **50 -> 48 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, two groups, and both are
+#: `File > Show Folder`'s: `Home` is `specimen-dependent` and `Image` and `temp` are
+#: `invariant`, so one submenu emptying takes a group on each tier. The entries above
+#: are each a single group going on a single ticket; this is the first where a
+#: *submenu* leaves the backlog entirely, and the pair of keys is what that looks like
+#: in a table keyed by (submenu, tier).
+#:
+#: The fourth row that ticket moved onto `runs` empties no group:
+#: `File > Save As` keeps invariant rows of eight other classes.
+BACKLOG_GROUPS = 48
 #: 370 until #147, which took `SimpleCommands`' 24 out. **The group count did not move**, and
 #: that is the interesting half: twenty of the 24 became `NeedsMechanism`, which
 #: `command_survey.is_built` still calls unbuilt, so they are the same rows in the same groups
@@ -8241,7 +8263,13 @@ BACKLOG_GROUPS = 50
 #: ij1 lays out **none** of the seven dialogs that entry named. Two of the four landings
 #: needed no new code at all; two needed the tail of a method whose author had stopped
 #: writing in front of a wall that was not there. `docs/wayfinder/column-growth-rows.md`.
-BACKLOG_ROWS = 156
+#:
+#: **156 -> 152 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, four rows, and all four
+#: are rows that now *run*: `Home`, `Image` and `temp` under `File > Show Folder` and
+#: `File > Save As > Image Sequence... `. The ten `IJ.getDirectory` arms that gated
+#: them were one dict and one `raise`, so this is the plainest shape this constant
+#: records — nothing re-filed into the backlog and nothing left it any other way.
+BACKLOG_ROWS = 152
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
@@ -8648,8 +8676,22 @@ def test_one_ij1_class_still_spans_more_groups_than_any_other(app):
     # `URL...` went `invariant` -> `specimen-dependent` when `imagej.net` was briefly unreachable,
     # which gave `File > Import` a second tier and this hub a thirteenth group. A group earned by a
     # network outage, which is why `cell_reproducibility.tsv` exists.
-    assert len(groups) == 13, "14 before #147; #185 put one back via URLOpener"
-    assert sum(1 for r in backlog if r["klass"] == hub) == 16 == len(simple_commands.MENU_GAPS)
+    # **13 -> 11 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, and the hub loses two
+    # groups by losing three rows: `Home`, `Image` and `temp` are the last three
+    # `File > Show Folder` rows, and that submenu carried two tiers — `Home` is
+    # `specimen-dependent` (its cell is the system clipboard another row left behind)
+    # where the other two are `invariant`. So one submenu emptying takes two groups,
+    # which is the inverse of #185's entry above: a tier split gave this hub a group
+    # it had not earned, and a submenu emptying takes both halves of one.
+    assert len(groups) == 11, "14 before #147; #185 put one back via URLOpener"
+    # **16 -> 13 with [#500](https://github.com/aseeber/PyFiji/issues/500)**, moving with
+    # `MENU_GAPS` as the identity on the right says it must: the three
+    # `File > Show Folder` rows left the gap table by running. The hub is still the
+    # hub -- thirteen rows over eleven groups against the next class's handful -- so
+    # what this ticket took from it is three rows and two groups, and `SimpleCommands`
+    # has now been the backlog's widest class across six consecutive landings that
+    # each made it narrower.
+    assert sum(1 for r in backlog if r["klass"] == hub) == 13 == len(simple_commands.MENU_GAPS)
     # The other four are registered and running, which is the half the backlog cannot show —
     # asserted here so the pair of numbers above is a partition of the 24 and not a shrinkage.
     assert (sum(1 for r in backlog if r["klass"] == hub) + len(simple_commands.BUILT_LABELS)
@@ -10271,7 +10313,21 @@ def test_the_unit_beats_the_three_it_was_chosen_over(app):
     # The four best cases above each kept a residual pair behind; this one does not, and
     # what decides it is again a property of the rows *beside* the one that landed rather
     # than of the rule.
-    assert score(lambda r: (r["submenu"], r["tier"])) == (50, 106)
+    # **(50, 106) -> (48, 83) with [#500](https://github.com/aseeber/PyFiji/issues/500)**, and it is by
+    # far the largest movement this line has recorded — two keys and **twenty-three**
+    # residual pairs. The keys are `File > Show Folder`'s two tiers, emptied by the
+    # three rows that run. The residual count falls by twenty-three because
+    # `ij.plugin.SimpleCommands` is the backlog's hub: every pair it had with every
+    # other class in those two groups goes with the rows, and a hub leaving a group
+    # costs the score the whole fan rather than one pair.
+    #
+    # The entry above is what this contradicts in scale and confirms in kind: it said
+    # the two numbers move together only when a group's last row is also its class's
+    # last row in the backlog. Here the class keeps eleven other groups and the pairs
+    # still go, because they were pairs *inside* the two that emptied. So the rule is
+    # about the **group** and not about the class, which four consecutive single-row
+    # landings could not have shown.
+    assert score(lambda r: (r["submenu"], r["tier"])) == (48, 83)
     # **#326 moves the second rival by two where it moves the first and the chosen rule by
     # one**, which is #306's reading again in a class that spanned *tiers within one submenu*:
     # `(klass, tier)` gave `WindowOrganizer` two keys and both empty at once, so two lines go
