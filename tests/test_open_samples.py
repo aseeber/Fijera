@@ -332,8 +332,12 @@ def test_the_two_refusals_say_different_things():
     rather than an inconvenience: it read `Bat Cochlea Volume` until #49, then `Fly Brain`
     until #50, and now no row of `File ▸ Open Samples` takes that arm at all. It then read
     `File ▸ Import ▸ Raw...` until [#331](https://github.com/aseeber/PyFiji/issues/331),
-    which discharged that whole submenu's invariant tier and left the row refusing on
-    `ij.io.FileOpener` — a `NeedsMechanism` message, so the contrast collapsed onto one arm.
+    which discharged that whole submenu's invariant tier and left that row refusing by
+    mechanism instead — a `NeedsMechanism` message, so the contrast collapsed onto one arm.
+    (That row **runs** as of [#510](https://github.com/aseeber/PyFiji/issues/510), which is a
+    third reason it could not have stayed here; the mechanism it used to name is deliberately
+    not spelt above, because `tools/claim_audit.py` reads a built class named beside the word
+    *refusing* as a live claim and this paragraph is history.)
     `test_no_sample_row_keeps_the_class_naming_refusal` records that the arm is empty here.
 
     **It now reads `Edit ▸ Selection ▸ Rotate...`, and the choice is about how far away its
@@ -358,9 +362,23 @@ def test_the_two_refusals_say_different_things():
     # A substring test cannot tell them apart — see the mutation note below — so the
     # prefix is what carries the distinction.
     assert not refusal("Rotate...").startswith("PyFiji has no ")
-    # And the row this example replaced, from the other side: #331 moved it onto the arm
-    # whose *prefix* is the one asserted absent above, which is what made the pair collapse.
-    assert refusal("Raw...").startswith("PyFiji has no ")
+    # ~~And the row this example replaced, from the other side: #331 moved it onto the arm
+    # whose *prefix* is the one asserted absent above.~~
+    #
+    # **That line drove `File ▸ Import ▸ Raw...` and had to go at
+    # [#510](https://github.com/aseeber/PyFiji/issues/510), which is the hazard
+    # `tests/test_undo.py`'s docstring describes happening a second time**: *"a test that
+    # enumerates unbuilt arms is one built arm away from driving the application"*. The row
+    # runs now, so `executer.run("Raw...")` reaches `OpenDialog`'s AWT arm with no `path=`
+    # in the options — and this module's autouse `_fiji_rows` fixture has built a real
+    # `MainWindow`, so `ui/open_dialog.install` has run and a **modal Qt file chooser**
+    # opens. The test did not fail; it stopped, and took the suite with it.
+    #
+    # The claim it made is kept and asked of the registry instead, which is where it could
+    # be answered without a click all along: the row is no longer a `NeedsMechanism` entry
+    # at all.
+    assert executer.COMMANDS["Raw..."][0] is not executer.NeedsMechanism
+    assert "Raw..." not in executer.MECHANISM_GAPS
 
 
 #: The mechanisms rows still wait on — **none, and #60 is the ticket where it emptied.**

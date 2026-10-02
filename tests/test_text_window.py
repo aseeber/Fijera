@@ -1051,10 +1051,34 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # are behind selection types and option bits the measured word does not ask for — so all
     # five are the over-approximation this pair exists to keep visible, and the row they are
     # on is a row that now reproduces its cell on both specimens.
-    assert census["refuses"] == 706, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **706 -> 739 with [#510](https://github.com/aseeber/PyFiji/issues/510)**, the largest
+    # single move this census has had, and it decomposes exactly — derived by dumping
+    # `transcribed_methods()` either side of the diff rather than reasoned about:
+    #
+    #     +28  the three new classes' refusing methods
+    #            ImageReader   14   every reader, plus `skip`, `_fill` and the two doors
+    #            FileOpener     8   the whole public surface bar `__init__` and `_image`
+    #            ImportDialog   6   `show_dialog`, `open_image`, `get_file_info` and three more
+    #          (`Raw.run` was already here and did not move: it refused before and refuses
+    #           now, for a different reason — the virtual-stack arm rather than the class.)
+    #     +3   methods that arrived refusing: `Commands.revert`, `ImagePlus.revert`,
+    #          `ImagePlus.set_image`
+    #     +2   methods that **flipped** `built -> refuses`: `ImagePlus._set_type` and
+    #          `ImagePlus.set_processor`
+    #
+    # **Those last two are the artefact side of this pair and the clearest instance it has.**
+    # Neither method changed. `_set_type:1417` calls `self.calibration.set_image(self)`, and
+    # this ticket added an `ImagePlus.set_image` — so the barrier's **name fallback** now
+    # resolves a `Calibration` method to an `ImagePlus` one that can reach a raise, and
+    # `set_processor` inherits it one call up. The #494 entry above records the fallback
+    # splitting one class's three methods across both columns; this is the same fallback
+    # moving two methods of a class the landing did not touch, which is what makes this
+    # census a candidate set and not a verdict.
+    assert census["refuses"] == 739, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
-                                      "696 at #499, 698 at #500, 701 at #501, and 706 at #508")
+                                      "696 at #499, 698 at #500, 701 at #501, 706 at #508, "
+                                      "and 739 at #510")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1087,9 +1111,17 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # *model* under a class reads as nine methods arriving split four-five by whether the
     # barrier walk can reach a raise — and `ResultsTable.setDefaultHeadings`, the mechanism
     # the whole ticket is named for, is one of the four.
-    assert census["built"] == 727, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **727 -> 734 with [#510](https://github.com/aseeber/PyFiji/issues/510)**, +9 arriving
+    # and −2 leaving, and the two that leave are the two the other assertion gains: a flip
+    # recorded on both sides for the first time since #495, and the first where the flip is
+    # the name fallback rather than a method actually being built. The nine are the parts of
+    # the three new classes the barrier walk cannot reach a raise from — two constructors,
+    # `FileOpener._image`, `ImportDialog.guess_format`, and `ImageReader`'s `_dtype`,
+    # `eof_error` and the two `_show_progress` overloads.
+    assert census["built"] == 734, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
-                                    "720 at #499, 722 at #500, 723 at #501, and 727 at #508")
+                                    "720 at #499, 722 at #500, 723 at #501, 727 at #508, "
+                                    "and 734 at #510")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"

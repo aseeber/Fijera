@@ -2171,9 +2171,38 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: * `MODULES` is unmoved at 262 because no module was added or removed — this landing is
 #:   edits inside eight existing files, which is what paying a *method* rather than a class
 #:   looks like from here, and is the opposite of the shape the #327 entry predicted.
-MODULES = 262               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 292         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
+#: **262/292/94 -> 265/295/95 WITH [#510](https://github.com/aseeber/PyFiji/issues/510), AND
+#: `MODULES` MOVES FOR THE FIRST TIME IN FOUR ENTRIES.** The entry above closes with *"`MODULES`
+#: is unmoved at 262 because no module was added or removed — this landing is edits inside
+#: eight existing files, which is what paying a **method** rather than a class looks like from
+#: here"*. This one is the complement and the pin says so: three modules arrive together
+#: (`image_reader`, `file_opener`, `import_dialog`) because what was paid is three ij1
+#: *classes*, and every other number in this file moves by the same three.
+#:
+#: That coincidence is worth distrusting rather than noting, so here is the ledger and the
+#: three are not the same three:
+#:
+#:     +1 def, +1 whole body   image_reader._refuse_strips     the six readCompressed* arms
+#:     +1 def, +1 whole body   import_dialog._refuse_virtual   `Use virtual stack`, both arms
+#:     +1 def                  file_opener.create_input_stream  two raises, neither alone
+#:     +1 def                  file_opener.FileOpener.open      the RGB48 arm and fi.plot
+#:     -1 def, -1 whole body   raw._refuse                      the row runs
+#:
+#: So `REFUSING_DEFS` is +4-1 and `WHOLE_BODY_REFUSALS` is +2-1, and `MODULES`' +3 is three
+#: files rather than three refusals. **A landing that makes a row run adding refusing `def`s
+#: is not a contradiction**, and this is the clearest case the ledger has: `ij.io.ImageReader`
+#: has ten uncompressed readers and six compressed ones, and transcribing the ten is what ran
+#: `Raw...` while naming the six is what the ten are honest about. A port that had written the
+#: compressed arms as silent fall-throughs would have moved these pins the other way and been
+#: worse.
+#:
+#: **`file_info_virtual_stack._refuse` is unmoved and its sentence is not**, which neither pin
+#: can see. That row re-filed from `ij.io.FileOpener` to `TiffDecoder.getTiffInfo` — a
+#: mechanism one call *above* the class this ticket built — and from here it is the same
+#: `def` raising the same way. `command_survey`'s queue is what moved, by two labels.
+MODULES = 265               # .py files under src/pyfiji that parse
+REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 95    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

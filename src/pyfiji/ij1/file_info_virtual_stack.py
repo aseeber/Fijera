@@ -1,9 +1,18 @@
 """TRANSCRIPTION — ij/plugin/FileInfoVirtualStack.java, `File > Import > TIFF Virtual Stack...`.
 
 296 lines, one row, and `extends VirtualStack` — so most of the file is the stack's
-interface (`getProcessor` at `:141-190`, `getSize`, `getSliceLabel`, `deleteSlice`,
-`getWidth`/`getHeight`). The row is `run`'s ten lines (`:58-68`), and they call two other
+interface (`getProcessor` at `:198-247`, `getSize`, `getSliceLabel`, `deleteSlice`,
+`getWidth`/`getHeight`). The row is `run`'s ten lines (`:59-71`), and they call two other
 classes: `ij.io.TiffDecoder` to read the header and `ij.io.FileOpener` to make the image.
+
+**Every line number in this module was three short until
+[#510](https://github.com/aseeber/PyFiji/issues/510)** — `init` cited as `:70-91` where
+1.54p has it at `:73-95`, the `.zip` guard as `:71-73` where it is `:74-77`, and the refusal
+as `:76` where the `TiffDecoder` is at `:78`. Corrected here against the committed source
+(`build/ij1src/ImageJ-1.54p`) rather than carried, because a citation that does not resolve
+is worse than none: `:76` in 1.54p is the `return` *inside* the guard this module
+transcribes, so the old comment pointed at a statement the code beside it had already
+written.
 
 WHAT THE COMMITTED CELL DID
 ===========================
@@ -18,27 +27,41 @@ sweep that is in the format its row imports — so the cell is an **8×8 single-
 and the digest is of the ramp `command_effects.js:1975-1977` writes. A one-plane virtual
 stack, which is the smallest thing this class can produce.
 
-TWO CLASSES STAND BETWEEN THIS ROW AND THAT IMAGE, AND ONLY ONE OF THEM IS A GAP
-================================================================================
-    TiffDecoder td = new TiffDecoder(dir, name);   :76
-    info = td.getTiffInfo();                       :80
+TWO CLASSES STOOD BETWEEN THIS ROW AND THAT IMAGE AND NOW ONE DOES
+==================================================================
+    TiffDecoder td = new TiffDecoder(dir, name);   :78
+    info = td.getTiffInfo();                       :82
     ...
     FileOpener fo = new FileOpener(info[0]);       :115
     ImagePlus imp = fo.openImage();                :116
 
-**`TiffDecoder` is a route and not a debt.** ADR 0012 decided the seam — *tifffile supplies
-the structure and the tags; `ij1/` transcribes what ij1 does with them* — and named
-`TiffDecoder`'s 881 lines of IFD walking as the half deliberately not reproduced. So a
-mechanism called `ij.io.TiffDecoder` would declare a debt this project ruled it does not
-owe; what this row would need is that ruling applied a second time, to produce a
-`FileInfo[]` where `opener.TiffHeader` is what tifffile's pages already give.
+**`ij.io.FileOpener` was the named gap from #331 to
+[#510](https://github.com/aseeber/PyFiji/issues/510), and building it moved the name
+*upwards*.** `ij1/file_opener.py` is that class now, so `:115-116` would run; the walk stops
+forty lines above it, where it always stopped, and the paragraph below this one has said so
+since the day the row was filed — *"the refusal is placed at `:76` because that is where the
+walk stops, and it names what is forty lines below it"*. #502's rule is that a refusal
+sentence is evidence about the sentence, and this one carried its own correction for four
+tickets.
 
-**`ij.io.FileOpener` is the gap**, and it is the same one `File ▸ Import ▸ Raw...` reaches
-through `ImportDialog` and `File ▸ Revert` reaches through `ImagePlus.revertToSaved`:
-`ij1/opener.py` has that class's *header* half and not the half that turns a `FileInfo` into
-pixels. `raw.py`'s docstring and `docs/wayfinder/import-rows.md` §4 are the reading; the
-refusal is placed at `:76` because that is where the walk stops, and it names what is
-forty lines below it because that is what a click is waiting for.
+**`TiffDecoder`'s *IFD walk* is still a route and not a debt, and the mechanism is not that
+walk.** ADR 0012 decided the seam — *tifffile supplies the structure and the tags; `ij1/`
+transcribes what ij1 does with them* — and named `TiffDecoder`'s 881 lines of tag parsing as
+the half deliberately not reproduced. `opener.read_header` is that half, built and measured.
+What `getTiffInfo` owes on top of it is the **array**: one `FileInfo` per IFD, carrying the
+offset, the file type and the geometry `ij.io.FileOpener` reads — and
+`ij1/file_info.py:290-294` is the list of decoder fields this port leaves out on purpose,
+which is the same ruling seen from the other end. So the mechanism below is a transport, and
+naming it does not reopen ADR 0012.
+
+**What is behind it at `:120` is `ij.VirtualStack`**, and that is said here rather than
+inside the refusal because the row stops above it and a sentence may name only one mechanism
+(`thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule). `open()`'s own return is
+`new ImagePlus(fi.fileName, this)` over this class's `VirtualStack` half, which
+`import_dialog.VIRTUAL_SENTENCE`, `ij1/list_virtual_stack.py:44-49` and
+`ij1/folder_opener.py`'s `Use virtual stack` arm all already wait on. So this row has two
+absences in front of it and the queue counts the first; `raw.py`'s docstring and
+`docs/wayfinder/import-rows.md` §4 are the reading.
 
 **The stack itself is not the gap either, and that is worth saying.** ADR 0007's
 `image_plus.FilePlanes` exists — paths, a shape, a dtype and a reader — and `:120`'s
@@ -48,9 +71,9 @@ yet.
 
 WHAT IS TRANSCRIBED
 ===================
-`init`'s `.zip` guard (`:71-74`), because it is a reachable branch with a message of its
+`init`'s `.zip` guard (`:74-77`), because it is a reachable branch with a message of its
 own and needs nothing PyFiji lacks, and the two `IJ.error` bodies. The Bio-Formats fallback
-at `:81-86` — an `IOException` from the decoder falls through to `IJ.open(dir+name)`, which
+at `:83-88` — an `IOException` from the decoder falls through to `IJ.open(dir+name)`, which
 on the team's install is `loci.plugins`' door — is named and not transcribed: `NotIj1` is
 what that path is, and ADR 0018 §2 is why a row does not refuse in another project's name.
 """
@@ -58,20 +81,20 @@ from __future__ import annotations
 
 from pyfiji.ij1.shortfall import NotTranscribed
 
-#: `IJ.error`'s title on both of this class's messages, `:72` and `:88`. Not the row's label
+#: `IJ.error`'s title on both of this class's messages, `:75` and `:90`. Not the row's label
 #: and not the class's name — ij1 says `Virtual Stack` here and `Stack From List` in the
 #: sibling class, both shorter than the menu row they came from.
 ERROR_TITLE = "Virtual Stack"
 
-#: `:72`'s body. Reached by a path ending `.zip`, which `OpenDialog` will hand over
+#: `:75`'s body. Reached by a path ending `.zip`, which `OpenDialog` will hand over
 #: perfectly happily — the guard is a **string test on the name**, not a sniff.
 ZIP_UNSUPPORTED = "ZIP compressed stacks not supported"
 
-#: `:88`'s body, for a decoder that answered an empty array rather than throwing.
+#: `:90`'s body, for a decoder that answered an empty array rather than throwing.
 NOT_A_TIFF_STACK = "This does not appear to be a TIFF stack"
 
-#: `OpenDialog("Open TIFF", arg)`, `:59` — the title, which is also the macro key
-#: `OpenDialog` looks for before it falls back to `path=`. `openVirtual` (`:43-56`) opens a
+#: `OpenDialog("Open TIFF", arg)`, `:60` — the title, which is also the macro key
+#: `OpenDialog` looks for before it falls back to `path=`. `openVirtual` (`:45-57`) opens a
 #: dialog with the same title from a static entry point no menu row uses.
 DIALOG_TITLE = "Open TIFF"
 
@@ -79,14 +102,17 @@ DIALOG_TITLE = "Open TIFF"
 #: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
 #: requires exactly one `MECHANISM_NAMES` entry to match a live refusal — so the ruling
 #: about `TiffDecoder` and about `FilePlanes` is in this module's docstring and never inside
-#: the refusal, which is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule.
+#: the refusal, which is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule — and it is the
+#: rule that decides which of this row's **two** absences the queue counts: the stack at
+#: `:120` is behind the decoder at `:78`, so the sentence names the one the walk reaches.
 NOT_TRANSCRIBED_SENTENCE = (
-    "ij.io.FileOpener, which FileInfoVirtualStack.open constructs at :115-116 over the "
-    "first FileInfo of the header -- the half of that class that turns a FileInfo into "
-    "pixels through ij.io.ImageReader, where ij1/opener.py has its header half. The walk "
-    "stops one class earlier, at :76's TiffDecoder, and that one is a route rather than a "
-    "debt: ADR 0012 gave the IFD walk to tifffile, so what is owed there is a FileInfo[] "
-    "off opener.TiffHeader and not 881 lines")
+    "TiffDecoder.getTiffInfo, which FileInfoVirtualStack.init calls at :78-82 for the "
+    "FileInfo[] this class then indexes -- one FileInfo per IFD, carrying the offset, the "
+    "file type and the geometry ij.io.FileOpener reads. ADR 0012 gave the IFD walk itself "
+    "to tifffile and opener.read_header is that half, so what is owed here is the array "
+    "and not 881 lines of tag parsing, and ij1/file_info.py:290-294 names the three "
+    "decoder fields this port leaves out on purpose. The class below it is built as of "
+    "#510 and :115-116 would run")
 
 
 def _refuse():
@@ -100,7 +126,7 @@ def _refuse():
 
 
 def is_zip(name):
-    """`name.endsWith(".zip")`, FileInfoVirtualStack.java:71.
+    """`name.endsWith(".zip")`, FileInfoVirtualStack.java:74.
 
     A function so the guard has one seam a test can drive, and because the test is the
     **name** and not the bytes: a ZIP renamed `.tif` passes it and reaches the decoder,
@@ -115,10 +141,11 @@ class FileInfoVirtualStack:
     """FileInfoVirtualStack, FileInfoVirtualStack.java:12-296. `PlugIn` **and**
     `VirtualStack`.
 
-    Only the `PlugIn` half is here. The three non-default constructors (`:19-40`) take a
+    Only the `PlugIn` half is here. The three non-default constructors (`:19-42`) take a
     `FileInfo` or an array of them and are `ImportDialog`'s virtual arm and `Opener`'s —
-    `ImportDialog.java:212` is one of them — so they are the same absence `run` refuses and
-    not a second one.
+    `ImportDialog.java:212` is one of them — and they are a **different** absence from the
+    one `run` refuses: `import_dialog.VIRTUAL_SENTENCE` is theirs, because a caller arriving
+    with a `FileInfo` in hand has already had the decoding done for it.
     """
 
     def __init__(self):
@@ -126,7 +153,7 @@ class FileInfoVirtualStack:
         self.n_images = 0                                     # :14
 
     def run(self, arg):
-        """run(String), FileInfoVirtualStack.java:58-68.
+        """run(String), FileInfoVirtualStack.java:59-71.
 
             OpenDialog od = new OpenDialog("Open TIFF", arg);
             String name = od.getFileName();
@@ -137,14 +164,14 @@ class FileInfoVirtualStack:
             ImagePlus imp = open();
             if (imp!=null) imp.show();
 
-        **`getDirectory` is read before the null test on the name** (`:60-62`), which is the
+        **`getDirectory` is read before the null test on the name** (`:61-63`), which is the
         opposite order to `Raw.run` and `ListVirtualStack.run` and makes no difference on
         either side. The dialog is built; `init` is where this stops.
         """
-        _refuse()                                             # :76
+        _refuse()                                             # :78
 
     def init(self, directory, name):
-        """init(String, String), FileInfoVirtualStack.java:70-91 — the `.zip` guard, then the
+        """init(String, String), FileInfoVirtualStack.java:73-95 — the `.zip` guard, then the
         decoder.
 
         The guard is transcribed because it is reachable and complete: a `.zip` name gets
@@ -153,10 +180,10 @@ class FileInfoVirtualStack:
         """
         from pyfiji.ij1.ij import IJ
 
-        if is_zip(name):                                      # :71
-            IJ.error(ERROR_TITLE, ZIP_UNSUPPORTED)            # :72
-            return                                            # :73
-        _refuse()                                             # :76
+        if is_zip(name):                                      # :74
+            IJ.error(ERROR_TITLE, ZIP_UNSUPPORTED)            # :75
+            return                                            # :76
+        _refuse()                                             # :78
 
 
 # ---------------------------------------------------------------------------

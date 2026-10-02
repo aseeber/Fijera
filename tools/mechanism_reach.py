@@ -558,7 +558,19 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: to 47, and the two new rows sit at opposite ends of the `name` reading (12 of 422 for the
 #: plot, 79 for the centroid) while agreeing exactly on `guarded`, which is what two
 #: mechanisms gating one row each look like from here.
-DIGEST = "88a70443f17bbed47bcf04f7581ceb3027120b4b8f3949a2427b581b731404ee"
+#: Moved again by [#510](https://github.com/aseeber/PyFiji/issues/510), which **built**
+#: `ij.io.FileOpener` and replaced it with `TiffDecoder.getTiffInfo` — one name out, one in,
+#: so the table stays at 47 mechanisms and six rows change. The pair is worth reading because
+#: the replacement is **above** the retirement in the call graph rather than below it: two of
+#: the retired entry's three labels ran, and the third turned out to stop one class earlier
+#: than its refusal had claimed. The new entry's `name` reading is **1 of 422** — the
+#: narrowest this table has ever produced, narrower than `AVI_Reader's RIFF demuxer`'s two —
+#: because `TiffDecoder` is mentioned by exactly one of the 422 rows' classes, which is what a
+#: decoder nothing but `ij.io.Opener` and this one plugin calls looks like from here. Its
+#: other five readings are the retired entry's unchanged, which is the expected shape: the
+#: two sites sit in the same strongly-connected component and the four wide readings cannot
+#: tell them apart.
+DIGEST = "3b09451e3e9c8871203971c685c1d5dd8a4adf35dc2eb6e95f8f7d4850395074"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -947,16 +959,24 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "ij.gui.ImageWindow's replacing constructor": frozenset({
         ("ij.gui.ImageWindow", "<init>"),                     # ImageWindow.java:68
     }),
-    # `File ▸ Revert`, same ticket. **The constructor as well as the method**, and here that
-    # is not the usual instinct but a reading: `revert` is `new FileOpener(fi).revertToSaved
-    # (this)` on one line (`ImagePlus.java:2317`), so a walk reaching the method reaches the
-    # constructor and vice versa — seeding both costs nothing and states that the row needs
-    # the class rather than one of its methods. Which is true of this entry and of no other:
-    # PyFiji has no line of `FileOpener`, where `ij1/opener.py` is `ij.io.Opener`, a
-    # different class in the same package.
-    "ij.io.FileOpener": frozenset({
-        ("ij.io.FileOpener", "<init>"),                       # FileOpener.java:40
-        ("ij.io.FileOpener", "revertToSaved"),                # FileOpener.java:335
+    # ~~`ij.io.FileOpener`~~, #305's, retired by
+    # [#510](https://github.com/aseeber/PyFiji/issues/510) when the class landed. It was the
+    # one entry seeded on **both** a constructor and a method, and the reading behind that is
+    # worth keeping even though the seed is gone: `ImagePlus.revert` is
+    # `new FileOpener(fi).revertToSaved(this)` on one line (`ImagePlus.java:2317`), so a walk
+    # reaching the method reaches the constructor and vice versa, and seeding both said *the
+    # row needs the class* rather than one of its methods. That claim was true then and is
+    # paid now — `ij1/file_opener.py` is the class.
+    #
+    # What replaced it for `File ▸ Import ▸ TIFF Virtual Stack...` is one method **above** it
+    # rather than below, because building the lower half showed the walk stopping earlier
+    # than the refusal claimed. `getTiffInfo` and not `<init>`: `new TiffDecoder(dir, name)`
+    # is two assignments (`TiffDecoder.java:82-85`) and every caller in ij1 constructs one
+    # before asking it anything, so a constructor seed would read a dozen rows that merely
+    # *name* a TIFF as reaching this. The method is where the IFD walk is, and it is the one
+    # `FileInfoVirtualStack.java:82` calls.
+    "TiffDecoder.getTiffInfo": frozenset({
+        ("ij.io.TiffDecoder", "getTiffInfo"),                 # TiffDecoder.java:813
     }),
     # `File ▸ Quit`, same ticket. **`quit` and not `run`**, even though `quit`'s whole body is
     # four lines that start a thread and the work is in `ImageJ.run` (`:824-854`): `run` is in

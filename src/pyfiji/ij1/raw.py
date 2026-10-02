@@ -21,32 +21,42 @@ there and the rest of the plane stays zero, which is what `img.px=cc6a9b5d` is a
 
 So this row's cell is a `FileOpener` read and the digest is the whole of it.
 
-WHERE IT STOPS, AND WHY THE DIALOG IS NOT THE GAP
-=================================================
+**[#510](https://github.com/aseeber/PyFiji/issues/510) built that class and the row runs.**
+`tests/test_import_rows.py` §8 reproduces `cc6a9b5d` from this side, which is the one
+assertion that could not be made while the sentence below was a refusal — and the two
+numbers the paragraph above states are now derived rather than quoted: 224 is read off a
+file `FileSaver` writes and 262,144 is `512*512`.
+
+WHY THE DIALOG WAS NEVER THE GAP, AND WHAT THAT PREDICTION COST TO CASH
+======================================================================
 `ImportDialog.openImage` (`ImportDialog.java:192-231`) has three arms — a folder, a virtual
 stack, and one file — and the reference's own arm is the third, four statements in:
 
     FileOpener fo = new FileOpener(fi);        ImportDialog.java:214
     ImagePlus imp = fo.openImage();            ImportDialog.java:215
 
-**`ij.io.FileOpener` is the gap and it is already named.** `ij1/opener.py` is
-`ij.io.Opener` plus *the header half* of `FileOpener` — `setCalibration` and
-`decodeDescriptionString`, which ADR 0012's seam kept — and the half that turns a `FileInfo`
-into pixels through `ij.io.ImageReader` is not here. `File ▸ Revert` names the same class
-(`commands.NOT_TRANSCRIBED['revert']`), which is why this row costs no new vocabulary.
+For four tickets this module's docstring argued that the dialog in front of that was not a
+second gap, **and the argument was measured rather than assumed**: every widget
+`showDialog` builds (`ImportDialog.java:73-113`) exists in `ij1/generic_dialog.py` —
+`add_choice`, five `add_numeric_field`s, four `add_checkbox`es and `add_help` — and every
+field it fills is a field of `ij1/file_info.FileInfo`, transcribed at both ends
+([#89](https://github.com/aseeber/PyFiji/issues/89)). #510 cashed it: `ij1/import_dialog.py`
+is 200 lines of form-filling with nothing new underneath, and the whole of what the row
+waited on was `ij1/file_opener.py` and `ij1/image_reader.py`.
 
-**The dialog in front of it is not a second gap, and that is measured rather than assumed.**
-Every widget `showDialog` builds (`ImportDialog.java:73-113`) exists in
-`ij1/generic_dialog.py`: `add_choice`, five `add_numeric_field`s, four `add_checkbox`es and
-`add_help`. Every field it fills is a field of `ij1/file_info.FileInfo`, which is
-transcribed at both ends ([#89](https://github.com/aseeber/PyFiji/issues/89)). So the form
-and the object it fills are both here and only the reader under them is missing — which is
-why the refusal is placed at `run`'s second statement and names what is two calls below it.
-`docs/wayfinder/import-rows.md` §4 is the reading.
+**One arm of `openImage` is still absent and it is not this class's**: `Use virtual stack`
+and `Open all files in folder` together reach `openAllVirtual` below, which ends in
+`new FileInfoVirtualStack(info)`. `import_dialog.VIRTUAL_SENTENCE` is that one absence, and
+`ij1/list_virtual_stack.py` and `ij1/folder_opener.py` were already waiting on it from two
+other rows. No committed cell is on either arm: `GenericDialog.getNextBoolean` answers true
+only for a keyword present in the options string, and the reference's options are `path=`
+alone. `docs/wayfinder/import-rows.md` §4 is the reading.
 """
 from __future__ import annotations
 
-from pyfiji.ij1.shortfall import NotTranscribed
+import pathlib
+
+from pyfiji.ij1.open_dialog import OpenDialog
 
 #: `ImportDialog`'s shipped defaults, `ImportDialog.java:31-36` — the values the committed
 #: cell's 512×512 8-bit plane came out of. Every one is a `Prefs.getInt` with the literal
@@ -54,6 +64,10 @@ from pyfiji.ij1.shortfall import NotTranscribed
 #: answers differently: `raw.type`, `raw.width`, `raw.height`, `raw.offset`, `raw.n`,
 #: `raw.gap`. Declared for `thread_lister.WINDOW_TITLE`'s reason — a later reader finding
 #: them absent could not tell a reading from an oversight.
+#:
+#: `ij1/prefs.py`'s seven `RAW_*` keys are the same six plus `raw.options`, and they are the
+#: live readers: `import_dialog._load_statics` fills the dialog from `prefs.get` and these
+#: stay as the literals that argument was made against.
 DEFAULT_TYPE_INDEX = 0                                        # "8-bit", :56-58
 DEFAULT_WIDTH = 512                                           # :32
 DEFAULT_HEIGHT = 512                                          # :33
@@ -63,7 +77,7 @@ DEFAULT_GAP = 0                                               # :36
 
 #: `ImportDialog.types`, `:56-58` — the fourteen `Image type:` choices, in the order the
 #: `Choice` shows them, because `choiceSelection` is an *index* into this list and
-#: `raw.type` stores that index.
+#: `raw.type` stores that index. `import_dialog.TYPE_CODES` is keyed by these strings.
 TYPES = (
     "8-bit", "16-bit Signed", "16-bit Unsigned", "32-bit Signed", "32-bit Unsigned",
     "32-bit Real", "64-bit Real", "24-bit RGB", "24-bit RGB Planar", "24-bit BGR",
@@ -73,29 +87,6 @@ TYPES = (
 #: `OpenDialog("Open Raw...", arg)`, `Raw.java:14` — the title, which is also the macro key
 #: `OpenDialog` looks for before it falls back to `path=`.
 DIALOG_TITLE = "Open Raw..."
-
-#: The mechanism this row waits on. One sentence, because
-#: `tests/test_command_registry.py`'s `test_the_patterns_are_disjoint_over_every_live_refusal`
-#: requires exactly one `MECHANISM_NAMES` entry to match a live refusal — so the reading
-#: about the dialog and the `FileInfo` is in this module's docstring and never inside the
-#: refusal, which is `thread_lister.NOT_TRANSCRIBED_SENTENCE`'s rule.
-NOT_TRANSCRIBED_SENTENCE = (
-    "ij.io.FileOpener, which Raw.run:19-20 reaches through ImportDialog.openImage and "
-    "which constructs the image at ImportDialog.java:214-215 -- the half of that class "
-    "that turns a FileInfo into pixels through ij.io.ImageReader, where ij1/opener.py has "
-    "its header half (setCalibration and decodeDescriptionString) and ADR 0012's seam left "
-    "the rest to tifffile for TIFFs only; the dialog in front of it and the FileInfo it "
-    "fills are both built")
-
-
-def _refuse():
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `thread_lister._refuse`'s contract: `MENU_GAPS` hands its value to `NeedsMechanism`,
-    which wraps it in *"PyFiji has no ... yet"*, and a second spelling inside the method
-    body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet")
 
 
 class Raw:
@@ -116,12 +107,121 @@ class Raw:
             ImportDialog d = new ImportDialog(fileName, directory);
             d.openImage();
 
-        The dialog is built (`ij1/open_dialog.py`), so this method's own four lines are all
-        transcribable; what is not is the class its fifth line constructs. The refusal is
-        here rather than in an `import_dialog.py` that stops one statement in, because a
-        module whose every method refuses is a file that says only what this sentence says.
+        **`arg` is the `OpenDialog`'s path argument and not a mode switch** — the props
+        entry is a bare class name, so a click sends `""` and `OpenDialog` falls through to
+        the macro's `path=` key. That is the door `docs/wayfinder/command-effects.tsv:49`
+        came in by.
         """
-        _refuse()                                             # :19-20
+        from pyfiji.ij1.import_dialog import ImportDialog
+
+        od = OpenDialog(DIALOG_TITLE, arg)                    # :14
+        directory = od.get_directory()                        # :15
+        file_name = od.get_file_name()                        # :16
+        if file_name is None:                                 # :17
+            return                                            # :18
+        d = ImportDialog(file_name, directory)                # :19
+        d.open_image()                                        # :20
+
+
+def open(file_path, fi):                                      # noqa: A001 — ij1's own name
+    """open(String, FileInfo), Raw.java:24-31 — ij1's *"Opens the image at 'filePath' using
+    the format specified by 'fi'."*
+
+        File f = new File(filePath);
+        String parent = f.getParent();
+        if (parent!=null) fi.directory = parent + "/";
+        fi.fileName = f.getName();
+        return (new FileOpener(fi)).open(false);
+
+    **It mutates the `FileInfo` it was handed** and it appends a **forward slash** rather
+    than `Prefs.separator`, which is the one place in this walk where the separator is not
+    the platform's — `FileInfo.getFilePath` goes through `IJ.addSeparator`, which accepts
+    either, so nothing downstream can tell.
+
+    `new FileOpener(fi).open(false)` and **not** `openImage()`, so the Recorder is not
+    suspended around it where `ImportDialog.openImage:215` suspends it. The two doors are
+    kept apart here for that reason even though this port has no Recorder — see
+    `file_opener.FileOpener.open_image`.
+
+    `parent` is null for a bare file name with no directory part, which leaves
+    `fi.directory` at whatever it held; `pathlib`'s parent is `.` for the same input, so
+    the test is written against the string rather than against the object.
+    """
+    from pyfiji.ij1.file_opener import FileOpener
+
+    f = pathlib.PurePath(file_path)                           # :25
+    parent = str(f.parent) if str(f.parent) not in (".", "") else None   # :26
+    if parent is not None:                                    # :27
+        fi.directory = parent + "/"                           # :28
+    fi.file_name = f.name                                     # :29
+    return FileOpener(fi).open(False)                         # :30
+
+
+def open_all(directory, fi):
+    """openAll(String, FileInfo), Raw.java:36-42 — ij1's *"Opens all the images in the
+    specified directory as a stack, using the format specified by 'fi'."*
+
+        ImagePlus imp = openAllVirtual(directory,fi);
+        if (imp!=null) return imp.duplicate(); else return null;
+
+    **A virtual stack materialised by `duplicate()`**, so the non-virtual door is the
+    virtual one plus a copy — which is why it waits on exactly the same absence and not on
+    a second one. `ImportDialog.openAll` (`:129-188`) is a *different* method of the same
+    name that does not go through here at all, and `import_dialog.open_all_files` is that
+    one; it is built, because it reads each file through `FileOpener` one at a time.
+    """
+    imp = open_all_virtual(directory, fi)                     # :37
+    return imp.duplicate() if imp is not None else None       # :38-41
+
+
+def open_all_virtual(directory, fi):
+    """openAllVirtual(String, FileInfo), Raw.java:46-65 — ij1's *"Opens all the images in
+    the specified directory as a virtual stack."*
+
+    Everything above the last three statements is transcribed and runs: the listing, the
+    `FolderOpener` trim and numeric sort, the separator, and one cloned `FileInfo` per file
+    carrying the same geometry. What it ends in is
+
+        VirtualStack stack = new FileInfoVirtualStack(info);   :62
+        ImagePlus imp = new ImagePlus(directory, stack);       :63
+
+    and that is `import_dialog.VIRTUAL_SENTENCE` — the same stack
+    `ij1/list_virtual_stack.py:44-49` and `ij1/folder_opener.py`'s `Use virtual stack` arm
+    name. The walk is built to `:61` rather than refused at `:47` because the `FileInfo[]`
+    it produces is the thing the absent class takes, and a refusal above it would make the
+    list look like part of the gap.
+
+    **The window title is the directory** (`:63`), not a trimmed name —
+    `ImportDialog.openAll` uses `FolderOpener.trimTitle` and this one does not, so the two
+    folder doors produce differently titled stacks from one folder.
+
+    **`:53`'s null test is dead code, and it is the same ij1 bug `ImportDialog.openAll:133`
+    has** — see that method's comment. `trimFileList` answers null for a folder where
+    nothing survives, and `sortNumerically`'s first statement dereferences it, so the guard
+    written to catch that case is one line below the throw.
+    """
+    import copy
+
+    from pyfiji.ij1 import folder_opener
+    from pyfiji.ij1.ij import add_separator
+    from pyfiji.ij1.import_dialog import _refuse_virtual
+
+    path = pathlib.Path(directory)                            # :47
+    if not path.is_dir():                                     # :48
+        return None                                           # :49
+    listing = sorted(p.name for p in path.iterdir())
+    listing = folder_opener.trim_file_list(listing)           # :51
+    listing = folder_opener.sort_numerically(listing)         # :52, FolderOpener.java:784
+    if listing is None:                                       # :53, unreachable
+        return None                                           # :54
+    directory = add_separator(directory)                      # :55
+    info = []                                                 # :56
+    for name in listing:                                      # :57
+        clone = copy.copy(fi)                                 # :58
+        clone.directory = directory                           # :59
+        clone.file_name = name                                # :60
+        info.append(clone)
+    _refuse_virtual()                                         # :62
 
 
 # ---------------------------------------------------------------------------
@@ -130,6 +230,7 @@ class Raw:
 
 #: The one label this class answers. No trailing space — `IJ_Props.txt`'s `import02` has
 #: none.
-MENU_GAPS = {
-    "Raw...": NOT_TRANSCRIBED_SENTENCE,                       # IJ_Props.txt import02
+MENU_ROWS = {
+    "Raw...": "",                                             # IJ_Props.txt import02
 }
+MENU_COMMAND = Raw

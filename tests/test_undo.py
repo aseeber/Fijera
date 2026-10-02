@@ -658,7 +658,13 @@ def test_commands_other_arguments_raise_rather_than_quietly_doing_nothing():
     end by comparing the two doors' strings. An arm that got built still fails here, and an arm
     that started refusing with somebody else's sentence now fails too.
     """
-    for arg in ("save", "quit", "revert", "tab", "startup"):
+    # **`revert` left this loop with [#510](https://github.com/aseeber/PyFiji/issues/510)**,
+    # which built `ij.io.FileOpener` — so the row runs and the arm is no longer an arm that
+    # raises. The loop is derived from `commands.NOT_TRANSCRIBED` rather than listed, which is
+    # what the paragraph above asks of it: *"an arm that got built still fails here"* is only
+    # true if the population is the table and not a tuple somebody keeps in step by hand.
+    assert set(commands.NOT_TRANSCRIBED) == {"save", "quit", "tab", "startup"}
+    for arg in commands.NOT_TRANSCRIBED:
         with pytest.raises(NotTranscribed, match="PyFiji has no ") as raised:
             Commands().run(arg)
         assert str(raised.value) == f"PyFiji has no {commands.NOT_TRANSCRIBED[arg]} yet"

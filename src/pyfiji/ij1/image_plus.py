@@ -125,6 +125,14 @@ BIT_DEPTH = {GRAY8: 8, GRAY16: 16, GRAY32: 32, COLOR_256: 8, COLOR_RGB: 24}
 # Anything else falls back to 0 rather than raising.
 LEGAL_16BIT_RANGES = (0, 8, 10, 12, 14, 15, 16)
 
+#: `"FFT of "` — the prefix `FFT.doForwardTransform` puts on its output window
+#: (`FFT.java:279`, `ij1/fft.py:599`) and the one `revert` strips back off (`:2322-2323`).
+#: ij1 writes the literal in one place and its **length** in the other, as
+#: `getTitle().substring(7)`, so a reader checking the two for agreement has to count — the
+#: constant is what makes `len()` the count here. `file_saver.py:870` is the third site,
+#: testing it with `in` rather than `startswith`.
+FFT_TITLE_PREFIX = "FFT of "
+
 
 #: The types whose processor stores its display range as `int`. `ShortProcessor`
 #: (`:272-273`) and `ByteProcessor` (`ByteProcessor.java:436-437`) both apply
@@ -3250,6 +3258,153 @@ class ImagePlus:
         clipboard_plugin.copy_to_system(self)                  # :3040
 
     # -- replacing the pixels ----------------------------------------------
+    def set_image(self, imp):
+        """ImagePlus.setImage(ImagePlus), ImagePlus.java:701-742 — ij1's *"Replaces this
+        image with the specified ImagePlus."*
+
+        **The wholesale replacement `commands.NOT_TRANSCRIBED['revert']` named for four
+        tickets**, and `ij.io.FileOpener.revertToSaved:346` is its only caller inside ij1
+        that a menu row reaches. Fourteen things move: the stack, the dimensions, the
+        composite flag and its LUTs, the palette, the title, the calibration, the overlay,
+        both property maps, the `FileInfo` and the hyperstack flag.
+
+        Three of them are not obvious from the method's name:
+
+        * **the properties are read first and written last** (`:705-707`, `:733`,
+          `:740-741`). `newProperties` is a *clone* taken before anything moves, because
+          `setStack` can reach code that writes into the live map; the two writes at the end
+          then refill both of ij1's maps — `properties` (the `Hashtable` `Info` lives in)
+          and `imageProperties` (the string map a TIFF's `prop` block comes out of);
+        * **`setProperty("Info", imp.getProperty("Info"))` at `:740` allocates the map even
+          when the value is null** (`setProperty:1665-1668` tests for null *after* the
+          allocation), so an image reverted to a file with no `Info` ends with a non-null
+          **empty** `properties` where it had null before. That is exactly what
+          `docs/wayfinder/command-effects.tsv:87` records as `img.prop=none>0:e3b0c442` —
+          zero keys and the digest of the empty string, which a null map prints as `none`;
+        * **a source that is on screen is duplicated first** (`:708-709`), so reverting from
+          an image somebody has open copies rather than aliases. `IJ.openImage` returns an
+          unshown image, so the revert path never takes that arm.
+
+        `PlotWindow` (`:734-738`) is not transcribed: `ij.gui.Plot` is a declared mechanism
+        and no window here is a plot window.
+        """
+        properties = imp.get_properties()                          # :705
+        if properties is not None:                                 # :706
+            properties = dict(properties)                          # :707
+        if imp.get_window() is not None:                           # :708
+            imp = imp.duplicate()                                  # :709
+        planes = imp.planes                                        # :710
+        if imp.is_hyperstack():                                    # :711
+            self.open_as_hyperstack = True                         # :712
+        luts = None                                                # :713
+        if imp.composite and self.composite:                       # :714
+            if imp.display_mode != self.display_mode:              # :715
+                self.display_mode = imp.display_mode               # :716
+            luts = list(imp.luts)                                  # :717
+        # `imp.getProcessor().getLut()` (`:719`) — the **front processor's** palette, which
+        # `color_model` is and `luts[c]` is not; that getter's docstring is the whole of
+        # why the two are separate stores here.
+        lut = None if imp.composite else imp.color_model           # :719
+        self.set_stack(None, planes.reshaped(imp.n_frames, imp.n_slices,
+                                             imp.n_channels), imp.image_type)   # :720
+        self.composite = imp.composite                             # :721
+        if luts is not None:                                       # :722
+            self.luts = luts                                       # :723
+            self.display_mode = imp.display_mode                   # :724
+            self.update_and_draw()                                 # :725
+        elif lut is not None:                                      # :726
+            # ij1 sets the processor's LUT alone here; ADR 0007 keeps one palette per
+            # channel in `luts` and the front processor's in `_color_model`, and `set_stack`
+            # above rebuilt the first from the new plane count — so both are assigned, which
+            # is what `new ImageStack(w, h, cm)` plus `ip.setLut(cm)` does on ij1's side.
+            self.luts = [Lut(each.palette) for each in imp.luts]
+            self.color_model = lut                                 # :727
+            self.update_and_draw()                                 # :728
+        self.set_title(imp.title)                                  # :730
+        self.set_calibration(imp.calibration)                      # :731
+        self.set_overlay(imp.overlay)                              # :732
+        self._properties = properties                              # :733
+        self.file_info = imp.original_file_info()                  # :739
+        self.set_property("Info", imp.get_property("Info"))        # :740
+        self.set_properties(imp.properties_as_array())             # :741
+
+    def revert(self):
+        """ImagePlus.revert, ImagePlus.java:2293-2331 — ij1's *"Implements the File/Revert
+        command."*
+
+        `ij.plugin.Commands.revert:50-56` is the only caller and `Menus.java:134` is the row,
+        so this method **is** `File ▸ Revert`. What it does, in order: the virtual-stack
+        shortcut, four guards, save the ROI, trim the processor, `new
+        FileOpener(fi).revertToSaved(this)`, three repairs, put the ROI back, and clear
+        `changes`.
+
+        **The ROI survives and the overlay does not**, which is the shape of
+        `docs/wayfinder/command-effects.tsv:87`: `img.roi` is absent from the diff because
+        `:2311-2314` clones it and `:2326` puts it back, while `img.ovl` goes to `none`
+        because `setImage` replaced it with the file's. The threshold goes the same way as
+        the overlay, through `set_stack`'s unconditional `reset_threshold`.
+
+        **A virtual stack is reverted by re-reading the current slice** (`:2295-2300`) and
+        nothing else — it sets `currentSlice = 0` so that `setSlice` cannot take its
+        already-there early return, which is the one line that makes the shortcut work.
+
+        **The prompt at `:2307-2310` cannot fire here**, and on four counts rather than one:
+        `ij!=null` is false for the reason `ij1/commands.py` gives about `IJ.getInstance()`,
+        `IJ.isMacro()` is true on every row the effect reference drives, and `changes` and
+        `Interpreter.isBatchMode()` are the two a caller could change. The first conjunct is
+        the one that holds unconditionally in this port, so the dialog is unreachable rather
+        than suppressed.
+
+        Three lines after the revert are named and not spelt:
+
+        * `:2318-2319`, `Prefs.useInvertingLut` and `invertLookupTable()`. The **same two
+          lines** as `ImagePlus.show:504-505`, declared there for the same reason: the bit
+          is clear on the team's install (`prefs.USE_INVERTING_LUT_BIT`) so the condition
+          cannot currently be true, and `invertLookupTable` (`:539-552`) inverts the palette
+          *and* every slice's pixels.
+        * `:2325`, `ContrastAdjuster.update()` — a static whose body is
+          `if (instance!=null) instance.doUpdate()`, and this port opens no B&C window.
+        * `:2330`, `notifyListeners(UPDATED)`, which is `update_and_draw`'s own named
+          absence: PyFiji has no `ImageListener` registry at all.
+        """
+        import copy
+
+        from pyfiji.ij1.file_info import UNKNOWN
+        from pyfiji.ij1.file_opener import FileOpener
+        from pyfiji.ij1.ij import IJ
+
+        if self.stack_size() > 1 and isinstance(self.planes, FilePlanes):   # :2295
+            this_slice = self._current_slice                       # :2296
+            self._current_slice = 0                                # :2297
+            self.set_slice(this_slice)                             # :2298
+            return                                                 # :2299
+        fi = self.original_file_info()                             # :2301
+        is_file_info = fi is not None and fi.file_format != UNKNOWN   # :2302
+        if not is_file_info and self.url is None:                  # :2303
+            return                                                 # :2304
+        if fi.directory is None and self.url is None:              # :2305
+            return                                                 # :2306
+        # `:2307-2310` — the *Revert?* prompt, unreachable; see the docstring.
+        save_roi = None                                            # :2311
+        if self.roi is not None:                                   # :2312
+            # `roi.endPaste()` (`:2313`) wants `Roi.getPasteMode` and the floating paste
+            # selection `ij1/clipboard.py` names; `trim_processor` below declines the same
+            # call for the same reason and its docstring is where that is argued.
+            save_roi = copy.copy(self.roi)                         # :2314
+        self.trim_processor()                                      # :2316
+        FileOpener(fi).revert_to_saved(self)                       # :2317
+        # `:2318-2319`, `Prefs.useInvertingLut` and `invertLookupTable()` — see the docstring
+        # and `show`'s own treatment of the same two lines.
+        if self.get_property("FHT") is not None:                   # :2320
+            self._properties.pop("FHT", None)                      # :2321
+            if self.title.startswith(FFT_TITLE_PREFIX):            # :2322
+                self.set_title(self.title[len(FFT_TITLE_PREFIX):])   # :2323
+        if save_roi is not None:                                   # :2326
+            self.roi = save_roi
+        self.repaint_window()                                      # :2327
+        IJ.show_status("")                                         # :2328
+        self.changes = False                                       # :2329
+
     def set_processor(self, title, arr, image_type=None):
         """ImagePlus.setProcessor, ImagePlus.java:754-771 + setProcessor2 :773-815.
 

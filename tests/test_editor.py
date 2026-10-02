@@ -913,7 +913,14 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # vocabulary below does not move at all this time, which is a third shape for the pair --
     # #507 and #508 moved them in opposite directions, and here one moves and the other does
     # not, because nothing was declared and nothing was retired.
-    assert len(live) == 98
+    # **96 since [#510](https://github.com/aseeber/PyFiji/issues/510)**, two fewer and an
+    # eighth consecutive landing this class is not in. `ij.io.FileOpener` gated three labels;
+    # two ran and the third re-filed — the ordinary #508 shape, except for where the re-filing
+    # went. `TIFF Virtual Stack...` moved **upwards**, onto `TiffDecoder.getTiffInfo`, a call
+    # the row reaches *before* the class that was built; every earlier re-filing in this
+    # ledger named a statement further down the same walk. The vocabulary below is unmoved
+    # again, this time because one entry retired and one was declared on the same commit.
+    assert len(live) == 96
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -997,9 +1004,18 @@ def test_the_port_barrier_census_moved_by_this_class_and_its_two_callers():
     # declined by *calling* a helper rather than raising and three sat in `def`s that kept
     # other raises -- which is exactly the blind spot the #327 ledger entry predicted, seen
     # for the first time from the paying side. `tools/port_barrier.py` has the arithmetic.
-    assert port_barrier.MODULES == 262
-    assert port_barrier.REFUSING_DEFS == 292
-    assert port_barrier.WHOLE_BODY_REFUSALS == 94
+    # **265/295/95 since [#510](https://github.com/aseeber/PyFiji/issues/510)**, and it is
+    # the complement of the entry above: `MODULES` moves for the first time in four
+    # landings, by **three**, because what was paid is three ij1 *classes* —
+    # `ij.io.ImageReader`, `ij.io.FileOpener` and `ij.io.ImportDialog`. The two refusal pins
+    # move by three as well and the three are not the same three: four refusing `def`s
+    # arrive in the new files and one leaves (`raw._refuse`, whose row runs). **A landing
+    # that makes two rows run while adding refusing `def`s is not a contradiction** — the
+    # ten uncompressed readers that ran the row are what make the six compressed ones worth
+    # naming — and that ledger entry is the clearest case this pair has.
+    assert port_barrier.MODULES == 265
+    assert port_barrier.REFUSING_DEFS == 295
+    assert port_barrier.WHOLE_BODY_REFUSALS == 95
 
 
 def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
@@ -1039,7 +1055,14 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # `Insert...`, whose module's only named absence *was* the refusal sentence, so
     # `stack_inserter` left the corpus and took its row's exposure with it. The other five sit
     # on `simple_commands` and `gel_analyzer`, which keep theirs.
-    assert silent_arms.ROW_EXPOSURE == 158
+    # **159 since [#510](https://github.com/aseeber/PyFiji/issues/510)**, +1 against a queue
+    # that fell by **2**, and the missing one is the shape #509 found one landing earlier:
+    # `raw.py`'s only named absence *was* its refusal sentence, so the module left the corpus
+    # and took `Raw...`'s exposure with it, where `Revert` left `commands.MENU_GAPS` on a
+    # module that still declines four other arguments. Two consecutive landings have now
+    # produced that shape after the #509 ledger called it rare; both were single-row modules
+    # whose whole docstring was about one absence.
+    assert silent_arms.ROW_EXPOSURE == 159
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

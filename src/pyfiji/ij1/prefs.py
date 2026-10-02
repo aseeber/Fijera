@@ -2326,6 +2326,106 @@ NEW_SLICES = Key(
          "bad input — measured in `docs/wayfinder/new-image-dialog.tsv`'s `clamp` group.",
 )
 
+#: `ij.io.ImportDialog`'s seven, `ImportDialog.java:32-37` and `:59` — `File ▸ Import ▸
+#: Raw...`'s whole dialog, one key per field. Built by
+#: [#510](https://github.com/aseeber/PyFiji/issues/510), which is the ticket that made the
+#: row run; `tools/prefs_audit.py:60-66` has pinned all seven against `ImportDialog`'s own
+#: line numbers since #30, so these are the *reading* side of a claim the audit already made.
+#:
+#: **Not in `REGISTRY`**, for `JPEG_QUALITY`'s reason: that tuple is the keys ij1 reads at
+#: **startup**, and `ij.io.ImportDialog` is loaded the first time something imports a raw
+#: file. `Raw.run` is the only door on this install.
+
+RAW_TYPE = Key(
+    "raw.type", 0,
+    load="ImportDialog.java:32, a static field initialiser",
+    save="Prefs.java:521, via ImportDialog.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="An **index into `ImportDialog.types`** (`:54-56`), not a type code — so its "
+         "meaning depends on a fourteen-element list whose order is the `Choice`'s. "
+         "`showDialog` clamps it at `:81-82` (`if (choiceSelection>=types.length) "
+         "choiceSelection = 0`), which is one-sided: a hand-edited `raw.type=-1` is **not** "
+         "clamped and indexes from the end of the array in Java as it would in Python, "
+         "where ij1 throws `ArrayIndexOutOfBoundsException` and PyFiji would silently "
+         "choose `1-bit Bitmap`. `import_dialog.show_dialog` reproduces the clamp and "
+         "`raw.TYPES` is the list.",
+)
+
+RAW_WIDTH = Key(
+    "raw.width", 512,
+    load="ImportDialog.java:33, a static field initialiser",
+    save="Prefs.java:521, via ImportDialog.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="The `Width:` field's initial value — and **overwritten before the dialog is "
+         "built under a macro** (`:75-80`), which `new.width` has no equivalent of: "
+         "`if (Macro.getOptions()!=null) width = height = 512`. So a scripted `Raw...` "
+         "ignores the file entirely and `docs/wayfinder/command-effects.tsv:49`'s 512x512 "
+         "is that line and not this key.",
+)
+
+RAW_HEIGHT = Key(
+    "raw.height", 512,
+    load="ImportDialog.java:34, a static field initialiser",
+    save="Prefs.java:521, via ImportDialog.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="`raw.width`'s twin, including the macro overwrite.",
+)
+
+RAW_OFFSET = Key(
+    "raw.offset", 0,
+    load="ImportDialog.java:35, a static field initialiser",
+    save="Prefs.java:521, via ImportDialog.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="Bytes to the first image. **Held as a `long` and saved as an `int`**: the field "
+         "is `static long` (`:35`) and `savePreferences` writes `sOffset>2147483647?0:"
+         "(int)sOffset` (`:296`), so an offset past 2 GB survives the session and resets "
+         "to 0 on the next launch. The value below `file_opener.TRUSTED_OFFSET` is also "
+         "what makes `validateFileInfo` skip the file-length test, which is why the "
+         "measured cell can read a 224-byte file as a 512x512 plane.",
+)
+
+RAW_N = Key(
+    "raw.n", 1,
+    load="ImportDialog.java:36, a static field initialiser",
+    save="Prefs.java:521, via ImportDialog.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="`Number of images:`, and the one field that changes which `FileOpener` method "
+         "runs: above 1 the open goes to `openStack` (`FileOpener.java:72-73`) and "
+         "`validateFileInfo` stops dividing the expected size by four (`:560`).",
+)
+
+RAW_GAP = Key(
+    "raw.gap", 0,
+    load="ImportDialog.java:37, a static field initialiser",
+    save="Prefs.java:521, via ImportDialog.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="Bytes between images, read only by the stack loop — `skip = fi.getGap()` after "
+         "the first slice (`FileOpener.java:269`). Saved with `raw.offset`'s 2 GB clamp "
+         "(`:298`), and `getFileInfo` writes it into **both** `gapBetweenImages` and "
+         "`longGap` (`:252-253`) where the offset goes into one or the other.",
+)
+
+RAW_OPTIONS = Key(
+    "raw.options", 0,
+    load="ImportDialog.java:59, inside a static initialiser block",
+    save="Prefs.java:521, via ImportDialog.savePreferences",
+    timing=CLASS_LOAD,
+    parse=parse_int,
+    note="A packed word holding two of the dialog's four checkboxes — `WHITE_IS_ZERO` (1) "
+         "and `INTEL_BYTE_ORDER` (2) (`:27-29`, `:58-62`). **`OPEN_ALL` (4) is declared "
+         "and never stored**: `savePreferences` builds the word from the first two alone "
+         "(`:299-304`), so `Open all files in folder` resets every launch where the other "
+         "two persist. Not a `prefs.Bit` — those model the two global `prefs.options` "
+         "words, whose members each carry their own `loaded` flag; this is an ordinary "
+         "integer key one class reads.",
+)
+
 HYPERSTACK_NEW = Key(
     ".hyperstack.new", "8-bit Color 400 300 3 4 5 1",
     load="HyperStackMaker.java:19, inside run — every dispatch, not a field initialiser",

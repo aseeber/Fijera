@@ -63,16 +63,17 @@ ROWS = {r["label"]: r for r in cs.effects()}
 #: `menus.get_commands()` and fails if this and the table come apart.
 GAPS = {
     "Save": "save",
-    "Revert": "revert",
     "Quit": "quit",
     "Put Behind [tab]": "tab",
     "Startup Macros...": "startup",
 }
 
-#: The two of #305's seven that [#501](https://github.com/aseeber/PyFiji/issues/501) landed —
-#: `label -> argument`, derived against the command table beside `GAPS` in §2 so that the
-#: partition of this class's rows is asserted rather than split by hand.
-LANDED = {"Close": "close", "Close All": "close-all"}
+#: The three of #305's seven that have since landed — `label -> argument`, derived against
+#: the command table beside `GAPS` in §2 so that the partition of this class's rows is
+#: asserted rather than split by hand. `Close` and `Close All` are
+#: [#501](https://github.com/aseeber/PyFiji/issues/501)'s and `Revert` is
+#: [#510](https://github.com/aseeber/PyFiji/issues/510)'s.
+LANDED = {"Close": "close", "Close All": "close-all", "Revert": "revert"}
 
 
 # ---------------------------------------------------------------------------
@@ -90,7 +91,7 @@ def test_the_dispatch_answers_every_argument_ij1s_own_chain_does():
     equals = set(re.findall(r'cmd\.equals\("([^"]+)"\)', RUN_BODY))
     assert len(equals) == 11, "ij1's own count of equality arms"
     built = set(commands.MENU_ROWS.values())
-    assert built == {"undo", "open", "new", "close", "close-all"}
+    assert built == {"undo", "open", "new", "close", "close-all", "revert"}
     # `ij` is the one argument with no menu row, so it is in neither table and in the chain.
     assert equals == built | set(commands.NOT_TRANSCRIBED) | {"ij"}
     assert "ij" not in commands.NOT_TRANSCRIBED, (
@@ -195,9 +196,10 @@ def test_the_other_class_called_commands_is_told_apart_by_a_title_string():
 def test_the_gap_labels_are_the_command_tables_own():
     """PyFiji invents no label, asserted at the unit `MENU_GAPS` is keyed on.
 
-    Seven labels at #305 and **five** since
-    [#501](https://github.com/aseeber/PyFiji/issues/501); the two that left are derived here
-    too, out of the same table, so a row that ran cannot quietly leave both tables at once.
+    Seven labels at #305, five after [#501](https://github.com/aseeber/PyFiji/issues/501) and
+    **four** since [#510](https://github.com/aseeber/PyFiji/issues/510); the three that left
+    are derived here too, out of the same table, so a row that ran cannot quietly leave both
+    tables at once.
 
     The pairing above is re-derived out of `menus.get_commands()` rather than compared to a
     list, so a key spelled from memory fails here — which is the failure mode `Put Behind
@@ -221,7 +223,7 @@ def test_the_gap_labels_are_the_command_tables_own():
 
 
 def test_every_gap_sentence_names_exactly_one_declared_mechanism():
-    """The closed vocabulary, at this class's five remaining rows.
+    """The closed vocabulary, at this class's four remaining rows.
 
     `command_survey --check` asks this of the whole tree and would go red on a sentence naming
     nothing; what it cannot ask is that a sentence name only **one**, which is the property
@@ -236,7 +238,6 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
         named[label] = matched[0]
     assert named == {
         "Save": "IJ.saveAs",
-        "Revert": "ij.io.FileOpener",
         "Quit": "ImageJ.quit",
         "Put Behind [tab]": "IJ.selectWindow",
         "Startup Macros...": "a non-image top-level window",
@@ -247,8 +248,10 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     # line because `mechanism_named` takes the first matching pattern and the two patterns
     # share a prefix — `IJ\.selectWindow` and `IJ\.saveAs` are disjoint only because neither
     # sentence spells the other, which `tests/test_command_registry.py` asserts over the tree.
-    # Five names for five rows now. ~~*"Six names for seven rows, and the two that share one
-    # are §3.3's split"*~~ — that pair was `Close` and `Close All`, and
+    # Four names for four rows now — `Revert`'s `ij.io.FileOpener` left with
+    # [#510](https://github.com/aseeber/PyFiji/issues/510), which built the class and is the
+    # fourth entry `MECHANISM_NAMES` has retired for being paid. ~~*"Six names for seven rows,
+    # and the two that share one are §3.3's split"*~~ — that pair was `Close` and `Close All`, and
     # [#501](https://github.com/aseeber/PyFiji/issues/501) both landed them and disproved the
     # split: the save prompt `Close` was said to need is unreachable for *both*, because
     # `ImageWindow.java:426`'s leading disjunct is `ij==null`. So this class no longer has two
@@ -259,9 +262,9 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     # `FileSaver.java:55`'s `addMessage`. The count of distinct names is asserted outright
     # beside the subtraction, because the subtraction was never about which two names this
     # class happened to be filed under.
-    assert len(set(named.values())) == 5
+    assert len(set(named.values())) == 4
     assert len(set(named.values()) - {"IJ.saveAs",
-                                      "a non-image top-level window"}) == 3
+                                      "a non-image top-level window"}) == 2
     # And the two that landed are in neither table, which is the other direction of the same
     # partition: a row cannot both run and name a mechanism.
     for label in LANDED:
@@ -330,7 +333,57 @@ def test_the_terminal_raise_still_answers_an_argument_ij1_has_no_arm_for():
 
 
 # ---------------------------------------------------------------------------
-# 3. the reference's metadata, which a refusal does not erase
+# 3. `Revert`'s cell, driven — #510, and the first whole-cell comparison this file has
+# ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("which,px", [("a", "ebadac5c"), ("b", "357c575a")])
+def test_revert_reproduces_its_measured_cell_on_both_specimens(which, px, tmp_path):
+    """`docs/wayfinder/command-effects.tsv:87`, every recorded key, through the row's own arm.
+
+    The module docstring says this file is *"mostly source readings and not cell
+    comparisons"* because a refused row produces no cell.
+    [#510](https://github.com/aseeber/PyFiji/issues/510) is where one of the seven stopped
+    being refused, so this is the other kind of evidence arriving for the first time.
+
+    **Five keys and each is a different mechanism:**
+
+    * `img.px` — the digest of the *saved* file. The precondition edits pixel (0,1) after
+      saving (`command_survey.precondition`), so a revert that did nothing would leave
+      `d3ad2131`/`95e1f19c` here and a revert that re-read the file leaves these.
+    * `img.chg=1>0` — `ImagePlus.java:2329`, the last statement of `revert`.
+    * `img.ovl` and `img.thr` go to `none` because `setImage` replaced the stack and the
+      overlay wholesale, not because `revert` clears them.
+    * **`img.roi` is absent from the diff**, which is the one key that says the method did
+      something deliberate: `:2311-2314` clones the selection and `:2326` puts it back, so
+      the ROI survives a replacement that took the overlay and the threshold with it.
+    * `img.prop=none>0:e3b0c442` — a **non-null empty** property map, which is
+      `ImagePlus.setProperty`'s allocate-then-test-for-null (`:1665-1668`) reached through
+      `setImage:740` with a file that carries no `Info`. `command_survey.prop_string` could
+      not tell null from empty until this ticket.
+    """
+    from pyfiji.ij1.ij import IJ
+
+    cs.precondition(which, tmp_path / which)
+    imp = IJ.get_image()
+    before = cs.snapshot()
+    commands.Commands().run("revert")
+    after = cs.snapshot()
+    recorded = dict(cs.cell_keys(ROWS["Revert"][f"obs_{which}"]))
+    assert set(recorded) == {"img.chg", "img.px", "img.ovl", "img.thr", "img.prop"}
+    for key, want in recorded.items():
+        was, now = want.split(">")
+        assert before[key] == was, (key, before[key], was)
+        assert after[key] == now, (key, after[key], now)
+    assert after["img.px"] == px
+    # The keys the reference did **not** record are the other half of the claim: the cell is
+    # a diff, so a key it omits is a key that did not move. `img.roi` is the one that could
+    # have and did not.
+    assert after["img.roi"] == before["img.roi"] != "none"
+    assert imp.changes is False
+
+
+# ---------------------------------------------------------------------------
+# 4. the reference's metadata, which a refusal does not erase
 # ---------------------------------------------------------------------------
 
 def test_save_s_measured_cell_took_the_arm_that_needs_no_dialog():
