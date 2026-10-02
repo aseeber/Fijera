@@ -160,15 +160,20 @@ chased — a mutant no test can reach is a gap to record, not a test to invent.
 
 ## 7. What is refused, and what each refusal is waiting for
 
-Twelve named refusals across the two modules, ranked by how many rows sit behind the mechanism
-each one names:
+The named refusals across the two modules, ranked by how many rows sit behind the mechanism
+each one names. ~~*Twelve*~~ — **eleven since
+[#509](https://github.com/aseeber/PyFiji/issues/509)**, which built the display-range gate out
+of the table below. The figure is a **hand count of this table's own named items and has no
+derivation behind it**, so it is the kind that goes stale silently; `tools/port_barrier.py`'s
+pins are what actually count refusals in the tree, and they moved on the same landing.
 
 | refused | wants |
 | --- | --- |
 | `convert_stack_to_binary`, `auto_threshold_of`, `update_threshold`, the 16-bit auto arm | `AutoThresholder`'s 17 algorithms + `setAutoThreshold` |
 | `set_threshold`'s `RED_LUT`/`B&W`/`over-under` arms, the `Create new stack` branch | the threshold **display** layer (the map's 76-row mechanism) |
 | the legacy `Make Binary` dialog | the toolbar's colour state + `drawPixel` |
-| `LutApplier`'s display-range gate, `applyRGBStack` | the modal message-box host (**not** 263 rows — see below) |
+| ~~`LutApplier`'s display-range gate, `applyRGBStack`~~ — **neither refuses any more** | ~~the modal message-box host~~ (**not** 263 rows — see below) |
+| `LutApplier`'s `COLOR_RGB` single-image arm (`:43-54`) | the `ColorProcessor` contrast snapshot + the B&C window |
 | `LutApplier`'s table (`:55-102`) | `ContrastAdjuster`, `IJ.setupDialog`'s stack branch, `ip.reset(mask)` |
 | `update_color_thresholded_image`, the RGB arm | ij1's Color Threshold plugin's two image properties |
 | `create_mask` | `ImageProcessor.createMask` |
@@ -180,8 +185,22 @@ map #140's largest mechanism. Measured per arm, it is not:
 naming the family name only `IJ.error`/`IJ.showMessage` — a notice on a *failure* arm, which
 `ij.Ij.error` already answers by storing `lastErrorMessage` and logging — and that of the 26
 which ask a *question*, exactly one reaches it unconditionally on the row's own click arm. Both
-refusals in this table are on **arms of rows that already run**, so neither is waiting on 263
+refusals in that row were on **arms of rows that already run**, so neither was waiting on 263
 rows' worth of anything. `docs/wayfinder/the-mechanism-queue.md` has the measurement.
+
+**AND BOTH HAVE SINCE GONE, WHICH IS WHAT #150's PRICING PREDICTED.** `applyRGBStack` was
+built by [#194](https://github.com/aseeber/PyFiji/issues/194) — the stack branch at `:45-46`
+is `apply_rgb_stack` and it asks its question through `IJ.showMessageWithCancel`, the one
+*question* arm #150 counted. The display-range gate went with
+[#509](https://github.com/aseeber/PyFiji/issues/509), and it went for the sharper reason: it
+had never been a message-box arm at all. `LutApplier.java:37-40` is `IJ.error`, which `ij.Ij`
+has had since #92, so the refusal named a mechanism its own statement does not use and
+**sat behind this row for as long as the row existed**, counted among the 250 notices rather
+than spotted as one. Nothing in the tree compares a refusal's named mechanism against the call
+the arm actually makes — `tools/claim_audit.py` asks the adjacent question, whether a refusal
+names a *built* thing, and this one named a built thing without tripping it because the name it
+gave was the family rather than the method. That instrument is the one this row is still owed.
+What is left of `:43-54` is the single-image arm in the row below it.
 
 ## 8. What moved
 

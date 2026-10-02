@@ -13,8 +13,21 @@ Its sibling in `Image ▸ Stacks ▸ Tools `, `Insert...`, stops at `IJ.showMess
 `MENU_GAPS` entry for exactly that reason (`ij1/stack_inserter.py`). **The two rows differ
 in nothing but which of ij1's two notice calls the author reached for**, and that is the
 whole of why one of them runs here: `IJ.error` is a stored message, a Log line and a
-`Macro.abort`, and `ij1/ij.py` has all three; `IJ.showMessage` is a raw modal
-`java.awt.Dialog` and `ij.py:909-911` ruled that it has no stand-in.
+`Macro.abort`, and `ij1/ij.py` has all three; ~~*`IJ.showMessage` is a raw modal
+`java.awt.Dialog` and `ij.py:909-911` ruled that it has no stand-in*~~.
+
+**CORRECTION, [#509](https://github.com/aseeber/PyFiji/issues/509): the sibling runs too, and
+the struck clause was wrong twice over.** `ij.gui.MessageDialog` is a raw modal
+`java.awt.Dialog`; `IJ.showMessage` is a *method*, and its `ij==null` arm is
+`System.out.println(msg)` (`IJ.java:816-817`) under a javadoc at `:803` saying *Writes to the
+Java console if ImageJ is not present*. PyFiji has no `ij.ImageJ`, so the method is
+transcribed and `Insert...` runs: every arm of `StackInserter.run` that does not insert ends
+in a notice, and a notice is one line on stdout. Reading a ruling about the class as a ruling
+about the method is the defect that ticket found in thirteen call sites across seven modules,
+and this paragraph was its clearest statement — *the two rows differ in nothing but which
+notice call the author reached for* is still exactly right, and what has changed is that the
+difference no longer decides which of them runs. The citation had gone stale as well:
+`ij.py:909-911` is inside `IJ.wait` (`:897`), not a ruling about any dialog.
 
 THE CELL, AND THE TWO DIVERGENCES THAT ARE ALREADY RULED
 ========================================================

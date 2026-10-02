@@ -28,12 +28,22 @@ WHAT IS TRANSCRIBED PAST THE CELL, AND WHERE IT STOPS
 integer test, the perimeter sum and the type choice — because it is readable, testable and
 `File ▸ Save As ▸ XY Coordinates...` is the row that writes the files it reads.
 
-Two arms past it refuse, each at the first thing PyFiji does not have:
+**One arm past it refuses**, and it took [#509](https://github.com/aseeber/PyFiji/issues/509)
+to find that the other never needed to. The entry that left said:
 
-* `:24`, `IJ.showMessage("XY Reader", "Two column text file required")` — a modal message
-  box. `IJ.show_message_with_cancel` exists and this is not it: ij1's one-button
-  `MessageDialog` is a different window, and the mechanism is `command_survey`'s
-  *a modal message box*, which two `Edit ▸ Options` rows already name.
+> `:24`, `IJ.showMessage("XY Reader", "Two column text file required")` — a modal message
+> box. `IJ.show_message_with_cancel` exists and this is not it: ij1's one-button
+> `MessageDialog` is a different window, and the mechanism is `command_survey`'s
+> *a modal message box*, which two `Edit ▸ Options` rows already name.
+
+Every sentence of that is true about `ij.gui.MessageDialog` and none of it is true about
+`IJ.showMessage`, which is what `:24` calls: the method's `ij==null` arm is
+`System.out.println(msg)` (`IJ.java:816-817`). It is also the module in this ticket's sweep
+whose refusal had drifted furthest from its subject — the citation it gave, `IJ.java:1478-
+1487`, is not `showMessage` at any version this repo pins, and nothing could have caught that
+because a refusal's citation is prose. So `:24` is now a notice and a `return`, and what is
+left is:
+
 * `:45` and `:47`, `new PolygonRoi(...)`. `roi.Roi` carries the polygon family's vertices as
   **integer** tuples and derives `x/y/width/height` from them, which is
   `PolygonRoi.java:570-575`'s int branch — but the constructor is what applies it, along
@@ -50,12 +60,16 @@ from __future__ import annotations
 import math
 
 from pyfiji.ij1 import roi as roi_module
+from pyfiji.ij1.ij import IJ
 from pyfiji.ij1.shortfall import NotTranscribed
 from pyfiji.ij1.text_reader import TextReader
 
-#: `IJ.showMessage("XY Reader", ...)`, `:24` — the title and the body, declared even though
-#: the arm below refuses, for `thread_lister.WINDOW_TITLE`'s reason: a later reader finding
-#: them absent could not tell a reading from an oversight.
+#: `IJ.showMessage("XY Reader", ...)`, `:24` — the title and the body. Declared **before** the
+#: arm could use them, for `thread_lister.WINDOW_TITLE`'s reason: a later reader finding them
+#: absent could not tell a reading from an oversight. As of
+#: [#509](https://github.com/aseeber/PyFiji/issues/509) the arm passes them to
+#: `IJ.show_message`, so the habit paid for itself — the literals were already right and the
+#: landing was one statement.
 MESSAGE_TITLE = "XY Reader"
 MESSAGE_BODY = "Two column text file required"
 
@@ -144,12 +158,8 @@ class XY_Reader:                                              # noqa: N801 — i
             return                                            # :20
         height, width = ip.shape                              # :21-22
         if width != 2 or height < 3:                           # :23
-            raise NotTranscribed(
-                f"XY_Reader:24 answers a plane that is not two columns by three rows "
-                f"with IJ.showMessage({MESSAGE_TITLE!r}, {MESSAGE_BODY!r}) -- a modal "
-                "message box, which ij1 builds as a one-button ij.gui.MessageDialog "
-                "(IJ.java:1478-1487). PyFiji has IJ.show_message_with_cancel and not "
-                "that window")
+            IJ.show_message(MESSAGE_TITLE, MESSAGE_BODY)       # :24
+            return                                             # :25
         xs, ys, all_integers, length = read_columns(ip)        # :27-41
         kind = roi_type(length, len(xs))                       # :43
         vertices = (to_int_r(xs), to_int_r(ys)) if all_integers else (xs, ys)   # :44-47

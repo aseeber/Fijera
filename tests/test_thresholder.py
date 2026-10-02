@@ -724,20 +724,43 @@ def test_apply_rgb_stack_cancelled_writes_the_field_and_touches_no_slice():
         assert np.array_equal(plane, before[z]), f"slice {z + 1} untouched"
 
 
-def test_the_display_range_gate_is_click_only_and_refuses(tmp_path):
-    """`:36-42` — `IJ.error("Apply LUT", …)` under `!IJ.isMacro()`.
+def test_the_display_range_gate_is_click_only_and_errors_and_returns(tmp_path):
+    """`:36-42` — `IJ.error("Apply LUT", …)` under `!IJ.isMacro()`, **driven rather than
+    refused**.
 
-    A click on an 8-bit image whose display range is still 0..255. It refuses to the modal
-    message-box mechanism, and the guard's `!IJ.isMacro()` is why the reference never saw it:
-    every one of the 424 rows ran through `IJ.run`.
+    A click on an 8-bit image whose display range is still 0..255. The guard's `!IJ.isMacro()`
+    is why the reference never saw it: every one of the 424 rows ran through `IJ.run`.
+
+    ~~*"It refuses to the modal message-box mechanism"*~~ until
+    [#509](https://github.com/aseeber/PyFiji/issues/509), and that sentence was wrong in both
+    halves. `IJ.error` is not a message box, and it has been built since #92 — so this arm had
+    been refusing for a call the port already had, which is the one defect
+    `tools/claim_audit.py` exists to catch and the one shape it cannot see: it checks that a
+    refusal does not name a *built* thing, not that it names the thing the arm actually calls.
+
+    Graded on all four of `IJ.error`'s observables plus the `return`, because that is the
+    distinction this whole landing turns on — `IJ.show_message` writes **none** of them — and
+    because a port that routed the notice through `error` would pass every row-level assertion
+    in the suite and fail here. `tests/test_stacks_tools_rows.py` asserts the same pair from
+    the notice's side.
     """
     cs.precondition("a", tmp_path / "a")
     macro.set_options(None)
     imp = WindowManager.current_image
     imp.reset_threshold()
     imp.luts[0].min, imp.luts[0].max = 0.0, 255.0
-    with pytest.raises(NotTranscribed, match="display-range gate"):
-        lut_applier.LutApplier().apply(imp, imp.processor())
+    before = _slices(imp)
+    before_logs = len(IJ.logs)
+
+    lut_applier.LutApplier().apply(imp, imp.processor())
+
+    assert IJ.get_error_message() == lut_applier.DISPLAY_RANGE_MESSAGE, "`:37-40`"
+    assert IJ.logs[before_logs:] == [
+        f"<<error>> {lut_applier.ERROR_TITLE}: {lut_applier.DISPLAY_RANGE_MESSAGE}"]
+    assert macro.aborted(), "`IJ.error` with a title aborts (`ij.py:1453-1454`)"
+    for z, plane in enumerate(_slices(imp)):
+        assert np.array_equal(plane, before[z]), (
+            f"`:41` returns above the table, so slice {z + 1} is untouched")
 
 
 # ---------------------------------------------------------------------------

@@ -1321,7 +1321,19 @@ the ranking question by measuring that no query can derive the gate. Both took t
 **`--pane mechanism`'s *"a modal message box"* covers two classes, and only one of them is a
 mechanism.** `ij.gui.MessageDialog` — a raw modal `java.awt.Dialog` reached through
 `IJ.showMessage`, with no macro escape — is genuinely absent, and is the single row the queue
-counts. `IJ.showMessageWithCancel` is four lines over a `GenericDialog` PyFiji has had since
+counts.
+
+> **AMENDED BY [#509](https://github.com/aseeber/PyFiji/issues/509), 2026-10-02 — and it is a
+> *third* direction the input was wrong in.** The clause *"reached through `IJ.showMessage`"*
+> is where the error lived for six tickets: the class is absent, and the method that would
+> build it has an `ij==null` arm (`IJ.java:816-817`, javadoc `:803`) that a headless PyFiji
+> takes. So the queue was also over-counting by **six rows** across two names — four under
+> this one and two more under `ij.gui.ProfilePlot`, reached through the same `GelAnalyzer.show`
+> — and every one of them ran with no dialog built. The single row the queue counts today is
+> `Open Next`, through `ij.gui.YesNoCancelDialog`, whose constructor has no such arm. The
+> landing rule is still unchanged; what #509 adds to #167's lesson is that **a mechanism name
+> can be wrong about the boundary between a class and the method that reaches it**, and the
+> queue cannot tell, because a `MENU_GAPS` value is free text. `the-headless-message-box.md`. `IJ.showMessageWithCancel` is four lines over a `GenericDialog` PyFiji has had since
 #86 (`IJ.java:876-881`), and was **never in the queue at all**: it lived in three modules'
 docstrings as prose. Measured off ij1 under `jjs`, it answers **OK** under macro options with
 nothing shown — `docs/wayfinder/message-box.tsv`.

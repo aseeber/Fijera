@@ -1241,7 +1241,37 @@ POPULATION_FLOOR = 350
 #: `getRedirectStats`, `addRoiToOverlay`, `ResultsTable.update`). Every one of them is behind a
 #: selection type or an option bit the measured arm does not take, which is exactly the
 #: condition this bound exists to keep visible: a running row whose module still declines.
-ROW_EXPOSURE = 153
+#: **158 with [#509](https://github.com/aseeber/PyFiji/issues/509)**, +5 against a queue that
+#: fell by **6** — the widest this bound and the queue have ever disagreed, and the first time
+#: the disagreement is not the label/row unit split the paragraph above is about. All six
+#: labels are one label at one path, so `BACKLOG_ROWS` and this bound were counting the same
+#: six things; they differ because **one of the three modules left the population entirely**.
+#:
+#:     About This Submenu...   simple_commands   module still carries absences   +1
+#:     Select Next Lane        gel_analyzer      module still carries absences   +1
+#:     Plot Lanes              gel_analyzer      module still carries absences   +1
+#:     Re-plot Lanes           gel_analyzer      module still carries absences   +1
+#:     Label Peaks             gel_analyzer      module still carries absences   +1
+#:     Insert...               stack_inserter    module carries none any more     0
+#:
+#: `stack_inserter`'s only `BLOCK_MARKER` was the `NOT_TRANSCRIBED_SENTENCE` the refusal was
+#: built out of, and paying the mechanism deleted the sentence with the raise — so the module
+#: dropped out of `CORPUS`'s named-absence set and took its row's exposure with it. **That is
+#: the only way a landing can hold this bound down**, and it is worth naming because it is the
+#: shape every entry above predicted would be rare: `simple_commands` has 24 rows against a
+#: standing absence list and `gel_analyzer` 7, so a row leaving either of their gap tables
+#: *always* costs +1 here, however completely it was paid. A module whose last absence goes
+#: with the ticket costs nothing, and `stack_inserter` is the first in this ledger to do it.
+#:
+#: **`gel_analyzer` is now the sharpest entry this bound has, and it is the shape the bound
+#: was built for rather than a strain on it.** Its `MENU_GAPS` is **empty** — all seven rows
+#: run — while five arms of `run` still raise `NOT_TRANSCRIBED`, every one of them behind a
+#: `plotsCanvas` or a `saveNLanes` that only `plotLanes` writes. So seven labels sit on a
+#: module that declines five times and declares nothing, and the only instrument that can see
+#: it is this one. #509 found the same class disagreeing with itself in the other direction —
+#: `MENU_GAPS` naming `ij.gui.ProfilePlot` for three rows the module's own first paragraph
+#: said could not reach it — which is the reason those three rows are in this +5 at all.
+ROW_EXPOSURE = 158
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

@@ -213,13 +213,15 @@ Four things the transcription had to decide:
 2. **`openingStartupMacrosInEditor` (`:56`) is not carried**, and it is dead for this row twice
    over: its one reader is `install:112`'s `AutoRun` guard, PyFiji's `install` does not run an
    `AutoRun` macro at all, and there is no editor for the field to be about.
-3. **The bad-extension arm refuses in place rather than in `MENU_GAPS`.** `showDialog:391-393`
-   is `IJ.showMessage("Macro Installer", …)` on a file whose name ends in neither `.txt` nor
-   `.ijm`, and `ij.py`'s standing ruling is that `ij.gui.MessageDialog` is *"a raw modal
-   `java.awt.Dialog`"* with no stand-in and that `IJ.error` is not it, because `error` aborts a
-   macro where `showMessage` does not. `contrast_enhancer.NOT_TRANSCRIBED["message"]`'s shape:
-   a `MENU_GAPS` entry would price the whole row at a dialog it needs only when somebody picks
-   the wrong file.
+3. ~~**The bad-extension arm refuses in place rather than in `MENU_GAPS`.**~~ **It is
+   transcribed as of [#509](https://github.com/aseeber/PyFiji/issues/509)**, and the clause
+   that put it here is the one that landed it: *"a `MENU_GAPS` entry would price the whole row
+   at a dialog it needs only when somebody picks the wrong file"* — so when the mechanism was
+   paid there was no declaration to move. `showDialog:391-393` is `IJ.showMessage("Macro
+   Installer", …)` on a file whose name ends in neither `.txt` nor `.ijm`, and what was wrong
+   was the sentence beside it: `ij.py`'s standing ruling is about `ij.gui.MessageDialog`, and
+   `IJ.showMessage` has an `ij==null` arm that class cannot have (`IJ.java:816-817`). The
+   `IJ.error` half stands and is why the arm could not simply be redirected.
 4. **`:390`'s `getDirectory()` is read below `:388`'s `getFileName()` and the order is
    load-bearing** — `OpenDialog.getDirectory` writes the static `lastDir` on *every* call
    including one that returns null, where `getFileName` writes `lastName` only on success
@@ -234,6 +236,15 @@ module's new marker is on the row's own path and none of them is reachable from
 class: the modal message box above, a second one at `install:188-190` for a keyboard shortcut
 already in use, the toolbar block at `:166-183`, the status line at `:207-209`, the
 anonymous-name fallback at `:191-206`, and the `instance` static at `:184-187`.
+
+> **[#509](https://github.com/aseeber/PyFiji/issues/509) took the first of those six and
+> found the second was never about the box.** `showDialog:392` is transcribed. `install:188-190`
+> is still a named absence and the reason is different from the one it was filed under: the
+> notice is guarded on `shortcutsInUse != null`, and `shortcutsInUse` is a string
+> `:373-380` accumulates when a shortcut loses to an existing entry — which
+> `macro_installer.py` **returns** on without collecting. So that arm is absent because
+> nothing here builds its argument, not because nothing here can show it, and the two sites
+> had been filed under one cause for eight tickets because they shared a call.
 
 The last of those is the one worth reading. ij1 keeps the macro names on the *installer object*
 and `IJ.runPlugIn` builds a fresh one per click, so installing a second file replaces the set

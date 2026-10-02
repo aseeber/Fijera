@@ -154,53 +154,73 @@ def test_both_rows_are_registered_and_each_is_answered_by_its_own_module():
     claimed = executer._register_command_modules()
     assert claimed[INSERT] == stack_inserter.__name__
     assert claimed[MONTAGE] == stack_maker.__name__
-    assert executer.MECHANISM_GAPS[INSERT] == stack_inserter.NOT_TRANSCRIBED_SENTENCE
+    assert INSERT not in executer.MECHANISM_GAPS, "#509 moved it to MENU_ROWS"
     assert MONTAGE not in executer.MECHANISM_GAPS
 
 
-def test_the_montage_row_runs_and_the_insert_row_waits():
-    """The asymmetry this ticket is about, read off the registry rather than off prose."""
+def test_both_rows_run_now_and_the_asymmetry_they_were_filed_on_is_gone():
+    """**The finding this file was written for, read back after the mechanism landed.**
+
+    #336 filed these two as *"two rows, two classes, and two answers"* — `StackMaker` reached
+    `IJ.error`, which PyFiji had, and `StackInserter` reached `IJ.showMessage`, which it did
+    not — and said the split was *"one line of ij1"*. It was one line, and it was the wrong
+    one: the line that mattered is `IJ.java:816`'s `else System.out.println(msg)`, which
+    `showMessage` has and which made the method buildable without the dialog.
+    [#509](https://github.com/aseeber/PyFiji/issues/509) built it, and both rows now run.
+
+    What survives of #336 is the part it measured rather than reasoned: `IJ.error` and
+    `IJ.showMessage` really are different channels — the first stores, logs and aborts the
+    macro and the second does none of the three — which is why neither row could ever have
+    been landed by redirecting one call to the other. The test below still grades that.
+    """
     executer._register_command_modules()
     insert_factory, insert_arg = executer.COMMANDS[INSERT]
     montage_factory, montage_arg = executer.COMMANDS[MONTAGE]
-    assert insert_factory is executer.NeedsMechanism
-    assert not executer.is_built(insert_factory, INSERT)
+    assert insert_factory is stack_inserter.StackInserter
+    assert insert_arg == "", "IJ_Props.txt tools_04 is a bare class name"
+    assert executer.is_built(insert_factory, INSERT)
     assert montage_factory is stack_maker.StackMaker
     assert montage_arg == ""
     assert executer.is_built(montage_factory, MONTAGE)
-    with pytest.raises(NotTranscribed):
-        insert_factory().run(insert_arg)
 
 
-def test_the_insert_refusal_names_one_mechanism_the_vocabulary_already_had():
-    """**No new mechanism name.** Assembled from halves at run time rather than spelled, so
-    this file cannot be its own first hit for a sweep over the vocabulary."""
-    name = mechanism_of(stack_inserter.NOT_TRANSCRIBED_SENTENCE)
-    assert name == "a modal " + "message box"
+def test_the_notice_and_the_error_are_still_two_different_channels(capsys):
+    """The half of #336's reading that the landing did **not** overturn, graded directly.
 
-
-def test_the_class_door_says_the_row_door_and_then_names_the_site():
-    """`avi_reader._refuse`'s contract with one addition this class needs.
-
-    `MENU_GAPS` hands its value to `NeedsMechanism`, which wraps it in one sentence; the
-    class door raises that **and then** names which of the four `IJ.showMessage` calls it
-    stopped at. The prefix is what keeps the two from drifting; the tail is the thing the
-    reference's `dlg=` term cannot carry.
+    `IJ.showMessage` writes one line to stdout and touches nothing else; `IJ.error` stores the
+    message, appends a `<<error>>` log line and aborts the running macro. A port that had
+    "paid" this mechanism by routing the notice to `error` would pass every row-level
+    assertion in this file and fail here, which is what makes the distinction checkable rather
+    than argued.
     """
-    executer._register_command_modules()
-    with pytest.raises(NotTranscribed) as through_the_row:
-        executer.NeedsMechanism().run(executer.MECHANISM_GAPS[INSERT])
-    with pytest.raises(NotTranscribed) as through_the_class:
-        stack_inserter._refuse(stack_inserter.MEASURED_ARM)
-    assert str(through_the_class.value).startswith(str(through_the_row.value))
-    tail = str(through_the_class.value)[len(str(through_the_row.value)):]
-    assert f"StackInserter.java:{stack_inserter.MEASURED_ARM}" in tail
-    assert stack_inserter.MESSAGES[stack_inserter.MEASURED_ARM] in tail
+    before_logs = len(IJ.logs)
+    IJ.show_message(stack_inserter.MESSAGE_TITLE, stack_inserter.MESSAGES[57])
+    assert capsys.readouterr().out == stack_inserter.MESSAGES[57] + "\n"
+    assert len(IJ.logs) == before_logs, "a notice is not a log line"
+    assert IJ.get_error_message() is None, "a notice is not a stored error"
+    assert not macro.aborted(), "a notice does not cancel the caller's macro"
+
+
+def test_the_vocabulary_entry_survives_this_row_leaving_and_names_one_other():
+    """**No mechanism name was retired and none was added**, which is the whole bookkeeping
+    cost of this landing on this file.
+
+    The name is assembled from halves at run time rather than spelled, so this file cannot be
+    its own first hit for a sweep over the vocabulary — `tools/redaction_sweep.py`'s rule.
+    """
+    name = "a modal " + "message box"
+    assert name in dict(cs.MECHANISM_NAMES), "still a live entry"
+    live = cs.live_refusals()
+    behind = {label for label, sentence in live.items()
+              if cs.mechanism_named(sentence) == name}
+    assert INSERT not in behind
+    assert behind == {"Open Next"}, (
+        "one row, and it is ij.gui.YesNoCancelDialog's -- the class with no ij==null arm")
 
 
 def test_neither_module_declares_the_other_kind_of_row():
-    assert getattr(stack_inserter, "MENU_ROWS", None) is None
-    assert getattr(stack_inserter, "MENU_COMMAND", None) is None
+    assert getattr(stack_inserter, "MENU_GAPS", None) is None, "#509 emptied it"
+    assert stack_inserter.MENU_COMMAND is stack_inserter.StackInserter
     assert getattr(stack_maker, "MENU_GAPS", None) is None
 
 
@@ -275,42 +295,55 @@ def test_the_reference_precondition_opens_two_image_windows():
     assert survey.index('ImagePlus("second"') < survey.index('_reopen(path)')
 
 
-def test_on_the_reference_precondition_the_row_reaches_the_last_arm(tmp_path):
-    """**Fact 3, driven.** The port runs every statement of `run` down to `:57` — the id
-    list, two titles, four widgets, the dialog's macro arm, two choices read back, two
-    numbers, the type comparison — and stops on the notice. Nothing but a refusal at the
-    *last* of the four arms passes this.
+def test_on_the_reference_precondition_the_row_reaches_the_last_arm(tmp_path, capsys):
+    """**Fact 3, driven, and it is a stronger assertion than it was before #509.**
+
+    The port runs every statement of `run` down to `:57` — the id list, two titles, four
+    widgets, the dialog's macro arm, two choices read back, two numbers, the type comparison —
+    and then says *"The source and destination must be different."* and returns.
+
+    Until the mechanism landed, all four arms raised **one** sentence and the arm was
+    identifiable only because the raiser was handed a line number this module chose. Now each
+    arm emits a different line of ij1's own, so the claim *"the measured arm is `:57`"* is
+    graded against ij1's text rather than against this port's bookkeeping. That is the same
+    upgrade the reference cell cannot make: `dlg=MessageDialog[Stack Inserter]` records the
+    title all four share.
     """
     cs.precondition("a", tmp_path / "insert-a")
     suppress_dialogs()
-    with pytest.raises(NotTranscribed) as raised:
-        stack_inserter.StackInserter().run("")
-    assert f"StackInserter.java:{stack_inserter.MEASURED_ARM}" in str(raised.value)
+    stack_inserter.StackInserter().run("")
+    printed = capsys.readouterr().out
+    assert printed == stack_inserter.MESSAGES[stack_inserter.MEASURED_ARM] + "\n"
+    assert stack_inserter.MESSAGE_TITLE not in printed, "IJ.java:817 prints msg alone"
     assert len(WindowManager.get_id_list()) == 2
 
 
 @pytest.mark.parametrize("line, images", [(19, 0), (23, 1)])
-def test_the_two_early_arms_are_reachable_and_say_which_one_they_are(line, images):
+def test_the_two_early_arms_are_reachable_and_say_which_one_they_are(line, images, capsys):
     """The arms the reference did **not** take, so the module's claim that it took neither is
-    graded from both sides."""
+    graded from both sides — and each now says which it is in ij1's words.
+
+    These are also the two arms where a missing `return` would be silent: `:20` and `:24`
+    guard a `wList` that is null or one long, and falling through either reaches
+    `titles[index1]` on a list that cannot index. `_notice` cannot enforce the return the way
+    the raise it replaced did, so both are driven.
+    """
     for i in range(images):
         gray(f"w{i}", 8, 8)
     suppress_dialogs()
-    with pytest.raises(NotTranscribed) as raised:
-        stack_inserter.StackInserter().run("")
-    assert f"StackInserter.java:{line}" in str(raised.value)
+    stack_inserter.StackInserter().run("")
+    assert capsys.readouterr().out == stack_inserter.MESSAGES[line] + "\n"
 
 
-def test_the_type_arm_fires_when_the_two_choices_are_not_the_same_depth():
+def test_the_type_arm_fires_when_the_two_choices_are_not_the_same_depth(capsys):
     """`:52-54`, reached by making `titles[0]` and `titles[1]` different types and pointing
     the two choices at different windows."""
     gray("eight", 8, 8)
     gray("sixteen", 8, 8, dtype=np.uint16)
     stack_inserter._static_index2 = 1
     suppress_dialogs()
-    with pytest.raises(NotTranscribed) as raised:
-        stack_inserter.StackInserter().run("")
-    assert "StackInserter.java:53" in str(raised.value)
+    stack_inserter.StackInserter().run("")
+    assert capsys.readouterr().out == stack_inserter.MESSAGES[53] + "\n"
 
 
 # --------------------------------------------------------------------- 4. `insert` is built

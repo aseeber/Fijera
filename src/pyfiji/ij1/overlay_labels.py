@@ -182,8 +182,9 @@ def create_overlay():
     return overlay_module.duplicate(default_overlay)           # :117
 
 
-#: What the click says and what the raise says, spelled once. `gel_analyzer.MENU_GAPS`'
-#: arrangement: `NeedsMechanism.run` prints *"PyFiji has no {arg} yet"* around it, so the
+#: What the click says and what the raise says, spelled once. `simple_commands.MENU_GAPS`'
+#: arrangement -- it named `gel_analyzer.MENU_GAPS` until
+#: [#509](https://github.com/aseeber/PyFiji/issues/509) emptied that table: `NeedsMechanism.run` prints *"PyFiji has no {arg} yet"* around it, so the
 #: sentence is a bare noun phrase, and `MENU_GAPS` below and `OverlayLabels.show_dialog`
 #: both read it rather than each carrying a wording that can drift from the other.
 NOT_TRANSCRIBED = (

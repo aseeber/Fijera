@@ -6,7 +6,14 @@
 it, and `mechanism_reach.SITES` points at the two members those rows reach —
 `ProfilePlot.<init>` (`:37,46`) and `getProfile` (`:149-151`).
 [#325](https://github.com/aseeber/PyFiji/issues/325) adds a fourth row on the same name,
-`Analyze ▸ Plot Profile`, and **neither site is transcribed here**: what is here is the pair of
+`Analyze ▸ Plot Profile` — ~~*a fourth*~~ **a second since
+[#509](https://github.com/aseeber/PyFiji/issues/509)**, which found that the three rows #290
+named it for reach neither of those two sites: `GelAnalyzer.java:124-127` returns on the
+no-first-lane guard above every arm that constructs a `ProfilePlot`, so `mechanism_reach.SITES`
+was pointing at members no Gels row arrives at. The name is still carried and is still owed —
+`Plot Profile` and `Plot XY Profile` are behind it — but it has been owed by two labels rather
+than five for as long as the guard has been there. And **neither site is transcribed here**:
+what is here is the pair of
 `private static double`s the class keeps for its y-axis, because a *different* row writes them
 from a *different* submenu and that row can be read without the plotter.
 

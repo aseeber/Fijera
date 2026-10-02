@@ -661,7 +661,10 @@ BUILT_LABELS = ("Add Selection...", "Hide Overlay", "Show Overlay", "Remove Over
 #: The eight rows that refuse, `label -> mechanism`. Bare noun phrases, because
 #: `NeedsMechanism.run` says *"PyFiji has no {arg} yet"* around them; indirected through
 #: `NOT_TRANSCRIBED` so the click and any future macro door say the same words, which is
-#: `gel_analyzer.MENU_GAPS`' arrangement.
+#: `simple_commands.MENU_GAPS`' arrangement. (It read `gel_analyzer.MENU_GAPS` until
+#: [#509](https://github.com/aseeber/PyFiji/issues/509) emptied that table -- all seven of
+#: its rows run -- while the arrangement it named survives there as `NOT_TRANSCRIBED`
+#: alone, read by five arms and by no label.)
 NOT_TRANSCRIBED = {
     "image": ("ij.gui.ImageRoi, the ROI whose pixels are another image's, which "
               "Image > Overlay > Add Image... constructs from a chosen window and adds to "

@@ -183,15 +183,21 @@ which is the arrangement `edm.set_output_type` has for the three arms no built r
 NOT TRANSCRIBED, each named rather than dropped
 ===============================================
 
-  * **`equalize(imp)`'s 32-bit arm** (`:253-256`), which shows a message box and then
-    returns. `ij.py:886-889` already ruled that `ij.gui.MessageDialog` *"is a raw modal
-    `java.awt.Dialog` and genuinely has no stand-in here"*, and `ij.IJ.error` is not it:
-    `error` aborts the macro (`ij.py:855-856`) where a plain message box does not, and this
-    arm's caller carries on to redraw the image. So the arm refuses by naming the dialog —
-    `NOT_TRANSCRIBED["message"]`, the mechanism `command_survey.MECHANISM_NAMES` already
-    declares as *"a modal message box"*. **It is a raise at the site and not an entry in
-    `MENU_GAPS`**, which would price the whole row at a dialog it only needs on one of four
-    pixel types; `rank_filters.set_display_range` argues that choice in the same words.
+  * ~~**`equalize(imp)`'s 32-bit arm** (`:253-256`), which shows a message box and then
+    returns.~~ **Built by [#509](https://github.com/aseeber/PyFiji/issues/509)**, and the
+    old entry is worth keeping as a refuted one because it was wrong in a way only the fix
+    makes visible. It read: *"`ij.py:886-889` already ruled that `ij.gui.MessageDialog` is a
+    raw modal `java.awt.Dialog` and genuinely has no stand-in here, and `ij.IJ.error` is not
+    it: `error` aborts the macro where a plain message box does not, and this arm's caller
+    carries on to redraw the image."* The `IJ.error` half is exactly right and is why the arm
+    could not be redirected. The `MessageDialog` half quoted a ruling about a **class** and
+    applied it to a **method**: `IJ.showMessage`'s `ij==null` arm (`IJ.java:816-817`) is a
+    `System.out.println`, so a headless PyFiji does neither of the three things `error` does
+    and the caller carries on exactly as the entry said it should. The decision this entry
+    *did* get right survives unchanged and is now cheap rather than principled: **it was a
+    raise at the site and not an entry in `MENU_GAPS`**, so when the mechanism landed the row
+    needed no re-declaration at all. `rank_filters.set_display_range` argues that choice in
+    the same words, and this is the first time it has been read back after a landing.
   * **The clipboard's paste state** (`:27`). `image_plus.trim_processor`'s docstring
     already ruled on it: *"`Roi.getPasteMode` needs the clipboard PyFiji has no
     `Edit ▸ Paste` for."* Nothing here can be in a paste, so the call is absent rather
@@ -217,6 +223,12 @@ from pyfiji.ij1.measurements import MIN_MAX, MODE
 #: **The base class and not a subclass of it** — `rank_filters`' ruling, for its reason:
 #: `tests/test_refusal_hierarchy.py` keeps a closed list of the modules that narrow the
 #: sentence, and nothing catches a contrast refusal specifically.
+#:
+#: **This module raises nothing as of
+#: [#509](https://github.com/aseeber/PyFiji/issues/509)** — its one `raise` was the 32-bit
+#: notice — and the alias is kept rather than deleted with it, because the ruling above is
+#: about which *class* this module would use and that question outlives the one site that
+#: asked it. `tests/test_refusal_hierarchy.py` reads the name, not a raise.
 NotTranscribed = shortfall.NotTranscribed
 
 #: `:10`, `static final double defaultSaturated = 0.35`. The dialog's opening value and
@@ -242,25 +254,26 @@ def g_equalize() -> bool:
     return _g_equalize
 
 
-NOT_TRANSCRIBED = {
-    "message": (
-        "a modal message box, which `Equalize histogram` needs on a 32-bit image and on "
-        "no other type: ContrastEnhancer.java:254 is IJ.showMessage(\"Contrast "
-        "Enhancer\", \"Equalization of 32-bit images not supported.\") and then a return, "
-        "so the row has to say no and carry on. ij.gui.MessageDialog is a raw modal "
-        "java.awt.Dialog (ij.py's showMessage ruling) and IJ.error is not it, because "
-        "error aborts the macro where showMessage does not"),
-}
+#: `equalize`'s 32-bit notice, `ContrastEnhancer.java:254`. The title is the class's name with
+#: a space and the body carries ij1's full stop, which the old refusal sentence quoted and
+#: nothing executed; these are the literals `IJ.show_message` is handed now.
+MESSAGE_TITLE = "Contrast Enhancer"
+MESSAGE_32_BIT = "Equalization of 32-bit images not supported."
 
-
-def _refuse(key: str):
-    """One raiser, so the class door and the row door say the same sentence.
-
-    `rank_filters._refuse`'s contract, repeated here for its reason: `MENU_GAPS` hands its
-    value to `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, and a second
-    spelling inside the method body is how the two drift.
-    """
-    raise NotTranscribed(f"PyFiji has no {NOT_TRANSCRIBED[key]} yet")
+# **`NOT_TRANSCRIBED` and `_refuse` are gone**, removed by
+# [#509](https://github.com/aseeber/PyFiji/issues/509). The table held one key and the raiser
+# had one caller, and the sentence was:
+#
+#     a modal message box, which `Equalize histogram` needs on a 32-bit image and on no other
+#     type: ContrastEnhancer.java:254 is IJ.showMessage("Contrast Enhancer", "Equalization of
+#     32-bit images not supported.") and then a return, so the row has to say no and carry on.
+#     ij.gui.MessageDialog is a raw modal java.awt.Dialog (ij.py's showMessage ruling) and
+#     IJ.error is not it, because error aborts the macro where showMessage does not
+#
+# Every clause of it is still true except the one that decided the arm. *"ij.py's showMessage
+# ruling"* was a ruling about `ij.gui.MessageDialog`, which is still absent; `IJ.showMessage`
+# is a different thing and has an `ij==null` arm (`IJ.java:816-817`). So the arm **says no and
+# carries on**, which is what the sentence itself said it had to do.
 
 
 class ContrastEnhancer:
@@ -793,8 +806,9 @@ class ContrastEnhancer:
         from pyfiji.ij1 import image_statistics, image_stack
         from pyfiji.ij1.ij import IJ
 
-        if imp.bit_depth() == 32:                               # :253-256
-            _refuse("message")
+        if imp.bit_depth() == 32:                               # :253
+            IJ.show_message(MESSAGE_TITLE, MESSAGE_32_BIT)      # :254
+            return                                              # :255
         self.classic_equalization = IJ.alt_key_down()           # :257
         histogram = None                                        # :258
         if self.use_stack_histogram:                            # :259-264

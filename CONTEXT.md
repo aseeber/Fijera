@@ -4101,6 +4101,15 @@ Three things generalise.
   and `showMessageWithCancel`, one absent and one four lines long, and the queue's ranking
   cannot tell them apart. `tools/mechanism_reach.py` already holds them as two sites of one
   name, which is the vocabulary the split needs and the reason the split is cheap.
+  **[#509](https://github.com/aseeber/PyFiji/issues/509) found the sharper form of this and it
+  is not about two mechanisms, it is about one name straddling a class and the method that
+  reaches it.** `IJ.showMessage` builds `ij.gui.MessageDialog` *only when there is an
+  application* — `IJ.java:816-817` is `else System.out.println(msg)` — so thirteen call sites
+  across seven modules were refusing for a class because they had read a ruling about the
+  class as a ruling about the method, one of them by quoting a module that had quoted
+  `ij.py`. Six rows ran the day the method was transcribed and no dialog was built. The
+  caution to carry forward: **a refusal that names a class must be raised where the class is
+  constructed**, not where a method that might construct it is called.
 
 `docs/wayfinder/the-message-box.md`, `docs/wayfinder/message-box.tsv`, ADR 0014's #167
 addendum.

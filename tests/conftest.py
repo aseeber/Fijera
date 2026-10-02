@@ -622,13 +622,33 @@ def sample_row_state():
     fixture in `conftest.py` runs for every test in the suite, and `prefs.reset()` after
     each of 1400 tests is a different suite. The two files that want it declare a
     one-line autouse fixture that requests this one.
+
+    **`IJ.error`'s other two observables joined the list with
+    [#509](https://github.com/aseeber/PyFiji/issues/509)**, and the shape of the gap is the
+    finding rather than the fix. `IJ.error` writes *four* process-wide things —
+    `logs.append` (`ij.py:1450`), `last_error_message` (`:1449`), `macro.abort()` (`:1454`)
+    and, on the arms that beep, `beeps` — and this fixture put back exactly the two that
+    accumulate. The two it missed are the two a *notice* is graded against: #509 built
+    `IJ.show_message` as the channel that writes **none** of the four, so every assertion
+    distinguishing the notice from the error reads `macro.aborted()` and
+    `get_error_message()`, and both had been inherited rather than established. Seven tests
+    across three files passed alone and failed in the suite for it.
+
+    **Both ends, not just teardown**, which is the half that actually closes it: a
+    teardown-only reset protects the file *after* a requesting file and cannot protect a
+    requesting file's own first test from the ~hundreds of files that never request this
+    one. `macro.reset_abort` exists for this (`macro.py:111-115`, *"so a test cannot leave
+    it set for the next one"*) and `get_error_message` drains as it reads (`:1468-1470`),
+    which is why the mailbox is emptied by reading it rather than by assignment.
     """
-    from pyfiji.ij1 import image_plus, prefs
+    from pyfiji.ij1 import image_plus, macro, prefs
     from pyfiji.ij1.ij import IJ
     from pyfiji.ij1.undo import NOTHING, Undo
     from pyfiji.ij1.window_manager import WindowManager
 
     saved_listener = image_plus.show_listener
+    macro.reset_abort()
+    IJ.get_error_message()
     yield
     image_plus.show_listener = saved_listener
     image_plus.reset_clipboard()
@@ -636,6 +656,8 @@ def sample_row_state():
     Undo.setup(NOTHING, None)
     IJ.logs.clear()
     IJ.beeps = 0
+    macro.reset_abort()
+    IJ.get_error_message()
     prefs.reset()
 
 

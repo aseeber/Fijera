@@ -56,11 +56,24 @@ is it — this row is its first caller, and its sibling `sortNumerically` had be
 there since `File > Import > Image Sequence...`.
 
 What is not built is the box. `ij.gui.YesNoCancelDialog` is a raw modal `java.awt.Dialog`
-(`YesNoCancelDialog.java:8`) and, unlike `IJ.showMessage`, it has no default to accept: three
-buttons, and the answer decides whether a file is written, replaced or left alone. So this
-row joins the `a modal message box` queue — the mechanism's third declared site
-(`tools/mechanism_reach.py:484`) and the first row to reach it through that site rather than
-through `MessageDialog`.
+(`YesNoCancelDialog.java:8`): three buttons, and the answer decides whether a file is written,
+replaced or left alone. So this row joins the `a modal message box` queue — the mechanism's
+third declared site (`tools/mechanism_reach.py:484`) and the first row to reach it through
+that site rather than through `MessageDialog`.
+
+**And since [#509](https://github.com/aseeber/PyFiji/issues/509) it is the *only* row left in
+that queue, which is the sharpest statement this module can make about what it is waiting
+for.** That ticket built `IJ.showMessage` and the entry's other three labels ran, because
+`IJ.java:816-817` is `else System.out.println(msg)` under a javadoc promising it (`:803`) and
+a headless PyFiji is the `ij==null` case. `YesNoCancelDialog` has no such arm: its constructor
+is unconditional at `NextImageOpener.java:92`, it takes `imp0.getWindow()` rather than the
+application as its parent, and there is no answer to print — the three buttons are the
+return value. The clause above that read *"unlike `IJ.showMessage`, it has no default to
+accept"* named the right difference for the wrong reason; the difference that decides it is
+not the number of buttons, it is that one method has a headless arm written into ij1 and the
+other has none. **The queue did not split.** `docs/wayfinder/the-message-box.md` §8 declined a
+split on the arithmetic that the queue holds one row under that name, and three labels landing
+is what made that true again rather than an argument for renaming what is left.
 
 **The refusal is at `:92` and not at `:42`**, and both arms are here: `:42` is `IJ.error`
 with a title, which is a stored message, a log line and a `Macro.abort`, and this port has
@@ -118,20 +131,30 @@ LONG_TITLE = 22
 #: `tests/test_command_registry.py`'s disjointness assertion has exactly one
 #: `MECHANISM_NAMES` entry to match; which of `open`'s statements it stopped on is the class
 #: door's to say and the module docstring's to argue.
+#:
+#: **Reworded by [#509](https://github.com/aseeber/PyFiji/issues/509)** so that it names a
+#: class rather than a method: `IJ.showMessage` is built and the sentence must not read as a
+#: claim about it. The distinguishing clause is now ij1's own fork and not a count of buttons.
 NOT_TRANSCRIBED_SENTENCE = (
     "modal message box for the three-button save prompt NextImageOpener.open:92 raises over "
     "an image whose changes flag is set -- ij.gui.YesNoCancelDialog is a raw java.awt.Dialog "
-    "with nothing here to draw it, and unlike a notice it has no default to accept: its "
-    "three answers write the file, discard it, or stop the row")
+    "with nothing here to draw it, and its constructor has no ij==null arm of the kind "
+    "IJ.java:816 gives a one-button notice: its three answers write the file, discard it, "
+    "or stop the row")
 
 
 def _refuse(title):
     """The one raiser, taking the message ij1 would have shown.
 
-    `stack_inserter._refuse`'s contract: `MENU_GAPS` hands `NOT_TRANSCRIBED_SENTENCE` to
+    `avi_reader._refuse`'s contract: `MENU_GAPS` hands `NOT_TRANSCRIBED_SENTENCE` to
     `NeedsMechanism`, which wraps it in *"PyFiji has no ... yet"*, so a second spelling inside
     the method body is how the two drift. What differs between a run and a run is the image's
     title, and that is data.
+
+    (The citation read `stack_inserter._refuse` until
+    [#509](https://github.com/aseeber/PyFiji/issues/509), which built that module's mechanism
+    and deleted its raiser. `avi_reader` is the same shape and is the one `stack_inserter` had
+    cited in turn.)
     """
     raise NotTranscribed(
         f"PyFiji has no {NOT_TRANSCRIBED_SENTENCE} yet — "

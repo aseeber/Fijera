@@ -1702,7 +1702,16 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # **Its sibling row on the same commit contributes nothing here**, which is the
             # other half of the reading: the same submenu, the same tier, and a class that
             # runs has no ruling to owe.
-            "Stack" + "Inserter.run",
+            #
+            # **GONE with [#509](https://github.com/aseeber/PyFiji/issues/509)**, and the
+            # entry's own last sentence is why: that row runs now, so it has no ruling to owe
+            # either. The departure is one of two on that ticket and the pair is worth reading
+            # together — `IJ.` + `showMessage` left as well, from
+            # `next_image_opener.NOT_TRANSCRIBED_SENTENCE`, which had been *distinguishing*
+            # itself from the method rather than waiting on it. So this set shed one name
+            # because a row landed and one because a sentence that cited a built method was
+            # rewritten not to, which are the two halves of its own rule arriving on one
+            # commit. 71 -> 70.
             # **#334's one, and it is the answer to the assertion directly below this
             # literal.** That assertion says `Printer.` + `print` is absent *because
             # `ij1/printer.py` renamed the method around a Python builtin*. `Next` +
