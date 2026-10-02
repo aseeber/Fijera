@@ -209,9 +209,17 @@ def test_this_mechanism_already_had_two_classes_so_the_row_costs_the_vocabulary_
     A row whose sentence named a mechanism `MECHANISM_NAMES` had not got would make
     `tools/command_survey.py --check` red; this one names the entry #290 added.
 
-    **Five labels over five sentences, and the rows doc says both.** #431 got exactly this
-    pair wrong by treating the smaller as the larger, so the two are counted separately here
-    and the document is told to read them off this test rather than off a comment.
+    ~~**Five labels over five sentences, and the rows doc says both.**~~ **Two over two since
+    [#509](https://github.com/aseeber/PyFiji/issues/509)**, which took `Analyze ▸ Gels`' three
+    out without paying this mechanism at all: `GelAnalyzer.java:124-127` returns on the
+    no-first-lane guard above every arm that would construct a `ProfilePlot`, so #290 had
+    filed three rows behind a class none of them reaches. The labels and the sentences are
+    still counted separately — #431 got exactly this pair wrong by treating the smaller as the
+    larger — and the document still reads them off this test rather than off a comment.
+
+    **The count stayed honest through a departure because it is derived**, which is the
+    property that matters here: nothing in this test names the three that left, so the set
+    below shrank by re-deriving rather than by being edited down to fit.
     """
     sys.path.insert(0, str(ROOT / "tools"))
     import command_survey  # noqa: E402
@@ -222,9 +230,10 @@ def test_this_mechanism_already_had_two_classes_so_the_row_costs_the_vocabulary_
             if outcome is executer.NeedsMechanism
             and "ij.gui.ProfilePlot" in str(detail)}
     assert LABEL in live
-    # `Plot Profile` (#325), `Analyze ▸ Gels`' three (#290), and this one.
-    assert set(live) == {LABEL, "Plot Profile", "Plot Lanes", "Re-plot Lanes", "Label Peaks"}
-    assert len(set(live.values())) == 5, "five labels, five sentences — not a shared one"
+    # `Plot Profile` (#325) and this one. `Analyze ▸ Gels`' three were here from #290 until
+    # #509, and they left because they were never behind this class.
+    assert set(live) == {LABEL, "Plot Profile"}
+    assert len(set(live.values())) == 2, "two labels, two sentences — not a shared one"
 
 
 # ===========================================================================

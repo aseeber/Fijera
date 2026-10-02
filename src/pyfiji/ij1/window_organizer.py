@@ -86,8 +86,13 @@ NOT TRANSCRIBED, and each for its own reason
 * **The unfrozen-plot guard** (`:42-45`), `IJ.error("Tile", "Unfrozen plot windows cannot
   be tiled.")`. Its test is `win instanceof PlotWindow`, and PyFiji has no `ij.gui.PlotWindow`
   — no window it can hand `tile_windows` can satisfy it. Unreachable rather than skipped,
-  which is why it is a comment: `ij.gui.ProfilePlot` is already the mechanism three rows
-  wait on and this is the window class behind it.
+  which is why it is a comment: `ij.gui.ProfilePlot` is already the mechanism ~~three~~ **two**
+  rows wait on and this is the window class behind it.
+  [#509](https://github.com/aseeber/PyFiji/issues/509) took `Analyze ▸ Gels`' three off that
+  name without paying it — they return at `GelAnalyzer.java:124-127` above every arm that
+  constructs a plotter — and added none, so the count fell by three and rose by nothing. The
+  two left are `Plot Profile` and `Plot XY Profile`; the argument here does not depend on how
+  many there are, only that the name is live and this is the window class behind it.
 * **`win.getImagePlus()`** (`:117`, `:160`), whose only use at both sites is the
   `setIJMenuBar` above. Not adding it keeps the window protocol at twelve methods.
 """

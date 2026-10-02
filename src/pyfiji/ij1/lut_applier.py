@@ -73,6 +73,17 @@ RGB_STACK_QUESTION = ("Apply brightness and contrast settings\n"
                       "to all {n} slices in the stack?\n \n"
                       "NOTE: There is no Undo for this operation.")
 
+#: `:37-40`'s `IJ.error`, title and body. Four source lines concatenated into one string with
+#: three embedded newlines and **no** `"\n \n"` paragraph break, which is the difference
+#: between this message and the one above: ij1 spaces a *question* and runs a *notice*
+#: together. Named as of [#509](https://github.com/aseeber/PyFiji/issues/509), which replaced
+#: the raise that had been quoting them in a refusal sentence with the call itself.
+ERROR_TITLE = "Apply LUT"
+DISPLAY_RANGE_MESSAGE = ("The display range must first be updated\n"
+                         "using Image>Adjust>Brightness/Contrast\n"
+                         "or threshold levels defined using\n"
+                         "Image>Adjust>Threshold.")
+
 
 class LutApplier:
     """`ij.plugin.filter.LutApplier`, `:12-130` — a `PlugInFilter` with three fields."""
@@ -164,11 +175,19 @@ class LutApplier:
         self.min = int(imp.display_range()[0])               # :33
         self.max = int(imp.display_range()[1])               # :34
         depth = imp.bit_depth()                              # :35
+        # **This refused until [#509](https://github.com/aseeber/PyFiji/issues/509), and its
+        # own sentence named the wrong call.** It read: *"`IJ.error("Apply LUT", "The display
+        # range must first be updated…")`. A click-only path (the guard is `!IJ.isMacro()`),
+        # and PyFiji has no modal message box."* `IJ.error` is not a message box and has been
+        # built since #92 — it stores, logs and aborts the macro (`ij.py:1392-1454`) — so the
+        # clause was false before that ticket and false in a second way after it. Found by the
+        # sweep for stale `showMessage` prose rather than by anything looking at this arm,
+        # which is what a refusal citing a mechanism it does not use looks like from outside.
+        # Unreachable on every measured path: `tools/command_effects.js` drives all 422 rows
+        # through `IJ.run`, so `is_macro()` is true and this guard is false for all of them.
         if not IJ.is_macro() and depth in (8, 24) and self.min == 0 and self.max == 255:
-            raise NotTranscribed(                            # :36-42
-                "LutApplier.apply's display-range gate (:36-42) — IJ.error(\"Apply LUT\", "
-                "\"The display range must first be updated…\"). A click-only path (the "
-                "guard is `!IJ.isMacro()`), and PyFiji has no modal message box.")
+            IJ.error(ERROR_TITLE, DISPLAY_RANGE_MESSAGE)     # :37-40
+            return                                           # :41
         if imp.image_type == COLOR_RGB:                      # :43-54
             # **`applyRGBStack` is no longer part of what this refuses**, and #194 is why:
             # `:45-46`'s branch is built and named below. What is left of `:43-54` is the

@@ -2128,9 +2128,52 @@ WITNESS = ("FileSaver", "saveAsRaw", "refuses")
 #: `docs/wayfinder/z-axis-profile-reference.tsv`, where 78 gated cells became compared ones.
 #: A ticket whose evidence is entirely outside this file is exactly what a *model* change
 #: looks like from here.
+#: **262/295/97 -> 262/292/94 WITH [#509](https://github.com/aseeber/PyFiji/issues/509),
+#: AND IT IS THE FIRST ENTRY IN THIS LEDGER WHERE BOTH REFUSAL PINS FALL AND NEITHER FALLS
+#: BY THE NUMBER OF SITES PAID.** Thirteen `IJ.showMessage` call sites in seven modules stopped
+#: refusing and these two numbers moved by 3 and 3, which is not a coincidence to shrug at —
+#: it is the blind spot the #327 entry two hundred lines up predicted, measured from the
+#: paying side for the first time:
+#:
+#:     -1 def, -1 whole body   contrast_enhancer._refuse
+#:     -1 def, -1 whole body   stack_inserter._refuse
+#:     -1 def, -1 whole body   gel_analyzer.GelAnalyzer.show
+#:     -1 def                  macro_installer.show_dialog  (its only raise; not whole-body)
+#:     +1 def                  ij.Ij.show_message           (raises; not whole-body)
+#:
+#:     0 either way            contrast_enhancer.equalize, stack_inserter.run x4,
+#:                             xy_reader.XY_Reader.run, lut_editor.LUT_Editor.run x3,
+#:                             lut_applier.LutApplier.apply
+#:
+#: **Ten of the thirteen sites are invisible here, and for two different reasons.** Seven
+#: declined by *calling* a helper (`_refuse(19)`, `self.show(msg)`) rather than raising, which
+#: is the ledger entry at `:2113-2130` exactly — *"a function can stop a caller dead and be
+#: invisible to both counts, because it calls `_refuse` rather than raising"* — and that
+#: entry was written about functions this file cannot see **refuse**; this is the first time
+#: it has been checked on functions it cannot see **stop** refusing. The other three are
+#: `def`s with more than one raise (`xy_reader.run` kept its `PolygonRoi` raise,
+#: `lut_editor.run` kept two `PANEL_ABSENT` raises, `lut_applier.apply` kept seven), so the
+#: `def` goes on counting at full weight while a third of its refusal surface leaves.
+#:
+#: **The one addition is the whole ticket.** `ij.Ij.show_message` raises on
+#: `_has_application()` and prints otherwise, so the port now declines *later*, in one place
+#: instead of thirteen, and on a narrower condition. `REFUSING_DEFS` can see that a `def` was
+#: added and cannot see that it replaced thirteen; `WHOLE_BODY_REFUSALS` can see that it is
+#: not an address and cannot see what it is instead. Both are right and neither is the
+#: finding.
+#:
+#: Two more facts, for the same reason the entry above spent its length on this:
+#:
+#: * `simple_commands.SimpleCommands.refuse` is **still** a whole-body refusal and still
+#:   counted, because eleven other arms call it; what left is two of its thirteen callers
+#:   (`about_plugins_help` and `show_missing_plugins_message`), and a pin on `def`s cannot
+#:   see a caller leave.
+#: * `MODULES` is unmoved at 262 because no module was added or removed — this landing is
+#:   edits inside eight existing files, which is what paying a *method* rather than a class
+#:   looks like from here, and is the opposite of the shape the #327 entry predicted.
 MODULES = 262               # .py files under src/pyfiji that parse
-REFUSING_DEFS = 295         # defs with a reachable-in-body `raise NotTranscribed`
-WHOLE_BODY_REFUSALS = 97    # of those, the ones `claim_audit.refusing_functions` also sees
+REFUSING_DEFS = 292         # defs with a reachable-in-body `raise NotTranscribed`
+WHOLE_BODY_REFUSALS = 94    # of those, the ones `claim_audit.refusing_functions` also sees
 
 
 # --------------------------------------------------------------------------- the graph

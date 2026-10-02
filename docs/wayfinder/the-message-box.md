@@ -100,6 +100,15 @@ box"* stands at **one** row. That row is `ij.plugin.SimpleCommands`' `IJ.showMes
 builds an `ij.gui.MessageDialog` — a raw modal `java.awt.Dialog` with no macro escape, and
 genuinely absent. `IJ.showMessageWithCancel` was never in the queue at all.
 
+> **CORRECTED BY [#509](https://github.com/aseeber/PyFiji/issues/509), 2026-10-02.** The entry
+> stands at one row again and it is a different one: `Open Next`, through
+> `ij.gui.YesNoCancelDialog`. The sentence above is wrong in one word and this page spent §8
+> arguing from it. `ij.gui.MessageDialog` is genuinely absent and `IJ.showMessage` is **not
+> that class** — `IJ.java:816-817` is `else System.out.println(msg)` under a javadoc at `:803`
+> promising exactly that, so a headless PyFiji writes the line and the three rows filed here
+> ran. §8's refusal to split was right and is now right for a second reason; see §8's own
+> note. `the-headless-message-box.md` is the whole of it.
+
 So one mechanism name covers two classes, and only one of them is a mechanism.
 `tools/mechanism_reach.py` already holds both as separate sites of one name
 (`QUESTION_SITES`), which is the vocabulary the split needs.
@@ -179,6 +188,18 @@ hard part of this harness — the `Run$_167` thread-name gate that makes `Macro.
 non-null at all — would have had to be duplicated for two rows measuring the same call.
 
 ### The mechanism queue does not split, and §5's caution stands anyway
+
+> **RE-CHECKED BY [#509](https://github.com/aseeber/PyFiji/issues/509), 2026-10-02, and the
+> answer held through the one thing that could have broken it.** This section's reason is
+> *arithmetic over a one-row queue*, and between #194 and #509 the entry grew to **four**
+> labels — so for four tickets the argument below was being quoted while its premise was
+> false. #509 took three of the four out by building `IJ.showMessage`, and the entry is at one
+> row again. Two things were therefore re-derived rather than assumed: the `SITES` set already
+> lists `("ij.gui.YesNoCancelDialog", "<init>")`, so a rename moves no site; and
+> `mechanism_reach.DERIVES` pins three labels through `IJ.showMessageWithCancel`, which is
+> **built** and is not `YesNoCancelDialog`, so a rename orphans three citations and the clause
+> that checks them. The queue did not split, and *the reason to split expired by being paid
+> rather than by being argued*.
 
 §5 asks whether *"a modal message box"* should split, since it names two classes and only
 one is a mechanism. It should not, and the reason is arithmetic: the queue is a queue of

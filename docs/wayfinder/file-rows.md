@@ -104,6 +104,17 @@ three answers, and they write the file, discard it, or stop the row. So the row 
 that looked like one absent widget is two, filed together because both are a raw modal dialog —
 and the site list said so before any row arrived to prove it.
 
+> **CORRECTED BY [#509](https://github.com/aseeber/PyFiji/issues/509), 2026-10-02 — and this
+> row is now the entry's only label.** The other three left, because `IJ.showMessage` is not
+> `ij.gui.MessageDialog`: `IJ.java:816-817` is `else System.out.println(msg)` under a javadoc
+> promising it at `:803`, so a headless PyFiji takes that arm. **The clause above named the
+> right difference for the wrong reason.** It is not the number of buttons or the absence of a
+> default — `showMessage` has no default either, it has a *headless arm*, written into ij1 at
+> a line `YesNoCancelDialog`'s constructor has no equivalent of. The queue did **not** split:
+> `the-message-box.md` §8 declined a split in #194 on the arithmetic that the entry holds one
+> row, and three labels landing made that true again rather than making a rename worth doing.
+> `next_image_opener.NOT_TRANSCRIBED_SENTENCE` carries the corrected distinction.
+
 **The class's other refusal is built.** `:42` is `IJ.error("Next Image", ...)` with a title,
 which is a stored message, a log line and a `Macro.abort`, and `ij1/ij.py` has all three — so
 an image with no file behind it is answered here exactly as ij1 answers it. The split inside

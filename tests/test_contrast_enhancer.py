@@ -362,29 +362,39 @@ def test_set_process_stack_also_turns_normalisation_on(monkeypatch):
 # Tier 3 — the named absences
 # ---------------------------------------------------------------------------
 
-def test_equalize_refuses_on_a_thirty_two_bit_image_and_on_no_other_type():
+def test_equalize_notices_on_a_thirty_two_bit_image_and_on_no_other_type(capsys):
     """`:253-256`, the one arm that would have put a window on somebody's desktop.
 
-    `IJ.showMessage` is a raw modal `java.awt.Dialog` and PyFiji has no stand-in, so the
-    arm refuses by naming the message box. **The refusal is on one pixel type**, which is
-    why it is a raise at the site and not an entry in `MENU_GAPS`: the row runs on the
-    other three, and pricing the whole row at a dialog would have been a lie about it.
+    **It used to refuse and the refusal named the wrong thing.** The old sentence here was
+    *"`IJ.showMessage` is a raw modal `java.awt.Dialog` and PyFiji has no stand-in, so the arm
+    refuses by naming the message box"* — a ruling about `ij.gui.MessageDialog` applied to a
+    method that has an `ij==null` arm. `IJ.java:816-817` is `System.out.println(msg)`, so
+    [#509](https://github.com/aseeber/PyFiji/issues/509) transcribed the arm and this test now
+    grades the line it writes.
+
+    **The refusal was on one pixel type**, which is why it was a raise at the site and not an
+    entry in `MENU_GAPS` — and that choice is what made the landing free: there was no
+    declaration to move. The row ran on the other three before and runs on all four now.
 
     And the processor door has no such guard (`:300-302`), so a 32-bit plane handed
-    straight to `equalize_ip` is *inert* rather than refused — the table is built and
+    straight to `equalize_ip` is *inert* rather than noticed — the table is built and
     `FloatProcessor.applyTable` is an empty body.
     """
     from pyfiji.ij1 import image_plus
 
     thirty_two = image_plus.ImagePlus.from_array("f", ces.build("f32")[0])
-    with pytest.raises(NotTranscribed) as caught:
-        ce.ContrastEnhancer().equalize(thirty_two)
-    assert "a modal message box" in str(caught.value)
-    assert "ContrastEnhancer.java:254" in str(caught.value)
+    before = np.array(thirty_two.processor().pixels, copy=True)
+    ce.ContrastEnhancer().equalize(thirty_two)
+    assert capsys.readouterr().out == ce.MESSAGE_32_BIT + "\n"
+    assert ce.MESSAGE_TITLE not in ce.MESSAGE_32_BIT, "IJ.java:817 prints msg alone"
+    assert np.array_equal(thirty_two.processor().pixels, before), (
+        ":255's return — the notice is followed by nothing, which is the half of this arm "
+        "a raise could not distinguish from a notice that carried on")
 
     for name in ("spike8", "narrow16", "rgb"):
         imp = image_plus.ImagePlus.from_array(name, ces.build(name)[0])
-        ce.ContrastEnhancer().equalize(imp)      # no raise on the other three types
+        ce.ContrastEnhancer().equalize(imp)      # no notice on the other three types
+    assert capsys.readouterr().out == "", "the guard is on 32-bit and on nothing else"
 
     before = np.array(ces.build("f32")[0], copy=True)
     plane = ce.ContrastEnhancer().equalize_ip(ces._plane_of("f32"))

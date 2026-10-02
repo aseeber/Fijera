@@ -210,12 +210,24 @@ def test_neither_mechanism_is_new_vocabulary():
     # loop** — the first of the five to ask for `length` profiles rather than one, and the
     # only one whose refusal is one statement below a write to the user's image.
     #
-    # So the mechanism's five rows are three classes and five sentences, and paying it
-    # reaches all five: four go green and `Label Peaks` does not, because its own sentence
-    # says it wants *the mechanism and then a mouse*.
-    # `docs/wayfinder/stack-plotter-rows.md` §9 is that row's account.
-    assert set(by_mechanism["ij.gui.ProfilePlot"]) == {
-        "Plot Lanes", "Re-plot Lanes", "Label Peaks", "Plot Profile", "Plot XY Profile"}
+    # So the mechanism's five rows were three classes and five sentences.
+    # `docs/wayfinder/stack-plotter-rows.md` §9 is `Plot XY Profile`'s account.
+    #
+    # **Then three of the five left without the mechanism being paid, which is the one
+    # direction this whole-set assertion had never been written for.**
+    # [#509](https://github.com/aseeber/PyFiji/issues/509) found that
+    # `Analyze ▸ Gels`' `Plot Lanes`, `Re-plot Lanes` and `Label Peaks` never reached
+    # `ProfilePlot` at all: #290 filed them here, but `GelAnalyzer.java:124-127` returns on
+    # the no-first-lane guard above every arm that constructs one, so all three ended in the
+    # `showMessage` notice and the arms that want the plotter are below a `return` no row of
+    # the 422 gets past. `gel_analyzer.py`'s own first paragraph had said so for ten tickets
+    # while its `MENU_GAPS` forty lines down said otherwise.
+    #
+    # The two that remain are the two whose refusals really are the constructor, and they are
+    # two classes rather than one. Still a whole set rather than a count, for the reason the
+    # paragraph above it records — an arrival names itself here — and now for the opposite
+    # reason too: a departure does as well.
+    assert set(by_mechanism["ij.gui.ProfilePlot"]) == {"Plot Profile", "Plot XY Profile"}
     # **Three since [#301](https://github.com/aseeber/PyFiji/issues/301)**, and the third
     # is the largest class in this queue: `Analyze ▸ Analyze Particles...` reaches
     # `ParticleAnalyzer.showDialog:360` with its nine labels and nine states computed and

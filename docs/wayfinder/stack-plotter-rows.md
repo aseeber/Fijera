@@ -14,11 +14,18 @@ eleven env cells that say the run measured ij1 and not this desktop.
 0014's two specimens, recorded long before this ticket, and §5 joins to it.
 `tests/test_stack_plotter.py` is 23 tests.
 
-The row is a **`NeedsMechanism`** row on `ij.gui.ProfilePlot` — the **fifth** label on that
+The row is a **`NeedsMechanism`** row on `ij.gui.ProfilePlot` — ~~the **fifth** label on that
 mechanism, over **five** sentences, and the **third** class to name it after `gel_analyzer`
 ([#290](https://github.com/aseeber/PyFiji/issues/290), three labels) and `profiler`
-([#325](https://github.com/aseeber/PyFiji/issues/325), one). Both figures are read off
-`executer.COMMANDS` by `tests/test_stack_plotter.py`, never off this sentence. It costs
+([#325](https://github.com/aseeber/PyFiji/issues/325), one)~~ — **the second label, over two
+sentences, and the second class, since
+[#509](https://github.com/aseeber/PyFiji/issues/509)**: `gel_analyzer` contributes none.
+Its three were filed on this name by #290 and reach no `ProfilePlot`, because
+`GelAnalyzer.java:124-127` returns on the no-first-lane guard above every arm that constructs
+one, so they ran the day `IJ.showMessage`'s headless arm was built and left this mechanism
+without it being paid. Both figures are read off `executer.COMMANDS` by
+`tests/test_stack_plotter.py`, never off this sentence — **which is the only reason the
+departure was caught**, since nothing here or in #290's filing would have shown it. It costs
 `MECHANISM_NAMES` nothing: no entry added, no sentence borrowed.
 
 ---
@@ -335,13 +342,23 @@ has the four post-conditions that keep it there.
 
 ### What is still owed
 
-`Image ▸ Stacks ▸ Tools ` now holds three answered rows — `Insert...` (`NeedsMechanism`, *a
-modal message box*), `Montage to Stack...` (runs) and this one — and
-`docs/wayfinder/stacks-tools-rows.md` is the submenu's own account.
+`Image ▸ Stacks ▸ Tools ` now holds three answered rows — `Insert...`, `Montage to Stack...`
+and this one — and `docs/wayfinder/stacks-tools-rows.md` is the submenu's own account.
+~~*`Insert...` (`NeedsMechanism`, a modal message box)*~~ **runs since
+[#509](https://github.com/aseeber/PyFiji/issues/509)**, which built `IJ.showMessage`'s
+headless arm: every arm of `StackInserter.run` that does not insert ends in a notice, and a
+notice is one line on stdout.
 
-What turns this row green is `ij.gui.ProfilePlot`, and paying it reaches four other labels:
-`Analyze ▸ Plot Profile` and `Analyze ▸ Gels`' `Plot Lanes`, `Re-plot Lanes` and `Label
-Peaks`. The first three go green with it; `Label Peaks`' own sentence says it wants *the
-mechanism and then a mouse*, so it would not. Nothing of
-`ij.plugin.StackPlotter` itself is owed — every statement above `:54` is transcribed, and the
-reference has the rest waiting.
+What turns this row green is `ij.gui.ProfilePlot`, and paying it reaches **one** other label:
+`Analyze ▸ Plot Profile`. ~~*and `Analyze ▸ Gels`' `Plot Lanes`, `Re-plot Lanes` and `Label
+Peaks` … `Label Peaks`' own sentence says it wants the mechanism and then a mouse*~~ — #509
+found that none of the three was ever behind this class. `GelAnalyzer.java:124-127` returns on
+the no-first-lane guard above every arm that constructs a `ProfilePlot`, so all three end in
+the same notice `Insert...` does and the plotter arms sit below a `return` no row of the 422
+gets past. They were filed here by #290 and they left without this mechanism being paid, which
+is the only way a queue entry has ever shrunk from underneath. `tests/test_stack_plotter.py`
+derives the pair that is left rather than naming it, and is where this paragraph's count
+should be read off.
+
+Nothing of `ij.plugin.StackPlotter` itself is owed — every statement above `:54` is
+transcribed, and the reference has the rest waiting.

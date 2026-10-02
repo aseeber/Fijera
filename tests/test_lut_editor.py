@@ -396,16 +396,26 @@ def test_the_dialog_and_the_colour_picker_behind_it_are_one_mechanism():
     assert "LUT_Editor.java:59" in lut_editor.PANEL_ABSENT
 
 
-def test_the_three_guards_name_the_message_box_and_neither_specimen_reaches_one():
+def test_the_three_guards_are_transcribed_and_neither_specimen_reaches_one():
     """`:22`, `:27` and `:37` are `IJ.showMessage`, and both ADR 0014 specimens pass all three.
 
-    The sentence is `MESSAGE_ABSENT` and it is *not* a `MENU_GAPS` entry for the same reason
-    `PANEL_ABSENT` is not — the row is built, so a mechanism declared here would be a name in
-    the queue with no refused row behind it (`test_no_declared_mechanism_is_dead_vocabulary`).
+    **The sentence was `MESSAGE_ABSENT` until
+    [#509](https://github.com/aseeber/PyFiji/issues/509)**, and this module was that ticket's
+    largest correction: three raise sites behind one sentence, whose comment quoted
+    `contrast_enhancer.py`'s wording, which quoted `ij.py`'s ruling about
+    `ij.gui.MessageDialog`. One misreading of a class for a method reached three sites through
+    two hops. `IJ.java:816-817` is `System.out.println(msg)`, so all three are transcribed.
+
+    What the old sentence got right is why it cost nothing to land: it was *not* a `MENU_GAPS`
+    entry, for the same reason `PANEL_ABSENT` is not — the row is built, so a mechanism
+    declared here would have been a name in the queue with no refused row behind it
+    (`test_no_declared_mechanism_is_dead_vocabulary`). The last clause of it also stands and is
+    why no reference cell moved: neither specimen reaches any of the three.
     """
     for line in (22, 27, 37):
         assert "IJ.showMessage(\"LUT Editor\"" in java(LE_JAVA, line, line)
-    assert "modal message box" in lut_editor.MESSAGE_ABSENT
+    assert not hasattr(lut_editor, "MESSAGE_ABSENT"), "#509 built it"
+    assert lut_editor.TITLE == "LUT Editor", "one caption for all three"
     for name in ("a", "b"):
         imp = sv.specimen(name)
         assert imp.bit_depth() in (8, 16)
@@ -414,18 +424,25 @@ def test_the_three_guards_name_the_message_box_and_neither_specimen_reaches_one(
         assert lut_editor.ColorPanel(imp).get_map_size() == 256
 
 
-def test_a_map_that_is_not_256_entries_long_stops_the_row_and_leaves_the_image(reference):
-    """`:36-39` — the guard the `short` specimen is for, and what it does *not* do."""
+def test_a_map_that_is_not_256_entries_long_stops_the_row_and_leaves_the_image(reference,
+                                                                               capsys):
+    """`:36-39` — the guard the `short` specimen is for, and what it does *not* do.
+
+    **The reference's own verdict for this row is `refused`**, and that is ij1 being measured
+    saying no, not PyFiji being unable to. Since
+    [#509](https://github.com/aseeber/PyFiji/issues/509) the port says no the same way: it
+    prints `MAP_SIZE_MESSAGE` and returns at `:38`, leaving the LUT where the reference leaves
+    it. The `post.lut == pre.lut` assertion is unchanged and is the one that matters — a
+    notice that carried on would move it, and a raise could never have told the two apart.
+    """
     assert ref(reference, "row", "short", "mapSize") == "40"
     assert ref(reference, "row", "short", "verdict") == "refused"
     assert ref(reference, "row", "short", "post.lut") == ref(reference, "row", "short",
                                                              "pre.lut")
     imp = sv.specimen("short")
     before = sv.lut_str(imp)
-    with pytest.raises(shortfall.NotTranscribed) as caught:
-        macro_arm(imp)
-    assert lut_editor.MESSAGE_ABSENT in str(caught.value)
-    assert lut_editor.MAP_SIZE_MESSAGE in str(caught.value)
+    macro_arm(imp)
+    assert capsys.readouterr().out == lut_editor.MAP_SIZE_MESSAGE + "\n"
     assert sv.lut_str(imp) == before
 
 

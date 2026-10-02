@@ -1,11 +1,21 @@
 # `Image ▸ Stacks ▸ Tools `'s two invariant rows
 
+> **OVERTURNED IN PART BY [#509](https://github.com/aseeber/PyFiji/issues/509), 2026-10-02.**
+> `Insert...` **runs**. This page's finding — *"the split is one line of ij1"* — was right
+> about there being one line and wrong about which: the line is `IJ.java:816`'s
+> `else System.out.println(msg)`, which `IJ.showMessage` has and `ij.gui.MessageDialog`'s
+> constructor cannot have. §1's ruling that **`IJ.error` is not a stand-in for
+> `IJ.showMessage`** is untouched and is now the reason the notice had to be *built* rather
+> than redirected. §2's four-refusals-one-title reading is untouched and is stronger, because
+> each arm now emits a different line. Everything below is left as written;
+> `docs/wayfinder/the-headless-message-box.md` is the correction.
+
 [#336](https://github.com/aseeber/PyFiji/issues/336). Two rows, two classes, and **two
 answers** — which is the first time a pair of this shape has split.
 
 | row | class | measured arm | answer |
 | --- | --- | --- | --- |
-| `Insert...` | `ij.plugin.StackInserter` | `run:57`, `IJ.showMessage` | `NeedsMechanism`, *a modal message box* |
+| `Insert...` | `ij.plugin.StackInserter` | `run:57`, `IJ.showMessage` | ~~`NeedsMechanism`, *a modal message box*~~ **runs** (#509) |
 | `Montage to Stack...` | `ij.plugin.StackMaker` | `run:25`, `IJ.error` | **runs** |
 
 `src/pyfiji/ij1/stack_inserter.py` and `src/pyfiji/ij1/stack_maker.py` are the modules;

@@ -9,6 +9,17 @@ in the whole graph.
 Read `src/pyfiji/ij1/simple_commands.py` and `tests/test_simple_commands.py`; this is the part
 that does not belong in either.
 
+> **COUNTS SUPERSEDED, 2026-10-02.** Four of this page's figures have moved since #147 and the
+> page is left as that ticket's record. **Live:** twelve rows run and twelve refuse.
+> [#500](https://github.com/aseeber/PyFiji/issues/500) took the three `IJ.getDirectory` arms
+> and [#509](https://github.com/aseeber/PyFiji/issues/509) took `About This Submenu...` —
+> whose line in §3's table, *"`IJ.showMessage` — a modal message box"*, named a class where
+> the code calls a method with an `ij==null` arm (`IJ.java:816-817`). The unlabelled `missing`
+> arm went with it. **§4's reading is untouched and is the page's real finding**: a class
+> ticket's cost is the number of distinct subsystems its arms touch, and that figure is now
+> seven rather than eight. Read every count off
+> `tests/test_simple_commands.py`, never off this page; `the-headless-message-box.md` is #509.
+
 ## 1. The answer, and the size of it
 
 **Four rows run. Twenty refuse by naming a mechanism. The class stays in the backlog.**

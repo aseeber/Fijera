@@ -29,43 +29,82 @@ for the opposite reason: it starts something that runs until it is stopped.) Tha
 sharpest evidence in the file that the gap here is the box and not the plotter, because it is
 the one row where the box outlived the instrument.
 
-So the mechanism this ticket is really queued behind is the one
-`simple_commands.about_plugins_help` already waits on: **a modal message box for
-`IJ.showMessage`**. It is one of the mechanisms `tools/mechanism_reach.py` ranks, and until
-this ticket every row behind it was `ij.plugin.SimpleCommands`'; read the live figure off that
+**And *nothing dismissed it* is literally true, which this module read as a property of the
+box and `tools/command_effects.js:855-866` records as a property of the dismisser.** That
+comment names this row by number: the sweep's dismisser thread dies partway down the walk, so
+*"the corpus's row 340 is the LAST row that records a `dlg=` sighting in all five full-walk
+readings of this table, `Select Next Lane` (357) then times out ... and `About This
+Submenu...` (421) reads `-` where two 19-row smoke runs record its box four times out of
+four."* So the 305 seconds is ij1 waiting on a human, not ij1 hanging, and the cell is a
+measurement of the instrument at that point in the walk. The inference this file drew from it
+— that the gap is the box — is still the right one; what the cell cannot do is grade a port,
+which is why [#509](https://github.com/aseeber/PyFiji/issues/509) landed this row on the two
+specimens' *state* columns and said so.
+
+So the mechanism this ticket was really queued behind is the one
+`simple_commands.about_plugins_help` waited on: **a modal message box for `IJ.showMessage`**.
+It is one of the mechanisms `tools/mechanism_reach.py` ranks; read the live figure off that
 tool, which is careful to say that none of its six readings is a measurement.
 
-`IJ.error` exists here and is not it — `simple_commands.about_plugins_help` has the argument,
-and it applies unchanged to all four of these.
+**ALL FOUR LEFT THAT QUEUE IN [#509](https://github.com/aseeber/PyFiji/issues/509), AND THE
+TABLE ABOVE IS WHY — THE SENTENCES BELOW IT WERE THE PART THAT WAS WRONG.** That ticket built
+`IJ.showMessage`, because the method is not the class: `IJ.java:816-817` is
+`else System.out.println(msg)`, under a javadoc at `:803` promising it in as many words, and
+`ij.gui.MessageDialog` is still absent and still unreachable from here. `show` is a complete
+method now — and the four-row table at the top of this section is a statement that **all four
+rows reach it**, so all four run.
 
-WHAT RUNS, AND WHY THE SPLIT IS THREE AND FOUR
-==============================================
+What that corrects is this file's own bookkeeping rather than its reading. #290 filed
+`Select Next Lane` under the box and the other three under `ij.gui.ProfilePlot`, and the
+second filing was a claim about *the class* that the first paragraph of this docstring had
+already refuted for *the rows*: `plot`, `replot` and `label` stop at a `show` before they
+reach anything that wants a plot. Nothing in the tree compared a `MENU_GAPS` sentence with the
+prose above it, so the disagreement sat here for ten tickets and cost nothing until the day it
+decided how many rows a landing freed.
+
+`IJ.error` exists here and is not it — `simple_commands.about_plugins_help` has the argument,
+and it is now the argument for why `show` was *built* rather than redirected: `error` stores,
+logs and aborts the macro, and the arm `show` reaches does none of the three.
+
+WHAT RUNS, AND WHY THERE IS NO SPLIT ANY MORE
+=============================================
 The rule is the one `Measure Stack...` was decided by: **a row is built when the click the
 reference measured completes**, and a row whose measured click lands on an unbuilt mechanism
-refuses, however much of its arm is transcribed.
+refuses, however much of its arm is transcribed. All seven complete.
 
     runs   Gel Analyzer Options...   a GenericDialog and three Prefs.set — nothing else
            Reset                     six statics, one setOverlay and one repaint
            Select First Lane         the only row here with an observable PyFiji can produce
+           Select Next Lane          FIRST_LANE_NOTICE at :125, then :126's return
+           Plot Lanes                the same guard, before :133 is ever tested
+           Label Peaks               the same guard again, :79 not claiming the argument
+           Re-plot Lanes             NO_REPLOT_DATA_NOTICE at :95, then :96's return
 
-    refuse Select Next Lane          IJ.showMessage, at :224 and :125
-           Plot Lanes                ij.gui.ProfilePlot, at :291
-           Re-plot Lanes             ij.gui.ProfilePlot, at :291 — and it can reach nothing else
-           Label Peaks               ij.gui.ProfilePlot, and then a mouse
+**Five of `NOT_TRANSCRIBED`'s six arms still refuse and no row reaches one.** `draw` wants the
+drawing context; `plot` and `replot` want `plotLanes`; `percent` and `label` want a
+`plotsCanvas` only `plotLanes` assigns. They are raised at the argument they claim rather than
+at the row, which is what makes this class a `silent_arms` subject rather than a
+`command_survey` one — and the two instruments disagreeing about it is the whole of what #509
+found here.
+
+The sixth, `ok-label`, is the one a row **does** reach: `Select First Lane` raises it on a
+selection more than twice as wide as it is tall, which is `GenericDialog.setOKLabel` and not
+a message box at all. It was in `BUILT_LABELS`' *"carry a refusal inside them and are still
+built"* clause before this ticket and is still the clearest example of it.
 
 **`Label Peaks` names two mechanisms and matches on the first**, which is a choice rather than
 a shortening. What it actually reads is a counter `PlotsCanvas.mousePressed` writes
-(`:522-565`) — so paying `ProfilePlot` frees `Plot Lanes` and `Re-plot Lanes` and does *not*
-free this row. But `PlotsCanvas` is package-private in `GelAnalyzer.java:507`, so
-`mechanism_reach.SITES` has no node in ij1's class graph to point at and a ninth entry in
+(`:522-565`) — so paying `ProfilePlot` frees the `plot` and `replot` *arms* and does *not*
+free this one. But `PlotsCanvas` is package-private in `GelAnalyzer.java:507`, so
+`mechanism_reach.SITES` has no node in ij1's class graph to point at and an entry in
 `command_survey.MECHANISM_NAMES` would have been one a walk is blind to. The sentence carries
 both gaps and the vocabulary declares the one that can be found; both tools' comments say so
 from their own side.
 
-**`Re-plot Lanes` cannot reach its own body in any state.** `saveNLanes` is written at `:382`
-only, inside `plotLanes`, so while `Plot Lanes` refuses this row's guard is a certainty rather
-than a likelihood — the one row of the seven whose refusal does not depend on what the user
-did first.
+**`Re-plot Lanes`' arm cannot be reached in any state.** `saveNLanes` is written at `:382`
+only, inside `plotLanes`, so while the `plot` arm refuses this one's guard is a certainty
+rather than a likelihood — and `:94-97` is therefore the arm the row takes every time, which
+is why the row runs while the arm below it never will.
 
 THE ROW THAT RUNS AND THE CELL THE INSTRUMENT CANNOT CHECK
 =========================================================
@@ -257,17 +296,36 @@ is_vertical = False
 #: `:185`.
 show_lane_dialog = True
 
-#: What each unbuilt argument is waiting on, in `run`'s own order. Read by `MENU_GAPS` for
-#: the four that are menu rows and raised directly by the arm for the two that are not, so
-#: a macro and a click get the same words — `simple_commands.NOT_TRANSCRIBED`'s contract.
+#: `show`'s two reachable messages, `GelAnalyzer.java:125` and `:95`. Named as of
+#: [#509](https://github.com/aseeber/PyFiji/issues/509), when they stopped being strings
+#: inside a guard and became the **only** observable four rows of this class have: all four
+#: print one of these two and move no watched key, so which one a row prints is what says
+#: which guard it took. `:125`'s nested quotes are ij1's own escaped pair.
+FIRST_LANE_NOTICE = 'You must first use the "Select First Lane" command.'
+NO_REPLOT_DATA_NOTICE = "The data needed to re-plot the lanes is not available"
+
+#: `show`'s caption, `:469`. Written once and dropped on the arm this port takes
+#: (`IJ.java:817` prints the message alone), so it is here to be read rather than to be seen.
+NOTICE_TITLE = "Gel Analyzer"
+
+#: What each unbuilt argument is waiting on, in `run`'s own order. **No longer read by
+#: `MENU_GAPS`**, which #509 emptied — every one of the five is raised directly by its arm
+#: now, from a state no row reaches, so a macro is the only caller that can see one.
 #:
 #: **Phrased as the mechanism and never as this class.** The class is transcribed from
 #: today, so `NotBuilt`'s *"ij1 answers this row with `<class>`"* would be a lie about all
 #: four rows: what is missing is underneath it.
 NOT_TRANSCRIBED = {
-    "next": ("a modal message box for IJ.showMessage, which Select Next Lane reaches "
-             "with no first lane selected (GelAnalyzer.java:125) and again on a "
-             "differently-sized selection (:224)"),
+    # **`next` was here and its mechanism was built**, removed by
+    # [#509](https://github.com/aseeber/PyFiji/issues/509). Its sentence was
+    #
+    #     a modal message box for IJ.showMessage, which Select Next Lane reaches with no
+    #     first lane selected (GelAnalyzer.java:125) and again on a differently-sized
+    #     selection (:224)
+    #
+    # — accurate about both sites, and wrong about one word. `IJ.showMessage` has an
+    # `ij==null` arm (`IJ.java:816-817`); `ij.gui.MessageDialog`, which the sentence meant,
+    # has not. Both of those sites are now a `show` and a `return`.
     "plot": ("ij.gui.ProfilePlot, for the per-lane profile Plot Lanes draws "
              "(GelAnalyzer.java:291-292)"),
     "replot": ("ij.gui.ProfilePlot, for the per-lane profile Re-plot Lanes redraws "
@@ -389,10 +447,13 @@ class GelAnalyzer:
 
         if arg == "replot":                                     # :93-101
             if save_n_lanes == 0:                               # :94
-                # `show` raises, so ij1's `:96` return is unreachable here and is not
-                # written — the same rule every `show` call site below follows. Only the
-                # day a message box exists does this become a `return`.
-                self.show("The data needed to re-plot the lanes is not available")  # :95
+                # The comment here used to read *"`show` raises, so ij1's `:96` return is
+                # unreachable and is not written ... only the day a message box exists does
+                # this become a `return`"*. That day is
+                # [#509](https://github.com/aseeber/PyFiji/issues/509), and all four of this
+                # class's `show` sites took their returns on it.
+                self.show(NO_REPLOT_DATA_NOTICE)                     # :95
+                return                                           # :96
             n_lanes = save_n_lanes                               # :98
             _refuse("replot")                                    # :99, plotLanes
 
@@ -401,7 +462,8 @@ class GelAnalyzer:
 
         selection = imp.roi                                      # :108
         if selection is None or selection.type != roi_module.RECTANGLE:   # :109
-            self.show("Rectangular selection required.")         # :110-111
+            self.show("Rectangular selection required.")         # :110
+            return                                               # :111
         rect = selection.bounds_rect()                           # :113
         # `:114-117`'s `if (nLanes==0)` block writes two things and PyFiji writes neither.
         # `:115`'s `invertedLut = imp.isInvertedLut()` is a field read nowhere in the class
@@ -415,7 +477,8 @@ class GelAnalyzer:
             return
 
         if n_lanes == 0:                                         # :124-127
-            self.show('You must first use the "Select First Lane" command.')
+            self.show(FIRST_LANE_NOTICE)                         # :125
+            return                                               # :126
 
         if arg == "next":                                        # :128-131
             self.select_next_lane(rect)
@@ -579,7 +642,8 @@ class GelAnalyzer:
 
         rx, ry, rw, rh = rect
         if rw != first_rect[2] or rh != first_rect[3]:                 # :223
-            self.show("Selections must all be the same size.")         # :224-225
+            self.show("Selections must all be the same size.")         # :224
+            return                                                      # :225
         if n_lanes < MAX_LANES:                                        # :227
             n_lanes += 1                                               # :228
         IJ.show_status(f"Lane {n_lanes} selected")                     # :229
@@ -649,19 +713,24 @@ class GelAnalyzer:
         method: they are `ResultsTable.show("Results")`, which is the *other* mechanism
         `Label Peaks` waits on. Counting the name rather than the method finds eight.)
 
-        Refused rather than routed to `IJ.error`, which is
-        `simple_commands.about_plugins_help`'s argument and is not cosmetic: `ij.error`
-        records and logs so that an undrawable error is not swallowed, and it also aborts a
-        running macro (`Macro.abort`). `showMessage` does neither, and a notice that
-        cancelled the caller's macro would be a different application.
+        **Built by [#509](https://github.com/aseeber/PyFiji/issues/509), and the argument
+        against routing it to `IJ.error` is why it had to be built rather than redirected.**
+        That argument is `simple_commands.about_plugins_help`'s and it is not cosmetic:
+        `ij.error` records and logs so that an undrawable error is not swallowed, and it also
+        aborts a running macro (`Macro.abort`). `showMessage` does neither, and a notice that
+        cancelled the caller's macro would be a different application. The method that *does*
+        do neither is `ij.show_message`, whose `ij==null` arm is `System.out.println(msg)`
+        (`IJ.java:816-817`) — no store, no log, no abort, which is exactly the three absences
+        the old refusal was protecting.
 
-        Reached with a **title** ij1 supplies and PyFiji cannot show, so the argument is
-        carried into the sentence rather than dropped: a reader of the refusal sees which
-        of the five notices they hit.
+        Reached with a **title** ij1 supplies and `:817` drops, so `"Gel Analyzer"` is written
+        once here and is not in what a headless run prints. One statement, six call sites, and
+        the four rows that used to end here now split: `Select Next Lane` runs, and
+        `Plot Lanes`, `Re-plot Lanes` and `Label Peaks` go on refusing one and two statements
+        later for `ij.gui.ProfilePlot` and for the canvas — which is this module's original
+        finding read back after the box landed, and it held.
         """
-        raise NotTranscribed(
-            f"PyFiji has no modal message box for IJ.showMessage, so "
-            f'"Gel Analyzer: {msg}" cannot be shown (GelAnalyzer.java:469)')
+        IJ.show_message(NOTICE_TITLE, msg)                             # :469
 
 
 #: `:174-179`'s message, transcribed rather than dropped, because it is the whole of the
@@ -682,36 +751,72 @@ MENU_ROWS = {
     "Gel Analyzer Options...": "options",
     "Select First Lane": "first",
     "Reset": "reset",
+    # **[#509](https://github.com/aseeber/PyFiji/issues/509) brought all four**, which is more
+    # than that ticket set out to land and is this module's own docstring collecting: *"four
+    # of the seven rows cannot reach any of it ... those four land in a guard whose entire
+    # body is `show(msg)`"*. `show` is `ij.show_message` now, so each of the four reaches a
+    # printed notice and a `return` from the state the reference measured. `Select Next Lane`
+    # and `Plot Lanes` take `:124-127`, `Label Peaks` takes it too because `plotsCanvas` is
+    # null at `:79`, and `Re-plot Lanes` stops earlier still at `:94-97`.
+    #
+    # **So `ij.gui.ProfilePlot` gated none of these rows and three of them were filed under
+    # it.** That is not a misfiling: the sentences said *"`Plot Lanes` draws a per-lane
+    # profile"*, which is what the class does and what the row cannot reach. The arms that
+    # want the plotter are still refused by name below — `NOT_TRANSCRIBED` keeps all five —
+    # and what changed is which door the label goes through.
+    "Select Next Lane": "next",
+    "Plot Lanes": "plot",
+    "Re-plot Lanes": "replot",
+    "Label Peaks": "label",
 }
 
 MENU_COMMAND = GelAnalyzer
 
-#: All three of `MENU_ROWS`, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph:
-#: a module registering more than one label must declare the subset a click actually runs.
+#: **All seven**, which is `executer.ROW_DECLARATIONS`' `BUILT_LABELS` paragraph: a module
+#: registering more than one label must declare the subset a click actually runs.
 #:
-#: **Equal to `MENU_ROWS` here for `simple_commands.BUILT_LABELS`' reason** — the four rows
-#: this class does not run are not in `MENU_ROWS` at all, they are `MENU_GAPS`, so this
-#: tuple has nothing to exclude. The declaration is still required, and it is the second
-#: opinion that says the split was drawn at the registration.
+#: **Equal to `MENU_ROWS`, and for the first time that is because there is no `MENU_GAPS` at
+#: all.** `simple_commands.BUILT_LABELS`' reason used to apply here — the unbuilt rows were in
+#: the other table, so this tuple had nothing to exclude — and now there is no other table.
+#: The declaration is still required and is still the second opinion that says the split was
+#: drawn at the registration; what it says today is that there is no split.
 #:
-#: **Two of the three carry a refusal inside them and are still built.** `Select First Lane`
-#: refuses on the are-the-lanes-horizontal arm and `run` refuses for `percent`, `draw` and
-#: the four unbuilt rows; what puts a label here is that the click
-#: `docs/wayfinder/command-effects.tsv` recorded completes, which is
-#: `simple_commands`' `Reset...`/`Clipboard` precedent.
-BUILT_LABELS = ("Gel Analyzer Options...", "Select First Lane", "Reset")
+#: **Five of the seven carry a refusal inside them and are still built**, which is the largest
+#: ratio of any class in the tree and is the point of the rule rather than a strain on it.
+#: `Select First Lane` refuses on the are-the-lanes-horizontal arm; `run` refuses for `draw`,
+#: for `percent` and `label` behind a `plotsCanvas` nothing can create, and for `replot` behind
+#: a `saveNLanes` only `plotLanes` writes. What puts a label here is that the click
+#: `docs/wayfinder/command-effects.tsv` recorded **completes**, which is `simple_commands`'
+#: `Reset...`/`Clipboard` precedent, and all seven of these do.
+#:
+#: **`Select Next Lane` is the one whose click did not complete in the reference** — its cell
+#: is `TIMED OUT` — and it is listed here under the same rule read against ij1 instead of
+#: against the cell. `tools/command_effects.js:855-866` says why the cell reads that way: the
+#: sweep's dismisser was dead by then, so the 305 seconds is ij1 waiting on a human. `:125`
+#: prints and returns, which is a completed click, and the cell's two *state* columns are what
+#: `tests/test_gel_analyzer.py` grades it on.
+BUILT_LABELS = ("Gel Analyzer Options...", "Select First Lane", "Reset",
+                "Select Next Lane", "Plot Lanes", "Re-plot Lanes", "Label Peaks")
 
-#: The rows that refuse, `label -> mechanism` — `executer.MECHANISM_GAPS`' entries for this
-#: class, declared beside the arm each one stops on.
-#:
-#: **Two sentences over four rows, and the split is the ticket's finding**: `Select Next
-#: Lane` waits on a message box, `Plot Lanes` and `Re-plot Lanes` on `ProfilePlot`, and
-#: `Label Peaks` on the canvas that would have produced the numbers it labels. Reading the
-#: class from the top would have put all four behind the plotter; reading the reference puts
-#: one of them behind six lines.
-MENU_GAPS = {
-    "Select Next Lane": NOT_TRANSCRIBED["next"],
-    "Plot Lanes": NOT_TRANSCRIBED["plot"],
-    "Re-plot Lanes": NOT_TRANSCRIBED["replot"],
-    "Label Peaks": NOT_TRANSCRIBED["label"],
-}
+# **`MENU_GAPS` is gone**, emptied by
+# [#509](https://github.com/aseeber/PyFiji/issues/509), and it held:
+#
+#     "Select Next Lane": NOT_TRANSCRIBED["next"],      # a modal message box
+#     "Plot Lanes":       NOT_TRANSCRIBED["plot"],      # ij.gui.ProfilePlot
+#     "Re-plot Lanes":    NOT_TRANSCRIBED["replot"],    # ij.gui.ProfilePlot
+#     "Label Peaks":      NOT_TRANSCRIBED["label"],     # ProfilePlot, and then a mouse
+#
+# #290's finding was that these four did **not** all wait on the plotter the class is about,
+# and it split them two ways. The split was right and the arithmetic it implied was wrong: it
+# predicted that paying the box would free `Select Next Lane`, and paying the box freed all
+# four, because the three filed under `ProfilePlot` reach `show` *before* they reach anything
+# that wants a plot. The module docstring had the whole of it — *"four of the seven rows
+# cannot reach any of it ... those four land in a guard whose entire body is `show(msg)`"* —
+# so the table was declaring one mechanism while the file's own first paragraph described
+# another, for ten tickets, with nothing in the tree able to compare the two.
+#
+# **`NOT_TRANSCRIBED` keeps all five sentences** and every one of them is still raised, from
+# states no row of the 422 reaches: `plot` and `replot` at `plotLanes`, `label` and `percent`
+# behind a `plotsCanvas` only `plotLanes` assigns, `draw` at the drawing context. A mechanism
+# that gates *arms* and no *rows* is exactly what `silent_arms` exists to keep visible, and
+# this class is now one of its largest entries.

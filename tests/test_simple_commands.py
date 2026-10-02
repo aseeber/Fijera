@@ -56,17 +56,31 @@ from pyfiji.ij1.window_manager import WindowManager                # noqa: E402
 
 ROWS = {r["label"]: r for r in cs.effects()}
 
-#: The four rows a click runs, with the tier the reference measured **for that row** — which
+#: The five rows a click runs, with the tier the reference measured **for that row** — which
 #: is ADR 0014:144-145's unit and the reason this ticket holds two tiers without holding two bars.
 BUILT = (("Rename...", "rename", "invariant"),
          ("Set Label...", "set", "invariant"),
          ("Remove Slice Labels", "remove", "specimen-dependent"),
-         ("Reset...", "reset", "invariant"))
+         ("Reset...", "reset", "invariant"),
+         ("About This Submenu...", "about", "invariant"))
 
-#: The three whose cell is empty on both specimens. Not a subset typed by hand — asserted
-#: against the reference in `test_the_three_empty_cells_really_are_empty`, so a re-measured
+#: The four whose cell is empty on both specimens. Not a subset typed by hand — asserted
+#: against the reference in `test_the_empty_cells_really_are_empty`, so a re-measured
 #: reference that filled one of them fails here rather than silently weakening a test.
-IDENTITY_ARM = ("Rename...", "Set Label...", "Reset...")
+#:
+#: **`About This Submenu...` is the fourth, added by
+#: [#509](https://github.com/aseeber/PyFiji/issues/509), and it is here for a different reason
+#: from the other three.** Theirs are empty because the dialog's defaults were accepted and
+#: nothing changed — the identity arm the name is about. This one is empty because the row's
+#: whole effect is a *notice*: ij1 put a `MessageDialog` on screen and moved no watched key,
+#: and a headless PyFiji writes one line to stdout and moves no watched key. Two different
+#: ways to produce the same twenty-eight unchanged readings, which is why the cell can grade
+#: this row at all. The `dlg=` term the reference would have carried is **not** in this cell —
+#: `tools/command_effects.js:855-866` records that its dismisser was already dead by row 421
+#: and that *"two 19-row smoke runs record its box four times out of four"* — so the one term
+#: that could have told the two apart is missing for a reason that has nothing to do with
+#: either. `docs/wayfinder/the-headless-message-box.md` §4 is the reading.
+IDENTITY_ARM = ("Rename...", "Set Label...", "Reset...", "About This Submenu...")
 
 IJ1SRC = (pathlib.Path(__file__).resolve().parent.parent / "build" / "ij1src"
           / "ImageJ-1.54p" / "ij")
@@ -163,7 +177,7 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     matters past this class, because it is the metric #150 ranked all 38 mechanisms by.
     """
     gaps = simple_commands.MENU_GAPS
-    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (11, 13)
+    assert (len(simple_commands.MENU_ROWS), len(gaps)) == (12, 12)
     assert len(set(gaps.values())) == len(gaps), "no two of these rows share a sentence now"
     #: **The three that were on the directory arm are gone from this table**, which is the
     #: other end of the sentence above: #147 predicted seven rows would leave when the
@@ -173,7 +187,16 @@ def test_paying_the_biggest_mechanism_freed_four_rows_where_seven_were_behind_it
     #: and this is the first place in the tree where both halves of such a bound have been
     #: paid and the arithmetic can be checked rather than reasoned about.
     assert not any("getDirectory" in m for m in gaps.values())
-    assert len(gaps) == 13, "#147's thirteen, and they did not move"
+    #: **Twelve, and the thirteenth did not move the way the other seven did.**
+    #: [#509](https://github.com/aseeber/PyFiji/issues/509) took `About This Submenu...` out
+    #: by building `IJ.showMessage`, and that is a third shape this count has now seen: #147's
+    #: seven were predicted and four arrived, #500's three needed a *second* mechanism, and
+    #: this one left because the sentence had named a class where the code called a method.
+    #: Nothing in the prediction arithmetic above covers that case — a row can leave this
+    #: table because the ticket that filed it read one line wrong, and no upper bound on
+    #: *paying* a mechanism can price that.
+    assert len(gaps) == 12
+    assert not any("showMessage" in m for m in gaps.values())
     assert set(simple_commands.MENU_ROWS) - set(simple_commands.MENU_GAPS) == set(
         simple_commands.MENU_ROWS), "a label cannot both run and refuse"
 
@@ -311,11 +334,11 @@ def test_a_written_none_is_not_the_same_as_no_label_store():
 
 
 # ---------------------------------------------------------------------------
-# 3. The three empty cells, from both sides
+# 3. The four empty cells, from both sides
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("label", IDENTITY_ARM)
-def test_the_three_empty_cells_really_are_empty(label):
+def test_the_empty_cells_really_are_empty(label):
     """Read off the reference, so `IDENTITY_ARM` above is checked rather than trusted.
 
     A re-measured reference that filled one of these — which is exactly what #148's option
@@ -327,6 +350,35 @@ def test_the_three_empty_cells_really_are_empty(label):
     assert (row["after_a"], row["after_b"]) == ("-", "-")
     assert row["outcome_a"] == row["outcome_b"] == "OK", "recorded as having run"
     assert row["tier"] == "invariant"
+
+
+def test_about_this_submenu_writes_ij1s_four_lines_and_captions_nothing(staged, capsys):
+    """**The row this ticket landed, graded on what it writes rather than on what it leaves.**
+
+    The cell above says nothing moved and the test below says nothing moved, and between them
+    a row that did *nothing at all* would pass both. This is the assertion that separates
+    them, and there is only one observable to make it from: `IJ.java:817` is
+    `System.out.println(msg)`, so the message goes to stdout and the caption does not go
+    anywhere. Both halves are asserted — the four lines exactly, and `ABOUT_PLUGINS_TITLE`
+    *absent* — because dropping the caption is the one thing a headless run does that a
+    windowed one does not, and a port that helpfully prefixed it would be writing a line ij1
+    never writes.
+
+    The URL is joined from `ij.URL2` live, so a scheme change in ij1 moves this message
+    without this test being edited — #289's finding, which cost this row a wrong message for
+    sixteen tickets.
+    """
+    macro.set_options("")
+    executer.run("About This Submenu...")
+    printed = capsys.readouterr().out
+    assert printed == simple_commands.ABOUT_PLUGINS_MESSAGE + "\n"
+    assert printed.count("\n") == 4, "three embedded newlines and the println's own"
+    assert "\n \n" in printed, "ij1's paragraph spacing, AWT's lone space"
+    assert simple_commands.ABOUT_PLUGINS_TITLE not in printed
+    assert simple_commands.ABOUT_PLUGINS_TITLE == '"About Plugins" Submenu'
+    assert printed.rstrip("\n").endswith("http://imagej.net/ij/plugins/jar-demo.html")
+    assert not IJ.logs, "a notice is not a log line"
+    assert not macro.aborted(), "and it does not cancel the caller's macro"
 
 
 @pytest.mark.parametrize("label", IDENTITY_ARM)
@@ -606,7 +658,7 @@ def test_measure_stack_has_one_built_arm_and_refuses_at_the_other(staged):
     imp.unlock()
 
 
-def test_two_arms_are_reachable_from_a_macro_and_from_no_menu_row():
+def test_two_arms_are_reachable_from_a_macro_and_from_no_menu_row(capsys):
     """`install` and `missing` — transcribed because dropping them would make `run`'s chain
     disagree with ij1's for an argument a script can still pass.
 
@@ -619,9 +671,21 @@ def test_two_arms_are_reachable_from_a_macro_and_from_no_menu_row():
     `ij.plugin.BrowserLauncher` and `browser_launcher.py:153` transcribes that class in full.
     So this test asserted the falsehood — `match="BrowserLauncher"` — and passed, because a
     refusal test asks what a sentence *says* and never whether it is true.
+
+    **`missing` then did the same thing on the other arm**, and
+    [#509](https://github.com/aseeber/PyFiji/issues/509) is where it was caught. This test
+    read `match="modal message box"` and passed for the same reason: the sentence did say
+    that. It was false for a subtler cause than `install`'s — the class it named is absent
+    and still is — but `IJ.showMessage` is not that class, and its `ij==null` arm is a
+    console print. So the second of these two arms is now graded on **what it writes**
+    rather than on what it says it cannot, which is the only form of this assertion a false
+    refusal cannot pass.
     """
-    with pytest.raises(NotTranscribed, match="modal message box"):
-        simple_commands.SimpleCommands().run("missing")             # :195-199
+    simple_commands.SimpleCommands().run("missing")                 # :195-199
+    assert capsys.readouterr().out == (
+        simple_commands.PATH_RANDOMIZATION_MESSAGE + "\n")
+    assert simple_commands.PATH_RANDOMIZATION_MESSAGE.endswith("#randomization")
+    assert "\n \n" in simple_commands.PATH_RANDOMIZATION_MESSAGE
     # The arm that runs leaves ij1's own URL at the door, so it is asserted on the handoff
     # rather than on an absence. `BrowserLauncher`'s Windows arm is `rundll32` (`:91-95`).
     before = len(outside.HANDOFFS)
@@ -800,15 +864,23 @@ def test_no_sentence_this_module_raises_names_something_pyfiji_transcribes():
     # earned it — ADR 0014's fifteenth caution, one table down.
     assert exempt <= set(credited), "an exemption no sentence needs is dead vocabulary"
     # And the corpus really is wider than the row-keyed one the tool reads, which is the whole
-    # premise. `missing` carries no label, so `MENU_GAPS` cannot see its sentence and neither
-    # can any tool that reads `MECHANISM_GAPS`; `install` was the second of the pair and left
-    # the table by *running*, which is why the population this guards is one smaller than the
-    # one that hid the defect.
-    assert "missing" in sentences
+    # premise — **and the unlabelled arm it was guarding has now shown why, by going wrong and
+    # being fixed with nothing watching.** `install` left this table by *running* (#289) and
+    # `missing` left it the same way in
+    # [#509](https://github.com/aseeber/PyFiji/issues/509), which built `IJ.showMessage`. Both
+    # had carried a false sentence; the first was caught by a ticket reading the file and the
+    # second by a ticket paying the mechanism it named. **Neither was caught by an
+    # instrument**, because an arm with no label is in no queue, has no `MENU_GAPS` entry, and
+    # is invisible to `silent_arms.ROW_EXPOSURE`, which counts labels. So the population this
+    # test guards is now **zero** of the pair it was written for, and the assertion keeps its
+    # shape rather than its subject: whatever arm is next to carry an unlabelled sentence,
+    # the sentence must not name something transcribed.
+    assert "missing" not in sentences, "#509 built it; the sentence left with the raise"
     assert "missing" not in simple_commands.MENU_GAPS
     assert "install" not in sentences and "install" not in simple_commands.MENU_GAPS
     row_keyed = set(simple_commands.MENU_GAPS.values())
-    assert sentences["missing"] not in row_keyed
+    assert set(sentences.values()) >= row_keyed, (
+        "every row-keyed sentence still comes out of this table")
 
 
 def test_an_unknown_argument_does_nothing_and_does_not_raise(staged):
