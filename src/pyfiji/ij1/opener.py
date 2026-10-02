@@ -488,33 +488,59 @@ class TiffHeader:
     overlay: tuple[bytes, ...] = ()
 
     def number(self, key: str) -> float | None:
-        """FileOpener.getNumber, FileOpener.java:653-660 — None when unparseable.
-
-        `Double.valueOf` on a `NumberFormatException` returns null, so a garbled
-        `spacing=x` leaves the default rather than raising. Reproduced.
-        """
-        s = self.props.get(key)
-        if s is None:
-            return None
-        try:
-            return float(s)
-        except ValueError:
-            return None
+        """FileOpener.getNumber, FileOpener.java:653-660 — this header's properties."""
+        return number(self.props, key)
 
     def double(self, key: str) -> float:
-        """FileOpener.getDouble — the same, with 0.0 for absent."""
-        n = self.number(key)
-        return 0.0 if n is None else n
+        """FileOpener.getDouble, FileOpener.java:662-665."""
+        return double(self.props, key)
 
     def boolean(self, key: str) -> bool:
-        """FileOpener.getBoolean, FileOpener.java:667-670.
+        """FileOpener.getBoolean, FileOpener.java:667-670."""
+        return boolean(self.props, key)
 
-            return s!=null&&s.equals("true")?true:false;
 
-        `"True"` is false, as it is for every other ij1 boolean — see
-        `prefs.parse_bool`.
-        """
-        return self.props.get(key) == "true"
+# --------------------------------------------------------------------------
+# FileOpener's three property readers, FileOpener.java:653-671
+# --------------------------------------------------------------------------
+# **Module functions with the properties as an argument, which is ij1's own shape.**
+# All three take `Properties props` explicitly (`getNumber(Properties, String)`) rather
+# than reading a field, because `FileOpener` passes the map `decodeDescriptionString`
+# returned and `FileInfoVirtualStack.getInt:164-166` passes one it was handed. ADR 0012
+# gave this port two carriers for `setCalibration` — `TiffHeader` above and
+# `file_info.FileInfo`, whose reader is `ij1/file_opener.py` — and these three are what
+# both read with, so the parsing rules have one spelling.
+
+
+def number(props, key: str) -> float | None:
+    """FileOpener.getNumber, FileOpener.java:653-660 — None when unparseable.
+
+    `Double.valueOf` on a `NumberFormatException` returns null, so a garbled
+    `spacing=x` leaves the default rather than raising. Reproduced.
+    """
+    s = props.get(key)
+    if s is None:
+        return None
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def double(props, key: str) -> float:
+    """FileOpener.getDouble — the same, with 0.0 for absent."""
+    n = number(props, key)
+    return 0.0 if n is None else n
+
+
+def boolean(props, key: str) -> bool:
+    """FileOpener.getBoolean, FileOpener.java:667-670.
+
+        return s!=null&&s.equals("true")?true:false;
+
+    `"True"` is false, as it is for every other ij1 boolean — see `prefs.parse_bool`.
+    """
+    return props.get(key) == "true"
 
 
 def imagej_props(description: str | None) -> tuple[dict[str, str], bool]:

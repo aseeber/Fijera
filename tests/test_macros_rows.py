@@ -1039,7 +1039,26 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # so a port that built the recorder and not this line would record `File ▸ Close` twice.
     # A named absence whose content is *what ij1 does not record*, which is `curve_fitter`'s
     # shape below on the other pin.
-    assert (recorder_hits, total) == (57, 262)
+    # **[#510](https://github.com/aseeber/PyFiji/issues/510) moves both by three** (57/262 ->
+    # 60/265), and for the first time the numerator and the denominator move by the *same*
+    # amount while being about different modules. Three modules arrive and three start naming
+    # `Recorder`, and they are not the same three:
+    #
+    #     ij1/file_opener.py     arrives, names it   `openImage`'s suspend/resume bracket (:52, :54)
+    #     ij1/import_dialog.py   arrives, names it   three `Recorder.recordCall`s (:177, :200, :218)
+    #     ij1/image_reader.py    arrives, silent     a byte reader has no recorder in it
+    #     ij1/raw.py             was here, names it  `Raw.open:30` calls `open(false)` and
+    #                                                `ImportDialog.openImage:215` calls
+    #                                                `openImage()`, and the *only* difference
+    #                                                between those two doors is the bracket
+    #
+    # That last one is the ninth kind of module this tally holds, and it is the sharpest:
+    # `raw.py` names the recorder not to declare an absence but to explain why two methods
+    # that do the same thing both exist. A port that collapsed them would lose ij1's one
+    # distinction between a raw open that is recorded and one that is not — so the sentence
+    # is load-bearing for a *transcription decision* rather than for a gap, which no earlier
+    # entry here is.
+    assert (recorder_hits, total) == (60, 265)
     # **`interpreter_hits` 29 -> 30 in the same landing, and from a module that is not the new
     # one** — which is this pin's own blind spot arriving for a third time and from the third
     # direction. `ij1/curve_fitter.py` gained `CurveFitter.do_fit`, whose docstring says the
@@ -1314,7 +1333,17 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # beside `interpreter_hits` for why this mention is unlike every earlier one: the module
     # names the class to explain an arm ij1 **skips**, so the two readings agree on a mention
     # that corresponds to no statement in either tree.
-    assert (before, before_interp) == (47, 36)
+    # **47 -> 50 with [#510](https://github.com/aseeber/PyFiji/issues/510)**, `before_interp`
+    # holding at 36, so the gap widens to **14** — the widest it has been, and on a ticket
+    # whose subject is a byte reader. The three are `ij1/file_opener.py` and
+    # `ij1/import_dialog.py` arriving and `ij1/raw.py` starting to name the class; none of
+    # them has anything to say about an interpreter, because nothing about reading a file
+    # asks whether a macro is running. That is the `showDialog` entry two paragraphs up
+    # holding for a *third* kind of subject, and the third is the plainest: `ij.io` is the
+    # one package in this tally where the recorder appears for a reason that is neither a
+    # window closing nor a dialog recording, but a method pair existing **only** to differ
+    # about recording (`Raw.open` against `ImportDialog.openImage`).
+    assert (before, before_interp) == (50, 36)
     assert recorder_hits > interpreter_hits
 
 

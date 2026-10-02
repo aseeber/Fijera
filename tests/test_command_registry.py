@@ -890,6 +890,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     window*, whose pattern has spelled `ij.text.TextWindow`'s site since #321 added it for
     `Threads`; and `AVI...` on `IJ.getDirectory`'s unbuilt arms, #158's.
 
+    **Two of those four readings have since been disproved by building the thing they named**,
+    which is worth keeping beside the claim rather than editing out of it:
+    [#507](https://github.com/aseeber/PyFiji/issues/507) drove `AVI...` onto a name of its own,
+    and [#510](https://github.com/aseeber/PyFiji/issues/510) built `ij.io.FileOpener`, ran
+    `Raw...` and `File ▸ Revert`, and re-filed `TIFF Virtual Stack...` onto
+    `TiffDecoder.getTiffInfo` — one call *above* the class, which is where that module's own
+    docstring had said the walk stopped since #331. So the submenu that cost the vocabulary
+    nothing now owns two names outright, and what the claim was really about — how well a
+    refusal written from a reading predicts where the code stops — is three-driven and
+    two-wrong.
+
     Read beside #321's entry, because the two are the same *unit* — a submenu at the invariant
     tier — with the price at each end of its range: eight rows and one new name there, seven
     rows and none here. What separates them is not the classes, which are unrelated in both
@@ -1679,7 +1690,18 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # of the `ProfilePlot` labels reach `GelAnalyzer.show` before they reach anything that
     # wants a plot, and `gel_analyzer.py`'s own first paragraph had said so for ten tickets
     # while its `MENU_GAPS` said otherwise.
-    assert sum(counts) == len(live) == 98, (
+    #
+    # **98 -> 96 with [#510](https://github.com/aseeber/PyFiji/issues/510)**, and the three
+    # labels behind one name left it three different ways for the second time in three
+    # tickets — but with a shape #508's three did not have. `Raw...` and `File ▸ Revert`
+    # **run**; `TIFF Virtual Stack...` re-files onto `TiffDecoder.getTiffInfo`, which is the
+    # first re-filing in this block to move a label **upwards**. Every other one named a
+    # statement further down the same walk — `ij.gui.Plot` one statement lower in its own
+    # loop, `ImageStatistics.getCentroid` a mechanism the row had been queued *past*. This
+    # one names a call the row reaches **before** the class that was built, because building
+    # the lower half is what proved the upper half was where it stopped. A refusal sentence
+    # is evidence about the sentence, and that is now true in both directions.
+    assert sum(counts) == len(live) == 96, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1806,6 +1828,13 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `TIFF Virtual Stack...` spells no `.java` at all: `FileInfoVirtualStack.open` is named
     # with bare `:115-116`, and the `ij.io.FileOpener` it waits for is the same class
     # `File ▸ Revert`'s sentence names through `ImagePlus.java`.
+    #
+    # **Both of those sentences are gone as of
+    # [#510](https://github.com/aseeber/PyFiji/issues/510)**, which built the class: `Raw...`
+    # and `File ▸ Revert` run, so `ImportDialog.java` leaves this set with the only row that
+    # cited it, and `TIFF Virtual Stack...`'s replacement still spells no `.java` — it names
+    # `FileInfoVirtualStack.init` with bare `:78-82` and cites `ij1/file_info.py`, which is a
+    # `.py` and so not this set's business. The arithmetic below is what records the move.
     #
     # **Thirty as of [#388](https://github.com/aseeber/PyFiji/issues/388), whose one row adds
     # none and whose *correction* adds one.** `Stack to Images` cites `ImageWindow.java` and
@@ -1964,7 +1993,17 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # docstring says a count could not show.
                        "Profiler.java", "RoiDefaultsDialog.java", "Printer.java",
                        "MemoryMonitor.java", "PlugInFrame.java",
-                       "ImportDialog.java", "TextWindow.java",
+                       # ~~`ImportDialog.java`~~ **left with
+                       # [#510](https://github.com/aseeber/PyFiji/issues/510)**, the way
+                       # `Compiler.java` left with #507 and for the first of the three
+                       # reasons this set has recorded: its one citing row runs. `Raw...`'s
+                       # sentence was the only one naming it, and it named it for exactly the
+                       # reason the paragraph above gives — the file where the *arm* stops,
+                       # two calls past `Raw.java`'s own two lines. `TIFF Virtual Stack...`'s
+                       # replacement sentence brings **no** file in its place: it names
+                       # `FileInfoVirtualStack.init` with a bare `:78-82`, the `ThreadLister`
+                       # convention, because the refusing class is its own subject.
+                       "TextWindow.java",
                        "WindowManager.java",
                        # #315's two -- see the paragraph above the assertion. Both are
                        # `About ImageJ...`'s; `Refresh Menus` cites `Menus.java`, which its

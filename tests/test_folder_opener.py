@@ -423,7 +423,15 @@ def test_the_command_is_registered_against_folder_opener(app):
     assert executer.COMMANDS["XY Coordinates... "] == (xy_reader.XY_Reader, "")
     assert executer.COMMANDS["Stack From List..."] == (
         list_virtual_stack.ListVirtualStack, "")
-    for label in ("Raw...", "Text File... ", "TIFF Virtual Stack...", "AVI..."):
+    # **`Raw...` joined the running three with
+    # [#510](https://github.com/aseeber/PyFiji/issues/510)**, which built `ij.io.FileOpener`
+    # — so ij1's twelve split **seven and five** where the paragraph above says six and six,
+    # and the loop below is three labels rather than four. Derived here rather than restated:
+    # the count in that paragraph is read off this population.
+    from pyfiji.ij1 import raw                                         # noqa: F401
+
+    assert executer.COMMANDS["Raw..."] == (raw.Raw, "")
+    for label in ("Text File... ", "TIFF Virtual Stack...", "AVI..."):
         assert executer.COMMANDS[label][0] is executer.NeedsMechanism, label
         assert label in executer.MECHANISM_GAPS, label
     # **Not one row of `File ▸ Import` is `NotBuilt` any more**, which is the whole of what

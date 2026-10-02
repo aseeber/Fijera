@@ -18,15 +18,18 @@ scattered and the submenu is the only coherent unit*.
 | `Text Image... ` | `ij.plugin.TextReader` | none | **runs** | — |
 | `XY Coordinates... ` | `ij.plugin.XY_Reader` | none on the measured arm | **runs** | — |
 | `Stack From List...` | `ij.plugin.ListVirtualStack` | none on the measured arm | **runs** | — |
-| `Raw...` | `ij.plugin.Raw` | `FileOpener.openImage`, `ImportDialog.java:214-215` | refuses | `ij.io.FileOpener` |
-| `TIFF Virtual Stack...` | `ij.plugin.FileInfoVirtualStack` | `FileOpener.openImage`, `:115-116` | refuses | `ij.io.FileOpener` |
+| `Raw...` | `ij.plugin.Raw` | none ([#510](https://github.com/aseeber/PyFiji/issues/510); `FileOpener.openImage`, `ImportDialog.java:214-215` until then) | **runs** | — |
+| `TIFF Virtual Stack...` | `ij.plugin.FileInfoVirtualStack` | `TiffDecoder.getTiffInfo`, `:78-82` (#510; `FileOpener.openImage`, `:115-116` until then — see §4) | refuses | `TiffDecoder.getTiffInfo` |
 | `Text File... ` | `ij.plugin.TextFileReader` | `new TextWindow(...)`, `:15` | refuses | a non-image top-level window |
 | `AVI...` | `ij.plugin.AVI_Reader` | `addMessage`, `:529` (a click) / `openAndReadHeader`, `:307` (a macro) | refuses | `ij.gui.MultiLineLabel` ([#500](https://github.com/aseeber/PyFiji/issues/500); `IJ.getDirectory`'s unbuilt arms until then — see §5a) |
 
-**Seven rows, three built, four refusals, and zero new mechanism names.** Read the figures
-off `.venv/Scripts/python.exe tools/command_survey.py --pane mechanism`; the table above is
-what each row's own module declares and `tests/test_import_rows.py` derives the tally from
-the registry rather than from this file.
+**Seven rows, three built, four refusals, and zero new mechanism names** at #331 — and
+**four built, three refusals, two names this submenu now owns alone** after
+[#507](https://github.com/aseeber/PyFiji/issues/507) and
+[#510](https://github.com/aseeber/PyFiji/issues/510). Read the figures off
+`.venv/Scripts/python.exe tools/command_survey.py --pane mechanism`; the table above is what
+each row's own module declares and `tests/test_import_rows.py` derives the tally from the
+registry rather than from this file.
 
 ## 1. Seven rows, seven classes, and three of the labels carry a trailing space
 
@@ -121,6 +124,22 @@ the shape is degenerate).
 
 ## 4. `ij.io.FileOpener` twice, and the dialog in front of it is not the gap
 
+> **PAID BY [#510](https://github.com/aseeber/PyFiji/issues/510), AND THE TWO ROWS WENT TWO
+> WAYS.** `ij1/file_opener.py` and `ij1/image_reader.py` are the class and the reader under
+> it, `ij1/import_dialog.py` is the form in front, and `Raw...` **runs** — reproducing
+> `img.px=cc6a9b5d` from this side, which is the assertion this section's last paragraph said
+> would be the cheapest grader available. `File ▸ Revert` ran with it, by an arm none of the
+> text below predicted: `revertToSaved:343-344` sends anything whose path does not end
+> `.raw` to `IJ.openImage`, so a TIFF reverts through `ij.io.Opener` and
+> `ImagePlus.setImage` and reads no pixel through `ImageReader` at all.
+>
+> **`TIFF Virtual Stack...` re-filed instead of running**, onto the call one *above* the
+> class that was built. The paragraph below beginning *"`TIFF Virtual Stack...` stops one
+> class earlier than the one it names"* has been true since #331 and is now the row's
+> declared mechanism as well: `TiffDecoder.getTiffInfo`. What follows it is kept as written,
+> because the ruling it argues — that naming the decoder is not reopening ADR 0012 — is the
+> ruling #510 acted on, with one correction stated at the end of this section.
+
 Two rows stop at the same class, by different routes:
 
     Raw.run:19-20            ->  ImportDialog.openImage  ->  FileOpener.openImage  :214-215
@@ -159,6 +178,17 @@ paths, a shape, a dtype and a reader — and `FileInfoVirtualStack.java:120`'s
 its own `Use virtual stack` arm: the seam is here and nothing routes to it yet.
 `list_virtual_stack.run` is the third refusal to name it and the first that is not behind a
 checkbox — `folder_opener`'s two are, and this one is on the row's own path.
+
+> **The one correction #510 makes to the two paragraphs above**, and it is to the sentence
+> *"a mechanism called `ij.io.TiffDecoder` would declare a debt this project ruled it does
+> not owe"*. That reads the ruling one notch too wide. ADR 0012 gave away the **IFD walk**,
+> and `opener.read_header` is that half, built and measured; what `getTiffInfo` owes on top
+> of it is the `FileInfo[]` the same paragraph asks for two sentences later — one `FileInfo`
+> per IFD, carrying the offset, the type and the geometry `ij.io.FileOpener` reads. Naming
+> the *method* for that array is not naming the 881 lines, and `file_info.py:290-294`'s three
+> deliberately absent decoder fields are the same ruling written from the other end. So the
+> row's mechanism is `TiffDecoder.getTiffInfo`, and `ij.VirtualStack` — which the paragraph
+> above is about — is the **second** absence behind it rather than the first.
 
 ## 5. 1,634 lines, and the first absence is one line inside a default argument
 
@@ -255,6 +285,14 @@ four names, and that each is also named by a row outside this submenu.
 #500 built that arm and the row landed on a *different* pre-existing name, which nothing in
 the argument predicted — see §5a.
 
+**It did not survive #507 or #510, and the two failures are the same failure.** Both tickets
+built the thing a row was said to wait on, drove the row, and found it stopping somewhere
+else: `AVI...` landed on `AVI_Reader's RIFF demuxer`, a name no other row uses, and
+`TIFF Virtual Stack...` landed on `TiffDecoder.getTiffInfo`, likewise. So this submenu now
+owns two names outright. The claim was never about the submenu — it was about **how well a
+refusal sentence written from a reading predicts where the code stops**, and three of its
+four refusals have now been driven and two of the three moved.
+
 Read against #321's entry, the two submenu tickets are the same unit at opposite ends of its
 price: eight rows and one new name there, seven rows and none here. What separates them is
 not the classes — unrelated in both cases — but **where the row stops**. Seven of #321's
@@ -309,12 +347,22 @@ the first). Both times the row that found it was a class whose whole job is its 
 
 ## 8. What is not done
 
-* **`ij.io.FileOpener` is two rows nearer paying for itself and no nearer being paid.** It is
-  now three rows' mechanism, and what it needs is `FileOpener.open`/`openImage` plus
-  `ij.io.ImageReader`'s pixel arms. `Raw...`'s cell is the cheapest possible grader for it —
-  a 512×512 plane whose digest is mostly zero fill — and `TIFF Virtual Stack...`'s needs a
-  `FileInfo[]` off `opener.TiffHeader` as well, which is ADR 0012's seam applied a second
-  time. Neither is this ticket's.
+* ~~**`ij.io.FileOpener` is two rows nearer paying for itself and no nearer being paid.**~~
+  **Paid by [#510](https://github.com/aseeber/PyFiji/issues/510)**, and the bullet's own
+  prediction held in both halves: what it needed was *"`FileOpener.open`/`openImage` plus
+  `ij.io.ImageReader`'s pixel arms"*, which is `ij1/file_opener.py` and
+  `ij1/image_reader.py`; and `Raw...`'s cell really was the cheapest possible grader —
+  `tests/test_import_rows.py` §7 reproduces `img.px=cc6a9b5d` and also asserts, pixel for
+  pixel, that the plane is the file's 224 bytes followed by 261,920 zeros. What it was wrong
+  about is `TIFF Virtual Stack...`: that row needs the `FileInfo[]` **instead of** the class
+  and not *as well as* it, because it stops above `FileOpener` rather than at it. That array
+  is still owed and is now the row's declared mechanism.
+* **`ij.VirtualStack` is the absence behind the absence**, on three rows and one static.
+  `FileInfoVirtualStack.open:120`, `ImportDialog.openImage:198` and `:212` and
+  `Raw.openAllVirtual:62` all end in a stack whose `getProcessor` pulls one slice off disk
+  per ask, and `import_dialog.VIRTUAL_SENTENCE` is the one sentence all four raise. ADR
+  0007's `image_plus.FilePlanes` is the seam and nothing routes to it yet; #510 built the
+  walk up to each of the four and no further.
 * **`ij.plugin.AVI_Reader` needs a specimen before it needs a transcriber**, and §5 is the
   argument. A ticket for it should commission an AVI reference the way ADR 0012 commissioned
   `tiff_reference.js`, and should expect the two-frame stack trace in the existing cell to

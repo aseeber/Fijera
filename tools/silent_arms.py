@@ -306,7 +306,29 @@ WINDOW = 4
 #: reading is that fourteen new inline markers over these landings is what stopped it rather
 #: than anything about the corpus changing character. The clause is unaffected either way: set
 #: above the larger part, it still sits above three quarters of the corpus.
-POPULATION_FLOOR = 350
+#: **412 with [#510](https://github.com/aseeber/PyFiji/issues/510)**, forced a seventh time —
+#: and the first time the forcing ticket is also the one that caused the overflow, which is
+#: what the two entries above said had *not* happened twice running. `block` 302 -> 353 and
+#: `inline` 87 -> 120 over the landings since #330, of which **fifteen block sites are this
+#: ticket's three new modules** (`file_opener` 7, `image_reader` 5, `import_dialog` 3). Take
+#: those fifteen away and `block` is 338 — **twelve under** the old floor, where #320 found
+#: the corpus one marker item short of forcing the bound and #330 found it two. So the
+#: mechanism those entries named — *the bound is forced by whoever arrives after the drift,
+#: not by whoever caused it* — is refuted here by its own instrument on the third try, and the
+#: honest reading is narrower than either version: a ticket that adds three whole modules of
+#: transcription is large enough to force this bound by itself, and the two before it were
+#: not. Nothing in the fifteen is a finding.
+#:
+#: Set above 353 with the same headroom — about a sixth — for the seventh time. The
+#: `block`-over-`inline` ratio across the eight readings this comment records is 103/43,
+#: 127/47, 144/50, 179/63, 215/70, 257/73, 302/87 and now 353/120 — 2.40, 2.70, 2.88, 2.84,
+#: 3.07, 3.52, 3.47 and now **2.94**, the second reading that did not rise and the first that
+#: fell by more than a rounding. #330's entry guessed that fourteen new inline markers were
+#: what stopped the climb; thirty-three more have now taken the ratio back below its #320
+#: reading, so the drift it called *"one way and never back"* has gone the other way twice
+#: and the clause is unaffected either way: set above the larger part, it still sits above
+#: three quarters of the corpus.
+POPULATION_FLOOR = 412
 
 #: Rows whose module names an absence and which no gap table declares. An UPPER BOUND, and
 #: printed as one -- see the docstring. 39 of the 55 rows a named-absence module backs; the
@@ -1271,7 +1293,32 @@ POPULATION_FLOOR = 350
 #: it is this one. #509 found the same class disagreeing with itself in the other direction —
 #: `MENU_GAPS` naming `ij.gui.ProfilePlot` for three rows the module's own first paragraph
 #: said could not reach it — which is the reason those three rows are in this +5 at all.
-ROW_EXPOSURE = 158
+#: **159 with [#510](https://github.com/aseeber/PyFiji/issues/510)**, +1 against a queue that
+#: fell by **2** — and the +1 is `Revert`'s alone, because the other label that ran left a
+#: module with no named-absence site left to expose anything. (Hyphenated, as every line
+#: above it is: `INLINE_MARKER` is the two words with a space between them, and this file
+#: cannot spell its own marker — see `tests/test_silent_arms.py`'s own property test, which
+#: is what caught this paragraph on the commit that wrote it.)
+#:
+#:     Revert   commands.py   module still carries absences (`save`, `quit`, `tab`, …)   +1
+#:     Raw...   raw.py        module carries none any more                                0
+#:
+#: `raw.py` is the **second** module in this ledger to do what `stack_inserter` did at #509:
+#: its only `BLOCK_MARKER` was the `NOT_TRANSCRIBED_SENTENCE` the refusal was built out of,
+#: and paying the mechanism deleted the sentence with the raise. The #509 entry called that
+#: shape *"rare"* and predicted it would stay rare; two consecutive landings have now produced
+#: one each, which is not yet evidence against the prediction and is worth writing down as the
+#: thing to watch — both were single-row modules whose whole docstring was about one absence,
+#: and that is a population this port has a lot of.
+#:
+#: **The three modules this ticket *adds* contribute nothing to this bound and that is
+#: correct.** `image_reader`, `file_opener` and `import_dialog` all carry named-absence sites — six
+#: compressed readers, an RGB48 arm, a URL stream, two virtual-stack arms — and not one of
+#: them registers a menu row, so `claim_audit.module_rows()` finds no label to expose. The
+#: bound counts *rows at risk*, not absences, and a library module is invisible to it however
+#: much it declines. `port_barrier`'s `REFUSING_DEFS` is the instrument that sees those four
+#: and it rose by exactly them.
+ROW_EXPOSURE = 159
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

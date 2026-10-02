@@ -61,7 +61,10 @@ O_TIF_BYTES = 224
 #: `import05` and `import12` have one and `import02`, `import09`, `import10` and `import11`
 #: do not.
 OWNED = {
-    "Raw...": (raw_module, "refuses"),                            # import02
+    # **`Raw...` ran at [#510](https://github.com/aseeber/PyFiji/issues/510)**, which built
+    # `ij.io.FileOpener` and `ij.io.ImageReader` under it and `ij.io.ImportDialog` in front of
+    # it. §8 is its cell.
+    "Raw...": (raw_module, "runs"),                               # import02
     "Text Image... ": (text_reader, "runs"),                      # import04
     "Text File... ": (text_file_reader, "refuses"),               # import05
     "Stack From List...": (list_virtual_stack, "runs"),           # import09
@@ -147,13 +150,18 @@ def test_the_three_labels_with_a_trailing_space_are_the_props_files_own():
         assert entries[key].startswith(f'"{label}"'), (key, entries[key])
 
 
-def test_the_backlog_moves_by_three_where_the_destination_moves_by_seven():
+def test_the_backlog_moves_by_four_where_the_destination_moves_by_seven():
     """The two numbers #331's body warns about, asserted against each other.
 
-    A `NeedsMechanism` row stays in the backlog by design (#147), so four of the seven rows
-    are discharged and still counted. That is not a discrepancy to be reconciled — it is what
-    the two instruments measure, and the assertion here is that the *difference* is exactly
-    the four refusals rather than some other pair of rows drifting.
+    A `NeedsMechanism` row stays in the backlog by design (#147), so the rows that refuse are
+    discharged and still counted. That is not a discrepancy to be reconciled — it is what the
+    two instruments measure, and the assertion here is that the *difference* is exactly the
+    refusals rather than some other pair of rows drifting.
+
+    **Three ran at #331 and four do since
+    [#510](https://github.com/aseeber/PyFiji/issues/510)**, which is why this test's name
+    moved and its body did not: the derivation reads `OWNED`'s own outcome column, so the
+    numbers are the ones the registry answers rather than ones written here.
     """
     left = {row["path"] for row in cs.backlog_rows(*cs.pyfiji_rows())}
     ours = {f"File > Import > {label}" for label in OWNED}
@@ -429,23 +437,33 @@ def test_the_stack_half_refuses_by_name_and_the_url_arm_with_it(tmp_path):
 
 
 # ===========================================================================
-# 6. The four refusals, and the mechanism vocabulary they cost
+# 6. The refusals, and the mechanism vocabulary they cost
 # ===========================================================================
 
-def test_the_four_refusals_name_four_mechanisms_and_not_one_of_them_is_new():
+def test_the_refusals_name_their_mechanisms_and_two_of_them_are_this_submenus_own():
     """The doc's mechanism column, derived — and the ticket's headline, asserted.
 
     `mechanism_named` is `command_survey`'s reader, so a sentence that stopped matching its
     declared name would show up here rather than in a document. The second assertion is what
-    makes this ticket's claim checkable: every name these four use is also used by a row
+    made #331's claim checkable: every name its four refusals used was also used by a row
     **outside** this submenu, so none of the four introduced vocabulary.
+
+    **That claim is now false twice and the assertion records both failures rather than being
+    softened.** `AVI...` broke it at #507 (see below), and
+    [#510](https://github.com/aseeber/PyFiji/issues/510) broke it again from the other
+    direction: building `ij.io.FileOpener` ran `Raw...`, which leaves
+    `TIFF Virtual Stack...` alone on a name no other row in the tree uses — and the name
+    itself moved, to the call one *above* the class that was built.
     """
     named = {label: cs.mechanism_named(executer.MECHANISM_GAPS[label])
              for label, (_m, outcome) in OWNED.items() if outcome == "refuses"}
     assert named == {
-        "Raw...": "ij.io.FileOpener",
         "Text File... ": "a non-image top-level window",
-        "TIFF Virtual Stack...": "ij.io.FileOpener",
+        #: **`ij.io.FileOpener` until #510, and the move is upwards.** That ticket built the
+        #: class, so `:115-116` would run; what the walk reaches first is `init`'s
+        #: `TiffDecoder.getTiffInfo` at `:78-82`, which this module's own docstring had said
+        #: since #331 inside a refusal naming something forty lines below it.
+        "TIFF Virtual Stack...": "TiffDecoder.getTiffInfo",
         #: **`IJ.getDirectory's unbuilt arms` until
         #: [#500](https://github.com/aseeber/PyFiji/issues/500)**, which built all ten and
         #: drove the row to find out where it stops instead; then `ij.gui.MultiLineLabel`
@@ -465,12 +483,14 @@ def test_the_four_refusals_name_four_mechanisms_and_not_one_of_them_is_new():
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items()
                  if label not in OWNED}
-    assert set(named.values()) - elsewhere == {"AVI_Reader's" + " RIFF demuxer"}, (
-        "three of the four names are shared with rows outside this submenu, which was the "
-        "ticket's claim; the fourth is this submenu's own and #507 is where it became so")
+    assert set(named.values()) - elsewhere == {"AVI_Reader's" + " RIFF demuxer",
+                                               "TiffDecoder." + "getTiffInfo"}, (
+        "one of the three names is shared with rows outside this submenu, which was all that "
+        "is left of #331's claim; the other two are this submenu's own and no other row's — "
+        "#507 is where the first became so and #510 the second")
 
 
-@pytest.mark.parametrize("label", ["Raw...", "Text File... ", "TIFF Virtual Stack..."])
+@pytest.mark.parametrize("label", ["Text File... ", "TIFF Virtual Stack..."])
 def test_each_refusing_row_says_the_same_thing_through_both_doors(label):
     """The class door and the row door, which `_refuse` exists to keep identical.
 
@@ -607,7 +627,7 @@ def test_the_two_sentences_swapped_which_of_them_the_queue_reads():
 
 
 def test_the_zip_guard_of_the_virtual_stack_row_is_reachable_and_transcribed():
-    """`FileInfoVirtualStack.init:71-74`, the one branch of that class PyFiji runs.
+    """`FileInfoVirtualStack.init:74-77`, the one branch of that class PyFiji runs.
 
     The test is a **string test on the name** and not a sniff, so this is asserted from both
     ends: a `.zip` name is refused unopened and a `.tif` name reaches the decoder.
@@ -627,22 +647,93 @@ def test_the_raw_rows_dialog_defaults_are_the_cells_own_dimensions():
     """`ImportDialog.java:31-36` against `command-effects.tsv:49`.
 
     The recorded cell is a 512x512 8-bit single plane, and every one of those three numbers
-    is a dialog default rather than a property of the file — which is the reading that makes
-    `ij.io.FileOpener` the only absent thing on that row's path.
+    is a dialog default rather than a property of the file — which was the reading that made
+    `ij.io.FileOpener` the only absent thing on that row's path, and
+    [#510](https://github.com/aseeber/PyFiji/issues/510) is where that reading was cashed.
+
+    **The numbers are the *macro* arm's, not the preferences'**, and the two agree here by
+    coincidence rather than by construction: `ImportDialog.showDialog:75-80` overwrites
+    width, height, offset, count and gap before the dialog is built whenever
+    `Macro.getOptions()` is non-null, and the reference drove every row through `IJ.run`. So
+    the assertion is against both — the preference defaults this module declares and the
+    literals `import_dialog.MACRO_DEFAULTS` resets to.
     """
+    from pyfiji.ij1 import import_dialog
+
     recorded = dict(cs.cell_keys(ROWS["Raw..."]["after_a"]))
     assert recorded["img.w"] == str(raw_module.DEFAULT_WIDTH) == "512"
     assert recorded["img.h"] == str(raw_module.DEFAULT_HEIGHT) == "512"
     assert recorded["img.n"] == str(raw_module.DEFAULT_N_IMAGES) == "1"
     assert raw_module.TYPES[raw_module.DEFAULT_TYPE_INDEX] == "8-bit"
     assert recorded["img.bd"] == "8"
+    assert import_dialog.MACRO_DEFAULTS["width"] == raw_module.DEFAULT_WIDTH
+    assert import_dialog.MACRO_DEFAULTS["height"] == raw_module.DEFAULT_HEIGHT
+    assert import_dialog.MACRO_DEFAULTS["n_images"] == raw_module.DEFAULT_N_IMAGES
     # 512*512 from a 224-byte file: the plane is mostly the zero fill `ImageReader` leaves,
-    # which is what the digest is of and why it is not this side's to reproduce.
+    # which is what the digest is of and which §8 reproduces.
     assert raw_module.DEFAULT_WIDTH * raw_module.DEFAULT_HEIGHT > O_TIF_BYTES
 
 
 # ===========================================================================
-# 7. The refusal this ticket retired, one module over
+# 7. `Raw...`'s cell, driven — #510
+# ===========================================================================
+
+def test_the_raw_row_reproduces_its_measured_cell_through_the_macro_arm(tmp_path):
+    """`docs/wayfinder/command-effects.tsv:49`, every `img.` key, on the row's own arm.
+
+    The two specimens record **identical** `after` columns for this row — the image it opens
+    is the harness's `o.tif` and has nothing to do with what was in front — so one drive
+    grades both, and the assertion below is over the keys the reference wrote rather than a
+    subset chosen here.
+
+    `img.px=cc6a9b5d` is the whole of the claim. 262,144 pixels of which 261,920 were never
+    written: `ImageReader.read8bitImage` reads the 224 bytes that exist, calls `eofError()`
+    once and leaves the remainder of the array at zero
+    (`image_reader.ImageReader.eof_error`). A reader that raised at end of file, or that
+    tiled the file, or that stopped the image at 224 pixels would all fail here and none of
+    them would fail a dimensions check.
+    """
+    from pyfiji.ij1 import image_plus as image_plus_module
+
+    path = o_tif(tmp_path)
+    assert path.stat().st_size == O_TIF_BYTES
+    shown = []
+    image_plus_module.show_listener = shown.append
+    try:
+        macro.set_options(f"path={path}")
+        __import__("threading").current_thread().name = "Run$_pyfiji"
+        raw_module.Raw().run("")
+    finally:
+        image_plus_module.show_listener = None
+    assert len(shown) == 1
+    imp = shown[0]
+    recorded = dict(cs.cell_keys(ROWS["Raw..."]["after_a"]))
+    assert recorded == dict(cs.cell_keys(ROWS["Raw..."]["after_b"])), (
+        "the reference's two specimens agree on this row, which is what lets one drive "
+        "grade both")
+    assert imp.title == recorded["img.title"] == "o.tif"
+    assert (imp.width, imp.height) == (int(recorded["img.w"]), int(recorded["img.h"]))
+    assert imp.bit_depth() == int(recorded["img.bd"])
+    assert imp.stack_size() == int(recorded["img.n"])
+    assert imp.display_range() == (float(recorded["img.dmin"]), float(recorded["img.dmax"]))
+    assert cs.stack_digest(imp) == recorded["img.px"] == "cc6a9b5d"
+    assert imp.changes is False and recorded["img.chg"] == "0"
+    assert imp.roi is None and recorded["img.roi"] == "none"
+    # The `FileInfo` the dialog built survives onto the image, which is the `img.fi` term.
+    # The recorded value's directory half is the reference's `<tmp>` redaction and this
+    # drive's is `tmp_path`, so the comparison is on the two halves that are not a path: the
+    # file name, and the **empty url** that makes the second field `-`.
+    assert recorded["img.fi"].endswith("/o.tif|-")
+    assert cs.fi_string(imp.file_info).endswith("/o.tif|-")
+    # And the plane really is the file's bytes followed by zeros, which is the statement the
+    # digest makes and the one a reader can check by eye.
+    plane = imp.plane()
+    assert bytes(plane.reshape(-1)[:O_TIF_BYTES]) == path.read_bytes()
+    assert not plane.reshape(-1)[O_TIF_BYTES:].any()
+
+
+# ===========================================================================
+# 8. The refusal #331 retired, one module over
 # ===========================================================================
 
 def test_the_text_lut_arm_reads_a_palette_now_that_the_reader_exists(tmp_path):

@@ -402,3 +402,31 @@ something that renders more than one channel.
 > studies, compressed and big-endian transfer syntaxes, the ACR/NEMA fallback, interleaved
 > RGB — is refused **by name** with its ij1 lines cited, on this ADR's own rule that a
 > transcription with no specimen is a guess wearing a citation.
+
+> **ADDENDUM: the seam's other half is built, and naming a decoder *method* is not
+> reopening this decision** — [#510](https://github.com/aseeber/PyFiji/issues/510).
+> `ij1/file_opener.py` and `ij1/image_reader.py` are `ij.io.FileOpener`'s pixel half and
+> `ij.io.ImageReader`'s ten uncompressed readers, which is the part of ij1's own reader that
+> is not about TIFF at all: `File ▸ Import ▸ Raw...` hands it a `FileInfo` filled by a
+> dialog. So the decision above splits cleanly in practice — tifffile decodes TIFFs, `ij1/`
+> decodes everything a `FileInfo` can describe, and the two meet at
+> `FileOpener.setCalibration`, which this port now has **two carriers for**: a
+> `file_info.FileInfo` here and an `opener.TiffHeader` there. `file_opener.set_calibration`
+> delegates rather than respelling, and its docstring names the one place the two can
+> disagree.
+>
+> **The six compressed readers are refused by name and the refusal cites this ADR.**
+> `readCompressed8/16/32bitImage`, `readCompressedChunkyRGB`, `readCompressedPlanarRGBImage`
+> and `readRGB48` all index `fi.stripOffsets`, `fi.stripLengths` and `fi.rowsPerStrip` —
+> the three fields `ij1/file_info.py:290-294` leaves out *because of this decision*. So there
+> is no object in this port that could feed them, and `image_reader.COMPRESSED_SENTENCE` says
+> so in one sentence rather than six. The 26.8 s LZW measurement above is the reason that is
+> a feature.
+>
+> **What #510 did reopen, and narrowly.** `File ▸ Import ▸ TIFF Virtual Stack...` now refuses
+> on a declared mechanism called `TiffDecoder.getTiffInfo`, which reads at first like this
+> ADR being undone. It is not: what that row needs is the **`FileInfo[]`** — one per IFD,
+> carrying the offset, the type and the geometry `FileOpener` reads — and not the 881 lines
+> of tag parsing, which `opener.read_header` already does through tifffile. The transport is
+> owed; the walk is not. `docs/wayfinder/import-rows.md` §4 is the reading and records that
+> #331's version of this paragraph read the ruling one notch too wide.
