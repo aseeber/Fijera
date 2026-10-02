@@ -157,18 +157,43 @@ def test_the_surviving_row_waits_on_a_name_the_vocabulary_already_had():
     assert named == {"Text...": "a non-image top-level window"}
 
 
-def test_the_write_loops_sentence_is_not_a_live_refusal_and_still_names_one_thing():
+def test_the_write_loops_dead_sentence_names_a_mechanism_the_vocabulary_caught_up_with():
     """`stack_writer.NOT_TRANSCRIBED_SENTENCE` survives the row leaving the queue, because
     `StackWriter.run` still raises at `:83` on a machine where the folder exists. **No label
     carries it**, so `test_the_patterns_are_disjoint_over_every_live_refusal` never sees it
     — which is exactly why it is graded here: a sentence outside every oracle is the shape
-    #289 found eighteen of."""
+    #289 found eighteen of.
+
+    ~~It matches no declared name, and *a dead sentence matching a live name would file a row
+    that does not exist*.~~ **It matches one as of
+    [#507](https://github.com/aseeber/PyFiji/issues/507)**, and the sentence this test was
+    guarding against is the wrong reading of what happened.
+
+    That ticket re-filed `File ▸ Save` onto `IJ.saveAs` and declared the name. This sentence
+    has opened with `IJ.saveAs(ImagePlus, String, String)` since #333 — the *same static*,
+    reached from `StackWriter.java:178` instead of from `FileSaver.java:63` — so what changed
+    is not this module and not this string: **the vocabulary caught up with a sentence that
+    had been naming an undeclared mechanism for seven tickets.** A dead sentence can be
+    ahead of the table, and nothing until now could have said so.
+
+    **The hazard the old assertion named is still not realised, and the reason is worth
+    keeping**: filing reads `MECHANISM_GAPS`, this string is in no gap table, and
+    `command_survey.live_refusals()` therefore cannot see it. A match is only a filing when a
+    label carries the sentence. So the two halves come apart here for the first time — the
+    pattern matches and no row exists — and the assertion is rewritten to say that rather
+    than to forbid the match.
+    """
     assert stack_writer.NOT_TRANSCRIBED_SENTENCE not in executer.MECHANISM_GAPS.values()
     assert "IJ.saveAs" in stack_writer.NOT_TRANSCRIBED_SENTENCE
     matched = [n for n, p in cs.MECHANISM_NAMES
                if re.search(p, stack_writer.NOT_TRANSCRIBED_SENTENCE)]
-    assert matched == [], (
-        "a dead sentence matching a live name would file a row that does not exist")
+    assert matched == ["IJ" + ".saveAs"], (
+        "one name and not two: a dead sentence matching two would still be ambiguous")
+    # And the thing that makes the match harmless, asserted rather than argued: no label
+    # carries this string, so `live_refusals` cannot reach it however well the pattern fits.
+    assert stack_writer.NOT_TRANSCRIBED_SENTENCE not in cs.live_refusals().values()
+    # The live row that *does* carry the name is `File > Save`, one submenu over.
+    assert cs.mechanism_named(executer.MECHANISM_GAPS["Save"]) == "IJ" + ".saveAs"
 
 
 def test_only_the_refusing_module_declares_no_running_row():

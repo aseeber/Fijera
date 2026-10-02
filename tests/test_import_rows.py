@@ -448,18 +448,26 @@ def test_the_four_refusals_name_four_mechanisms_and_not_one_of_them_is_new():
         "TIFF Virtual Stack...": "ij.io.FileOpener",
         #: **`IJ.getDirectory's unbuilt arms` until
         #: [#500](https://github.com/aseeber/PyFiji/issues/500)**, which built all ten and
-        #: drove the row to find out where it stops instead. The ticket's claim survives
-        #: the move — the new name is one `a modal message box`'s neighbours already had,
-        #: so this submenu still introduced no vocabulary — and it survives it for a
-        #: different reason than the one originally written down.
-        "AVI...": "ij.gui.MultiLineLabel",
+        #: drove the row to find out where it stops instead; then `ij.gui.MultiLineLabel`
+        #: until [#507](https://github.com/aseeber/PyFiji/issues/507), which drove it again
+        #: under #502's rule and found the queue was reading a **click** against a cell
+        #: taken from a macro.
+        #:
+        #: **This row is where the submenu's no-new-vocabulary claim finally fails**, and
+        #: the assertion below is edited rather than deleted so that the failure is on the
+        #: record: `AVI_Reader's RIFF demuxer` is used by no row outside this submenu,
+        #: because it is used by no other row at all. #500 declared that name, retired it
+        #: inside the same ticket, and #507 brought it back — so the claim held for two
+        #: tickets on a filing that was wrong, which is a worse way to be right than being
+        #: wrong would have been.
+        "AVI...": "AVI_Reader's RIFF demuxer",
     }
     elsewhere = {cs.mechanism_named(sentence)
                  for label, sentence in executer.MECHANISM_GAPS.items()
                  if label not in OWNED}
-    assert set(named.values()) <= elsewhere, (
-        "a name only these rows use would be a new mechanism, which this ticket claims it "
-        "did not add")
+    assert set(named.values()) - elsewhere == {"AVI_Reader's" + " RIFF demuxer"}, (
+        "three of the four names are shared with rows outside this submenu, which was the "
+        "ticket's claim; the fourth is this submenu's own and #507 is where it became so")
 
 
 @pytest.mark.parametrize("label", ["Raw...", "Text File... ", "TIFF Virtual Stack..."])
@@ -543,9 +551,19 @@ def test_the_avi_rows_two_doors_are_two_different_statements():
     #: what the *widget* needs, where `MENU_GAPS` says what the *row* needs. What ties them
     #: is the mechanism name, so that is what is asserted — through
     #: `command_survey.mechanism_named`, the same reader the queue uses.
-    assert cs.mechanism_named(str(clicked.value)) == "ij.gui.MultiLineLabel"
-    assert cs.mechanism_named(avi_reader.NOT_TRANSCRIBED_SENTENCE) == "ij.gui.MultiLineLabel"
-    assert cs.mechanism_named(executer.MECHANISM_GAPS["AVI..."]) == "ij.gui.MultiLineLabel"
+    #:
+    #: **And as of [#507](https://github.com/aseeber/PyFiji/issues/507) the tie is cut, which
+    #: is the sharper half of this test.** `ij.gui.MultiLineLabel` is out of the vocabulary,
+    #: so the click's raise and this module's click sentence both name **nothing** the queue
+    #: declares — `mechanism_named` answers `None` for both — and the row's `MENU_GAPS` value
+    #: is the demuxer instead. The two texts were never equal and the thing that tied them
+    #: has been removed on purpose: a click on this row is a shortfall recorded in prose,
+    #: and the queue ranks the arm the reference took.
+    assert "MultiLineLabel" in str(clicked.value), "the click still stops at the widget"
+    assert cs.mechanism_named(str(clicked.value)) is None
+    assert cs.mechanism_named(avi_reader.NOT_TRANSCRIBED_SENTENCE) is None
+    assert cs.mechanism_named(executer.MECHANISM_GAPS["AVI..."]) == (
+        "AVI_Reader's" + " RIFF demuxer")
 
     #: the macro arm — nine statements further down, at `run:307`
     macro.set_options("path=[nope]")
@@ -562,14 +580,30 @@ def test_the_avi_rows_two_doors_are_two_different_statements():
     assert prefs.get(prefs.AVI_READER_PATH) == prefs.AVI_READER_PATH.default
 
 
-def test_the_demuxer_sentence_is_outside_every_oracle_and_names_no_declared_mechanism():
-    """`DEMUXER_SENTENCE` is reached only on the macro arm, so no label carries it and
-    `test_the_patterns_are_disjoint_over_every_live_refusal` never sees it — the shape #289
-    found eighteen of. Graded here instead, in the one direction that matters: it must not
-    match a declared name, because a dead sentence matching a live one would file a row
-    that does not exist."""
-    assert avi_reader.DEMUXER_SENTENCE not in executer.MECHANISM_GAPS.values()
-    assert cs.mechanism_named(avi_reader.DEMUXER_SENTENCE) is None
+def test_the_two_sentences_swapped_which_of_them_the_queue_reads():
+    """~~`DEMUXER_SENTENCE` is reached only on the macro arm, so no label carries it~~ —
+    **it is the label's sentence as of
+    [#507](https://github.com/aseeber/PyFiji/issues/507), and the click sentence is the one
+    outside every oracle now.**
+
+    The old form of this test graded the demuxer sentence in the one direction that mattered
+    while it was dead: it must not match a declared name, because a dead sentence matching a
+    live one would file a row that does not exist. Both halves have inverted, and asserting
+    the inversion in one place is what keeps the pair legible — the module still holds two
+    sentences for one method and the only thing that changed is which arm the queue is
+    entitled to rank.
+
+    `NOT_TRANSCRIBED_SENTENCE` is now the dead one and gets the old assertion, which is
+    stronger than it was: `ij.gui.MultiLineLabel` is not merely unmatched by this sentence,
+    it is not in the vocabulary at all, so no rewording of it could file the row back.
+    """
+    assert executer.MECHANISM_GAPS["AVI..."] == avi_reader.DEMUXER_SENTENCE
+    assert cs.mechanism_named(avi_reader.DEMUXER_SENTENCE) == (
+        "AVI_Reader's" + " RIFF demuxer")
+
+    assert avi_reader.NOT_TRANSCRIBED_SENTENCE not in executer.MECHANISM_GAPS.values()
+    assert cs.mechanism_named(avi_reader.NOT_TRANSCRIBED_SENTENCE) is None
+    assert ("ij.gui." + "MultiLineLabel") not in [n for n, _p in cs.MECHANISM_NAMES]
 
 
 def test_the_zip_guard_of_the_virtual_stack_row_is_reachable_and_transcribed():

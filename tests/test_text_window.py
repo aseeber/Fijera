@@ -1123,9 +1123,19 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # outside `class`. The two replacing it rule out 332 and 421. A site set over a
     # dispatcher cannot tell its arms apart, so there was nothing to split until the arms
     # were built.
-    assert len(by) == 44, ("44 at #378, 48 at #493 (one retired, five declared), "
+    # **44 -> 46 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, and it is a
+    # fourth shape: 6 rows out, 18 in, and **every one of the 258 survivors byte-identical**.
+    # Not a growth on a landing (#493), not a subtraction (#494) and not a dispatcher coming
+    # apart (#500) — nothing about ij1 moved, so nothing about the walk could. What changed
+    # is which four methods the walk is asked about, and the asset grew because the retired
+    # name's four labels stop in three places instead of one. The two new readings that
+    # matter are at opposite ends: `AVI_Reader's RIFF demuxer` comes in at `name = 2/422`,
+    # the same two rows the retired entry had, and `IJ.saveAs` at `416/422`, the widest
+    # `name` in the asset — one ticket produced both extremes.
+    assert len(by) == 46, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
-                           "44 at #500 (one retired, two declared)")
+                           "44 at #500 (one retired, two declared), "
+                           "46 at #507 (one retired, three declared, nothing built)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

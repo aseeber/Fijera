@@ -132,9 +132,16 @@ LAST_FRAME_NOTE = ("* Leave empty or set to 0 for reading to the end.\n"
 
 #: The mechanism **a click** on this row waits on, and it is nine lines short of the reader.
 #:
+#: **Not the `MENU_GAPS` value since [#507](https://github.com/aseeber/PyFiji/issues/507)** —
+#: see that declaration for why, and `DEMUXER_SENTENCE` below for what replaced it. Kept,
+#: because a click really does stop here and the two-arm reading is the finding; it is just
+#: not the reading the queue counts.
+#:
 #: One sentence, because `tests/test_command_registry.py`'s
 #: `test_the_patterns_are_disjoint_over_every_live_refusal` requires exactly one
-#: `MECHANISM_NAMES` entry to match a live refusal.
+#: `MECHANISM_NAMES` entry to match a live refusal. **It no longer matches one at all**,
+#: because #507 retired `ij.gui.MultiLineLabel` from that table, so this string is now prose
+#: rather than vocabulary and `mechanism_named` would answer `None` for it.
 #:
 #: **[#500](https://github.com/aseeber/PyFiji/issues/500) re-aimed this and the prediction
 #: it was re-aimed on turned out to be half right.** This module had written down what
@@ -161,12 +168,22 @@ NOT_TRANSCRIBED_SENTENCE = (
 #: What `run:307` raises when the dialog **was** laid out — the macro arm, and the one the
 #: reference took.
 #:
-#: **Not a live refusal**: no label carries it, so `command_survey` does not count it and
-#: `test_the_patterns_are_disjoint_over_every_live_refusal` never sees it. It is here for
-#: `stack_writer.NOT_TRANSCRIBED_SENTENCE`'s reason — a raise with no sentence is the thing
-#: this module spent two tickets arguing against — and because it is the answer to *what
-#: does paying `ij.gui.MultiLineLabel` buy this row*, which is a question the queue's
-#: largest-first ordering invites and cannot answer.
+#: ~~**Not a live refusal**: no label carries it, so `command_survey` does not count it and
+#: `test_the_patterns_are_disjoint_over_every_live_refusal` never sees it.~~ **It is the live
+#: refusal as of [#507](https://github.com/aseeber/PyFiji/issues/507)**: `MENU_GAPS` carries
+#: it, `command_survey` counts it, and `AVI_Reader's RIFF demuxer` is declared in
+#: `MECHANISM_NAMES` and sited in `mechanism_reach.SITES`. That name was declared once before
+#: and taken out again inside one ticket (#500, whose comment in that table tells the story);
+#: this is its second declaration and the first that a measurement rather than a prediction
+#: put there.
+#:
+#: It was always here for `stack_writer.NOT_TRANSCRIBED_SENTENCE`'s reason — a raise with no
+#: sentence is the thing this module spent two tickets arguing against — and because it is
+#: the answer to *what does paying `ij.gui.MultiLineLabel` buy this row*, which is a question
+#: the queue's largest-first ordering invites and cannot answer. **The answer turned out to
+#: be `nothing`, and that is what moved the filing**: #502's rule reads the question the
+#: other way round, so a sentence written to say what the queue could not see became the
+#: evidence that the queue was looking at the wrong arm.
 DEMUXER_SENTENCE = (
     "AVI_Reader's RIFF demuxer, which run:307 enters at openAndReadHeader and PyFiji has "
     "not one line of -- a RIFF chunk walk, BITMAPINFOHEADER, the AVI-2 indx/ix00 indices, "
@@ -380,6 +397,24 @@ class AVI_Reader:                                             # noqa: N801 — i
 
 #: The one label this class answers. No trailing space — `IJ_Props.txt`'s `import11` has
 #: none.
+#:
+#: **The value is `DEMUXER_SENTENCE` as of
+#: [#507](https://github.com/aseeber/PyFiji/issues/507), and was `NOT_TRANSCRIBED_SENTENCE`
+#: from #331 to #507.** Both sentences are still here and both are still true of the arm they
+#: describe; what moved is which arm the queue is entitled to count.
+#: [#502](https://github.com/aseeber/PyFiji/issues/502) settled that: the queue's published
+#: meaning is *one label here is one label that runs the day that mechanism lands*, and
+#: `DEMUXER_SENTENCE`'s own comment below had already answered the question that rule asks —
+#: *what does paying `ij.gui.MultiLineLabel` buy this row* — with **nothing**. A label whose
+#: own module records that the named mechanism buys it nothing is a label filed under the
+#: wrong name, and this one had been saying so in its own prose for two tickets.
+#:
+#: Measured rather than reasoned, which is #507's whole method: `executer.run("AVI...")` on a
+#: `Run$_` thread with `command_effects.js`'s own options string and either ADR 0014 specimen
+#: staged stops at `_refuse()` below, nine statements past the widget. The registry's declared
+#: reason and the code's own raise had disagreed since the day the two sentences were written,
+#: and nothing in the tree compares them — `tools/claim_audit.py` reads prose against
+#: `MECHANISM_GAPS` and `MECHANISM_GAPS` against nothing.
 MENU_GAPS = {
-    "AVI...": NOT_TRANSCRIBED_SENTENCE,                       # IJ_Props.txt import11
+    "AVI...": DEMUXER_SENTENCE,                               # IJ_Props.txt import11
 }

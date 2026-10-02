@@ -535,7 +535,24 @@ ASSET = ROOT / "docs" / "wayfinder" / "mechanism-reach.tsv"
 #: the names that leave were standing in front of *nothing*. Read against #493 it is the
 #: sharper of the two readings: an asset that grows on a landing says the queue's vocabulary
 #: was hiding stopping points, and one that shrinks says it was not.
-DIGEST = "9e6adbe2936e94ce2dc097df994041553841f5020bdeb26b43b5072c40d2d72c"
+#: **[#507](https://github.com/aseeber/PyFiji/issues/507) is 44 x 6 to 46 x 6**: 6 rows out
+#: for `ij.gui.MultiLineLabel`, 18 in for `AVI_Reader's RIFF demuxer`, `IJ.saveAs` and
+#: `ResultsTable.saveAs`, and **every one of the 258 survivors byte-identical** — the third
+#: re-derivation with that property and the first where it is the *point* rather than a
+#: by-product. Nothing was built. One label ran, three were re-filed, and the only thing that
+#: changed about ij1 is which four methods this table is asked about, so a survivor moving by
+#: a digit would have meant the walk had changed under the ticket.
+#:
+#: Two of the three new readings are worth a sentence because they disagree about how useful
+#: a site set is. `AVI_Reader's RIFF demuxer` comes back at `name = 2 / 422` — as narrow as the
+#: entry it replaces, and the **same two rows**, because the demuxer and the label widget are
+#: two statements of the same method. `IJ.saveAs` arrives at `name = 416 / 422`, the widest
+#: `name` reading in the table: 416 of 422 rows mention `ij.IJ` somewhere, which is exactly
+#: the over-report its `SITES` comment predicts for a dispatcher and is why the second node,
+#: `saveAsTiff`, is there. The same ticket therefore produced this table's narrowest and
+#: widest entries, from one pane, on one day — which is the strongest available evidence for
+#: #150's own ruling that the 38-row *rows gated* table is a sketch.
+DIGEST = "ed079dc2d79779c8fdfafb83f3bcb0322845ac3050edd12f7a2c8de181e20459"
 
 #: `tools/check_sweep.py` reads this (#228). One entry per comparison this `--check` can
 #: decline, as `<tag>: <what is not compared, and what would restore it>`. **This one is
@@ -1064,18 +1081,49 @@ SITES: dict[str, frozenset[tuple[str, str]]] = {
     "Toolbar.repaintTool": frozenset({
         ("ij.gui.Toolbar", "repaintTool"),                    # Toolbar.java:1069
     }),
-    # `Edit > Options > Compiler...`, [#356](https://github.com/aseeber/PyFiji/issues/356), and
-    # **the entry above's opposite**: that one has no node in ij1's class graph and had to take
-    # a substitute, and this one is a real ij1 class with a real constructor -- the only thing
-    # PyFiji lacks here *is* `ij.gui.MultiLineLabel`, a 96-line `Canvas` in `ij/gui/`.
+    # ~~`"ij.gui.MultiLineLabel"`~~ left this table with
+    # [#507](https://github.com/aseeber/PyFiji/issues/507), the **third** subtraction here and
+    # the second for the entry above's reason rather than for *the mechanism landed*:
+    # `command_survey.MECHANISM_NAMES` retired the name because no live refusal names it any
+    # more. Its site was `("ij.gui.MultiLineLabel", "<init>")` and it was, in that table's own
+    # words, the growth pass's opposite -- a real ij1 class with a real constructor where the
+    # entry above had to borrow `addCheckbox`. So the two retirements are also the two ends of
+    # this file's one recurring apology, and **the good site and the bad one turned out to be
+    # equally wrong about which arm the row took**, which is the thing worth keeping: a site
+    # set answers *where in ij1 is this*, and neither #290's rule nor a perfect node can
+    # answer *does any measured arm go there*.
     #
-    # `<init>` and not `GenericDialog.addMessage`, which is the same trade the growth pass
-    # makes and comes out the other way. `addMessage` over-reports enormously -- most dialogs
-    # in the tree call it and only a message with a newline in it builds this component -- and
-    # unlike the growth pass there is no need to accept that, because the class the walk would
-    # be pointed at exists. The over-report is left to the one place it cannot be avoided.
-    "ij.gui.MultiLineLabel": frozenset({
-        ("ij.gui.MultiLineLabel", "<init>"),                  # GenericDialog.java:794-795
+    # Three names arrive in its place, one per re-filed label, and all three are real ij1
+    # methods -- no substitute, no apology.
+    #
+    # `AVI_Reader's RIFF demuxer` is the **first site set this table has ever restored.** #500
+    # wrote `("ij.plugin.AVI_Reader", "openAndReadHeader")` in and took it out inside one
+    # ticket; the note at `ij.io.DirectoryChooser` above is that removal and is now half
+    # overturned. Its reasoning -- *"a click stops nine statements earlier ... so the row never
+    # needed one of its own"* -- was sound under the rule in force and #502 replaced the rule.
+    # The site comes back unchanged, which is the useful part: the **graph** reading was right
+    # both times and what was wrong was never here.
+    "AVI_Reader's RIFF demuxer": frozenset({
+        ("ij.plugin.AVI_Reader", "openAndReadHeader"),       # AVI_Reader.java:307
+    }),
+    # `File > Save`, #507. Two nodes, because `FileSaver.java:63` enters the first and the arm
+    # it takes is a tail call to the second (`IJ.java:2087-2089`), and a one-node set keyed on
+    # the dispatcher would be `ij.IJ.getDirectory`'s mistake above exactly: *one node, ten
+    # answers*. Here it is one node and sixteen, so the second is named to keep the reading
+    # about the arm `File > Save` actually takes rather than about the switch in front of it.
+    "IJ.saveAs": frozenset({
+        ("ij.IJ", "saveAs"),                                 # IJ.java:2078
+        ("ij.IJ", "saveAsTiff"),                             # IJ.java:2155
+    }),
+    # `Analyze > Tools > Save XY Coordinates...`, #507, and **the narrowest entry in this
+    # table**: one method, and `src/pyfiji/ij1/results_table.py` has it. The gap is eleven
+    # characters of its output, so the `sealed` and `guarded` readings here are about a method
+    # the port *reaches* -- the only entry for which that is true -- and whoever reads this
+    # row's columns should expect them to say nothing useful. It is sited anyway because #290's
+    # rule is that a declared name with no site is a mechanism the ranking is blind to, and a
+    # blind spot over a one-label entry is still a blind spot.
+    "ResultsTable.saveAs": frozenset({
+        ("ij.measure.ResultsTable", "saveAs"),               # ResultsTable.java:1360
     }),
     # `File > Page Setup...`, [#308](https://github.com/aseeber/PyFiji/issues/308). **Both
     # overloads are one site**, for `IJ.selectWindow`'s reason — the walk is keyed on the

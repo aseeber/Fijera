@@ -1,4 +1,10 @@
 mechanism	reading	reaches	ruled_out	of_rows
+AVI_Reader's RIFF demuxer	name	2	420	422
+AVI_Reader's RIFF demuxer	class	422	0	422
+AVI_Reader's RIFF demuxer	method	422	0	422
+AVI_Reader's RIFF demuxer	guarded	421	1	422
+AVI_Reader's RIFF demuxer	partial	397	25	422
+AVI_Reader's RIFF demuxer	sealed	337	85	422
 FileSaver.saveAsZip's ZipOutputStream wrap	name	30	392	422
 FileSaver.saveAsZip's ZipOutputStream wrap	class	422	0	422
 FileSaver.saveAsZip's ZipOutputStream wrap	method	11	411	422
@@ -29,6 +35,12 @@ GenericDialog.addToSameRow	method	422	0	422
 GenericDialog.addToSameRow	guarded	421	1	422
 GenericDialog.addToSameRow	partial	397	25	422
 GenericDialog.addToSameRow	sealed	337	85	422
+IJ.saveAs	name	416	6	422
+IJ.saveAs	class	422	0	422
+IJ.saveAs	method	422	0	422
+IJ.saveAs	guarded	421	1	422
+IJ.saveAs	partial	397	25	422
+IJ.saveAs	sealed	337	85	422
 IJ.selectWindow	name	405	17	422
 IJ.selectWindow	class	422	0	422
 IJ.selectWindow	method	422	0	422
@@ -83,6 +95,12 @@ ResultsTable.getTableAsImage	method	24	398	422
 ResultsTable.getTableAsImage	guarded	1	421	422
 ResultsTable.getTableAsImage	partial	1	421	422
 ResultsTable.getTableAsImage	sealed	1	421	422
+ResultsTable.saveAs	name	89	333	422
+ResultsTable.saveAs	class	422	0	422
+ResultsTable.saveAs	method	422	0	422
+ResultsTable.saveAs	guarded	421	1	422
+ResultsTable.saveAs	partial	397	25	422
+ResultsTable.saveAs	sealed	337	85	422
 ResultsTable.setDefaultHeadings	name	83	339	422
 ResultsTable.setDefaultHeadings	class	422	0	422
 ResultsTable.setDefaultHeadings	method	422	0	422
@@ -161,12 +179,6 @@ ij.gui.ImageWindow's replacing constructor	method	422	0	422
 ij.gui.ImageWindow's replacing constructor	guarded	421	1	422
 ij.gui.ImageWindow's replacing constructor	partial	397	25	422
 ij.gui.ImageWindow's replacing constructor	sealed	343	79	422
-ij.gui.MultiLineLabel	name	2	420	422
-ij.gui.MultiLineLabel	class	422	0	422
-ij.gui.MultiLineLabel	method	422	0	422
-ij.gui.MultiLineLabel	guarded	421	1	422
-ij.gui.MultiLineLabel	partial	400	22	422
-ij.gui.MultiLineLabel	sealed	337	85	422
 ij.gui.NonBlockingGenericDialog	name	0	422	422
 ij.gui.NonBlockingGenericDialog	class	422	0	422
 ij.gui.NonBlockingGenericDialog	method	422	0	422

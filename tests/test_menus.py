@@ -8340,7 +8340,22 @@ BACKLOG_GROUPS = 48
 #: fourth stays: it was never waiting on the method, it was waiting on a different member of
 #: the same class, and no instrument could say so until the method was built.
 #: `docs/wayfinder/image-window-close-rows.md` §1 is the argument.
-BACKLOG_ROWS = 149
+#:
+#: **149 -> 148 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, one row, and the
+#: vocabulary reading **44 -> 46** — a fifth direction, and the only one where the backlog and
+#: the alphabet move *opposite* ways. Every entry above has them falling together, holding
+#: together, or one holding while the other moves. Here the backlog falls by one and the
+#: alphabet grows by two, because the single name that left was gating four rows and the three
+#: that replaced it gate one each: `Edit ▸ Options ▸ Compiler...` runs, and `AVI...`, `Save`
+#: and `Save XY Coordinates...` re-file onto the three places their macro arms actually stop.
+#:
+#: This is #502's entry three paragraphs up with nothing built *at all* — that ticket at least
+#: transcribed two method tails. `ij.gui.MultiLineLabel` is as absent today as it was; what
+#: changed is that `generic_dialog.layout` is where its refusal is raised (#167) and
+#: `GenericDialog.showDialog` returns above `layout` under macro options, so none of the four
+#: cells was ever taken on the arm the widget walls off.
+#: `docs/wayfinder/multi-line-label-rows.md` is the reading.
+BACKLOG_ROWS = 148
 
 
 def test_the_backlog_is_a_query_and_its_groups_partition_it(app):
