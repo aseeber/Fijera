@@ -640,12 +640,22 @@ def test_the_second_live_table_is_read_even_though_it_is_empty_today(monkeypatch
     [#482](https://github.com/aseeber/PyFiji/issues/482)**, which built `ij.io.SaveDialog` and
     retired the name — so a plant naming it would have been a plant on a name nothing
     declares, and the `before` guard below is exactly the assertion that catches that. It
-    caught it. The plant now reuses `ij.gui.MultiLineLabel`, which two real rows name, and the
-    guard is what makes that substitution safe to make rather than a thing to hope about.
+    caught it. The plant then reused `ij.gui.MultiLineLabel`, which two real rows named, and
+    the guard is what makes that substitution safe to make rather than a thing to hope about.
+
+    **It caught it a second time at
+    [#507](https://github.com/aseeber/PyFiji/issues/507)**, which retired
+    `ij.gui.MultiLineLabel` — not by building it, but by driving its four labels and finding
+    that none of them stops there on the arm anything measured. So this guard has now fired
+    on both ways a name can leave the vocabulary, two tickets apart, and the second is the
+    one worth noting: a plant can be stranded by a mechanism being *paid* or by it being
+    *disproved*, and the guard cannot tell them apart, which is exactly why it is a guard and
+    not a comment. The plant now reuses `GenericDialog.addSlider`, the largest entry in the
+    queue at five labels and therefore the one least likely to need a third substitution.
     """
     from pyfiji.ij1 import executer as ex
 
-    reused = "ij.gui." + "MultiLineLabel"
+    reused = "GenericDialog." + "addSlider"
     assert ex.OPEN_SAMPLES_GAPS == {}, "no longer empty; this test's premise needs re-reading"
     before = sum(1 for s in cs.live_refusals().values()
                  if cs.mechanism_named(s) == reused)
@@ -1626,7 +1636,27 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # sharpening net to +1 on the alphabet while the queue falls by exactly the rows
     # that run, which is the pair of figures behaving as #482's entry says they should
     # and the #502 entry above says they need not.
-    assert sum(counts) == len(live) == 106, (
+    #
+    # **106 -> 105 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, one label,
+    # and it is the **seventh** arithmetic: fell by one and the alphabet grew by **two**.
+    # That is the widest gap between the two figures this block has recorded, and it is the
+    # #502 shape pushed to its limit — one entry retired for naming nothing, three declared
+    # for the three things its four labels actually stop at, and one of the four running.
+    #
+    # The entry is `ij.gui.MultiLineLabel` and it is the **second** to go for naming nothing
+    # rather than for being paid. The first was `GridBagLayout's column-growth pass` two
+    # paragraphs up, and the pair is worth reading as one finding: both were refusals raised
+    # in `generic_dialog.layout`, both were walls in front of a **click**, and
+    # `GenericDialog.showDialog`'s macro arm (`:1509-1512`) returns above both. So eleven
+    # labels across two tickets were queued behind a layout their cells never asked for, and
+    # the second seven of them were visible from the first — #502's own ruling names the
+    # return statement that disqualifies them.
+    #
+    # Where the four went: `Compiler...` **runs**, and the other three re-file onto
+    # `AVI_Reader's RIFF demuxer`, `IJ.saveAs` and `ResultsTable.saveAs`, each the place its
+    # own macro arm actually stops. The last is this table's first entry whose class PyFiji
+    # already has whole — the gap is eleven bytes of its output, not its absence.
+    assert sum(counts) == len(live) == 105, (
         f"{sum(counts)} rows across the queue for {len(live)} live refusals")
     # The sentence above, derived: the queue is no longer one module's. Every live refusal
     # cites the ij1 file its arm stops in -- which since #304 is not always the refusing
@@ -1832,7 +1862,32 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
     # `ResultsTable.java` rule exactly. So `Editor.java` leaves this set as a *window* citation
     # and comes back on the same commit as a *writer* citation, which is the sharpest thing
     # this set has said about what a citation is for.
+    #
+    # **[#507](https://github.com/aseeber/PyFiji/issues/507) is one out and two in, from three
+    # re-filed sentences and one row that started running** — and it is the first movement of
+    # this set caused by nothing being built.
+    #
+    # `Compiler.java` **leaves**, the way `FFT.java` and `Editor.java` did except for the
+    # reason: `Compiler...`'s was the only live sentence citing it and the row runs now. So a
+    # file can leave this set because its row was built (#352), because its mechanism was
+    # built (#495), or — new here — because the row turned out never to have been waiting.
+    #
+    # `AVI_Reader.java` **arrives**, from the same row's sentence being swapped for the one
+    # its own module had already written: `AVI_Reader.java:1488-1560`, the demuxer's lines.
+    # The old sentence cited `GenericDialog.java` only, so this row sat in the queue for two
+    # tickets citing somebody else's file for a statement its class never reaches on the
+    # measured arm — this set's rule (*the file where the arm stops*) failing silently, and
+    # nothing but driving the row could have caught it.
+    #
+    # `Prefs.java` **arrives**, and it is the first file here named for a line that is
+    # *commented out*: `Save XY Coordinates...`' sentence cites `Prefs.java:578` because that
+    # is where `dontSaveHeaders` would be loaded if the loader were live, which is what makes
+    # *both sides write the heading line* a reading rather than a guess. `Overlay.java` above
+    # is the precedent for a citation that is not a statement an arm stops at; this one goes
+    # further, to a statement that never executes, and it earns the line because without it
+    # the eleven-byte residue has two explanations instead of one.
     assert sources == {"SimpleCommands.java", "GelAnalyzer.java", "NewPlugin.java", "Opener.java",
+                       "AVI_Reader.java", "Prefs.java",
                        "Editor.java", "TextPanel.java",
                        "Clipboard.java", "ImagePlus.java", "ImageMath.java", "GenericDialog.java",
                        "ImageProcessor.java", "IJ.java", "OverlayCommands.java",
@@ -2033,7 +2088,16 @@ def test_the_queue_counts_every_refusal_exactly_once(monkeypatch):
                        # the wrong place to look because the gap was six lines of somebody
                        # else's ij1 file; here it is the wrong place to look because the
                        # class is transcribed whole and the gap is in `ij1/`.
-                       "Compiler.java",
+                       #
+                       # ~~`"Compiler.java"`~~ -- **gone with
+                       # [#507](https://github.com/aseeber/PyFiji/issues/507)**, and the
+                       # paragraph above is why it had to be: *the gap is in `ij1/`* was
+                       # true, and a gap in `ij1/generic_dialog.layout` is a gap on an arm
+                       # `GenericDialog.showDialog` returns above under macro options. The
+                       # citation was sound, the class reading was sound, and the row was
+                       # still filed behind a wall its cell never reached. Struck rather
+                       # than deleted because this entry argued its own case better than
+                       # any other in the set and was wrong anyway.
                        # **Forty-five as of
                        # [#451](https://github.com/aseeber/PyFiji/issues/451)**, whose
                        # **three** rows add one between them, which is the fewest files per

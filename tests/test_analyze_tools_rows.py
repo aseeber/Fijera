@@ -378,7 +378,13 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # `the JVM's own property table`. None of this submenu's three is involved, which
     # is the fourth time this pin has moved under rows that did not: the claim it holds
     # is that the vocabulary changes where these rows are not.
-    assert len(cs.MECHANISM_NAMES) == 44
+    # **44 -> 46 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, which retires
+    # `ij.gui.MultiLineLabel` and declares three. None of this submenu's three is involved
+    # for the fifth time, and this is the first movement of the pin caused by a ticket that
+    # built nothing at all: a name gating four labels was driven and found to gate none of
+    # them, so one name became three. The claim holds through a re-measurement as well as
+    # through four landings.
+    assert len(cs.MECHANISM_NAMES) == 46
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

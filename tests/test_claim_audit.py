@@ -1334,6 +1334,22 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # is **built** and the sixteen columns above it are not. The same name, the same
         # shape, opposite arguments.
         "ResultsTable." + "show",
+        # **`ResultsTable.` + `saveAs` arrived with
+        # [#507](https://github.com/aseeber/PyFiji/issues/507), and it is a shape this set has
+        # not had: a method `ij1/results_table.py` transcribes, named in a refusal because its
+        # *output* disagrees with ij1's.** Every other entry here is a name the sentence owes
+        # because something is absent, missing a method, or built-and-therefore-named; this
+        # one is here because `Analyze ▸ Tools ▸ Save XY Coordinates...` runs its selection
+        # door to the end and writes 2,811 bytes where `command-effects.tsv:366` records
+        # 2,800 — eleven characters inside 256 rows whose coordinates reproduce Fiji's own
+        # `img.px`.
+        #
+        # So the name is unliftable for the ordinary reason — `transcribes` sees the class and
+        # the method and answers **True** for both — and the sentence has to keep it anyway,
+        # because a reader who trusts that answer would look for the gap somewhere else. That
+        # is this residue's whole purpose stated at its hardest case: the tool is right that
+        # PyFiji has `save_as`, and the ruling is right that the row waits on it.
+        "ResultsTable." + "saveAs",
         "ij.gui." + "Profile" + "Plot",
         # #321's eight. Spelled in halves like the rest, so this file is not its own hit —
         # `prose_pins`' and `redaction_sweep`'s idiom, and the reason the assertion above can
@@ -1413,7 +1429,18 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
         # `AVI_Reader` the bare class was already here from #331, so the pair is a class
         # and one of its methods in this set at once -- #388's two-granularities argument
         # arriving inside a single sentence rather than across two.
-        "AVI_Reader." + "showDialog",
+        #
+        # ~~`"AVI_Reader." + "showDialog"`~~ **left with
+        # [#507](https://github.com/aseeber/PyFiji/issues/507)**, and the pair came apart the
+        # way the paragraph above describes it being formed. That ticket drove the row and
+        # found `MENU_GAPS` declaring the *click*'s sentence while `avi_reader._refuse` raises
+        # the macro arm's; the live refusal is now `DEMUXER_SENTENCE`, which cites
+        # `AVI_Reader.java:1488-1560` and names the class without the method. So `AVI_Reader`
+        # the bare class stays -- it has been here since #331 -- and its method goes, which
+        # makes this the first time this set has lost the finer of two granularities and kept
+        # the coarser. #388's argument reversed: a sentence about a *class*-sized absence has
+        # no method to name, and the demuxer is 1,634 lines.
+        "AVI_" + "Reader",
         # **`Macro.` + `getValue` arrived with the same ticket**, from
         # `ij1/batch_measure.py`'s re-filed sentence: `DirectoryChooser`'s macro arm reads
         # `Macro.getValue(options, title, null)` and has **no `path=` fallback**, which is
@@ -1590,7 +1617,20 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # the row stops needing a sentence at all -- where a name that is here because
             # something is absent survives its row. `GenericDialog.addMessage` is the one of
             # the three that stays, and it is the one of the three whose subject is absent.
-            "GenericDialog." + "addMessage",
+            #
+            # ~~`"GenericDialog." + "addMessage"`~~ **left with
+            # [#507](https://github.com/aseeber/PyFiji/issues/507), and the sentence above is
+            # the thing it falsifies.** Its subject *is* still absent — `ij.gui.MultiLineLabel`
+            # is as unbuilt today as it was — and the name left anyway, because every sentence
+            # that named the method named it for a row that turned out not to be waiting on it:
+            # the refusal is raised in `generic_dialog.layout` and `GenericDialog.showDialog`
+            # returns above `layout` under macro options, so all four cells were taken past it.
+            #
+            # So this set has a **third** way to lose a name, and it is the one the paragraph
+            # above declares impossible. A name leaves when the row got past it (*named because
+            # it works*), when the absence is paid — and now when the absence is real, unpaid,
+            # and was never on the arm anything measured. The residue tracks **rulings**, and a
+            # ruling can be withdrawn without its subject changing at all.
             # **#380's two, and they are one class's two refusing methods** -- `captureScreen`
             # for `Capture Screen` and `Capture Delayed...`, `captureImage` for `Capture Image`.
             # Spelled in halves like every name above, for the reason this whole literal is:
@@ -1878,7 +1918,17 @@ def test_the_residue_is_derived_from_the_rulings_rather_than_written_down(monkey
             # where a reader has to look. Its partner `Coord` + `inates` left with the
             # chooser. One sentence rewritten, one name kept and one lost, which is the
             # finest grain this residue has ever moved at.
-            "XY" + "Coordinates.run",
+            #
+            # ~~`"XY" + "Coordinates.run"`~~ **left with
+            # [#507](https://github.com/aseeber/PyFiji/issues/507)**, on the third rewrite of
+            # the same sentence, and the paragraph above is why it is worth a line: it stayed
+            # through the second rewrite because *that is still where a reader has to look*,
+            # and the third moved where a reader has to look. The row's dialog door is no
+            # longer the one the queue counts — the selection door runs and writes a file that
+            # is not Fiji's — so the sentence names `saveSelectionCoordinates:171` and
+            # `ResultsTable.saveAs` below instead. A name can survive a rewrite that discharges
+            # nothing and still leave on one that discharges nothing, if what changed is which
+            # arm the ruling is about.
             # **#408's two, and they are the fourth shape and #410's limit case arriving
             # together — from one sentence, about one row, on the same mechanism.**
             #

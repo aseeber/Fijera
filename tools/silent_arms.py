@@ -1192,7 +1192,37 @@ POPULATION_FLOOR = 350
 #: is uninformative for a third reason: **the bound moved because a new sentence was written,
 #: not because a row changed state.** The three states a landing can put this number in are
 #: complete, and none of them is evidence about the landing.
-ROW_EXPOSURE = 151
+#:
+#: **151 -> 152 with [#507](https://github.com/aseeber/PyFiji/issues/507), and this is the
+#: one shape the entries above had not produced: a rise of exactly one against a queue that
+#: fell by exactly one, with the *same row* on both sides of the trade.** `Compiler...` left
+#: `ij1/compiler.py`'s `MENU_GAPS` and entered this bound, because that module keeps a
+#: `BLOCK_MARKER` heading for `javac` and so stays in the population whatever its gap table
+#: says. The module's other row, `Edit...`, has been in the blind spot since #495 for the same
+#: reason, so the module now exposes two of two.
+#:
+#: (**That sentence says `BLOCK_MARKER` and not the two words it stands for, which is this
+#: file's own rule arriving on this file's own ledger.** The first draft wrote the heading out
+#: and `tests/test_silent_arms.py`'s two self-reference clauses went red on the same run: the
+#: sweep had found its own prose. `:183` spells the marker in halves for exactly this reason
+#: and the ledger beside it did not, which is the gap `tools/redaction_sweep.py` names from
+#: the other side — a tool that cannot be its own hit still has prose that can.)
+#:
+#: #502's own entry is the one to read it against. That ticket moved the queue by six and this
+#: number by six and called the agreement a first; #507 is the same agreement at one, which is
+#: the smallest case and therefore the one that shows what the agreement *is*. It is not a
+#: conservation law. It holds here because exactly one label left a gap table on a module that
+#: was already in the population and nothing else moved — the same conditions #502 met six
+#: times over. The #501 entry above is the counter-example standing two paragraphs up, where
+#: three labels moved and the bound moved by six, so a reader who takes this +1/-1 for a rule
+#: has the refutation already in front of them.
+#:
+#: **What the rise costs is real and is this ticket's own subject.** `Compiler...`'s click
+#: still cannot draw its dialog — `GridBagLayout`'s column-growth pass is 262 px against 101 —
+#: and the row is now drawn with no mark, because the queue counts the arm the reference took
+#: and that arm runs. This bound is the only number in the tree that notices, which is what it
+#: is for and why #502's trade was argued rather than taken.
+ROW_EXPOSURE = 152
 
 #: How many raw `stale` candidates each gate rejects over the live tree. #226's rule: a pin
 #: resting at zero needs a positive control, and a gate is only known to work where something

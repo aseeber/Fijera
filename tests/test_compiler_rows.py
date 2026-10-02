@@ -109,67 +109,75 @@ def _clean(sample_row_state):
 # 1. The two rows, and the third one that is not this class's
 # ===========================================================================
 
-def test_one_row_refuses_and_one_runs_and_the_two_mechanisms_were_different():
-    """`MENU_GAPS` answers one label and `MENU_ROWS` the other, and the split is the ticket's.
+def test_both_rows_run_and_the_two_mechanisms_they_waited_on_were_different():
+    """`MENU_ROWS` answers both labels now, and the split is still the ticket's.
 
     The pair is what made this class worth a ticket of its own rather than a submenu's: one row
-    stops inside a dialog PyFiji builds and the other stopped at a window it had not got, and no
-    reading of the class would have predicted which was which from the arm's size —
+    stopped inside a dialog PyFiji builds and the other stopped at a window it had not got, and
+    no reading of the class would have predicted which was which from the arm's size —
     `showDialog` is fifteen statements and `edit` is three.
 
     **[#495](https://github.com/aseeber/PyFiji/issues/495) built the window and the three
-    statements run**, so the class is one row each way. That is the sharper form of the same
-    finding: the *shorter* arm was the one behind the bigger mechanism, and it is the one that
-    landed first — three statements over 1,817 lines of editor, against fifteen statements over
-    a label widget nobody has built.
+    statements run.** That was the sharper form of the same finding: the *shorter* arm was the
+    one behind the bigger mechanism, and it landed first — three statements over 1,817 lines of
+    editor, against fifteen statements over a label widget nobody has built.
+
+    **[#507](https://github.com/aseeber/PyFiji/issues/507) emptied the table without building
+    the widget**, and the two landings are now worth reading as a pair for a second reason: one
+    row left this queue because somebody wrote 1,817 lines and the other left because somebody
+    drove it. The widget is still unbuilt and `ij1/generic_dialog.py` still names it; what the
+    `MENU_GAPS` entry turned out to be was a reading of a **click** attached to a row whose cell
+    was taken from a macro.
     """
-    assert set(compiler.MENU_GAPS) == {OPTIONS}
-    assert set(compiler.MENU_ROWS) == {EDIT}
-    assert cs.mechanism_named(compiler.MENU_GAPS[OPTIONS]) == MULTI_LINE
+    assert compiler.MENU_GAPS == {}
+    assert set(compiler.MENU_ROWS) == {OPTIONS, EDIT}
     assert compiler.MENU_COMMAND is compiler.Compiler
-    assert compiler.BUILT_LABELS == (EDIT,)
-    # The window entry no longer has a sentence in this module at all.
+    assert compiler.BUILT_LABELS == (OPTIONS, EDIT)
+    # Neither mechanism this class ever named has a sentence in it any more.
     assert not [s for s in compiler.NOT_TRANSCRIBED.values()
-                if cs.mechanism_named(s) == WINDOW]
+                if cs.mechanism_named(s) in (WINDOW, MULTI_LINE)]
+    # And the name itself is gone from the vocabulary, so nothing *could* name it.
+    assert MULTI_LINE not in [name for name, _pattern in cs.MECHANISM_NAMES]
 
 
 def test_each_sentence_names_exactly_one_declared_mechanism():
     """`tests/test_command_registry.py` asserts this over every live refusal; here it is
-    asserted over the two whose sentences deliberately describe a **second** absence.
+    asserted over what is left of a table that used to hold two rows' sentences.
 
-    `NOT_TRANSCRIBED["options"]` says in as many words that landing its mechanism does not
-    turn the row green, because the column-growth pass stands behind it — and it has to say
-    that without spelling the phrase `MECHANISM_NAMES` keys on, or the row's queue position
-    would depend on the tuple's order. This is the assertion that keeps the two apart.
+    `NOT_TRANSCRIBED["options"]` said in as many words that landing its mechanism did not turn
+    the row green, because the column-growth pass stood behind it — and it had to say that
+    without spelling the phrase `MECHANISM_NAMES` keys on, or the row's queue position would
+    have depended on the tuple's order. **#507 read that clause as the entry's refutation
+    rather than as a caveat on it**, so the sentence is gone and what it was protecting is
+    asserted here from the other side: the table is down to one entry and that entry is below
+    no row at all.
     """
     for sentence in compiler.NOT_TRANSCRIBED.values():
         matched = [name for name, pattern in cs.MECHANISM_NAMES
                    if re.search(pattern, sentence)]
         assert len(matched) <= 1, (sentence, matched)
-    assert "262px" in compiler.NOT_TRANSCRIBED["options"]
-    assert cs.mechanism_named(compiler.NOT_TRANSCRIBED["options"]) == MULTI_LINE
+    assert set(compiler.NOT_TRANSCRIBED) == {"javac"}, (
+        "`options` left with #507 and `edit`/`errors` with #495, each for its own reason")
+    # The 262 px measurement is not lost with the sentence: it is a real property of a click
+    # on this dialog and the module docstring is where a reading that outlived its filing goes.
+    assert "262 px" in compiler.__doc__
 
 
-def test_one_row_is_registered_as_needs_mechanism_and_the_other_as_the_class():
-    """`Compiler...` reaches `executer.NeedsMechanism` and `Edit...` reaches `Compiler` itself.
+def test_both_rows_are_registered_as_the_class_and_neither_as_needs_mechanism():
+    """Both labels reach `Compiler` itself, and `executer.COMMANDS` is where that is visible.
 
-    The first half is unchanged since #356: a click on the refusing row never reaches the
-    class, and the refusal's words are `MENU_GAPS`' own. The second is
-    [#495](https://github.com/aseeber/PyFiji/issues/495)'s, and it is asserted in the same test
-    so that the two registrations are read against each other rather than in two files.
+    The first half was `NeedsMechanism` from #356 to #507 — a click on the refusing row never
+    reached the class and the refusal's words were `MENU_GAPS`' own. The second is
+    [#495](https://github.com/aseeber/PyFiji/issues/495)'s. Asserted in one test so that the
+    two registrations are read against each other rather than in two files, which is also what
+    makes the day they converged visible in one line.
     """
-    factory, arg = executer.COMMANDS[OPTIONS]
-    assert factory is executer.NeedsMechanism
-    assert arg == compiler.MENU_GAPS[OPTIONS]
-    assert not cs.is_built(factory, OPTIONS)
-    with pytest.raises(NotTranscribed) as caught:
-        factory().run(arg)
-    assert compiler.MENU_GAPS[OPTIONS] in str(caught.value)
-
-    factory, arg = executer.COMMANDS[EDIT]
-    assert factory is compiler.Compiler
-    assert arg == "edit"
-    assert cs.is_built(factory, EDIT)
+    for label, argument in ((OPTIONS, "options"), (EDIT, "edit")):
+        factory, arg = executer.COMMANDS[label]
+        assert factory is compiler.Compiler, label
+        assert arg == argument, label
+        assert cs.is_built(factory, label), label
+    assert OPTIONS not in executer.MECHANISM_GAPS
 
 
 def test_the_third_row_of_this_class_is_answered_by_a_class_that_is_not_ij1s():
@@ -385,6 +393,47 @@ def test_the_macro_arm_runs_the_whole_dialog_and_reproduces_the_sessions_half_of
     # The `after` column, rebuilt from what the session holds.
     assert "+.javac.target=" + str(prefs.get(prefs.JAVAC_TARGET)) in \
         EFFECTS[OPTIONS]["after_a"]
+
+
+@pytest.mark.parametrize("which", ["a", "b"])
+def test_the_row_runs_through_the_registry_on_the_door_the_reference_went_through(which):
+    """#150's landing rule for `Compiler...`, and
+    [#507](https://github.com/aseeber/PyFiji/issues/507)'s whole claim about it in one test.
+
+    The test above drives `Compiler().run("options")` directly, which was all it could do
+    while the registry answered this label with `NeedsMechanism`. This one goes through
+    `executer.run` on a `Run$_`-named thread with the options string
+    `tools/command_effects.js:517` uses — the door the reference went through — which is
+    #502's method and the thing that was never done for this row.
+
+    **What it asserts beyond the direct call is that nothing refuses.** The row's committed
+    cell is `prefs=(+.javac.target=8)` on *both* specimens (`tier` is `invariant`, so `which`
+    changes nothing here and is parametrised to say so rather than to vary anything), and the
+    two terms a refusal would move — `IJ.logs` and the abort flag — are read because a
+    `NotTranscribed` swallowed into the log is how a row can look like it ran. That is
+    `tests/test_hyperstack_rows.py`'s strengthening, applied here for the same reason.
+
+    `cs.observable` cannot grade this cell: `prefs` is not one of the 29 keys `snapshot`
+    answers, which is why the value is read back out of the preference and matched against
+    the committed string rather than compared to it whole.
+    """
+    prefs.reset()
+    compiler.reset()
+    IJ.logs.clear()
+    macro.reset_abort()
+    executer.register_menu_rows()
+    threading.current_thread().name = "Run$_test_compiler_rows"
+    macro.set_options("path=x.tif", threading.current_thread())
+    try:
+        executer.run(OPTIONS)
+    finally:
+        macro.set_options(None, threading.current_thread())
+    assert IJ.logs == [] and macro.aborted() is False, which
+    assert prefs.get(prefs.JAVAC_TARGET) == 8
+    row = EFFECTS[OPTIONS]
+    assert row["after_" + which] == "prefs=(+.javac.target=8)"
+    assert row["tier"] == "invariant" and row["outcome"] == "OK"
+    assert "+.javac.target=" + str(prefs.get(prefs.JAVAC_TARGET)) in row["after_" + which]
 
 
 def test_the_checkbox_answers_presence_and_not_value_under_macro_options():

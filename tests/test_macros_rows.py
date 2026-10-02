@@ -1141,7 +1141,21 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # was already counted. Every earlier entry on both pins is a module arriving or a module
     # declining to mention. Read both as **modules that mention the class** and this is what
     # that phrasing has always allowed and never been shown.
-    assert interpreter_hits == 40
+    #
+    # **40 -> 41 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, one module, and
+    # it is a shape this block has not had: `ij1/file_saver.py` names `Interpreter` for the
+    # first time because a ticket **removed** a refusal's subject rather than transcribing a
+    # statement. `FileSaver.save`'s prompt was filed under a widget; `:53` is
+    # `if (!IJ.isMacro())` and `IJ.isMacro()` is
+    # `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`), so the sentence
+    # has to name the predicate to say why the prompt is not on the arm anything measured.
+    #
+    # Every entry above has the mention arriving with a statement the module gained. This one
+    # arrives with a statement the module still does not have and never will on that arm —
+    # the class is named to explain an arm ij1 **skips**. That is the furthest this pin's
+    # *"a mention is authored by whatever a module has to explain"* has been pushed, and it is
+    # why the count is a census of prose and not of calls.
+    assert interpreter_hits == 41
     before, _ = _modules_naming(RECORDER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     before_interp, _ = _modules_naming(INTERPRETER_WORD, skip=TICKET_MODULES + LATER_MODULES)
     # `before` is the same population minus this ticket's own modules and the ones that
@@ -1293,7 +1307,14 @@ def test_the_recorder_is_named_by_more_of_the_tree_than_the_interpreter_is():
     # `Interpreter.isBatchMode()` disjunct) are — one call apart on one row. A mention is
     # authored by whatever a module has to explain, and a row's own statements are the last
     # thing on this list to start authoring them.
-    assert (before, before_interp) == (47, 35)
+    #
+    # **35 -> 36 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, `before` holding
+    # at 47 — the same one module as the numerator above, `ij1/file_saver.py`, which is in
+    # neither literal and so reaches both readings. The gap widens to 11. See the paragraph
+    # beside `interpreter_hits` for why this mention is unlike every earlier one: the module
+    # names the class to explain an arm ij1 **skips**, so the two readings agree on a mention
+    # that corresponds to no statement in either tree.
+    assert (before, before_interp) == (47, 36)
     assert recorder_hits > interpreter_hits
 
 

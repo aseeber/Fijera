@@ -969,14 +969,24 @@ class FileSaver:
         chooser is built, so the reading is now narrower and stranger: `:68`'s else and
         `:65`'s single-image resave are both `saveAsTiff`, which runs, and what is left is
 
-          * **`:55`'s message**, `"…" already exists.\nDo you want to replace it?` — a
-            **two-line** string, which `GenericDialog.java:794-795` gives an
-            `ij.gui.MultiLineLabel` and `generic_dialog.py:1879-1886` refuses at layout. So
-            the prompt is not missing because it is a dialog; it is missing because of the
-            newline in it.
+          * ~~**`:55`'s message**, a **two-line** string, which `GenericDialog.java:794-795`
+            gives an `ij.gui.MultiLineLabel`~~ — **struck by
+            [#507](https://github.com/aseeber/PyFiji/issues/507)**, which is not about the
+            widget at all: `:53` is `if (!IJ.isMacro())`, `IJ.isMacro()` is
+            `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`), and
+            `IJ.run` sets `macroRunning` around itself (`:324-327`). `command_effects.js`
+            drives every row through `IJ.run`, so **the whole block is skipped on the only
+            arm anything here has measured** — the 6 ms and 14 ms of
+            `command-effects.tsv:69` are a save with no dialog in it. The message is still
+            a `MultiLineLabel` and a click on an *interactive* session still meets it; the
+            refusal was describing a door the evidence never opened.
           * **`:63`'s `IJ.saveAs(imp, "tif", path)`**, which every image with more than one
             slice takes instead of `:65` — a dispatcher this port has no line of, five
-            statements past a chooser that now works.
+            statements past a chooser that now works. **This is the whole of the sentence
+            now**, and `ij1/commands.py`'s `NOT_TRANSCRIBED["save"]` carries the reading:
+            sixteen arms, thirteen of which re-enter the command table, and the one this row
+            takes lands on `IJ.saveAsTiff` whose own body is `save_as_tiff_stack` and
+            `update_image_plus` right here.
 
         Still refused **whole** rather than built down to the first gap, and the reason is
         the same one it always was: the decision `:44-48` makes is four reads of a `FileInfo`
@@ -987,9 +997,9 @@ class FileSaver:
             "FileSaver.save (FileSaver.java:42-69) is File ▸ Save's own logic: it resaves "
             "in place when the title still matches the original FileInfo and otherwise "
             "falls back to saveAsTiff(). #482 built the chooser under that fallback and "
-            "two statements are left — the overwrite prompt at :53-59, whose addMessage "
-            "string has a newline in it and so wants an ij.gui.MultiLineLabel, and "
-            "IJ.saveAs(imp, \"tif\", path) at :63, the arm every stack takes. Use "
+            "one statement is left on the arm anything measured — IJ.saveAs at :63, the "
+            "format dispatcher every stack takes. The overwrite prompt at :53-59 is behind "
+            "if (!IJ.isMacro()) and so is not on that arm at all (#507). Use "
             "save_as_tiff(path)")
 
 
