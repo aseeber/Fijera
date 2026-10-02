@@ -692,7 +692,33 @@ def test_the_witness_report_calls_itself_a_candidate_and_prints_its_hop_count(tr
     # `Tiff...` click does goes near any of it, and the far end got *longer* because a
     # mechanism was declared rather than because the tree grew — which is the same lesson
     # #378's entry above records with the sign flipped.
-    assert "  15   ResultsTable.setDefaultHeadings" in text
+    #
+    # **And fifteen is not the far end any more, for the third distinct reason this one line
+    # has had.** [#508](https://github.com/aseeber/PyFiji/issues/508) **built**
+    # `ResultsTable.setDefaultHeadings`, so its name left `SITES` and the fifteen-hop path
+    # left this report — the same shape as #378's and #494's retirements and the opposite of
+    # #493's declaration, which is what put it there. The two names that replaced it do not
+    # appear here at all: `Tiff...` reaches neither `ij.gui.Plot` nor
+    # `ImageStatistics.getCentroid` by any number of hops, which is the honest answer and the
+    # one a report that printed a threshold could not have given.
+    #
+    # Fourteen is the far end now, through `ResultsTable.saveAs` — a mechanism whose class
+    # PyFiji has whole and whose gap is eleven bytes of its output (#494). Asserted as the
+    # new leader *and* as the departure, because a line that only checked the absence would
+    # pass on a report that had lost every long path.
+    #
+    # **The two names that replaced it are both in this report, at eight and nine hops, and
+    # that is this test's own lesson arriving twice more.** `Tiff...` reaches `ij.gui.Plot`
+    # through `setupFFTSave` into `Opener.openTiff` into `FileOpener`, and
+    # `ImageStatistics.getCentroid` one hop further — paths no `File ▸ Save As ▸ Tiff...`
+    # click goes near, printed because the hop count is the only thing separating a citation
+    # from a tautology and no threshold can tell a reader which is which. A ticket that
+    # *removed* a fifteen-hop line and added an eight-hop one has not made this row's
+    # citations better or worse; it has changed the tree.
+    assert "ResultsTable." + "setDefaultHeadings" not in text
+    assert "  14   ResultsTable.saveAs" in text
+    assert "   8   ij.gui.Plot" in text
+    assert "   9   ImageStatistics.getCentroid" in text
     assert "GenericDialog.addCheckboxGroup" not in text
 
 

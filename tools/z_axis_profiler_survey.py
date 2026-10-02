@@ -333,6 +333,32 @@ def _bits_of(values) -> str:
     return ",".join(out)
 
 
+def _dts(value) -> str:
+    """The oracle's `d2s` — `Double.toString(v)` over a `float[]` element widened to double.
+
+    **The widening is what makes it printable**: `ys` is a `float[]`, so Java's `toString`
+    is handed the exact double a float narrowing left, and `16.5f` prints `16.5` where a
+    three-decimal formatter would print `16.500`.
+
+    **Not `results_table._java_double_to_string`**, which answers only `NaN` and the two
+    infinities and says so — it is `d2s`' sentinel printer and not this. Python's `repr` is
+    the shortest round-tripping decimal, which is what `Double.toString` promises, and the
+    two agree on every finite double in `[1e-3, 1e7)`: outside that range Java switches to
+    `1.0E7`-style computerised scientific notation and `repr` does not, at a different
+    threshold. **Guarded rather than assumed**, so a reference re-take whose profile leaves
+    that band fails here instead of quietly comparing two notations. All 26 distinct values
+    the committed reference carries are inside it, from `1.5` to `21176.5`.
+    """
+    v = float(np.float32(value))
+    if math.isnan(v):
+        return "NaN"
+    if math.isinf(v):
+        return "Infinity" if v > 0 else "-Infinity"
+    if v != 0.0 and not 1e-3 <= abs(v) < 1e7:
+        raise ValueError(f"Double.toString is E-notation for {v!r}; see _dts")
+    return repr(v)
+
+
 def _jstr(value) -> str:
     """Java's `"" + x`, where a boolean prints lower case and a null prints `null`."""
     if value is None:
@@ -422,17 +448,36 @@ def _drive(row: dict[str, str]) -> dict:
                "choice.after": zap.choice,
                "x.bits": _bits_of(x)}
 
-    # And the profile, which is the gate. Driven rather than assumed: a gate that is
+    # And the profile, which **was** the gate. Driven rather than assumed: a gate that is
     # asserted instead of measured is one that would go on reporting an absence the day it
-    # was filled.
+    # was filled — and [#508](https://github.com/aseeber/PyFiji/issues/508) is the day it
+    # was. `ResultsTable.setDefaultHeadings` landed, both loops run to the end, and the
+    # three `y` fields are answers now where they were reasons.
     min_threshold, max_threshold = zap._thresholds(imp)
     try:
         if imp.is_hyperstack():
-            instance.get_hyperstack_profile(imp, min_threshold, max_threshold)
+            values = instance.get_hyperstack_profile(imp, min_threshold, max_threshold)
         else:
-            instance.get_z_axis_profile(imp, min_threshold, max_threshold)
+            values = instance.get_z_axis_profile(imp, min_threshold, max_threshold)
     except NotTranscribed as exc:
         answers["gated"] = _gate_reason(str(exc))
+        return answers
+    if values is not None:
+        answers["y.bits"] = _bits_of(values)                 # reference :482
+        answers["y.first"] = _dts(values[0])                 # :483
+        answers["y.last"] = _dts(values[-1])                 # :484
+
+    # `firstTime.after` is **not** one of them, and the reference says why in as many words:
+    # `:141` writes it false at the bottom of `getPlot`, thirty-six statements below the
+    # `new Plot(...)` this port now stops at. So the fourth field of the `profile` group is
+    # still gated and is gated on a different name — which is measured here by driving
+    # `get_plot` the way the oracle drives it, rather than declared.
+    try:
+        instance.get_plot()
+    except NotTranscribed as exc:
+        answers["gated"] = _gate_reason(str(exc))
+    else:
+        answers["firstTime.after"] = _jstr(instance.first_time)
     return answers
 
 
@@ -441,9 +486,14 @@ def _drive(row: dict[str, str]) -> dict:
 #: first hit** — `tools/redaction_sweep.py`'s rule, applied to a tool whose own corpus is
 #: `git ls-files` and whose reasons would otherwise be readable as live claims by
 #: `prose_pins` and `range_citations`.
+#:
+#: **`ResultsTable.setDefaultHeadings` left the list with
+#: [#508](https://github.com/aseeber/PyFiji/issues/508)**, which built it, and `ij.gui.Plot`
+#: took its place at the *end* rather than in the middle: the order here is the order a
+#: click meets them, and the one that landed was the earliest of the three.
 _GATES = (("ij.gui." + "ProfilePlot", "ij.gui." + "ProfilePlot"),
           ("Calibration's " + "cTable", "ij.measure." + "Calibration's cTable"),
-          ("ResultsTable." + "setDefaultHeadings", "ResultsTable." + "setDefaultHeadings"))
+          ("ij.gui." + "Plot, which", "ij.gui." + "Plot"))
 
 
 def _gate_reason(message: str) -> str:
@@ -481,6 +531,26 @@ def agrees(want: str, got) -> bool:
     return value == target
 
 
+def is_gated(row: dict[str, str], answers: dict) -> bool:
+    """Is **this cell** one the gate stopped, rather than one in a gated group?
+
+    ~~`row["group"] == "profile" and answers.get("gated")`~~ until
+    [#508](https://github.com/aseeber/PyFiji/issues/508), and the two readings differed by
+    nothing for four tickets because the gate was above *every* field of the group.
+
+    It is not any more. `ResultsTable.setDefaultHeadings` landed and the loop runs, so
+    `y.bits`, `y.first` and `y.last` are measured answers while `firstTime.after` is still
+    written below a refusal — one group, four fields, two verdicts. A cell is gated when
+    the drive raised **and** the field is one the raise prevented; a field the port
+    produced is compared whatever else the case could not reach.
+
+    Written as a predicate rather than inline because `compare` and
+    `tests/test_z_axis_profiler.py` both ask it, and a group-shaped gate in one of them
+    and a field-shaped gate in the other is two different coverage figures for one run.
+    """
+    return bool(answers.get("gated")) and row["field"] not in answers
+
+
 def compare() -> int:
     """Diff PyFiji against every recorded cell, and say which field moved."""
     on_path()
@@ -502,7 +572,7 @@ def compare() -> int:
     for row in rows:
         counts[row["group"]] = counts.get(row["group"], 0) + 1
         answers = case_answers(row)
-        if row["group"] == "profile" and answers.get("gated"):
+        if is_gated(row, answers):
             gated[row["group"]] = gated.get(row["group"], 0) + 1
             reasons[answers["gated"]] = reasons.get(answers["gated"], 0) + 1
             continue

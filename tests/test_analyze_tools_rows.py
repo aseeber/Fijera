@@ -384,7 +384,12 @@ def test_the_mechanism_queue_gained_three_labels_and_no_name():
     # built nothing at all: a name gating four labels was driven and found to gate none of
     # them, so one name became three. The claim holds through a re-measurement as well as
     # through four landings.
-    assert len(cs.MECHANISM_NAMES) == 46
+    # **46 -> 47 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, which retires
+    # `ResultsTable.setDefaultHeadings` by **building** it — only the third name this table
+    # has lost that way, after #378's two — and declares `ij.gui.Plot` and
+    # `ImageStatistics.getCentroid` for the two labels that did not run on it. Still none of
+    # this submenu's three, for the sixth time.
+    assert len(cs.MECHANISM_NAMES) == 47
 
 
 def test_the_three_rows_are_registered_at_the_paths_the_inventory_gives_them():

@@ -784,12 +784,15 @@ MECHANISM_NAMES = (
     ("ij.macro.Interpreter", r"ij\.macro\.Interpreter"),
     # **The pattern was the bare class name until
     # [#327](https://github.com/aseeber/PyFiji/issues/327), and a bare class name cannot
-    # survive a second mechanism in the same file.** `Analyze > Measure` refuses on
-    # `ResultsTable.setDefaultHeadings` -- a *method* of the class, not the window over it --
-    # and `r"ResultsTable"` swallowed it whole, putting a seventh row under this name and
-    # leaving the new one undeclared with the pane still green on the count. Both of the
-    # phrases below are ones every one of this entry's six sentences already used; nothing
-    # was reworded to fit the tightening, which is what made it safe to make.
+    # survive a second mechanism in the same file.** That ticket's second mechanism was a
+    # *method* of the class rather than the window over it, and `r"ResultsTable"` swallowed
+    # it whole, putting a seventh row under this name and leaving the new one undeclared
+    # with the pane still green on the count. Both of the phrases below are ones every one
+    # of this entry's six sentences already used; nothing was reworded to fit the
+    # tightening, which is what made it safe to make. (The method in question is built as
+    # of [#508](https://github.com/aseeber/PyFiji/issues/508) and its name is retired below;
+    # the tightening outlives it, because the collision was about the *pattern* and would
+    # happen again for any third member of this class.)
     #
     # Read it as this table's own version of #290's ruling: a mechanism is named for what a
     # row waits on, and *the class the method lives in* is not that when PyFiji builds
@@ -981,7 +984,40 @@ MECHANISM_NAMES = (
     # eleven hundred lines of, so naming it would price the whole file at one row -- and
     # would collide with the entry above, which is how the tightening two hundred lines up
     # came to be made.
-    ("ResultsTable.setDefaultHeadings", r"ResultsTable\.setDefaultHeadings"),
+    #
+    # ~~`ResultsTable.setDefaultHeadings`~~ IS RETIRED BY
+    # [#508](https://github.com/aseeber/PyFiji/issues/508), WHICH BUILT IT, AND IT IS THE
+    # **THIRD** NAME THIS TABLE HAS LOST BY LANDING RATHER THAN BY RENAMING. The two
+    # before it are `GenericDialog.addCheckboxGroup` and `enableYesNoCancel` below; the
+    # two retired for naming nothing are `a displayed ResultsTable` (#493) and
+    # `GridBagLayout's column-growth pass` (#507), and the difference between the two
+    # kinds is the whole reason this table keeps its dead entries as comments.
+    #
+    # **The three labels behind it did not leave together, and none of the three left the
+    # way the entry predicted.** #327's reading was that `Measure` stops two methods above
+    # `ij.process.ImageStatistics` and that the other two queue behind `Measure`:
+    #
+    #     Measure              runs -- reproduces command-effects.tsv:347 on both specimens
+    #     Plot Z-axis Profile  moves one statement, to `ij.gui.Plot` (4,440 lines)
+    #     Measure Overlay      never reached `Measure` at all -> ImageStatistics.getCentroid
+    #
+    # The third is the finding. `OverlayCommands.measure:83` guards its `IJ.run(imp,
+    # "Measure", "")` on whether the area selection contains the overlay element's
+    # centroid, and on the recorded precondition the two rectangles are disjoint -- so the
+    # row's measured cell (`-` on both specimens, nothing moved) was never a cell about
+    # `Measure`, and `empty_cells.py:1094` had said so for four tickets while this entry
+    # held the row. A mechanism can be right about why a row refuses and wrong about which
+    # statement it refuses at, and only driving it tells the two apart.
+    # **The pattern is not the bare class name, for the reason two hundred lines up.**
+    # `ij.gui.Plot` is named in eight modules and in one *other* live sentence —
+    # `Curve Fitting...`, which is filed on `a non-image top-level window` and mentions the
+    # plot in passing as what `Fitter`'s own window would contain. A bare `ij\.gui\.Plot`
+    # matches both and `test_the_patterns_are_disjoint_over_every_live_refusal` is red
+    # whichever one `mechanism_named` picks. `, which` is a phrase this entry's sentence
+    # already used before the tightening, which is what made it safe to make, and it is the
+    # same key `z_axis_profiler_survey._GATES` reads the gate reason off.
+    ("ij.gui.Plot", r"ij\.gui\.Plot, which"),
+    ("ImageStatistics.getCentroid", r"ImageStatistics\.getCentroid"),
     # ~~`GenericDialog.addCheckboxGroup`~~ and ~~`GenericDialog.enableYesNoCancel`~~ were two
     # entries here until [#378](https://github.com/aseeber/PyFiji/issues/378), and they are
     # the **first names this table has retired because the mechanism landed**. Every entry
@@ -1647,9 +1683,11 @@ def report_mechanism_queue(report):
     report.note("one label here is one label that runs the day that mechanism lands, which "
                 "is not the same as the rows it gates -- see this function's docstring and "
                 "ADR 0014's #150 addendum for the three ways those differ. And a label is "
-                "not always one row: two of these sit at two paths each, so the partition's "
-                "NeedsMechanism bucket is larger than this total by exactly two "
-                "(tests/test_roi_defaults.py pins which two).")
+                "not always one row: one of these sits at two paths, so the partition's "
+                "NeedsMechanism bucket is larger than this total by exactly one "
+                "(tests/test_roi_defaults.py pins which). It was two until #508 built "
+                "Measure, which was the other, and that set has now shrunk for the first "
+                "time.")
     if unknown:
         report.fail(f"{len(unknown)} refusal(s) name a mechanism `MECHANISM_NAMES` does not",
                     "; ".join(f"{label}: {sentence[:60]}" for label, sentence

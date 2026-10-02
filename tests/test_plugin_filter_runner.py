@@ -661,7 +661,17 @@ def test_is_filter_partitions_every_registered_class_by_the_method_only_a_filter
     # *measured away* rather than paid. Two of the three run; `Analyze Particles...` is an
     # unbuilt arm, which is this union's first member whose module declares
     # `BUILT_LABELS = ()`.
-    assert len(filters) == 87
+    #
+    # **88 as of [#508](https://github.com/aseeber/PyFiji/issues/508)**, one row — `Measure`,
+    # on the same `ij.plugin.filter.Analyzer` the entry above was half about — and it is the
+    # first member of this union to arrive because its mechanism was **paid**. The three
+    # before it arrived because a mechanism entry was measured away; `is_filter` has said this
+    # class is a filter since #327 either way, and what moved again is which of its labels the
+    # registry reaches. **This is also the union's first row whose `run(ip)` the runner
+    # actually calls to completion**: `setup` returns `DOES_ALL+NO_CHANGES` where the class's
+    # other three arms return `DONE`, so the signature question the entry two paragraphs up
+    # raises is answered here by a row that goes through it.
+    assert len(filters) == 88
     # And the three `MENU_GAPS` labels are **not** here, which is the half that matters: they
     # register as `NeedsMechanism`, whose factory has no `setup`, so a refused row never
     # reaches the runner at all.

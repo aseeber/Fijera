@@ -757,7 +757,14 @@ WENT_TO = {
     "Image to Results": "ResultsTable.createTableFromImage",
     "List Commands": None,
     "List Elements": "OverlayCommands.listRois",
-    "Measure Overlay": "ResultsTable.setDefaultHeadings",
+    # ~~`ResultsTable.setDefaultHeadings`~~ until
+    # [#508](https://github.com/aseeber/PyFiji/issues/508) built it. The row did **not** run on
+    # it: `OverlayCommands.java:83` guards the `IJ.run(imp, "Measure", "")` this filing was
+    # read off, and on the recorded precondition the selection and the single overlay element
+    # are disjoint rectangles, so the guard is false and the drive never happens. So the label
+    # moves a second time without moving at all, and both of its wrong names were *"it needs
+    # what the row next door needs"*.
+    "Measure Overlay": "ImageStatistics.getCentroid",
     "Results to Image": "ResultsTable.getTableAsImage",
     "Results... ": "Opener.openResultsTable",
     "Table... ": "Opener.openTable",
@@ -1030,10 +1037,24 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # ledger records both of *its* pins unmoved while this census moves. Two instruments
     # counting refusals, one by `def` and one by method, disagreeing on a landing is the
     # distinction the pair exists to show.
-    assert census["refuses"] == 701, ("687 at #375, 688 at #493 with ResultsTable.show, "
+    # **701 -> 706 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, five methods,
+    # and it is the #500 entry's distinction at its sharpest: `tools/port_barrier.py`'s own
+    # three pins are **unmoved** over the same commit while this census moves by five and the
+    # one below by four. That tool counts `def`s whose body can reach a raise; this one counts
+    # ij1 *methods* the port cannot complete. A ticket that replaced a whole-body refusal with
+    # a transcribed method containing four guarded raises is invisible to the first and plain
+    # to the second.
+    #
+    # The five are the measuring half arriving: `Analyzer.reset`, `save_results`,
+    # `_save_stack_position` and `display_results`, plus `ImagePlus.get_statistics`. Every one
+    # of them *runs* on the arm `command-effects.tsv:347` measures — the raises inside them
+    # are behind selection types and option bits the measured word does not ask for — so all
+    # five are the over-approximation this pair exists to keep visible, and the row they are
+    # on is a row that now reproduces its cell on both specimens.
+    assert census["refuses"] == 706, ("687 at #375, 688 at #493 with ResultsTable.show, "
                                       "687 again at #495 when NewPlugin.createTable finally "
                                       "reached the window this class built, 690 at #494, "
-                                      "696 at #499, 698 at #500, and 701 at #501")
+                                      "696 at #499, 698 at #500, 701 at #501, and 706 at #508")
     assert census["unresolved"] == 4, "unmoved by all nine landings"
     # **713 -> 714 with [#495](https://github.com/aseeber/PyFiji/issues/495)**, and the one
     # method is `NewPlugin.createTable`, which moved `refuses -> built` — the same method the
@@ -1059,9 +1080,16 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # took. `avi_reader.show_dialog` arrives on the *other* side in the same commit, which
     # is why this pair reads +2/+2 for a ticket whose whole subject was ten expressions in
     # a third file.
-    assert census["built"] == 723, ("713 at #375, 713 at #493 (two moves that cancelled), "
+    # **723 -> 727 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, four methods,
+    # and no method crossed between the columns: `ResultsTable.set_heading`,
+    # `set_default_headings` and `_add_columns` arrive here, `Analyzer.get_file_name` with
+    # them, and the five on the other side arrive there. So a landing whose subject was the
+    # *model* under a class reads as nine methods arriving split four-five by whether the
+    # barrier walk can reach a raise — and `ResultsTable.setDefaultHeadings`, the mechanism
+    # the whole ticket is named for, is one of the four.
+    assert census["built"] == 727, ("713 at #375, 713 at #493 (two moves that cancelled), "
                                     "714 at #495 with NewPlugin.createTable, 716 at #494, "
-                                    "720 at #499, 722 at #500, and 723 at #501")
+                                    "720 at #499, 722 at #500, 723 at #501, and 727 at #508")
     table = {(c, m): v for c, m, v in pb.transcribed_methods() if c == "ResultsTable"}
     assert table[("ResultsTable", "clone")] == "built"
     assert table[("ResultsTable", "show")] == "refuses"
@@ -1132,10 +1160,11 @@ def test_the_class_adds_built_methods_and_moves_no_other_verdict():
     # matter are at opposite ends: `AVI_Reader's RIFF demuxer` comes in at `name = 2/422`,
     # the same two rows the retired entry had, and `IJ.saveAs` at `416/422`, the widest
     # `name` in the asset — one ticket produced both extremes.
-    assert len(by) == 46, ("44 at #378, 48 at #493 (one retired, five declared), "
+    assert len(by) == 47, ("44 at #378, 48 at #493 (one retired, five declared), "
                            "43 at #494 (five retired, none declared), "
                            "44 at #500 (one retired, two declared), "
-                           "46 at #507 (one retired, three declared, nothing built)")
+                           "46 at #507 (one retired, three declared, nothing built), "
+                           "47 at #508 (one retired by landing, two declared)")
     flat = [m for m, readings in by.items() if readings["sealed"] == readings["guarded"]]
     # **16 -> 12 with #494**, and the four that left are four of the five retired entries —
     # `ij.io.TextEncoder`, `ij.plugin.BMP_Writer`, `ij.plugin.PNM_Writer` and

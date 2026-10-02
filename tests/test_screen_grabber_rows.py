@@ -779,7 +779,12 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # two while the queue falls by one. The paragraph above says the figure is a vocabulary
     # and not a ledger; this is the clearest case of that, because a ledger cannot grow when
     # work is discharged and a vocabulary can.
-    assert len(cs.MECHANISM_NAMES) == 46
+    # **46 -> 47 with [#508](https://github.com/aseeber/PyFiji/issues/508)**, the fifth shape
+    # and the first where the figure grows because a mechanism **landed**: one name retired by
+    # being built, two declared for the two labels that turned out not to be behind it. The
+    # queue fell by one and the vocabulary rose by one on the same commit, which is the
+    # paragraph above with the signs it predicted.
+    assert len(cs.MECHANISM_NAMES) == 47
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),

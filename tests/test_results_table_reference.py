@@ -654,3 +654,201 @@ def test_open_as_string_normalises_the_line_endings_before_open_sees_them(tmp_pa
     with pytest.raises(OSError):
         ResultsTable.open(missing)
     assert ResultsTable.open2(missing) is None, "open2 catches it and answers None"
+
+
+# ===========================================================================
+# The fixed slots, #508 — the sparse model, against ij1's own constants
+# ===========================================================================
+
+JAVA = (REPO / "build" / "ij1src" / "ImageJ-1.54p" / "ij" / "measure"
+        / "ResultsTable.java").read_text(encoding="utf-8")
+
+#: `:33-40`, written out here so the pairing below is a comparison and not a restatement of
+#: the module it is checking. Slot, constant name, heading — the three things ij1 declares
+#: in two places with nothing tying them together.
+SLOTS = [
+    (0, "AREA", "Area"), (1, "MEAN", "Mean"), (2, "STD_DEV", "StdDev"),
+    (3, "MODE", "Mode"), (4, "MIN", "Min"), (5, "MAX", "Max"),
+    (6, "X_CENTROID", "X"), (7, "Y_CENTROID", "Y"),
+    (8, "X_CENTER_OF_MASS", "XM"), (9, "Y_CENTER_OF_MASS", "YM"),
+    (10, "PERIMETER", "Perim."), (11, "ROI_X", "BX"), (12, "ROI_Y", "BY"),
+    (13, "ROI_WIDTH", "Width"), (14, "ROI_HEIGHT", "Height"),
+    (15, "MAJOR", "Major"), (16, "MINOR", "Minor"), (17, "ANGLE", "Angle"),
+    (18, "CIRCULARITY", "Circ."), (19, "FERET", "Feret"),
+    (20, "INTEGRATED_DENSITY", "IntDen"), (21, "MEDIAN", "Median"),
+    (22, "SKEWNESS", "Skew"), (23, "KURTOSIS", "Kurt"),
+    (24, "AREA_FRACTION", "%Area"), (25, "RAW_INTEGRATED_DENSITY", "RawIntDen"),
+    (26, "CHANNEL", "Ch"), (27, "SLICE", "Slice"), (28, "FRAME", "Frame"),
+    (29, "FERET_X", "FeretX"), (30, "FERET_Y", "FeretY"),
+    (31, "FERET_ANGLE", "FeretAngle"), (32, "MIN_FERET", "MinFeret"),
+    (33, "ASPECT_RATIO", "AR"), (34, "ROUNDNESS", "Round"),
+    (35, "SOLIDITY", "Solidity"), (36, "MIN_THRESHOLD", "MinThr"),
+    (37, "MAX_THRESHOLD", "MaxThr"),
+]
+
+
+def test_the_thirty_eight_slots_are_ij1s_own_numbers_and_ij1s_own_spellings():
+    """`:33-40`, checked against the Java text and not only against a reading of it.
+
+    **The constants are addresses and the array is the names**, and they are two
+    declarations in ij1 that have to agree slot for slot: `ResultsTable.AREA` is 0 *and*
+    `defaultHeadings[0]` is `"Area"`, with nothing in the language tying them together.
+    A transcription that got one of the thirty-eight pairs out of step would put the right
+    number under the wrong heading in every measured row — a defect no digest of a single
+    row could localise, because the row would still be the right length.
+
+    `LAST_HEADING` is 37 and is the **same** number as `MAX_THRESHOLD`, not one past it;
+    that is what makes `getColumnHeading(LAST_HEADING)` a test for *"has this table been
+    given the default headings"* in `Analyzer.measure` (`Analyzer.java:259`).
+
+    Both spellings are asserted — the module constant and the class attribute — because
+    `ResultsTable.AREA` is 0 while `Measurements.AREA` is 1 and `Analyzer.saveResults`
+    reads one of each in a single statement.
+    """
+    declared = JAVA.replace(" ", "").replace("\n", "").replace("\t", "")
+    headings = JAVA.split("defaultHeadings = {")[1].split("};")[0]
+    for slot, name, heading in SLOTS:
+        assert f"{name}={slot}" in declared, name
+        assert getattr(results_table, name) == slot, name
+        assert getattr(ResultsTable, name) == slot, name
+        assert f'"{heading}"' in headings, heading
+        assert results_table.DEFAULT_HEADINGS[slot] == heading, name
+    assert "LAST_HEADING=37" in declared
+    assert results_table.LAST_HEADING == results_table.MAX_THRESHOLD == 37
+    assert len(results_table.DEFAULT_HEADINGS) == 38
+    assert len(SLOTS) == 38
+
+
+def test_set_default_headings_names_thirty_eight_slots_and_creates_no_column():
+    """`:858-863` — four lines, and the second of the two things they do is the surprise.
+
+    The headings go in by direct array write, so **no column is made**: `getLastColumn()`
+    is still -1, `getHeadings()` is still empty, `getColumnHeadings()` is still just the
+    row-number field, and `columnExists(AREA)` is false while `getColumnHeading(AREA)`
+    answers `"Area"`. That pair is the whole of what the sparse model buys and it is
+    unreachable through any other door in this class.
+
+    `showRowNumbers(true)` is the second line and is why every measured row in
+    `command-effects.tsv` has a leading `" ,"`.
+    """
+    rt = ResultsTable()
+    assert rt.get_last_column() == -1
+    assert rt.show_row_numbers() is False
+    rt.set_default_headings()
+    assert rt.show_row_numbers() is True
+    assert rt.get_last_column() == -1
+    assert rt.get_headings() == []
+    assert rt.get_column_headings() == " \t"
+    for slot, _name, heading in SLOTS:
+        assert rt.get_column_heading(slot) == heading
+        assert rt.column_exists(slot) is False
+    assert rt.get_column_heading(38) is None
+
+
+def test_the_indexed_write_leaves_the_hole_the_measure_cell_shows():
+    """`addValue(int,double)` at `:198-218`, driven with ij1's default measurement word.
+
+    `AREA+MEAN+MIN_MAX` fills slots 0, 1, 4 and 5. `lastColumn` is 5, four columns exist,
+    and `getColumnHeadings`/`getRowAsString` render four fields each because both loops
+    are `i<=lastColumn` **with a `columns[i]!=null` gate** (`:659`, `:720`). Those two
+    gates are the difference between the reference's `rthead= ,Area,Mean,Min,Max` and a
+    six-field line with two empties in it.
+
+    The row's own formatting is the `pin` group's rule at a menu row: `256` prints bare and
+    `180.500` prints at three places, in one row, because only the second arrived
+    non-integral in the column's first 24 values.
+    """
+    rt = ResultsTable()
+    rt.set_default_headings()
+    rt.increment_counter()
+    rt.add_value(ResultsTable.AREA, 256.0)
+    rt.add_value(ResultsTable.MEAN, 180.5)
+    rt.add_value(ResultsTable.MIN, 0.0)
+    rt.add_value(ResultsTable.MAX, 254.0)
+    assert rt.get_last_column() == 5
+    assert rt.get_headings() == ["Area", "Mean", "Min", "Max"]
+    assert rt.get_column_headings() == " \tArea\tMean\tMin\tMax"
+    assert rt.get_row_as_string(0) == "1\t256\t180.500\t0\t254"
+    assert rt.column_exists(ResultsTable.STD_DEV) is False
+    assert rt.get_column_heading(ResultsTable.STD_DEV) == "StdDev"
+    with pytest.raises(ValueError, match="Column not defined: 2"):
+        rt.get_value_as_double(ResultsTable.STD_DEV, 0)
+    with pytest.raises(ValueError, match="column not found"):
+        rt.get_column("StdDev")
+
+
+def test_get_column_index_stops_at_the_first_null_heading_and_that_is_ij1s():
+    """`:431-439` — the search ij1's array shape makes, and the one behaviour of this class
+    a reader would call a bug.
+
+    After `setDefaultHeadings` the first null heading is slot **38**, so a lookup for a name
+    that is not among the default thirty-eight scans all of them and then stops. Put a
+    column at slot 40 by hand and its heading becomes unfindable, because slot 38 is still
+    null and the loop returns there — which is why `setHeading` is deprecated in ij1 and why
+    `getFreeColumn` takes the first *unnamed* slot rather than the first unused one.
+    """
+    rt = ResultsTable()
+    rt.set_default_headings()
+    assert rt.get_column_index("Area") == results_table.AREA
+    assert rt.get_column_index("MaxThr") == results_table.LAST_HEADING
+    assert rt.get_column_index("X") == results_table.X_CENTROID, "a default heading"
+    assert rt.get_column_index("Nope") == results_table.COLUMN_NOT_FOUND
+
+    rt.set_value(40, 0, 1.5)
+    assert rt.get_column_heading(40) == "C41"
+    assert rt.get_last_column() == 40
+    assert rt.get_column_index("C41") == results_table.COLUMN_NOT_FOUND, "slot 38 is null"
+    assert rt.get_free_column("Later") == 38, "and the free one is 38, not 41"
+    assert rt.get_free_column("Later") == results_table.COLUMN_IN_USE
+    assert rt.get_last_column() == 40, "a lower free slot does not move lastColumn"
+
+
+def test_set_heading_creates_the_column_and_arms_ij1s_duplicate_repair():
+    """`:844-855` and the `headingSet` block at `:645-651`.
+
+    `setHeading` is the one door that names a slot **and** makes a column, which is what
+    separates it from `setDefaultHeadings`. The flag it sets is spent by the next
+    `getColumnHeadings`, and what that block does is **delete** every column whose heading
+    equals the row-label heading — ij1 repairing a duplicated header by discarding data,
+    once, and then clearing the flag so a second call leaves the table alone.
+
+    **The repair leaves a trailing delimiter and that is ij1's, not a transcription slip.**
+    The block nulls `columns[1]` and does **not** move `lastColumn`, so both rendering
+    loops still run to 1: slot 0 emits its field and its delimiter because `i!=lastColumn`,
+    slot 1 is skipped by the null gate, and the line ends in a tab with nothing after it.
+    The heading line and the rows trail it alike — the two loops have the same shape
+    (`:658-666`, `:719-732`) — so the table stays self-consistent and what it has is one
+    empty column at the end that any reader splitting on the delimiter will see. Asserted
+    on both lines, because *"the repair is harmless"* and *"the repair is harmless because
+    it is symmetric"* are different claims and only the second is true.
+    """
+    rt = ResultsTable()
+    rt.increment_counter()
+    rt.add_value("X", 1.0)
+    rt.add_label("Label", "first")
+    assert rt.row_label_heading == "Label"
+    rt.set_heading(1, "Label")
+    assert rt.column_exists(1) is True
+    assert rt.get_last_column() == 1
+    assert rt.get_column_headings() == "Label\tX\t", "the duplicate column is gone"
+    assert rt.column_exists(1) is False
+    assert rt.get_column_heading(1) is None
+    assert rt.get_last_column() == 1, "and lastColumn still points at the hole"
+    assert rt.get_row_as_string(0) == "first\t1\t", "and the row trails one too"
+    assert rt.get_column_headings() == "Label\tX\t", "and the flag is spent"
+
+
+def test_reset_nulls_every_slot_and_keeps_the_width_it_grew_to():
+    """`:1017-1032`. `maxColumns` is **not** reset — ij1's loop is `i<maxColumns` — so a
+    table that had grown past 150 keeps the wider arrays and nulls them, and `lastColumn`
+    goes back to -1.
+    """
+    rt = ResultsTable()
+    rt.set_value(200, 0, 1.0)
+    assert rt._max_columns == 300, "doubled once by addColumns"
+    assert rt.get_last_column() == 200
+    rt.reset()
+    assert rt._max_columns == 300
+    assert rt.get_last_column() == -1
+    assert rt.get_column_heading(299) is None
+    assert rt.size() == 0
