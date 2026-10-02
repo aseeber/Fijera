@@ -790,7 +790,21 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # third, and none of the three is about the mechanism it paid. An unanswerable key is
     # a property of the *cell*, which is what this pin has said eleven ways and is here
     # saying by the rows that did not arrive.
-    assert len(unanswerable) == 79, "built rows with an unanswerable key in their cell"
+    #
+    # **79 -> 80 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, and the one that
+    # arrives is `Edit ▸ Options ▸ Compiler...` on `prefs=`. The row started running without
+    # anything being built: its `MENU_GAPS` entry named a widget `generic_dialog.layout`
+    # refuses and `GenericDialog.showDialog` returns above `layout` under macro options, so
+    # the cell was taken past it. Its whole cell is `prefs=(+.javac.target=8)`, and `prefs`
+    # is not one of the 29 keys `snapshot` answers, so the row joins this list on the day it
+    # joins the built population.
+    #
+    # Worth one line because it is the **first arrival here from a row that was re-measured
+    # rather than transcribed**, and it sharpens what this pin is about: an unanswerable key
+    # is a property of the cell, and a row can acquire one by nothing changing about the cell
+    # at all. `tests/test_compiler_rows.py` grades the cell the only way it can be graded —
+    # the value read back out of the preference and matched against the committed string.
+    assert len(unanswerable) == 80, "built rows with an unanswerable key in their cell"
     assert sorted(blind) == ["Arrange Channels...", "Clear Results",
                              # #412's nine, and **all nine of them are blind** -- see the
                              # docstring's fourteenth reading. The largest single arrival this
@@ -805,6 +819,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
                              # fact about the application at all.
                              "Color Picker...",
                              "Color Threshold...",
+                             # **#507's one, and it is the fifty-seventh.** `Compiler...`
+                             # carries `prefs=` and nothing else, and `prefs` is outside
+                             # `PRODUCED`, so the row is blind on the whole of its cell the
+                             # day it joins the built population. The arrival is this list's
+                             # first from a row that was **re-measured rather than
+                             # transcribed**: nothing about the cell changed and nothing was
+                             # built — the row's `MENU_GAPS` entry named a widget
+                             # `generic_dialog.layout` refuses, and
+                             # `GenericDialog.showDialog` returns above `layout` under macro
+                             # options, so the cell had always been taken past it.
+                             "Compiler...",
                              "Concatenate...",
                              "Copy to System",
                              # **#352's one, and its two siblings are the finding.** That
@@ -1010,8 +1035,17 @@ def test_this_is_the_one_built_row_whose_cell_the_instrument_cannot_check_at_all
     # shape, and this is the third ticket in a row to add to it. The ninth is `Options...`,
     # whose cell is a **preference alone** — the second such on this list, and the pair is
     # what makes that shape a shape rather than an accident.
-    assert list(shapes.values()).count(("prefs",)) == 2
-    assert shapes["Options..."] == ("prefs",), "a preference alone, as one other row is"
+    #
+    # **2 -> 3 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, and the third is
+    # `Compiler...` at `prefs=(+.javac.target=8)`. Worth the line because of *how* it arrived:
+    # the two above landed when somebody transcribed an arm, and this one landed when somebody
+    # drove a row that had been running all along behind a `MENU_GAPS` entry naming a widget
+    # its cell never reached. A shape that was a shape because two rows shared it is now one a
+    # re-measurement can produce too, which is the strongest form this list has of *the cell
+    # decides and the transcription does not*.
+    assert list(shapes.values()).count(("prefs",)) == 3
+    assert shapes["Compiler..."] == ("prefs",), "#507's, and the third of the three"
+    assert shapes["Options..."] == ("prefs",), "a preference alone, as two other rows are"
     # #320's, and the shortest cell this list has ever held: a throw and nothing else, where
     # `Find Commands...` below held the previous record with a window alone. Its reason is the
     # sweep's **dismisser** rather than its suppression — see the docstring's twelfth reading.

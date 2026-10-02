@@ -66,17 +66,33 @@ the only difference between their arms is that one of them opens a chooser. The 
 four rows and reads
 the arity split back off `tests/test_macros_rows.py`'s derivation rather than re-deriving it.
 
-`Compiler...` IS TRANSCRIBED WHOLE AND STILL REFUSES, ON A LAYOUT RULE
-=====================================================================
-`show_dialog` is real — every widget, both `validateTarget` calls and the preference write —
-and the row is still `MENU_GAPS`, because **its only interactive path raises**. That is
-`ij1/fft.py`'s ruling for `Process ▸ FFT ▸ FFT Options...`
-([#324](https://github.com/aseeber/PyFiji/issues/324)), quoted rather than re-argued: *"a row
-whose only interactive path raises is not a row that runs, and calling it built would put a
-black label on a menu row that cannot answer."* The macro arm does run —
-`generic_dialog.show_dialog:1706-1708` returns before it lays anything out — so
-`tests/test_compiler_rows.py` drives the whole of `showDialog` there and asserts the
-preference the reference recorded.
+~~`Compiler...` IS TRANSCRIBED WHOLE AND STILL REFUSES, ON A LAYOUT RULE~~
+=========================================================================
+**IT RUNS, AS OF [#507](https://github.com/aseeber/PyFiji/issues/507), AND THE HEADING IS
+STRUCK RATHER THAN DELETED BECAUSE THE ARGUMENT UNDER IT WAS THE OVERTURNED ONE.**
+
+`show_dialog` is real — every widget, both `validateTarget` calls and the preference write.
+The row sat in `MENU_GAPS` from #356 to #507 because **its only interactive path raises**,
+which was `ij1/fft.py`'s ruling for `Process ▸ FFT ▸ FFT Options...`
+([#324](https://github.com/aseeber/PyFiji/issues/324)), quoted here rather than re-argued:
+*"a row whose only interactive path raises is not a row that runs, and calling it built would
+put a black label on a menu row that cannot answer."*
+
+[#502](https://github.com/aseeber/PyFiji/issues/502) **overturned that rule**, on this
+class's own evidence read one mechanism over. `tools/command_effects.js:2334` drives every
+row through `IJ.run(label, options)`, `GenericDialog.showDialog` under macro options is
+`dispose(); return;` (`GenericDialog.java:1509-1512`), and so no cell in
+`command-effects.tsv` was ever taken on a path that calls `pack()`. The queue's published
+meaning is *one label here is one label that runs the day that mechanism lands*, and for this
+row the widget buys a **click** and the cell is not the click's.
+`docs/wayfinder/column-growth-rows.md` is that ruling and `docs/wayfinder/multi-line-label-rows.md`
+is #507 applying it to the four labels `ij.gui.MultiLineLabel` held. `FFT Options...` — the
+row #324's sentence was written for — had already run out of the same ruling one ticket
+earlier, so the rule and its first customer were retired together.
+
+What did **not** change is the dialog: a click still cannot draw it, and the two absences
+below are still there in the same order. What changed is that neither of them is this row's,
+because neither is on the arm anything measured.
 
 **Two absences stand on the interactive arm, in the order a click meets them, and both are
 measured** (`tests/test_compiler_rows.py`):
@@ -86,9 +102,11 @@ measured** (`tests/test_compiler_rows.py`):
    (`GenericDialog.java:794-795`) — a `Canvas` that measures its own lines, so its height is
    not a peer's. `ij1/generic_dialog.py` has named it since
    [#167](https://github.com/aseeber/PyFiji/issues/167) and refuses in `layout` rather than in
-   `add_message`, which is why the macro arm is unaffected. **This row is the first in the
-   backlog to wait on it**, so `command_survey.MECHANISM_NAMES` declares it from today —
-   `Process ▸ FFT ▸ FFT Options...` was the same event for the rule below, one ticket over.
+   `add_message`, which is why the macro arm is unaffected. ~~**This row is the first in the
+   backlog to wait on it**, so `command_survey.MECHANISM_NAMES` declares it from today~~ — and
+   #507 retired that entry, because *"the macro arm is unaffected"* and *"one label here is
+   one label that runs the day that mechanism lands"* cannot both be true of the same row.
+   The widget is still absent and is still named here; what it no longer has is a label.
 2. **`GridBagLayout`'s column-growth pass**, behind it. Take the newlines out and the dialog
    still refuses: the checkbox spans two columns and needs **262 px** where they give
    **101 px**.
@@ -102,7 +120,8 @@ checkbox's label is longer than a numeric field's. So the growth pass is not a r
 dialogs with no fields; it is a rule about any dialog whose widest spanning widget is wider
 than its narrow first row, and the 101 is the measurement that separates the two readings.
 
-**The refusal costs the preference write the reference measured, and that costs nothing.**
+~~**The refusal costs the preference write the reference measured, and that costs nothing.**~~
+**It cost it on the click and never on the measured arm, and #507 is what separated the two.**
 `docs/wayfinder/command-effects.tsv:130`'s whole `after` column is `+.javac.target=8`; ADR
 0011 already rules out the file half of it, and the session half has exactly one reader in the
 whole of ij1 — `getTargetAsString`, which `compile:120` hands to `javac`. So the value this
@@ -413,35 +432,30 @@ def add_jars(path, parts):
     return parts
 
 
-#: What each unbuilt arm of this class waits on. `MENU_GAPS` reads two of these, so a click and
-#: a direct call say the same words — `commands._refuse`'s shape.
+#: What each unbuilt arm of this class waits on. **`MENU_GAPS` reads none of these as of
+#: [#507](https://github.com/aseeber/PyFiji/issues/507)**, and the one entry left is below no
+#: row at all — so the table is now what its first sentence always said it was, a per-arm
+#: record, rather than also the module's queue declaration.
 #:
-#: **Four sentences for one class, and two of them are rows'.** `options` is
-#: `Edit ▸ Options ▸ Compiler...` and `edit` is `Plugins ▸ Macros ▸ Edit...`; `errors` is below
-#: `compile` and `javac` is the compiler itself, neither of which any row of this install
-#: reaches. Keeping the last two here rather than writing them inline is what lets
-#: `tests/test_compiler_rows.py` walk the table and assert which two are in `MENU_GAPS`.
+#: **One sentence for one class, and it is nobody's row.** `javac` is the compiler itself,
+#: which no row of this install reaches. `options` (`Edit ▸ Options ▸ Compiler...`) left at
+#: #507 because the row runs; `edit` (`Plugins ▸ Macros ▸ Edit...`) left at #495 because its
+#: window was built; `errors` left with it. Four sentences became one over three tickets and
+#: each departure had a different cause, which is why `tests/test_compiler_rows.py` walks the
+#: table rather than counting it.
 #:
-#: **Each sentence names exactly one of `MECHANISM_NAMES`' patterns**, which
-#: `tests/test_command_registry.py` asserts over every live refusal. That is why `options`
-#: below describes the second absence on its arm — the column-growth pass, measured at 262 px
-#: against 101 — without spelling the phrase that table keys on: a sentence naming two
-#: mechanisms would make this row's queue position depend on the tuple's order.
+#: **What `options` said and why it is gone.** It named `ij.gui.MultiLineLabel` —
+#: `Compiler.info` is four lines, `GenericDialog.addMessage` builds a `MultiLineLabel` for
+#: such a string (`GenericDialog.java:794-795`), and `ij1/generic_dialog.py` has refused that
+#: in `layout` rather than in `add_message` since #167. The sentence then said, correctly,
+#: *"which is why the macro arm this row's measured cell was taken on runs the whole dialog
+#: and writes .javac.target"* — and that clause is the one that retired it. A mechanism whose
+#: own refusal sentence records that the measured arm runs past it is a mechanism this row was
+#: never queued behind. #502 ruled the general case and #507 applied it here. The second absence it
+#: named behind the first — the column-growth pass, 262 px against 101 — is still there and is
+#: still a **click**'s wall, which is exactly why it was never this row's either.
 NOT_TRANSCRIBED = {
-    # `:275-276`, through `GenericDialog.addMessage`. The first of the two absences on this
-    # row's interactive arm; the module docstring has both and the measurement for each.
-    "options": ("ij.gui.MultiLineLabel, which GenericDialog.addMessage builds instead of a "
-                "Label when the message has a newline in it (GenericDialog.java:794-795) and "
-                "Compiler.info is four lines (Compiler.java:18-22, :275-276). It is a Canvas "
-                "that measures its own lines, so its height is not a peer's, and "
-                "ij1/generic_dialog.py has named it since #167 and refuses in layout rather "
-                "than in add_message -- which is why the macro arm this row's measured cell "
-                "was taken on runs the whole dialog and writes .javac.target. A second "
-                "absence stands behind this one: with the newlines taken out, the checkbox "
-                "at :273 spans two columns and wants 262px where the Target: label and its "
-                "field give 101 (generic_dialog.py:702-711), so landing this mechanism alone "
-                "does not turn the row green"),
-    # **`edit` and `errors` are gone with
+    # **`edit` and `errors` went with
     # [#495](https://github.com/aseeber/PyFiji/issues/495)**, which built
     # `ij.plugin.frame.Editor`. `edit` was this module's `MENU_GAPS` entry for
     # `Plugins ▸ Macros ▸ Edit...` and the row runs now; `errors` named the window
@@ -680,39 +694,43 @@ class Compiler:
 # Row declarations — executer.ROW_DECLARATIONS
 # ---------------------------------------------------------------------------
 
-#: Both of this class's rows, `label -> mechanism`, and **no `MENU_ROWS` and no
-#: `MENU_COMMAND`**: `executer._register_module` reads that as a module which registers
-#: refusals and no command, which is `new_plugin`'s and `macro_runner`'s shape.
+#: **Empty, and [#507](https://github.com/aseeber/PyFiji/issues/507) emptied it.**
 #:
-#: The two labels are one submenu tree apart and neither is the row this class is named for.
-#: `IJ_Props.txt`'s `options04` is `"Compiler...",ij.plugin.Compiler("options")` and its
-#: `macros03` is `"Edit...",ij.plugin.Compiler("edit")`; its `plug-in05` names this class for
-#: `Plugins ▸ Compile and Run...` and the install answers that label from Fiji's own
-#: `sc.fiji.compat.Compile_and_Run` instead.
+#: It held `Compiler...` on `ij.gui.MultiLineLabel` from #356 to #507, and what retired the
+#: entry is not a widget arriving — it is
+#: [#502](https://github.com/aseeber/PyFiji/issues/502)'s ruling applied one mechanism over.
+#: `generic_dialog.layout` is where the multi-line label is refused (#167) and
+#: `GenericDialog.showDialog` under macro options disposes without packing
+#: (`GenericDialog.java:1509-1512`), so the arm `command-effects.tsv:130` was taken on never
+#: asks for a layout. `report_mechanism_queue`'s published meaning is *one label here is one
+#: label that runs the day that mechanism lands*, and for this row that number was zero: the
+#: widget buys the **click** and the cell is not the click's.
 #:
-#: **Two rows, two entries, two different mechanisms** — `ij.gui.MultiLineLabel` and
-#: `a non-image top-level window` — so this class cost the queue one new name and joined one
-#: it already had. The second was the queue's largest entry, at 24 labels when this row
-#: arrived and at 31 when [#495](https://github.com/aseeber/PyFiji/issues/495) built the
-#: window this row was waiting on. So the class is one row each way now: `Compiler...` refuses
-#: on a label widget and `Edit...` runs.
-MENU_GAPS = {
-    "Compiler...": NOT_TRANSCRIBED["options"],           # IJ_Props.txt options04
-}
+#: The name is kept as an empty dict rather than deleted because `executer._register_module`
+#: reads `MENU_GAPS` with `getattr(..., None) or {}` either way, and a module that spells it
+#: empty says *this class owes the queue nothing* where a module with no name at all says
+#: only *nobody wrote one*. `ij1/stack_editor.py` dropped the name entirely at #501 and
+#: `silent_arms`' exposure could not tell that from an oversight.
+MENU_GAPS: dict[str, str] = {}
 
-#: The one row a click **runs**, `label -> argument`. `IJ_Props.txt`'s `macros03` is
-#: `"Edit...",ij.plugin.Compiler("edit")`.
+#: Both of this class's rows a click **runs**, `label -> argument`. `IJ_Props.txt`'s
+#: `options04` is `"Compiler...",ij.plugin.Compiler("options")` and its `macros03` is
+#: `"Edit...",ij.plugin.Compiler("edit")`; its `plug-in05` names this class for
+#: `Plugins ▸ Compile and Run...` and the install answers that label from Fiji's own
+#: `sc.fiji.compat.Compile_and_Run` instead, so this class owes two rows and not three.
 #:
-#: **A module that declared `MENU_GAPS` alone now declares both**, which is `writer.py`'s and
-#: `simple_commands.py`'s shape and is new here: the two rows of this class were behind two
-#: different mechanisms from the day #356 filed the second, and one of the two has landed.
+#: **`Compiler...` joined this table at #507 and `Edit...` at #495**, and the two arrived by
+#: two different routes: `Edit...` was waiting on a window somebody had to build, and this
+#: one was waiting on nothing the reference ever reached.
 MENU_ROWS = {
+    "Compiler...": "options",                            # IJ_Props.txt options04
     "Edit...": "edit",                                   # IJ_Props.txt macros03
 }
 
 MENU_COMMAND = Compiler
 
-#: One label, so `executer.ROW_DECLARATIONS`' *"more than one label"* clause does not bite —
-#: declared anyway, because `command_survey.is_built` reads it per label and a single-row
-#: module that omits it is relying on a default rather than saying what it means.
-BUILT_LABELS = ("Edit...",)
+#: Both, as of #507. Required rather than optional now — `executer.ROW_DECLARATIONS`' *"more
+#: than one label"* clause bites from the moment `MENU_ROWS` holds two, and
+#: `command_survey.is_built` would otherwise answer `True` for a label this module had said
+#: nothing about, which is #141's eleven rows.
+BUILT_LABELS = ("Compiler...", "Edit...")

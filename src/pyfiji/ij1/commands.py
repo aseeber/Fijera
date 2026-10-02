@@ -118,15 +118,37 @@ from pyfiji.ij1.window_manager import WindowManager
 #: menu row, reached only from a macro, and its two lines (`:39-40`) are `IJ.getInstance()`
 #: and `toFront()` — the same absence `tab` names, with nothing to hang it on.
 NOT_TRANSCRIBED = {
-    "save": ("ij.gui.MultiLineLabel, which File > Save reaches at FileSaver.java:55 — "
-             "gd.addMessage(\"\\\"\"+ofi.fileName+\"\\\" already exists.\\nDo you want to "
-             "replace it?\"), a two-line string, on the in-place resave arm the effect "
-             "reference measured. #482 built the chooser this row used to name and the arm "
-             "under it reads differently for it: FileSaver.java:68's else is saveAsTiff() "
-             "and runs, :65's single-image resave is saveAsTiff(path) and runs, and what is "
-             "left is the overwrite prompt at :53-59 and the IJ.saveAs(imp, \"tif\", path) "
-             "at :63 that every stack takes instead — a dispatcher this port has no line of. "
-             "ij1/file_saver.save declines the three by name"),
+    # **Re-aimed by [#507](https://github.com/aseeber/PyFiji/issues/507), and the clause it
+    # was re-aimed on was already in the old sentence.** This named a two-line overwrite
+    # prompt at `FileSaver.java:55` and listed `IJ.saveAs` beside it as a second absence.
+    # `FileSaver.java:53` guards the whole prompt block with `if (!IJ.isMacro())`, and
+    # `IJ.isMacro()` is `macroRunning || Interpreter.getInstance()!=null` (`IJ.java:440-442`)
+    # where `macroRunning` is the bracket `IJ.run` sets around itself (`:324-327`) — which is
+    # the door `tools/command_effects.js` drove every row through. So the prompt was never on
+    # the arm `command-effects.tsv:69` measured, and the 6 ms and 14 ms that row recorded are
+    # a save with no dialog in it. Both committed specimens are stacks (`64x64x17`, `96x64x16`),
+    # so `:64`'s `getStackSize()>1` is true on both and `:65`'s single-image resave is not the
+    # arm either: the whole of what this row waits on is `:63`.
+    #
+    # This is the second time #507 found a sentence describing a **click** on a cell taken
+    # from a macro, and the two were wrong in different ways: `AVI...`'s module raised one
+    # sentence while its `MENU_GAPS` declared another, and this one declared both absences in
+    # a single string and led with the unreachable one.
+    "save": ("IJ.saveAs, the format dispatcher File > Save hands every stack to at "
+             "FileSaver.java:63 and this port has no line of. IJ.java:2078-2150 is sixteen "
+             "arms on a lowercased format string: three return into an encoder and thirteen "
+             "rewrite the argument into a menu label and re-enter the command table through "
+             "run(imp, format, \"save=\"+path), so a transcription of the one arm this row "
+             "takes would be naming a dispatcher after a single outcome. That arm is the "
+             "first, :2087-2089, into IJ.saveAsTiff (:2155-2171) -- whose own body is "
+             "already here, saveAsTiffStack(path) at file_saver.py:224 and update_image_plus "
+             "at :934, which is where the cell's img.chg=1>0 comes from. Both committed "
+             "specimens are stacks, so :64's getStackSize()>1 is true on both and neither "
+             ":65's single-image resave nor :68's else is the measured arm. The overwrite "
+             "prompt at :53-59 is not the measured arm either and is no longer this "
+             "sentence: :53 is if (!IJ.isMacro()) and IJ.run sets macroRunning around itself "
+             "(IJ.java:324-327, :440-442), which is the door the effect reference drove. "
+             "ij1/file_saver.save declines the method whole"),
     "revert": ("ij.io.FileOpener, which File > Revert constructs over the image's original "
                "FileInfo and hands the image to (ImagePlus.java:2317). ij1 has no other "
                "caller of revertToSaved, and behind it is ImagePlus.setImage(ImagePlus) — "

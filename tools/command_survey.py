@@ -1127,26 +1127,82 @@ MECHANISM_NAMES = (
     # not where it belongs. `report_mechanism_queue`'s own sentence is the test -- *one label
     # here is one label that runs the day that mechanism lands* - and for all seven the
     # answer was none.
-    # `Edit > Options > Compiler...`, [#356](https://github.com/aseeber/PyFiji/issues/356), and
-    # it is the entry above read one rule earlier. `ij1/generic_dialog.layout` tests for a
-    # `Label` whose text has a newline *before* it calls `arrange_grid` (`:1655-1662`), because
-    # `GenericDialog.addMessage` builds an `ij.gui.MultiLineLabel` for such a string
-    # (`GenericDialog.java:794-795`) -- a `Canvas` that measures its own lines, so no peer
-    # metric answers for it. `Compiler.info` is four lines, so the `Compiler...` dialog stops
-    # here and never reaches the growth pass.
+    # **`ij.gui.MultiLineLabel` stood here from #356 to
+    # [#507](https://github.com/aseeber/PyFiji/issues/507), and it is the *second* name this
+    # table has retired for naming nothing rather than for being paid** -- the entry above is
+    # the first, and the two are the same finding at four labels' distance.
     #
-    # **The gap has been named since #167 and this is its first customer**, which is the shape
-    # #324 landed one rule down: the absence is old, the *row* waiting on it is new, and the
-    # name arrives with the row rather than with the absence. `a modal message box` has carried
-    # the same gap as an *internal* step since then (`mechanism_reach`'s note on the growth
-    # pass says so), and that is a different mechanism -- a message box is a whole window ij1
-    # puts up, where this row's dialog is one ij1 command's own and is otherwise built.
+    # It was `Edit > Options > Compiler...`'s, and it was the entry above read one rule
+    # earlier: `ij1/generic_dialog.layout` tests for a `Label` whose text has a newline
+    # *before* it calls `arrange_grid`, because `GenericDialog.addMessage` builds an
+    # `ij.gui.MultiLineLabel` for such a string (`GenericDialog.java:794-795`) -- a `Canvas`
+    # that measures its own lines, so no peer metric answers for it. All of that is still
+    # true and the widget is still unbuilt. What it has not got is a label.
     #
-    # **And landing it does not turn the row green**, which is `ij.process.FHT`'s property and
-    # now the fourth name in this table to have it: take the newlines out of `info` and the
-    # checkbox at `Compiler.java:273` wants 262 px where the `Target:` pair gives 101, which is
-    # the entry above. `docs/wayfinder/compiler-rows.md` §3 has both measurements.
-    ("ij.gui.MultiLineLabel", r"ij\.gui\.MultiLineLabel"),
+    # #507 drove all four of its labels the way #502 drove the seven above and measured where
+    # each stops:
+    #
+    #     Compiler...              nothing refuses the macro arm; it writes .javac.target=8,
+    #                              which is the session half of its cell        -> runs
+    #     AVI...                   `avi_reader._refuse`, nine statements lower; the module
+    #                              has raised that sentence all along while `MENU_GAPS`
+    #                              declared this one                 -> AVI_Reader's RIFF demuxer
+    #     Save                     `FileSaver.java:53` is `if (!IJ.isMacro())` and `IJ.run`
+    #                              sets `macroRunning` (`IJ.java:324-327`), so the prompt is
+    #                              not on the measured arm at all               -> IJ.saveAs
+    #     Save XY Coordinates...   the selection door runs and writes a file eleven bytes
+    #                              from Fiji's on both specimens      -> ResultsTable.saveAs
+    #
+    # **The entry's own comment had written down the reason it was wrong**, twice over, and
+    # that is the part worth keeping: it closed with *"landing it does not turn the row
+    # green"*, and `ij1/avi_reader.py` kept a whole second sentence for *"what does paying
+    # `ij.gui.MultiLineLabel` buy this row"*. Under this pane's published meaning -- *one
+    # label here is one label that runs the day that mechanism lands* -- those two notes are
+    # not caveats on an entry, they are the entry's refutation, written beside it and read as
+    # colour for four tickets. #502 is what made them legible; the lesson is that **a name
+    # whose own comment says landing it moves nothing is a name to re-drive, not to rank**,
+    # and four of this table's remaining entries still carry that clause.
+    #
+    # `a modal message box` carried the same gap as an *internal* step from #167 and still
+    # does, which is why no sentence here spells the component any more: a message box is a
+    # whole window ij1 puts up, where these four rows' dialogs are their own commands' and are
+    # otherwise built. `docs/wayfinder/multi-line-label-rows.md` is #507 in full.
+    #
+    # ---- the three #507 declared, one per re-filed label ----
+    #
+    # `AVI_Reader's RIFF demuxer` **has been here before and is the first entry this table has
+    # ever re-declared.** #500 wrote it in, sited it in `mechanism_reach.SITES` and took it out
+    # again inside one ticket, because driving `AVI...` showed a click stopping nine statements
+    # above the demuxer at `:529`'s two-line `addMessage` -- and `NeedsMechanism` was then read
+    # as *what a click gets*. That reading is the one #502 overturned. So the name returns on
+    # the same evidence that removed it, read under the opposite rule, and `ij1/avi_reader.py`
+    # has carried the sentence as a non-live refusal the whole time.
+    ("AVI_Reader's RIFF demuxer", r"RIFF demuxer"),
+    # `IJ.saveAs` is `File > Save`'s, and it is the second entry here named for a method of
+    # `ij.IJ` (`IJ.selectWindow` below is the first). Named for the method and not for the
+    # class for `GenericDialog.addSlider`'s reason: `ij1/ij.py` is thousands of lines of
+    # `ij.IJ` and the class in this column would price all of it at one row.
+    #
+    # **What makes it a mechanism rather than one missing statement** is its shape:
+    # `IJ.java:2078-2150` is sixteen arms on a lowercased format string, three of which return
+    # into an encoder and thirteen of which rewrite the argument into a *menu label* and
+    # re-enter the command table through `run(imp, format, "save="+path)`. So the class that
+    # dispatches `File > Save` dispatches back into the thing that called it, and a
+    # transcription of the one arm this row takes would be a dispatcher named after a single
+    # outcome -- `ij.io.ImageWriter`'s mistake above, which this table has already made once.
+    ("IJ.saveAs", r"IJ\.saveAs"),
+    # `ResultsTable.saveAs` is `Analyze > Tools > Save XY Coordinates...`'s, and it is the
+    # **third** name in this table whose class `src/pyfiji/ij1/` already has whole --
+    # `ij.io.ImageWriter` and `ij.gui.GenericDialog`'s three widget methods are the others --
+    # but it is the first whose gap is a *disagreement* rather than an absence.
+    # `ij1/results_table.save_as` exists and writes a file; it is not the file ij1 writes.
+    #
+    # That makes it the narrowest entry here and the sentence carries the whole measurement
+    # rather than a citation, because there is nothing to cite: `xy-coordinates-reference.tsv`
+    # grades 260 cells of both writers and not one byte of the file, so the eleven characters
+    # are the first evidence of their own existence. A `--compare` over the written bytes is
+    # what would settle it and no instrument in this tree does that for any row.
+    ("ResultsTable.saveAs", r"ResultsTable\.saveAs"),
     # `File > Page Setup...`, [#308](https://github.com/aseeber/PyFiji/issues/308), and it is
     # the entry the row above should be read beside: **the same dialog refuses twice and the
     # two refusals are on two arms of one click.** `Printer.pageSetup` reads the current image

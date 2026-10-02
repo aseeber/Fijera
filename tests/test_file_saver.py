@@ -650,10 +650,13 @@ def test_the_other_four_formats_refuse_by_name_when_a_path_is_supplied():
     assert file_saver._GENERATED == ("serialize",)
     with pytest.raises(NotTranscribed, match="name= line"):
         saver.serialize()
-    # `save()` is still refused whole, and #482 narrowed its sentence rather than paying it:
-    # the chooser under `saveAsTiff()` is built, and what is left is `:55`'s two-line
-    # `addMessage` — an `ij.gui.MultiLineLabel` — and `IJ.saveAs` at `:63`.
-    with pytest.raises(NotTranscribed, match="MultiLineLabel"):
+    # `save()` is still refused whole, and two tickets have narrowed its sentence rather than
+    # paying it: #482 built the chooser under `saveAsTiff()`, and
+    # [#507](https://github.com/aseeber/PyFiji/issues/507) took `:55`'s two-line `addMessage`
+    # out of it — `:53` is `if (!IJ.isMacro())`, so that prompt is not on the arm the effect
+    # reference drove at all. What is left is `IJ.saveAs` at `:63`, and it is now the whole
+    # sentence rather than the second half of one.
+    with pytest.raises(NotTranscribed, match="IJ.saveAs"):
         saver.save()
 
 

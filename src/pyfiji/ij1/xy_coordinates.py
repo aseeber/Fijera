@@ -151,30 +151,69 @@ DARK_GRAY = (64, 64, 64)
 #: and the full-image door — the one a click with no selection takes — stops at
 #: `addMessage:59` as predicted. So the row keeps a gap and the gap changed its name.
 #:
-#: The **door** the queue counts is the one a click takes with the reference's specimen,
+#: ~~The **door** the queue counts is the one a click takes with the reference's specimen,
 #: which carries a rectangle; that door runs now. The row is still `MENU_GAPS` because the
 #: *other* door refuses, and a row is in the queue if any door of it is — which is the same
-#: rule `analyzer.MENU_GAPS`' `Measure` entry states for one label at two paths.
+#: rule `analyzer.MENU_GAPS`' `Measure` entry states for one label at two paths.~~
+#:
+#: **[#507](https://github.com/aseeber/PyFiji/issues/507) overturned the last paragraph and
+#: with it the whole of the ruling above.** *A row is in the queue if any door of it is* is
+#: not the queue's rule; `report_mechanism_queue`'s published meaning is **one label here is
+#: one label that runs the day that mechanism lands**, which
+#: [#502](https://github.com/aseeber/PyFiji/issues/502) settled and used to retire an entry
+#: of seven labels. Under that reading the label-widget door never qualified: a click with no
+#: selection is not the arm `command-effects.tsv:366` was taken on, `GenericDialog.showDialog`
+#: under macro options is `dispose(); return;` (`GenericDialog.java:1509-1512`), and
+#: `generic_dialog.layout` — where #167 put the multi-line label's refusal — is below that
+#: return. Landing the widget would move this row not at all, which the paragraph above
+#: *says in as many words* two paragraphs earlier and then files the row on it anyway.
+#:
+#: So the queue counts the door the reference took, and #507 drove it: it runs to the end and
+#: writes a file that is not Fiji's. The sentence below is that measurement. The one thing
+#: the old ruling got right is still right — the full-image door really does stop at `:59`,
+#: and a click with no selection really does get less than ij1 gives — and it is now a
+#: **click**'s shortfall recorded in prose rather than a mechanism the queue is ranking.
+#:
+#: **And the shortfall this re-filing exposes is the sharper half.** Until now the
+#: `MENU_GAPS` entry masked a selection door that *writes the wrong file silently*: #482
+#: deleted this module's `_refuse` and nothing replaced it, so the only thing standing
+#: between a click-with-a-selection and a wrong file on disk was the registry declining the
+#: row for an unrelated reason. ADR 0018 §2 — *a row that under-performs silently is worse
+#: than one that refuses* — is why the entry stays rather than the row being released, and it
+#: is #502's own argument for keeping `Edit ▸ Options ▸ Roi Defaults...` refused.
 NOT_TRANSCRIBED_SENTENCE = (
-    "ij.gui.MultiLineLabel, which XYCoordinates.run reaches at addMessage:59 with a "
-    "seven-line string -- GenericDialog.java:794-795 builds a multi-line message label for "
-    "such a string instead of a Label, and ij1/generic_dialog.py:1879-1886 refuses that at "
-    "layout, thirteen statements above the chooser. #482 built that chooser and both writing "
-    "doors under it, so this row's selection door runs whole and its full-image door stops "
-    "thirty statements earlier than it used to -- which is the sentence this one replaced "
-    "saying in advance what it would leave behind")
+    "ResultsTable.saveAs (ResultsTable.java:1360-1393), which saveSelectionCoordinates:171 "
+    "writes this row's whole file through and PyFiji's does not reproduce byte for byte. "
+    "Measured: executer.run on either ADR 0014 specimen with the effect reference's own "
+    "options string runs the selection door to the end -- no refusal, IJ.logs empty, "
+    "macro.aborted() false -- and writes 2811 bytes where command-effects.tsv:366 records "
+    "2800, and 3339 where it records 3328. Both sides write the heading line, because "
+    ":1378's guard is the field saveColumnHeaders (:70) and Prefs.java:578's loader for "
+    "dontSaveHeaders is commented out, so it is !false on every install; so the residue is "
+    "eleven characters inside the 256 rows on each specimen, over value columns three and "
+    "five digits wide. The coordinates are not in doubt -- the staged specimen's img.px "
+    "reproduces Fiji's own d3ad2131 and 95e1f19c -- so what disagrees is the rendering. "
+    "Nothing in this tree compares these bytes: xy-coordinates-reference.tsv grades cells "
+    "and not the file")
 
 
 #: **`_refuse` was deleted by #482 and its absence is the finding.** It existed so that the
 #: class door and the row door could not drift, and after the chooser landed there is no
 #: statement in this module that raises at all: the full-image door's gap is
-#: `generic_dialog`'s, raised one module over at layout, and the row door's sentence names
-#: the same thing so the two still agree — by citation now rather than by a shared constant.
+#: `generic_dialog`'s, raised one module over at layout, and the row door's sentence named
+#: the same thing so the two still agreed — by citation now rather than by a shared constant.
 #:
-#: That is a weaker join and it is written down rather than papered over:
+#: ~~That is a weaker join and it is written down rather than papered over~~ — **and
+#: [#507](https://github.com/aseeber/PyFiji/issues/507) is the join failing, which is the
+#: strongest thing this paragraph could have said about itself.** The citation stopped being
+#: true the moment the queue's rule was read properly: the row door's sentence now names
+#: `ResultsTable.saveAs` and the class door raises nothing at all, because the door the
+#: reference took **runs**. A join by citation cannot notice that; only driving the row can,
+#: and driving it is what #507 did.
+#:
 #: `tests/test_xy_coordinates.py` asserts that a click with no selection raises from
-#: `generic_dialog` and that `MENU_GAPS`' value names `ij.gui.MultiLineLabel`, which is the
-#: pair a shared `_refuse` used to make true by construction.
+#: `generic_dialog` — still true, and now recorded as a click's shortfall rather than as the
+#: row's mechanism — and that `MENU_GAPS`' value names the mechanism the queue counts.
 
 
 # `java_int_cast` — `(int)` of a `float`, `:126`: truncation toward zero, `0` for NaN,

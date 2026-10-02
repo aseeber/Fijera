@@ -893,7 +893,15 @@ def test_the_queue_lost_seven_labels_and_the_other_two_moved_within_it():
     # time — and the fourth is the one that makes the point about the *figure* rather
     # than about this class: a whole-queue total has now moved under four consecutive
     # landings none of which this file knows anything about.
-    assert len(live) == 106
+    #
+    # **105 since [#507](https://github.com/aseeber/PyFiji/issues/507)**, one more, and a
+    # fifth consecutive landing this class is not in. It is #502's reading applied to
+    # `ij.gui.MultiLineLabel`: four labels queued behind a refusal `generic_dialog.layout`
+    # raises, and `GenericDialog.showDialog`'s macro arm returns above `layout`, so none of
+    # the four cells was ever taken on the arm the widget walls off. `Compiler...` runs and
+    # the other three re-file. The figure has now moved under five landings in a row with
+    # nothing of this class's in any of them, which is as strong as this sentence can get.
+    assert len(live) == 105
 
 
 def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
@@ -923,7 +931,14 @@ def test_no_declared_mechanism_went_dead_and_no_sentence_lost_its_name():
     # of its seven labels that had never belonged to it, and `the JVM's own property
     # table` is the sharper sentence for another. A net +1 covering three different
     # movements, which is what this pin exists to make somebody look at.
-    assert len(declared) == 44
+    # **46 since [#507](https://github.com/aseeber/PyFiji/issues/507)**, one retired and
+    # **three** declared — the largest single growth this pin has recorded, and it comes
+    # from a ticket that built nothing. One name gated four labels; driving all four showed
+    # them stopping in three different places, so the alphabet grows by two while the queue
+    # falls by one. That ratio is the thing to look at: a name that was wrong about four
+    # rows was hiding three real stopping points, which is #493's *"the queue's vocabulary
+    # was hiding stopping points"* arriving from a re-measurement instead of from a build.
+    assert len(declared) == 46
 
 
 # ===========================================================================
@@ -984,7 +999,12 @@ def test_the_row_exposure_pin_moved_by_the_rows_that_started_running():
     # **145 since [#500](https://github.com/aseeber/PyFiji/issues/500)**, and by exactly the four
     # labels it freed — the cleanest specimen this bound has of its own arithmetic,
     # against the seven-freed-one-risen this test's own ticket recorded.
-    assert silent_arms.ROW_EXPOSURE == 151
+    # **152 since [#507](https://github.com/aseeber/PyFiji/issues/507)**, +1 against a queue
+    # that fell by 1 — the same agreement #502 recorded at six, at the smallest size it can
+    # have, and `tools/silent_arms.py`'s ledger argues there why that is not a conservation
+    # law. `Compiler...` left a gap table on a module that keeps a named-absence heading for
+    # `javac`, so the row joined the blind spot the day it started running.
+    assert silent_arms.ROW_EXPOSURE == 152
 
 
 def test_mechanism_reach_is_re_derived_and_the_narrow_set_is_unmoved():

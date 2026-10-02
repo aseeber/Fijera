@@ -358,11 +358,21 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     """#150's *"84 and 242 are the same method with two regexes"*, with better regexes.
 
     The subject was `ij.io.SaveDialog` until
-    [#482](https://github.com/aseeber/PyFiji/issues/482) built it, and the successor is one of
-    the two names rows moved *to* on that commit: `ij.gui.MultiLineLabel`, which `File > Save`
-    and `Analyze > Tools > Save XY Coordinates...` now wait on. **Two** files in the whole
-    tree name it and the walk reaches it from 421 of 422 rows — a factor of two hundred, where
-    the retired subject managed twenty.
+    [#482](https://github.com/aseeber/PyFiji/issues/482) built it, and then
+    `ij.gui.MultiLineLabel`, which `File > Save` and
+    `Analyze > Tools > Save XY Coordinates...` were filed under: **two** files in the whole
+    tree named it and the walk reached it from 421 of 422 rows — a factor of two hundred,
+    where the retired subject managed twenty.
+
+    **[#507](https://github.com/aseeber/PyFiji/issues/507) retired that one too**, for naming
+    nothing rather than for being paid, and the successor is the entry that replaced it on
+    the row whose dialog builds the component: `AVI_Reader's RIFF demuxer`, at the **same**
+    `2` by name against the same `421` by the walk. That the two readings are identical is
+    not a coincidence and is the useful part — `AVI_Reader.showDialog:529` builds the widget
+    and `run:307` enters the demuxer, two statements of one class, so the scan counts the
+    same two files either way while the walk counts the same reachability. **The order of
+    magnitude this test is about survived its subject being replaced by a different
+    mechanism in the same method**, which is as close as this file gets to a control.
 
     **Neither of the two obvious successors worked, and both failures are readings.**
 
@@ -385,9 +395,12 @@ def test_the_sketch_and_the_walk_disagree_by_an_order_of_magnitude_on_a_widget()
     anything: the instruments disagree in **both** directions and neither is measuring reach.
     """
     reaches = {(row["mechanism"], row["reading"]): int(row["reaches"]) for row in mr.load()}
-    named = reaches[("ij.gui.MultiLineLabel", "name")]
-    walked = reaches[("ij.gui.MultiLineLabel", "guarded")]
+    subject = "AVI_Reader's" + " RIFF demuxer"
+    named = reaches[(subject, "name")]
+    walked = reaches[(subject, "guarded")]
     assert walked > named * SKETCH_GAP, (named, walked)
+    # The retired subject is gone from the asset, which is the half of #507 this file sees.
+    assert ("ij.gui." + "MultiLineLabel") not in {m for m, _reading in reaches}
     # The scan over-reporting: a class named in 416 files that the walk reaches from nearly
     # every row anyway, so the two agree to within a factor of ten and neither is wrong.
     assert reaches[("ij.macro.Interpreter", "guarded")] < reaches[

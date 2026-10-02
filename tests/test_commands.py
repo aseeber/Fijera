@@ -235,12 +235,18 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
         assert len(matched) == 1, (label, matched)
         named[label] = matched[0]
     assert named == {
-        "Save": "ij.gui.MultiLineLabel",
+        "Save": "IJ.saveAs",
         "Revert": "ij.io.FileOpener",
         "Quit": "ImageJ.quit",
         "Put Behind [tab]": "IJ.selectWindow",
         "Startup Macros...": "a non-image top-level window",
     }
+    # **Two of these five are `ij.IJ` methods now**, which no other module's gap table has,
+    # and they are the two ends of this class's reach: `IJ.selectWindow` is a window the port
+    # cannot raise and `IJ.saveAs` is a dispatcher that re-enters the command table. Worth the
+    # line because `mechanism_named` takes the first matching pattern and the two patterns
+    # share a prefix — `IJ\.selectWindow` and `IJ\.saveAs` are disjoint only because neither
+    # sentence spells the other, which `tests/test_command_registry.py` asserts over the tree.
     # Five names for five rows now. ~~*"Six names for seven rows, and the two that share one
     # are §3.3's split"*~~ — that pair was `Close` and `Close All`, and
     # [#501](https://github.com/aseeber/PyFiji/issues/501) both landed them and disproved the
@@ -254,7 +260,7 @@ def test_every_gap_sentence_names_exactly_one_declared_mechanism():
     # beside the subtraction, because the subtraction was never about which two names this
     # class happened to be filed under.
     assert len(set(named.values())) == 5
-    assert len(set(named.values()) - {"ij.gui.MultiLineLabel",
+    assert len(set(named.values()) - {"IJ.saveAs",
                                       "a non-image top-level window"}) == 3
     # And the two that landed are in neither table, which is the other direction of the same
     # partition: a row cannot both run and name a mechanism.
@@ -358,10 +364,19 @@ def test_save_s_measured_cell_took_the_arm_that_needs_no_dialog():
         file_saver.FileSaver.save(None)
     # **#482 built the chooser and this sentence narrowed rather than went green**, which is
     # the sharper version of what the paragraph above says: the row is nearly free on the
-    # measured arm, and what is left on the unmeasured one is `:55`'s two-line `addMessage`
-    # — an `ij.gui.MultiLineLabel` — and `IJ.saveAs` at `:63`, the arm every stack takes.
-    assert "MultiLineLabel" in str(raised.value)
+    # measured arm, and what is left on it is `IJ.saveAs` at `:63`, the arm every stack takes.
+    #
+    # ~~`:55`'s two-line `addMessage` — an `ij.gui.MultiLineLabel`~~ — **struck by
+    # [#507](https://github.com/aseeber/PyFiji/issues/507)**, and the loop above is what
+    # should have struck it three tickets earlier: *"a save that opened a dialog or made a
+    # window would have moved more than the files on disk and the changes flag"* is this
+    # test already asserting, on both specimens, that **no dialog was shown** — because
+    # `FileSaver.java:53` is `if (!IJ.isMacro())` and `IJ.run` sets `macroRunning`
+    # (`IJ.java:324-327`). The cell and the refusal were in the same file disagreeing with
+    # each other, and the cell was right.
+    assert "MultiLineLabel" not in str(raised.value)
     assert "IJ.saveAs" in str(raised.value)
+    assert "IJ.isMacro()" in str(raised.value)
 
 
 def test_quit_is_the_one_row_of_the_class_the_reference_could_not_run():

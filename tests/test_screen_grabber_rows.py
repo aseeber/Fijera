@@ -770,7 +770,16 @@ def test_the_new_name_is_declared_once_and_has_a_site_and_a_row():
     # because the old sentence was never the sharpest truth about its row. So a net
     # +1 covers a retirement, a re-filing and a sharpening -- which is the paragraph
     # above's point made a third way: the figure is a vocabulary and not a ledger.
-    assert len(cs.MECHANISM_NAMES) == 44
+    #
+    # **44 -> 46 with [#507](https://github.com/aseeber/PyFiji/issues/507)**, one retired and
+    # **three** declared, and it is the fourth shape this line has carried: all four
+    # movements inside one ticket are consequences of a single *re-measurement*, with nothing
+    # built and nothing paid. `ij.gui.MultiLineLabel`'s four labels were driven on the arm
+    # their cells were taken on and stop in three different places, so the figure grows by
+    # two while the queue falls by one. The paragraph above says the figure is a vocabulary
+    # and not a ledger; this is the clearest case of that, because a ledger cannot grow when
+    # work is discharged and a vocabulary can.
+    assert len(cs.MECHANISM_NAMES) == 46
     assert mechanism_reach.SITES[MECHANISM] == frozenset({
         ("ij.plugin.ScreenGrabber", "captureScreen"),
         ("ij.plugin.ScreenGrabber", "captureImage"),
